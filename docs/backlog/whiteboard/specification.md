@@ -207,7 +207,7 @@ constructs:
 | Construct | Written | Notes |
 |---|---|---|
 | bold | `**words**` | |
-| italic | `*words*` | |
+| italic | `*words*` | `_words_` is no mark: `_` is drawn as itself |
 | struck through | `~~words~~` | |
 | link | `[label](https://…)`, `[label](http://…)` | any other scheme is drawn as literal text |
 | reference | a link with an empty label to `hubtask:<kind>/<uuid>`, or to `hubtask:<kind>/<uuid>#<anchor>` | drawn as its chip; found by the reference trigger (`0220_entry_link.sql:116-131`) |
@@ -215,11 +215,18 @@ constructs:
 | bulleted line | a line starting `- ` | one level; no nesting |
 | numbered line | a line starting `<n>. ` | one level; no nesting |
 | line break | `\n` | CR LF is written as LF by the client |
-| escape | `\` before `` * _ ~ ` [ ] ( ) \ - `` and a digit run followed by `.` at a line's start | the client escapes a typed `_` and `` ` `` too, so they stay characters |
+| escape | `\` before `` * _ ~ ` [ ] ( ) \ - `` and a digit run followed by `.` at a line's start | before any other character `\` is itself: `C:\Users\me` is drawn as written. The client escapes only what would read as a mark |
 
-No nested list, no code mark, no `__` and no `_`. `parseInline` reads a code span, `__` and `_`
-(`markdown.ts:542, 576`); where a text holds one — a file brought in, a script's save — the client
-draws its words without that mark, and the text is stored as it came. Headings, quotes, tables,
+No nested list, no code mark, and `_` is no mark at all: italic is written and read with `*` only,
+so `snake_case_name`, `__init__.py` and `https://x.y/a_b_c` are drawn as written. The board's
+reader never drops a character a person wrote that is not part of a mark this table names.
+`parseInline` reads `_`, `__` and a backslash before any punctuation as the page's grammar does
+(`markdown.ts:523, 576`); the board's reader hands it each `_` and each backslash that escapes
+nothing here so that it keeps them, and a page's words are read as before. Where a text holds a
+code span — a file brought in, a script's save — the client draws its words without that mark,
+and the text is stored as it came. A numbered line keeps the number written (`10.` then `1.`,
+`007.`); a link's address may hold `(` and `)`, written by the client as `%28` and `%29` and read
+in that form, escaped or as a pair. Headings, quotes, tables,
 pictures and HTML are drawn as their literal characters. A list pasted with deeper levels becomes
 one level, every item in its order; only the indentation is lost, so nothing is reported. An emoji
 is text.

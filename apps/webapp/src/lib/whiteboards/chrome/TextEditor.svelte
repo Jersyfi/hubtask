@@ -11,13 +11,15 @@
   import { FloatingToolbar, IconButton, Input, Menu, Popover, Tooltip, type MenuItem } from '@hubtask/design-system/components';
   import { createTextEditor, type Editor } from '@hubtask/editor';
   import {
-    CHIP_INSET, CHIP_ROUND, LINE_HEIGHT, LIST_INDENT, MAX_TEXT_RUNES, TEXT_ALIGNS, docOfText, runeCount, textAlignOf, textOfDoc, textSizeOf, toWorld, turnOf, wordsBox, type TextAlign,
+    CHIP_INSET, CHIP_ROUND, LINE_HEIGHT, LIST_INDENT, MAX_TEXT_RUNES, TEXT_ALIGNS, docOfText, runeCount, storedText, textAlignOf, textOfDoc, textSizeOf, toWorld, turnOf, wordsBox, type TextAlign,
   } from '@hubtask/whiteboard';
 
   import { t } from '../../i18n/i18n.svelte.ts';
   import EmojiPicker from '../../pages/EmojiPicker.svelte';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import { keys } from '../objectacts.ts';
+  import { measurer } from '../stage/measure.ts';
+  import { linkAddress } from '../../data/whiteboards.ts';
   import { ALIGN_GLYPHS } from './textbar.ts';
   import TextSize from './TextSize.svelte';
 
@@ -48,19 +50,31 @@
     return () => { editor?.destroy(); editor = undefined; isFull = false; isLinking = false; };
   });
 
+  // A size chosen while the field is open moves the list markers' indent with it.
+  $effect(() => {
+    void size;
+    untrack(() => { if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr); });
+  });
+
   /** The object this field was opened for: a focus that leaves late never writes another's. */
   let openedFor: string | undefined;
 
   function open(element: HTMLElement) {
     const from = editing;
     openedFor = store.editing;
+    // The words as they were: a line left as it was is written as it was (§4.5).
+    const original = store.draft;
+    /** How many characters the words hold as they will be stored: a change that does not add any always stands. */
+    let held = runeCount(storedText(original));
     editor = createTextEditor({
       element,
-      doc: docOfText(store.draft, (ref) => store.chipName(ref)),
+      doc: docOfText(original, (ref) => store.chipName(ref)),
       label: t('app.whiteboards.words'),
-      onChange: (doc) => { store.draft = textOfDoc(doc); isFull = false; },
-      accepts: (doc) => runeCount(textOfDoc(doc)) <= MAX_TEXT_RUNES,
+      onChange: (doc) => { store.draft = textOfDoc(doc, original); held = runeCount(storedText(store.draft)); isFull = false; },
+      accepts: (doc) => { const count = runeCount(storedText(textOfDoc(doc, original))); return count <= MAX_TEXT_RUNES || count <= held; },
       onRefused: () => { isFull = true; },
+      // The layout's indent (specification-client.md §4.3): the field breaks an item where the board does.
+      listIndent: (marker) => Math.max(LIST_INDENT * size, measurer.width(marker, { size }) + 0.5 * size),
       keys: {
         Escape: () => { done(); store.parts.surface?.focus(); return true; },
         // In a note or a shape Tab writes the words and starts the next beside; in a text it is the
@@ -105,17 +119,24 @@
   const run = (act: (e: Editor) => void) => { if (editor) act(editor); };
 
   function linkAsked() {
+    linkError = undefined;
     address = editor ? String(editor.getAttributes('link')['href'] ?? '') : '';
     isLinking = true;
   }
 
+  /** Words in the address field that are no web address, said under it in the product's words. */
+  let linkError = $state<string | undefined>(undefined);
+
   function linked() {
-    const href = address.trim();
+    const typed = address.trim();
+    // `example.org` is an https address (`linkAddress`); what is none is said, and the field stays open.
+    const href = typed === '' ? '' : linkAddress(typed);
+    if (href === undefined) { linkError = t('whiteboards.link_url_invalid'); return; }
     isLinking = false;
+    linkError = undefined;
     if (!editor) return;
     if (href === '') editor.chain().focus().extendMarkRange('link').unsetLink().run();
-    else if (/^https?:\/\/\S+$/iu.test(href)) editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
-    else editor.commands.focus();
+    else editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
   }
 
   /** Where the field stands on the screen: the words' box's corner turned with the object, then the zoom. */
@@ -202,8 +223,8 @@
     <span data-toolbar-item="link">
       <Popover label={t('app.whiteboards.text_link')} bind:isOpen={isLinking} placement={{ side: 'block-start', align: 'center' }}>
         {#snippet trigger(props)}<Tooltip text={t('app.whiteboards.text_link')} keys={keys('field.link')?.drawn}><IconButton size="sm" icon="link" tone="subtle" aria-pressed={active('link')} aria-keyshortcuts={keys('field.link')?.aria} label={t('app.whiteboards.text_link')} {...props} onclick={linkAsked} /></Tooltip>{/snippet}
-        <form class="address" data-board-format onsubmit={(event) => { event.preventDefault(); linked(); }}>
-          <Input label={t('app.whiteboards.link_address')} bind:value={address} type="url" />
+        <form class="address" data-board-format novalidate onsubmit={(event) => { event.preventDefault(); linked(); }}>
+          <Input label={t('app.whiteboards.link_address')} bind:value={address} type="url" error={linkError} oninput={() => { linkError = undefined; }} />
         </form>
       </Popover>
     </span>
@@ -234,10 +255,10 @@
     style:padding={placed.padding}
     style:font-size={`${size}px`}
     style:line-height={String(LINE_HEIGHT)}
-    style:--list-indent={`${LIST_INDENT * size}px`}
     style:--chip-inset={`${CHIP_INSET * size}px`}
     style:--chip-round={`${CHIP_ROUND * size}px`}
     style:text-align={align.toLowerCase()}
+    data-align={align.toLowerCase()}
     style:color={editing.kind === 'TEXT' && editing.color_token ? `var(--label-${editing.color_token}-fg)` : undefined}
     data-board-field
   >
@@ -271,7 +292,12 @@
   .field :global(.board-field a) { color: var(--text-brand); }
   /* A chip as the board draws it (`render/Words.svelte`): its name on a sunken pill. */
   .field :global(.board-field [data-chip]) { padding-inline: var(--chip-inset); border-radius: var(--chip-round); background: var(--bg-surface-sunken); }
-  .field :global(.board-field :is(ul, ol)) { margin: 0; padding-inline-start: var(--list-indent); }
+  /* A list as the layout places it (§4.3): the marker hangs before the item's first line, the
+     words wrap in the width less the indent, a centred item centred in the whole width. */
+  .field :global(.board-field :is(ul, ol)) { margin: 0; padding: 0; list-style: none; }
+  .field :global(.board-field li > p) { padding-inline-start: var(--indent); }
+  .field[data-align='center'] :global(.board-field li > p) { padding-inline: calc(var(--indent) / 2); }
+  .field :global(.board-marker) { display: inline-block; inline-size: var(--indent); margin-inline-start: calc(-1 * var(--indent)); text-align: start; font-weight: var(--fw-text); font-style: normal; text-decoration: none; }
   .full { margin: 0; padding-block-start: var(--sp-050); color: var(--text-danger); font-size: var(--fs-075); line-height: normal; }
   .room {
     position: absolute;

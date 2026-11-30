@@ -713,10 +713,10 @@ The grammar is `specification.md` §2.4; this section reads it and adds nothing.
    `<n>. ` a numbered item (its number kept). There is one level: leading spaces before `- ` or
    `<n>. ` are read as that one level.
 2. Each line's rest goes through `parseInline` from `@hubtask/editor/markdown` (§1.4; the package's
-   subpath for its pure Markdown module, added with this section). A `text`
-   node becomes a run with its marks `bold`, `italic`, `strike` and `link`; a `code` mark, and
-   bold or italic written with `_` or `__`, are dropped and their words drawn plain
-   (`specification.md` §2.4); a `reference` becomes a chip run (`{ chip: ref }`); a `hardBreak`
+   subpath for its pure Markdown module, added with this section), each `_` and each backslash
+   that escapes nothing on a board handed on so it keeps them. A `text`
+   node becomes a run with its marks `bold`, `italic`, `strike` and `link`; a `code` mark is
+   dropped and its words drawn plain; `_` is no mark (`specification.md` §2.4); a `reference` becomes a chip run (`{ chip: ref }`); a `hardBreak`
    ends the visual line; `date` and `status` nodes become plain runs of their words.
 3. A run is cut into tokens at break opportunities: after a run of spaces, after a hyphen or an en
    dash that follows a letter, and between two ideographs. Spaces stay with the word before them.
@@ -893,7 +893,23 @@ reader's workspace does not name draws its own label. Far out the bars' lines ar
 half a size a character, and nothing is measured for them, so a font that arrives lays out the
 words again and never the bars; an object under 4 screen pixels lays out nothing. The per-object
 cache is keyed by the words, size, alignment, inner width and padding, and the measurer's epoch
-for words only (`stage/measure.ts`). The format bar stands in the selection bar's room (§11.2) above the
+for words only (`stage/measure.ts`). *After B's review (the steering session's decision, for the
+owner, build-plan §8):* the released text read a board's words with the page's `parseInline`,
+which drops `_` pairs as emphasis and a backslash before any punctuation, so `snake_case_name`
+was drawn `snakecasename` and `C:\Users\me` `C:Usersme`, and an edit of another word stored the
+text without its backslashes. Built now: on a board `_` is no mark (italic is `*` only, in the
+reader, the writer and the field's input and paste rules), and a backslash escapes only the
+characters `specification.md` §2.4 lists. Why: a person's words never change by being drawn or
+by an edit elsewhere. The writer escapes only what would read as a mark, and a line whose words
+and marks the field left unchanged is stored as it was written (`textOfDoc(doc, original)`), so
+opening and leaving the field changes no character. A numbered item keeps its number as written
+(the field's `listItem` carries it as `number`; an item Enter makes takes the next), and a link's
+`(` and `)` are written `%28` and `%29`. The field's 2,000-character bound is counted on what
+will be stored, and a change that adds nothing always stands. An object whose stored height is
+less than its words need — a script's save, a long list in a small note — is drawn, hit and
+chosen at the height its words need, measured for the objects in view as §4.8 lays them out;
+nothing is written by opening the board, and the first change of it stores that height (§4.4
+says nothing of an object that arrives too small). The format bar stands in the selection bar's room (§11.2) above the
 field, each mark's tooltip with its key; on a phone's width what does not fit folds under ⋯, the
 link's and the emoji's pickers then opening as sheets.
 

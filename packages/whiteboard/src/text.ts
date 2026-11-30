@@ -81,7 +81,8 @@ export interface Run {
 
 /** One line of the source: a plain line, or an item of the one level of list. */
 export interface Paragraph {
-  list?: { kind: 'bullet' | 'number'; n: number };
+  /** A list item; a numbered one keeps its number as written (`digits`, `007` stays `007`). */
+  list?: { kind: 'bullet' | 'number'; n: number; digits?: string };
   runs: Run[];
 }
 
@@ -127,33 +128,39 @@ export type ChipName = (ref: Chip) => string;
 
 const BULLET = /^ *- (.*)$/su;
 const NUMBER = /^ *(\d{1,9})\. (.*)$/su;
-/** A stand-in for `_` while the inline grammar is read: the board draws no emphasis written with it. */
-const UNDERSCORE = '\uE000';
-/** A `_` of a pair the board draws no mark for: kept as written, drawn as nothing. */
-const PAIRED = '\uE001';
+/** A stand-in for `_` while the inline grammar is read: on a board `_` is no mark (§2.4). */
+const UNDERSCORE = '';
 /** Where a construct the field does not edit as marks stood (`Source`), one per construct, in order. */
-const HOLE = '\uFFFC';
-const LINK = /^(!?)\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)\)/u;
+const HOLE = '￼';
+/** What a backslash escapes on a board (`specification.md` §2.4); before any other character it is itself. */
+const ESCAPABLE: ReadonlySet<string> = new Set(['*', '_', '~', '`', '[', ']', '(', ')', '\\', '-']);
+/** A link: its label, and an address that may hold `\(`, `\)` and a pair of parentheses. */
+const LINK = /^(!?)\[((?:\\.|[^\]\\])*)\]\(((?:\\[()]|\([^()\s]*\)|[^)\s\\]|\\(?![()]))+)\)/u;
 const DATE = /^:date\[(\d{4}-\d{2}-\d{2})\]/u;
 const STATUS = /^:status\[([^\]\n]+)\]\{([a-z]+)\}/u;
 
+/** An address as the reader hands it on: its parentheses percent-encoded, which the page's reader reads. */
+const encodedParens = (href: string) => href.replaceAll('(', '%28').replaceAll(')', '%29');
+/** An address as written: escaped and percent-encoded parentheses read as parentheses. */
+const decodedParens = (href: string) => href.replace(/\\([()])/gu, '$1').replace(/%28/giu, '(').replace(/%29/giu, ')');
+
 /**
  * A construct of a line the field cannot edit as marks: a reference or a mention, a code span, a
- * date, a status, a picture, a link to another scheme, a `_` of a pair. The field keeps it as the
- * characters it was written with, so editing other words never changes it (§4.5); the board draws
- * its `words`.
+ * date, a status, a picture, a link to another scheme. The field keeps it as the characters it was
+ * written with, so editing other words never changes it (§4.5); the board draws its `words`.
  */
 interface Source { source: string; words: string; chip?: Chip }
 
 /**
  * A text read into paragraphs of runs (§4.1). A line starting `- ` is a bulleted item, `<n>. ` a
- * numbered one, at one level whatever its indentation. Bold, italic, strike and a link keep their
- * marks; a code span and emphasis written with `_` or `__` draw their words plain; a reference is a
- * chip; a date or a status draws its words; a picture and a link to another scheme draw their
- * characters (`specification.md` §2.4).
+ * numbered one, at one level whatever its indentation. Bold, italic (`*` only), strike and a link
+ * keep their marks; a code span draws its words plain; a reference is a chip; a date or a status
+ * draws its words; a picture and a link to another scheme draw their characters. `_` is no mark,
+ * and a backslash escapes only the characters §2.4 lists (`specification.md` §2.4): every other
+ * character a person wrote is drawn.
  */
 export function runsOf(markdown: string): Paragraph[] {
-  return linesOf(markdown).map(({ list, rest }) => ({ ...(list ? { list } : {}), runs: inlineRuns(rest) }));
+  return linesOf(markdown).map(({ list, rest }) => ({ ...(list ? { list } : {}), runs: inlineRuns(rest, !list) }));
 }
 
 function linesOf(markdown: string): { list?: Paragraph['list']; rest: string }[] {
@@ -161,14 +168,14 @@ function linesOf(markdown: string): { list?: Paragraph['list']; rest: string }[]
     const bullet = BULLET.exec(line);
     const number = bullet ? undefined : NUMBER.exec(line);
     const rest = bullet ? bullet[1] ?? '' : number ? number[2] ?? '' : line;
-    const list = bullet ? { kind: 'bullet' as const, n: 0 } : number ? { kind: 'number' as const, n: Number(number[1]) } : undefined;
+    const list = bullet ? { kind: 'bullet' as const, n: 0 } : number ? { kind: 'number' as const, n: Number(number[1]), digits: number[1] ?? '' } : undefined;
     return { ...(list ? { list } : {}), rest };
   });
 }
 
-function inlineRuns(text: string): Run[] {
+function inlineRuns(text: string, atLineStart: boolean): Run[] {
   const runs: Run[] = [];
-  for (const node of inlineNodes(text)) {
+  for (const node of inlineNodes(text, atLineStart)) {
     const source = node.type === 'source' ? (node.attrs as unknown as Source) : undefined;
     if (source?.chip) {
       runs.push({ text: '', chip: source.chip });
@@ -195,23 +202,23 @@ function inlineRuns(text: string): Run[] {
  * marks bold, italic, strike and a link to http or https, and `source` nodes for every other
  * construct, which hold the characters they were written with (`Source`).
  */
-function inlineNodes(text: string): DocNode[] {
+function inlineNodes(text: string, atLineStart = false): DocNode[] {
   const sources: Source[] = [];
-  const nodes = pairsMarked(parseInline(scan(text, sources)));
+  const nodes = parseInline(scan(text, sources, atLineStart));
   const out: DocNode[] = [];
   let next = 0;
   for (const node of nodes) {
     if (node.type !== 'text') continue;
-    const marks = node.marks ?? [];
+    const marks = (node.marks ?? []).map((mark) => (mark.type === 'link' && typeof mark.attrs?.['href'] === 'string' ? { ...mark, attrs: { ...mark.attrs, href: decodedParens(mark.attrs['href']) } } : mark));
     let words = '';
     const flush = () => {
       if (words !== '') out.push({ type: 'text', text: words, ...(marks.length > 0 ? { marks } : {}) });
       words = '';
     };
     for (const ch of node.text ?? '') {
-      if (ch !== HOLE && ch !== PAIRED) { words += ch === UNDERSCORE ? '_' : ch; continue; }
+      if (ch !== HOLE) { words += ch === UNDERSCORE ? '_' : ch; continue; }
       flush();
-      const source: Source = ch === PAIRED ? { source: '_', words: '' } : sources[next++] ?? { source: '', words: '' };
+      const source: Source = sources[next++] ?? { source: '', words: '' };
       out.push({ type: 'source', attrs: { ...source }, ...(marks.length > 0 ? { marks } : {}) });
     }
     flush();
@@ -221,25 +228,28 @@ function inlineNodes(text: string): DocNode[] {
 
 /**
  * The line with each construct the field cannot edit as marks put aside into `sources` and a
- * `HOLE` left in its place, and each `_` written as the stand-in. It reads as `parseInline` does:
- * an escape, a code span, a date, a status, a link (a link's label read the same way, its address
- * left as it is).
+ * `HOLE` left in its place, each `_` written as the stand-in, and a backslash that escapes nothing
+ * on a board written so the page's reader keeps it. It reads as `parseInline` does: an escape, a
+ * code span, a date, a status, a link (its label read the same way, its address handed on with its
+ * parentheses encoded).
  */
-function scan(text: string, sources: Source[]): string {
+function scan(text: string, sources: Source[], atLineStart = false): string {
   let out = '';
   let i = 0;
   const aside = (source: Source) => { sources.push(source); out += HOLE; };
   while (i < text.length) {
     const rest = text.slice(i);
     const ch = text[i] ?? '';
-    if (ch === '\\' && rest.length > 1) {
-      const escaped = rest.slice(0, 2);
-      if ([HOLE, UNDERSCORE, PAIRED].includes(rest[1] ?? '')) aside({ source: escaped, words: rest[1] ?? '' });
-      else out += escaped;
+    if (ch === '\\') {
+      const next = rest[1] ?? '';
+      if (next === HOLE || next === UNDERSCORE) aside({ source: rest.slice(0, 2), words: next });
+      // `1\.` at a line's start is a number that is no list item (§2.4).
+      else if (ESCAPABLE.has(next) || (next === '.' && atLineStart && /^ *\d+$/u.test(text.slice(0, i)))) out += rest.slice(0, 2);
+      else { out += '\\\\'; i += 1; continue; }
       i += 2;
       continue;
     }
-    if (ch === HOLE || ch === UNDERSCORE || ch === PAIRED) {
+    if (ch === HOLE || ch === UNDERSCORE) {
       aside({ source: ch, words: ch });
       i++;
       continue;
@@ -261,52 +271,35 @@ function scan(text: string, sources: Source[]): string {
     }
     const link = LINK.exec(rest);
     if (link) {
-      const [whole, bang, label = '', href = ''] = link;
+      const [whole, bang, label = '', written = ''] = link;
+      const href = decodedParens(written);
       const address = parseAddress(href);
       const words = label.replace(/\\(.)/gsu, '$1');
       if (address) aside({ source: whole, words, chip: { ...address, ...(words !== '' ? { label: words } : {}) } });
       // A picture and a link to any scheme but http and https stay the characters they were written with (§2.4).
       else if (bang !== '' || !/^https?:\/\//iu.test(href)) aside({ source: whole, words: whole });
-      else out += `[${scan(label, sources)}](${href})`;
+      else out += `[${scan(label, sources)}](${encodedParens(href)})`;
       i += whole.length;
       continue;
     }
-    out += ch === '_' ? UNDERSCORE : ch;
+    // A bracket that starts no link here starts none for the page's reader either.
+    out += ch === '_' ? UNDERSCORE : ch === '[' ? '\\[' : ch;
     i++;
   }
   return out;
 }
 
-/** Pairs of `_` and `__` around words are no mark on a board: each of theirs becomes `PAIRED`, a lone one stays itself. */
-function pairsMarked(nodes: DocNode[]): DocNode[] {
-  const all = nodes.map((node) => (node.type === 'text' ? node.text ?? '' : '\u0000')).join('');
-  if (!all.includes(UNDERSCORE)) return nodes;
-  const gone = new Set<number>();
-  const pair = new RegExp(`(${UNDERSCORE}${UNDERSCORE}?)(?=[^\\s${UNDERSCORE}])([^\\u0000]*?[^\\s${UNDERSCORE}])\\1`, 'gu');
-  for (const match of all.matchAll(pair)) {
-    const at = match.index ?? 0;
-    const width = (match[1] ?? '').length;
-    for (let i = 0; i < width; i++) {
-      gone.add(at + i);
-      gone.add(at + match[0].length - 1 - i);
-    }
-  }
-  let offset = 0;
-  return nodes.map((node) => {
-    if (node.type !== 'text') { offset += 1; return node; }
-    const source = node.text ?? '';
-    let kept = '';
-    for (let i = 0; i < source.length; i++) kept += gone.has(offset + i) ? PAIRED : source[i];
-    offset += source.length;
-    return { ...node, text: kept };
-  });
-}
+/** A list item's marker as drawn: a bullet, or the number as it was written. */
+export const markerOf = (list: NonNullable<Paragraph['list']>) => (list.kind === 'bullet' ? '•' : `${list.digits ?? list.n}.`);
 
 const sameMarks = (a: Run, b: Run) => a.bold === b.bold && a.italic === b.italic && a.strike === b.strike && a.href === b.href;
 
-/** The plain words of a text, its marks and markers left out: what a list reads and a search finds. */
-export function plainOf(markdown: string): string {
-  return runsOf(markdown).map((p) => p.runs.map((run) => run.text).join('')).join('\n');
+/**
+ * The plain words of a text, its marks and markers left out: what a list and a screen reader read
+ * and a search finds. A chip reads as its name, or the label it was written with.
+ */
+export function plainOf(markdown: string, chipName?: ChipName): string {
+  return runsOf(markdown).map((p) => p.runs.map((run) => (run.chip ? chipName?.(run.chip) || run.chip.label || '' : run.text)).join('')).join('\n');
 }
 
 // --- Lines --------------------------------------------------------------------------------------
@@ -362,7 +355,7 @@ export function layoutText(markdown: string, box: TextBox, measure: Measurer, ch
   const step = size * LINE_HEIGHT;
   const lines: TextLine[] = [];
   for (const paragraph of runsOf(markdown)) {
-    const marker = paragraph.list ? (paragraph.list.kind === 'bullet' ? '•' : `${paragraph.list.n}.`) : undefined;
+    const marker = paragraph.list ? markerOf(paragraph.list) : undefined;
     const markerWidth = marker ? measure.width(marker, { size }) : 0;
     const indent = marker ? Math.max(LIST_INDENT * size, markerWidth + 0.5 * size) : 0;
     const room = Math.max(size, box.width - 2 * padding - indent);
@@ -576,13 +569,14 @@ export function detailOf(size: number, zoom: number, side: number): 'words' | 'b
 
 /**
  * A text as the editing field's first document: each line a paragraph, the list lines of one kind
- * in a row one list, the inline marks as the field's marks, and every other construct a `source`
- * node that keeps its characters and shows the words the board draws (a chip its name).
+ * in a row one list (a numbered item keeps its number as written, `number`), the inline marks as
+ * the field's marks, and every other construct a `source` node that keeps its characters and shows
+ * the words the board draws (a chip its name).
  */
 export function docOfText(markdown: string, chipName?: ChipName): DocNode {
   const content: DocNode[] = [];
   for (const { list, rest } of linesOf(markdown)) {
-    const inline = inlineNodes(rest).map((node): DocNode => {
+    const inline = inlineNodes(rest, !list).map((node): DocNode => {
       if (node.type !== 'source') return node;
       const source = node.attrs as unknown as Source;
       const words = source.chip ? chipName?.(source.chip) || source.words || '…' : source.words;
@@ -592,7 +586,7 @@ export function docOfText(markdown: string, chipName?: ChipName): DocNode {
     if (!list) { content.push(block); continue; }
     const type = list.kind === 'bullet' ? 'bulletList' : 'orderedList';
     const last = content.at(-1);
-    const item: DocNode = { type: 'listItem', content: [block] };
+    const item: DocNode = { type: 'listItem', ...(list.digits !== undefined ? { attrs: { number: list.digits } } : {}), content: [block] };
     if (last?.type === type) last.content?.push(item);
     else content.push({ type, ...(type === 'orderedList' ? { attrs: { start: list.n } } : {}), content: [item] });
   }
@@ -601,9 +595,40 @@ export function docOfText(markdown: string, chipName?: ChipName): DocNode {
 
 /**
  * The field's document as the board's Markdown: one line per paragraph and per list item, a nested
- * list lifted to the one level in its order (`specification.md` §2.4), a line break a new line.
+ * list lifted to the one level in its order (`specification.md` §2.4), a line break a new line. A
+ * numbered item writes the number it was written with, a new one the number after the item before.
+ * Given the text the field opened with, a line whose words and marks are unchanged is written as it
+ * was written, escapes and all: opening the field and leaving it changes no character.
  */
-export function textOfDoc(doc: DocNode): string {
+export function textOfDoc(doc: DocNode, original?: string): string {
+  const lines = canonicalLines(doc);
+  if (original === undefined) return lines.join('\n');
+  const kept = keptLines(original);
+  const taken = new Map<string, number>();
+  return lines.map((line) => {
+    const was = kept.get(line);
+    const at = taken.get(line) ?? 0;
+    if (!was || at >= was.length) return line;
+    taken.set(line, at + 1);
+    return was[at] ?? line;
+  }).join('\n');
+}
+
+let lastKept: { original: string; lines: Map<string, string[]> } | undefined;
+
+/** Each line of a text by the line the writer would write for it; remembered for the open field. */
+function keptLines(original: string): Map<string, string[]> {
+  if (lastKept?.original === original) return lastKept.lines;
+  const lines = new Map<string, string[]>();
+  for (const line of original.replace(/\r\n?/gu, '\n').split('\n')) {
+    const canonical = canonicalLines(docOfText(line)).join('\n');
+    lines.set(canonical, [...(lines.get(canonical) ?? []), line]);
+  }
+  lastKept = { original, lines };
+  return lines;
+}
+
+function canonicalLines(doc: DocNode): string[] {
   const lines: string[] = [];
   const walk = (nodes: readonly DocNode[], list?: { kind: 'bullet' | 'number'; next: number }) => {
     for (const node of nodes) {
@@ -613,43 +638,57 @@ export function textOfDoc(doc: DocNode): string {
         walk(node.content ?? [], own);
       } else if (node.type === 'listItem' || node.type === 'taskItem') {
         const [first, ...rest] = node.content ?? [];
-        const marker = list?.kind === 'number' ? `${list.next++}. ` : '- ';
-        for (const line of first && !/List$/u.test(first.type) ? inlineLines(first.content ?? []) : ['']) lines.push(marker + line);
+        let marker = '- ';
+        if (list?.kind === 'number') {
+          const own = node.attrs?.['number'];
+          const digits = typeof own === 'string' && /^\d{1,9}$/u.test(own) ? own : String(list.next);
+          list.next = Number(digits) + 1;
+          marker = `${digits}. `;
+        }
+        for (const line of first && !/List$/u.test(first.type) ? inlineLines(first.content ?? [], false) : ['']) lines.push(marker + line);
         walk(first && /List$/u.test(first.type) ? [first, ...rest] : rest, list);
       } else if (node.content && node.type !== 'paragraph' && node.type !== 'heading') {
         walk(node.content, list);
       } else {
-        for (const line of inlineLines(node.content ?? [])) lines.push(lineStart(line));
+        for (const line of inlineLines(node.content ?? [], true)) lines.push(lineStart(line));
       }
     }
   };
   walk(doc.content ?? []);
-  return lines.join('\n');
+  return lines;
 }
 
 /** A line that would read as a list item is written escaped, so it stays a plain line. */
 const lineStart = (line: string) => line.replace(/^( *)(-|\d+\.)( )/u, (_, spaces: string, mark: string, space: string) => `${spaces}${mark === '-' ? '\\-' : mark.replace('.', '\\.')}${space}`);
 
+/** A piece of a written line: a person's words (`literal`), or a mark's delimiter or a kept construct. */
+interface Written { text: string; literal: boolean }
+
+/** The characters the writer may have to escape in a person's words; `\` is escaped only where it would escape. */
+const MARKUP = ['*', '~', '`', '[', ']'] as const;
+
 /** Inline content as Markdown, cut into lines at its hard breaks. */
-function inlineLines(nodes: readonly DocNode[]): string[] {
-  const lines: string[] = [''];
+function inlineLines(nodes: readonly DocNode[], atLineStart: boolean): string[] {
+  const lines: { pieces: Written[]; meant: DocNode[] }[] = [{ pieces: [], meant: [] }];
   const order = ['link', 'bold', 'italic', 'strike'] as const;
   type Open = { type: (typeof order)[number]; href?: string };
   let open: Open[] = [];
-  const write = (text: string) => { lines[lines.length - 1] += text; };
+  const write = (text: string, literal = false) => { lines.at(-1)?.pieces.push({ text, literal }); };
   const close = (from: number) => {
     for (let i = open.length - 1; i >= from; i--) {
       const mark = open[i] as Open;
-      write(mark.type === 'link' ? `](${mark.href ?? ''})` : DELIMITER[mark.type]);
+      write(mark.type === 'link' ? `](${encodedParens(mark.href ?? '')})` : DELIMITER[mark.type]);
     }
     open = open.slice(0, from);
   };
   for (const node of nodes) {
-    if (node.type === 'hardBreak') { close(0); lines.push(''); continue; }
+    if (node.type === 'hardBreak') { close(0); lines.push({ pieces: [], meant: [] }); continue; }
     if (node.type === 'reference') {
       close(0);
       const attrs = node.attrs ?? {};
-      write(`[](hubtask:${String(attrs['kind'] ?? 'entry')}/${String(attrs['id'] ?? '')}${attrs['anchor'] ? `#${String(attrs['anchor'])}` : ''})`);
+      const source = `[](hubtask:${String(attrs['kind'] ?? 'entry')}/${String(attrs['id'] ?? '')}${attrs['anchor'] ? `#${String(attrs['anchor'])}` : ''})`;
+      write(source);
+      lines.at(-1)?.meant.push({ type: 'source', attrs: { source } });
       continue;
     }
     if (node.type !== 'text' && node.type !== 'source') continue;
@@ -663,18 +702,76 @@ function inlineLines(nodes: readonly DocNode[]): string[] {
     close(keep);
     for (const mark of wanted.slice(keep)) write(mark.type === 'link' ? '[' : DELIMITER[mark.type]);
     open = wanted;
-    // What the field kept as written is written so again; a line break in it would start a line.
-    write(node.type === 'source' ? String(node.attrs?.['source'] ?? '').replace(/\n/gu, ' ') : escapeText(node.text ?? ''));
+    const marks = wanted.map((mark) => ({ type: mark.type, ...(mark.href !== undefined ? { attrs: { href: mark.href } } : {}) }));
+    if (node.type === 'source') {
+      // What the field kept as written is written so again; a line break in it would start a line.
+      const source = String(node.attrs?.['source'] ?? '').replace(/\n/gu, ' ');
+      write(source);
+      lines.at(-1)?.meant.push({ type: 'source', attrs: { source }, marks });
+    } else {
+      write(node.text ?? '', true);
+      lines.at(-1)?.meant.push({ type: 'text', text: node.text ?? '', marks });
+    }
   }
   close(0);
-  return lines;
+  return lines.map(({ pieces, meant }) => fewestEscapes(pieces, meant, atLineStart));
 }
 
 const DELIMITER = { bold: '**', italic: '*', strike: '~~' } as const;
 
-/** Escapes what the board's grammar would read as a mark; a typed `_` and `` ` `` stay characters too. */
-function escapeText(text: string): string {
-  return text.replace(/([\\`*_~[\]()])/gu, '\\$1');
+/**
+ * A line written with as few escapes as read back the same: every character of the person's words
+ * that the reader could take for a mark is escaped, then each kind of them is left bare where the
+ * line still reads as meant. Stored text is never longer than it needs to be (§4.5).
+ */
+function fewestEscapes(pieces: readonly Written[], meant: readonly DocNode[], atLineStart: boolean): string {
+  const present = MARKUP.filter((ch) => pieces.some((piece) => piece.literal && piece.text.includes(ch)));
+  let escaped = new Set<string>(present);
+  let best = written(pieces, escaped);
+  if (present.length === 0) return best;
+  const want = shapeOf(meant);
+  if (shapeOf(inlineNodes(best, atLineStart)) !== want) return best;
+  for (const ch of present) {
+    const fewer = new Set(escaped);
+    fewer.delete(ch);
+    const candidate = written(pieces, fewer);
+    if (shapeOf(inlineNodes(candidate, atLineStart)) === want) { escaped = fewer; best = candidate; }
+  }
+  return best;
+}
+
+/** The pieces as one line, `escaped` characters of the words escaped, a backslash escaped where what follows would make it an escape. */
+function written(pieces: readonly Written[], escaped: ReadonlySet<string>): string {
+  let out = '';
+  for (let p = pieces.length - 1; p >= 0; p--) {
+    const piece = pieces[p] as Written;
+    if (!piece.literal) { out = piece.text + out; continue; }
+    let text = '';
+    for (let i = piece.text.length - 1; i >= 0; i--) {
+      const ch = piece.text[i] ?? '';
+      const after = text[0] ?? out[0] ?? '';
+      if (escaped.has(ch)) text = `\\${ch}${text}`;
+      else if (ch === '\\' && (ESCAPABLE.has(after) || after === '.' || after === HOLE || after === UNDERSCORE)) text = `\\\\${text}`;
+      else text = ch + text;
+    }
+    out = text + out;
+  }
+  return out;
+}
+
+/** What a line reads as, for comparing two writings of it: its words and constructs with their marks, adjacent words of the same marks joined. */
+function shapeOf(nodes: readonly DocNode[]): string {
+  const parts: [string, string, string][] = [];
+  for (const node of nodes) {
+    const marks = (node.marks ?? []).filter((mark) => mark.type in DELIMITER || mark.type === 'link')
+      .map((mark) => (mark.type === 'link' ? `link=${String(mark.attrs?.['href'] ?? '')}` : mark.type)).sort().join(',');
+    if (node.type === 'source') { parts.push(['s', String(node.attrs?.['source'] ?? ''), marks]); continue; }
+    if (node.type !== 'text') continue;
+    const last = parts.at(-1);
+    if (last && last[0] === 't' && last[2] === marks) last[1] += node.text ?? '';
+    else parts.push(['t', node.text ?? '', marks]);
+  }
+  return JSON.stringify(parts);
 }
 
 /** The server's bound on an object's words, in characters (`whiteboards.element_text_too_long`). */

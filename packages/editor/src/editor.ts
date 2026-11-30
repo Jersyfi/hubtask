@@ -11,12 +11,14 @@
  * (rule 15). A caret's colour is a class (`page-caret--0` … `--7`), not a value.
  */
 
-import { Editor, Extension, Node, mergeAttributes, type JSONContent } from '@tiptap/core';
+import { Editor, Extension, Node, markInputRule, markPasteRule, mergeAttributes, resolveExtensions, type JSONContent } from '@tiptap/core';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import type * as Y from 'yjs';
 
@@ -721,7 +723,35 @@ export interface TextEditorOptions {
    * whether it acted. None acts while a composition is under way (IME).
    */
   readonly keys?: Readonly<Record<string, () => boolean>>;
+  /**
+   * How far a list item's words stand in after its marker (`•`, or a number as written), in
+   * pixels: the board's layout decides, so the field breaks and places the lines where it does.
+   */
+  readonly listIndent?: (marker: string) => number;
 }
+
+/** A list item's marker in the field, as the board draws it: `•`, or its own number, else the one after the item before. */
+export function itemMarkers(doc: PMNode): { pos: number; marker: string }[] {
+  const out: { pos: number; marker: string }[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name !== 'bulletList' && node.type.name !== 'orderedList') return true;
+    let next = Number(node.attrs['start'] ?? 1) || 1;
+    node.forEach((item, offset) => {
+      const own = item.attrs['number'];
+      const digits = node.type.name === 'bulletList' ? undefined : typeof own === 'string' && /^\d{1,9}$/u.test(own) ? own : String(next);
+      if (digits !== undefined) next = Number(digits) + 1;
+      out.push({ pos: pos + 1 + offset, marker: digits === undefined ? '•' : `${digits}.` });
+    });
+    return false;
+  });
+  return out;
+}
+
+/** Bold and italic written with `*` only: on a board `_` is no mark (§2.4 of the whiteboard's specification). */
+const STAR_BOLD = /(?:^|\s)(\*\*(?!\s+\*\*)((?:[^*]+))\*\*(?!\s+\*\*))$/u;
+const STAR_BOLD_PASTED = /(?:^|\s)(\*\*(?!\s+\*\*)((?:[^*]+))\*\*(?!\s+\*\*))/gu;
+const STAR_ITALIC = /(?:^|\s)(\*(?!\s+\*)((?:[^*]+))\*(?!\s+\*))$/u;
+const STAR_ITALIC_PASTED = /(?:^|\s)(\*(?!\s+\*)((?:[^*]+))\*(?!\s+\*))/gu;
 
 /**
  * What a whiteboard's words hold that the field does not edit as marks - a reference or a mention,
@@ -753,6 +783,11 @@ const BoardSource = Node.create({
  * headings, quotes, code or rules, which the board draws as their characters. Nothing is shared
  * while typing: the board writes the words once, when the field closes.
  */
+/** The names of every extension but those named: whose input and paste rules stay on. */
+function rulesBut(extensions: Parameters<typeof resolveExtensions>[0], without: readonly string[]): string[] {
+  return resolveExtensions(extensions).map((each) => each.name).filter((name) => !without.includes(name));
+}
+
 export function createTextEditor(options: TextEditorOptions): Editor {
   let made: Editor | undefined;
   const composing = () => made?.view.composing === true;
@@ -771,8 +806,27 @@ export function createTextEditor(options: TextEditorOptions): Editor {
       link: { openOnClick: false, autolink: false, protocols: [] },
       listItem: false,
     }),
-    // A board's list has one level: an item splits on Enter and never nests or lifts on Tab.
-    ListItem.extend({ addKeyboardShortcuts() { return { Enter: () => this.editor.commands.splitListItem(this.name) }; } }),
+    // A board's list has one level: an item splits on Enter and never nests or lifts on Tab. A
+    // numbered item keeps the number it was written with; the one Enter makes has none of its own.
+    ListItem.extend({
+      addKeyboardShortcuts() { return { Enter: () => this.editor.commands.splitListItem(this.name) }; },
+      addAttributes: () => ({ number: { default: null, keepOnSplit: false, rendered: false } }),
+      // The indent the layout gives the item's marker, set through the style object (the policy refuses a style attribute).
+      addNodeView: () => ({ node, decorations }) => {
+        const dom = document.createElement('li');
+        const indent = (all: readonly unknown[]) => {
+          const spec = (all as readonly { spec?: { indent?: number } }[]).find((each) => each.spec?.indent !== undefined)?.spec;
+          dom.style.setProperty('--indent', `${spec?.indent ?? 0}px`);
+        };
+        indent(decorations);
+        return {
+          dom,
+          contentDOM: dom,
+          update: (next, again) => { if (next.type !== node.type) return false; indent(again); return true; },
+          ignoreMutation: (mutation) => mutation.type === 'attributes' && mutation.target === dom,
+        };
+      },
+    }),
     Reference.configure({ fallback: '…' }),
     BoardSource,
     EmojiShortcodes,
@@ -780,6 +834,39 @@ export function createTextEditor(options: TextEditorOptions): Editor {
       name: 'boardKeys',
       priority: 1_000,
       addKeyboardShortcuts: () => own,
+    }),
+    Extension.create({
+      name: 'boardMarks',
+      addInputRules() {
+        const { bold, italic } = this.editor.schema.marks;
+        return bold && italic ? [markInputRule({ find: STAR_BOLD, type: bold }), markInputRule({ find: STAR_ITALIC, type: italic })] : [];
+      },
+      addPasteRules() {
+        const { bold, italic } = this.editor.schema.marks;
+        return bold && italic ? [markPasteRule({ find: STAR_BOLD_PASTED, type: bold }), markPasteRule({ find: STAR_ITALIC_PASTED, type: italic })] : [];
+      },
+    }),
+    Extension.create({
+      name: 'boardMarkers',
+      addProseMirrorPlugins: () => [new Plugin({
+        key: new PluginKey('boardMarkers'),
+        props: {
+          decorations: (state) => DecorationSet.create(state.doc, itemMarkers(state.doc).flatMap(({ pos, marker }) => {
+            const item = state.doc.nodeAt(pos);
+            const indent = options.listIndent?.(marker) ?? 0;
+            return item ? [
+              Decoration.node(pos, pos + item.nodeSize, {}, { indent }),
+              Decoration.widget(pos + 2, () => {
+                const span = document.createElement('span');
+                span.className = 'board-marker';
+                span.contentEditable = 'false';
+                span.textContent = marker;
+                return span;
+              }, { side: -1, ignoreSelection: true, marks: [], key: `marker:${marker}` }),
+            ] : [];
+          })),
+        },
+      })],
     }),
     Extension.create({
       name: 'boardLimit',
@@ -799,6 +886,9 @@ export function createTextEditor(options: TextEditorOptions): Editor {
     injectCSS: false,
     extensions,
     content: options.doc as JSONContent,
+    // Bold and italic from `_` and `__` would make marks a board's words do not have: only `boardMarks`' rules make them.
+    enableInputRules: rulesBut(extensions, ['bold', 'italic']),
+    enablePasteRules: rulesBut(extensions, ['bold', 'italic']),
     editorProps: { attributes: { class: 'board-field', role: 'textbox', 'aria-multiline': 'true', ...(options.label ? { 'aria-label': options.label } : {}) } },
     onUpdate: ({ editor: current }) => options.onChange?.(current.getJSON() as DocNode),
   });

@@ -57,7 +57,7 @@ test('an explicit line break starts a line, and an empty line is kept', () => {
   assert.equal(layout.lines[2]?.baseline, 10 + 10 + 2 * 13);
 });
 
-test('each format of the board is read into its run; what the board does not draw is drawn plain', () => {
+test('each format of the board is read into its run; what the board does not draw is drawn plain, `_` drawn as itself', () => {
   const [line] = runsOf('**fett** *kursiv* ~~durch~~ [Retro](https://example.org/retro) `code` __zwei__ _eins_ [x](ftp://host) a_b');
   assert.deepEqual(line?.runs, [
     { text: 'fett', bold: true },
@@ -67,7 +67,7 @@ test('each format of the board is read into its run; what the board does not dra
     { text: 'durch', strike: true },
     { text: ' ' },
     { text: 'Retro', href: 'https://example.org/retro' },
-    { text: ' code zwei eins [x](ftp://host) a_b' },
+    { text: ' code __zwei__ _eins_ [x](ftp://host) a_b' },
   ]);
   const [chips] = runsOf('[](hubtask:entry/0b6f6c3c-2a7e-4b8e-9d55-4c1f0f3f1a2b) bucht');
   assert.deepEqual(chips?.runs[0], { text: '', chip: { kind: 'entry', id: '0b6f6c3c-2a7e-4b8e-9d55-4c1f0f3f1a2b', anchor: null } });
@@ -80,7 +80,7 @@ test('each format of the board is read into its run; what the board does not dra
 
 test('list items: one level, the marker before the indent, the number kept', () => {
   const paragraphs = runsOf('Anmelden mit\n- Passkey\n   - QR-Code\n3. Passwort');
-  assert.deepEqual(paragraphs.map((p) => p.list), [undefined, { kind: 'bullet', n: 0 }, { kind: 'bullet', n: 0 }, { kind: 'number', n: 3 }]);
+  assert.deepEqual(paragraphs.map((p) => p.list), [undefined, { kind: 'bullet', n: 0 }, { kind: 'bullet', n: 0 }, { kind: 'number', n: 3, digits: '3' }]);
   const layout = layoutText('- Passkey\n3. Passwort', box(200), fixed);
   assert.equal(layout.lines[0]?.marker, '•');
   assert.equal(layout.lines[0]?.markerX, 10);
@@ -152,14 +152,14 @@ test('one level of list and the board\'s marks only: the field\'s document and t
     '**Anmelden mit**\n- Passkey\n- QR-Code fürs Handy\n- Passwort, als letzter Weg',
     '1. eins\n2. *zwei*\n3. ~~drei~~',
     'Siehe [die Retro](https://example.org/retro) und [](hubtask:entry/0b6f6c3c-2a7e-4b8e-9d55-4c1f0f3f1a2b)',
-    'snake\\_case und \\`tick\\` und 3 \\* 4',
+    'snake_case und \\`tick\\` und 3 * 4',
     '\\- kein Punkt\n1\\. keine Zahl',
     'Zeile eins\n\nZeile drei',
   ];
   for (const text of texts) assert.equal(textOfDoc(docOfText(text)), text, text);
-  // A typed underscore and backtick are written escaped, so they stay characters.
+  // A typed underscore needs no escape; a backtick pair is escaped, so it stays characters.
   const typed = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a_b `c` - d' }] }] };
-  assert.equal(textOfDoc(typed), 'a\\_b \\`c\\` - d');
+  assert.equal(textOfDoc(typed), 'a_b \\`c\\` - d');
   assert.deepEqual(runsOf(textOfDoc(typed))[0]?.runs, [{ text: 'a_b `c` - d' }]);
   // A pasted list of three levels becomes one level, every item in its order.
   const nested = {
@@ -201,7 +201,7 @@ test('editing keeps everything the words held: a mention\'s and a chip\'s label,
     `[@Clara Neumann](${PERSON}) fragt nach`,
     `[TAMA-31](${ENTRY}) und [](${ENTRY}#abschnitt)`,
     'Siehe [die Retro](https://example.org/retro_2026) heute',
-    '`code` und __zwei__ und _eins_ und a\\_b',
+    '`code` und __zwei__ und _eins_ und a_b',
     '**fett mit `code` drin** und [*kursiv* verlinkt](https://example.org)',
     ':date[2026-12-01] und :status[In Arbeit]{info}',
     '[x](ftp://host) und ![Bild](https://example.org/b.png) und [y](mailto:a@example.org)',
@@ -291,4 +291,101 @@ test('the export draws the lines the screen draws: the same words on the same li
     assert.deepEqual(exported[i]?.words, line.runs.map((run) => [Math.round((40 + run.x) * 10) / 10, run.text]));
   });
   assert.match(svg, /<tspan x="[\d.]+" font-weight="600">Sprint 25/u, 'bold is drawn bold');
+});
+
+test('people\'s words are drawn as written: `_` is no mark, and a backslash escapes only what §2.4 lists', () => {
+  const drawn = (text: string) => runsOf(text).map((p) => p.runs.map((run) => run.text).join('')).join('\n');
+  const cases: [string, string][] = [
+    ['snake_case_name', 'snake_case_name'],
+    ['user_id and file_name', 'user_id and file_name'],
+    ['__init__.py', '__init__.py'],
+    ['https://x.y/a_b_c', 'https://x.y/a_b_c'],
+    ['C:\\Users\\me', 'C:\\Users\\me'],
+    ['a\\nb \\> c \\', 'a\\nb \\> c \\'],
+    ['\\*kein\\* \\_ \\\\ \\[x\\]', '*kein* _ \\ [x]'],
+    ['_a_ *b*', '_a_ b'],
+  ];
+  for (const [text, want] of cases) assert.equal(drawn(text), want, text);
+  assert.deepEqual(runsOf('_a_ *b*')[0]?.runs, [{ text: '_a_ ' }, { text: 'b', italic: true }], 'italic is written with `*` only');
+  // Opened and left, or one other word edited: the backslashes stay as they were written.
+  for (const text of ['C:\\Users\\me und mehr', 'snake_case_name', '\\_alt\\_ geschrieben']) {
+    assert.equal(textOfDoc(docOfText(text), text), text);
+    assert.equal(textOfDoc(edited(docOfText(text), 'e', 'E'), text).replaceAll('E', 'e').length >= text.length - 2, true);
+  }
+  assert.equal(textOfDoc(edited(docOfText('C:\\Users\\me'), 'me', 'du'), 'C:\\Users\\me'), 'C:\\Users\\du');
+  // The writer escapes only what would read as a mark.
+  const typed = (text: string) => textOfDoc({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
+  assert.equal(typed('snake_case 2*3=6 a~b [x]'), 'snake_case 2*3=6 a~b [x]');
+  assert.equal(typed('*a* und ~~b~~ und [c](https://d.e)'), '\\*a\\* und \\~\\~b\\~\\~ und [c\\](https://d.e)');
+  assert.equal(typed('C:\\Users\\me \\*'), 'C:\\Users\\me \\\\*');
+});
+
+test('a numbered list keeps the numbers as written; a new item takes the next', () => {
+  for (const text of ['10. zehn\n1. eins', '007. sieben', '0. null\n5. fünf\n6. sechs']) {
+    assert.equal(textOfDoc(docOfText(text)), text, text);
+    assert.equal(textOfDoc(edited(docOfText(text), 'sieben', 'acht'), text), text.replace('sieben', 'acht'), text);
+  }
+  assert.equal(layoutText('007. sieben', box(200), fixed).lines[0]?.marker, '007.');
+  // An item made in the field carries no number of its own: it is the one after the item before.
+  const doc = docOfText('10. zehn');
+  const list = doc.content?.[0];
+  list?.content?.push({ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'elf' }] }] });
+  assert.equal(textOfDoc(doc), '10. zehn\n11. elf');
+});
+
+test('a link whose address holds parentheses is written so it reads back, and read in every written form', () => {
+  const href = 'https://de.wikipedia.org/wiki/Kafka_(Begriffsklärung)';
+  const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ziel', marks: [{ type: 'link', attrs: { href } }] }] }] };
+  const written = textOfDoc(doc);
+  assert.equal(written, '[Ziel](https://de.wikipedia.org/wiki/Kafka_%28Begriffsklärung%29)');
+  for (const text of [written, `[Ziel](${href})`, '[Ziel](https://de.wikipedia.org/wiki/Kafka_\\(Begriffsklärung\\))']) {
+    assert.deepEqual(runsOf(text)[0]?.runs, [{ text: 'Ziel', href }], text);
+    // Another word edited: the link is written again whole.
+    const again = textOfDoc(edited(docOfText(`${text} X`), ' X', ' Y'), `${text} X`);
+    assert.deepEqual(runsOf(again)[0]?.runs, [{ text: 'Ziel', href }, { text: ' Y' }], again);
+  }
+});
+
+test('property: any words are drawn whole, opening and leaving the field stores them unchanged, and an edit keeps every other character', () => {
+  const pieces = ['a', 'b', 'Z', '_', '__', '\\', '\\\\', '*', '**', '~', '~~', '[', ']', '(', ')', '`', '-', '- ', '1. ', '12. ', '1\\. ', '.', ' ', '  ', '\n', '#', '> ', '!', ':', '漢字', '😀', '👩‍👩‍👧', 'e\u0301', '[a](https://x.y/a_(b))', '[](hubtask:entry/0b6f6c3c-2a7e-4b8e-9d55-4c1f0f3f1a2b)', ':date[2026-01-01]', '%28', '@'];
+  const plainPieces = ['a', 'Z', '_', '__', '\\', '-', '(', ')', '.', ' ', '\n', '#', '!', ':', '漢字', '😀', '1. ', '- ', '1\\. ', 'e\u0301'];
+  const drawn = (text: string) => runsOf(text).map((p) => p.runs.map((run) => run.text).join('')).join('\n');
+  /** What a reader of §2.4 draws for words without marks: list markers off, an escape's backslash off. */
+  const model = (text: string) => text.split('\n').map((line) => {
+    const rest = /^ *- /u.test(line) ? line.replace(/^ *- /u, '') : /^ *\d{1,9}\. /u.test(line) ? line.replace(/^ *\d{1,9}\. /u, '') : line;
+    let out = '';
+    for (let i = 0; i < rest.length; i++) {
+      const ch = rest[i] ?? '';
+      const next = rest[i + 1] ?? '';
+      const lineStart = rest === line && next === '.' && /^ *\d+$/u.test(rest.slice(0, i));
+      if (ch === '\\' && ('*_~`[]()\\-'.includes(next) && next !== '' || lineStart)) { out += next; i++; } else out += ch;
+    }
+    return out;
+  }).join('\n');
+  for (let seed = 1; seed <= 3000; seed++) {
+    const random = seeded(seed * 7 + 1);
+    const pick = (from: readonly string[]) => from[Math.floor(random() * from.length)] ?? 'a';
+    const plain = storedText(Array.from({ length: 1 + Math.floor(random() * 12) }, () => pick(plainPieces)).join(''));
+    assert.equal(drawn(plain), model(plain), `seed ${seed} (i): ${JSON.stringify(plain)}`);
+    const text = storedText(Array.from({ length: 1 + Math.floor(random() * 12) }, () => pick(pieces)).join(''));
+    const doc = docOfText(text);
+    assert.equal(textOfDoc(doc, text), text, `seed ${seed} (ii): ${JSON.stringify(text)}`);
+    assert.equal(drawn(textOfDoc(doc)), drawn(text), `seed ${seed}: the shortest writing draws the same`);
+    // Words that are never part of a mark are all drawn.
+    const kept = (s: string) => [...s].filter((ch) => /[\p{L}\p{N}_#!:%@>]/u.test(ch) && !/\d/u.test(ch)).sort().join('');
+    if (!text.includes('](') && !text.includes(':date[')) assert.equal(kept(drawn(text)), kept(text.replace(/^ *(- |\d{1,9}\. )/gmu, '')), `seed ${seed} (i): ${JSON.stringify(text)}`);
+    // One word added to the first words of the text: the rest of the lines stand as written.
+    const lines = text.split('\n');
+    let changed = false;
+    const once = (node: ReturnType<typeof docOfText>): ReturnType<typeof docOfText> => {
+      if (!changed && node.type === 'text') { changed = true; return { ...node, text: `${node.text ?? ''}Q` }; }
+      return { ...node, ...(node.content ? { content: node.content.map(once) } : {}) };
+    };
+    const edit = once(doc);
+    const after = textOfDoc(edit, text);
+    assert.equal(textOfDoc(docOfText(after)), textOfDoc(edit), `seed ${seed}: the edit reads back as made: ${JSON.stringify(after)}`);
+    const afterLines = after.split('\n');
+    assert.equal(afterLines.length, lines.length);
+    assert.equal(afterLines.filter((line, i) => line !== lines[i]).length <= (changed ? 1 : 0), true, `seed ${seed}: one line changed: ${JSON.stringify([text, after])}`);
+  }
 });
