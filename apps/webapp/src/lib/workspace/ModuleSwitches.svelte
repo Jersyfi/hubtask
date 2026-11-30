@@ -629,12 +629,14 @@
   {@const codes = productCodes(state.module)}
   {@const reason = unavailableBecause(state, place, manifest.value?.modules_on)}
   {@const changes = state.on ? changesOf(state.options) : 0}
+  <!-- *Back to the standard set* at the foot's start (#s10f), the bundle's note after it. -->
   {#snippet backAct()}
     <Button tone="secondary" size="sm" icon="repeat" isBusy={busy === state.module} busyLabel={t('app.workspace.saving')}
       onclick={() => askBack(state)}>{t('app.products.back_to_standard')}</Button>
+    {#if bundleNote(state)}<span class="foot-note">{bundleNote(state)}</span>{/if}
   {/snippet}
   <div class="module" data-module={state.module} data-setting={`module.${state.module.toLowerCase()}`}>
-    <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...markOf(state.module)} footNote={bundleNote(state)} footAct={changes > 0 ? backAct : undefined}>
+    <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...markOf(state.module)} footNote={changes > 0 ? undefined : bundleNote(state)} footAct={changes > 0 ? backAct : undefined}>
       {#snippet status()}
         {#if state.on && changes > 0}<StateLozenge label={t('app.products.changes', { count: changes })} tone="warning" shape="tag" />
         {:else if state.on && (state.options?.length ?? 0) > 0}<StateLozenge label={t('app.products.standard_set')} tone="success" shape="tag" />{/if}
@@ -703,6 +705,7 @@
   .grid .wide { grid-column: 1 / -1; }
   .label { margin: var(--sp-050) 0 0; color: var(--text-subtle); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
   .allowed { display: flex; flex-direction: column; gap: var(--sp-050); }
+  .foot-note { margin-inline-start: var(--sp-100); }
   .state { display: flex; flex-direction: column; margin: 0; }
 
   .refusal { margin: 0; padding: 0 var(--sp-250) var(--sp-150); color: var(--text-danger); }

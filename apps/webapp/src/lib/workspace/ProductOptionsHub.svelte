@@ -6,7 +6,7 @@
   // is said before the switch acts, with *Add both*; switching off asks *Hide <option>?* with what
   // it holds here; an option the levels above do not allow stays visible, greyed, with its reason.
 
-  import { Button, Callout, OptionRow } from '@hubtask/design-system/components';
+  import { Button, Icon, OptionRow } from '@hubtask/design-system/components';
   import type { ModuleOption, ModuleState } from '@hubtask/sync-engine';
 
   import { modules } from '../data/modules.svelte.ts';
@@ -41,7 +41,7 @@
   }
   const needName = (need: string): string => {
     const [module, key] = need.split('.');
-    return key ? t(`app.products.${module}.${key}`) : t(productCodes(module ?? need).name);
+    return key ? t(`app.products.${module}.${key}`) : t(productCodes(module ?? need).need);
   };
 
   let drawn = $state<Record<string, boolean>>({});
@@ -128,12 +128,18 @@
           {/if}
           {#if needing?.option.option === option.option}
             <div class="needing" data-needing={option.option}>
-              <Callout tone="info" icon="plus" title={t('app.products.also_adds', { option: nameOf(option), need: needing.needs.map(needName).join(', ') })}>
-                <span class="acts">
-                  <Button tone="primary" size="sm" onclick={() => void addWithNeeds()}>{t('app.products.add_both')}</Button>
-                  <Button tone="secondary" size="sm" onclick={() => (needing = undefined)}>{t('app.products.add_cancel')}</Button>
+              <!-- #s10f's message: the info surface without a rule, the mark, the question and its
+                   two answers; a question in the row, not a note, so not a Callout. -->
+              <div class="asks">
+                <span class="mark"><Icon name="plus" size="sm" /></span>
+                <span class="body">
+                  <b>{t('app.products.also_adds', { option: nameOf(option), need: needing.needs.map(needName).join(', ') })}</b>
+                  <span class="acts">
+                    <Button tone="primary" size="sm" onclick={() => void addWithNeeds()}>{t('app.products.add_both')}</Button>
+                    <Button tone="secondary" size="sm" onclick={() => (needing = undefined)}>{t('app.products.add_cancel')}</Button>
+                  </span>
                 </span>
-              </Callout>
+              </div>
             </div>
           {/if}
           {#if busy === option.option}<p class="quiet" role="status">{t('app.workspace.saving')}</p>{/if}
@@ -159,6 +165,19 @@
   .core b { color: var(--text-primary); }
   .list { display: flex; flex-direction: column; }
   .needing { padding-block: var(--sp-050) var(--sp-100); }
+  .asks {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sp-100);
+    padding: var(--sp-100) var(--sp-150);
+    border-radius: var(--r-md);
+    background: var(--status-info-surface);
+    color: var(--text-primary);
+    font-size: var(--fs-090);
+  }
+  .asks .mark { display: inline-flex; margin-block-start: var(--sp-025); color: var(--status-info-accent); }
+  .asks .body { display: flex; flex-direction: column; gap: var(--sp-050); min-inline-size: 0; }
+  .asks b { font-weight: var(--fw-semibold); }
   .acts { display: inline-flex; flex-wrap: wrap; gap: var(--sp-100); margin-block-start: var(--sp-050); }
   .quiet { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
   .refusal { margin: 0; color: var(--text-danger); }

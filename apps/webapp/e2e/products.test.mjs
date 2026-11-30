@@ -272,6 +272,11 @@ test('chromium: a hub\'s Settings → Products says where it started, Lists and 
   await wiki.getByText('2 changes', { exact: true }).waitFor();
   await wiki.locator('[data-option="comments"]').getByText('Changed: off here', { exact: true }).waitFor();
   await wiki.locator('[data-option="verification"]').getByText('Changed: on here', { exact: true }).waitFor();
+  assert.equal(await isShown(wiki.locator('[data-option="help_articles"]').getByText('Needs the Service desk.', { exact: true })), true, 'a product the option needs is not named as #s10f names it');
+  // Back to the standard set stands at the foot's start (#s10f), before the bundle's note.
+  const back = await wiki.getByRole('button', { name: 'Back to the standard set', exact: true }).boundingBox();
+  const note = await wiki.getByText('From Kanban team', { exact: true }).boundingBox();
+  assert.ok(back.x < note.x, 'Back to the standard set does not stand at the foot\'s start');
   const goals = page.locator('[data-not-in-use] [data-module="GOALS"]').getByRole('switch', { name: 'On in this hub' });
   await goals.waitFor();
   assert.equal(await goals.getAttribute('aria-disabled'), null, 'a product the workspace allows cannot be switched on here');
@@ -306,6 +311,18 @@ test('chromium: Sprints says it also adds Estimates before it acts, and Add both
   await sprints.getByRole('switch').focus();
   await page.keyboard.press('Space');
   await sprints.getByText('Sprints also adds Estimates.', { exact: true }).waitFor({ timeout: 5_000 });
+  // The question is #s10f's message: the info surface, no rule at its start.
+  const asked = await sprints.locator('[data-needing]').evaluate((box) => {
+    const surface = box.firstElementChild;
+    const probe = document.createElement('span');
+    probe.style.background = 'var(--status-info-surface)';
+    box.append(probe);
+    const want = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const style = getComputedStyle(surface);
+    return { isInfo: style.backgroundColor === want, rule: style.borderInlineStartWidth };
+  });
+  assert.deepEqual(asked, { isInfo: true, rule: '0px' }, 'the also adds note is not the scene\'s message');
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT'), [], 'the switch acted before the need was said');
   assert.equal(await sprints.getByRole('switch').isChecked(), false, 'Sprints is drawn on before it was added');
   await sprints.getByRole('button', { name: 'Add both', exact: true }).focus();

@@ -48,7 +48,8 @@ test('a lock above the workspace names its level as a tag and a reason; none wit
 });
 
 test('a need is named as the reader knows it: an option by its name, a product by its own', () => {
-  assert.deepEqual(needsOf({ needs: ['planning.estimates', 'SERVICE_DESK'] }, (code) => code), ['app.products.planning.estimates', 'app.products.service_desk.name']);
+  assert.deepEqual(needsOf({ needs: ['planning.estimates', 'SERVICE_DESK'] }, (code) => code), ['app.products.planning.estimates', 'app.products.service_desk.need']);
+  assert.equal(SOURCE[productCodes('SERVICE_DESK').need], 'the Service desk', 'a product needed is not named as #s10f names it');
 });
 
 // #s10g, the catalogue the three products screens draw from (UC-WRK-50 check 18): the base's marks,

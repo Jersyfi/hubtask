@@ -41,9 +41,9 @@ const MARKS: Readonly<Record<ModuleState['module'], ProductMark>> = {
 export const markOf = (module: ModuleState['module']): ProductMark => MARKS[module];
 
 /** The message codes of a product's or a base card's name, line and core. */
-export function productCodes(key: string): { readonly name: string; readonly about: string; readonly core: string } {
+export function productCodes(key: string): { readonly name: string; readonly about: string; readonly core: string; readonly need: string } {
   const at = `app.products.${key.toLowerCase()}`;
-  return { name: `${at}.name`, about: `${at}.about`, core: `${at}.core` };
+  return { name: `${at}.name`, about: `${at}.about`, core: `${at}.core`, need: `${at}.need` };
 }
 
 /** The message code of an option's name: the settings file view reads the same. */
@@ -109,6 +109,6 @@ export const optionLockOf = (option: Pick<ModuleOption, 'locked_by'>) => lockOf(
 export function needsOf(option: Pick<ModuleOption, 'needs'>, name: (code: string) => string): string[] {
   return option.needs.map((need) => {
     const [module, key] = need.split('.');
-    return key ? name(`app.products.${module}.${key}`) : name(productCodes(module ?? need).name);
+    return key ? name(`app.products.${module}.${key}`) : name(productCodes(module ?? need).need);
   });
 }
