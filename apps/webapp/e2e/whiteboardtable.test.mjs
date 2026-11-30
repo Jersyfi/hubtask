@@ -127,6 +127,8 @@ test('chromium: a table put from Insert, its cells written across with Enter and
   t.after(() => context.close());
   await page.locator('[data-board-insert]').click();
   await page.getByRole('menuitem', { name: 'Table' }).click();
+  // Insert's table waits for the board: a press puts it three by three there (§2.5 place).
+  await clickAt(page, 400, 150);
   const table = canvas.locator('g.object.table');
   await table.waitFor({ timeout: 5_000 });
   assert.equal(await table.getAttribute('data-rows'), '3');
@@ -157,6 +159,28 @@ test('chromium: a table put from Insert, its cells written across with Enter and
   // Drawn: the head row bold, the words in their cells.
   assert.equal(await table.locator('tspan.bold', { hasText: 'Wer' }).count(), 1, 'the head row is not drawn bold');
   assert.equal(await table.getAttribute('data-rows'), '4');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a table drawn by dragging a rectangle with Insert\'s table takes the rows and columns it holds (§2.5 place, §7.1)', async (t) => {
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), [ELEMENTS[1]]);
+  t.after(() => context.close());
+  await page.locator('[data-board-insert]').click();
+  await page.getByRole('menuitem', { name: 'Table' }).click();
+  const saving = saveWhere(page, (elements) => elements.some((e) => e.kind === 'TABLE'));
+  // 640 wide and five rows of the least height (34.2 at size 14) high: four columns, five rows.
+  const drawn = await dragTo(page, await screenOf(page, 100, 150), 740, 321, { before: () => canvas.locator('[data-board-framing]').count() });
+  assert.equal(drawn, 1, 'the rectangle is not drawn while it is dragged');
+  const saved = (await saving).postDataJSON().elements.find((e) => e.kind === 'TABLE');
+  assert.ok(Math.abs(saved.x - 100) <= 1 && Math.abs(saved.y - 150) <= 1, `put at ${saved.x}, ${saved.y}, not at the rectangle's corner`);
+  assert.deepEqual([saved.rows, saved.cols], [5, 4]);
+  assert.deepEqual(saved.col_widths, [160, 160, 160, 160]);
+  assert.equal(saved.cells.length, 5);
+  const table = canvas.locator('g.object.table');
+  assert.equal(await table.getAttribute('data-cols'), '4');
+  // The tool springs back: the next press chooses, it puts no second table.
+  await clickAt(page, 600, 700);
+  assert.equal(await canvas.locator('g.object.table').count(), 1);
   assert.deepEqual(failures, []);
 });
 

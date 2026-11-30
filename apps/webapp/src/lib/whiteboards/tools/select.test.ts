@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { box, type Element, type Point } from '@hubtask/whiteboard';
 
 import { boxed, down, moved, resized, resizeFrom, rotateFrom, rotated, scaledPoints, sizedByKey, takesFrame } from './select.ts';
-import { sized } from './place.ts';
+import { down as placeDown, sized } from './place.ts';
 import type { PointerInfo, World } from './types.ts';
 
 const NOTE: Element = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100 };
@@ -175,6 +175,17 @@ test('a frame is drawn by dragging with its tool and keeps the size it was drawn
   const drawn = commandOf(sized(g, pointer({ x: 410, y: 320 })))?.args;
   assert.deepEqual(drawn, { kind: 'FRAME', at: { x: 10, y: 20 }, box: { x: 10, y: 20, width: 400, height: 300 } });
   assert.deepEqual(commandOf(sized(g, pointer({ x: 12, y: 21 })))?.args, { kind: 'FRAME', at: { x: 10, y: 20 } });
+});
+
+test('a table is put by a press at its three by three, or drawn by dragging a rectangle with Insert\'s table (§2.5 place)', () => {
+  const press = placeDown(pointer({ x: 10, y: 20 }), world({ tool: 'TABLE' }));
+  assert.deepEqual(press?.state, { kind: 'size', from: { x: 10, y: 20 }, to: { x: 10, y: 20 }, startX: 10, startY: 20, isTable: true });
+  assert.deepEqual(press?.effects, []);
+  const g = press?.state as Extract<NonNullable<typeof press>['state'], { kind: 'size' }>;
+  assert.deepEqual(sized(g, pointer({ x: 12, y: 21 })).map((e) => (e.kind === 'command' ? e.id : e.kind)), ['table.put', 'tool.used']);
+  assert.deepEqual(commandOf(sized(g, pointer({ x: 12, y: 21 })))?.args, { at: { x: 10, y: 20 } });
+  assert.deepEqual(commandOf(sized(g, pointer({ x: -390, y: 320 })))?.args, { at: { x: 10, y: 20 }, box: { x: -390, y: 20, width: 400, height: 300 } });
+  assert.equal(placeDown(pointer({ x: 10, y: 20 }), world({ tool: 'TABLE', isWritable: false })), undefined, 'a reader puts nothing');
 });
 
 test('a drag sends the pointer\'s distance since the press, however the pressed object stands (a peer or a lock holding it still)', () => {

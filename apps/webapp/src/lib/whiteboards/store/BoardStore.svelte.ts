@@ -22,7 +22,7 @@ import {
   isSaver, normalTurn, owesSave, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
-  MAX_COLS, MAX_ROWS, WIDTH_STEP, cellLayout, columnWidth, filled, gridOf, insertCol, insertRow, newTable, nextCell, rangeOf, removeCol, removeRow, stepCell, tableLayout, tableShape, valuesAs,
+  MAX_COLS, MAX_ROWS, WIDTH_STEP, cellLayout, columnWidth, filled, gridOf, insertCol, insertRow, newTable, nextCell, tableInBox, rangeOf, removeCol, removeRow, stepCell, tableLayout, tableShape, valuesAs,
   valuesCount, valuesFit, widthsOf, withWidth, wordsOfValue, MAX_ELEMENTS, tableText,
   type Cell, type Reshaped, type ValuesAs,
   type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type Side, type TemplateName, type TextAlign, type TextLayout, type TreeDirection, type Viewport,
@@ -1077,11 +1077,16 @@ export class BoardStore {
     return e?.kind === 'TABLE' ? e : undefined;
   }
 
-  /** Puts a new table where things land (§8.1), three by three with its head row, and chooses it. */
-  putTable(): void {
-    const at = this.landing();
-    const { id: _, x: __, y: ___, ...table } = newTable('', at);
-    const id = this.put('TABLE', at, { ...table, height: Math.ceil(this.#tableLayout({ id: '', x: 0, y: 0, ...table }).height) }, true);
+  /**
+   * Puts a new table and chooses it: three by three with its head row where things land (§8.1) or
+   * at a press, or with the rows and columns of a rectangle dragged with *Insert*'s table (§2.5).
+   */
+  putTable(at?: Point, drawn?: { x: number; y: number; width: number; height: number }): void {
+    const { id: _, x: __, y: ___, ...table } = drawn ? tableInBox('', drawn) : newTable('', at ?? { x: 0, y: 0 });
+    const height = Math.ceil(this.#tableLayout({ id: '', x: 0, y: 0, ...table }).height);
+    // Where it was pointed: the dragged rectangle's corner, or centred on the press; else where things land, aside.
+    const pointed = drawn ? { x: drawn.x, y: drawn.y } : at ? { x: Math.round(at.x - (table.width ?? 0) / 2), y: Math.round(at.y - height / 2) } : {};
+    const id = this.put('TABLE', at ?? this.landing(), { ...table, height, ...pointed }, !at);
     if (id) announcer.say(t('app.whiteboards.table_put', { rows: String(table.rows), cols: String(table.cols) }));
   }
 
@@ -1348,7 +1353,7 @@ export class BoardStore {
 
   /** The tool after one use (W-3), and the dock's word for it. */
   used(): void {
-    if (this.tool === 'LINK') { this.tool = 'select'; return; }
+    if (this.tool === 'LINK' || this.tool === 'TABLE') { this.tool = 'select'; return; }
     this.tool = afterUse(this.tool, this.held);
     if (this.tool === 'select') this.held = false;
   }

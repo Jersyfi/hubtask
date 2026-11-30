@@ -55,12 +55,13 @@
   ]);
 
   // *Insert*'s items in the palette too (§11.4), while the board is open and its person may write.
-  $effect(() => (writable ? palette.provide('whiteboard-insert', { rows: (words) => boardRows(menuActs(insertItems, insertChose), words, t('app.whiteboards.palette_heading')) }) : undefined));
+  // The palette is the keyboard's: its table is put at once where things land; the menu's waits for a press or a drag (§2.5).
+  $effect(() => (writable ? palette.provide('whiteboard-insert', { rows: (words) => boardRows(menuActs(insertItems, (id) => (id === 'table' ? store.putTable() : insertChose(id))), words, t('app.whiteboards.palette_heading')) }) : undefined));
 
   function insertChose(id: string) {
     if (id.startsWith('tool:')) store.pickTool(id.slice(5) as Tool, false);
     else if (id === 'redo') store.redo();
-    else if (id === 'table') store.putTable();
+    else if (id === 'table') store.pickTool('TABLE', false);
     else if (id === 'file') store.chooseFile();
     else if (id === 'entry') store.isPickingEntry = true;
     else if (id === 'template') store.isTemplating = true;

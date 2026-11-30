@@ -204,6 +204,7 @@
         void store.openPane('comments');
         break;
       case 'link.ask': store.askLink(effect.args.at); break;
+      case 'table.put': store.putTable(effect.args.at, effect.args.box); break;
       case 'history.undo': store.undo(); break;
       case 'tool.used': store.used(); break;
     }

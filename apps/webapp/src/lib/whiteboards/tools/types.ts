@@ -11,7 +11,8 @@ import type { Box, Element, ElementKind, Gap, Guide, Point, Side as BoardSide, V
 
 import type { DockTool } from '../dock.ts';
 
-export type Tool = DockTool | 'LINK';
+/** Besides the dock's: *Insert*'s web link and table, each waiting for the board to be pressed. */
+export type Tool = DockTool | 'LINK' | 'TABLE';
 
 /** A resize handle by its compass point, as `HandleSet` names it. */
 export type Grip = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
@@ -54,7 +55,7 @@ export type Gesture =
   /** The turn dragged: the angle from the centre to the press, and each chosen object's centre and turn at the press. */
   | { kind: 'rotate'; centre: Point; start: number; items: readonly Turning[] }
   /** A frame drawn by dragging with its tool, from the press to the pointer (L-6). */
-  | { kind: 'size'; from: Point; to: Point; startX: number; startY: number }
+  | { kind: 'size'; from: Point; to: Point; startX: number; startY: number; isTable?: true }
   /**
    * A line drawn with its tool or from a quick handle: from an object, or from `fromAt` on the empty
    * board, to the pointer. `side`: the quick handle's, whose press without a drag puts the
@@ -146,6 +147,7 @@ export interface CommandArgs {
   /** The comments open with a new thread at a board point, or at the chosen object. */
   'comment.place': { at: Point | undefined };
   'link.ask': { at: Point };
+  'table.put': { at: Point; box?: { x: number; y: number; width: number; height: number } };
   'history.undo': Record<string, never>;
   /** The tool after one use (W-3). */
   'tool.used': Record<string, never>;

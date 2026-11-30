@@ -146,6 +146,22 @@ export function newTable(id: string, at: { x: number; y: number }, size = 14): E
   };
 }
 
+/**
+ * A table drawn by dragging a rectangle (§2.5 `place`): as many columns of the new width and rows
+ * of the least height as the rectangle holds, at least one and at most the limits, the columns
+ * sharing its width out and never narrower than a drag allows (§7.1).
+ */
+export function tableInBox(id: string, box: { x: number; y: number; width: number; height: number }, size = 14): Element {
+  const cols = Math.min(MAX_COLS, Math.max(1, Math.round(box.width / NEW_COL_WIDTH)));
+  const rows = Math.min(MAX_ROWS, Math.max(1, Math.round(box.height / leastRowHeight(size))));
+  const each = Math.max(DRAG_MIN_WIDTH, Math.round(box.width / cols));
+  const widths = Array.from({ length: cols }, () => each);
+  return {
+    ...newTable(id, box, size), width: each * cols, height: rows * leastRowHeight(size), rows, cols, col_widths: widths,
+    cells: Array.from({ length: rows }, () => Array.from({ length: cols }, () => '')),
+  };
+}
+
 /** The members a change of a table's shape writes. */
 export type Reshaped = Required<Pick<Element, 'rows' | 'cols' | 'cells' | 'col_widths' | 'width'>>;
 

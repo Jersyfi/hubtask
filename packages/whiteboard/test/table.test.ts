@@ -7,7 +7,7 @@ import test from 'node:test';
 import * as Y from 'yjs';
 
 import {
-  Board, MAX_COLS, MAX_ROWS, cellAt, cellKey, cellOf, filled, gridOfRows, htmlTableOf, insertCol, insertRow, leastRowHeight, newTable, nextCell, readTsv, removeCol, removeRow, stepCell,
+  Board, MAX_COLS, MAX_ROWS, cellAt, cellKey, cellOf, filled, gridOfRows, htmlTableOf, insertCol, insertRow, leastRowHeight, newTable, nextCell, readTsv, tableInBox, removeCol, removeRow, stepCell,
   tableLayout, tsvOf, valuesAs, valuesCount, withWidth, wordsOfValue, cellLayout, type Element, type Measurer,
 } from '../src/index.ts';
 
@@ -226,4 +226,29 @@ test('the export draws a table as the screen does: its head row, its lines, ever
   assert.match(svg, /fill="sunken"/);
   for (const words of ['Was', 'Wer', 'Review', 'Jana']) assert.match(svg, new RegExp(`>${words}<`));
   assert.match(svg, /<path d="M100 0V[\d.]+M0 [\d.]+H200"/);
+});
+
+test('a table drawn by dragging takes the rows and columns its rectangle holds, within the limits (§2.5 place, §7.1)', () => {
+  const row = leastRowHeight(14);
+  // 3 × 3 as a press puts, from a rectangle of that size.
+  const three = tableInBox('t', { x: 10, y: 20, width: 480, height: 3 * row });
+  assert.deepEqual([three.x, three.y, three.rows, three.cols, three.col_widths], [10, 20, 3, 3, [160, 160, 160]]);
+  assert.equal(three.cells?.length, 3);
+  assert.ok(three.cells?.every((r) => r.length === 3 && r.every((c) => c === '')));
+  // A wide, low rectangle: more columns, one row; every column as wide as the rectangle shares out.
+  const wide = tableInBox('t', { x: 0, y: 0, width: 700, height: row });
+  assert.deepEqual([wide.rows, wide.cols], [1, 4]);
+  assert.deepEqual(wide.col_widths, [175, 175, 175, 175]);
+  assert.equal(wide.width, 700);
+  // A tall, narrow one: one column no narrower than a drag allows, many rows.
+  const tall = tableInBox('t', { x: 0, y: 0, width: 30, height: 12 * row });
+  assert.deepEqual([tall.rows, tall.cols, tall.col_widths], [12, 1, [48]]);
+  // Past the limits: 20 columns and 100 rows, never more.
+  const huge = tableInBox('t', { x: 0, y: 0, width: 40_000, height: 400 * row });
+  assert.deepEqual([huge.rows, huge.cols], [MAX_ROWS, MAX_COLS]);
+  assert.equal(huge.col_widths?.length, MAX_COLS);
+  // What the server takes: every drawn table passes `checkTable`.
+  for (const t of [three, wide, tall, huge]) assert.ok(serverTakes(t), JSON.stringify([t.rows, t.cols]));
+  // The head row is on, as on a table put by a press.
+  assert.equal(three.head, newTable('t', { x: 0, y: 0 }).head);
 });
