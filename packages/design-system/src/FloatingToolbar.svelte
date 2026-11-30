@@ -20,7 +20,7 @@
 
   import FloatingBar from './FloatingBar.svelte';
   import Toolbar from './Toolbar.svelte';
-  import { anchorTo, rectAnchor, type Box, type Placement, type RectAnchor } from './anchor.ts';
+  import { anchorTo, reconsider, rectAnchor, type Box, type Placement, type RectAnchor } from './anchor.ts';
   import { fitting } from './rowfit.ts';
 
   interface Props {
@@ -82,6 +82,8 @@
 
   $effect(() => {
     anchor?.place(within(box));
+    // Each place the box takes is judged afresh: the asked-for side wherever it has room.
+    if (anchor && bar) reconsider(bar);
   });
 
   /** Each item's width, kept while it is folded and so not drawn. */

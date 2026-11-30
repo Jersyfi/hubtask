@@ -358,6 +358,37 @@ for (const isSaver of [true, false]) {
   });
 }
 
+test('chromium: the bar stands above each chosen object with room above it, also after one near the top had it below (specification-client §11.2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const elements = [
+    { id: 'top', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'At the top', color_token: 'amber' },
+    { id: 'mid', kind: 'TEXT', x: 0, y: 640, width: 200, height: 40, text: 'In the middle' },
+    { id: 'low', kind: 'SHAPE', shape: 'ROUNDED', x: 400, y: 600, width: 160, height: 100, text: 'Beside it' },
+    { id: 'end', kind: 'STICKY', x: 0, y: 1250, width: 180, height: 150, text: 'At the end', color_token: 'green' },
+  ];
+  const { page, context, failures } = await open(browser, { elements });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
+  const bar = page.locator('[data-board-bar]');
+  const chosen = async (id, x, y) => {
+    const at = await screenOf(page, x, y);
+    await page.mouse.click(at.x, at.y);
+    await canvas.locator(`g.object.chosen[data-id="${id}"]`).waitFor({ timeout: 5_000 });
+    await bar.waitFor({ timeout: 5_000 });
+    // The bar is placed by the browser's anchoring: its box is read once it stands still.
+    await page.waitForFunction(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))));
+    return { object: await canvas.locator(`g.object.chosen[data-id="${id}"]`).boundingBox(), bar: await bar.boundingBox() };
+  };
+  const first = await chosen('top', 90, 75);
+  assert.ok(first.bar.y > first.object.y, 'the bar of a note under the top islands\' band did not go below it');
+  for (const [id, x, y] of [['mid', 100, 660], ['low', 480, 650]]) {
+    const { object, bar: placed } = await chosen(id, x, y);
+    assert.ok(placed.y + placed.height <= object.y, `the bar of ${id} stands below it although the board above is free`);
+  }
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a connector inside a frame is chosen by a click, its bar offers its routes and its removal', async (t) => {
   const browser = await sharedChromium(t);
   const elements = [

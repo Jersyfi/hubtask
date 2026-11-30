@@ -341,6 +341,17 @@ export function raiseToTopLayer(overlay: HTMLElement): () => void {
  * Ties an overlay to its trigger and returns the function that unties it: two declarations and no
  * listeners, the flip done by the engine during layout rather than a frame after it.
  */
+const reconsiderers = new WeakMap<HTMLElement, () => void>();
+
+/**
+ * An overlay whose anchor moved to another place - a canvas's bar under the next chosen object -
+ * stands again on the side it asks for where that side has room. The browser otherwise keeps the
+ * fallback it last took for as long as that still fits, so a bar sent below once stays below.
+ */
+export function reconsider(overlay: HTMLElement): void {
+  reconsiderers.get(overlay)?.();
+}
+
 export function anchorTo(trigger: HTMLElement, overlay: HTMLElement, { placement, standalone = false, isInTopLayer = false, isContained = false, tip }: AnchorOptions): () => void {
   if (tip) return tipTo(trigger, overlay, placement, tip, isInTopLayer);
   const id = `hbt-anchor-${++sequence}`;
@@ -360,9 +371,25 @@ export function anchorTo(trigger: HTMLElement, overlay: HTMLElement, { placement
   overlayRule.style.setProperty('position-anchor', `--${id}`);
   overlayRule.style.setProperty('position-area', positionArea(placement));
   // `flip-block` and `flip-inline` are the two the sides above can need; the shrunk one comes last.
-  overlayRule.style.setProperty('position-try-fallbacks', standalone ? STANDALONE : FALLBACKS);
+  const fallbacks = standalone ? STANDALONE : FALLBACKS;
+  overlayRule.style.setProperty('position-try-fallbacks', fallbacks);
+  // The same list spelled the other way for one frame: a change of the value the browser draws with
+  // is what makes it forget the fallback it last used and try the asked-for side first (`reconsider`).
+  // Asked again within that frame, it stays respelled: spelled back at once, nothing would change.
+  let isRespelled = false;
+  reconsiderers.set(overlay, () => {
+    if (isRespelled) return;
+    isRespelled = true;
+    overlayRule.style.setProperty('position-try-fallbacks', fallbacks.replace('flip-block flip-inline', 'flip-inline flip-block'));
+    // The next frame's callbacks run before that frame is drawn: spelled back only in the one after.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      isRespelled = false;
+      overlayRule.style.setProperty('position-try-fallbacks', fallbacks);
+    }));
+  });
 
   return () => {
+    reconsiderers.delete(overlay);
     lower();
     drop(target, anchorRule);
     drop(target, overlayRule);
