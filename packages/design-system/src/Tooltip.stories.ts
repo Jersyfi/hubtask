@@ -30,3 +30,10 @@ export const keys: Story = {
     'Tier E carries a shortcut: the keys stand after the name as `Kbd` on the bubble\'s fill, and the control names them in `aria-keyshortcuts`. A `detail` says in a few words what the control does, a quieter line under the name - a board\'s tool (W-12).',
   args: { mode: 'keys' },
 };
+
+export const drawn: Story = {
+  name: 'On a mark inside an SVG',
+  about:
+    'A canvas\'s mark is no HTML element and cannot be wrapped: the tooltip is given it as `control` and draws from a phantom over its box on the screen, measured as the pointer arrives. The mark keeps its own name; the bubble describes it.',
+  args: { mode: 'drawn' },
+};

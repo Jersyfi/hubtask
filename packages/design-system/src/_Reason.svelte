@@ -42,7 +42,7 @@
      * The control it describes: what is hovered, focused and tried. For a composite that states one
      * reason for its parts, the composite itself - its parts' events reach it.
      */
-    control: HTMLElement | null;
+    control: HTMLElement | SVGElement | null;
     /** What the bubble is drawn from, when that is not the control: a composite's mark. */
     anchor?: HTMLElement | null;
     /** What else forwards a click to the control - its `label` - and is guarded with it. */
@@ -137,7 +137,8 @@
   };
 
   $effect(() => {
-    const node = control;
+    // The events both kinds of control share, one overload for either.
+    const node: (Element & GlobalEventHandlers) | null = control;
     if (!node) return;
     // A composite's parts pass focus among themselves: leaving one for the next is not leaving.
     // Asked once focus has settled rather than from `relatedTarget`: WebKit moves focus between a
@@ -161,7 +162,7 @@
     node.addEventListener('focus', show, { capture: true });
     node.addEventListener('blur', onFocusout, { capture: true });
     node.addEventListener('keydown', onKeydown);
-    const lift = isGuarding ? guard([node, ...forwarders], show, guardOptions) : () => {};
+    const lift = isGuarding && node instanceof HTMLElement ? guard([node, ...forwarders], show, guardOptions) : () => {};
     return () => {
       clearTimeout(leaving);
       clearTimeout(resting);
@@ -214,7 +215,7 @@
   });
 
   $effect(() => {
-    const from = anchor ?? control;
+    const from = anchor ?? (control instanceof HTMLElement ? control : null);
     if (!isShowing || !from || !bubble) return;
     // Beside a menu, it stands clear of the menu rather than of its row.
     const within = from.parentElement?.closest<HTMLElement>('[data-hbt-anchored]') ?? null;

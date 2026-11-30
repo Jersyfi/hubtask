@@ -445,3 +445,14 @@ test('the handle set draws its turn and its quick handles\' plus from the icon s
   assert.match(set, /<DrawnIcon name="rotate-cw"/);
   assert.match(set, /<DrawnIcon name="plus"/);
 });
+
+// --- Tooltip on a mark inside an SVG ----------------------------------------------------------
+
+test('a tooltip describes a control it is given, and draws from a phantom over the screen box of one that is no HTML element', () => {
+  const tip = source('Tooltip.svelte');
+  assert.match(tip, /control\?: SVGElement \| null/);
+  assert.match(tip, /rectAnchor\(/);
+  assert.match(tip, /getBoundingClientRect\(\)/);
+  assert.match(tip, /<Reason [^>]*anchor=\{phantom\}/);
+  assert.match(source('_Reason.svelte'), /control: HTMLElement \| SVGElement \| null/);
+});
