@@ -12272,6 +12272,7 @@
   "app.whiteboards.card_failed": "The entry could not be changed: {reason}",
   "app.whiteboards.frame_name": "Frame {n}",
   "app.whiteboards.chosen": "{kind} chosen: {text}",
+  "app.whiteboards.chosen_bare": "{kind} chosen.",
   "app.whiteboards.kind_sticky": "Sticky note",
   "app.whiteboards.kind_stroke": "Drawing",
   "app.whiteboards.kind_shape": "Shape",

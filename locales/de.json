@@ -12272,6 +12272,7 @@
   "app.whiteboards.card_failed": "Der Eintrag konnte nicht geändert werden: {reason}",
   "app.whiteboards.frame_name": "Rahmen {n}",
   "app.whiteboards.chosen": "{kind} gewählt: {text}",
+  "app.whiteboards.chosen_bare": "{kind} gewählt.",
   "app.whiteboards.kind_sticky": "Haftnotiz",
   "app.whiteboards.kind_stroke": "Zeichnung",
   "app.whiteboards.kind_shape": "Form",

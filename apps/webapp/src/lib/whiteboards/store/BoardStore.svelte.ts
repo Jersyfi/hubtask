@@ -510,7 +510,11 @@ export class BoardStore {
   choose(ids: string[]): void {
     this.selected = withGroups(this.model.elements(), ids);
     const one = ids.length === 1 ? this.model.get(ids[0] ?? '') : undefined;
-    if (one) announcer.say(t('app.whiteboards.chosen', { kind: t(`app.whiteboards.kind_${one.kind.toLowerCase()}`), text: this.wordsOf(one) }));
+    if (!one) return;
+    // A shape without words is named by its outline, so the sentence never ends on nothing.
+    const kind = t(`app.whiteboards.kind_${one.kind.toLowerCase()}`);
+    const text = this.wordsOf(one) || (one.kind === 'SHAPE' ? t(`app.whiteboards.outline_${(one.shape ?? 'RECTANGLE').toLowerCase()}`) : '');
+    announcer.say(text ? t('app.whiteboards.chosen', { kind, text }) : t('app.whiteboards.chosen_bare', { kind }));
   }
 
   /** Takes the chosen objects off the board as one step, and offers the way back; a locked one stays, and the toast says how many (W-10). */
