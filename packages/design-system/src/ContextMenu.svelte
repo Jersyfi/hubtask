@@ -17,6 +17,8 @@
   interface Props {
     /** What the menu is called: whose acts these are. */
     label: string;
+    /** Whether the name stands above the items as their head, a small one, outside the list the arrows walk. */
+    isLabelShown?: boolean;
     items: readonly MenuItem[];
     /** Where it opens, in viewport pixels. */
     point: { x: number; y: number };
@@ -27,7 +29,7 @@
     onClose: () => void;
   }
 
-  const { label, items, point, isOpen, onselect, onClose }: Props = $props();
+  const { label, isLabelShown = false, items, point, isOpen, onselect, onClose }: Props = $props();
   const uid = $props.id();
   const id = `context-menu-${uid}`;
 
@@ -93,6 +95,7 @@
   <Sheet isOpen title={label} closeLabel={closeName() ?? ''} layer="popover" {items} onClose={() => close()} onselect={(chosen) => onselect(chosen)} />
 {:else if isOpen}
   <div class="surface" bind:this={surface} data-context-menu>
+    {#if isLabelShown}<p class="head" aria-hidden="true">{label}</p>{/if}
     <div {id} class="menu" role="menu" aria-label={label} tabindex="-1" bind:this={list} onkeydown={onKeydown}>
       {#each items as item, index (item.id)}
         {#if item.hasSeparatorBefore && index > 0}<hr class="separator" />{/if}
@@ -104,7 +107,7 @@
           tabindex={index === active ? 0 : -1}
           aria-disabled={item.disabledReason !== undefined ? 'true' : undefined}
           aria-keyshortcuts={item.shortcut?.aria}
-          aria-describedby={item.disabledReason !== undefined ? `${id}-${item.id}-reason` : undefined}
+          aria-describedby={[item.disabledReason !== undefined ? `${id}-${item.id}-reason` : undefined, item.description ? `${id}-${item.id}-description` : undefined].filter(Boolean).join(' ') || undefined}
           onclick={() => select(item)}
         >
           {#if item.icon}<Icon name={item.icon} size="sm" />{/if}
@@ -112,6 +115,7 @@
           {#if item.shortcut}
             <span class="shortcut" aria-hidden="true">{#each item.shortcut.drawn as key (key)}<Kbd size="sm">{key}</Kbd>{/each}</span>
           {/if}
+          {#if item.description}<span id={`${id}-${item.id}-description`} class="description">{item.description}</span>{/if}
           {#if item.disabledReason !== undefined}<span id={`${id}-${item.id}-reason`} class="reason">{item.disabledReason}</span>{/if}
         </button>
       {/each}
@@ -166,5 +170,18 @@
   .label { grid-column: 2; overflow-wrap: anywhere; }
   .shortcut { grid-column: 3; display: inline-flex; gap: var(--sp-025); padding-inline-start: var(--sp-200); }
   .reason { grid-column: 2; color: var(--text-secondary); font-size: var(--fs-075); }
+  /* A quieter line under the label, as Menu draws it. */
+  .description { grid-column: 2; color: var(--text-secondary); font-size: var(--fs-075); overflow-wrap: anywhere; }
+  /* The name as a section's head is set: small, spaced capitals in the subtle tone. */
+  .head {
+    margin: 0;
+    padding: calc(var(--sp-050) + var(--sp-025)) var(--sp-100) var(--sp-025);
+    color: var(--text-subtle);
+    font-size: var(--fs-065);
+    font-weight: var(--fw-semibold);
+    /* design-system-lint-ignore: tracking in em follows the type step it spaces */
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
   .separator { margin: var(--sp-050) 0; border: none; border-block-start: var(--bw-hairline) solid var(--border-subtle); }
 </style>

@@ -4,9 +4,16 @@
   import ContextMenu from './ContextMenu.svelte';
   import type { MenuItem } from './overlay.ts';
 
-  const { corner = 'none' }: { corner?: 'none' | 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end' } = $props();
+  const { corner = 'none', isPutting = false }: { corner?: 'none' | 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'; isPutting?: boolean } = $props();
 
-  const items: MenuItem[] = [
+  /** A canvas's small menu of what to put at a point: its name as its head, a line under two items. */
+  const PUT: MenuItem[] = [
+    { id: 'note', label: 'Note', icon: 'sticky-note' },
+    { id: 'shape', label: 'Shape', icon: 'shapes', description: 'The last one chosen: rounded' },
+    { id: 'text', label: 'Text', icon: 'type' },
+    { id: 'line', label: 'Just the line', icon: 'move-up-right', description: 'The end stays free', hasSeparatorBefore: true },
+  ];
+  const ACTS: MenuItem[] = [
     { id: 'copy', label: 'Copy', icon: 'copy', shortcut: { drawn: ['⌘', 'C'], aria: 'Meta+C' } },
     { id: 'duplicate', label: 'Duplicate', icon: 'copy', shortcut: { drawn: ['⌘', 'D'], aria: 'Meta+D' } },
     { id: 'task', label: 'Task from it', icon: 'square-check', hasSeparatorBefore: true },
@@ -39,7 +46,7 @@
   <p>Right-click anywhere here.</p>
   {#if chosen}<p>Chosen: {chosen}</p>{/if}
 </div>
-<ContextMenu label="Note" {items} point={open ?? { x: 0, y: 0 }} isOpen={!!open} onselect={(id) => (chosen = id)} onClose={() => (open = undefined)} />
+<ContextMenu label={isPutting ? 'Put here' : 'Note'} isLabelShown={isPutting} items={isPutting ? PUT : ACTS} point={open ?? { x: 0, y: 0 }} isOpen={!!open} onselect={(id) => (chosen = id)} onClose={() => (open = undefined)} />
 
 <style>
   .area {
