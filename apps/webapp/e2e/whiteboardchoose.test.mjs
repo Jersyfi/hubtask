@@ -52,8 +52,8 @@ const CARD_TARGET = {
   entry_type: 'task', completed: false, archived: false, collection_id: ITEMS[0].collection_id, assignee_id: null,
   status_name: 'To do', status_category: 'TODO', start_at: null, due_at: null,
 };
-const boardOf = (elements) => ({
-  id: BOARD_ID, hub_id: HUB.id, title: 'Choose', element_count: elements.length, elements, writable: true, trashed_at: null,
+const boardOf = (elements, writable = true) => ({
+  id: BOARD_ID, hub_id: HUB.id, title: 'Choose', element_count: elements.length, elements, writable, trashed_at: null,
   scene_bytes: JSON.stringify(elements).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-11-29T09:00:00Z',
   updated_by: OTHER.id, updated_at: '2026-11-29T09:00:00Z', version: 1, scene_version: 2,
 });
@@ -65,7 +65,7 @@ const FILE_RECORD = {
 };
 
 /** `isLive: false`: the live document never answers, so the board stays drawn from the scene the server saved. */
-async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, height = 900, refuses = false, isLive = true, clock = false } = {}) {
+async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, height = 900, refuses = false, isLive = true, clock = false, writable = true } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   // The page's clock, where a walk waits out the save's pause: it runs the pause, not the wall clock.
   if (clock) await page.clock.install();
@@ -111,7 +111,7 @@ async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, h
       }
       return route.fulfill({ json: boardOf(body.elements ?? elements) });
     }
-    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: boardOf(elements) });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: boardOf(elements, writable) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
     if (at.endsWith(`/media/${FILE_RECORD.id}`)) {
       return route.fulfill({ json: { ...FILE_RECORD, download: { url: `${served.origin}/api/v1/e2e-content/${FILE_RECORD.id}`, method: 'GET', expires_at: '2099-01-01T00:00:00Z' } } });
@@ -124,7 +124,7 @@ async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, h
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
   const canvas = page.getByRole('application');
   await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
-  if (isLive) await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  if (isLive) await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), writable ? 'Saved' : 'Read only', { timeout: 10_000 });
   return { page, context, failures, saved, canvas, socket };
 }
 
@@ -785,6 +785,92 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
 
 const patched = (page) => page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID), { timeout: 10_000 });
 const savedOf = (saved) => Object.fromEntries(saved.at(-1).elements.map((e) => [e.id, e]));
+
+// A table's bar and menu (§7.4, §11.3, scene table): the table's bar, the same bar on a chosen cell,
+// ⋯ holding what the right click's menu holds - the table's acts at its ends, or around the chosen
+// cell -, a locked table's bar and menu without them, and a reader without a bar or a menu.
+test('chromium: a table\'s bar and a cell\'s, ⋯ as the right click\'s menu, a locked table\'s and a reader\'s (§11.3, §7.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const table = (id, x, extra = {}) => ({
+    id, kind: 'TABLE', x, y: 0, width: 480, height: 103, rows: 3, cols: 3, col_widths: [160, 160, 160],
+    cells: [['Was', 'Wer', 'Bis'], ['Review', 'Jana', 'Fr'], ['', '', '']], ...extra,
+  });
+  const elements = [table('tb', 0), table('tl', 600, { locked: true })];
+  const { page, context, failures, canvas } = await open(browser, { elements });
+  t.after(() => context.close());
+  const TABLE_ROW = ['table.head', 'text.size', 'table.row.add', 'table.col.add', 'comment', 'lock', 'more'];
+  const labels = (menu) => menu.locator('[role=menuitem], [role=menuitemradio]').evaluateAll((all) => all.map((item) => item.querySelector('.label').textContent));
+  const moreMenu = async () => {
+    await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
+    const menu = page.getByRole('menu').last();
+    await menu.waitFor({ timeout: 5_000 });
+    const items = await labels(menu);
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached', timeout: 5_000 });
+    return items;
+  };
+  const rightMenu = async (x, y) => {
+    const at = await screenOf(page, x, y);
+    await page.mouse.click(at.x, at.y, { button: 'right' });
+    const menu = page.getByRole('menu', { name: 'Table' });
+    await menu.waitFor({ timeout: 5_000 });
+    const items = await labels(menu);
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached', timeout: 5_000 });
+    return items;
+  };
+  // The table chosen: its bar as scene table draws it, Kopfzeile pressed, its words named.
+  const at = await screenOf(page, 240, 50);
+  await page.mouse.click(at.x, at.y);
+  await page.locator('[data-board-bar]').waitFor({ timeout: 5_000 });
+  let bar = await barOf(page);
+  assert.deepEqual([bar.shown, bar.folded, bar.name], [TABLE_ROW, [], 'Table']);
+  const head = page.locator('[data-bar="table.head"] button');
+  assert.deepEqual([(await head.textContent()).trim(), await head.getAttribute('aria-pressed')], ['Head row', 'true']);
+  for (const [id, word] of [['table.row.add', 'Row'], ['table.col.add', 'Column']]) {
+    assert.equal((await page.locator(`[data-bar="${id}"] button`).textContent()).trim(), word);
+  }
+  const tableActs = ['Head row', 'Add a row', 'Add a column'];
+  const more = await moreMenu();
+  for (const act of tableActs) assert.ok(more.includes(act), `⋯ of a table lacks ${act}: ${more.join(', ')}`);
+  assert.deepEqual(await rightMenu(240, 50), more, 'the right click\'s menu is not ⋯\'s');
+  // A cell chosen: the same bar; ⋯ and the menu hold the acts around the cell instead.
+  const cell = await screenOf(page, 240, 50);
+  await page.mouse.click(cell.x, cell.y);
+  await page.locator('[data-board-cells="1:1-1:1"]').waitFor({ timeout: 5_000 });
+  bar = await barOf(page);
+  assert.deepEqual([bar.shown, bar.name], [TABLE_ROW, 'Table'], 'a chosen cell changes the bar');
+  const around = await moreMenu();
+  for (const act of ['Head row', 'Insert row above', 'Insert row below', 'Insert column left', 'Insert column right', 'Remove row', 'Remove column']) {
+    assert.ok(around.includes(act), `⋯ of a chosen cell lacks ${act}: ${around.join(', ')}`);
+  }
+  assert.ok(!around.includes('Add a row'), 'a chosen cell\'s menu adds at the end');
+  assert.deepEqual(await rightMenu(240, 50), around, 'the right click\'s menu on a cell is not ⋯\'s');
+  // A locked table: the locked bar, and no act of its rows, columns or head in ⋯ or the menu.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  const locked = await screenOf(page, 840, 50);
+  await page.mouse.click(locked.x, locked.y);
+  await page.locator('[data-board-bar]').waitFor({ timeout: 5_000 });
+  assert.deepEqual((await barOf(page)).shown, ['lock', 'comment', 'more']);
+  const lockedMore = await moreMenu();
+  for (const act of [...tableActs, 'Insert row above', 'Remove row']) assert.ok(!lockedMore.includes(act), `⋯ of a locked table holds ${act}`);
+  assert.deepEqual(await rightMenu(840, 50), lockedMore);
+  assert.equal(await canvas.locator('[data-board-row-grip], [data-board-col-grip]').count(), 0, 'a locked table offers its grips');
+  assert.deepEqual(failures, []);
+  // A reader: a cell may be chosen; no bar, no menu, no grip.
+  const reader = await open(browser, { elements, writable: false });
+  t.after(() => reader.context.close());
+  const read = await screenOf(reader.page, 240, 50);
+  await reader.page.mouse.click(read.x, read.y);
+  await reader.page.mouse.click(read.x, read.y);
+  await reader.page.locator('[data-board-cells="1:1-1:1"]').waitFor({ timeout: 5_000 });
+  assert.equal(await reader.page.locator('[data-board-bar]').count(), 0, 'a reader has a bar');
+  await reader.page.mouse.click(read.x, read.y, { button: 'right' });
+  assert.equal(await reader.page.getByRole('menu').count(), 0, 'a reader\'s right click opens a menu');
+  assert.equal(await reader.canvas.locator('[data-board-row-grip], [data-board-col-grip]').count(), 0, 'a reader is offered the grips');
+  assert.deepEqual(reader.failures, []);
+});
 
 test('chromium: the turn turns a note a quarter, with Shift in steps of 15°, and Rotate by 90° adds a quarter; the turned note is hit where it is drawn (UC-CNV-01 check 15)', async (t) => {
   const browser = await sharedChromium(t);
