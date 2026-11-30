@@ -355,7 +355,7 @@ test('chromium: a quick handle\'s drag let go on the empty board opens the small
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a locked connector has no end handles; an end let go on a locked object refuses, and says so (W-10)', async (t) => {
+test('chromium: a locked connector has no end handles; an end let go on a locked object attaches there, which does not change it (W-10, §5.4)', async (t) => {
   const browser = await sharedChromium(t);
   const lockedLine = ELEMENTS.map((e) => (e.id === 'c1' ? { ...e, locked: true } : e));
   const first = await open(browser, lockedLine);
@@ -369,9 +369,11 @@ test('chromium: a locked connector has no end handles; an end let go on a locked
   const { page, context, failures, canvas, saved } = await open(browser, lockedNote);
   t.after(() => context.close());
   await clickAt(page, 280, 50);
+  const attached = saveWhere(page, (elements) => elements.some((e) => e.id === 'c1' && e.to === 'n1'));
   await dragTo(page, await middleOf(canvas.locator('[data-handle="end-to"]')), 80, 360);
-  await page.getByRole('paragraph').filter({ hasText: 'Locked: unlock it first to change it.' }).waitFor({ timeout: 5_000 });
-  assert.ok(saved.every((body) => (body.elements ?? []).every((e) => e.id !== 'c1' || e.to === 's2')), 'the end attached to a locked object');
+  const note = (await attached).postDataJSON().elements.find((e) => e.id === 'n1');
+  assert.deepEqual([note.x, note.y, note.locked], [0, 300, true], 'the locked note changed');
+  assert.ok(saved.length > 0);
   assert.deepEqual(failures, []);
 });
 

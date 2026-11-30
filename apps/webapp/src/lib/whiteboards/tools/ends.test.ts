@@ -34,7 +34,7 @@ test('an end finds the object within 24 screen px and sets the side within 12 of
   assert.deepEqual(targetAt(world({ view: { x: 0, y: 0, zoom: 2, width: 1000, height: 800 } }), { x: 185, y: 350 }, false, []), {}, 'the reach is the screen\'s: 15 units are 30 px at 200 %');
   assert.deepEqual(targetAt(world(), { x: 250, y: 350 }, true, []), {}, 'Ctrl/⌘ keeps the end free');
   assert.deepEqual(targetAt(world(), { x: 250, y: 350 }, false, ['c']), {}, 'what is left out is not a target');
-  assert.deepEqual(targetAt(world(), { x: 650, y: 350 }, false, []), { target: 'l', side: undefined, isLocked: true }, 'a locked object is found, and said to be locked');
+  assert.deepEqual(targetAt(world(), { x: 650, y: 350 }, false, []), { target: 'l', side: undefined }, 'a locked object is found: a connector may be drawn to it (§5.4)');
   assert.deepEqual(targetAt(world(), { x: 150, y: 520 }, false, []), {}, 'a connector is no target');
 });
 
@@ -53,10 +53,10 @@ test('a chosen connector\'s end is dragged: the target and side follow the point
   assert.equal(own.target, undefined, 'the other end\'s object is not its target');
 });
 
-test('an end let go on a locked object, or of a locked connector, refuses (W-10); a still press changes nothing', () => {
+test('an end let go on a locked object attaches; a locked connector has no end to drag (W-10, §5.4); a still press changes nothing', () => {
   const start = endDown(pointer({ x: 400, y: 30 }), LINE, 'to') as Extract<Gesture, { kind: 'end' }>;
   const onLocked = endMoved(start, pointer({ x: 650, y: 350 }), world());
-  assert.deepEqual(endUp(onLocked, world()), [{ kind: 'command', id: 'locked.refused', args: {} }]);
+  assert.equal((endUp(onLocked, world())[0] as { args: { to: string } }).args.to, 'l');
   assert.equal(endDown(pointer({ x: 400, y: 30 }), { ...LINE, locked: true }, 'to'), undefined);
   assert.deepEqual(endUp(start, world()), [], 'not moved');
 });
@@ -90,11 +90,11 @@ test('a free line is dragged by its middle; an attached one is not, and a still 
   assert.deepEqual(labelMoved(labelDown(pointer({ x: 200, y: 525 }), FREE), pointer({ x: 240, y: 525 }), lockedWorld).effects, [{ kind: 'command', id: 'locked.refused', args: {} }]);
 });
 
-test('the draft is the line as it would be stored: ringed where it attaches, never on a locked object', () => {
+test('the draft is the line as it would be stored: ringed where it attaches, a locked object too', () => {
   const g: Gesture = { kind: 'connect', from: 'a', fromAt: { x: 100, y: 30 }, endX: 250, endY: 290, side: 'e', target: 'c', toSide: 'TOP' };
   const draft = draftOf(g, undefined, byId);
   assert.deepEqual([draft?.line.from, draft?.line.from_side, draft?.line.to, draft?.line.to_side, draft?.ring?.id, draft?.side], ['a', 'RIGHT', 'c', 'TOP', 'c', 'TOP']);
-  assert.equal(draftOf({ ...g, target: 'l', isLocked: true }, undefined, byId)?.ring, undefined);
+  assert.equal(draftOf({ ...g, target: 'l' }, undefined, byId)?.ring?.id, 'l');
   const end: Gesture = { kind: 'end', id: 'ab', end: 'to', at: { x: 800, y: 700 }, startX: 0, startY: 0, isMoved: true };
   assert.deepEqual(endsOf(draftOf(end, undefined, byId)?.line as Element, byId)[1].at, { x: 800, y: 700 });
   assert.equal(draftOf(undefined, undefined, byId), undefined);

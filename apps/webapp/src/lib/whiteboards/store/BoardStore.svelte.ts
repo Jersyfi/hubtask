@@ -994,12 +994,11 @@ export class BoardStore {
    * The next object of a tree from `of`, connected and its field open, as one step (§5.6, §5.8): a
    * child on the tree's side, a sibling after it under the same parent (a child where it has none),
    * or a copy beyond a side a quick handle names. The copy keeps the kind, colour, size and outline,
-   * not the words; the connector is angled with an arrow at its end and automatic sides. A locked
-   * object is not grown from (W-10).
+   * not the words; the connector is angled with an arrow at its end. A locked object grows too: the
+   * connector to it changes nothing it holds (§5.4).
    */
   grow(of: Element, how: 'child' | 'sibling' | Side): void {
     if (!this.writable) return;
-    if (of.locked) { this.refuse(); return; }
     const all = this.elements;
     const childrenOf = (e: Element) => all.filter((c) => c.kind === 'CONNECTOR' && c.from === e.id && c.to).map((c) => this.byId.get(c.to ?? '')).filter((k): k is Element => !!k && k.kind !== 'CONNECTOR');
     const others = all.filter((e) => e.kind !== 'CONNECTOR' && e.kind !== 'FRAME').map((e) => box(e));
@@ -1008,7 +1007,7 @@ export class BoardStore {
     const parent = above ? this.byId.get(above.from ?? '') : undefined;
     let from = of;
     let at: Point;
-    if (parent && !parent.locked) {
+    if (parent) {
       from = parent;
       at = siblingPlace(of, treeSide(parent, childrenOf(parent)), size, others);
     } else if (how === 'child' || how === 'sibling') {
@@ -1170,21 +1169,19 @@ export class BoardStore {
   /** Draws a connector between two objects, as dragging from one to the other does. */
   connectTo(from: string, to: string, announce = true): void {
     if (!to || to === from) return;
-    // A connector to a locked object would change what the lock holds still (W-10).
-    if (this.byId.get(from)?.locked || this.byId.get(to)?.locked) { this.refuse(); return; }
+    // A connector may be drawn to a locked object, which does not change (§5.4).
     this.model.add({ id: elementId(), kind: 'CONNECTOR', from, to, route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 });
     if (announce) announcer.say(t('app.whiteboards.connected'));
   }
 
   /**
    * A line the tool or a quick handle drew (§5.8, §6.5): each end attached, with the side it was
-   * let go on or none, or free at its point. A lock on either object refuses (W-10). Drawn with the
+   * let go on or none, or free at its point, a locked object among them (§5.4). Drawn with the
    * tool, the line is chosen, so its bar is at hand.
    */
   addLine(line: { from: string | null; fromSide: Side | null; fromAt: Point; to: string | null; toSide: Side | null; toAt: Point; announce: boolean }, then?: Element): string | undefined {
     const from = line.from ? this.byId.get(line.from) : undefined;
     const to = line.to ? this.byId.get(line.to) : undefined;
-    if (from?.locked || to?.locked) { this.refuse(); return undefined; }
     const id = elementId();
     const connector: Element = {
       id, kind: 'CONNECTOR', from: from ? from.id : null, to: to || then ? (to ?? then)?.id ?? null : null, route: 'STRAIGHT', start: 'NONE', end: 'ARROW',
@@ -1202,13 +1199,13 @@ export class BoardStore {
 
   /**
    * A connector's end let go (§6.5): attached to `to` with its side, or free at `at`, the other end
-   * kept where it is drawn, as one step. A locked connector or a locked object refuses (W-10).
+   * kept where it is drawn, as one step. A locked connector refuses; a locked object takes it (W-10, §5.4).
    * Decided on the objects drawn.
    */
   reattach(id: string, end: 'from' | 'to', to: string | null, side: Side | null, at: Point): void {
     const c = this.byId.get(id);
     if (!c || c.kind !== 'CONNECTOR') return;
-    if (c.locked || (to && this.byId.get(to)?.locked)) { this.refuse(); return; }
+    if (c.locked) { this.refuse(); return; }
     const patch = withEnd(c, end, to && this.byId.has(to) ? to : null, side, at, this.byId);
     this.#step(() => this.model.update(id, patch));
     announcer.say(t(patch[end] ? 'app.whiteboards.reattached' : 'app.whiteboards.end_freed'));

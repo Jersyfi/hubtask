@@ -19,7 +19,6 @@ type ConnectGesture = Extract<Gesture, { kind: 'connect' }>;
 export function down(pointer: PointerInfo, world: World, target: Element | undefined): Step<Gesture | undefined> | undefined {
   if (!world.isWritable || world.tool !== 'CONNECTOR') return undefined;
   const from = target && target.kind !== 'CONNECTOR' && target.kind !== 'STROKE' && !(target.kind === 'FRAME') ? target : undefined;
-  if (from?.locked) return { state: undefined, effects: [command('locked.refused', {})] };
   return { state: { kind: 'connect', from: from?.id, fromAt: pointer.at, endX: pointer.at.x, endY: pointer.at.y, startX: pointer.client.x, startY: pointer.client.y }, effects: [] };
 }
 
@@ -30,7 +29,7 @@ export function fromHandle(pointer: PointerInfo, from: Element, side: Side): Ges
 /** The line's end follows the pointer, and what it would attach to with it. */
 export function moved(g: ConnectGesture, pointer: PointerInfo, world: World): ConnectGesture {
   const found = targetAt(world, pointer.at, pointer.ctrl, g.from ? [g.from] : []);
-  return { ...g, endX: pointer.at.x, endY: pointer.at.y, target: found.target, toSide: found.side, isLocked: found.isLocked };
+  return { ...g, endX: pointer.at.x, endY: pointer.at.y, target: found.target, toSide: found.side };
 }
 
 /**
@@ -43,7 +42,6 @@ export function up(g: ConnectGesture, pointer: PointerInfo, still: boolean): rea
   if (g.side && still) return [command('neighbour.put', { of: g.from ?? '', side: g.side })];
   const used = g.byHandle ? [] : [command('tool.used', {})];
   if (still) return used;
-  if (g.isLocked) return [command('locked.refused', {}), ...used];
   const fromSide = g.side ? HANDLE_SIDE[g.side] : null;
   const at = { x: g.endX, y: g.endY };
   if (!g.target && g.byHandle && g.from && fromSide) return [command('drop.menu', { from: g.from, fromSide, at, client: pointer.client })];

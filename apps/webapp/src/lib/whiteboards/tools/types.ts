@@ -62,10 +62,10 @@ export type Gesture =
    */
   | {
     kind: 'connect'; from: string | undefined; fromAt: Point; endX: number; endY: number; byHandle?: boolean; side?: Side; startX?: number; startY?: number;
-    target?: string; toSide?: BoardSide; isLocked?: true;
+    target?: string; toSide?: BoardSide;
   }
   /** A chosen connector's end dragged (§6.5): where it is, and what it would attach to. */
-  | { kind: 'end'; id: string; end: 'from' | 'to'; at: Point; startX: number; startY: number; target?: string; side?: BoardSide; isLocked?: true; isMoved?: true }
+  | { kind: 'end'; id: string; end: 'from' | 'to'; at: Point; startX: number; startY: number; target?: string; side?: BoardSide; isMoved?: true }
   /** A chosen connector's label handle pressed: a press edits the label, a drag moves a free line. */
   | { kind: 'label'; id: string; at: Point; startX: number; startY: number; isMoved?: true }
   | { kind: 'draw'; points: Point[] }

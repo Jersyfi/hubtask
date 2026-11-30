@@ -29,7 +29,7 @@ export function boardSide(side: Side, turn: number): Side {
 }
 
 /** What an end would attach to at a point: the object's id, the side it keeps, and whether a lock holds it. */
-export interface Target { target?: string; side?: Side; isLocked?: true }
+export interface Target { target?: string; side?: Side }
 
 /** How far a point lies outside an object's own box, turned into its frame; inside is 0. */
 function distanceTo(e: Element, at: Point): number {
@@ -59,7 +59,7 @@ export function targetAt(world: World, at: Point, ctrl: boolean, leaveOut: reado
   if (!best) return {};
   const near = nearestSide(best.e, at);
   const side = near.distance * world.view.zoom <= SIDE_REACH ? near.side : undefined;
-  return { target: best.e.id, side, ...(best.e.locked ? { isLocked: true as const } : {}) };
+  return { target: best.e.id, side };
 }
 
 type EndGesture = Extract<Gesture, { kind: 'end' }>;
@@ -76,13 +76,13 @@ export function endMoved(g: EndGesture, pointer: PointerInfo, world: World): End
   const c = world.get(g.id);
   const other = c ? (g.end === 'from' ? c.to : c.from) : undefined;
   const found = targetAt(world, pointer.at, pointer.ctrl, [g.id, ...(other ? [other] : [])]);
-  return { ...g, at: pointer.at, target: found.target, side: found.side, isLocked: found.isLocked, isMoved: true };
+  return { ...g, at: pointer.at, target: found.target, side: found.side, isMoved: true };
 }
 
 /** The end let go: attached where a target was found, free elsewhere; a lock refuses. */
 export function endUp(g: EndGesture, world: World): readonly Effect[] {
   if (!g.isMoved) return [];
-  if (g.isLocked || world.get(g.id)?.locked) return [command('locked.refused', {})];
+  if (world.get(g.id)?.locked) return [command('locked.refused', {})];
   return [command('connector.end', { id: g.id, end: g.end, to: g.target ?? null, side: g.side ?? null, at: g.at })];
 }
 
@@ -131,7 +131,7 @@ export function labelUp(g: LabelGesture, pointer: PointerInfo): readonly Effect[
 /**
  * The line a gesture draws while it runs, as a connector the router draws: the line being drawn,
  * the end being dragged, or the line waiting on the small menu; with the object it would attach
- * to (a locked one is not ringed) and the side it would keep.
+ * to and the side it would keep.
  */
 export function draftOf(
   g: Gesture | undefined, dropping: { from: string; fromSide: Side; at: Point } | undefined, byId: ReadonlyMap<string, Element>,
@@ -142,14 +142,14 @@ export function draftOf(
   });
   if (dropping) return { line: at(dropping.from, dropping.fromSide, dropping.at, dropping.at) };
   if (g?.kind === 'connect') {
-    const to = g.isLocked ? undefined : g.target;
+    const to = g.target;
     const ring = to ? byId.get(to) : undefined;
     return { line: at(g.from, g.side ? HANDLE_SIDE[g.side] : null, g.fromAt, { x: g.endX, y: g.endY }, to, g.toSide), ring, side: ring ? g.toSide : undefined };
   }
   if (g?.kind === 'end' && g.isMoved) {
     const c = byId.get(g.id);
     if (!c) return undefined;
-    const to = g.isLocked ? null : g.target ?? null;
+    const to = g.target ?? null;
     const ring = to ? byId.get(to) : undefined;
     return { line: { ...c, ...withEnd(c, g.end, to, g.side ?? null, g.at, byId) }, ring, side: ring ? g.side : undefined };
   }

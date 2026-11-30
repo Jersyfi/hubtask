@@ -64,7 +64,7 @@ test('the line tool joins the object pressed to the one let go on, draws free en
   const down = pointerDown(IDLE, pointer({ x: 50, y: 50 }), world('CONNECTOR'));
   assert.deepEqual(down.state.gesture, { kind: 'connect', from: 'n1', fromAt: { x: 50, y: 50 }, endX: 50, endY: 50, startX: 50, startY: 50 });
   const moved = pointerMove(down.state, pointer({ x: 350, y: 50 }), world('CONNECTOR'));
-  assert.deepEqual(moved.state.gesture, { kind: 'connect', from: 'n1', fromAt: { x: 50, y: 50 }, endX: 350, endY: 50, startX: 50, startY: 50, target: 'n2', toSide: undefined, isLocked: undefined });
+  assert.deepEqual(moved.state.gesture, { kind: 'connect', from: 'n1', fromAt: { x: 50, y: 50 }, endX: 350, endY: 50, startX: 50, startY: 50, target: 'n2', toSide: undefined });
   assert.deepEqual(pointerUp(moved.state, pointer({ x: 350, y: 50 }), world('CONNECTOR')).effects.slice(1), [
     { kind: 'command', id: 'connector.add', args: { from: 'n1', fromSide: null, fromAt: { x: 50, y: 50 }, to: 'n2', toSide: null, toAt: { x: 350, y: 50 }, announce: false } },
     { kind: 'command', id: 'tool.used', args: {} },
@@ -78,7 +78,8 @@ test('the line tool joins the object pressed to the one let go on, draws free en
     kind: 'command', id: 'connector.add', args: { from: null, fromSide: null, fromAt: { x: 2000, y: 2000 }, to: null, toSide: null, toAt: { x: 2300, y: 2100 }, announce: false },
   });
   assert.deepEqual(ids(pointerUp(free.state, pointer({ x: 2001, y: 2000 }), world('CONNECTOR')).effects), ['release', 'tool.used'], 'a click draws nothing');
-  assert.deepEqual(ids(pointerDown(IDLE, pointer({ x: 50, y: 50 }), world('CONNECTOR', { get: () => undefined, hitAt: () => ({ ...NOTE, locked: true }) })).effects), ['capture', 'locked.refused']);
+  // A line may start on a locked object, which it does not change (§5.4).
+  assert.deepEqual(ids(pointerDown(IDLE, pointer({ x: 50, y: 50 }), world('CONNECTOR', { get: () => undefined, hitAt: () => ({ ...NOTE, locked: true }) })).effects), ['capture']);
 });
 
 test('a quick handle draws a connector from its side, puts the neighbour when let go still, and asks what to put on the empty board (§5.8); a grip sizes', () => {
