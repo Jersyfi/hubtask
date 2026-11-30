@@ -10,13 +10,15 @@
   import type { IconName } from '@hubtask/design-system/icons';
 
   import { live } from '../../data/live.svelte.ts';
+  import { help } from '../../frame/help.svelte.ts';
   import { isLiveUnreachable } from '../../data/liveunreachable.ts';
   import { page } from '../../frame/page.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { BoardStore, Pane } from '../store/BoardStore.svelte.ts';
   import { palette } from '../../palette/palette.svelte.ts';
-  import { boardRows, menuActs } from '../commands.ts';
+  import { drawnKeysOf } from '../../shortcuts.ts';
+  import { boardRows, command, menuActs } from '../commands.ts';
 
   interface Props {
     store: BoardStore;
@@ -48,6 +50,21 @@
   const isSaved = $derived(writable && store.isLive && store.unsent === 0 && store.status !== 'offline' && store.status !== 'refused' && !store.saveFailed);
   const glyph = $derived(state.glyph);
 
+  /**
+   * What the view's corner folds into this menu (scene board): on a tablet the zoom, the map and
+   * *Help and shortcuts*, the corner keeping the frames and *Fit*; on a phone, which draws no
+   * corner, the zoom, *Fit* and the map. The palette has them already, as the board's commands.
+   */
+  const viewRows = $derived.by<MenuItem[]>(() => {
+    if (!viewport.isBelowExpanded) return [];
+    const ids = viewport.isCompact ? ['view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.fit', 'view.map'] : ['view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.map'];
+    const rows: MenuItem[] = ids.map((id, i) => {
+      const it = command(id);
+      return { id, label: t(it.label), icon: it.icon, shortcut: it.aria ? { drawn: it.keys, aria: it.aria } : undefined, hasSeparatorBefore: i === 0 };
+    });
+    return viewport.isCompact ? rows : [...rows, { id: 'help', label: t('app.shortcuts.help'), icon: 'circle-help', shortcut: { drawn: drawnKeysOf('help'), aria: 'Shift+?' } }];
+  });
+
   const menuItems = $derived<MenuItem[]>([
     ...(writable ? [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const }] : []),
     { id: 'frames', label: t('app.whiteboards.frames'), icon: 'frame' },
@@ -67,6 +84,7 @@
         ]
       : []),
     { id: 'grid', label: t(store.isGridOn ? 'app.whiteboards.grid_off' : 'app.whiteboards.grid_on'), icon: 'columns-3', hasSeparatorBefore: true },
+    ...viewRows,
     ...(boardMenu?.items ?? []).map((item, i) => (i === 0 ? { ...item, hasSeparatorBefore: true } : item)),
   ]);
 
@@ -74,12 +92,14 @@
     if (id === 'template') store.isTemplating = true;
     else if (id === 'grid') store.isGridOn = !store.isGridOn;
     else if (id === 'mode:list' || id === 'mode:surface') store.mode = id === 'mode:list' ? 'list' : 'surface';
+    else if (id.startsWith('view.')) command(id).run(store);
+    else if (id === 'help') help.open();
     else if (id === 'frames' || id === 'links' || id === 'export' || id === 'session' || id === 'history') void store.togglePane(id as Pane, document.querySelector<HTMLElement>('[data-board-menu], [data-opener="board-menu"]'));
     else boardMenu?.onselect(id);
   }
 
   // The board's menu in the palette too (§11.4), while the board is open.
-  $effect(() => palette.provide('whiteboard-menu', { rows: (words) => boardRows(menuActs(menuItems, menuChose), words, t('app.whiteboards.palette_heading')) }));
+  $effect(() => palette.provide('whiteboard-menu', { rows: (words) => boardRows(menuActs(menuItems.filter((item) => !viewRows.includes(item)), menuChose), words, t('app.whiteboards.palette_heading')) }));
 
   /** On a phone the line under the title also says how full the board is, from four fifths on (W-14). */
   const phoneLine = $derived(store.fullness ? t('app.whiteboards.status_full', { status: statusText, percent: String(store.fullness.percent) }) : statusText);

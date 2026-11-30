@@ -570,7 +570,7 @@ test('chromium: a picture or file from the insert menu opens the platform\'s cho
   assert.deepEqual(failures, []);
 });
 
-test('chromium 820 px: on a tablet the board reaches the window\'s foot, the corner stands above the dock and Insert is in reach', async (t) => {
+test('chromium 820 px: on a tablet the board reaches the window\'s foot, the corner stands in the dock\'s row with the frames and Fit, and Insert is in reach (scene board)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser, { width: 820, height: 1180, hasTouch: true });
   t.after(() => context.close());
@@ -584,22 +584,33 @@ test('chromium 820 px: on a tablet the board reaches the window\'s foot, the cor
   assert.ok(reachable, 'Insert lies under another control');
   const dock = await box(page.locator('[data-board-tools]'));
   const corner = await box(page.locator('.corner'));
-  assert.ok(corner.y + corner.height <= dock.y, 'the corner does not stand above the dock');
-  // The touch hint is under no island: above the raised corner, and the seams stay hairlines.
+  // In the dock's row, beside the dock, holding the frames and Fit; the zoom, the map and Help are
+  // rows of the board's menu (scene board).
+  assert.ok(Math.abs(corner.y + corner.height - (dock.y + dock.height)) < 2, `the corner does not stand in the dock's row: ${JSON.stringify([corner, dock])}`);
+  assert.ok(corner.x >= dock.x + dock.width, 'the corner covers the dock');
+  const view = page.getByRole('group', { name: 'The view' });
+  assert.deepEqual(await view.getByRole('button').evaluateAll((all) => all.map((each) => each.getAttribute('aria-label') ?? each.textContent.trim())), ['Frames', 'Show everything']);
+  await page.locator('[data-board-menu]').click();
+  const rows = (await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem').allTextContents()).map((each) => each.trim());
+  for (const row of ['Zoom in', 'Zoom out', 'Zoom to 100 %', 'Map of the whiteboard', 'Help and shortcuts']) assert.ok(rows.some((each) => each.startsWith(row)), `the board menu has no ${row}: ${rows.join(' | ')}`);
+  await page.keyboard.press('Escape');
+  // The touch hint is under no island: above the dock's row, and the seams stay hairlines.
   const hint = await box(page.locator('[data-board-touch-hint]'));
-  assert.ok(hint.y + hint.height <= corner.y, 'the touch hint lies under the view\'s corner');
+  assert.ok(hint.y + hint.height <= Math.min(corner.y, dock.y), 'the touch hint lies under the dock\'s row');
   // It is an island as the others are: a named group, rounded as the title island is, no pill.
   const radius = (locator) => locator.evaluate((element) => getComputedStyle(element).borderStartStartRadius);
   assert.equal(await page.getByRole('group', { name: 'Touch' }).count(), 1, 'the touch hint is not a named island');
   assert.equal(await radius(page.locator('[data-board-touch-hint]')), await radius(page.locator('[data-board-island=title]')), 'the touch hint is not rounded as the islands are');
   // With the map shown the corner stands taller, and the hint above it still.
-  await page.getByRole('button', { name: 'Map of the whiteboard' }).first().click();
+  await page.locator('[data-board-menu]').click();
+  await page.getByRole('menuitem', { name: 'Map of the whiteboard' }).click();
   await page.locator('button[data-board-map]').waitFor({ timeout: 5_000 });
   const tall = await box(page.locator('.corner'));
   assert.ok(tall.height > corner.height, 'the map did not stand in the corner');
   const above = await box(page.locator('[data-board-touch-hint]'));
   assert.ok(above.y + above.height <= tall.y, 'with the map shown the touch hint lies under the view\'s corner');
-  await page.getByRole('button', { name: 'Map of the whiteboard', pressed: true }).click();
+  await page.locator('[data-board-menu]').click();
+  await page.getByRole('menuitem', { name: 'Map of the whiteboard' }).click();
   await page.locator('button[data-board-map]').waitFor({ state: 'detached', timeout: 5_000 });
   for (const seam of await page.locator('[data-bar-seam]').all()) assert.ok((await seam.boundingBox()).width <= 1, 'a seam is drawn wider than a hairline');
   // No bottom bar on a tablet, so the board reaches the window's foot.

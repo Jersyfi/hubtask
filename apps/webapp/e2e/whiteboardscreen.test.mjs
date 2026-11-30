@@ -125,8 +125,9 @@ test('chromium: on a phone the tools are at the foot of the board, all on the sc
   assert.ok(stage.y + stage.height - (bar.y + bar.height) < 24, 'the tools are not at the foot');
   const viewport = { x: 0, y: 0, width: 375, height: 812 };
   for (const button of await tools.locator('button').all()) assert.ok(inside(await box(button), viewport), 'a tool is off the screen');
-  const corner = await box(page.locator('.corner'));
-  assert.ok(corner.y + corner.height <= bar.y, 'the view controls sit on the tools');
+  // A phone draws no view's corner over the board (scene board): a pinch zooms, and the board's
+  // menu holds the zoom, Fit and the map.
+  assert.equal(await page.getByRole('group', { name: 'The view' }).count(), 0, 'a phone draws the view\'s corner');
   assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth), 0, 'the page scrolls sideways');
   assert.deepEqual(failures, []);
 });
@@ -163,6 +164,13 @@ test('chromium: on a phone the name and star stand once, and the list, the histo
     await bar.locator('[data-opener="board-menu"]').click();
     return page.getByRole('menu', { name: 'More on this board' });
   };
+  // What a tablet's or a desktop's view corner holds is a row of the phone's board menu (scene board).
+  const rows = (await (await menu()).getByRole('menuitem').allTextContents()).map((each) => each.trim());
+  for (const row of ['Zoom in', 'Zoom out', 'Zoom to 100 %', 'Show everything', 'Map of the whiteboard']) assert.ok(rows.some((each) => each.startsWith(row)), `the board menu has no ${row}: ${rows.join(' | ')}`);
+  await page.getByRole('menuitem', { name: 'Map of the whiteboard' }).click();
+  await page.locator('button[data-board-map]').waitFor({ timeout: 5_000 });
+  await (await menu()).getByRole('menuitem', { name: 'Map of the whiteboard' }).click();
+  await page.locator('button[data-board-map]').waitFor({ state: 'detached', timeout: 5_000 });
   await (await menu()).getByRole('menuitem', { name: 'Show as a list' }).click();
   await page.locator('[data-board-mode-list], .board-list, [data-board-list]').first().waitFor({ timeout: 5_000 }).catch(() => {});
   await (await menu()).getByRole('menuitem', { name: 'Show as a surface' }).waitFor({ timeout: 5_000 });
