@@ -51,3 +51,10 @@ export const states: Story = {
     'Scene #s6e. A board of a level that has no columns of its own groups by status: each head draws its status as a `StateLozenge` through `title`, while `name` stays the region’s name and the heading a reader hears.',
   args: { mode: 'states' },
 };
+
+export const givenColumns: Story = {
+  name: 'A list’s own columns, one of them meaning done',
+  about:
+    'Scene #s10d. A list given columns of its own says in words which one means done: `doneTag` draws *means done* as a success badge in the head, folded or open, in place of the done mark. A board whose columns are a workflow’s, and a board in lanes (scene #s5), keep the mark alone; the caller decides by handing the words or not (UC-WRK-50 check 4).',
+  args: { mode: 'givenColumns' },
+};

@@ -11,7 +11,7 @@
   import ViewSwitcher, { type View } from './ViewSwitcher.svelte';
   import WorkItemCard from './WorkItemCard.svelte';
 
-  const { mode = 'board' }: { mode?: 'board' | 'overLimit' | 'covers' | 'long' | 'phone' | 'beside' | 'zones' | 'withParent' | 'withChildren' | 'both' | 'neither' | 'lanes' | 'states' } = $props();
+  const { mode = 'board' }: { mode?: 'board' | 'overLimit' | 'covers' | 'long' | 'phone' | 'beside' | 'zones' | 'withParent' | 'withChildren' | 'both' | 'neither' | 'lanes' | 'states' | 'givenColumns' } = $props();
 
   // The card open beside the board: a plain press on a title opens it here rather than following
   // the link; a press with a modifier still opens the link in a new tab.
@@ -208,6 +208,7 @@
       overLimitLabel="More entries than this column is meant to hold."
       isDoneBucket={column.isDoneBucket ?? false}
       doneBucketLabel="Entries moved here are marked as done."
+      doneTag={mode === 'givenColumns' ? 'means done' : undefined}
     >
       {#snippet actions()}
         <IconButton icon="ellipsis" label={`Actions for ${column.name}`} size="sm" />
