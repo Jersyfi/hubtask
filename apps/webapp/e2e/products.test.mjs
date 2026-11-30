@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// The products and their options as a person shapes them (scene #s10h): UC-WRK-50 checks 9, 10
-// and 18 on *Administration → Products* - Lists and Notes first, *Always on*, without a switch;
-// each product with how many hubs use it and the lock above with its reason as words; an option's
-// own *Allowed* switch acting at once; the block *Standard set for new hubs* saved with its own
-// *Save*. The backend below keeps the options as the server does; the server's halves are
-// setting/StandardSet_test.go, test/integration/standard_set_test.go,
-// test/integration/option_lock_doors_test.go and test/integration/hubs_using_test.go. Chromium only.
+// The products and their options as a person shapes them (scenes #s10h and #s10f): UC-WRK-50
+// checks 6, 8, 9, 10 and 18. On *Administration → Products*: Lists and Notes first, *Always on*,
+// without a switch; each product with how many hubs use it and the lock above with its reason as
+// words; an option's own *Allowed* switch acting at once; the block *Standard set for new hubs*
+// saved with its own *Save*. In a hub's *Settings → Products*: where it started, the base first,
+// each product in use with its options, a need said before the switch acts, *Hide <option>?* with
+// what it holds there before anything is saved, an option not allowed greyed with its reason, and
+// the way back to the standard set. The backends below keep the options as the server does; the
+// server's halves are setting/StandardSet_test.go, setting/ModuleOptions_test.go,
+// setting/PreviewModuleOptionReach_test.go, config/HubTemplate_test.go,
+// test/integration/standard_set_test.go, test/integration/option_lock_doors_test.go,
+// test/integration/option_reach_test.go, test/integration/option_off_keeps_data_test.go and
+// test/integration/hubs_using_test.go. Chromium only.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -144,5 +150,159 @@ test('chromium: the standard set for new hubs is saved with its own Save (UC-WRK
   assert.deepEqual(saves.map((each) => each.body), [{ options: { estimates: 'ON', sprints: 'ON', releases: 'AVAILABLE' } }]);
   await block.getByRole('button', { name: 'Save', exact: true }).waitFor({ state: 'detached', timeout: 5_000 });
   assert.equal(await block.getByRole('checkbox', { name: /^Sprints/u }).isChecked(), true);
+  assert.deepEqual(walk.errors(), []);
+});
+
+// A hub's Settings → Products (scene #s10f): UC-WRK-50 checks 6, 8, 9 and 18 for one hub. The
+// backend keeps the hub's options as the server resolves them: a value the hub stored is its own
+// (`source: HUB`), what the workspace holds off is off with the workspace's source.
+const HOUSE = '01a0e2e0-0000-7000-8000-000000000002';
+const at = (module, key, value, extra = {}) => ({
+  module, option: key, setting: `module.${module.toLowerCase()}.${key}`, kind: 'CHOICE', collection: false,
+  standard: false, needs: [], value, on: value === 'ON' || value === true, source: 'WORKSPACE', ...extra,
+});
+
+function hubBackend() {
+  const planning = [
+    at('PLANNING', 'estimates', 'AVAILABLE', { collection: true }),
+    at('PLANNING', 'sprints', 'AVAILABLE', { collection: true, needs: ['planning.estimates'] }),
+    at('PLANNING', 'releases', 'AVAILABLE'),
+  ];
+  const wiki = [
+    at('KNOWLEDGE', 'comments', 'OFF', { source: 'HUB', standard: true }),
+    at('KNOWLEDGE', 'verification', 'ON', { source: 'HUB' }),
+    at('KNOWLEDGE', 'public_links', false, { kind: 'FLAG', source: 'DEFAULT' }),
+    at('KNOWLEDGE', 'help_articles', 'AVAILABLE', { needs: ['SERVICE_DESK'] }),
+  ];
+  const options = { PLANNING: planning, KNOWLEDGE: wiki };
+  const states = [
+    { module: 'WORKFLOWS', on: true, source: 'WORKSPACE', options: [] },
+    { module: 'PLANNING', on: true, source: 'WORKSPACE', options: planning },
+    { module: 'KNOWLEDGE', on: true, source: 'WORKSPACE', options: wiki, bundle: 'kanban@2' },
+    { module: 'TIME', on: false, source: 'WORKSPACE', options: [] },
+  ];
+  const templates = [
+    { key: 'kanban', version: 2, name: 'Kanban team', origin: 'WORKSPACE', provenance: 'kanban@2', document: {}, created_at: '2026-11-01T00:00:00Z', update_available: false, taken_version: 2 },
+    { key: 'club', version: 1, name: 'Club', origin: 'WORKSPACE', provenance: 'club@1', document: {}, created_at: '2026-11-01T00:00:00Z', update_available: false, taken_version: null },
+  ];
+  return (method, path, query, body) => {
+    if (path === '/tenant/modules' && method === 'GET') return { json: { modules: states } };
+    if (path === '/config/templates' && method === 'GET') return { json: { data: query.get('hub_id') === HOUSE ? templates : [] } };
+    const reach = /^\/tenant\/modules\/([A-Z_]+)\/options\/([a-z_]+)\/reach$/.exec(path);
+    if (reach && method === 'GET') {
+      const held = reach[2] === 'sprints' ? [{ kind: 'entries', count: 12 }, { kind: 'sprints', count: 3 }] : [];
+      return { json: { module: reach[1], option: reach[2], on: true, people: 4, hub_id: query.get('hub_id'), held } };
+    }
+    const one = /^\/tenant\/modules\/([A-Z_]+)\/options\/([a-z_]+)$/.exec(path);
+    if (one && method === 'PUT') {
+      const held = options[one[1]].find((each) => each.option === one[2]);
+      if (body.value === 'INHERIT') Object.assign(held, { value: held.standard ? 'ON' : 'AVAILABLE', on: held.standard, source: 'WORKSPACE' });
+      else Object.assign(held, { value: body.value, on: body.value === 'ON', source: 'HUB' });
+      return { json: { data: options[one[1]] } };
+    }
+    return undefined;
+  };
+}
+
+async function hubProducts(browser) {
+  const walk = await productWalk(browser, { modules: ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE'], answer: hubBackend() });
+  await walk.page.goto(`${served.origin}/hubs/${HOUSE}/settings/modules`);
+  await walk.page.locator('[data-module="PLANNING"]').getByRole('switch').first().waitFor({ timeout: 10_000 });
+  assert.equal(await walk.page.locator('[data-module="PLANNING"]').getByRole('heading', { level: 3, name: 'Planning' }).count(), 1, 'Planning is not drawn as a card');
+  return walk;
+}
+
+test('chromium: a hub\'s Settings → Products says where it started, Lists and Notes first, each product in use with its options (UC-WRK-50 checks 6 and 18)', async (t) => {
+  const walk = await hubProducts(await sharedChromium(t));
+  t.after(walk.close);
+  const { page } = walk;
+  await page.locator('[data-started-from]').getByText('Started from: Kanban team · 2 changes since').waitFor({ timeout: 5_000 });
+  const names = await page.getByRole('article').getByRole('heading', { level: 3 }).allTextContents();
+  assert.deepEqual(names.slice(0, 5), ['Lists', 'Notes', 'Workflows', 'Planning', 'Wiki'], 'the base does not stand first, or a product not in use stands among those in use');
+  const base = page.locator('[data-base]');
+  assert.equal(await base.getByText('Always on', { exact: true }).count(), 2);
+  assert.equal(await base.getByRole('switch').count(), 0, 'the base offers a switch');
+  const planning = page.locator('[data-module="PLANNING"]');
+  assert.equal(await planning.getByRole('switch', { name: 'On in this hub' }).isChecked(), true);
+  await planning.getByText('Standard set', { exact: true }).waitFor();
+  await planning.getByText('Needs Estimates.', { exact: true }).waitFor();
+  const wiki = page.locator('[data-module="KNOWLEDGE"]');
+  await wiki.getByText('2 changes', { exact: true }).waitFor();
+  await wiki.locator('[data-option="comments"]').getByText('Changed: off here', { exact: true }).waitFor();
+  await wiki.locator('[data-option="verification"]').getByText('Changed: on here', { exact: true }).waitFor();
+  await page.locator('[data-not-in-use] [data-module="TIME"]').getByRole('switch', { name: 'On in this hub' }).waitFor();
+  assert.deepEqual(walk.errors(), []);
+});
+
+test('chromium: an option the workspace does not allow stays visible in the hub, greyed, with its reason as words (UC-WRK-50 check 9)', async (t) => {
+  const walk = await hubProducts(await sharedChromium(t));
+  t.after(walk.close);
+  const row = walk.page.locator('[data-module="KNOWLEDGE"] [data-option="public_links"]');
+  await row.getByText('Not allowed in this workspace — the administrator decided.', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await row.getByRole('switch').getAttribute('aria-disabled'), 'true', 'an option not allowed can be switched');
+  assert.deepEqual(walk.errors(), []);
+});
+
+test('chromium: Sprints says it also adds Estimates before it acts, and Add both writes both, by the keyboard (UC-WRK-50 check 6)', async (t) => {
+  const walk = await hubProducts(await sharedChromium(t));
+  t.after(walk.close);
+  const { page } = walk;
+  const sprints = page.locator('[data-module="PLANNING"] [data-option="sprints"]');
+  await sprints.getByRole('switch').focus();
+  await page.keyboard.press('Space');
+  await sprints.getByText('Sprints also adds Estimates.', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(walk.written.filter((each) => each.method === 'PUT'), [], 'the switch acted before the need was said');
+  assert.equal(await sprints.getByRole('switch').isChecked(), false, 'Sprints is drawn on before it was added');
+  await sprints.getByRole('button', { name: 'Add both', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByText('Sprints is on in this hub.').first().waitFor({ timeout: 5_000 });
+  assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]), [
+    ['/tenant/modules/PLANNING/options/estimates', { value: 'ON', hub_id: HOUSE }],
+    ['/tenant/modules/PLANNING/options/sprints', { value: 'ON', hub_id: HOUSE }],
+  ]);
+  await sprints.getByText('Changed: on here', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await sprints.getByRole('switch').isChecked(), true);
+  assert.deepEqual(walk.errors(), []);
+});
+
+test('chromium: switching an option off asks Hide <option>? with what it holds there, and saves nothing before the answer (UC-WRK-50 check 8)', async (t) => {
+  const walk = await hubProducts(await sharedChromium(t));
+  t.after(walk.close);
+  const { page } = walk;
+  const verification = page.locator('[data-module="KNOWLEDGE"] [data-option="verification"]').getByRole('switch');
+  await verification.click();
+  const dialog = page.getByRole('dialog', { name: 'Hide Verification?' });
+  await dialog.getByText('Nothing is deleted; switch it on again to see all of it.').waitFor({ timeout: 5_000 });
+  assert.deepEqual(walk.written.filter((each) => each.method === 'PUT'), [], 'something was saved before the answer');
+  assert.equal(await verification.isChecked(), true, 'the switch is drawn off before the answer');
+  await dialog.getByRole('button', { name: 'Hide Verification', exact: true }).click();
+  await page.getByText('Verification is hidden in this hub.').first().waitFor({ timeout: 5_000 });
+  assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]), [['/tenant/modules/KNOWLEDGE/options/verification', { value: 'OFF', hub_id: HOUSE }]]);
+  // Sprints holds sprints and entries here: the question names them.
+  const sprints = page.locator('[data-module="PLANNING"] [data-option="sprints"]');
+  await sprints.getByRole('switch').click();
+  await page.getByRole('button', { name: 'Add both', exact: true }).click();
+  await page.getByText('Sprints is on in this hub.').first().waitFor({ timeout: 5_000 });
+  await sprints.getByRole('switch').click();
+  await page.getByRole('dialog', { name: 'Hide Sprints?' }).getByText('12 entries, 3 sprints stay; switch it on again to see them.').waitFor({ timeout: 5_000 });
+  assert.deepEqual(walk.errors(), []);
+});
+
+test('chromium: Back to the standard set asks first where an option in use would hide, then hands each change back (UC-WRK-50 checks 6 and 8)', async (t) => {
+  const walk = await hubProducts(await sharedChromium(t));
+  t.after(walk.close);
+  const { page } = walk;
+  const wiki = page.locator('[data-module="KNOWLEDGE"]');
+  await wiki.getByRole('button', { name: 'Back to the standard set', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Back to the standard set of Wiki?' });
+  await dialog.getByText('Nothing is deleted; switch it on again to see all of it.').waitFor({ timeout: 5_000 });
+  assert.deepEqual(walk.written.filter((each) => each.method === 'PUT'), [], 'something was saved before the answer');
+  await dialog.getByRole('button', { name: 'Back to the standard set', exact: true }).click();
+  await page.getByText('Wiki is back to the standard set.').first().waitFor({ timeout: 5_000 });
+  assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]), [
+    ['/tenant/modules/KNOWLEDGE/options/comments', { value: 'INHERIT', hub_id: HOUSE }],
+    ['/tenant/modules/KNOWLEDGE/options/verification', { value: 'INHERIT', hub_id: HOUSE }],
+  ]);
+  await wiki.getByText('Standard set', { exact: true }).waitFor({ timeout: 5_000 });
   assert.deepEqual(walk.errors(), []);
 });

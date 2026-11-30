@@ -16,8 +16,8 @@
 
   import { untrack } from 'svelte';
 
-  import { Button, ChoiceCards, Dialog, Disclosure, IconButton, Inline, MoveCheck, ProductCard, ProgressBar, SettingRow, Spinner, StateLozenge, Switch, type MoveCheckItem } from '@hubtask/design-system/components';
-  import type { ConfigTemplate, ConfigTemplateList, ModuleList, ModuleReach, ModuleState, ResourceState } from '@hubtask/sync-engine';
+  import { Button, Callout, ChoiceCards, Dialog, Disclosure, IconButton, Inline, MoveCheck, ProductCard, ProgressBar, Spinner, StateLozenge, Switch, type MoveCheckItem } from '@hubtask/design-system/components';
+  import type { ConfigTemplate, ConfigTemplateList, ModuleList, ModuleOption, ModuleReach, ModuleState, ResourceState } from '@hubtask/sync-engine';
 
   import { buckets } from '../data/buckets.svelte.ts';
   import { workflows } from '../data/workflows.svelte.ts';
@@ -25,8 +25,11 @@
   import { needsChoice, rowsInReach, strandedBy, type OffChoice, type RowReach, type SchemeRow } from './workflowsoff.ts';
 
   import ModuleOnQuestion from './ModuleOnQuestion.svelte';
+  import HideQuestion from './HideQuestion.svelte';
   import ProductOptionsAdmin from './ProductOptionsAdmin.svelte';
+  import ProductOptionsHub from './ProductOptionsHub.svelte';
   import { BASE, lockOf, markOf, productCodes, workspaceOptions } from '../product/catalogue.ts';
+  import { changesOf, isChangedHere, startedFrom } from '../product/hub.ts';
   import ValueSource from './ValueSource.svelte';
   import ViewAsFile from '../settings/ViewAsFile.svelte';
   import SectionFindings from '../settings/SectionFindings.svelte';
@@ -269,6 +272,43 @@
   const templateName = (template: ConfigTemplate): string =>
     template.origin === 'HUBTASK' ? t(`app.structure.preset.${template.key.toUpperCase()}`) : template.name;
 
+  // A hub's *Started from* (scene #s10f): the template whose hub part it took, and how many options
+  // it changed since from the standard set it was given.
+  let hubTemplates = $state<readonly ConfigTemplate[]>([]);
+  $effect(() => {
+    const at = hubId;
+    if (!at) return;
+    return untrack(() => config.templates((next: { status: string; data?: ConfigTemplateList }) => {
+      if (next.status === 'ready' && Array.isArray(next.data?.data)) hubTemplates = next.data.data;
+    }, at));
+  });
+  const onHere = $derived(all.filter((state) => state.on).map((state) => state.module));
+  const started = $derived(hubId ? startedFrom(hubTemplates, all) : undefined);
+  const hubChanges = $derived(all.filter((state) => state.on).reduce((sum, state) => sum + changesOf(state.options), 0));
+
+  /** *Back to the standard set*: each option the hub stored is handed back; asked first where one in use may hide. */
+  let backing = $state<{ state: ModuleState; options: ModuleOption[] } | undefined>(undefined);
+  let isBacking = $state(false);
+  function askBack(state: ModuleState) {
+    const changed = (state.options ?? []).filter(isChangedHere);
+    const hides = changed.filter((option) => option.on);
+    if (hides.length === 0) { void back(state, changed); return; }
+    backing = { state, options: changed };
+    isBacking = true;
+  }
+  async function back(state: ModuleState, changed: readonly ModuleOption[]) {
+    refusal = undefined;
+    busy = state.module;
+    try {
+      for (const option of changed) await modules.setOption(option.module, option.option, { value: 'INHERIT', hub_id: hubId });
+      toast.show({ text: t('app.products.back_done', { product: t(productCodes(state.module).name) }), tone: 'success' });
+    } catch (error) {
+      refusal = { module: state.module, message: renderProblem(error as never, messages).message };
+    } finally {
+      busy = undefined;
+    }
+  }
+
   async function send(state: ModuleState, to: 'ON' | 'OFF' | 'INHERIT', inHubs: readonly string[] = []) {
     refusal = undefined;
     busy = state.module;
@@ -343,33 +383,37 @@
     <FailureNote problem={readRefusal} />
   {:else}
     {#if hubId}
-      <!-- One setting row per module (page-system §9.1), among the hub's other settings. -->
-      <div class="modules region">
-        {#each all as state (state.module)}
-          {@const codes = moduleCodes(state)}
-          {@const reason = unavailableBecause(state, place, manifest.value?.modules_on)}
-          <div class="module" data-module={state.module} data-setting={`module.${state.module.toLowerCase()}`}>
-            <SettingRow label={t(codes.name)} help={t(codes.hint)} fieldWidth="md">
-              {#snippet source()}{@render origin(state)}{/snippet}
-              {#snippet control(nameId)}
-                <span class="acts">
-                  <Switch
-                    label={t(codes.name)}
-                    isLabelHidden
-                    aria-labelledby={nameId}
-                    bind:checked={() => drawn[state.module] ?? state.on, (value) => (drawn[state.module] = value)}
-                    onchange={(event) => change(state, event)}
-                    isBusy={busy === state.module}
-                    busyLabel={t('app.workspace.saving')}
-                    disabledReason={reason ? t(reason) : undefined}
-                  />
-                </span>
-              {/snippet}
-            </SettingRow>
-            {@render afterSwitch(state)}
-          </div>
+      <!-- A hub's Settings → Products (scene #s10f): where it started, the base first, each product
+           in use a card with its options, then those not in use, which the inventory switched here. -->
+      {#if started}
+        <div data-started-from>
+          <Callout tone="info" icon="layers">
+            {t('app.products.started_from')} <b>{templateName(started)}</b> · {t('app.products.changes_since', { count: hubChanges })}
+          </Callout>
+        </div>
+      {/if}
+      <!-- The base in the products' columns, two of three, as #s10f draws it. -->
+      <div class="grid products" data-base>
+        {#each BASE as base (base.key)}
+          {@const codes = productCodes(base.key)}
+          <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...base.mark}>
+            {#snippet status()}<StateLozenge label={t('app.products.always_on')} shape="tag" />{/snippet}
+          </ProductCard>
         {/each}
       </div>
+      <div class="grid products" data-in-use>
+        {#each all.filter((state) => state.on) as state (state.module)}
+          {@render hubCard(state)}
+        {/each}
+      </div>
+      {#if all.some((state) => !state.on)}
+        <p class="label" id="not-in-use">{t('app.products.not_in_use')}</p>
+        <div class="grid products" role="group" aria-labelledby="not-in-use" data-not-in-use>
+          {#each all.filter((state) => !state.on) as state (state.module)}
+            {@render hubCard(state)}
+          {/each}
+        </div>
+      {/if}
     {:else}
       <!-- Administration → Products (scene #s10h): the base first, then a card per product. -->
       {#if !shapes}<p class="quiet" data-may-not-shape>{t('app.products.may_not_shape')}</p>{/if}
@@ -569,6 +613,51 @@
   </div>
 {/snippet}
 
+<!-- A product in a hub's Settings → Products (scene #s10f): *On in this hub*, the origin of the
+     inventory, its core and options while it is on; *Standard set* or *n changes*, and the way back. -->
+{#snippet hubCard(state: ModuleState)}
+  {@const codes = productCodes(state.module)}
+  {@const reason = unavailableBecause(state, place, manifest.value?.modules_on)}
+  {@const changes = state.on ? changesOf(state.options) : 0}
+  {#snippet backAct()}
+    <Button tone="secondary" size="sm" icon="repeat" isBusy={busy === state.module} busyLabel={t('app.workspace.saving')}
+      onclick={() => askBack(state)}>{t('app.products.back_to_standard')}</Button>
+  {/snippet}
+  <div class="module" data-module={state.module} data-setting={`module.${state.module.toLowerCase()}`}>
+    <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...markOf(state.module)} footAct={changes > 0 ? backAct : undefined}>
+      {#snippet status()}
+        {#if state.on && changes > 0}<StateLozenge label={t('app.products.changes', { count: changes })} tone="warning" shape="tag" />
+        {:else if state.on && (state.options?.length ?? 0) > 0}<StateLozenge label={t('app.products.standard_set')} tone="success" shape="tag" />{/if}
+      {/snippet}
+      {#snippet children()}
+        <div class="allowed">
+          <Switch
+            label={t('app.products.on_in_hub')}
+            hint={t('app.products.on_in_hub_hint')}
+            bind:checked={() => drawn[state.module] ?? state.on, (value) => (drawn[state.module] = value)}
+            onchange={(event) => change(state, event)}
+            isBusy={busy === state.module}
+            busyLabel={t('app.workspace.saving')}
+            disabledReason={reason ? t(reason) : undefined}
+          />
+          <span class="acts">{@render origin(state)}</span>
+        </div>
+        {@render afterSwitch(state)}
+        {#if state.on && hubId}<ProductOptionsHub moduleState={state} {hubId} productsOn={onHere} />{/if}
+      {/snippet}
+    </ProductCard>
+  </div>
+{/snippet}
+
+{#if backing}
+  {@const asked = backing}
+  <HideQuestion options={asked.options.filter((option) => option.on)} {hubId} bind:isOpen={isBacking}
+    title={t('app.products.back_title', { product: t(productCodes(asked.state.module).name) })}
+    confirmLabel={t('app.products.back_to_standard')}
+    onconfirm={() => { isBacking = false; void back(asked.state, asked.options); }}
+    onclose={() => (backing = undefined)} />
+{/if}
+
 {#snippet keepOn()}
   <Button tone="secondary" onclick={() => (isConfirming = false)}>{t('app.modules.off_cancel')}</Button>
 {/snippet}
@@ -588,13 +677,6 @@
     color: var(--text-secondary);
   }
 
-  .region {
-    border: var(--bw-hairline) solid var(--border-subtle);
-    border-radius: var(--r-lg);
-    background: var(--bg-surface);
-    overflow: clip;
-  }
-
   /* The hairline between two modules; each row is wrapped with its note, so the design system's
      own rule between sibling rows does not see them. */
   .module + .module { border-block-start: var(--bw-hairline) solid var(--border-subtle); }
@@ -609,6 +691,7 @@
   .grid.products { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--layout-board-column)), 1fr)); grid-auto-flow: row dense; }
   .grid .module + .module { border-block-start: 0; }
   .grid .wide { grid-column: 1 / -1; }
+  .label { margin: var(--sp-050) 0 0; color: var(--text-subtle); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
   .allowed { display: flex; flex-direction: column; gap: var(--sp-050); }
   .state { display: flex; flex-direction: column; margin: 0; }
 

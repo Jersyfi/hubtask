@@ -46,6 +46,18 @@ class Modules {
   }
 
   /**
+   * Reads what leaving an option out at a hub or a collection would hide, before asking (UC-WRK-50
+   * check 8): how many objects of each kind it holds there. **From `untrack`**.
+   */
+  optionReach(
+    module: ModuleState['module'], option: string, at: { hubId?: string | undefined; collectionId?: string | undefined },
+    onNext: (state: ResourceState<ModuleReach>) => void,
+  ): () => void {
+    const query = at.collectionId ? `?collection_id=${encodeURIComponent(at.collectionId)}` : at.hubId ? `?hub_id=${encodeURIComponent(at.hubId)}` : '';
+    return engine.subscribe<ModuleReach>({ path: `${PATH}/${encodeURIComponent(module)}/options/${encodeURIComponent(option)}/reach${query}` }, onNext);
+  }
+
+  /**
    * Switches one module on, off, or back to the level above. `inHubs` are the existing hubs a
    * workspace's switch-on switches on as well; without them no hub that exists changes.
    */
