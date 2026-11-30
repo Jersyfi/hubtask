@@ -68,7 +68,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S4 Server: the base | closed (checkpoint green, review fixed) | in the record | The base on the server, notes and the functions of every object, with F-2 and F-3 (choice 8), cut into P1-P17; the record is [`stages/s4.md`](./stages/s4.md). |
 | S5 Design-system foundation | closed (checkpoint green, review fixed) | in the record | The design-system foundation, cut into P1-P11; the record is [`stages/s5.md`](./stages/s5.md). |
 | S6 Family: structure | closed (checkpoint green, review fixed) | in the record | The structure family, scenes #s3 and #s4, cut into P1-P9; the record is [`stages/s6.md`](./stages/s6.md). |
-| S7 Family: views | in progress | in the record | The views family, scenes #s5, #s6, #s6c, #s6d, #s6e, #s9, #s10c and #s10d, cut into P1-P14; the record is [`stages/s7.md`](./stages/s7.md). |
+| S7 Family: views | closed (checkpoint green, review fixed) | in the record | The views family, scenes #s5, #s6, #s6c, #s6d, #s6e, #s9, #s10c and #s10d, cut into P1-P14; the record is [`stages/s7.md`](./stages/s7.md). |
 | S8 Family: parents across places | open | | |
 | S9 Family: products and options | open | | S9 draws *Drafts* and *Verification* as two options, by decision #251, where the mockups still show one switch. |
 | S10 Family: the base and the start | open | | |
@@ -77,12 +77,10 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S7):** the review's open findings R8 to R11 and then the checkpoint's gates, as the
-*Next step* of [`stages/s7.md`](./stages/s7.md) describes; R1 to R7 and R12 to R15 are fixed or
-answered there. With every gate green, S7's row reads "closed (checkpoint green, review fixed)"
-and the next step is S8, [`specification/build.md`](./specification/build.md) §3 "S8", which also
-carries the history line of UC-WRK-47 check 7 (premise 302).
-The owner's open items stand under [*Decisions*](#decisions). S3's R15 moves to S13.
+**Next step (S8):** S8 Family: parents across places, as [`specification/build.md`](./specification/build.md)
+§3 "S8" names it, cut into steps in a new `stages/s8.md`. S8 also carries the history line of
+UC-WRK-47 check 7, which names the level of an entry's change (S7 premise 302). The owner's open
+items stand under [*Decisions*](#decisions). R15 of S3 moves to S13.
 
 ## Decisions
 
