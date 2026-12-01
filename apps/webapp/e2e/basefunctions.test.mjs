@@ -51,7 +51,9 @@ test('a board moves to another hub after the pre-check, which says what changes 
   await (await boardMenu(page)).getByRole('menuitem', { name: 'Move to another hub' }).click();
   const dialog = page.getByRole('dialog', { name: `Move “${MAP.title}”` });
   await dialog.getByRole('radio', { name: PD.name }).click();
-  await page.waitForResponse((answer) => answer.url().endsWith(':move-to-hub-preview'), { timeout: 5_000 });
+  // The pre-check's answer, as the dialog says it: a wait for the response that starts after the
+  // click misses an answer that arrives before it.
+  await dialog.getByText('You may write in both hubs.').waitFor({ timeout: 5_000 });
   await dialog.getByRole('button', { name: 'Move', exact: true }).click();
   await dialog.waitFor({ state: 'hidden', timeout: 5_000 });
   const moves = seen.filter((each) => each.path.endsWith(':move-to-hub'));
@@ -136,7 +138,6 @@ test('a board is exported while Whiteboards is off (UC-WRK-50 check 18, P-03)', 
   assert.equal(await kept.waitFor({ timeout: 10_000 }).then(() => true, () => false), true, 'the board\'s link does not offer its export while Whiteboards is off');
   assert.match(await kept.innerText(), /This board stays while Whiteboards is off\./u);
   await kept.getByRole('button', { name: 'Export board' }).click();
-  await page.waitForResponse((answer) => answer.url().endsWith(`/whiteboards/${MAP.id}:export`), { timeout: 5_000 });
   assert.equal(await page.getByText(/\.json was saved\./u).first().waitFor({ timeout: 5_000 }).then(() => true, () => false), true, 'the saved file is not said');
   assert.deepEqual(seen.map((each) => each.path), [`/whiteboards/${MAP.id}:export`]);
   assert.deepEqual(failures, []);
