@@ -222,7 +222,8 @@ test('chromium: the owner - a list offers what a list offers, and its panel says
   for (const detail of ['due', 'assignee', 'labels', 'reminders']) {
     assert.equal(await page.locator(`[data-detail="${detail}"]`).count(), 0, `the entry offers ${detail}`);
   }
-  assert.equal(await page.getByLabel('Notes').count(), 0, 'a note editor');
+  // In the entry, not the sidebar, whose hub heads its notes *Notes* without the Wiki.
+  assert.equal(await page.locator('main').getByLabel('Notes').count(), 0, 'a note editor');
   // What the entry still holds from before - a date, a person, a cover - stays stored and is not drawn.
   // The head's action bar draws no person and no date chip for it (§6.9).
   assert.equal(await page.locator('[data-tour="entry"] .action-bar').locator('.person, .chip').count(), 0, 'a person or a date in the head');
