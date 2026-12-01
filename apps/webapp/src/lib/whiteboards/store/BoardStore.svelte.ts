@@ -246,6 +246,8 @@ export class BoardStore {
   readonly #saved: readonly Element[];
   /** When this device's person last changed the board, for the save on leaving. */
   #ownAt = Number.NEGATIVE_INFINITY;
+  /** The tables whose rows or columns past the limits the toast has said (§3.2). */
+  #pastLimit = new Set<string>();
   /** Saves that failed in a row; at `FAILURES_BEFORE_SILENCE` this writer stops announcing that it writes. */
   #failures = 0;
   #sized: SceneSize | undefined;
@@ -311,6 +313,8 @@ export class BoardStore {
     const stop = model.observe((ids, _structural, own) => {
       if (own) this.#ownAt = Date.now();
       this.#changed(ids);
+      // Another writer's change can leave a table past its limits or a cell without its row (§3.2).
+      if (!own && writable) queueMicrotask(() => this.#settleTables(ids));
     });
     const stopHistory = history.observe(() => {
       this.canUndo = history.canUndo;
@@ -356,6 +360,21 @@ export class BoardStore {
       this.connection = undefined;
       this.scene.destroy();
     };
+  }
+
+  /**
+   * Tables another writer changed, settled (`Board.settleTable`): where rows or columns holding
+   * words stand past the limits - two people added them at once - the toast says so once, since
+   * they are kept but neither drawn nor saved (`specification-client.md` §3.2).
+   */
+  #settleTables(ids: ReadonlySet<string>): void {
+    for (const id of ids) {
+      const past = this.model.settleTable(id);
+      if (past === 0) { this.#pastLimit.delete(id); continue; }
+      if (this.#pastLimit.has(id)) continue;
+      this.#pastLimit.add(id);
+      toast.show({ text: t('app.whiteboards.table_past_limit', { rows: String(MAX_ROWS), cols: String(MAX_COLS) }), tone: 'warning' });
+    }
   }
 
   #changed(ids?: ReadonlySet<string>): void {
