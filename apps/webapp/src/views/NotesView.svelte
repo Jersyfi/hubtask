@@ -14,6 +14,7 @@
 
   import { pages, personalSpacePath, sharedPagesPath } from '../lib/data/pages.svelte.ts';
   import { resource } from '../lib/data/resource.svelte.ts';
+  import { mayReadWorkspace } from '../lib/data/capability.svelte.ts';
   import { workspace } from '../lib/data/workspace.svelte.ts';
   import { page } from '../lib/frame/page.svelte.ts';
   import { viewport } from '../lib/frame/viewport.svelte.ts';
@@ -31,7 +32,7 @@
   $effect(() => untrack(() => workspace.open()));
   const isOffered = $derived(workspace.workspace?.private_hubs_offered === true);
   /** Until the workspace is read nothing says whether notes of one's own are offered. */
-  const isWorkspaceRead = $derived(workspace.state.status === 'ready' || workspace.state.status === 'failed');
+  const isWorkspaceRead = $derived(workspace.state.status === 'ready' || workspace.state.status === 'failed' || mayReadWorkspace() === false);
   // Only the Wiki's home shows pages others shared; on its own the page holds one's own notes.
   const intro = $derived(t(isEmbedded ? 'app.notes.intro' : 'app.notes.intro_own'));
   const space = untrack(() => resource<PersonalSpace>(personalSpacePath));
