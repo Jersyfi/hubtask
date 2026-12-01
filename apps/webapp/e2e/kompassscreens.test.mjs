@@ -202,7 +202,7 @@ test('＋ on the sidebar\'s Contents offers a page and a whiteboard, and no temp
   assert.deepEqual(failures, []);
 });
 
-test('All contents offers a new page where pages are on and a new whiteboard where whiteboards are on', async (t) => {
+test('All contents offers a new page, a new note without the Wiki, and a new whiteboard where whiteboards are on', async (t) => {
   const browser = await sharedChromium(t);
   const offered = async (hubModules, shown) => {
     const { page, failures, written, close } = await walk(browser, `/hubs/${PD.id}/contents`, { width: 1280, hubModules });
@@ -227,8 +227,9 @@ test('All contents offers a new page where pages are on and a new whiteboard whe
   // Each product alone: only its own create.
   const pagesOnly = await offered({ [PD.id]: ON[PD.id].filter((each) => each !== 'WHITEBOARD') }, 'New page');
   assert.deepEqual(pagesOnly.names, ['New page']);
+  // Notes are the base's (UC-DOC-19 check 1): without the Wiki the hub still offers a new note.
   const boardsOnly = await offered({ [PD.id]: ON[PD.id].filter((each) => each !== 'KNOWLEDGE') }, 'New whiteboard');
-  assert.deepEqual(boardsOnly.names, ['New whiteboard']);
+  assert.deepEqual(boardsOnly.names, ['New note', 'New whiteboard']);
 });
 
 test('UC-SVC-03 check 11: the queue\'s Filter narrows it, and Save as queue keeps the narrowing as a queue of the hub', async (t) => {

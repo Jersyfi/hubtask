@@ -143,7 +143,8 @@ function stubFor({ modulesOn, hubModules, deskless = false, role, deskFlow = fal
     if (path.endsWith(`/api/v1/collections/${SCRUM.id}/sprints`)) return route.fulfill({ json: { data: SPRINTS, runs_sprints: true } });
     if (/\/api\/v1\/collections\/[^/]+\/sprints$/.test(path)) return route.fulfill({ json: { data: [], runs_sprints: false } });
     if (path.endsWith(`/api/v1/hubs/${HUB.id}/cis`)) return route.fulfill({ json: { data: CIS, next_after: null } });
-    if (path.endsWith(`/api/v1/hubs/${HUB.id}/pages`) && !url.searchParams.has('templates')) return route.fulfill({ json: { data: PAGES } });
+    // The space's templates come only with `templates`, as the contract says.
+    if (path.endsWith(`/api/v1/hubs/${HUB.id}/pages`) && !url.searchParams.has('templates')) return route.fulfill({ json: { data: PAGES.filter((each) => !each.template) } });
     if (path.endsWith(`/api/v1/hubs/${HUB.id}/cmdb-health`)) return route.fulfill({ json: HEALTH });
     if (path.endsWith(`/api/v1/hubs/${HUB.id}/releases`)) return route.fulfill({ json: { data: RELEASES } });
     if (path.endsWith('/api/v1/search:all')) {
@@ -793,11 +794,12 @@ test('chromium 1280 px: a hub\'s overview says the desk, time and goals and what
   assert.match(await lines.locator('[data-product-line="goals"]').innerText(), /^Goals\s+1\s+pursued/);
   assert.equal(await lines.locator('[data-product-line="goals"] a').getAttribute('href'), `/hubs/${HUB.id}/goals`);
   // What happened, in sentences: the person, what they did, and the thing with its tile, newest first;
-  // the boards' changes among the entries' (work-surface §6.1, scene hub).
+  // the notes' and the boards' changes among the entries' (work-surface §6.1, scene hub). Notes are
+  // the base's, so the hub's notes are read without the Wiki (UC-DOC-19 check 1).
   const recent = page.getByRole('region', { name: 'What happened' });
   await recent.locator('[data-recent-entry]').first().waitFor({ timeout: 10_000 });
   await recent.getByText(OTHER.display_name).first().waitFor({ timeout: 10_000 });
-  assert.deepEqual(await recent.locator('.title').allTextContents(), [...RECENT.map((entry) => entry.title), BOARDS[0].title, BOARDS[1].title]);
+  assert.deepEqual(await recent.locator('.title').allTextContents(), [...RECENT.map((entry) => entry.title), PAGES[1].title, BOARDS[0].title, PAGES[0].title]);
   assert.equal(await recent.locator('li').getByRole('link').first().getAttribute('href'), `/items/${RECENT[0].id}`);
   assert.match(await recent.locator('li').first().locator('.said').innerText(), new RegExp(`^${OTHER.display_name} created\\s*${RECENT[0].title}$`));
   // A step is said with the status it set, not as a move (work-surface §6.1).

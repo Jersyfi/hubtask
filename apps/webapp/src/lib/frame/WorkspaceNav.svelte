@@ -706,7 +706,7 @@
   const productNodes = $derived(productSets.shown.map(productNode));
   const hiddenProductNodes = $derived(productSets.more.map(productNode));
   const productPaths = $derived(Object.fromEntries(productSets.all.map((row) => [row.module, row.path])));
-  const currentProduct = $derived(addPanel.hub ? undefined : productSets.all.find((row) => productCurrent(row.routes))?.module);
+  const currentProduct = $derived(addPanel.hub ? undefined : productSets.all.find((row) => productCurrent(row))?.module);
   async function placeProduct(module: string, afterId: string | null, isUndo = false): Promise<boolean> {
     const before: string[] = productSets.all.map((row) => row.module);
     const at = before.indexOf(module);
@@ -1331,7 +1331,10 @@
   const isTreeReady = $derived(containers.hubsState.status !== 'loading' && containers.hubsState.status !== 'idle');
   const isCurrentTop = (id: string) =>
     level.kind === 'workspace' && (id === 'workspace' ? route.name === 'home' : id === 'jumble' ? route.name === 'jumble' : route.name === id);
-  const productCurrent = (routes: readonly string[]) => routes.includes(route.name ?? '');
+  // *My notes* is also a tab of the Wiki's home: where *For you* draws no row of its own for it, the
+  // Wiki's row stays current there, so one row is current and never two.
+  const productCurrent = (row: ProductRow) =>
+    row.routes.includes(route.name ?? '') || (row.id === 'pages' && route.name === 'notes' && !topRows.some((each) => each.id === 'notes'));
 
   // While nobody has given this person anything, coming back to the window asks again.
   $effect(() => {
@@ -1627,7 +1630,7 @@
         {/each}
       {:else}
         {#each productSets.shown as row (row.id)}
-          <NavItem label={t(row.code)} icon={row.icon} color={row.color} href={row.path} isCurrent={productCurrent(row.routes)} isRail onnavigate={() => onnavigate(row.path)} />
+          <NavItem label={t(row.code)} icon={row.icon} color={row.color} href={row.path} isCurrent={productCurrent(row)} isRail onnavigate={() => onnavigate(row.path)} />
         {/each}
         {#each orderedHubs.slice(0, HUBS_SHOWN) as each (each.id)}
           <NavItem label={each.name} icon={markOf(each)} color={each.color_token ?? undefined} href={`/hubs/${each.id}`} isRail onnavigate={() => onnavigate(`/hubs/${each.id}`)} />
