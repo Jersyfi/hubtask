@@ -58,5 +58,4 @@ the Wiki, every note is a page in its tree where it stood, and nothing was lost.
 
 ## Today
 
-* Check 5: not met — no walk yet switches the Wiki on and off on one note in the web app, stage S10.
 * Check 7: not met — a portal requester reading only help articles has no proving test yet.
