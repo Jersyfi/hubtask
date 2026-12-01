@@ -41,7 +41,7 @@
   import type { CommandEffect, PointerInfo, Step, World } from '../tools/types.ts';
   import BoardSvg from './BoardSvg.svelte';
   import { Layouts, measurer } from './measure.ts';
-  import type { RenderContext } from './render/context.ts';
+  import { drawnTable, type RenderContext } from './render/context.ts';
 
   const { store, presence, sessionState }: { store: BoardStore; presence: Presence; sessionState: SessionState } = $props();
 
@@ -240,7 +240,7 @@
     presence.tell(pointer.at);
     if (ranging && ranging.pointer === event.pointerId) {
       const table = byId.get(ranging.id);
-      const cell = table?.kind === 'TABLE' ? cellAt(table, layouts.table(table, 'words'), pointer.at) : undefined;
+      const cell = table?.kind === 'TABLE' ? cellAt(table, drawnTable(ctx, table), pointer.at) : undefined;
       const now = store.chosenCells?.focus;
       if (cell && (cell.row !== now?.row || cell.col !== now?.col)) store.chooseCell(ranging.id, cell, true);
       return;
@@ -270,7 +270,7 @@
   function cellUnder(at: Point): { table: Element; cell: Cell } | undefined {
     const e = store.hitAt(at);
     if (e?.kind !== 'TABLE') return undefined;
-    const cell = cellAt(e, layouts.table(e, 'words'), at);
+    const cell = cellAt(e, drawnTable(ctx, e), at);
     return cell ? { table: e, cell } : undefined;
   }
 
@@ -448,7 +448,7 @@
     if (failed.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: String(failed.length) }), tone: 'warning' });
   }
 
-  const laidOf = (table: Element) => layouts.table(table, 'words');
+  const laidOf = (table: Element) => drawnTable(ctx, table);
   /** The column whose line is being dragged, by its id. */
   let widening: string | undefined;
 
@@ -458,7 +458,7 @@
     // The held space bar's or the hand's drag moves the board, wherever it starts (§2.5): no edge stands in its way.
     if (!store.writable || table?.kind !== 'TABLE' || table.locked || store.editing || (gesture && gesture.kind !== 'press') || store.spaceHeld || store.tool === 'HAND') return undefined;
     return {
-      table, laid: layouts.table(table, 'words'), zoom: store.view.zoom, hover: store.lastPoint, hasEnds: !viewport.isCompact, focus: store.chosenCells?.id === table.id ? store.chosenCells.focus : undefined,
+      table, laid: drawnTable(ctx, table), zoom: store.view.zoom, hover: store.lastPoint, hasEnds: !viewport.isCompact, focus: store.chosenCells?.id === table.id ? store.chosenCells.focus : undefined,
       oninsert: (axis: 'row' | 'col', at: number) => store.insertLine(table.id, axis, at),
       onmenu: (axis: 'row' | 'col', index: number, client: Point) => {
         // The row or column whose menu opens is chosen whole, tinted and ringed as scene table draws it.

@@ -780,3 +780,36 @@ test('chromium: a chosen cell of 2,000 characters is said by its place and its s
   assert.ok(words.endsWith('…'), words);
   assert.deepEqual(failures, []);
 });
+
+test('chromium: far out a press where a cell is drawn chooses that cell, though its words are drawn as bars by an estimate (§4.7, §7.3)', async (t) => {
+  // Wide letters wrap to more lines when measured than the bars' estimate gives them, so the rows
+  // the board draws far out and the rows it measures differ unless both come from one layout.
+  const wide = 'WWWW WWWW WWWW WWWW';
+  const rows = Array.from({ length: 14 }, (_, i) => [i === 0 ? 'Was' : wide, `r${i}`, '']);
+  const tall = { ...TABLE, rows: rows.length, height: 34 * rows.length, cells: rows };
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), [tall]);
+  t.after(() => context.close());
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+2');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Control+-');
+  await page.waitForFunction(() => document.querySelector('g.object.table[data-id="t1"] rect.bar') !== null, undefined, { timeout: 5_000 });
+  // The drawn rows: the grid's horizontal lines as the screen places them.
+  const drawn = await canvas.evaluate((svg) => {
+    const g = svg.querySelector('g.object.table[data-id="t1"]');
+    const ground = g.querySelector('.table-ground');
+    const box = ground.getBoundingClientRect();
+    const h = Number(ground.getAttribute('height'));
+    const y0 = Number(ground.getAttribute('y'));
+    const ys = [...g.querySelector('.table-lines').getAttribute('d').matchAll(/M[-\d.]+ ([-\d.]+)H/gu)].map((m) => Number(m[1]));
+    const tops = [y0, ...ys, y0 + h].map((y) => box.y + ((y - y0) / h) * box.height);
+    return { x: box.x + box.width / 6, tops };
+  });
+  const row = drawn.tops.length - 3;
+  const y = (drawn.tops[row] + drawn.tops[row + 1]) / 2;
+  await page.mouse.click(drawn.x, y);
+  await page.mouse.click(drawn.x, y);
+  await page.locator('[data-board-cells]').waitFor({ timeout: 5_000 });
+  assert.equal(await page.locator('[data-board-cells]').getAttribute('data-board-cells'), `${row}:0-${row}:0`, 'the press chose another cell than the one drawn there');
+  assert.deepEqual(failures, []);
+});

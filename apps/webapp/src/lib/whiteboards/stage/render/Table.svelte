@@ -7,13 +7,13 @@
   // the field draws none of its own.
   import { TABLE_ROUND, hasHead, headPath, textSizeOf, type Element } from '@hubtask/whiteboard';
 
-  import type { RenderContext } from './context.ts';
+  import { drawnTable, type RenderContext } from './context.ts';
   import Words from './Words.svelte';
 
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
 
   const detail = $derived(ctx.detail(textSizeOf(e), Math.min(e.width, e.height)));
-  const laid = $derived(ctx.tableLayout(e, detail === 'words' ? 'words' : 'bars'));
+  const laid = $derived(drawnTable(ctx, e));
   const chosenCells = $derived(ctx.chosen.has(e.id) ? ctx.cells(e.id) : undefined);
   // Only the cells in view are drawn (§7.1): on a table of 2,000 cells a pan mounts the rows and
   // columns it brings in, and the rest stay out of the page. Whole numbers, so a pan within the same

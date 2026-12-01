@@ -8,7 +8,7 @@
  */
 
 import type { MediaObject, ReferenceTarget } from '@hubtask/sync-engine';
-import type { Box, Cell, Element, TableLayout, TextLayout } from '@hubtask/whiteboard';
+import { textSizeOf, type Box, type Cell, type Element, type TableLayout, type TextLayout } from '@hubtask/whiteboard';
 
 import type { FirstPage } from '../../../files/firstPage.ts';
 
@@ -51,4 +51,12 @@ export interface RenderContext {
   openEntry(id: string): void;
   tick(e: Element): void;
   openFile(mediaId: string | undefined): void;
+}
+
+/**
+ * A table's grid as it is drawn now: measured where its words are drawn, estimated far out (§4.7).
+ * The renderer draws by it and the board hits a cell by it, so a press lands in the cell drawn there.
+ */
+export function drawnTable(ctx: Pick<RenderContext, 'detail' | 'tableLayout'>, e: Element): TableLayout {
+  return ctx.tableLayout(e, ctx.detail(textSizeOf(e), Math.min(e.width, e.height)) === 'words' ? 'words' : 'bars');
 }
