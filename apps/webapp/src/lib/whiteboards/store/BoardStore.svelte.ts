@@ -927,7 +927,7 @@ export class BoardStore {
     const length = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
     const words = [t('app.whiteboards.table_row_add'), t('app.whiteboards.table_col_add')];
     const word = Math.max(...words.map((text) => this.#measure.width(text, { size: length('--fs-090') })));
-    return 2 * length('--sp-200') + length('--sp-150') + word;
+    return length('--sp-300') + length('--sp-200') + length('--sp-150') + word;
   }
 
   /** Moves the view by screen pixels. */

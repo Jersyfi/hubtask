@@ -30,8 +30,10 @@
   const { table: e, laid, zoom, hover, focus, hasEnds, oninsert, onmenu, onwidth }: Props = $props();
   /** How far from an inner edge the pointer stands for its "+": the drag handle's reach, in screen pixels. */
   const near = $derived(tokenLength('--sp-100') / zoom);
-  /** How far outside the table the grips and the "+" stand, in screen pixels. */
+  /** How far outside the table the grips and an inner edge's "+" stand, in screen pixels. */
   const out = $derived(tokenLength('--sp-200') / zoom);
+  /** How far past the table the ends' "+" stand: their disc a space step clear of the edge, as scene table draws them. */
+  const endOut = $derived(tokenLength('--sp-300') / zoom);
   const canRow = $derived(laid.heights.length < MAX_ROWS);
   const canCol = $derived(laid.widths.length < MAX_COLS);
   /** The inner edge the pointer is near: a row's (between two rows) or a column's. */
@@ -112,13 +114,13 @@
     </g>
   {/each}
   {#if canCol && hasEnds}
-    <g class="plus" transform={at(e.x + laid.width + out, e.y + laid.height / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_add_hint')}
+    <g class="plus" transform={at(e.x + laid.width + endOut, e.y + laid.height / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_add_hint')}
       onpointerdown={(event) => press(event, () => oninsert('col', laid.widths.length))} data-board-col-plus>
       <circle class="disc" /><DrawnIcon name="plus" class="glyph" /><text class="word" x={wordAt} aria-hidden="true">{t('app.whiteboards.table_col_add')}</text>
     </g>
   {/if}
   {#if canRow && hasEnds}
-    <g class="plus" transform={at(e.x + laid.width / 2, e.y + laid.height + out)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_add_hint')}
+    <g class="plus" transform={at(e.x + laid.width / 2, e.y + laid.height + endOut)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_add_hint')}
       onpointerdown={(event) => press(event, () => oninsert('row', laid.heights.length))} data-board-row-plus>
       <circle class="disc" /><DrawnIcon name="plus" class="glyph" /><text class="word" x={wordAt} aria-hidden="true">{t('app.whiteboards.table_row_add')}</text>
     </g>
