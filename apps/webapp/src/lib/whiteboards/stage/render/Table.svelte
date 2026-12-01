@@ -5,14 +5,12 @@
   // surface or in its colour and bold, the cells' lines, each cell's words as laid out (§7.2); far
   // out, bars. The chosen cells are tinted and ringed in the accent; the cell whose words stand in
   // the field draws none of its own.
-  import { hasHead, textSizeOf, type Element } from '@hubtask/whiteboard';
+  import { TABLE_ROUND, hasHead, headPath, textSizeOf, type Element } from '@hubtask/whiteboard';
 
   import type { RenderContext } from './context.ts';
   import Words from './Words.svelte';
 
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
-  /** The corners' radius, as the scene's table draws them. */
-  const ROUND = 6;
 
   const detail = $derived(ctx.detail(textSizeOf(e), Math.min(e.width, e.height)));
   const laid = $derived(ctx.tableLayout(e, detail === 'words' ? 'words' : 'bars'));
@@ -28,13 +26,7 @@
   const colFrom = $derived(seen ? firstIn(laid.lefts, seen.left - e.x) : 0);
   const colTo = $derived(seen ? lastIn(laid.lefts, seen.right - e.x) : laid.widths.length - 1);
   const inField = $derived(ctx.editing === e.id ? ctx.editingCell : undefined);
-  /** The head row's shape: its top corners rounded as the table's are. */
-  const head = $derived.by(() => {
-    const h = laid.heights[0] ?? 0;
-    const w = laid.width;
-    const r = Math.min(ROUND, h / 2, w / 2);
-    return `M${e.x} ${e.y + h}V${e.y + r}Q${e.x} ${e.y} ${e.x + r} ${e.y}H${e.x + w - r}Q${e.x + w} ${e.y} ${e.x + w} ${e.y + r}V${e.y + h}Z`;
-  });
+  const head = $derived(headPath(e.x, e.y, laid.width, laid.heights[0] ?? 0));
   const lines = $derived([
     ...laid.lefts.slice(1, -1).map((x) => `M${e.x + x} ${e.y}V${e.y + laid.height}`),
     ...laid.tops.slice(1, -1).map((y) => `M${e.x} ${e.y + y}H${e.x + laid.width}`),
@@ -46,7 +38,7 @@
 </script>
 
 <g class="object table" class:chosen={ctx.chosen.has(e.id)} class:locked={e.locked} data-id={e.id} data-rows={laid.heights.length} data-cols={laid.widths.length}>
-  <rect class="table-ground" x={e.x} y={e.y} width={laid.width} height={laid.height} rx={ROUND} />
+  <rect class="table-ground" x={e.x} y={e.y} width={laid.width} height={laid.height} rx={TABLE_ROUND} />
   {#if hasHead(e)}<path class="table-head" d={head} style:fill={e.color_token ? ctx.fillOf(e) : undefined} />{/if}
   <!-- In a group: the board's rule that an object's own outline has no stroke reaches its paths only. -->
   {#if lines}<g class="table-grid"><path class="table-lines" d={lines} /></g>{/if}
@@ -65,7 +57,7 @@
       {/each}
     {/each}
   {/if}
-  <rect class="table-edge" x={e.x} y={e.y} width={laid.width} height={laid.height} rx={ROUND} />
+  <rect class="table-edge" x={e.x} y={e.y} width={laid.width} height={laid.height} rx={TABLE_ROUND} />
   {#if chosenCells}
     {@const focus = cellBox(chosenCells.focus, chosenCells.focus)}
     <rect class="cell-focus" x={focus.x} y={focus.y} width={focus.width} height={focus.height} />

@@ -25,6 +25,14 @@ export const CELL_PADDING = 8;
 export const WIDTH_STEP = 8;
 /** A new table: three columns of this width, three rows, the first the head row. */
 export const NEW_COL_WIDTH = 160;
+/** A table's corners' radius in board units, as scene table draws it: on the screen and in an export alike. */
+export const TABLE_ROUND = 6;
+
+/** The head row's outline: its top corners rounded as the table's are. */
+export function headPath(x: number, y: number, width: number, height: number): string {
+  const r = Math.min(TABLE_ROUND, height / 2, width / 2);
+  return `M${x} ${y + height}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + width - r}Q${x + width} ${y} ${x + width} ${y + r}V${y + height}Z`;
+}
 export const NEW_ROWS = 3;
 export const NEW_COLS = 3;
 

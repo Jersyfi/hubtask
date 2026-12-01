@@ -14,7 +14,7 @@ import { turnTransform } from './rotation.ts';
 import { outlinePath } from './shapes.ts';
 import { HEAD_SHAPES, HEAD_VIEW, headId, labelBox, pointAlong, routeOf } from './route.ts';
 import { isKnownKind, lineLook, type Element, type Head } from './scene.ts';
-import { cellLayout, hasHead, tableLayout } from './table.ts';
+import { TABLE_ROUND, cellLayout, hasHead, headPath, tableLayout } from './table.ts';
 import { CHIP_INSET, CHIP_ROUND, NOTE_PADDING, layoutOf, wordsBox, wordsTop, type Measurer, type TextLayout } from './text.ts';
 
 /** The colours a picture of the board is drawn in, from the design system's values. */
@@ -265,14 +265,14 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
       case 'TABLE': {
         // The grid as the screen draws it (§7.1): the head row in its colour, the cells' lines, each cell's words.
         const laid = tableLayout(e, options.cellLayout ? (text, w, isHead) => (options.cellLayout as NonNullable<PictureOptions['cellLayout']>)(e, text, w, isHead) : (text, w, isHead) => cellLayout(e, text, w, isHead, COUNTED));
-        parts.push(`<rect x="${e.x}" y="${e.y}" width="${n1(laid.width)}" height="${n1(laid.height)}" fill="${colours.surface}"/>`);
-        if (hasHead(e)) parts.push(`<rect x="${e.x}" y="${e.y}" width="${n1(laid.width)}" height="${n1(laid.heights[0] ?? 0)}" fill="${(e.color_token && colours.label(e.color_token)) || colours.sunken || colours.surface}"/>`);
+        parts.push(`<rect x="${e.x}" y="${e.y}" width="${n1(laid.width)}" height="${n1(laid.height)}" rx="${TABLE_ROUND}" fill="${colours.surface}"/>`);
+        if (hasHead(e)) parts.push(`<path d="${headPath(e.x, e.y, n1(laid.width), n1(laid.heights[0] ?? 0))}" fill="${(e.color_token && colours.label(e.color_token)) || colours.sunken || colours.surface}"/>`);
         const grid = [
           ...laid.lefts.slice(1, -1).map((x) => `M${n1(e.x + x)} ${e.y}V${n1(e.y + laid.height)}`),
           ...laid.tops.slice(1, -1).map((y) => `M${e.x} ${n1(e.y + y)}H${n1(e.x + laid.width)}`),
         ].join('');
         if (grid) parts.push(`<path d="${grid}" fill="none" stroke="${colours.line}" stroke-width="1"/>`);
-        parts.push(`<rect x="${e.x}" y="${e.y}" width="${n1(laid.width)}" height="${n1(laid.height)}" fill="none" stroke="${colours.line}" stroke-width="1"/>`);
+        parts.push(`<rect x="${e.x}" y="${e.y}" width="${n1(laid.width)}" height="${n1(laid.height)}" rx="${TABLE_ROUND}" fill="none" stroke="${colours.line}" stroke-width="1"/>`);
         laid.cells.forEach((row, r) => row.forEach((cell, c) => {
           if (cell.lines.length > 0) parts.push(laidOut(cell, e.x + (laid.lefts[c] ?? 0), e.y + (laid.tops[r] ?? 0), colours.ink, colours.surface, colours.link ?? colours.ink, options.weights));
         }));

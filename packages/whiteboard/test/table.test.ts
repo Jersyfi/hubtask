@@ -459,6 +459,9 @@ test('the export draws a table as the screen does: its head row, its lines, ever
   assert.match(svg, /fill="sunken"/);
   for (const words of ['Was', 'Wer', 'Review', 'Jana']) assert.match(svg, new RegExp(`>${words}<`));
   assert.match(svg, /<path d="M100 0V[\d.]+M0 [\d.]+H200"/);
+  // Its corners rounded as the screen rounds them, the head row's top corners with them.
+  assert.equal((svg.match(/<rect x="0" y="0" width="200" height="[\d.]+" rx="6"/gu) ?? []).length, 2, 'the table\'s corners are square');
+  assert.match(svg, /<path d="M0 [\d.]+V6Q0 0 6 0H194Q200 0 200 6V[\d.]+Z" fill="sunken"/);
 });
 
 test('a table drawn by dragging takes the rows and columns its rectangle holds, within the limits (§2.5 place, §7.1)', () => {
