@@ -4,7 +4,7 @@
 // A product switched on at the workspace is offered to the hubs, not switched on in them
 // (UC-INS-21 checks 2, 3 and 13): the switch asks in which existing hubs, none chosen; the hub
 // chosen has it on, the other off and free to switch it on itself, a hub made afterwards on; off at
-// the workspace locks every hub's switch with its reason, and on again gives each hub the state it
+// the workspace no hub is offered it (UC-WRK-50 check 9), and on again gives each hub the state it
 // had. The backend below keeps the switches as the server does (setting/ModuleHubs_test.go proves
 // the server's half). Chromium only.
 
@@ -159,17 +159,22 @@ test('chromium: switching a product on asks in which existing hubs, and each hub
   row = await hubSwitch(page, workshop);
   assert.equal(await row.getByRole('switch').isChecked(), true, 'a hub made afterwards starts without the product');
 
-  // Off at the workspace takes it from every hub: the switch there is locked and says why,
-  // although the hub keeps a value of its own (check 3).
+  // Off at the workspace takes it from every hub, although the hub keeps a value of its own
+  // (check 3): a hub's Settings → Products does not offer what the workspace does not allow
+  // (UC-WRK-50 check 9).
   row = await workspaceSwitch(page);
   await row.getByRole('switch').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Switch off', exact: true }).click();
   await page.getByText('Plans is off. Its data is kept.').first().waitFor({ timeout: 5_000 });
-  row = await hubSwitch(page, HUB);
-  assert.equal(await row.getByRole('switch').isChecked(), false, 'the hub kept the product the workspace has off');
-  assert.equal(await row.getByRole('switch').isEnabled(), false, 'a hub is offered a switch the server refuses');
-  await row.getByRole('switch').hover({ force: true });
-  await page.getByText('Off for the whole workspace, so it cannot be switched on for one hub.').first().waitFor({ timeout: 5_000 });
+  // Both reads that decide the offer answered, so an absent card is not one drawn too early.
+  const decided = Promise.all([
+    page.waitForResponse((answer) => answer.url().endsWith('/meta/capabilities'), { timeout: 10_000 }),
+    page.waitForResponse((answer) => answer.url().includes(`/tenant/modules?hub_id=${HUB.id}`), { timeout: 10_000 }),
+  ]);
+  await page.goto(`${served.origin}/hubs/${HUB.id}/settings/modules`);
+  await decided;
+  await page.locator('[data-base]').waitFor({ timeout: 10_000 });
+  assert.equal(await page.locator(`[data-module="${MODULE}"]`).count(), 0, 'a hub is offered a product the workspace has off');
 
   // On again, nothing chosen: each hub has the state it had (check 13).
   row = await workspaceSwitch(page);
