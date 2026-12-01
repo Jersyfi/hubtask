@@ -378,7 +378,11 @@
     disabledReason: hubCollections.length === 0 ? t('app.notes.make_entry_none') : undefined,
   });
 
-  /** *Add a page below* where the Wiki is not in use: it adds the Wiki, then the page (UC-DOC-19 check 4). */
+  /**
+   * *Add a page below* where the Wiki is not in use: it adds the Wiki, then the page (UC-DOC-19 check
+   * 4). Only where the workspace allows the Wiki: a hub switches on nothing the workspace has off.
+   */
+  const wikiAllowed = $derived((manifest.value?.modules_on ?? []).includes('KNOWLEDGE'));
   let isAddingWiki = $state(false);
   async function addPageBelow() {
     if (!current || !hubId) return;
@@ -912,7 +916,7 @@
                 />
               </div>
 
-              {#if !isWiki && !post && current.writable && mayImport}
+              {#if !isWiki && !post && current.writable && mayImport && wikiAllowed}
                 <!-- The one Wiki word a note says, to whoever may shape the hub (UC-DOC-19 check 4). -->
                 <div class="grow" data-add-page-below>
                   <Icon name="plus" />
