@@ -837,3 +837,18 @@ test('chromium: far out a press where a cell is drawn chooses that cell, though 
   assert.equal(await page.locator('[data-board-cells]').getAttribute('data-board-cells'), `${row}:0-${row}:0`, 'the press chose another cell than the one drawn there');
   assert.deepEqual(failures, []);
 });
+
+test('chromium: a chosen table\'s corner grip scales every column, its rows still following their words, and no chosen cell is drawn while it does (§7.1, §7.2)', async (t) => {
+  const { page, context, failures } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  await chooseCell(page, 1, 2);
+  const grip = await page.locator('[data-handle="se"]').boundingBox();
+  const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+  const done = saveWhere(page, (elements) => tableIn(elements, 't1')?.col_widths?.[0] !== 160);
+  const seen = await dragTo(page, from, 720, 300, { before: () => page.locator('.cell-focus, .cell-range').count() });
+  assert.equal(seen, 0, 'a chosen cell is drawn while the table is scaled');
+  const table = tableIn((await done).postDataJSON().elements, 't1');
+  assert.ok(table.col_widths.every((w) => w > 160) && new Set(table.col_widths).size === 1, `the columns ${table.col_widths} are not scaled together`);
+  assert.equal(table.height, TABLE.height, 'the rows took the drag\'s height rather than their words\'');
+  assert.deepEqual(failures, []);
+});

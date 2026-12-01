@@ -30,6 +30,8 @@
   const { table: e, laid, zoom, hover, focus, hasEnds, oninsert, onmenu, onwidth }: Props = $props();
   /** How far from an inner edge the pointer stands for its "+": the drag handle's reach, in screen pixels. */
   const near = $derived(tokenLength('--sp-100') / zoom);
+  /** Half a corner grip of the selection (`HandleSet`), in board units: the right line's drag stops short of it. */
+  const cornerGrip = $derived(tokenLength('--sp-150') / zoom);
   /** How far outside the table an inner edge's "+" stands, in screen pixels. */
   const out = $derived(tokenLength('--sp-200') / zoom);
   /** How far outside the table a grip's middle stands: its pad a little clear of the edge, as scene table draws it. */
@@ -97,8 +99,10 @@
 
 <g class="table-edges" data-board-table-edges>
   {#each laid.lefts.slice(1) as left, col (col)}
+    <!-- The right side's line leaves the corners to the selection's grips, which scale the table. -->
+    {@const corner = col === laid.widths.length - 1 ? cornerGrip : 0}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <rect class="width-handle" x={e.x + left - near / 2} y={e.y} width={near} height={laid.height}
+    <rect class="width-handle" x={e.x + left - near / 2} y={e.y + corner} width={near} height={Math.max(0, laid.height - 2 * corner)}
       onpointerdown={(event) => widthDown(event, col)} onpointermove={widthMove} onpointerup={widthUp} onpointercancel={widthUp} data-board-col-width={col} />
   {/each}
   {#each gripRows as row (row)}

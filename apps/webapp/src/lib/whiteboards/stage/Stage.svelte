@@ -548,7 +548,8 @@
     tableLayout: (e, detail) => { if (detail === 'words') void fontEpoch; return layouts.table(e, detail); },
     // The view and 200 screen pixels round it, as `shown` draws the objects.
     seen: () => { const v = store.view; return visibleBox({ ...v, x: v.x - 200 / v.zoom, y: v.y - 200 / v.zoom, width: v.width + 400, height: v.height + 400 }); },
-    cells: (id) => { const at = store.chosenCells; return at && at.id === id && !store.editing ? { from: at.from, to: at.to, focus: at.focus } : undefined; },
+    // While the table is moved or scaled its cells are not drawn chosen, as its edges stand aside then.
+    cells: (id) => { const at = store.chosenCells; return at && at.id === id && !store.editing && !(gesture && gesture.kind !== 'press') ? { from: at.from, to: at.to, focus: at.focus } : undefined; },
     get editingCell() { return store.editingCell; },
     detail: (size, side) => (side < boxFrom ? 'none' : size < wordsFrom ? 'bars' : 'words'),
     card: (e) => store.cardOf(e),
