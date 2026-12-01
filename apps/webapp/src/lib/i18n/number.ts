@@ -48,6 +48,15 @@ export function parseDecimal(text: string, separator: string): number | null | u
 }
 
 /** A number as the locale writes it, without grouping - what a field is filled with to be edited. */
+/** A count as the locale writes it, its thousands grouped: 200.000 in German, 200,000 in English. */
+export function formatCount(value: number, locale: string): string {
+  try {
+    return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+  } catch {
+    return String(value);
+  }
+}
+
 export function formatDecimal(value: number, locale: string): string {
   try {
     return new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 20 }).format(value);

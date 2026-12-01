@@ -461,8 +461,15 @@ test('chromium: the limits are said on the screen before anything is written: 10
   await canvas.focus();
   await pasteData(page, { 'text/plain': Array.from({ length: 140 }, (_, i) => `r${i}\tx`).join('\n') });
   await page.getByText('This holds 140 rows; a table takes 100.').first().waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByText('This holds 140 rows; a table takes 100.').count(), 1, 'the reason is said twice');
   assert.equal(await page.getByRole('menuitem', { name: /^As a table/u }).getAttribute('aria-disabled'), 'true', 'a table past the limit is offered');
   assert.equal(await page.getByRole('menuitem', { name: /^One note per row/u }).count(), 1);
+  await page.keyboard.press('Escape');
+  // Past the reading bound: its size as the locale groups it, and nothing offered.
+  await canvas.focus();
+  await pasteData(page, { 'text/plain': Array.from({ length: 1200 }, (_, i) => `c${i}`).join('\t') });
+  await page.getByText('This holds more than 1,000 columns; a table takes 20.').first().waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByRole('menuitem', { name: /^One note per/u }).count(), 0, 'notes of a grid read only to its bound are offered');
   await page.keyboard.press('Escape');
   // 2,001 characters in a cell's field: refused before they are written, the field says the limit.
   const small = await cellPoint(page, 't1', 2, 0);
