@@ -12477,7 +12477,7 @@
   "app.whiteboards.kind_file": "File",
   "app.whiteboards.kind_table": "Table",
   "app.whiteboards.put_table": "Table",
-  "app.whiteboards.table_put": "A table of {rows} rows and {cols} columns put on the board.",
+  "app.whiteboards.table_put": "{rows, plural, one {A table of # row} other {A table of # rows}} and {cols, plural, one {# column} other {# columns}} put on the board.",
   "app.whiteboards.chosen_table": "Table, {rows} × {cols}, chosen. Enter chooses its first cell.",
   "app.whiteboards.table_cell": "Row {row}, column {col}: {text}",
   "app.whiteboards.table_cell_empty": "Row {row}, column {col}, empty",

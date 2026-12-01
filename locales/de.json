@@ -12477,7 +12477,7 @@
   "app.whiteboards.kind_file": "Datei",
   "app.whiteboards.kind_table": "Tabelle",
   "app.whiteboards.put_table": "Tabelle",
-  "app.whiteboards.table_put": "Eine Tabelle mit {rows} Zeilen und {cols} Spalten aufs Whiteboard gelegt.",
+  "app.whiteboards.table_put": "{rows, plural, one {Eine Tabelle mit # Zeile} other {Eine Tabelle mit # Zeilen}} und {cols, plural, one {# Spalte} other {# Spalten}} aufs Whiteboard gelegt.",
   "app.whiteboards.chosen_table": "Tabelle, {rows} × {cols}, gewählt. Enter wählt ihre erste Zelle.",
   "app.whiteboards.table_cell": "Zeile {row}, Spalte {col}: {text}",
   "app.whiteboards.table_cell_empty": "Zeile {row}, Spalte {col}, leer",
