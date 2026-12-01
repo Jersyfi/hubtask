@@ -35,6 +35,8 @@
   import { viewport } from '../lib/frame/viewport.svelte.ts';
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
   import { renderProblem } from '../lib/problem.ts';
+  import { containers } from '../lib/data/containers.svelte.ts';
+  import ObjectsExportDialog from '../lib/assets/ObjectsExportDialog.svelte';
 
   interface Props {
     /** The hub whose inventory is shown. */
@@ -134,6 +136,9 @@
 
   const headCreate = $derived(mayWrite && !viewport.isCompact ? { label: t('app.assets.new'), icon: 'plus' as const, onclick: () => ask('ci') } : undefined);
   const headImport = $derived({ label: t('app.inventory.import'), icon: 'cloud-upload' as const, onclick: () => onnavigate(inventoryPath(hubId, 'import')) });
+  // Exporting is the base's: whoever reads the hub takes its objects out (UC-WRK-50 check 18).
+  let isExportAsked = $state(false);
+  const headExport = $derived({ label: t('app.export.export_objects'), icon: 'download' as const, onclick: () => { isExportAsked = true; } });
   // One primary per screen: while the empty alerts offer to set an intake up, that act is the
   // primary and the head's create steps back to a secondary, its other ways into the page menu.
   const isAlertsEmptyOffered = $derived(place.tab === 'alerts' && mayShape && alerts?.length === 0);
@@ -158,8 +163,12 @@
       primary={headCreate && !isAlertsEmptyOffered
         ? { ...headCreate, ...(creates.length > 0 ? { menu: { label: t('app.assets.create_more'), items: creates, onselect: (id: string) => ask(id as Ask) } } : {}) }
         : undefined}
-      secondary={!headCreate ? [] : isAlertsEmptyOffered ? [headCreate, headImport] : [headImport]}
-      menu={headCreate && isAlertsEmptyOffered && creates.length > 0 ? { label: t('app.assets.create_more'), items: creates, onselect: (id: string) => ask(id as Ask) } : undefined}
+      secondary={!headCreate ? [headExport] : isAlertsEmptyOffered ? [headCreate, headImport] : [headImport, headExport]}
+      menu={headCreate && isAlertsEmptyOffered ? {
+        label: t('app.assets.create_more'),
+        items: [...creates, { id: 'export', label: headExport.label, icon: headExport.icon, hasSeparatorBefore: creates.length > 0 }],
+        onselect: (id: string) => (id === 'export' ? headExport.onclick() : ask(id as Ask)),
+      } : undefined}
     >
       {#snippet bar()}
         {#if !classesRefusal && classesRead.state.status === 'ready'}
@@ -201,6 +210,10 @@
       </div>
     {/if}
 </WorkPage>
+
+{#if isExportAsked && hubId}
+  <ObjectsExportDialog {hubId} hubName={containers.find(hubId)?.name ?? ''} bind:isOpen={isExportAsked} />
+{/if}
 
 <style>
   .figure { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050); margin: 0; color: var(--text-secondary); font-size: var(--fs-100); }

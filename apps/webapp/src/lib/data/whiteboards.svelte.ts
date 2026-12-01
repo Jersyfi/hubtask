@@ -16,6 +16,7 @@ import type {
 } from '@hubtask/sync-engine';
 
 import { engine, INTENT } from './engine.ts';
+import { etagFor } from './etag.ts';
 import { liveBoardPath } from './whiteboards.ts';
 
 export * from './whiteboards.ts';
@@ -63,6 +64,20 @@ class Whiteboards {
    * `leaving` when the screen showing the board leaves it at once: only the list is stale then, as
    * a page's trash (`trashInvalidates`) - the board's own reads would find it gone.
    */
+  /** A new board drawn from it in its hub, its files with it; no versions or comments (a base function of every object). */
+  copy(board: Pick<Whiteboard, 'id' | 'hub_id'>): Promise<WhiteboardRead> {
+    return engine.mutate<WhiteboardRead>('POST', `${boardPath(board.id)}:copy`, {}, { idempotencyKey: INTENT, invalidates: [boardsPath(board.hub_id)] });
+  }
+
+  /** To another hub, after its pre-check (UC-WRK-50 check 18); both hubs' lists are stale. */
+  moveToHub(board: Pick<Whiteboard, 'id' | 'hub_id' | 'version'>, targetHubId: string): Promise<Whiteboard> {
+    return engine.mutate<Whiteboard>('POST', `${boardPath(board.id)}:move-to-hub`, { target_hub_id: targetHubId }, {
+      idempotencyKey: INTENT,
+      ifMatch: etagFor(board.version),
+      invalidates: [...touched(board.hub_id, board.id), boardsPath(targetHubId)],
+    });
+  }
+
   trash(board: Whiteboard, { leaving = false }: { leaving?: boolean } = {}): Promise<Whiteboard> {
     return engine.mutate<Whiteboard>('DELETE', boardPath(board.id), undefined, { invalidates: leaving ? [boardsPath(board.hub_id)] : touched(board.hub_id, board.id) });
   }

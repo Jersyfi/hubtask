@@ -9,7 +9,9 @@
   import { Button, EmptyState, Icon, PageHeader, ProductBand, Stack } from '@hubtask/design-system/components';
   import type { ConfigTemplate, ModuleState } from '@hubtask/sync-engine';
 
+  import ObjectsExportDialog from '../assets/ObjectsExportDialog.svelte';
   import { holdsHere } from '../data/capability.svelte.ts';
+  import { containers } from '../data/containers.svelte.ts';
   import { createHubPath } from '../workspace/createHub.ts';
   import { config } from '../data/config.svelte.ts';
   import { modules } from '../data/modules.svelte.ts';
@@ -30,7 +32,11 @@
 
   // `isProduct`: a product's home, whose trail is *Products* rather than the administration's.
   // `onnavigate`: where a template taken from its cards opens the product (user-experience.md §3.2).
-  const { module, isProduct = false, onnavigate }: { module: string; isProduct?: boolean; onnavigate?: (path: string) => void } = $props();
+  // `hubId`: a hub's screen of the product; where it holds objects they are exported here, the
+  // product off or not (P-03, UC-WRK-50 check 18).
+  const { module, isProduct = false, onnavigate, hubId }: { module: string; isProduct?: boolean; onnavigate?: (path: string) => void; hubId?: string } = $props();
+  const exportsObjects = $derived(module === 'ASSETS' && hubId !== undefined);
+  let isExportAsked = $state(false);
 
   const name = $derived(t(`app.modules.name_${module.toLowerCase()}`));
   $effect(() => page.entitle(name));
@@ -178,8 +184,16 @@
       action={mayShape ? switchControl : undefined} />
   {/if}
   {/if}
+  {#if exportsObjects}
+    <p class="note" data-objects-kept><Icon name="download" size="sm" />{t('app.export.objects_while_off')}
+      <Button size="sm" tone="secondary" onclick={() => (isExportAsked = true)}>{t('app.export.export_objects')}</Button></p>
+  {/if}
   {#if refusal}<p class="refusal" role="alert">{refusal}</p>{/if}
 </Stack>
+
+{#if isExportAsked && hubId}
+  <ObjectsExportDialog {hubId} hubName={containers.find(hubId)?.name ?? ''} bind:isOpen={isExportAsked} />
+{/if}
 
 <TemplateDialog template={starts.opened} {onnavigate} onClose={() => (starts.opened = undefined)} />
 <ModuleOnQuestion bind:this={question} isActive={mayShape} />

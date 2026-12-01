@@ -262,21 +262,36 @@
 
   // The head's ⋯, for a writer: what the sections offer, from one place.
   let isRelateAsked = $state(false);
+  // *Copy* is a base function of every object (concept §7.3), on a phone as well.
+  const headItems = $derived([
+    ...(mayEdit ? [
+      { id: 'attributes', label: t('app.object.edit_attributes'), icon: 'pencil' as const },
+      { id: 'relate', label: t('app.object.relate_title', { name: ci.name }), icon: 'link' as const },
+    ] : []),
+    ...(mayWrite && !ci.merged_into ? [{ id: 'copy', label: t('app.copy.copy_object'), icon: 'copy' as const }] : []),
+  ]);
   const headMenu = $derived(
-    mayEdit
+    headItems.length > 0
       ? {
           label: t('app.workspace.actions', { name: ci.name }),
-          items: [
-            { id: 'attributes', label: t('app.object.edit_attributes'), icon: 'pencil' as const },
-            { id: 'relate', label: t('app.object.relate_title', { name: ci.name }), icon: 'link' as const },
-          ],
+          items: headItems,
           onselect: (id: string) => {
             if (id === 'attributes') startEditing();
             if (id === 'relate') isRelateAsked = true;
+            if (id === 'copy') void copyObject();
           },
         }
       : undefined,
   );
+  async function copyObject() {
+    try {
+      const made = await cmdb.copy(ci);
+      toast.show({ text: t('app.copy.copied', { name: made.name }), tone: 'success' });
+      onnavigate(`/cis/${made.id}`);
+    } catch (error) {
+      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+    }
+  }
 
   // The object's files (UC-AST-01 check 12; ET-4, F-1): a grid with previews, dropped anywhere on
   // the section by a writer on a screen that writes and with the network; read on a phone.

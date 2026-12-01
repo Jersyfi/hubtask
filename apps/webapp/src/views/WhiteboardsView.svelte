@@ -26,6 +26,7 @@
   import BoardCanvas from '../lib/whiteboards/BoardCanvas.svelte';
   import type { BoardStart } from '../lib/whiteboards/BoardTemplates.svelte';
   import { noteBoardOpened } from '../lib/whiteboards/opened.ts';
+  import HubMoveDialog from '../lib/workspace/HubMoveDialog.svelte';
   import StarToggle from '../lib/workspace/StarToggle.svelte';
 
   interface Props {
@@ -79,6 +80,12 @@
     if (board && title && title !== board.title) await act(() => whiteboards.rename(board, title));
   }
 
+  let isMovingHub = $state(false);
+  async function copyBoard(board: Whiteboard) {
+    const made = await act(() => whiteboards.copy(board), t('app.copy.copied', { name: board.title }));
+    if (made) onnavigate(`/whiteboards/${made.id}`);
+  }
+
   async function trashBoard(board: Whiteboard) {
     const done = await act(() => whiteboards.trash(board, { leaving: true }),t('app.whiteboards.trashed', { title: board.title }));
     if (done) onnavigate(boardsOf(board.hub_id));
@@ -98,11 +105,16 @@
       ? {
           items: [
             { id: 'rename', label: t('app.whiteboards.rename'), icon: 'pencil' as const },
-            { id: 'trash', label: t('app.whiteboards.trash'), icon: 'trash' as const, isDestructive: true },
+            // Base functions of every object (UC-WRK-50 check 18).
+            { id: 'copy', label: t('app.copy.copy_board'), icon: 'copy' as const },
+            { id: 'move-hub', label: t('app.notes.move_to_hub'), icon: 'arrow-right-left' as const },
+            { id: 'trash', label: t('app.whiteboards.trash'), icon: 'trash' as const, isDestructive: true, hasSeparatorBefore: true },
           ],
           onselect: (id: string) => {
             if (!current) return;
             if (id === 'rename') { titleDraft = current.title; renaming = true; }
+            if (id === 'copy') void copyBoard(current);
+            if (id === 'move-hub') isMovingHub = true;
             if (id === 'trash') void trashBoard(current);
           },
         }
@@ -136,6 +148,11 @@
       {/snippet}
     </BoardCanvas>
   {/key}
+{/if}
+
+{#if isMovingHub && current}
+  {@const board = current}
+  <HubMoveDialog name={board.title} fromHubId={board.hub_id} previewPath={`${boardPath(board.id)}:move-to-hub-preview`} onmove={(target) => whiteboards.moveToHub(board, target)} bind:isOpen={isMovingHub} />
 {/if}
 
 {#if renaming}

@@ -109,6 +109,15 @@
   const personName = (id: string | null | undefined) => (id ? (accounts.nameOf(id) ?? t('app.people.unnamed')) : t('app.goals.nobody'));
 
   let failure = $state<string | undefined>(undefined);
+  async function copyGoal() {
+    let made: { id: string; title: string } | undefined;
+    const ok = await act(async () => { made = await goals.copy(goalId); });
+    if (ok && made) {
+      toast.show({ text: t('app.copy.copied', { name: made.title }), tone: 'success' });
+      onnavigate(`/goals/${made.id}`);
+    }
+  }
+
   async function act(run: () => Promise<unknown>, done?: string): Promise<boolean> {
     failure = undefined;
     try {
@@ -248,7 +257,14 @@
       secondary={mayWrite ? { label: t('app.goals.change'), onclick: openChange } : undefined}
       person={{ name: personName(shown.owner_id), src: shown.owner_id ? accounts.pictureOf(shown.owner_id) : undefined }}
       trail={viewport.isCompact ? undefined : goalTrail}
-      menu={mayWrite ? { label: t('app.goals.more'), items: [{ id: 'delete', label: t('app.goals.delete'), icon: 'trash', isDestructive: true }], onselect: () => (isDeleting = true) } : undefined}
+      menu={mayWrite ? {
+        label: t('app.goals.more'),
+        items: [
+          { id: 'copy', label: t('app.copy.copy_goal'), icon: 'copy' },
+          { id: 'delete', label: t('app.goals.delete'), icon: 'trash', isDestructive: true, hasSeparatorBefore: true },
+        ],
+        onselect: (id: string) => (id === 'copy' ? void copyGoal() : (isDeleting = true)),
+      } : undefined}
     >
       {#snippet status()}
         {#if mayWrite}
