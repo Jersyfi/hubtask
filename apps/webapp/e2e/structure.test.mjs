@@ -168,11 +168,12 @@ for (const width of [390, 1280]) {
     const panel = page.locator('[data-structure-tabs]');
     const tabs = panel.getByRole('navigation', { name: 'Parts of the structure' }).getByRole('link');
     await tabs.filter({ hasText: 'People' }).waitFor({ timeout: 10_000 });
-    assert.equal(await tabs.count(), 11);
+    // Twelve: a collection's settings hold *From this hub's products* (#s10j) beside the others.
+    assert.equal(await tabs.count(), 12);
     // On a phone the section list is the page; on a desk a column beside the section. The page
     // never widens for them, and each one is reachable - it comes into view when focused.
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the sections widened the page');
-    for (let index = 0; index < 10; index += 1) {
+    for (let index = 0; index < 12; index += 1) {
       const box = await tabs.nth(index).evaluate((tab) => {
         tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         return tab.getBoundingClientRect().toJSON();
