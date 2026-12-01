@@ -1347,7 +1347,7 @@ held it moves the board from a chosen cell too, and a tap of it does nothing. Ta
 field writes the words and opens the next cell's field in the same flush; Shift+Tab the one
 before. The head row's words are measured and drawn bold. The "+" past the last row and the last
 column stands while the table is chosen, and one at an inner edge where the pointer is near it; a
-column's right line is dragged to its width, a corner grip scales every column together. A value
+column's right line is dragged to its width, short of the corners, and a corner grip scales every column together, the rows still as tall as their words; while it does, no chosen cell is drawn. At the limit the "+" and the bar's *Row* and *Column* stand disabled, the reason their bubble. Far out the grid is drawn and a press hit by one layout, the bars' estimate (`drawnTable`), so a press chooses the cell drawn under it. A value
 pasted is written as its words (`wordsOfValue`): a character the board would read as a mark, or a
 line start that would read as a list item, is escaped, so `2. Dez.` stands as written. The text
 size is the bar's; the field's alignment control sets the table's alignment. The thumbnail draws
