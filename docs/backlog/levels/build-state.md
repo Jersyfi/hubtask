@@ -71,7 +71,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S7 Family: views | closed (checkpoint green, review fixed) | in the record | The views family, scenes #s5, #s6, #s6c, #s6d, #s6e, #s9, #s10c and #s10d, cut into P1-P14; the record is [`stages/s7.md`](./stages/s7.md). |
 | S8 Family: parents across places | closed (checkpoint green, review fixed) | in the record | Parents across places, scenes #s7 and #s8, cut into P1-P9; the record is [`stages/s8.md`](./stages/s8.md). |
 | S9 Family: products and options | closed (checkpoint green, review fixed) | in the record | Products and options, scenes #s10e (the ＋ Add sheet), #s10f, #s10g, #s10h, #s10i and #s10j, cut into P1-P11; the record is [`stages/s9.md`](./stages/s9.md). S9 draws *Drafts* and *Verification* as two options, by decision #251, where the mockups still show one switch. |
-| S10 Family: the base and the start | open | | |
+| S10 Family: the base and the start | open | in the record | The base and the start, scenes #s10, #s10e (Posts without the Wiki) and #s12, cut into P1-P12; the record is [`stages/s10.md`](./stages/s10.md). |
 | S11 Templates | open | | |
 | S12 Words | open | | |
 | S13 Coherence pass | open | | |
@@ -154,6 +154,7 @@ writes premises and choices there, numbered on from the highest number in any st
 - [S7 Family: views](./stages/s7.md)
 - [S8 Family: parents across places](./stages/s8.md)
 - [S9 Family: products and options](./stages/s9.md)
+- [S10 Family: the base and the start](./stages/s10.md)
 
 ## Reviews
 
