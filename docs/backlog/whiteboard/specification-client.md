@@ -1384,7 +1384,10 @@ left out is told; words typed into it stand past the limit, kept and said by the
 values are read to 5,000 rows and 1,000 columns and one past (`READ_ROWS`, `READ_COLS`), a span
 cut there, so no paste holds up the page; a grid read to that bound says "more than" its size and
 offers nothing, since its notes too would be cut. A byte order mark and one blank line at the end
-of TSV are no cell.
+of TSV are no cell. An HTML table's cell is not read as its `textContent`, which glues
+`Line1<br>Line2` and two paragraphs into one word: a `br` and the end of a block break the line,
+white space in the markup is one space, and only the table's own rows and cells are read
+(`table.rows`, `row.cells`), so a table nested in a cell is that cell's words.
 
 ---
 
