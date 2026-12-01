@@ -30,8 +30,10 @@
   const { table: e, laid, zoom, hover, focus, hasEnds, oninsert, onmenu, onwidth }: Props = $props();
   /** How far from an inner edge the pointer stands for its "+": the drag handle's reach, in screen pixels. */
   const near = $derived(tokenLength('--sp-100') / zoom);
-  /** How far outside the table the grips and an inner edge's "+" stand, in screen pixels. */
+  /** How far outside the table an inner edge's "+" stands, in screen pixels. */
   const out = $derived(tokenLength('--sp-200') / zoom);
+  /** How far outside the table a grip's middle stands: its pad a little clear of the edge, as scene table draws it. */
+  const gripOut = $derived((tokenLength('--sp-200') + tokenLength('--sp-025')) / zoom);
   /** How far past the table the ends' "+" stand: their disc a space step clear of the edge, as scene table draws them. */
   const endOut = $derived(tokenLength('--sp-300') / zoom);
   const canRow = $derived(laid.heights.length < MAX_ROWS);
@@ -99,18 +101,18 @@
   {/each}
   {#each gripRows as row (row)}
     <!-- svelte-ignore a11y_click_events_have_key_events: the keyboard reaches the row's acts by the table's bar and menu (§7.4) -->
-    <g class="grip" transform={at(e.x - out, e.y + (laid.tops[row] ?? 0) + (laid.heights[row] ?? 0) / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_menu', { n: String(row + 1) })}
+    <g class="grip" transform={at(e.x - gripOut, e.y + (laid.tops[row] ?? 0) + (laid.heights[row] ?? 0) / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_menu', { n: String(row + 1) })}
       onpointerdown={(event) => gripDown(event, () => onmenu('row', row, { x: event.clientX, y: event.clientY }))}
       onclick={(event) => gripClick(event, () => onmenu('row', row, { x: event.clientX, y: event.clientY }))} data-board-row-grip={row}>
-      <circle class="disc" /><DrawnIcon name="grip-vertical" class="glyph" />
+      <rect class="pad" /><DrawnIcon name="grip-vertical" class="glyph" />
     </g>
   {/each}
   {#each gripCols as col (col)}
     <!-- svelte-ignore a11y_click_events_have_key_events: the keyboard reaches the column's acts by the table's bar and menu (§7.4) -->
-    <g class="grip" transform={`${at(e.x + (laid.lefts[col] ?? 0) + (laid.widths[col] ?? 0) / 2, e.y - out)} rotate(90)`} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_menu', { n: String(col + 1) })}
+    <g class="grip" transform={`${at(e.x + (laid.lefts[col] ?? 0) + (laid.widths[col] ?? 0) / 2, e.y - gripOut)} rotate(90)`} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_menu', { n: String(col + 1) })}
       onpointerdown={(event) => gripDown(event, () => onmenu('col', col, { x: event.clientX, y: event.clientY }))}
       onclick={(event) => gripClick(event, () => onmenu('col', col, { x: event.clientX, y: event.clientY }))} data-board-col-grip={col}>
-      <circle class="disc" /><DrawnIcon name="grip-vertical" class="glyph" />
+      <rect class="pad" /><DrawnIcon name="grip-vertical" class="glyph" />
     </g>
   {/each}
   {#if canCol && hasEnds}
@@ -143,9 +145,10 @@
   .width-handle { fill: transparent; cursor: col-resize; }
   .width-handle:hover { fill: var(--accent-primary); fill-opacity: 0.4; }
   .grip, .plus { cursor: pointer; }
-  .grip .disc { r: var(--sp-150); fill: var(--bg-raised); stroke: var(--border-default); stroke-width: var(--bw-hairline); }
-  .grip:hover .disc { fill: var(--bg-surface-sunken); }
-  .grip :global(.glyph) { color: var(--text-secondary); stroke-width: var(--bw-ring); }
+  /* A grip is the scene's small button in its hovered tone: a filled pad, the glyph in the primary text. */
+  .grip .pad { x: calc(-1 * var(--sp-150)); y: calc(-1 * var(--sp-150)); width: var(--sp-300); height: var(--sp-300); rx: var(--r-md); fill: var(--bg-surface-hover); }
+  .grip:hover .pad { fill: var(--bg-surface-sunken); }
+  .grip :global(.glyph) { color: var(--text-primary); stroke-width: var(--bw-ring); }
   .plus .disc { r: var(--sp-150); fill: var(--accent-primary-subtle); stroke: var(--accent-primary); stroke-width: var(--bw-hairline); }
   .plus :global(.glyph) { color: var(--text-brand); stroke-width: var(--bw-ring); }
   .plus .word { fill: var(--text-secondary); font-family: var(--font-ui); font-size: var(--fs-090); dominant-baseline: central; }

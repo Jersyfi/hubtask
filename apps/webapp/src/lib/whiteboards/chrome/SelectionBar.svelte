@@ -114,7 +114,10 @@
     const name = chosenAll.some((e) => e.kind === 'FRAME' && e.y === area.top) ? FRAME_NAME : 0;
     // A note's or a shape's quick handles stand beside its sides, and a text's turn handle above it;
     // the bar keeps clear of them too.
-    const reach = chosenAll.length === 1 && !allLocked && (chosen?.kind === 'STICKY' || chosen?.kind === 'SHAPE' || chosen?.kind === 'TEXT' || chosen?.kind === 'CARD') ? quickReach() : 0;
+    // A table's grips and its ends' "+" stand outside it (§7.4); the bar keeps clear of them as well.
+    const one = chosenAll.length === 1 && !allLocked;
+    const reach = one && (chosen?.kind === 'STICKY' || chosen?.kind === 'SHAPE' || chosen?.kind === 'TEXT' || chosen?.kind === 'CARD') ? reachOf('--layout-quick')
+      : one && chosen?.kind === 'TABLE' ? reachOf('--sp-300') : 0;
     return {
       // design-system-lint-ignore: a box in the window, as getBoundingClientRect answers it.
       left: surface.left + (area.left - view.x) * view.zoom,
@@ -124,10 +127,13 @@
     };
   });
 
-  /** How far a quick handle reaches beyond its side: its centre's distance and its disc, the tokens `HandleSet` draws it by. */
-  function quickReach(): number {
+  /**
+   * How far a control drawn outside the selection reaches beyond its side: its centre's distance and
+   * its disc. A quick handle's are the tokens `HandleSet` draws it by, a table's end "+" `TableEdges`'.
+   */
+  function reachOf(centre: string): number {
     const style = getComputedStyle(document.documentElement);
-    return ['--layout-quick', '--sp-150'].reduce((sum, name) => sum + (Number.parseFloat(style.getPropertyValue(name)) || 0), 0);
+    return [centre, '--sp-150'].reduce((sum, name) => sum + (Number.parseFloat(style.getPropertyValue(name)) || 0), 0);
   }
 
   const sizeNow = $derived(chosen ? textSizeOf(chosen) : 14);
