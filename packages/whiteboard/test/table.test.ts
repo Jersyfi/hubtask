@@ -419,6 +419,24 @@ test('a board full of tables with short words seeds in updates the server takes'
   assert.deepEqual(new Board(peer).scene(), tables.map((t) => ({ ...t, head: undefined })).map(({ head: _, ...t }) => t));
 });
 
+test('a full table of 2,000 long cells, near the scene\'s 4 MiB, seeds in updates the server takes, its words all there (§3.2)', () => {
+  const long = (r: number, c: number) => `${r}.${c} ${'Langer Text '.repeat(166)}`.slice(0, 1990);
+  const full: Element = { ...table(MAX_ROWS, MAX_COLS), id: 'full', col_widths: Array(MAX_COLS).fill(200), width: 4000, cells: Array.from({ length: MAX_ROWS }, (_, r) => Array.from({ length: MAX_COLS }, (__, c) => long(r, c))) };
+  const note: Element = { id: 'n', kind: 'STICKY', x: 0, y: 5000, width: 160, height: 120, text: 'after' };
+  const doc = new Y.Doc();
+  let largest = 0;
+  doc.on('update', (update: Uint8Array) => { largest = Math.max(largest, update.byteLength); });
+  const started = performance.now();
+  assert.ok(new Board(doc).seed([full, note]));
+  assert.ok(performance.now() - started < 3000, `seeding took ${Math.round(performance.now() - started)} ms`);
+  assert.ok(largest < 512 * 1024, `an update of ${largest} bytes, over half the server's 1 MiB bound`);
+  const peer = new Y.Doc();
+  Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+  const scene = new Board(peer).scene();
+  assert.deepEqual(scene.map((e) => e.id), ['full', 'n']);
+  assert.deepEqual(scene[0]?.cells, full.cells);
+});
+
 test('the saved scene carries a table\'s cells as rows of strings, the head row\'s default left out', () => {
   const board = new Board(new Y.Doc());
   board.add({ ...table(1, 2), head: true });

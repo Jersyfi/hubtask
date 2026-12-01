@@ -1387,7 +1387,9 @@ offers nothing, since its notes too would be cut. A byte order mark and one blan
 of TSV are no cell. An HTML table's cell is not read as its `textContent`, which glues
 `Line1<br>Line2` and two paragraphs into one word: a `br` and the end of a block break the line,
 white space in the markup is one space, and only the table's own rows and cells are read
-(`table.rows`, `row.cells`), so a table nested in a cell is that cell's words.
+(`table.rows`, `row.cells`), so a table nested in a cell is that cell's words. A table larger than a seed's part (256 KiB) is seeded in parts
+of its own: the table with the rows that fit, then the other rows' cells by their ids, so a full
+table near the scene's 4 MiB never sends one update past the server's 1 MiB bound.
 
 ---
 

@@ -485,13 +485,22 @@ export class Board {
     if (this.#map.size > 0 || elements.length === 0) return false;
     const all = elements.slice(0, MAX_ELEMENTS);
     const encoder = new TextEncoder();
+    const sizeOf = (value: unknown) => encoder.encode(JSON.stringify(value)).byteLength;
     let start = 0;
     while (start < all.length) {
+      const first = all[start] as Element;
+      // A table larger than a part on its own - 2,000 cells of long words - is seeded in parts too.
+      if (first.kind === 'TABLE' && sizeOf(first) + idBytes(first) > SEED_PART_BYTES) {
+        this.#seedTable(first, start, sizeOf);
+        start++;
+        continue;
+      }
       let end = start;
       let bytes = 0;
       while (end < all.length) {
-        const size = encoder.encode(JSON.stringify(all[end])).byteLength + idBytes(all[end] as Element);
-        if (end > start && bytes + size > SEED_PART_BYTES) break;
+        const next = all[end] as Element;
+        const size = sizeOf(next) + idBytes(next);
+        if (end > start && (bytes + size > SEED_PART_BYTES || (next.kind === 'TABLE' && size > SEED_PART_BYTES))) break;
         bytes += size;
         end++;
       }
@@ -508,6 +517,39 @@ export class Board {
       start = end;
     }
     return true;
+  }
+
+  /**
+   * One table seeded in updates of a part's size at most: the table with the rows that fit, then
+   * the other rows' cells by their ids. The server takes no update past 1 MiB (`realtime.update_too_large`).
+   */
+  #seedTable(table: Element, z: number, sizeOf: (value: unknown) => number): void {
+    const grid = normalised(table).cells ?? [];
+    const rowBytes = grid.map((row) => sizeOf(row) + 28 * row.length);
+    let fit = 0;
+    let bytes = sizeOf({ ...table, cells: [] }) + idBytes({ ...table, cells: [] });
+    while (fit < grid.length && (fit === 0 || bytes + (rowBytes[fit] ?? 0) <= SEED_PART_BYTES)) bytes += rowBytes[fit++] ?? 0;
+    const stored = new Y.Map<unknown>();
+    this.doc.transact(() => {
+      write(stored, { ...table, cells: grid.map((row, r) => (r < fit ? row : row.map(() => ''))) });
+      stored.set('z', z);
+      this.#map.set(table.id, stored);
+    }, SEEDED);
+    const rowIds = idsOf(stored, ROW_IDS);
+    const colIds = idsOf(stored, COL_IDS);
+    const cells = stored.get(CELLS) as Y.Map<string>;
+    let row = fit;
+    while (row < grid.length) {
+      const from = row;
+      let part = 0;
+      while (row < grid.length && (row === from || part + (rowBytes[row] ?? 0) <= SEED_PART_BYTES)) part += rowBytes[row++] ?? 0;
+      const to = row;
+      this.doc.transact(() => {
+        for (let r = from; r < to; r++) {
+          (grid[r] ?? []).forEach((value, c) => { if (value !== '' && rowIds[r] && colIds[c]) cells.set(`${rowIds[r]}:${colIds[c]}`, value); });
+        }
+      }, SEEDED);
+    }
   }
 
   /**
