@@ -1366,8 +1366,9 @@ layout is kept by its words, width and head, so a word typed or a column dragged
 cells only, and a table draws the rows and columns within the view and its margin; a cell off the
 view is laid out once, for its row's height. A table's cells are kept by its rows' and columns' ids
 in the live document (§3.2), so a row put in while another person types below it keeps that
-person's words with their row; a row or a column put in or taken out is one step to undo, its cells
-and widths with it.
+person's words with their row (`table.test.ts`, and a walk of two pages on one board,
+`whiteboardtable`); a row or a column put in or taken out is one step to undo, its cells and widths
+with it.
 
 ---
 
