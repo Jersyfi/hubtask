@@ -4,8 +4,8 @@
   // A chosen table's edges (specification-client.md §7.4, scene table): a grip at the start of each
   // row and the top of each column opens its menu; a "+" past the last row and the last column adds
   // one there, and one at an edge between two the pointer is near puts one in there; a column's
-  // right line is dragged to its width. Drawn at the screen's size; at the limit a "+" is not drawn
-  // and its reason stands in the bar's and the menu's acts. On a phone the ends draw no "+": rows and
+  // right line is dragged to its width. Drawn at the screen's size; at the limit a "+" stands disabled
+  // and says why in its bubble (`chrome/LockTips.svelte`). On a phone the ends draw no "+": rows and
   // columns come from the grips' menus there (scene table at 390).
   import { DrawnIcon, tokenLength } from '@hubtask/design-system/components';
   import { MAX_COLS, MAX_ROWS, type Element, type Point, type TableLayout } from '@hubtask/whiteboard';
@@ -43,11 +43,11 @@
     if (!hover) return undefined;
     const x = hover.x - e.x;
     const y = hover.y - e.y;
-    if (canRow && x >= -out * 2 && x <= laid.width) {
+    if (x >= -out * 2 && x <= laid.width) {
       const row = laid.tops.findIndex((top, i) => i > 0 && i < laid.tops.length - 1 && Math.abs(y - top) < near);
       if (row > 0) return { axis: 'row' as const, at: row };
     }
-    if (canCol && y >= -out * 2 && y <= laid.height) {
+    if (y >= -out * 2 && y <= laid.height) {
       const col = laid.lefts.findIndex((left, i) => i > 0 && i < laid.lefts.length - 1 && Math.abs(x - left) < near);
       if (col > 0) return { axis: 'col' as const, at: col };
     }
@@ -64,6 +64,8 @@
   const wordAt = $derived(tokenLength('--sp-200'));
   const at = (x: number, y: number) => `translate(${x} ${y}) scale(${1 / zoom})`;
   const press = (event: PointerEvent, act: () => void) => { event.stopPropagation(); event.preventDefault(); act(); };
+  /** A "+" adds where the table has room; at the limit its press does nothing and its bubble says why. */
+  const add = (event: PointerEvent, axis: 'row' | 'col', at: number) => press(event, () => { if (axis === 'row' ? canRow : canCol) oninsert(axis, at); });
   /**
    * A grip's menu opens at a mouse's press, a finger's or a pen's at its click: on a phone the menu is a sheet,
    * and the click that ends a tap would land on its backdrop and close it at once.
@@ -115,26 +117,24 @@
       <rect class="pad" /><DrawnIcon name="grip-vertical" class="glyph" />
     </g>
   {/each}
-  {#if canCol && hasEnds}
-    <g class="plus" transform={at(e.x + laid.width + endOut, e.y + laid.height / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_add_hint')}
-      onpointerdown={(event) => press(event, () => oninsert('col', laid.widths.length))} data-board-col-plus>
+  {#if hasEnds}
+    <g class="plus" class:full={!canCol} transform={at(e.x + laid.width + endOut, e.y + laid.height / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_add_hint')} aria-disabled={canCol ? undefined : 'true'}
+      onpointerdown={(event) => add(event, 'col', laid.widths.length)} data-board-col-plus data-board-full={canCol ? undefined : 'col'}>
       <circle class="disc" /><DrawnIcon name="plus" class="glyph" /><text class="word" x={wordAt} aria-hidden="true">{t('app.whiteboards.table_col_add')}</text>
     </g>
-  {/if}
-  {#if canRow && hasEnds}
-    <g class="plus" transform={at(e.x + laid.width / 2, e.y + laid.height + endOut)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_add_hint')}
-      onpointerdown={(event) => press(event, () => oninsert('row', laid.heights.length))} data-board-row-plus>
+    <g class="plus" class:full={!canRow} transform={at(e.x + laid.width / 2, e.y + laid.height + endOut)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_add_hint')} aria-disabled={canRow ? undefined : 'true'}
+      onpointerdown={(event) => add(event, 'row', laid.heights.length)} data-board-row-plus data-board-full={canRow ? undefined : 'row'}>
       <circle class="disc" /><DrawnIcon name="plus" class="glyph" /><text class="word" x={wordAt} aria-hidden="true">{t('app.whiteboards.table_row_add')}</text>
     </g>
   {/if}
   {#if edge?.axis === 'row'}
-    <g class="plus" transform={at(e.x - out, e.y + (laid.tops[edge.at] ?? 0))} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_insert_here')}
-      onpointerdown={(event) => press(event, () => oninsert('row', edge.at))} data-board-row-insert={edge.at}>
+    <g class="plus" class:full={!canRow} transform={at(e.x - out, e.y + (laid.tops[edge.at] ?? 0))} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_insert_here')} aria-disabled={canRow ? undefined : 'true'}
+      onpointerdown={(event) => add(event, 'row', edge.at)} data-board-row-insert={edge.at} data-board-full={canRow ? undefined : 'row'}>
       <circle class="disc" /><DrawnIcon name="plus" class="glyph" />
     </g>
   {:else if edge?.axis === 'col'}
-    <g class="plus" transform={at(e.x + (laid.lefts[edge.at] ?? 0), e.y - out)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_insert_here')}
-      onpointerdown={(event) => press(event, () => oninsert('col', edge.at))} data-board-col-insert={edge.at}>
+    <g class="plus" class:full={!canCol} transform={at(e.x + (laid.lefts[edge.at] ?? 0), e.y - out)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_insert_here')} aria-disabled={canCol ? undefined : 'true'}
+      onpointerdown={(event) => add(event, 'col', edge.at)} data-board-col-insert={edge.at} data-board-full={canCol ? undefined : 'col'}>
       <circle class="disc" /><DrawnIcon name="plus" class="glyph" />
     </g>
   {/if}
@@ -152,4 +152,9 @@
   .plus .disc { r: var(--sp-150); fill: var(--accent-primary-subtle); stroke: var(--accent-primary); stroke-width: var(--bw-hairline); }
   .plus :global(.glyph) { color: var(--text-brand); stroke-width: var(--bw-ring); }
   .plus .word { fill: var(--text-secondary); font-family: var(--font-ui); font-size: var(--fs-090); dominant-baseline: central; }
+  /* At the limit: disabled as the design system draws a control that cannot act now, its reason in its bubble. */
+  .plus.full { cursor: not-allowed; }
+  .plus.full .disc { fill: var(--bg-surface-sunken); stroke: var(--border-subtle); }
+  .plus.full :global(.glyph) { color: var(--text-subtle); }
+  .plus.full .word { fill: var(--text-subtle); }
 </style>

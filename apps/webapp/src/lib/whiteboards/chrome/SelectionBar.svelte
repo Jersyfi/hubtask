@@ -9,7 +9,7 @@
   // asks for it.
   import { untrack } from 'svelte';
   import { Button, FloatingToolbar, Icon, IconButton, Menu, Popover, SwatchGroup, Tooltip, type MenuItem } from '@hubtask/design-system/components';
-  import { ALIGNS, ROUTES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, isKnownKind, lineLook, outlineName, textAlignOf, textSizeOf, type Element, type TextAlign } from '@hubtask/whiteboard';
+  import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, isKnownKind, lineLook, outlineName, tableShape, textAlignOf, textSizeOf, type Element, type TextAlign } from '@hubtask/whiteboard';
 
   import { entryTypes } from '../../data/entrytypes.svelte.ts';
   import { SWATCH_COLOURS } from '../../data/whiteboards.svelte.ts';
@@ -149,9 +149,19 @@
   const label = $derived(store.selected.length > 1
     ? t('app.whiteboards.several', { count: String(store.selected.length) })
     : t(`app.whiteboards.kind_${chosen && isKnownKind(chosen.kind) ? chosen.kind.toLowerCase() : 'unknown'}`));
+  /** Why a table takes no more rows or columns, at its limit (§7.4); undefined while it has room. */
+  function tableFull(table: Element | undefined, axis: 'row' | 'col'): string | undefined {
+    if (table?.kind !== 'TABLE') return undefined;
+    const { rows, cols } = tableShape(table);
+    if (axis === 'row') return rows >= MAX_ROWS ? t('app.whiteboards.table_rows_full', { maximum: String(MAX_ROWS) }) : undefined;
+    return cols >= MAX_COLS ? t('app.whiteboards.table_cols_full', { maximum: String(MAX_COLS) }) : undefined;
+  }
   /** ⋯: what folded out of the row first, then the object's menu whole, as a right click opens it (§11.3). */
   function moreOf(folded: readonly string[]): MenuItem[] {
-    const out: MenuItem[] = folded.map((id, i) => ({ id: `bar:${id}`, label: t(LABELS[id] ?? 'app.whiteboards.more'), hasSeparatorBefore: i === 0 ? false : undefined }));
+    const out: MenuItem[] = folded.map((id, i) => ({
+      id: `bar:${id}`, label: t(LABELS[id] ?? 'app.whiteboards.more'), hasSeparatorBefore: i === 0 ? false : undefined,
+      disabledReason: id === 'table.row.add' ? tableFull(chosen, 'row') : id === 'table.col.add' ? tableFull(chosen, 'col') : undefined,
+    }));
     const acts = actsOf(store);
     if (out.length > 0 && acts[0]) acts[0] = { ...acts[0], hasSeparatorBefore: true };
     return [...out, ...acts];
@@ -347,9 +357,15 @@
     {:else if id === 'table.head' && chosen}
       <Button size="sm" tone="subtle" icon="table" aria-pressed={chosen.head !== false} onclick={() => run(id)}>{t('app.whiteboards.table_head')}</Button>
     {:else if (id === 'table.row.add' || id === 'table.col.add') && chosen}
-      <Tooltip text={t(id === 'table.row.add' ? 'app.whiteboards.table_row_add_hint' : 'app.whiteboards.table_col_add_hint')}>
-        <Button size="sm" tone="subtle" icon="plus" onclick={() => run(id)}>{t(LABELS[id] ?? '')}</Button>
-      </Tooltip>
+      {@const full = tableFull(chosen, id === 'table.row.add' ? 'row' : 'col')}
+      {#if full}
+        <!-- At the limit: disabled with its reason as its bubble (§7.4). -->
+        <Button size="sm" tone="subtle" icon="plus" disabledReason={full}>{t(LABELS[id] ?? '')}</Button>
+      {:else}
+        <Tooltip text={t(id === 'table.row.add' ? 'app.whiteboards.table_row_add_hint' : 'app.whiteboards.table_col_add_hint')}>
+          <Button size="sm" tone="subtle" icon="plus" onclick={() => run(id)}>{t(LABELS[id] ?? '')}</Button>
+        </Tooltip>
+      {/if}
     {:else if id === 'group'}
       <IconButton size="sm" icon="group" label={t(chosenAll.some((e) => !!e.group) ? 'app.whiteboards.ungroup' : 'app.whiteboards.group')} onclick={() => run(id)} />
     {:else if id === 'comment'}

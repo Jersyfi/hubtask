@@ -436,10 +436,14 @@ test('chromium: the limits are said on the screen before anything is written: 10
   const table = canvas.locator('g.object.table[data-id="full"]');
   await clickAt(page, 30, 17);
   await page.locator('[data-board-bar]').waitFor({ timeout: 5_000 });
-  await page.getByRole('button', { name: 'Row', exact: true }).click();
-  await page.getByText('A table holds at most 100 rows.').first().waitFor({ timeout: 5_000 });
-  await page.getByRole('button', { name: 'Column', exact: true }).click();
-  await page.getByText('A table holds at most 20 columns.').first().waitFor({ timeout: 5_000 });
+  // The bar's Row and Column stand disabled with their reason, which a pointer on them shows; a press adds nothing.
+  for (const [name, reason] of [['Row', 'A table holds at most 100 rows.'], ['Column', 'A table holds at most 20 columns.']]) {
+    const button = page.getByRole('button', { name, exact: true });
+    assert.equal(await button.getAttribute('aria-disabled'), 'true', `the bar's ${name} is offered at the limit`);
+    await button.hover();
+    await page.getByRole('tooltip').filter({ hasText: reason }).waitFor({ timeout: 5_000 });
+    await button.click({ force: true });
+  }
   assert.deepEqual([await table.getAttribute('data-rows'), await table.getAttribute('data-cols')], ['100', '20']);
   // The menu says why it offers no more: the row's insert disabled with its reason.
   await canvas.focus();
@@ -482,6 +486,26 @@ test('chromium: the limits are said on the screen before anything is written: 10
   await page.keyboard.insertText('w'.repeat(2001));
   await page.getByText('2000 characters', { exact: false }).first().waitFor({ timeout: 5_000 });
   await page.keyboard.press('Escape');
+  // The ends' "+" stand disabled too, each saying its reason as its bubble (§7.4).
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+2');
+  await page.locator('[data-board-col-plus]').waitFor({ timeout: 5_000 });
+  // The paste's notes are put away, so none stands over a "+".
+  for (const close of await page.getByRole('button', { name: 'Dismiss' }).all()) await close.click();
+  for (const [end, reason] of [['col', 'A table holds at most 20 columns.'], ['row', 'A table holds at most 100 rows.']]) {
+    const plus = page.locator(`[data-board-${end}-plus]`);
+    assert.equal(await plus.getAttribute('aria-disabled'), 'true', `the ${end} end's "+" is offered at the limit`);
+    const box = await plus.boundingBox();
+    // On its disc, which stands at the start of its box, before its word.
+    await page.mouse.move(box.x + box.height / 2, box.y + box.height / 2);
+    await page.getByRole('tooltip').filter({ hasText: reason }).waitFor({ timeout: 5_000 });
+    await page.mouse.down();
+    await page.mouse.up();
+  }
+  assert.deepEqual([await table.getAttribute('data-rows'), await table.getAttribute('data-cols')], ['100', '20']);
   assert.ok(saved.every((body) => (body.elements ?? []).every((e) => (e.cells ?? []).flat().every((c) => [...c].length <= 2000))), 'a cell past 2,000 characters was saved');
   assert.equal(saved.filter((body) => (body.elements ?? []).find((e) => e.id === 'full')?.rows !== 100).length, 0, 'a row past the limit was saved');
   assert.deepEqual(failures, []);
