@@ -6,10 +6,13 @@
 //
 // * UC-DOC-19 check 1 - the one button offers *Note* there, the hub's sidebar lists its notes, and
 //   the search finds a note with nothing switched on;
-// * UC-DOC-19 check 2 - *My notes* is a place of *For you* where private hubs are offered;
-// * UC-DOC-19 check 3 - the note's history is one of its acts;
-// * UC-DOC-19 check 4 - no comment, share, cover or template is offered; *Add a page below* adds the
-//   Wiki to the hub, offered to whoever may shape it;
+// * UC-DOC-19 check 2 - *My notes* is a place of *For you* where private hubs are offered, and is
+//   neither offered nor missed where they are not;
+// * UC-DOC-19 check 3 - the note's history is one of its acts: an earlier version read and brought
+//   back;
+// * UC-DOC-19 check 4 - no comment, share, cover or template is offered and no screen says a Wiki
+//   word; *Add a page below* adds the Wiki to the hub, offered to whoever may shape it where the
+//   workspace allows the Wiki;
 // * UC-DOC-19 check 5 - the Wiki switched on in the hub gives the same note its tools where it
 //   stands, and switched off again the note reads as before;
 // * UC-DOC-19 check 7 - offline the note says that writing it waits for a connection;
@@ -26,7 +29,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { sharedChromium } from './browser.mjs';
-import { ACCOUNT, ARRIVALS, ENTRIES, IT, PD, PD_PAGES, WEB, open, served } from './kompassstub.mjs';
+import { WORKSPACE } from './fixture.mjs';
+import { ACCOUNT, ARRIVALS, ENTRIES, IT, PD, PD_PAGES, WEB, open, pageRead, served, side } from './kompassstub.mjs';
 
 test.after(() => served.close());
 
@@ -43,9 +47,20 @@ function asPage({ order_key: _order, ...found }) {
 /** An entry as the contract's `WorkItem` answers it. */
 const asEntry = ({ labels: _labels, ...found }) => found;
 
-/** The handbook opened by its owner in a hub without the Wiki; answers the move and the switch. */
-async function opened(browser, t, { owner = true } = {}) {
-  const { page, failures, close } = await open(browser, { modulesOn: ['PLANNING'], owner, path: `/pages/${HANDBOOK.id}` });
+/** The Wiki's words, which a hub without it never says (UC-DOC-19 check 4). */
+const WIKI_WORDS = /\b(pages?|templates?|comments?|wiki)\b/giu;
+/** The Wiki's words in a text, but those of `kept`: an entry's own templates and comments are the base's. */
+const wikiWordsIn = (text, kept = []) => (text.match(WIKI_WORDS) ?? []).filter((word) => !kept.some((each) => each.test(word)));
+const ENTRY_OWN = [/^templates?$/iu, /^comments?$/iu];
+
+/**
+ * The handbook opened by its owner in a hub without the Wiki, in a workspace that allows it unless
+ * `wikiAllowed` is false; answers the move and the switch.
+ */
+async function opened(browser, t, { owner = true, wikiAllowed = true } = {}) {
+  const { page, failures, close } = await open(browser, {
+    modulesOn: wikiAllowed ? ['PLANNING', 'KNOWLEDGE'] : ['PLANNING'], hubModules: { [PD.id]: ['PLANNING'] }, owner, path: `/pages/${HANDBOOK.id}`,
+  });
   t.after(close);
   const seen = { previews: [], moves: [], switches: [] };
   await page.route('**/api/v1/**', async (route) => {
@@ -84,8 +99,124 @@ test('a note in a hub without the Wiki: its acts in one row, no Wiki word, and A
   assert.equal(await page.locator('[data-page-cover-add]').count(), 0, 'a cover is the Wiki\'s');
   const grow = page.locator('[data-add-page-below]');
   assert.match(await grow.innerText(), /Add a page below\s+Adds the Wiki to this hub\./u);
+  // No Wiki word on the note's screen and in the sidebar, the offer to add it aside.
+  const said = (await page.locator('main').innerText()).replace(await grow.innerText(), '');
+  assert.deepEqual(said.match(WIKI_WORDS) ?? [], [], 'the note\'s screen says a Wiki word');
+  assert.deepEqual((await side(page).innerText()).match(WIKI_WORDS) ?? [], [], 'the sidebar says a Wiki word');
   assert.deepEqual(failures, []);
 });
+
+test('the create menu, the hub\'s settings and an entry say no Wiki word without the Wiki (UC-DOC-19 check 4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures } = await opened(browser, t);
+  // The create menu where the hub is the place: *From template …* names the entries' templates.
+  await page.goto(`${served.origin}/hubs/${PD.id}`);
+  await page.getByRole('banner').getByRole('button', { name: 'Create' }).click();
+  const create = page.getByRole('group', { name: 'Create' });
+  await create.locator('[data-kind="note"]').getByText('Something to write down').waitFor({ timeout: 5_000 });
+  assert.deepEqual(wikiWordsIn(await create.innerText(), ENTRY_OWN), [], 'the create menu says a Wiki word');
+  await page.keyboard.press('Escape');
+  await page.goto(`${served.origin}/hubs/${PD.id}/settings`);
+  const settings = page.locator('main');
+  await settings.getByRole('heading', { level: 1 }).waitFor({ timeout: 10_000 });
+  // Its *Templates* are the entries' templates, the base's.
+  assert.deepEqual(wikiWordsIn(await settings.innerText(), ENTRY_OWN), [], 'the hub\'s settings say a Wiki word');
+  const entry = ENTRIES.find((each) => each.collection_id === WEB.id);
+  await page.goto(`${served.origin}/items/${entry.id}`);
+  const panel = page.locator('main');
+  await panel.getByText(entry.title).first().waitFor({ timeout: 10_000 });
+  // An entry's own comments and templates are the entry's, not the Wiki's; *Full page* is its layout.
+  assert.deepEqual(wikiWordsIn((await panel.innerText()).replace(/full page/giu, ''), ENTRY_OWN), [], 'the entry says a Wiki word');
+  assert.deepEqual(failures, []);
+});
+
+test('Add a page below is not offered where the workspace has not allowed the Wiki (UC-DOC-19 check 4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page } = await opened(browser, t, { wikiAllowed: false });
+  // The owner's role has answered once the menu offers what only a writer may.
+  await page.getByRole('button', { name: 'More for this note' }).click();
+  await page.getByRole('menuitem', { name: 'Make an entry from this note' }).waitFor({ timeout: 10_000 });
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('[data-add-page-below]').count(), 0, 'a hub cannot switch on what the workspace has off');
+});
+
+test('the note\'s history reads an earlier version and brings it back without the Wiki (UC-DOC-19 check 3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures } = await opened(browser, t);
+  const older = 'An older welcome, brought back.';
+  const versions = [
+    { seq: 2, title: HANDBOOK.title, author_id: ACCOUNT.id, name: null, restored_from: null, size: 20, created_at: '2026-11-06T10:00:00Z' },
+    { seq: 1, title: HANDBOOK.title, author_id: ACCOUNT.id, name: 'Before the move', restored_from: null, size: 31, created_at: '2026-11-04T16:05:00Z' },
+  ];
+  const restores = [];
+  // The live document answers empty and asks for the client's state, as pagehistory's does.
+  const varUint = (n) => {
+    const out = [];
+    while (n > 0x7f) { out.push(0x80 | (n & 0x7f)); n = Math.floor(n / 128); }
+    out.push(n);
+    return out;
+  };
+  await page.context().routeWebSocket(/\/realtime\/documents\/page\//, (ws) => {
+    ws.onMessage(() => {});
+    ws.send(Buffer.from([0, 1, ...varUint(2), 0, 0]));
+    ws.send(Buffer.from([0, 0, ...varUint(1), 0]));
+  });
+  await page.route('**/api/v1/pages/**', (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace('/api/v1', '');
+    if (path === `/pages/${HANDBOOK.id}/versions`) return route.fulfill({ json: { data: versions, page: { next_cursor: null, has_more: false } } });
+    if (path === `/pages/${HANDBOOK.id}/versions/1`) return route.fulfill({ json: { ...versions[1], page_id: HANDBOOK.id, body: older } });
+    if (path === `/pages/${HANDBOOK.id}/versions/2`) return route.fulfill({ json: { ...versions[0], page_id: HANDBOOK.id, body: 'Welcome to the team.' } });
+    if (path === `/pages/${HANDBOOK.id}/versions/1:restore` && request.method() === 'POST') {
+      restores.push(1);
+      return route.fulfill({ json: { ...pageRead(HANDBOOK), body: older, version: 3 } });
+    }
+    return route.fallback();
+  });
+  await page.reload();
+  const history = page.locator('[data-note-acts]').getByRole('button', { name: 'History · 2 versions' });
+  await history.click();
+  await page.getByRole('button', { name: /Before the move/ }).click();
+  await page.getByText(older).first().waitFor({ timeout: 5_000 });
+  const restored = page.waitForResponse((answer) => answer.url().endsWith(`/pages/${HANDBOOK.id}/versions/1:restore`), { timeout: 5_000 });
+  await page.getByRole('button', { name: 'Bring this version back' }).click();
+  await restored;
+  assert.deepEqual(restores, [1], 'the version is not brought back');
+  await page.getByRole('button', { name: 'Back to the note' }).click();
+  await page.getByRole('textbox', { name: new RegExp(HANDBOOK.title) }).getByText(older).waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+// UC-DOC-19 check 2: *My notes* is a place of *For you* where the workspace offers private hubs;
+// where it does not, the row is absent and the page reached by an old link says so, failing nothing.
+for (const offered of [true, false]) {
+  test(`My notes where private hubs are ${offered ? '' : 'not '}offered (UC-DOC-19 check 2)`, async (t) => {
+    const browser = await sharedChromium(t);
+    const { page, failures, close } = await open(browser, {
+      modulesOn: ['PLANNING'], owner: true, path: '/notes',
+      extra: async (route, request, url) => {
+        if (url.pathname.endsWith('/api/v1/tenant') && request.method() === 'GET') {
+          await route.fulfill({ json: { ...WORKSPACE, private_hubs_offered: offered } });
+          return true;
+        }
+        return false;
+      },
+    });
+    t.after(close);
+    const forYou = side(page).getByRole('list', { name: 'For you' });
+    await forYou.getByRole('link', { name: 'Today' }).waitFor({ timeout: 10_000 });
+    if (offered) {
+      await page.getByRole('heading', { name: 'Your notes' }).waitFor({ timeout: 10_000 });
+      assert.equal(await forYou.getByRole('link', { name: 'My notes' }).count(), 1, 'My notes is not a place of For you');
+      assert.equal(await forYou.getByRole('link', { name: 'My notes' }).getAttribute('aria-current'), 'page');
+    } else {
+      await page.getByText('No notes of your own here').waitFor({ timeout: 10_000 });
+      assert.equal(await forYou.getByRole('link', { name: 'My notes' }).count(), 0, 'My notes is offered without private hubs');
+    }
+    assert.deepEqual((await page.locator('main').innerText()).match(WIKI_WORDS) ?? [], [], 'My notes says a Wiki word without the Wiki');
+    assert.deepEqual(failures, []);
+  });
+}
 
 test('the search finds a note with nothing switched on, and calls it a note (UC-DOC-19 check 1)', async (t) => {
   const browser = await sharedChromium(t);
@@ -98,7 +229,7 @@ test('the search finds a note with nothing switched on, and calls it a note (UC-
     return route.fulfill({ json: { data: [hit], facets: [{ kind: 'PAGE', count: 1, more: false }] } });
   });
   await page.locator('main [data-head="search"] input[role="combobox"]').fill('handbook');
-  await page.locator(`[data-hit="${HANDBOOK.id}"]`).waitFor({ timeout: 10_000 });
+  await page.locator(`[data-hit-row="${HANDBOOK.id}"]`).waitFor({ timeout: 10_000 });
   assert.ok(asked.at(-1).kinds.includes('PAGE'), 'the search does not ask for notes without the Wiki');
   assert.match(await page.locator('main nav [data-facet="PAGE"]').first().innerText(), /^Notes/u);
   assert.deepEqual(failures, []);
@@ -107,6 +238,10 @@ test('the search finds a note with nothing switched on, and calls it a note (UC-
 test('a member who may not shape the hub is not offered Add a page below (UC-DOC-19 check 4, P-05)', async (t) => {
   const browser = await sharedChromium(t);
   const { page } = await opened(browser, t, { owner: false });
+  // The member's role is read before anything is said about what it does not offer.
+  const roles = page.waitForResponse((answer) => new URL(answer.url()).pathname.endsWith('/memberships'), { timeout: 10_000 });
+  await page.reload();
+  await roles;
   await page.locator('[data-note-acts]').waitFor({ timeout: 10_000 });
   assert.equal(await page.locator('[data-add-page-below]').count(), 0);
 });
@@ -114,8 +249,9 @@ test('a member who may not shape the hub is not offered Add a page below (UC-DOC
 test('Add a page below switches the Wiki on in this hub before anything else (UC-DOC-19 check 4)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, seen } = await opened(browser, t);
+  const switched = page.waitForResponse((answer) => answer.url().endsWith('/tenant/modules/KNOWLEDGE'), { timeout: 5_000 });
   await page.locator('[data-add-page-below]').getByRole('button', { name: 'Add' }).click();
-  await page.waitForResponse((answer) => answer.url().endsWith('/tenant/modules/KNOWLEDGE'), { timeout: 5_000 });
+  await switched;
   assert.equal(seen.switches.length, 1);
   assert.equal(seen.switches[0].hub_id, PD.id, 'the hub, not the workspace');
 });
@@ -142,7 +278,7 @@ test('a note makes an entry in a collection of its hub and stays (UC-DOC-19 chec
     made.push(route.request().postDataJSON());
     return route.fulfill({ status: 201, json: asEntry({ ...ENTRIES[0], title: HANDBOOK.title }) });
   });
-  await page.getByRole('button', { name: 'More for this page' }).click();
+  await page.getByRole('button', { name: 'More for this note' }).click();
   await page.getByRole('menuitem', { name: 'Make an entry from this note' }).click();
   const dialog = page.getByRole('dialog', { name: `Make an entry from “${HANDBOOK.title}”` });
   await dialog.getByLabel('Collection').selectOption({ label: WEB.name });
@@ -196,6 +332,11 @@ test('offline the note says that writing it waits for a connection (UC-DOC-19 ch
   const notice = page.locator('[data-note-offline]');
   await notice.waitFor({ timeout: 10_000 });
   assert.match(await notice.innerText(), /writing it waits for a connection/u);
+  // What writes waits, with the banner's reason; reading the history does not.
+  const acts = page.locator('[data-note-acts]');
+  for (const name of ['Move to another hub', 'Copy']) assert.equal(await acts.getByRole('button', { name }).getAttribute('aria-disabled'), 'true', `${name} is offered offline`);
+  assert.equal(await page.locator('[data-add-page-below]').getByRole('button', { name: 'Add' }).getAttribute('aria-disabled'), 'true', 'Add a page below is offered offline');
+  assert.equal(await acts.getByRole('button', { name: /^History/ }).getAttribute('aria-disabled'), null, 'the history is not read offline');
   await page.context().setOffline(false);
   await notice.waitFor({ state: 'detached', timeout: 10_000 });
   assert.deepEqual(failures, []);
@@ -256,6 +397,12 @@ test('the Wiki switched on and off on one note: its tools come and go, the note 
   assert.equal(await share.waitFor({ timeout: 10_000 }).then(() => true, () => false), true, 'with the Wiki the note does not gain its sharing where it stands');
   assert.equal(await page.locator('[data-page-cover-add]').count(), 1, 'with the Wiki the note does not gain its cover');
   assert.equal(await acts.count(), 0, 'with the Wiki the note keeps the base\'s row');
+  // With the Wiki the page draws #s12 *After*'s row (choice 741).
+  assert.deepEqual(
+    (await page.locator('[data-page-acts]').getByRole('button').allTextContents()).map((each) => each.trim().replace(/ · .*/u, '')),
+    ['History', 'Comments', 'Page below'],
+    'the page\'s acts, in #s12 *After*\'s order',
+  );
   assert.equal(await body.isVisible(), true, 'the note\'s text is gone with the Wiki on');
 
   await (await settings()).click();
