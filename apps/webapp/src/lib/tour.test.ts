@@ -80,9 +80,14 @@ test('a plain list, one level, is toured without the levels step', () => {
   assert.ok(!stepsFor({ collectionId: 'c', hasJumble: false, hasLevels: false }).some((s) => s.id === 'levels'));
 });
 
+// The shapes the contract sends: a collection's `structure` is an EffectiveStructure, its levels
+// under `settings` (e2e/fixture.mjs, presetStructure).
+const structure = (settings: Record<string, unknown>) => ({ preset: null, settings, sources: {}, locks: {} });
 test('levels are counted from the ladder where a place has one, else from its levels', () => {
-  assert.equal(hasLevelsBelow({ ladder: [{ key: 'task' }] }), false);
-  assert.equal(hasLevelsBelow({ ladder: [{ key: 'task' }, { key: 'work_package' }] }), true);
-  assert.equal(hasLevelsBelow({ levels: [{ type: 'TASK' }, { type: 'WORK_PACKAGE' }] }), true);
+  const project = structure({ levels: [{ type: 'TASK', name: null }, { type: 'WORK_PACKAGE', name: null }, { type: 'ACTIVITY', name: null }] });
+  assert.equal(hasLevelsBelow(project), true, 'a project has levels below its top');
+  assert.equal(hasLevelsBelow(structure({ levels: [{ type: 'TASK', name: null }] })), false, 'a list of one level has none');
+  assert.equal(hasLevelsBelow(structure({ ladder: [{ key: 'task' }] })), false);
+  assert.equal(hasLevelsBelow(structure({ ladder: [{ key: 'task' }, { key: 'work_package' }] })), true);
   assert.equal(hasLevelsBelow(undefined), false);
 });

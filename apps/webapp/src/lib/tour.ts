@@ -101,9 +101,12 @@ export function stepsFor(workspace: Workspace): readonly Step[] {
   return steps;
 }
 
-/** Whether a place's structure holds a level below its top: its ladder, or before one its levels. */
-export function hasLevelsBelow(structure: { readonly ladder?: readonly unknown[]; readonly levels?: readonly unknown[] } | undefined): boolean {
-  return (structure?.ladder ?? structure?.levels ?? []).length > 1;
+/**
+ * Whether a place's structure in force (`EffectiveStructure`) holds a level below its top: its
+ * settings' ladder, or before one its levels.
+ */
+export function hasLevelsBelow(structure: { readonly settings?: { readonly ladder?: readonly unknown[] | null; readonly levels?: readonly unknown[] | null } } | undefined): boolean {
+  return (structure?.settings?.ladder ?? structure?.settings?.levels ?? []).length > 1;
 }
 
 /**
