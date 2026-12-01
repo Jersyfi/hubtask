@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-05, P-10, P-17, P-19]
 state: partial
 tasks: []
-checked_by: [core/application/service/knowledge/Notes_test.go, core/application/service/knowledge/NoteEntry_test.go, core/application/service/jumble/Filing_test.go, test/integration/note_entry_test.go, apps/webapp/e2e/notesbase.test.mjs, apps/webapp/e2e/create.test.mjs, apps/webapp/src/lib/data/replica.test.ts]
+checked_by: [core/application/service/knowledge/Notes_test.go, core/application/service/knowledge/NoteEntry_test.go, core/application/service/jumble/Filing_test.go, test/integration/note_entry_test.go, apps/webapp/e2e/notesbase.test.mjs, apps/webapp/e2e/create.test.mjs, apps/webapp/src/lib/data/replica.test.ts, apps/webapp/src/lib/search/everything.test.ts]
 ---
 
 # Write a note without setting anything up
