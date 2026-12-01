@@ -14533,6 +14533,8 @@
   "app.notes.shared": "Mit dir geteilt",
   "app.notes.shared_none": "Noch nichts mit dir geteilt",
   "app.notes.shared_none_body": "Teilt jemand eine Seite mit dir, steht sie hier zum Lesen.",
+  "app.notes.not_offered": "Hier keine eigenen Notizen",
+  "app.notes.not_offered_body": "Dieser Arbeitsbereich hält Notizen in seinen Hubs. Schreib eine in einem Hub, neben seinen Listen.",
   "app.notes.seed_title": "Eine erste Notiz",
   "app.notes.seed_body": "Notizen stehen neben deinen Listen. Schreib auf, was du behalten willst: ein Angebot, ein Treffen, eine Idee. Wird aus einer Zeile Arbeit, mach einen Eintrag daraus.",
   "app.notes.new_note": "Neue Notiz",

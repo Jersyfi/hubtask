@@ -66,8 +66,8 @@ export function levelOf(
  * The fixed top (§2.2): `places` without Search, which is the palette's field, and without Capture.
  * `besideBar` on `compact`, where the bottom bar carries *Today* and *Inbox*: only what it does not.
  */
-export function forYou(options: { readonly hasJumble: boolean; readonly modulesOn?: readonly string[]; readonly besideBar?: boolean }): readonly Destination[] {
-  return primary({ hasJumble: options.hasJumble, modulesOn: options.modulesOn })
+export function forYou(options: { readonly hasJumble: boolean; readonly modulesOn?: readonly string[]; readonly besideBar?: boolean; readonly hasOwnNotes?: boolean }): readonly Destination[] {
+  return primary({ hasJumble: options.hasJumble, modulesOn: options.modulesOn, hasOwnNotes: options.hasOwnNotes })
     .filter((destination) => destination.id !== 'search' && (!options.besideBar || destination.isOffBar === true));
 }
 

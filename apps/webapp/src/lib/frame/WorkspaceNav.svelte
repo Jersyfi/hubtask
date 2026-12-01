@@ -90,6 +90,7 @@
   import { stars } from '../data/stars.svelte.ts';
   import { isStarred } from '../data/stars.ts';
   import { boardsPath } from '../data/whiteboards.svelte.ts';
+  import { workspace } from '../data/workspace.svelte.ts';
   import { defaultName, messages, t } from '../i18n/i18n.svelte.ts';
   import {
     COLLECTIONS_FILTER_FROM,
@@ -157,7 +158,9 @@
 
   const workspaceOn = $derived(manifest.value?.modules_on);
   const hasJumble = $derived(holdsHere('READ') === true);
-  const topRows = $derived(forYou({ hasJumble, modulesOn: workspaceOn, besideBar: !hasForYou || step !== undefined }));
+  // Whether the workspace offers private hubs decides *My notes* (UC-DOC-19 check 2).
+  $effect(() => untrack(() => workspace.open()));
+  const topRows = $derived(forYou({ hasJumble, modulesOn: workspaceOn, besideBar: !hasForYou || step !== undefined, hasOwnNotes: workspace.workspace?.private_hubs_offered === true }));
   const footRows = $derived(foot({ isAdministrationReachable: reachesAdministrationArea() === true }));
 
   // What waits for the reader's yes - approvals, held agent acts, page reviews (§2.2).

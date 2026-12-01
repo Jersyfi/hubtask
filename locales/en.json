@@ -14533,6 +14533,8 @@
   "app.notes.shared": "Shared with you",
   "app.notes.shared_none": "Nothing shared with you yet",
   "app.notes.shared_none_body": "When somebody shares a page with you, it is listed here to read.",
+  "app.notes.not_offered": "No notes of your own here",
+  "app.notes.not_offered_body": "This workspace keeps notes in its hubs. Write one in a hub, beside its lists.",
   "app.notes.seed_title": "A first note",
   "app.notes.seed_body": "Notes stand beside your lists. Write down what you want to keep: a quote, a meeting, an idea. When a line becomes work, make an entry of it.",
   "app.notes.new_note": "New note",
