@@ -30,6 +30,8 @@
 
   $effect(() => untrack(() => workspace.open()));
   const isOffered = $derived(workspace.workspace?.private_hubs_offered === true);
+  /** Until the workspace is read nothing says whether notes of one's own are offered. */
+  const isWorkspaceRead = $derived(workspace.state.status === 'ready' || workspace.state.status === 'failed');
   // Only the Wiki's home shows pages others shared; on its own the page holds one's own notes.
   const intro = $derived(t(isEmbedded ? 'app.notes.intro' : 'app.notes.intro_own'));
   const space = untrack(() => resource<PersonalSpace>(personalSpacePath));
@@ -73,7 +75,9 @@
 
 {#snippet content()}
 
-{#if !isOffered && !isEmbedded}
+{#if !isWorkspaceRead}
+  <div aria-busy="true"><Skeleton lines={3} /></div>
+{:else if !isOffered && !isEmbedded}
   <EmptyState kind="unused" icon="file-text" title={t('app.notes.not_offered')} description={t('app.notes.not_offered_body')} />
 {/if}
 {#if isOffered}
