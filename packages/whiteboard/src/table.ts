@@ -31,17 +31,6 @@ export const NEW_COLS = 3;
 /** A cell's place: its row and column, from 0. */
 export interface Cell { row: number; col: number }
 
-/** A cell's key in the live document's nested map of a table's cells (§3.2). */
-export function cellKey(cell: Cell): string {
-  return `${cell.row}:${cell.col}`;
-}
-
-/** The cell a key names; undefined for a key that names none. */
-export function cellOf(key: string | undefined): Cell | undefined {
-  const match = /^(\d{1,3}):(\d{1,2})$/u.exec(key ?? '');
-  return match ? { row: Number(match[1]), col: Number(match[2]) } : undefined;
-}
-
 const whole = (value: unknown, least: number, most: number, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(most, Math.max(least, Math.round(value))) : fallback;
 

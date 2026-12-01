@@ -7,7 +7,7 @@ import test from 'node:test';
 import * as Y from 'yjs';
 
 import {
-  Board, MAX_COLS, MAX_ROWS, cellAt, cellKey, cellOf, filled, gridOfRows, htmlTableOf, insertCol, insertRow, leastRowHeight, newTable, nextCell, readTsv, tableInBox, removeCol, removeRow, stepCell,
+  Board, MAX_COLS, MAX_ROWS, cellAt, filled, gridOfRows, htmlTableOf, insertCol, insertRow, leastRowHeight, newTable, nextCell, readTsv, tableInBox, removeCol, removeRow, stepCell,
   tableLayout, tsvOf, valuesAs, valuesCount, withWidth, wordsOfValue, cellLayout, type Element, type Measurer,
 } from '../src/index.ts';
 
@@ -32,12 +32,6 @@ function pair(): [Board, Board] {
   b.on('update', (update: Uint8Array, origin: unknown) => { if (origin !== 'remote') Y.applyUpdate(a, update, 'remote'); });
   return [new Board(a), new Board(b)];
 }
-
-test('a cell is addressed as row:col, and only a key of that form names one', () => {
-  assert.equal(cellKey({ row: 12, col: 3 }), '12:3');
-  assert.deepEqual(cellOf('12:3'), { row: 12, col: 3 });
-  for (const wrong of ['', '1', '1:', 'a:b', '1:2:3', ' 1:2', undefined]) assert.equal(cellOf(wrong), undefined, String(wrong));
-});
 
 test('rows and columns put in and taken out at either end and in the middle keep every other cell, and the server takes each table', () => {
   const t = table(3, 3);
