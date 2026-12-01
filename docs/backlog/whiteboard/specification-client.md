@@ -1777,14 +1777,14 @@ shortcuts* lists them under the headings the `keys` scene draws, UC-CNV-01 check
 | Shift+F10, the context-menu key | a chosen object | the object's menu | new |
 | Ctrl/⌘ F | the board | find on the board (§12.4) | new |
 | Enter; Shift+Enter; Escape | the find field | next hit; previous hit; close | new |
-| arrows; Shift+arrows; Tab, Shift+Tab; Enter; Delete; Escape | a chosen table cell | next cell; a range; next and previous cell, Tab in the last cell adds a row; edit; clear the range; back to the table (§7.3) | new |
+| arrows; Shift+arrows; Tab, Shift+Tab; Enter; Delete, Backspace; Escape | a chosen table cell | next cell; a range; next and previous cell, Tab in the last cell adds a row; edit; clear the range; back to the table (§7.3) | new |
 | Ctrl/⌘ B, I, Shift+S, Shift+8, Shift+7, K | the editing field | bold, italic, strike, bullets, numbers (TipTap's own keys, as in a page); link (§4.5) | new |
 | Enter | the editing field | a new line | kept |
 | Escape | the editing field | commit, back to the board with the object chosen | kept |
 | Tab | the field of a note or a shape | commit and put a connected child (§5.6) | changed: today an unconnected neighbour (`CANVAS:1866-1871`) |
 | Ctrl/⌘ Enter | the field of a note or a shape | commit and put a connected sibling | new |
 | Tab | the field of a text | not bound: the browser moves the focus on and the blur commits (`CANVAS:1863`) | kept |
-| Tab | the field of a table cell | commit and go to the next cell | new |
+| Tab, Shift+Tab | the field of a table cell | commit and go to the next cell, the previous one | new |
 | arrows | the map, focused | move the view | new |
 | Alt+↑, Alt+↓ | a focused row of the frames pane | move the frame up, down (§10.3) | new |
 | →, Space, Page Down; ←, Page Up; Home, End; Escape | presenting | next; previous; first, last; end (§10.3) | new |
