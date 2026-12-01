@@ -229,10 +229,12 @@ export const DECLARED = {
   },
   'The products': {
     // A product's one mark (scene #s10g), the same on its catalogue card, its sidebar row and its
-    // home: Posts, the Service desk and Assets. The others take a mark declared above.
+    // home: Posts, the Service desk, Assets, the Wiki and Agents. The others take a mark declared above.
     'megaphone': 'megaphone',
     'headset': 'headset',
     'box': 'box',
+    'book': 'book',
+    'bot': 'bot',
   },
   'The whiteboard': {
     // The dock's tools and the selection bar (work surface W-2, W-4): a tool bar of icon buttons

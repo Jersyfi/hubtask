@@ -24,8 +24,8 @@
   // Scene #s10g's catalogue, in its order: the base, then the eleven products.
   const products: readonly [string, IconName][] = [
     ['Lists', 'list'], ['Notes', 'file-text'], ['Workflows', 'git-branch'], ['Planning', 'gantt'],
-    ['Wiki', 'book-open'], ['Posts', 'megaphone'], ['Whiteboards', 'frame'], ['Service desk', 'headset'],
-    ['Assets', 'box'], ['Time', 'clock'], ['Goals', 'flag'], ['Insight', 'gauge'], ['Agents', 'zap'],
+    ['Wiki', 'book'], ['Posts', 'megaphone'], ['Whiteboards', 'frame'], ['Service desk', 'headset'],
+    ['Assets', 'box'], ['Time', 'clock'], ['Goals', 'flag'], ['Insight', 'gauge'], ['Agents', 'bot'],
   ];
 </script>
 
