@@ -61,7 +61,8 @@ for (const [width, height] of [[1440, 900]]) {
 }
 
 // The tour walks what the starter made (§3.1): its collection steps point at the new hub's
-// collection, not at the workspace's default hub listed first.
+// collection, not at the workspace's default hub listed first. Before, the purpose's card lists
+// what it adds as a bundle does (concept §7.9).
 test('chromium: after the starter the tour walks the hub it made', async (t) => {
   const browser = await sharedChromium(t);
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -100,7 +101,14 @@ test('chromium: after the starter the tour walks the hub it made', async (t) => 
   await page.goto(`${served.origin}/`);
   const starter = page.locator('[data-starter]');
   await starter.locator('[data-starter-family="simple"] button').click({ timeout: 15_000 });
-  await starter.locator('[data-starter-purpose="HOUSEHOLD"] button').click();
+  // A purpose is a bundle (concept §7.9): its card says what it adds before it is set up.
+  const household = starter.locator('[data-starter-purpose="HOUSEHOLD"]');
+  await household.locator('[data-starter-parts]').waitFor({ timeout: 5_000 });
+  assert.deepEqual(await household.locator('[data-starter-parts] li').allInnerTexts(), [
+    'Adds the hub Home with 3 lists: Shopping, Chores, and Projects.',
+    'Adds no product: Lists and Notes are in every hub.',
+  ]);
+  await household.getByRole('button').click();
   await page.waitForURL(`**/hubs/${MADE.id}`, { timeout: 10_000 });
   await page.goto(`${served.origin}/`);
 

@@ -4899,6 +4899,8 @@
   "app.starter.purpose_about.CLIENTS": "Ein Projekt je Kunde und eine Pipeline.",
   "app.starter.purpose_about.TEAM": "Projekte, Anfragen und Besprechungen.",
   "app.starter.changeable": "Alles, was hier angelegt wird, kannst du umbenennen, ändern oder entfernen.",
+  "app.starter.adds_lists": "Legt den Hub {hub} mit {count, plural, one {# Liste} other {# Listen}} an: {names}.",
+  "app.starter.adds_no_product": "Fügt kein Produkt hinzu: Listen und Notizen sind in jedem Hub.",
   "app.starter.simple_samples": "Jedes bringt ein paar Beispieleinträge zum Ausprobieren mit; ein Klick entfernt sie.",
   "app.starter.skip": "Überspringen",
   "app.starter.start": "Anlegen",

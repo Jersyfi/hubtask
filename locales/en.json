@@ -5958,6 +5958,8 @@
   "app.starter.purpose_about.CLIENTS": "A project per client and a pipeline.",
   "app.starter.purpose_about.TEAM": "Projects, requests and meetings.",
   "app.starter.changeable": "You can rename, change or remove everything this sets up.",
+  "app.starter.adds_lists": "Adds the hub {hub} with {count, plural, one {# list} other {# lists}}: {names}.",
+  "app.starter.adds_no_product": "Adds no product: Lists and Notes are in every hub.",
   "app.starter.simple_samples": "Each comes with a few sample entries to try it on; one press removes them.",
   "app.starter.skip": "Skip",
   "app.starter.start": "Set up",

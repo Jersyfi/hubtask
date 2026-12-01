@@ -15,6 +15,9 @@
   //
   // **Everything made is ordinary**: each hub and collection can be renamed, changed or removed,
   // and sample entries go in one press; the dialog says so.
+  //
+  // **A purpose is a bundle** (concept §7.9): its card lists what it adds before *Set up* - the hub
+  // and its lists - and that it adds no product, Lists and Notes being in every hub.
 
   import { untrack } from 'svelte';
 
@@ -35,7 +38,7 @@
   import TemplatePreview from '../settings/TemplatePreview.svelte';
   import { familyMark, markOf, switchedOn, type Family } from './hubGallery.ts';
   import TemplateTakeFields from './TemplateTakeFields.svelte';
-  import { afterStarter, PURPOSES, purposeStarterBody, starterFamilies, templateStarterBody, type Purpose } from './starterSet.ts';
+  import { afterStarter, PURPOSES, purposeStarterBody, STARTER_SETS, starterFamilies, templateStarterBody, type Purpose } from './starterSet.ts';
 
   interface Props {
     /** Ran after the set was made, with where to open: the template's main product, else the hub. */
@@ -108,6 +111,7 @@
     template.origin === 'HUBTASK' ? t(`app.structure.preset.${template.key.toUpperCase()}`) : template.name;
   const summaryOf = (template: ConfigTemplate) =>
     template.origin === 'HUBTASK' ? t(`app.templates.summary.${template.key.toUpperCase()}`) : undefined;
+  const listOf = (names: readonly string[]) => new Intl.ListFormat(messages.locale, { type: 'conjunction' }).format(names);
   const productsOf = (template: ConfigTemplate): string[] =>
     switchedOn(template).map((module) => t(`app.modules.name_${module.toLowerCase()}`));
   const familyAbout = (each: Family | 'simple') =>
@@ -220,7 +224,14 @@
         <TemplateGallery label={t('app.workspace.hub_family.simple')}>
           {#each PURPOSES as purpose (purpose)}
             {@const label = t(`app.starter.purpose.${purpose}`)}
+            {@const set = STARTER_SETS[purpose]}
             <TemplateCard name={label} summary={t(`app.starter.purpose_about.${purpose}`)} isCompact data-starter-purpose={purpose}>
+              {#snippet details()}
+                <ul class="parts" data-starter-parts>
+                  <li>{t('app.starter.adds_lists', { hub: t(set.hub.name), count: set.collections.length, names: listOf(set.collections.map((each) => t(each.name))) })}</li>
+                  <li>{t('app.starter.adds_no_product')}</li>
+                </ul>
+              {/snippet}
               {#snippet action()}
                 <Button size="sm" tone="primary" isBusy={isBusy} busyLabel={t('app.starter.starting')} onclick={() => startPurpose(purpose)}>
                   {t('app.starter.start')}<VisuallyHidden>{` ${label}`}</VisuallyHidden>
@@ -258,5 +269,6 @@
 </Dialog>
 
 <style>
+  .parts { margin: 0; padding: 0; list-style: none; color: var(--text-subtle); font-size: var(--fs-075); }
   .hint { margin: 0; color: var(--text-subtle); font-size: var(--fs-075); max-width: 64ch; }
 </style>
