@@ -146,7 +146,7 @@ test('chromium: 1280 px — *Settings…* opens the settings as a page, a sectio
   const sections = page.getByRole('navigation', { name: 'Parts of the structure' });
   // The sections arrive with the place's modules: read them once the last one stands.
   await sections.getByRole('link', { name: /^People( |$)/u }).waitFor({ timeout: 5_000 });
-  assert.deepEqual((await sections.locator('a .label').allTextContents()).map((each) => each.trim()), ['General', 'Templates and presets', 'Types & forms', 'Fields', 'Labels', 'Entry templates', 'Workflow', 'Views', 'Rules', 'Completion and assignment', 'People']);
+  assert.deepEqual((await sections.locator('a .label').allTextContents()).map((each) => each.trim()), ['General', 'Templates and presets', 'Types & forms', 'Fields', 'Labels', 'Entry templates', 'Workflow', 'Views', "From this hub's products", 'Rules', 'Completion and assignment', 'People']);
   assert.equal(await sections.getByRole('link', { name: /^General( |$)/u }).getAttribute('aria-current'), 'page');
   // *General* is the edit dialog's fields, in place.
   await page.locator('[data-place-general]').getByRole('textbox', { name: 'Collection name' }).waitFor({ timeout: 5_000 });
