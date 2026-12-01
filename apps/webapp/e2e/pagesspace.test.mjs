@@ -142,7 +142,8 @@ test('a full space opens on its home page: the path on top, the title once, the 
     const margin = page.locator('[data-page-margin]');
     await margin.waitFor();
     assert.equal(await page.locator('[data-page-side]').count(), 0, 'the side sheet is closed at first');
-    await head.locator('[data-page-comments]').click();
+    // The comments are one of the page's acts in its row (#s12 *After*).
+    await reading.locator('[data-page-acts] [data-page-comments]').click();
     assert.equal(await margin.locator('[data-page-comment-new] textarea').evaluate((field) => field === document.activeElement), true, 'the count leads to the writing field');
     // The reading column keeps its measure; a writer's column has the handle's gutter before it.
     const measure = await reading.locator('article').evaluate((column) => column.clientWidth - parseFloat(getComputedStyle(column).paddingInlineStart) - parseFloat(getComputedStyle(column).paddingInlineEnd));

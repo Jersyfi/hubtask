@@ -790,16 +790,6 @@
               {#if !viewport.isLarge && !viewport.isCompact && outline.length > 0}
                 <IconButton size="sm" tone="secondary" icon="list" label={t('app.pages.outline')} aria-pressed={side === 'outline'} data-page-outline-open onclick={() => toggleSide('outline')} />
               {/if}
-              {#if isWiki}
-              <Button
-                size="sm"
-                tone="subtle"
-                icon="message-square"
-                aria-pressed={!viewport.isLarge && side === 'comments'}
-                data-page-comments
-                onclick={() => (viewport.isLarge ? document.querySelector<HTMLElement>('[data-page-comment-new] textarea')?.focus() : toggleSide('comments'))}
-              >{String(openThreads)}<VisuallyHidden>{` ${t('app.pages.comments_open', { count: String(openThreads) })}`}</VisuallyHidden></Button>
-              {/if}
               {#if post?.acts}{@render post.acts()}{/if}
               {#if isWiki && !post && !current.shared && hubId}
                 <Button size="sm" tone="secondary" icon="users" aria-pressed={side === 'access'} data-page-share onclick={() => toggleSide('access')}>{t('app.pages.share')}</Button>
@@ -841,6 +831,20 @@
                   {#if current.writable}<Button size="sm" tone="secondary" icon="arrow-right" disabledReason={offlineReason} onclick={() => (isMovingHub = true)}>{t('app.notes.move_to_hub')}</Button>{/if}
                   <Button size="sm" tone="secondary" aria-pressed={side === 'details'} onclick={() => toggleSide('details')}>{t('app.notes.export')}</Button>
                   {#if current.writable}<Button size="sm" tone="secondary" disabledReason={offlineReason} onclick={copy}>{t('app.notes.copy')}</Button>{/if}
+                </div>
+              {:else if isWiki && !post}
+                <!-- The page's acts in one row (#s12 *After*, choice 741); its other tools stay in its menu. -->
+                <div class="note-acts" data-page-acts>
+                  <Button size="sm" tone="secondary" icon="clock" aria-pressed={side === 'history'} onclick={() => toggleSide('history')}>{t('app.notes.history', { count: versionState.length })}</Button>
+                  <Button
+                    size="sm"
+                    tone="secondary"
+                    icon="message-square"
+                    aria-pressed={!viewport.isLarge && side === 'comments'}
+                    data-page-comments
+                    onclick={() => (viewport.isLarge ? document.querySelector<HTMLElement>('[data-page-comment-new] textarea')?.focus() : toggleSide('comments'))}
+                  >{t('app.pages.comments_count', { count: String(openThreads) })}</Button>
+                  {#if current.writable}<Button size="sm" tone="secondary" icon="plus" disabledReason={offlineReason} onclick={() => startCreate(current.id)}>{t('app.pages.page_below')}</Button>{/if}
                 </div>
               {/if}
               {#if current.icon}<span class="icon" aria-hidden="true">{current.icon}</span>{/if}

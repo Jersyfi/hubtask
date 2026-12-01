@@ -12732,7 +12732,7 @@
   "app.pages.outline": "Auf dieser Seite",
   "app.pages.outline_empty": "Die Seite hat noch keine Überschriften",
   "app.pages.comments_count": "Kommentare · {count}",
-  "app.pages.comments_open": "{count, plural, one {# offener Kommentar} other {# offene Kommentare}}",
+  "app.pages.page_below": "Seite darunter",
   "app.pages.comments_which": "Welche Kommentare",
   "app.pages.comments_open_tab": "Offen",
   "app.pages.comments_resolved_tab": "Erledigt",
