@@ -127,6 +127,14 @@ class Pages {
     });
   }
 
+  /** A note whose first line points at the entry, in the entry's hub; the entry is not changed (UC-DOC-19 check 6). */
+  writeNoteAbout(itemId: string): Promise<Page> {
+    return engine.mutate<Page>('POST', `/items/${itemId}:write-note`, {}, {
+      idempotencyKey: INTENT,
+      invalidates: [`/items/${itemId}/links`],
+    });
+  }
+
   /** Every label the page carries afterwards; the space's facet is stale with it. */
   setLabels(page: Page, labels: readonly string[]): Promise<PageLabels> {
     return engine.mutate<PageLabels>('POST', `${pagePath(page.id)}:label`, { labels: [...labels] }, {

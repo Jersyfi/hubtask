@@ -61,6 +61,7 @@
   } from '@hubtask/design-system/components';
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import FailureState from '../lib/frame/FailureState.svelte';
+  import { toast } from '../lib/frame/toasts.svelte.ts';
   import type { ActivityEntry, ActivityPage, CommentPage, MediaPage, ResourceState, Suggestion, SuggestionPage, WorkItem } from '@hubtask/sync-engine';
 
   import { actor } from '../lib/data/account.svelte.ts';
@@ -100,6 +101,7 @@
   import { labels } from '../lib/data/labels.svelte.ts';
   import { attachmentsPath, media } from '../lib/data/media.svelte.ts';
   import { coverImageIdOf } from '../lib/data/media.ts';
+  import { pages } from '../lib/data/pages.svelte.ts';
   import { people } from '../lib/data/people.svelte.ts';
   import { reminders, series } from '../lib/data/reminders.svelte.ts';
   import { celebration } from '../lib/celebration.svelte.ts';
@@ -728,6 +730,8 @@
           },
           t,
         ).flatMap((each) => (each.id === 'copy-link' && phoneKeyCopy ? [each, { id: 'copy-key', label: t('app.entries.ticket_key', { key: phoneKeyCopy }) }] : [each]))
+          // A note about the entry (UC-DOC-19 check 6), where the reader writes in its hub: it does not write the entry.
+          .concat(mayWriteNote ? [{ id: 'write-note', label: t('app.notes.write_note_about'), hasSeparatorBefore: true }] : [])
       : [],
   );
   /** On a phone the key's copy is a row of the bar's ⋯ (the `deskentry` phone scene draws no icons under the head). */
@@ -797,8 +801,21 @@
   /** Who raised the ticket: the reply tab's words (ET-7). */
   const requesterName = $derived(isDeskEntry && item?.created_by ? accounts.nameOf(item.created_by) : undefined);
 
+  const mayWriteNote = $derived(
+    hub ? holds(people.roleOf({ hubId: hub.id }, actor.account?.id, roleOrder()) ?? undefined, 'WRITE_ITEMS').status === 'permitted' : false,
+  );
+  async function writeNote(itemId: string) {
+    try {
+      const note = await pages.writeNoteAbout(itemId);
+      onnavigate?.(`/pages/${note.id}`);
+    } catch (error) {
+      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+    }
+  }
+
   function chooseFromMenu(chosen: string) {
-    if (chosen === 'copy-key' && phoneKeyCopy) void copyTicketKey(phoneKeyCopy);
+    if (chosen === 'write-note' && item) void writeNote(item.id);
+    else if (chosen === 'copy-key' && phoneKeyCopy) void copyTicketKey(phoneKeyCopy);
     else if (item) void actions?.run(item, chosen);
   }
 

@@ -9,17 +9,20 @@
 // * UC-DOC-19 check 3 - the note's history is one of its acts;
 // * UC-DOC-19 check 4 - no comment, share, cover or template is offered; *Add a page below* adds the
 //   Wiki to the hub, offered to whoever may shape it;
+// * UC-DOC-19 check 6 - *Make an entry from this note*, *Write a note about this entry* on an entry,
+//   and an arrival filed as a note;
 // * UC-WRK-50 check 18 - *Move to another hub* asks the pre-check, says what it found in words and
 //   moves.
 //
 // The server's halves are core/application/service/knowledge/Notes_test.go,
-// core/application/service/knowledge/MoveToHub_test.go and test/integration/page_move_to_hub_test.go.
+// core/application/service/knowledge/MoveToHub_test.go, test/integration/page_move_to_hub_test.go,
+// core/application/service/knowledge/NoteEntry_test.go and core/application/service/jumble/Filing_test.go.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { sharedChromium } from './browser.mjs';
-import { IT, PD, PD_PAGES, open, served } from './kompassstub.mjs';
+import { ARRIVALS, ENTRIES, IT, PD, PD_PAGES, WEB, open, served } from './kompassstub.mjs';
 
 test.after(() => served.close());
 
@@ -96,5 +99,60 @@ test('a note moves to another hub after the pre-check, which says what changes (
   await dialog.getByRole('button', { name: 'Move', exact: true }).click();
   await dialog.waitFor({ state: 'hidden', timeout: 5_000 });
   assert.deepEqual(seen.moves, [{ target_hub_id: IT.id }]);
+  assert.deepEqual(failures, []);
+});
+
+test('a note makes an entry in a collection of its hub and stays (UC-DOC-19 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures } = await opened(browser, t);
+  const made = [];
+  await page.route(`**/api/v1/pages/${HANDBOOK.id}:make-entry`, (route) => {
+    made.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: { ...ENTRIES[0], title: HANDBOOK.title } });
+  });
+  await page.getByRole('button', { name: 'More for this page' }).click();
+  await page.getByRole('menuitem', { name: 'Make an entry from this note' }).click();
+  const dialog = page.getByRole('dialog', { name: `Make an entry from “${HANDBOOK.title}”` });
+  await dialog.getByLabel('Collection').selectOption({ label: WEB.name });
+  await dialog.getByRole('button', { name: 'Make the entry' }).click();
+  await page.waitForURL(`**/items/${ENTRIES[0].id}`, { timeout: 5_000 });
+  assert.deepEqual(made, [{ collection_id: WEB.id }]);
+  assert.deepEqual(failures, []);
+});
+
+test('an entry writes a note about itself, which opens (UC-DOC-19 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const entry = ENTRIES.find((each) => each.collection_id === WEB.id);
+  const { page, failures, close } = await open(browser, { modulesOn: ['PLANNING'], owner: true, path: `/items/${entry.id}` });
+  t.after(close);
+  const asked = [];
+  await page.route(`**/api/v1/items/${entry.id}:write-note`, (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: { ...HANDBOOK, title: entry.title } });
+  });
+  await page.getByRole('button', { name: `Actions for ${entry.title}` }).first().click();
+  await page.getByRole('menuitem', { name: 'Write a note about this entry' }).click();
+  await page.waitForURL(`**/pages/${HANDBOOK.id}`, { timeout: 5_000 });
+  assert.deepEqual(asked, [{}], 'the entry\'s own hub and title: the server\'s defaults');
+  assert.deepEqual(failures, []);
+});
+
+test('an arrival in the inbox is filed as a note in a hub (UC-DOC-19 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, close } = await open(browser, { modulesOn: ['PLANNING'], owner: true, path: '/jumble' });
+  t.after(close);
+  const filed = [];
+  await page.route('**/api/v1/jumble/destinations**', (route) =>
+    route.fulfill({ json: { data: [{ id: WEB.id, name: WEB.name, hub_id: PD.id, hub_name: PD.name, hub_private: false }], page: { next_cursor: null, has_more: false } } }));
+  await page.route(`**/api/v1/jumble/entries/${ARRIVALS[0].id}:file-as-note`, (route) => {
+    filed.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ...ARRIVALS[0], status: 'PROCESSED', target_page_id: HANDBOOK.id } });
+  });
+  await page.reload();
+  await page.locator('[data-file-as-note]').first().click();
+  await page.getByRole('combobox', { name: 'Hub', exact: true }).selectOption({ label: PD.name });
+  await page.getByRole('button', { name: 'File the note' }).click();
+  await page.waitForURL(`**/pages/${HANDBOOK.id}`, { timeout: 5_000 });
+  assert.deepEqual(filed, [{ hub_id: PD.id }]);
   assert.deepEqual(failures, []);
 });

@@ -360,6 +360,21 @@
   /** To another hub, after the server's pre-check (UC-WRK-50 check 18). */
   let isMovingHub = $state(false);
 
+  /** An entry made from the note in one of the hub's collections; the note stays (UC-DOC-19 check 6). */
+  let isMakingEntry = $state(false);
+  let entryCollection = $state('');
+  const hubCollections = $derived(hubId ? containers.collectionsOf(hubId).map((each) => ({ value: each.id, label: each.name })) : []);
+  async function makeEntry() {
+    if (!current || !entryCollection) return;
+    const made = await act(() => pages.makeEntry(current, entryCollection), t('app.notes.entry_made'));
+    isMakingEntry = false;
+    if (made) onnavigate(`/items/${made.id}`);
+  }
+  const makeEntryItem = $derived({
+    id: 'make-entry', label: t('app.notes.make_entry'), icon: 'square-check' as const,
+    disabledReason: hubCollections.length === 0 ? t('app.notes.make_entry_none') : undefined,
+  });
+
   /** *Add a page below* where the Wiki is not in use: it adds the Wiki, then the page (UC-DOC-19 check 4). */
   let isAddingWiki = $state(false);
   async function addPageBelow() {
@@ -588,6 +603,7 @@
     ...(current.writable ? [{ id: 'trash', label: t('app.pages.to_trash'), icon: 'trash' as const, isDestructive: true, hasSeparatorBefore: true }] : []),
   ] : current && !isWiki ? [
     // A note's acts stand in its row (#s12 *Before*); the menu keeps what the row does not.
+    ...(mayWrite ? [makeEntryItem] : []),
     { id: 'backlinks', label: t('app.pages.side_backlinks', { count: String(backlinkState.length) }), icon: 'link' as const },
     ...(current.writable ? [{ id: 'trash', label: t('app.pages.to_trash'), icon: 'trash' as const, isDestructive: true, hasSeparatorBefore: true }] : []),
   ] : current ? [
@@ -595,6 +611,7 @@
     ...(current.writable ? [{ id: 'copy', label: t('app.pages.copy'), icon: 'copy' as const }] : []),
     ...(current.writable ? [{ id: 'move', label: t('app.pages.move'), icon: 'arrow-right' as const }] : []),
     ...(current.writable ? [{ id: 'move-hub', label: t('app.notes.move_to_hub'), icon: 'arrow-right-left' as const }] : []),
+    ...(mayWrite ? [makeEntryItem] : []),
     { id: 'history', label: t('app.pages.side_history'), icon: 'clock' as const, hasSeparatorBefore: current.writable },
     { id: 'backlinks', label: t('app.pages.side_backlinks', { count: String(backlinkState.length) }), icon: 'link' as const },
     { id: 'details', label: t('app.pages.side_details'), icon: 'info' as const },
@@ -606,6 +623,7 @@
     else if (id === 'copy') void copy();
     else if (id === 'move') { moveParent = current.parent_id ?? ''; isMoving = true; }
     else if (id === 'move-hub') isMovingHub = true;
+    else if (id === 'make-entry') { entryCollection = hubCollections[0]?.value ?? ''; isMakingEntry = true; }
     else if (id === 'trash') void trash();
     else if (id === 'history' || id === 'backlinks' || id === 'details') side = id;
   }
@@ -1098,6 +1116,15 @@
 
 {#if isMovingHub && current}
   <HubMoveDialog name={current.title} fromHubId={current.hub_id} previewPath={`${pagePath(current.id)}:move-to-hub-preview`} onmove={(target) => pages.moveToHub(current, target)} bind:isOpen={isMovingHub} />
+{/if}
+{#if isMakingEntry && current}
+  <Dialog size="s" bind:isOpen={isMakingEntry} title={t('app.notes.make_entry_title', { title: current.title })} dismissLabel={t('app.pages.cancel')}
+    primary={{ label: t('app.notes.make_entry_do'), onclick: makeEntry, isBusy: busy }}>
+    <Select label={t('app.notes.make_entry_in')} hint={t('app.notes.make_entry_hint')} options={hubCollections} bind:value={entryCollection} />
+    {#snippet actions()}
+      <Button tone="secondary" onclick={() => (isMakingEntry = false)}>{t('app.pages.cancel')}</Button>
+    {/snippet}
+  </Dialog>
 {/if}
 {#if isMoving && current}
   <Dialog size="s" bind:isOpen={isMoving} title={t('app.pages.move_title', { title: current.title })} dismissLabel={t('app.pages.cancel')}
