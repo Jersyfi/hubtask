@@ -9,6 +9,8 @@
 // * UC-DOC-19 check 3 - the note's history is one of its acts;
 // * UC-DOC-19 check 4 - no comment, share, cover or template is offered; *Add a page below* adds the
 //   Wiki to the hub, offered to whoever may shape it;
+// * UC-DOC-19 check 5 - the Wiki switched on in the hub gives the same note its tools where it
+//   stands, and switched off again the note reads as before;
 // * UC-DOC-19 check 7 - offline the note says that writing it waits for a connection;
 // * UC-DOC-19 check 6 - *Make an entry from this note*, *Write a note about this entry* on an entry,
 //   and an arrival filed as a note;
@@ -178,5 +180,78 @@ test('offline the note says that writing it waits for a connection (UC-DOC-19 ch
   assert.match(await notice.innerText(), /writing it waits for a connection/u);
   await page.context().setOffline(false);
   await notice.waitFor({ state: 'detached', timeout: 10_000 });
+  assert.deepEqual(failures, []);
+});
+
+// UC-DOC-19 check 5: the Wiki switched on in the hub's Settings → Products gives the same note the
+// Wiki's tools where it stands; switched off again, the note reads as before and nothing is lost.
+test('the Wiki switched on and off on one note: its tools come and go, the note stays (UC-DOC-19 check 5)', async (t) => {
+  const browser = await sharedChromium(t);
+  let isWikiOn = false;
+  const switches = [];
+  const states = () => [
+    { module: 'PLANNING', on: true, source: 'WORKSPACE', options: [] },
+    { module: 'KNOWLEDGE', on: isWikiOn, source: 'HUB', options: [] },
+  ];
+  const { page, failures, close } = await open(browser, {
+    modulesOn: ['PLANNING', 'KNOWLEDGE'], owner: true, path: `/pages/${HANDBOOK.id}`,
+    ready: (shown) => shown.locator('[data-page-head]'),
+  });
+  t.after(close);
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace('/api/v1', '');
+    if (path === `/containers/${PD.id}/modules`) return route.fulfill({ json: { modules_on: isWikiOn ? ['PLANNING', 'KNOWLEDGE'] : ['PLANNING'] } });
+    if (path === '/tenant/modules' && request.method() === 'GET') return route.fulfill({ json: { modules: states() } });
+    if (path === '/tenant/modules/KNOWLEDGE/reach') return route.fulfill({ json: { module: 'KNOWLEDGE', on: true, people: 3, hub_id: PD.id, held: [] } });
+    if (path === '/tenant/modules/KNOWLEDGE' && request.method() === 'PUT') {
+      const body = request.postDataJSON();
+      switches.push(body);
+      isWikiOn = body.switch === 'ON';
+      return route.fulfill({ json: { modules: states() } });
+    }
+    return route.fallback();
+  });
+  await page.reload();
+  const acts = page.locator('[data-note-acts]');
+  const body = page.getByText('Welcome to the team.').first();
+  assert.equal(await acts.waitFor({ timeout: 10_000 }).then(() => true, () => false), true, 'without the Wiki the note does not draw its row of acts');
+  assert.equal(await page.locator('[data-page-share]').count(), 0, 'sharing is drawn without the Wiki');
+
+  const settings = async () => {
+    await page.goto(`${served.origin}/hubs/${PD.id}/settings/modules`);
+    const wiki = page.locator('[data-module="KNOWLEDGE"]').getByRole('switch', { name: 'On in this hub' });
+    assert.equal(await wiki.waitFor({ timeout: 10_000 }).then(() => true, () => false), true, 'the Wiki\'s switch is not offered in the hub');
+    return wiki;
+  };
+  const back = () => page.goto(`${served.origin}/pages/${HANDBOOK.id}`);
+  const switched = () => page.waitForResponse((answer) => answer.url().endsWith('/tenant/modules/KNOWLEDGE') && answer.request().method() === 'PUT', { timeout: 5_000 });
+
+  const on = await settings();
+  const sentOn = switched();
+  await on.click();
+  await sentOn;
+  assert.deepEqual(switches, [{ switch: 'ON', hub_id: PD.id }]);
+  await back();
+  const share = page.locator('[data-page-share]');
+  assert.equal(await share.waitFor({ timeout: 10_000 }).then(() => true, () => false), true, 'with the Wiki the note does not gain its sharing where it stands');
+  assert.equal(await page.locator('[data-page-cover-add]').count(), 1, 'with the Wiki the note does not gain its cover');
+  assert.equal(await acts.count(), 0, 'with the Wiki the note keeps the base\'s row');
+  assert.equal(await body.isVisible(), true, 'the note\'s text is gone with the Wiki on');
+
+  await (await settings()).click();
+  // The question still names the module by its old word (S12 renames app.modules.* to the products').
+  const dialog = page.getByRole('dialog', { name: /^Switch .+ off\?$/u });
+  assert.equal(await dialog.waitFor({ timeout: 5_000 }).then(() => true, () => false), true, 'switching the Wiki off does not ask first');
+  const sentOff = switched();
+  await dialog.getByRole('button', { name: 'Switch off', exact: true }).click();
+  await sentOff;
+  assert.deepEqual(switches, [{ switch: 'ON', hub_id: PD.id }, { switch: 'OFF', hub_id: PD.id }]);
+  await back();
+  assert.equal(await acts.waitFor({ timeout: 10_000 }).then(() => true, () => false), true, 'without the Wiki again the note does not read as a note');
+  assert.equal(await page.locator('[data-page-share]').count(), 0, 'sharing stays without the Wiki');
+  assert.equal(await page.getByText(HANDBOOK.title).first().isVisible(), true, 'the note\'s title is lost');
+  assert.equal(await body.isVisible(), true, 'the note\'s text is lost');
   assert.deepEqual(failures, []);
 });
