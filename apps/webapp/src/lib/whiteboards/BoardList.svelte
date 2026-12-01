@@ -5,7 +5,7 @@
   // in reading order, for the keyboard and a screen reader. *Show* returns to the surface on it.
   import { Button, Checkbox } from '@hubtask/design-system/components';
   import type { ReferenceTarget } from '@hubtask/sync-engine';
-  import { gridOf, hasHead, plainOf, type Element } from '@hubtask/whiteboard';
+  import { gridOf, hasHead, plainOf, tableShape, type Chip, type Element } from '@hubtask/whiteboard';
 
   import { t } from '../i18n/i18n.svelte.ts';
   import { listOfBoard } from './list.ts';
@@ -18,11 +18,21 @@
     pins: readonly { thread: { element_id?: string | null }; count: number }[];
     writable: boolean;
     wordsOf: (e: Element) => string;
+    /** A chip's name, as the board draws it. */
+    chipName: (ref: Chip) => string;
     onshow: (id: string) => void;
     ontick: (e: Element) => void;
   }
 
-  const { elements, frames, cardOf, votes, pins, writable, wordsOf, onshow, ontick }: Props = $props();
+  const { elements, frames, cardOf, votes, pins, writable, wordsOf, chipName, onshow, ontick }: Props = $props();
+
+  /** A table's name in the list, so two tables are told apart: its head row's first words, else its size. */
+  function tableName(e: Element): string {
+    const { rows, cols } = tableShape(e);
+    const words = hasHead(e) ? (gridOf(e)[0] ?? []).map((cell) => plainOf(cell, chipName, true)).filter((cell) => cell.trim() !== '').join(', ') : '';
+    const size = t('app.whiteboards.table_size', { rows: String(rows), cols: String(cols) });
+    return words ? `${[...words].length > 60 ? `${[...words].slice(0, 60).join('').trimEnd()}…` : words} · ${size}` : size;
+  }
 
   const groups = $derived(listOfBoard(elements, frames));
   const commentsOn = (id: string) => pins.filter((pin) => pin.thread.element_id === id).reduce((sum, pin) => sum + pin.count, 0);
@@ -44,15 +54,16 @@
             {@const head = hasHead(e)}
             <li class="row table-row">
               <span class="kind">{t('app.whiteboards.kind_table')}</span>
+              <span class="words">{tableName(e)}</span>
               <Button size="sm" tone="subtle" onclick={() => onshow(e.id)}>{t('app.whiteboards.list_show')}</Button>
               <div class="cells-scroll">
                 <!-- A board's own table in ARIA's roles: a routed view draws its lists as DataTable, and this is a board's words, not a list. -->
-                <div class="cells" role="table" aria-label={t('app.whiteboards.kind_table')} data-board-list-table>
+                <div class="cells" role="table" aria-label={`${t('app.whiteboards.kind_table')}: ${tableName(e)}`} data-board-list-table>
                   {#if head}
-                    <div class="line" role="row">{#each grid[0] ?? [] as cell, c (c)}<span class="cell head" role="columnheader">{plainOf(cell, undefined, true)}</span>{/each}</div>
+                    <div class="line" role="row">{#each grid[0] ?? [] as cell, c (c)}<span class="cell head" role="columnheader">{plainOf(cell, chipName, true)}</span>{/each}</div>
                   {/if}
                   {#each head ? grid.slice(1) : grid as row, r (r)}
-                    <div class="line" role="row">{#each row as cell, c (c)}<span class="cell" role="cell">{plainOf(cell, undefined, true)}</span>{/each}</div>
+                    <div class="line" role="row">{#each row as cell, c (c)}<span class="cell" role="cell">{plainOf(cell, chipName, true)}</span>{/each}</div>
                   {/each}
                 </div>
               </div>

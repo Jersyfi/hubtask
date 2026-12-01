@@ -1355,7 +1355,9 @@ the grid with even rows, as it measures no words. The list view draws a table in
 (`table`, `row`, `columnheader` for the head row's cells, `cell`) rather than the elements: a
 routed view draws its lists as `DataTable` and no raw table (`apps/webapp/build/pagekinds.test.js`),
 and a screen reader reads the roles as it reads the elements; `DataTable` does not fit a board's
-table, whose columns have no names or priorities and would give way on a phone, hiding words.
+table, whose columns have no names or priorities and would give way on a phone, hiding words. Each table
+is named in the list by its head row's first words and its size, or by its size alone, so two
+tables are told apart; a cell's chips read as their names.
 *Insert* → *Table* waits for the board as the web link does: a press puts it three by three,
 centred there, a drag as many rows and columns of the new width and the least height as the
 rectangle holds (`tableInBox`); the palette, the keyboard's way, puts it at once where things land.

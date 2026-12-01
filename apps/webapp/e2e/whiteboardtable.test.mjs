@@ -411,15 +411,20 @@ test('chromium: a range of cells copied out as values, pasted into a chosen cell
   assert.deepEqual(failures, []);
 });
 
-test('chromium: the list view reads a table as a table, its head row as column headers (I-24, §7.6)', async (t) => {
-  const { page, context, failures } = await open(await sharedChromium(t));
+test('chromium: the list view reads a table as a table, its head row as column headers, each table named so two are told apart (I-24, §7.6)', async (t) => {
+  const plain = { id: 't2', kind: 'TABLE', x: 0, y: 700, width: 160, height: 70, rows: 2, cols: 1, head: false, cells: [[`Frag [@Mara Lind](hubtask:person/${OTHER.id})`], ['zwei']] };
+  const { page, context, failures } = await open(await sharedChromium(t), [...ELEMENTS, plain]);
   t.after(() => context.close());
   await page.locator('[data-board-menu]').first().click();
   await page.getByRole('menuitem', { name: 'Show as a list' }).click();
-  const table = page.locator('[data-board-list-table]');
+  const table = page.getByRole('table', { name: 'Table: Was, Wer, Bis · 3 rows × 3 columns' });
   await table.waitFor({ timeout: 5_000 });
-  assert.deepEqual(await page.getByRole('columnheader').allTextContents(), ['Was', 'Wer', 'Bis']);
+  assert.deepEqual(await table.getByRole('columnheader').allTextContents(), ['Was', 'Wer', 'Bis']);
   assert.deepEqual(await table.getByRole('row').nth(1).getByRole('cell').allTextContents(), ['Review', 'Jana', '2. Dez.']);
+  // A table without a head row is named by its size; a mention in a cell reads as its name, never its address.
+  const other = page.getByRole('table', { name: 'Table: 2 rows × 1 column' });
+  const mention = await other.getByRole('cell').first().textContent();
+  assert.ok(mention.includes('Mara Lind') && !mention.includes('hubtask:'), mention);
   assert.deepEqual(failures, []);
 });
 
