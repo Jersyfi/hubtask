@@ -342,14 +342,16 @@ test('chromium: a deep link into the editor reads each resource once, and only w
   // The webhooks are the administration frame's, read once for its column's figure
   // (user-experience.md §7.10); the editor shares that read rather than asking again.
   assert.equal(gets.filter((line) => line.includes('/integrations/webhooks')).length, 1, 'the webhooks are read once, by the frame');
-  // Seventeen: the frame's own reads grew by the person's AI notice, their emergency notices and
+  // The frame's own reads grew by the person's AI notice, their emergency notices and
   // their address notices, each read once per frame (PH-03, PH-05, UC-INS-19), and the
   // administration's by the private hubs, the webhooks and the mailboxes its column counts
   // (user-experience.md §7.10), and its backup targets and schedules, latest runs and open privacy
-  // requests for the figures of their rows (the navigation concept §2.6) - what this bounds is the
+  // requests for the figures of their rows (the navigation concept §2.6), and Workflows' options,
+  // which decide whether the column offers *Levels* - what this bounds is the
   // editor's.
   assert.equal(gets.filter((line) => line.includes('/accounts/me/address-notices')).length, 1, 'the address notices are read once, by the frame');
-  assert.ok(gets.length <= 21, `${gets.length} reads on open: ${gets.join(', ')}`);
+  assert.equal(gets.filter((line) => line.includes('/tenant/modules/WORKFLOWS/options')).length, 1, 'Workflows\' options are read once, by the frame');
+  assert.ok(gets.length <= 22, `${gets.length} reads on open: ${gets.join(', ')}`);
 
   // And the canvas meets the content region rather than standing in its padding: standing in it
   // draws a slab of one colour on a page of another, which reads as a border no other screen has.
