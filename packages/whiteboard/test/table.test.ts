@@ -534,3 +534,10 @@ test('tab-separated values: a byte order mark is no character of the first cell,
   assert.deepEqual(readTsv('﻿a\tb\r\nc\td\r\n\r\n'), [['a', 'b'], ['c', 'd']]);
   assert.deepEqual(readTsv('a\tb\n\t\n'), [['a', 'b'], ['', '']], 'a row of empty cells was dropped');
 });
+
+test('a table put on the board reads nothing from its map before the map is in the document: Yjs warns of nothing', (t) => {
+  const warned = t.mock.method(console, 'warn', () => {});
+  const board = new Board(new Y.Doc());
+  assert.ok(board.add(newTable('t', { x: 0, y: 0 })));
+  assert.equal(warned.mock.callCount(), 0, String(warned.mock.calls[0]?.arguments[0] ?? ''));
+});

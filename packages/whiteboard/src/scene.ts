@@ -718,7 +718,8 @@ function idsOf(stored: Stored, key: string): string[] {
 
 /** A nested type of a table's map, made where it is missing. */
 function nested<T extends Y.Array<string> | Y.Map<unknown>>(stored: Stored, key: string, make: () => T): T {
-  const held = stored.get(key);
+  // A map not yet in a document reads nothing (and Yjs warns of the read): a new one is made.
+  const held = stored.doc === null ? undefined : stored.get(key);
   if (held instanceof Y.AbstractType) return held as T;
   const made = make();
   stored.set(key, made);
