@@ -101,11 +101,12 @@
     return at < 0 ? [said, ''] : [said.slice(0, at), said.slice(at + marker.length)];
   }
 
-  const TILES: Record<Happening['kind'], { icon: IconName; product?: 'pages' | 'whiteboards' }> = {
+  // Without the Wiki a page is a note, the base's, and draws no product's tile.
+  const TILES = $derived<Record<Happening['kind'], { icon: IconName; product?: 'pages' | 'whiteboards' }>>({
     entry: { icon: 'square-check' },
-    page: { icon: 'book-open', product: 'pages' },
+    page: modulesOn.includes('KNOWLEDGE') ? { icon: 'book-open', product: 'pages' } : { icon: 'file-text' },
     board: { icon: 'frame', product: 'whiteboards' },
-  };
+  });
   const colourOf = (each: Happening) => (each.collectionId ? containers.find(each.collectionId)?.color_token ?? 'brand' : 'brand');
 </script>
 
