@@ -39,9 +39,11 @@
     onrestore: (seq: number) => void;
     onname: (seq: number) => void;
     onclose: () => void;
+    /** The way back, in the words of what it returns to: a page, or a note without the Wiki. */
+    backLabel?: string;
   }
 
-  const { title, body, changedBy, changedAt, versions, chosen, writable, wide, nameOf, when, onchoose, onrestore, onname, onclose }: Props = $props();
+  const { title, body, changedBy, changedAt, versions, chosen, writable, wide, nameOf, when, onchoose, onrestore, onname, onclose, backLabel }: Props = $props();
 
   let layout = $state<'side' | 'changes'>('side');
   const compared = $derived(chosen ? compareBlocks(chosen.body, body) : undefined);
@@ -50,7 +52,7 @@
 
 <section class="history" class:wide aria-label={t('app.pages.side_history')} data-page-history>
   <div class="top">
-    <Button size="sm" tone="subtle" icon="chevron-left" onclick={onclose}>{t('app.pages.history_back')}</Button>
+    <Button size="sm" tone="subtle" icon="chevron-left" onclick={onclose}>{backLabel ?? t('app.pages.history_back')}</Button>
     <span class="trail"><span class="ell">{title}</span> › <span class="here">{t('app.pages.side_history')}</span></span>
     {#if writable && chosen}
       <Inline gap="100">

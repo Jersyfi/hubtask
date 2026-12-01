@@ -30,6 +30,8 @@
 
   $effect(() => untrack(() => workspace.open()));
   const isOffered = $derived(workspace.workspace?.private_hubs_offered === true);
+  // Only the Wiki's home shows pages others shared; on its own the page holds one's own notes.
+  const intro = $derived(t(isEmbedded ? 'app.notes.intro' : 'app.notes.intro_own'));
   const space = untrack(() => resource<PersonalSpace>(personalSpacePath));
   // Shared pages are the Wiki's, read only where the Wiki is on: embedded in its home.
   const shared = untrack(() => (isEmbedded ? resource<SharedPageList>(sharedPagesPath) : undefined));
@@ -57,13 +59,13 @@
 <!-- Embedded, it is a tab of the product's home and that page's kind is the home's (PS-1). -->
 {#if isEmbedded}
   <Stack gap="300">
-    <p class="quiet">{t('app.notes.intro')}</p>
+    <p class="quiet">{intro}</p>
     {@render content()}
   </Stack>
 {:else}
   <WorkPage>
     {#snippet top()}
-      <PageHeader title={t('app.notes.title')} subtitle={t('app.notes.intro')} isTitleInBar={viewport.isCompact} />
+      <PageHeader title={t('app.notes.title')} subtitle={intro} isTitleInBar={viewport.isCompact} />
     {/snippet}
     {@render content()}
   </WorkPage>

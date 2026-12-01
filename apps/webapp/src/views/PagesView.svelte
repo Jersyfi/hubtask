@@ -127,6 +127,8 @@
   let hubModules = $state<readonly string[] | undefined>(undefined);
   const isWiki = $derived(hubModules !== undefined && (modulesHere(manifest.value?.modules_on, hubModules) as readonly string[]).includes('KNOWLEDGE'));
   const spaceTitle = $derived(isWiki ? 'app.pages.title' : 'app.notes.notes');
+  /** A post keeps its own words; a page without the Wiki says note (UC-DOC-19 check 4, choice 720). */
+  const says = (page: string, note: string) => (isWiki || post ? page : note);
   let templateRows = $state<readonly Page[]>([]);
   let treeRefusal = $state<string | undefined>(undefined);
   $effect(() => {
@@ -658,7 +660,7 @@
 {#snippet top()}
 {#if pageId && !current}
   <!-- The screen's one h1 while the page is read; once it is, the page's own title is it. -->
-  <VisuallyHidden as="h1">{t('app.pages.title')}</VisuallyHidden>
+  <VisuallyHidden as="h1">{t(spaceTitle)}</VisuallyHidden>
 {/if}
 {#if hubId && !pageId}
   <!-- An empty space's head; an open page's head is its own (the navigation concept §2.4: the
@@ -674,7 +676,7 @@
             current ? { id: 'pages', label: t(spaceTitle), href: `/hubs/${hubId}/pages` } : { id: 'pages', label: t(spaceTitle) },
           ],
           mark: placeMark,
-          label: t('app.pages.trail'),
+          label: t(says('app.pages.trail', 'app.notes.trail')),
           expandLabel: t('app.admin.expand_trail'),
           onnavigate: (id) => onnavigate(id === hubId ? `/hubs/${hubId}` : `/hubs/${hubId}/pages`),
         }
@@ -683,7 +685,7 @@
 {/if}
 {/snippet}
 <div class="space">
-  <section class="page" aria-label={current?.title ?? t('app.pages.title')}>
+  <section class="page" aria-label={current?.title ?? t(spaceTitle)}>
     {#if current && !post && live.state === 'offline'}
       <!-- Offline a note is read from the device's copy and not written (UC-DOC-19 check 7). -->
       <div data-note-offline><Banner tone="info">{t('app.notes.offline_read_only')}</Banner></div>
@@ -694,7 +696,7 @@
 
     {#if !pageId}
       {#if !treeState && !treeRefusal}
-        <Spinner label={t('app.pages.loading')} />
+        <Spinner label={t(says('app.pages.loading', 'app.notes.loading'))} />
       {:else if treeState && rows.length === 0 && !isWiki}
         <EmptyState kind="unused" title={t('app.notes.none')} description={t(mayWrite ? 'app.notes.none_hint' : 'app.notes.none_reader')} icon="file-text">
           {#snippet action()}
@@ -738,25 +740,26 @@
       {:else if treeRefusal}
         <p class="refusal">{treeRefusal}</p>
       {:else}
-        <Spinner label={t('app.pages.loading')} />
+        <Spinner label={t(says('app.pages.loading', 'app.notes.loading'))} />
       {/if}
     {:else if opened?.state.status === 'failed'}
       <p class="refusal">{renderProblem(opened.state.error, messages).message}</p>
     {:else if !current}
-      <Spinner label={t('app.pages.loading')} />
+      <Spinner label={t(says('app.pages.loading', 'app.notes.loading'))} />
     {:else}
       {#key current.id}
         {#if side === 'history'}
           <PageHistory title={current.title} body={current.body ?? ''} changedBy={nameOf(current.updated_by)} changedAt={current.updated_at}
             versions={versionState} chosen={comparing} writable={current.writable} wide={viewport.isLarge} {nameOf} {when}
-            onchoose={openVersion} onrestore={restoreVersion} onname={nameAt} onclose={() => (side = undefined)} />
+            onchoose={openVersion} onrestore={restoreVersion} onname={nameAt} onclose={() => (side = undefined)}
+            backLabel={t(says('app.pages.history_back', 'app.notes.history_back'))} />
         {/if}
         <!-- Kept while the history stands in its place: its live document is where a version comes back. -->
         <div class="reading-page" data-page-reading hidden={side === 'history'}>
           <!-- One row on top: only the path and the people (pread 1); the title follows once, under it. -->
           <div class="top-row" data-page-head>
             <Breadcrumb
-              label={t('app.pages.breadcrumb')}
+              label={t(says('app.pages.breadcrumb', 'app.notes.breadcrumb'))}
               expandLabel={t('app.pages.breadcrumb_more')}
               mark={placeMark}
               trail={[
@@ -796,9 +799,9 @@
                 <Button size="sm" tone="secondary" icon="users" aria-pressed={side === 'access'} data-page-share onclick={() => toggleSide('access')}>{t('app.pages.share')}</Button>
               {/if}
               {#if !post}<StarToggle kind="PAGE" id={current.id} name={current.title} />{/if}
-              <Menu label={t('app.pages.page_menu')} items={pageMenu} onselect={choose}>
+              <Menu label={t(says('app.pages.page_menu', 'app.notes.note_menu'))} items={pageMenu} onselect={choose}>
                 {#snippet trigger(props)}
-                  <IconButton icon="ellipsis" label={t('app.pages.page_menu')} size="sm" tone="secondary" data-page-menu {...props} />
+                  <IconButton icon="ellipsis" label={t(says('app.pages.page_menu', 'app.notes.note_menu'))} size="sm" tone="secondary" data-page-menu {...props} />
                 {/snippet}
               </Menu>
             </Inline>
@@ -855,7 +858,7 @@
                 {@render post.head()}
                 <div class="post-labels">{#key current.id}<PageLabels page={current} onchoose={(label) => { contentsAsk.label = label; onnavigate(`/hubs/${hubId}/contents`); }} />{/key}</div>
                 {#if post.band}{@render post.band()}{/if}
-              {:else}
+              {:else if isWiki}
               <TrustLine
                 owner={current.owner_id ? nameOf(current.owner_id) : undefined}
                 ownerRole={t('app.pages.owner_role')}

@@ -67,6 +67,8 @@
     }));
   });
   const isOn = (module: string) => hubModules !== undefined && (modulesHere(manifest.value?.modules_on, hubModules) as readonly string[]).includes(module);
+  /** Without the Wiki the hub's pages are notes, and every word here says so (UC-DOC-19 check 4). */
+  const isWiki = $derived(isOn('KNOWLEDGE'));
   const mayWrite = $derived(holds(people.roleOf({ hubId }, actor.account?.id, roleOrder()) ?? undefined, 'WRITE_ITEMS').status === 'permitted');
 
   let pageList = $state<PageList['data'] | undefined>(undefined);
@@ -109,7 +111,7 @@
   ]);
   const kinds = $derived([
     { value: 'all', label: t('app.nav.kind_all') },
-    { value: 'pages', label: t('app.nav.kind_pages') },
+    { value: 'pages', label: t(isWiki ? 'app.nav.kind_pages' : 'app.nav.kind_notes') },
     { value: 'whiteboards', label: t('app.nav.kind_whiteboards') },
   ]);
   const orders = $derived([{ value: 'name', label: t('app.nav.mode_name') }, { value: 'changed', label: t('app.nav.mode_recent') }]);
@@ -140,7 +142,7 @@
     { id: 'order', label: t('app.nav.contents_chip_order', { order: orders.find((each) => each.value === order)?.label ?? '' }) },
     ...(facet.length > 0 ? [{ id: 'label', label: t('app.nav.contents_chip_label', { label: chosenLabel || t('app.page.any') }), isActive: chosenLabel !== '' }] : []),
     { id: 'changed', label: t('app.nav.contents_chip_changed', { when: t(`app.pages.changed_${changedWithin}`) }), isActive: changedWithin !== 'any' },
-    { id: 'own', label: t('app.pages.own_only'), isActive: ownOnly },
+    { id: 'own', label: t(isWiki ? 'app.pages.own_only' : 'app.notes.own_only'), isActive: ownOnly },
   ]);
   function clearFilters() {
     shownKind = 'all';
@@ -260,7 +262,7 @@
     breadcrumb: hub
       ? {
           trail: [{ id: hubId, label: hub.name, href: `/hubs/${hubId}` }, { id: 'contents', label: t('app.nav.all_contents') }],
-          label: t('app.pages.trail'),
+          label: t(isWiki ? 'app.pages.trail' : 'app.notes.trail'),
           expandLabel: t('app.admin.expand_trail'),
           onnavigate: () => onnavigate(`/hubs/${hubId}`),
         }
@@ -308,14 +310,14 @@
   {:else if filter.id === 'changed'}
     <Radio label={t('app.pages.changed')} bind:value={() => changedWithin, (next) => (changedWithin = next as ChangedWithin)} options={changedOptions} />
   {:else}
-    <Switch label={t('app.pages.own_only')} checked={ownOnly} onchange={(event: Event) => (ownOnly = (event.currentTarget as HTMLInputElement).checked)} />
+    <Switch label={t(isWiki ? 'app.pages.own_only' : 'app.notes.own_only')} checked={ownOnly} onchange={(event: Event) => (ownOnly = (event.currentTarget as HTMLInputElement).checked)} />
   {/if}
 {/snippet}
 
 <ListPage head={contentsHead}>
   {#snippet filters()}
     <FilterBar
-      searchLabel={t('app.pages.search')}
+      searchLabel={t(isWiki ? 'app.pages.search' : 'app.notes.search')}
       clearSearchLabel={t('app.pages.search_clear')}
       bind:search={words}
       filters={chips}
@@ -333,12 +335,12 @@
   {/snippet}
 
   {#if hits !== undefined}
-    <DataTable label={t('app.pages.search_results')} columns={hitColumns} rows={hits} key={(hit: Hit) => hit.id} href={(hit: Hit) => `/pages/${hit.id}`} rowLabel={(hit: Hit) => hit.title}>
+    <DataTable label={t(isWiki ? 'app.pages.search_results' : 'app.notes.search_results')} columns={hitColumns} rows={hits} key={(hit: Hit) => hit.id} href={(hit: Hit) => `/pages/${hit.id}`} rowLabel={(hit: Hit) => hit.title}>
       {#snippet cell(hit: Hit, column: DataColumn)}
         {#if column.id === 'title'}<a href={`/pages/${hit.id}`}>{hit.title}</a>
         {:else}<span class="excerpt">{hit.excerpt.replace(/[«»]/gu, '')}</span>{/if}
       {/snippet}
-      {#snippet empty()}<EmptyState kind="filtered" title={t('app.pages.search_none')} />{/snippet}
+      {#snippet empty()}<EmptyState kind="filtered" title={t(isWiki ? 'app.pages.search_none' : 'app.notes.search_none')} />{/snippet}
     </DataTable>
   {:else if refusal}
     <p class="refusal">{refusal}</p>
@@ -356,7 +358,7 @@
     <DataTable label={t('app.nav.all_contents')} {columns} {rows} key={(row) => row.id} rowLabel={(row) => row.title} href={(row) => (row.kind === 'page' ? `/pages/${row.id}` : `/whiteboards/${row.id}`)}>
       {#snippet cell(row, column: DataColumn)}
         {#if column.id === 'title'}<a data-content-row={row.kind} href={row.kind === 'page' ? `/pages/${row.id}` : `/whiteboards/${row.id}`}>{row.title}</a>
-        {:else if column.id === 'kind'}{t(row.kind === 'page' ? 'app.nav.kind_page' : 'app.nav.kind_whiteboard')}
+        {:else if column.id === 'kind'}{t(row.kind === 'page' ? (isWiki ? 'app.nav.kind_page' : 'app.nav.kind_note') : 'app.nav.kind_whiteboard')}
         {:else}<span class="quiet">{row.at ? formatPlainDay(row.at.slice(0, 10), messages.locale) : ''}</span>{/if}
       {/snippet}
     </DataTable>

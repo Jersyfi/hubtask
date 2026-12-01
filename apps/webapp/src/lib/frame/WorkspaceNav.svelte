@@ -374,6 +374,9 @@
   let boardRows = $state<WhiteboardList['data']>([]);
   const isWiki = $derived(isOn('KNOWLEDGE'));
   const pagesWord = $derived(isWiki ? 'app.nav.kind_pages' : 'app.nav.kind_notes');
+  // A hub of notes alone heads them *Notes*, as #s12 *Before* draws it; with the Wiki or boards the
+  // section holds more than notes and stays *Contents*.
+  const contentsWord = $derived(isWiki || isOn('WHITEBOARD') ? 'app.nav.contents' : 'app.notes.notes');
   $effect(() => {
     const at = hubId;
     pageRows = [];
@@ -1173,7 +1176,7 @@
     !step ? undefined
       : step.kind === 'workspace' ? t('app.nav.browse')
         : step.kind === 'queues' ? t('app.nav.queues_step')
-          : step.kind === 'contents' ? (under?.node.title ?? t('app.nav.contents'))
+          : step.kind === 'contents' ? (under?.node.title ?? t(contentsWord))
             : hub?.name,
   );
   $effect(() => {
@@ -1184,7 +1187,7 @@
   $effect(() => {
     if (step?.kind !== 'contents' || !step.under || !under) return;
     const parent = under.above[under.above.length - 1];
-    return page.ascend(parent ? { label: parent.title, path: contentsStep(step.hubId, parent.id) } : { label: t('app.nav.contents'), path: contentsStep(step.hubId) });
+    return page.ascend(parent ? { label: parent.title, path: contentsStep(step.hubId, parent.id) } : { label: t(contentsWord), path: contentsStep(step.hubId) });
   });
   // *Queues*' figure on the phone (§9): what asks for action - the urgent queues' count on the
   // danger surface - else the total.
@@ -1472,7 +1475,7 @@
     {/if}
     {#if contentNodes.length > 0 && reordering !== 'collections'}
       <div class="drop-part" data-press-row data-reordering={reordering === 'contents' ? '' : undefined}>
-      <NavGroup label={t('app.nav.contents')} size="touch" headLink={reordering ? undefined : { label: t('app.nav.kind_all'), onselect: () => onnavigate(contentsStep(hub.id)) }}>
+      <NavGroup label={t(contentsWord)} size="touch" headLink={reordering ? undefined : { label: t('app.nav.kind_all'), onselect: () => onnavigate(contentsStep(hub.id)) }}>
         {#each contentTree.slice(0, CONTENTS_SHOWN) as node (node.id)}
           {@const path = node.kind === 'whiteboard' ? `/whiteboards/${node.id}` : `/pages/${node.id}`}
           {@const below = node.children?.length ?? 0}
@@ -1488,7 +1491,7 @@
       </NavGroup>
       </div>
     {:else if contentsAdd && !reordering}
-      <NavGroup label={t('app.nav.contents')} size="touch">
+      <NavGroup label={t(contentsWord)} size="touch">
         {@render firstOne('touch', t(isWiki ? 'app.nav.create_first_page' : 'app.nav.create_first_note'), () => hubId && onnavigate(createPath(hubId, 'page')))}
       </NavGroup>
     {/if}
@@ -1545,7 +1548,7 @@
     {/if}
     {#if reordering === 'contents'}
       <div class="order-head">
-        <p class="order-hint">{t('app.nav.order_hint', { part: t('app.nav.contents'), place: under?.node.title ?? hub.name })}</p>
+        <p class="order-hint">{t('app.nav.order_hint', { part: t(contentsWord), place: under?.node.title ?? hub.name })}</p>
         <Button tone="primary" size="sm" onclick={() => (reordering = undefined)}>{t('app.nav.order_done')}</Button>
       </div>
     {/if}
@@ -1763,9 +1766,9 @@
 
       {#if contentTree.length > 0}
         <NavGroup
-          label={t('app.nav.contents')}
+          label={t(contentsWord)}
           count={String(contentsCount(contentNodes))}
-          collapseLabel={t('app.nav.fold', { name: t('app.nav.contents') })}
+          collapseLabel={t('app.nav.fold', { name: t(contentsWord) })}
           bind:isOpen={sections.contents.isOpen}
           add={contentsAdd}
           rowAdd={contentRowAdd}
@@ -1794,7 +1797,7 @@
           kindLabel={t('app.nav.kind_label')}
         />
       {:else if contentsAdd}
-        <NavGroup label={t('app.nav.contents')} add={contentsAdd}>
+        <NavGroup label={t(contentsWord)} add={contentsAdd}>
           {@render firstOne('md', t(isWiki ? 'app.nav.create_first_page' : 'app.nav.create_first_note'), () => hubId && onnavigate(createPath(hubId, 'page')))}
         </NavGroup>
       {/if}
