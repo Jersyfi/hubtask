@@ -226,9 +226,9 @@ test('chromium: 1280 px — the trail, the head in place, the details rows, the 
   // The subtree: a task holding work packages and an activity of its own is headed by neither
   // name alone, and its count is every direct child of either kind - completed out of how many
   // (UC-WRK-03 check 5); every level, and a count on a branch.
-  // The count stands beside the section's heading (ET-2).
+  // The count stands beside the section's heading (ET-2), in words, as #s7 draws it.
   assert.equal(await page.getByRole('heading', { level: 2, name: /Under this entry/ }).count(), 1);
-  assert.equal((await page.locator('#entry-parts .count').first().textContent()).trim(), '1/3', 'the section head does not count every kind');
+  assert.equal((await page.locator('#entry-parts .count').first().textContent()).trim(), '1 of 3', 'the section head does not count every kind');
   const rows = page.locator('.level .row [data-row], .level [data-row]');
   assert.equal(await rows.count(), 5, 'direct children open and their activities shown');
   assert.equal(await page.getByText('1/2', { exact: true }).count() >= 1, true);
