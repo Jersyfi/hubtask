@@ -29,7 +29,7 @@ const [TODO, DOING] = BUCKETS;
 const entry = (n, title, levelKey, extra = {}) => ({
   id: `01a0e2e0-0000-7000-8000-0000000059${n}`, type: 'TASK', level: levelKey, title, collection_id: APP.id,
   parent_id: null, depth: 0, order_key: `a${n}`, version: 1, number: Number(n), completion: { is_completed: false },
-  labels: [], label_ids: [], bucket_id: TODO.id, ...extra,
+  label_ids: [], bucket_id: TODO.id, ...extra,
 });
 const CHECKOUT = entry('01', 'Checkout redesign', 'epic');
 const OFFLINE = entry('02', 'Offline mode', 'epic');

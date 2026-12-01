@@ -39,7 +39,7 @@ const LEVELS = [
 const entry = (n, title, levelKey, extra = {}) => ({
   id: `01a0e2e0-0000-7000-8000-0000000048${n}`, type: levelKey === 'sub_task' ? 'WORK_PACKAGE' : 'TASK', level: levelKey, title,
   collection_id: APP.id, parent_id: null, depth: 0, order_key: `a${n}`, version: 1, number: Number(n), completion: { is_completed: false },
-  labels: [], label_ids: [], ...extra,
+  label_ids: [], ...extra,
 });
 const INITIATIVE_ID = '01a0e2e0-0000-7000-8000-000000004a10';
 /** The parent the second epic names, which this reader may not read: never sent to the screen. */
@@ -58,7 +58,7 @@ const VEILED = entry('05', 'Veiled checkout', 'epic', {
 const LONE = entry('06', 'Lone epic', 'epic');
 const INITIATIVE = {
   id: INITIATIVE_ID, type: 'TASK', level: 'initiative', title: 'Faster checkout everywhere', collection_id: INITIATIVES.id, parent_id: null, depth: 0,
-  order_key: 'a0', version: 1, number: 1, completion: { is_completed: false }, labels: [], label_ids: [],
+  order_key: 'a0', version: 1, number: 1, completion: { is_completed: false }, label_ids: [],
 };
 /** An initiative in the epic's own collection: search finds it, the picker never offers it. */
 const NEARBY = { ...INITIATIVE, id: '01a0e2e0-0000-7000-8000-000000004a12', title: 'Faster checkout nearby', collection_id: APP.id };

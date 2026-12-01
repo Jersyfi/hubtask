@@ -33,7 +33,7 @@ const ROOM = {
 const entry = (n, title, extra = {}) => ({
   id: `01a0e2e0-0000-7000-8000-0000000060${n}`, type: 'TASK', title, collection_id: COLLECTION.id,
   parent_id: null, depth: 0, order_key: `a${n}`, version: 1, number: Number(n), completion: { is_completed: false },
-  labels: [], label_ids: [], bucket_id: null, ...extra,
+  label_ids: [], bucket_id: null, ...extra,
 });
 const DUE = { OVERDUE: 'Fix the leak', TODAY: 'Order the tiles', THIS_WEEK: 'Book the electrician', LATER: 'Paint the hall', NONE: 'Measure the wall' };
 const rowsOf = () => [
@@ -107,7 +107,9 @@ async function board(t, field, { week = { ends_on: '2026-11-27', by: 'WORKSPACE'
         if (body.field === 'custom_fields.room') row.custom_fields = { ...row.custom_fields, room: body.to };
         if (body.field === 'parent') row.parent_id = body.to;
         row.version += 1;
-        return { json: row };
+        // `due` is this walk's own note of the row's group, not a field of an entry.
+        const { due: _due, ...item } = row;
+        return { json: item };
       }
       return undefined;
     },
