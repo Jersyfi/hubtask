@@ -721,3 +721,20 @@ test('chromium: on a phone a row\'s and a column\'s grip open their menus at a t
   }
   assert.deepEqual(failures, []);
 });
+
+test('chromium: at 820 a chosen table fitted by Shift+2 keeps its ends\' "+" and their words on the screen (§7.4, §11.4)', async (t) => {
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), ELEMENTS, true, true, false, undefined, { width: 820, height: 1000 });
+  t.after(() => context.close());
+  const at = await cellPoint(page, 't1', 1, 1);
+  await page.mouse.click(at.x, at.y);
+  await page.locator('[data-board-table-edges]').waitFor({ timeout: 5_000 });
+  const view = await canvas.getAttribute('viewBox');
+  await page.keyboard.press('Shift+Digit2');
+  await page.waitForFunction((was) => document.querySelector('svg[role=application]')?.getAttribute('viewBox') !== was, view, { timeout: 5_000 });
+  const stage = await canvas.boundingBox();
+  for (const end of ['[data-board-col-plus]', '[data-board-row-plus]']) {
+    const box = await page.locator(end).boundingBox();
+    assert.ok(box.x + box.width <= stage.x + stage.width && box.y + box.height <= stage.y + stage.height, `${end} stands past the screen: ${JSON.stringify(box)} in ${JSON.stringify(stage)}`);
+  }
+  assert.deepEqual(failures, []);
+});

@@ -236,8 +236,11 @@ export function zoomAt(view: Viewport, screen: Point, factor: number): Viewport 
   return { ...view, zoom, x: at.x - screen.x / zoom, y: at.y - screen.y / zoom };
 }
 
+/** The margin `fit` leaves around what it shows, in screen units. */
+export const FIT_MARGIN = 48;
+
 /** The viewport that shows a box whole, centred, with a margin of screen units. */
-export function fit(view: Viewport, area: Box, margin = 48): Viewport {
+export function fit(view: Viewport, area: Box, margin = FIT_MARGIN): Viewport {
   const w = Math.max(1, area.right - area.left);
   const h = Math.max(1, area.bottom - area.top);
   const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min((view.width - 2 * margin) / w, (view.height - 2 * margin) / h)));

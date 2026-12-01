@@ -288,6 +288,7 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `table` | A press on a chosen table chooses a cell; the scene does not say how a chosen table moves | `specification-client.md` §7.3 gives a press on a chosen table's cell the cell; the table moves by a drag before it is chosen and by the arrows |
 | `table` | While a cell's field is open the format bar stands above the cell, over the rows above it, and the table's grips and "+" are not drawn; the scene draws the field with its caret alone and the "+" beside it | `specification-client.md` §4.5 gives every field one format bar anchored to its box; the edges stand aside while a field is open so a press near the cell writes in it |
 | `table` | A range is tinted and the cell the keys move is ringed; the scene rings the whole row whose menu is open | The ring marks where typing goes (§7.3); a row chosen by its menu is the range, tinted |
+| `table`, `board` | Shift+1 and Shift+2 fit what they show into the whole stage, so at 820 and 390 the last rows of a tall table can stand under the dock or a toast; the scenes do not draw a fit | `fit` (`packages/whiteboard/src/geometry.ts`) centres in the stage for every kind since before D, as the board opens and a frame is shown; fitting into the room the islands and the dock leave (`BoardStore.room`) is one change for every caller, not a table's. Shift+2 on a chosen table does leave room for its ends' "+" |
 
 ## 9. Use-case wordings corrected during the build
 

@@ -18,7 +18,7 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, fit, isKnownKind, nestedFrameZ,
+  zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, FIT_MARGIN, fit, isKnownKind, nestedFrameZ,
   isSaver, normalTurn, owesSave, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
@@ -912,7 +912,19 @@ export class BoardStore {
   /** The chosen objects in the view, with their room around them. */
   fitChosen(): void {
     const area = bounds(this.selected.map((id) => this.byId.get(id)).filter((e): e is Element => !!e), this.byId);
-    if (area) this.view = fit(this.view, area);
+    if (!area) return;
+    // A writer's chosen table draws a "+" with its word past its right side and its foot (§7.4): the fit leaves them room.
+    const hasEnds = this.chosen?.kind === 'TABLE' && this.writable && !this.chosen.locked && !viewport.isCompact;
+    this.view = hasEnds ? fit(this.view, area, FIT_MARGIN + this.#tableEndsReach()) : fit(this.view, area);
+  }
+
+  /** How far a table's end "+" and its word reach past its side, in screen pixels: as `TableEdges` draws them. */
+  #tableEndsReach(): number {
+    const style = getComputedStyle(document.documentElement);
+    const length = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
+    const words = [t('app.whiteboards.table_row_add'), t('app.whiteboards.table_col_add')];
+    const word = Math.max(...words.map((text) => this.#measure.width(text, { size: length('--fs-090') })));
+    return 2 * length('--sp-200') + length('--sp-150') + word;
   }
 
   /** Moves the view by screen pixels. */

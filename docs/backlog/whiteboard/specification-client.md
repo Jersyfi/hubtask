@@ -1363,7 +1363,11 @@ Alt with ← or → on a chosen cell sizes its column by 8, with Shift by 40, as
 by 10 and 50; Alt with ↑ or ↓ does nothing on a cell. A chosen table has its corners only; a row's
 and a column's grip stand at the hovered row and column and at the chosen cell's, the "+" past the
 ends at the middle of its side with its word, and the row or column whose menu opens is chosen
-whole. While the space bar is held or the hand is the tool, the edges stand aside. Each cell's
+whole. While the space bar is held or the hand is the tool, the edges stand aside. On a phone (below the
+medium width) the ends draw no "+": rows and columns come from the grips' menus, as scene table
+says for 390, and a grip opens its menu at a finger's click rather than its press, since the menu
+is a sheet there and the click ending the tap would close it. Shift+2 on a writer's chosen table
+leaves room for its ends' "+" and their words. Each cell's
 layout is kept by its words, width and head, so a word typed or a column dragged lays out those
 cells only, and a table draws the rows and columns within the view and its margin; a cell off the
 view is laid out once, for its row's height. A table's cells are kept by its rows' and columns' ids
