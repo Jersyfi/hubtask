@@ -6,7 +6,7 @@
   // pre-check as `MoveCheck` - each obstacle and each consequence in words. *Move* is enabled once
   // no obstacle remains. The same ladder as a collection's move (`CollectionMoveDialog`), without
   // its rename: a note's or a board's title is never taken.
-  import { Dialog, Icon, MoveCheck, type MoveCheckItem } from '@hubtask/design-system/components';
+  import { Button, Dialog, Icon, MoveCheck, type MoveCheckItem } from '@hubtask/design-system/components';
   import type { ContainerMovePreview, MoveFinding } from '@hubtask/sync-engine';
 
   import { announcer } from '../announce.svelte.ts';
@@ -155,6 +155,9 @@
     <MoveCheck label={t('app.move.check_label')} {items} toneLabels={{ ok: t('app.move.tone_ok'), obstacle: t('app.move.tone_obstacle'), warning: t('app.move.tone_warning') }} />
   {/if}
   {#if failure}<p class="failure" role="alert">{failure}</p>{/if}
+  {#snippet actions()}
+    <Button tone="secondary" onclick={() => (isOpen = false)}>{t('app.workspace.cancel')}</Button>
+  {/snippet}
 </Dialog>
 
 <style>

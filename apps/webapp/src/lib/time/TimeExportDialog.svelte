@@ -6,7 +6,7 @@
   // rights, as the report's export asks it. A hub narrows it to that hub.
   import { untrack } from 'svelte';
 
-  import { Dialog, Input, Stack } from '@hubtask/design-system/components';
+  import { Button, Dialog, Input, Stack } from '@hubtask/design-system/components';
 
   import { actor } from '../data/account.svelte.ts';
   import { exportCsv } from '../data/time.ts';
@@ -56,6 +56,9 @@
     {#if notice}<p role="status" data-time-exported>{notice}</p>{/if}
     {#if failure}<p role="alert" class="failure">{failure}</p>{/if}
   </Stack>
+  {#snippet actions()}
+    <Button tone="secondary" onclick={() => (isOpen = false)}>{t('app.workspace.cancel')}</Button>
+  {/snippet}
 </Dialog>
 
 <style>
