@@ -755,3 +755,16 @@ test('chromium: an HTML table pasted keeps a cell\'s line breaks and paragraphs 
   assert.deepEqual(made.cells[2], ['last', '']);
   assert.deepEqual(failures, []);
 });
+
+test('chromium: a chosen cell of 2,000 characters is said by its place and its start, not all its words (§7.3)', async (t) => {
+  const full = { ...TABLE, cells: [['Was', 'Wer', 'Bis'], ['w'.repeat(2000), 'Jana', '2. Dez.'], ['', '', '']] };
+  const { page, context, failures } = await open(await sharedChromium(t), [full]);
+  t.after(() => context.close());
+  await chooseCell(page, 1, 0);
+  const said = page.locator('p.announcement');
+  await page.waitForFunction(() => document.querySelector('p.announcement')?.textContent?.startsWith('Row 2, column 1'), undefined, { timeout: 5_000 });
+  const words = await said.textContent();
+  assert.ok(words.length < 200, `the live region says ${words.length} characters`);
+  assert.ok(words.endsWith('…'), words);
+  assert.deepEqual(failures, []);
+});

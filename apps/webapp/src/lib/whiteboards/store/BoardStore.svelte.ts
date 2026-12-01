@@ -69,6 +69,9 @@ const PICTURES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 
 /** The one-time hint (scene `wbfiles`): what happens to a dropped file, once per device. */
 const FILE_HINT = 'hubtask.board.file-hint';
 
+/** How many characters of a chosen cell's words the live region says. */
+const SAID_RUNES = 120;
+
 /** A table's cell by its row's and its column's ids in the live document (§3.2). */
 export interface CellRef { row: string; col: string }
 
@@ -1243,7 +1246,9 @@ export class BoardStore {
     const anchorRef = extend && this.cells?.id === id ? this.cells.anchor : ref;
     this.cells = { id, anchor: anchorRef, focus: ref };
     const anchor = this.cellOf(id, anchorRef) ?? at;
-    const words = plainOf(gridOf(table)[at.row]?.[at.col] ?? '', (ref) => this.chipName(ref), true);
+    // A cell holds up to 2,000 characters: the live region says its place and its start, never a page of words.
+    const whole = [...plainOf(gridOf(table)[at.row]?.[at.col] ?? '', (ref) => this.chipName(ref), true)];
+    const words = whole.length > SAID_RUNES ? `${whole.slice(0, SAID_RUNES).join('').trimEnd()}…` : whole.join('');
     const place = { row: String(at.row + 1), col: String(at.col + 1) };
     const range = rangeOf(anchor, at);
     const count = (range.to.row - range.from.row + 1) * (range.to.col - range.from.col + 1);
