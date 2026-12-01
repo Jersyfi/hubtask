@@ -26,13 +26,17 @@
   import { tick, untrack } from 'svelte';
 
   import { Button, Dialog, Icon, Kbd, ProductTile, SearchField, Sheet, Spinner, VisuallyHidden, type IconName } from '@hubtask/design-system/components';
-  import type { Container, SettingDefinition, WorkItem } from '@hubtask/sync-engine';
+  import type { Container, ModuleList, ModuleState, SettingDefinition, WorkItem } from '@hubtask/sync-engine';
 
   import { palette } from './palette.svelte.ts';
   import { commands } from './commands.svelte.ts';
   import { groupOf, indexOfKey, keyOf, rank, rowId, step, type Candidate, type Group, type Row } from './rows.ts';
   import { collectionOffers, containerOffers, goToIcon, goToOffers, placeTabOffers, placeOffers, type Offer, type Placed, type Reach, type Target } from './sources.ts';
   import { frameActionOffers, recentOffers, settingOffers } from './registry.ts';
+  import { partOffers } from './partoffers.ts';
+  import { toast } from '../frame/toasts.svelte.ts';
+  import { renderProblem } from '../problem.ts';
+  import { productCodes } from '../product/catalogue.ts';
   import { land } from './landing.ts';
   import { catalogueOffers, type Place } from '../settings/catalogue.ts';
   import { settingsCatalogue } from '../data/settingsCatalogue.svelte.ts';
@@ -212,20 +216,45 @@
     here.item && hereCollection?.type === 'COLLECTION' ? [{ container: hereCollection, hub: hereHub }] : [],
   );
 
+  /** Whether the reader's role on the hub they stand in holds `STRUCTURE`; `false` while unknown. */
+  const mayShapeHereHub = $derived(
+    hereHub !== undefined &&
+      holds(people.roleOf({ hubId: hereHub.id }, actor.account?.id, roleOrder()) ?? undefined, 'STRUCTURE').status === 'permitted',
+  );
+
   /** The frame's actions: capture, a collection in this hub, a hub. */
   const frameActs = $derived(
     frameActionOffers(
       {
         hubCreation: hubCreationHere(),
         hub: hereHub,
-        mayShapeHub:
-          hereHub !== undefined &&
-          holds(people.roleOf({ hubId: hereHub.id }, actor.account?.id, roleOrder()) ?? undefined, 'STRUCTURE').status === 'permitted',
+        mayShapeHub: mayShapeHereHub,
         isOnHubPage: here.hub !== undefined,
         mayCapture: mayCaptureHere(),
         mayAsk: actor.portals.length > 0,
       },
       t,
+    ),
+  );
+
+  // The hub's products and options, read only once something is typed by a person who may shape
+  // the hub: what the search's offer to add a part is drawn from (concept §7.8).
+  let hereHubModules = $state<readonly ModuleState[] | undefined>(undefined);
+  const partsHubId = $derived(isOpen && words !== '' && mayShapeHereHub ? hereHub?.id : undefined);
+  $effect(() => {
+    const hubId = partsHubId;
+    hereHubModules = undefined;
+    if (!hubId) return;
+    return untrack(() => modules.at(hubId, (next) => {
+      if (next.status === 'ready') hereHubModules = (next.data as ModuleList).modules;
+    }));
+  });
+  const partActs = $derived(
+    partOffers(
+      { hub: hereHub, mayShapeHub: mayShapeHereHub, states: hereHubModules, workspaceOn: manifest.value?.modules_on, mayOpenToOutsiders: holdsHere('MANAGE_MEMBERS') === true },
+      words,
+      t,
+      messages.locale,
     ),
   );
 
@@ -275,6 +304,7 @@
     ...containerOffers(placed),
     // The common actions first: with nothing typed they are what the list opens with.
     ...frameActs,
+    ...partActs,
     ...commands.all.map((act) => ({
       kind: 'action' as const,
       id: act.id,
@@ -496,6 +526,7 @@
         isCreating = true;
       });
     }
+    if (target.kind === 'add-part') return finish(() => void addPart(target));
     if (target.kind === 'setting') {
       return finish(() => {
         onnavigate(target.path);
@@ -505,6 +536,30 @@
     const container = containers.find(target.containerId);
     if (target.layout || target.add) commands.intend({ containerId: target.containerId, layout: target.layout, add: target.add });
     finish(() => onnavigate(container?.type === 'HUB' ? `/hubs/${target.containerId}` : `/collections/${target.containerId}`));
+  }
+
+  /**
+   * Adds the part the search offered: the product where the hub does not use it, each need, then
+   * the option - as *Settings → Products* adds them -; the message says where it now is.
+   */
+  async function addPart(target: Extract<Target, { kind: 'add-part' }>) {
+    const module = target.module as ModuleState['module'];
+    const product = t(productCodes(module).name);
+    const what = target.option ? t('app.palette.product_with', { product, part: t(`app.products.${module.toLowerCase()}.${target.option}`) }) : product;
+    const hubName = containers.find(target.hubId)?.name ?? '';
+    try {
+      if (target.switchOn) await modules.switch(module, 'ON', target.hubId);
+      for (const need of target.needs) {
+        const [owner, key] = need.split('.');
+        if (key) await modules.setOption(owner!.toUpperCase() as ModuleState['module'], key, { value: 'ON', hub_id: target.hubId });
+        else await modules.switch(need as ModuleState['module'], 'ON', target.hubId);
+      }
+      if (target.option) await modules.setOption(module, target.option, { value: 'ON', hub_id: target.hubId });
+    } catch (error) {
+      toast.show({ text: `${t('app.products.add.refused', { product: what })} ${renderProblem(error as never, messages).message}`, tone: 'danger' });
+      return;
+    }
+    toast.show({ text: t('app.products.add.done', { product: what, hub: hubName }), tone: 'success' });
   }
 
   function pick(row: Row | undefined) {
@@ -609,6 +664,7 @@
     if (row.kind === 'recent') return 'clock';
     if (row.id === 'frame:capture') return 'plus';
     if (row.id.startsWith('goto:')) return goToIcon(row.id) as IconName;
+    if (row.id.startsWith('add-part:')) return 'plus';
     return 'zap';
   }
 

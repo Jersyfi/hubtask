@@ -40,7 +40,9 @@ export type Target =
   | { readonly kind: 'create'; readonly type: 'COLLECTION'; readonly parentId: string }
   | { readonly kind: 'capture' }
   /** A settings screen, opened at one of its rows: the element marked `data-setting` with `row`. */
-  | { readonly kind: 'setting'; readonly path: string; readonly row: string };
+  | { readonly kind: 'setting'; readonly path: string; readonly row: string }
+  /** A product or one of its options added to a hub, with what it needs (`partoffers.ts`). */
+  | { readonly kind: 'add-part'; readonly hubId: string; readonly module: string; readonly option?: string; readonly switchOn: boolean; readonly needs: readonly string[] };
 
 /** A candidate row with what it leads to. */
 export interface Offer extends Candidate {

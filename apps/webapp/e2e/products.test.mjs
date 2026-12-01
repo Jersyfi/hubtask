@@ -718,3 +718,83 @@ test('chromium: the row Workflow names what runs here, and stopping it shows the
   assert.deepEqual(sent().slice(1), [['PUT', '/workflow-scheme', { container_id: KITCHEN, confirm: true }]]);
   assert.deepEqual(walk.errors(), []);
 });
+
+// The search's offer (concept §7.8): typed "sprints", the palette answers a person who may shape the
+// hub with *Add Planning with Sprints to House*, says before it acts that it also adds Estimates,
+// and adds Planning, then Estimates, then Sprints in this hub; a member is offered nothing.
+// No use case carries the rule; the writes are the ones the server's halves above prove.
+function partBackend() {
+  const options = [
+    option('estimates', 'AVAILABLE', { on: false, collection: true }),
+    option('sprints', 'AVAILABLE', { on: false, collection: true, needs: ['planning.estimates'] }),
+  ];
+  const states = [
+    { module: 'PLANNING', on: false, source: 'WORKSPACE', options },
+    { module: 'TIME', on: true, source: 'HUB', options: [] },
+  ];
+  return (method, path, query, body) => {
+    if (path === '/tenant/modules' && method === 'GET') return { json: { modules: states } };
+    if (path === '/tenant/modules/PLANNING' && method === 'PUT' && body?.hub_id === HOUSE) {
+      Object.assign(states[0], { on: true, source: 'HUB' });
+      return { json: { modules: states } };
+    }
+    const one = /^\/tenant\/modules\/PLANNING\/options\/([a-z_]+)$/.exec(path);
+    if (one && method === 'PUT' && body?.hub_id === HOUSE) {
+      Object.assign(options.find((each) => each.option === one[1]), { value: body.value, on: body.value === 'ON', source: 'HUB' });
+      return { json: { data: options } };
+    }
+    return undefined;
+  };
+}
+
+async function partWalk(browser, role) {
+  const backend = partBackend();
+  const walk = await productWalk(browser, {
+    modules: ['PLANNING', 'TIME'],
+    answer: (method, path, query, body) => {
+      if (path === '/memberships' && role !== 'OWNER') {
+        const rows = query.get('scope_type') === 'TENANT' ? [{ id: 'm0', scope_type: 'TENANT', account_id: ACCOUNT.id, role }] : [];
+        return { json: { ...PAGE, data: rows, grantable_roles: [] } };
+      }
+      return backend(method, path, query, body);
+    },
+  });
+  const roles = walk.page.waitForResponse((response) => response.url().includes('/api/v1/memberships'));
+  await walk.page.goto(`${served.origin}/hubs/${HOUSE}`);
+  await roles;
+  assert.equal(await isShown(walk.page.getByRole('link', { name: 'Overview', exact: true }).first(), 10_000), true, 'the link Overview is not shown');
+  await walk.page.keyboard.press('Control+k');
+  const field = walk.page.getByRole('combobox', { name: 'Search everything' });
+  assert.equal(await isShown(field), true, 'the palette does not open');
+  await field.fill('sprints');
+  return walk;
+}
+
+test('chromium: the search answers "sprints" with Add Planning with Sprints to the hub, saying what it also adds, and adds it (concept §7.8)', async (t) => {
+  const walk = await partWalk(await sharedChromium(t), 'OWNER');
+  t.after(walk.close);
+  const { page } = walk;
+  const row = page.locator('#search-menu').getByRole('option').filter({ hasText: 'Add Planning with Sprints to House' });
+  assert.equal(await isShown(row), true, '“Add Planning with Sprints to House” is not offered');
+  assert.equal(await isShown(row.getByText('Also adds Estimates')), true, '“Also adds Estimates” is not said before it acts');
+  await row.click();
+  assert.equal(await isShown(page.getByText('Planning with Sprints is in House.').first()), true, '“Planning with Sprints is in House.” is not shown');
+  assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]), [
+    ['/tenant/modules/PLANNING', { switch: 'ON', hub_id: HOUSE }],
+    ['/tenant/modules/PLANNING/options/estimates', { value: 'ON', hub_id: HOUSE }],
+    ['/tenant/modules/PLANNING/options/sprints', { value: 'ON', hub_id: HOUSE }],
+  ]);
+  assert.deepEqual(walk.errors(), []);
+});
+
+test('chromium: a person who may not shape the hub is not offered to add Planning with Sprints (concept §7.8, P-05)', async (t) => {
+  const walk = await partWalk(await sharedChromium(t), 'MEMBER');
+  t.after(walk.close);
+  const { page } = walk;
+  // The hits arrive a beat after the typing: the offer would stand among them by then.
+  await page.waitForResponse((response) => response.url().includes('/api/v1/search'), { timeout: 10_000 }).catch(() => undefined);
+  assert.equal(await isShown(page.locator('#search-menu').getByRole('option').first()), true, 'the palette lists nothing');
+  assert.equal(await page.locator('#search-menu').getByText(/^Add Planning/u).count(), 0, 'a member is offered to add Planning');
+  assert.deepEqual(walk.written.filter((each) => each.path.startsWith('/tenant/modules')), [], 'a product or an option was written');
+  assert.deepEqual(walk.errors(), []);
+});

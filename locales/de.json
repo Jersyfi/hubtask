@@ -11098,6 +11098,8 @@
   "app.palette.count": "{count, plural, =0 {Nichts passt} one {# Treffer} other {# Treffer}}",
   "app.palette.kind": "{kind, select, HUB {Hub} COLLECTION {Sammlung} ITEM {Eintrag} action {Aktion} place {Seite} setting {Einstellung} source {Vorschlag} other {}}",
   "app.palette.create_collection_in": "Sammlung in {hub} anlegen",
+  "app.palette.add_to": "{what} zu {hub} hinzufügen",
+  "app.palette.product_with": "{product} mit {part}",
   "app.palette.words_create": "anlegen neu hinzufügen erstellen",
   "app.palette.words_name": "Anzeigename Avatar",
   "app.palette.words_language": "Locale",
