@@ -60,20 +60,34 @@ for (const [width, height] of [[1440, 900]]) {
   });
 }
 
-// The tour walks what the starter made (§3.1): its collection steps point at the new hub's
-// collection, not at the workspace's default hub listed first. Before, the purpose's card lists
-// what it adds as a bundle does (concept §7.9).
-test('chromium: after the starter the tour walks the hub it made', async (t) => {
-  const browser = await sharedChromium(t);
+const MADE = { ...HUB, id: '01a0e2e0-0000-7000-8000-0000000032c1', name: 'Home', order_key: 'a1' };
+const MADE_COLLECTION = { ...COLLECTION, id: '01a0e2e0-0000-7000-8000-0000000032c2', parent_id: MADE.id, name: 'Shopping', handle: 'shopping' };
+
+/** A fresh workspace whose starter makes MADE; `seen` holds the note and the switches that follow it. */
+async function starting(browser, t) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   t.after(() => context.close());
   forgetUnstubbed();
-  const MADE = { ...HUB, id: '01a0e2e0-0000-7000-8000-0000000032c1', name: 'Home', order_key: 'a1' };
-  const MADE_COLLECTION = { ...COLLECTION, id: '01a0e2e0-0000-7000-8000-0000000032c2', parent_id: MADE.id, name: 'Shopping', handle: 'shopping' };
   let offered = true;
+  const seen = { notes: [], switches: [] };
   await context.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
+    if (url.pathname.endsWith(`/api/v1/hubs/${MADE.id}/pages`) && method === 'POST') {
+      const body = route.request().postDataJSON();
+      seen.notes.push(body);
+      return route.fulfill({ status: 201, json: {
+        id: '01a0e2e0-0000-7000-8000-0000000032c3', hub_id: MADE.id, parent_id: null, title: body.title, body: body.body, icon: null, position: 0, template: false,
+        content_language: 'en', owner_id: null, verified_until: null, verified_at: null, verified_by: null, due_for_review: false, archived: false, restricted: false,
+        daily_for: null, trashed_at: null, created_by: ACCOUNT.id, created_at: '2026-11-01T08:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-11-01T08:00:00Z',
+        labels: [], drafts: false, unpublished: false, draft: null, shared: false, writable: true, ancestors: [], version: 1,
+      } });
+    }
+    const switched = /\/api\/v1\/tenant\/modules\/([A-Z_]+)$/.exec(url.pathname);
+    if (switched && method === 'PUT') {
+      seen.switches.push({ module: switched[1], ...route.request().postDataJSON() });
+      return route.fulfill({ json: { modules: [{ module: switched[1], on: true, source: 'WORKSPACE', options: [] }] } });
+    }
     if (url.pathname.endsWith('/api/v1/accounts/me')) return route.fulfill({ json: FRESH });
     if (url.pathname.endsWith('/api/v1/tenant') && method === 'GET') return route.fulfill({ json: { ...WORKSPACE, starter_offered: offered } });
     if (url.pathname.endsWith('/api/v1/tenant/starter:apply') && method === 'POST') {
@@ -97,19 +111,30 @@ test('chromium: after the starter the tour walks the hub it made', async (t) => 
   const page = await context.newPage();
   const failures = [];
   page.on('pageerror', (error) => failures.push(String(error)));
-
   await page.goto(`${served.origin}/`);
   const starter = page.locator('[data-starter]');
   await starter.locator('[data-starter-family="simple"] button').click({ timeout: 15_000 });
+  return { page, failures, seen, starter };
+}
+
+// The tour walks what the starter made (§3.1): its collection steps point at the new hub's
+// collection, not at the workspace's default hub listed first. Before, the purpose's card lists
+// what it adds as a bundle does, and its note follows the set (concept §7.9).
+test('chromium: after the starter the tour walks the hub it made', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, seen, starter } = await starting(browser, t);
   // A purpose is a bundle (concept §7.9): its card says what it adds before it is set up.
   const household = starter.locator('[data-starter-purpose="HOUSEHOLD"]');
   await household.locator('[data-starter-parts]').waitFor({ timeout: 5_000 });
   assert.deepEqual(await household.locator('[data-starter-parts] li').allInnerTexts(), [
     'Adds the hub Home with 3 lists: Shopping, Chores, and Projects.',
+    'Adds the note “House notes”.',
     'Adds no product: Lists and Notes are in every hub.',
   ]);
   await household.getByRole('button').click();
   await page.waitForURL(`**/hubs/${MADE.id}`, { timeout: 10_000 });
+  assert.deepEqual(seen.notes.map((each) => each.title), ['House notes'], 'the purpose\'s note is not written');
+  assert.deepEqual(seen.switches, [], 'Our household adds a product');
   await page.goto(`${served.origin}/`);
 
   const mark = page.locator('[role="dialog"][aria-labelledby^="coach-"]');
@@ -125,3 +150,23 @@ test('chromium: after the starter the tour walks the hub it made', async (t) => 
   assert.equal(collection, MADE_COLLECTION.id, 'the tour walked another hub than the one the starter made');
   assert.deepEqual(failures, []);
 });
+
+// *My clients* adds Time and *Our team* Posts, each switched on for the workspace and the new hub
+// in one request, beside the purpose's note (concept §7.9).
+for (const [purpose, product, word, note] of [['CLIENTS', 'TIME', 'Time', 'Client brief'], ['TEAM', 'POSTS', 'Posts', 'How we work']]) {
+  test(`chromium: ${purpose} adds its note and ${word}`, async (t) => {
+    const browser = await sharedChromium(t);
+    const { page, failures, seen, starter } = await starting(browser, t);
+    const card = starter.locator(`[data-starter-purpose="${purpose}"]`);
+    await card.locator('[data-starter-parts]').waitFor({ timeout: 5_000 });
+    const parts = await card.locator('[data-starter-parts] li').allInnerTexts();
+    assert.equal(parts[1], `Adds the note “${note}”.`);
+    assert.match(parts[2], new RegExp(`^Adds ${word} to the workspace and the hub, for `, 'u'));
+    assert.equal(parts.length, 3);
+    await card.getByRole('button').click();
+    await page.waitForURL(`**/hubs/${MADE.id}`, { timeout: 10_000 });
+    assert.deepEqual(seen.notes.map((each) => each.title), [note]);
+    assert.deepEqual(seen.switches, [{ module: product, switch: 'ON', hub_ids: [MADE.id] }]);
+    assert.deepEqual(failures, []);
+  });
+}

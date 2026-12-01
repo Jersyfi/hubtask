@@ -17,7 +17,9 @@
   // and sample entries go in one press; the dialog says so.
   //
   // **A purpose is a bundle** (concept §7.9): its card lists what it adds before *Set up* - the hub
-  // and its lists - and that it adds no product, Lists and Notes being in every hub.
+  // and its lists, its note, and the product *My clients* and *Our team* add, or that it adds none.
+  // The note and the product follow the set, written once it is made; a failure there leaves the
+  // set made and says so.
 
   import { untrack } from 'svelte';
 
@@ -38,7 +40,9 @@
   import TemplatePreview from '../settings/TemplatePreview.svelte';
   import { familyMark, markOf, switchedOn, type Family } from './hubGallery.ts';
   import TemplateTakeFields from './TemplateTakeFields.svelte';
-  import { afterStarter, PURPOSES, purposeStarterBody, STARTER_SETS, starterFamilies, templateStarterBody, type Purpose } from './starterSet.ts';
+  import { modules } from '../data/modules.svelte.ts';
+  import { pages } from '../data/pages.svelte.ts';
+  import { afterStarter, PURPOSES, purposeNote, purposeStarterBody, STARTER_SETS, starterFamilies, templateStarterBody, type Purpose } from './starterSet.ts';
 
   interface Props {
     /** Ran after the set was made, with where to open: the template's main product, else the hub. */
@@ -155,13 +159,14 @@
   // One key per answer, kept across retries: a repeat after a lost answer replays the set.
   const keys: Record<string, string> = {};
 
-  async function run(answerKey: string, body: Parameters<typeof workspace.applyStarter>[0], template?: ConfigTemplate) {
+  async function run(answerKey: string, body: Parameters<typeof workspace.applyStarter>[0], template?: ConfigTemplate, after?: (hubId: string) => Promise<unknown>) {
     if (isBusy) return;
     isBusy = true;
     failure = undefined;
     keys[answerKey] ??= crypto.randomUUID();
     try {
       const hub = await workspace.applyStarter(body, keys[answerKey]);
+      await after?.(hub.id);
       tour.starterMade(hub.id);
       isClosing = true;
       isAnswered = true;
@@ -176,7 +181,11 @@
   }
 
   function startPurpose(purpose: Purpose) {
-    void run(`purpose:${purpose}`, purposeStarterBody(purpose, (code) => t(code)));
+    // The person running the starter shapes the workspace: a product goes on there and in the hub.
+    void run(`purpose:${purpose}`, purposeStarterBody(purpose, (code) => t(code)), undefined, async (hubId) => {
+      await pages.create(hubId, purposeNote(purpose, (code) => t(code)));
+      for (const product of STARTER_SETS[purpose].products) await modules.switch(product, 'ON', undefined, [hubId]);
+    });
   }
 
   function startTemplate() {
@@ -229,7 +238,12 @@
               {#snippet details()}
                 <ul class="parts" data-starter-parts>
                   <li>{t('app.starter.adds_lists', { hub: t(set.hub.name), count: set.collections.length, names: listOf(set.collections.map((each) => t(each.name))) })}</li>
-                  <li>{t('app.starter.adds_no_product')}</li>
+                  <li>{t('app.starter.adds_note', { title: purposeNote(purpose, (code) => t(code)).title })}</li>
+                  {#each set.products as product (product)}
+                    <li>{t('app.starter.adds_product', { product: t(`app.nav.${product.toLowerCase()}`), why: t(`app.starter.product_why.${product}`) })}</li>
+                  {:else}
+                    <li>{t('app.starter.adds_no_product')}</li>
+                  {/each}
                 </ul>
               {/snippet}
               {#snippet action()}

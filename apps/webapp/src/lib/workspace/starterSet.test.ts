@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { BUILT_IN } from '../data/presetChoice.ts';
-import { afterStarter, PURPOSES, purposeStarterBody, STARTER_SETS, starterFamilies, templateStarterBody } from './starterSet.ts';
+import { afterStarter, PURPOSES, purposeNote, purposeStarterBody, STARTER_SETS, starterFamilies, templateStarterBody } from './starterSet.ts';
 
 const catalogue = JSON.parse(readFileSync(new URL('../../../../../locales/en.json', import.meta.url), 'utf8')) as Record<string, string>;
 
@@ -21,6 +21,15 @@ test('every purpose has a hub on a preset and named collections, each name in th
     }
     assert.ok(catalogue[`app.starter.purpose.${purpose}`], `${purpose} is not worded`);
   }
+});
+
+// Concept §7.9: a purpose adds its notes and its products; *For myself* and *Our household* add none.
+test('every purpose adds a note of its own; My clients adds Time, Our team Posts, the others no product', () => {
+  for (const purpose of PURPOSES) {
+    const note = purposeNote(purpose, (code) => catalogue[code] ?? '');
+    assert.ok(note.title && note.body, `${purpose}'s note is not worded`);
+  }
+  assert.deepEqual(PURPOSES.map((purpose) => STARTER_SETS[purpose].products), [[], [], ['TIME'], ['POSTS']]);
 });
 
 test('every purpose\'s set brings sample entries in its words, at most five per collection (§3.2)', () => {
