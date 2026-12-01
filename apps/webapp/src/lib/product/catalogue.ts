@@ -27,7 +27,7 @@ export const BASE = [
 const MARKS: Readonly<Record<ModuleState['module'], ProductMark>> = {
   WORKFLOWS: { icon: 'git-branch', colorToken: 'violet' },
   PLANNING: { icon: 'gantt', product: 'plans' },
-  KNOWLEDGE: { icon: 'book-open', product: 'pages' },
+  KNOWLEDGE: { icon: 'book', product: 'pages' },
   POSTS: { icon: 'megaphone', colorToken: 'magenta' },
   WHITEBOARD: { icon: 'frame', product: 'whiteboards' },
   SERVICE_DESK: { icon: 'headset', product: 'desk' },
@@ -35,7 +35,7 @@ const MARKS: Readonly<Record<ModuleState['module'], ProductMark>> = {
   TIME: { icon: 'clock', product: 'time' },
   GOALS: { icon: 'flag', product: 'goals' },
   INSIGHT: { icon: 'gauge', colorToken: 'lime' },
-  AGENTS: { icon: 'zap', product: 'agents' },
+  AGENTS: { icon: 'bot', product: 'agents' },
 };
 
 export const markOf = (module: ModuleState['module']): ProductMark => MARKS[module];

@@ -188,7 +188,7 @@ export interface ProductRow {
 export const PRODUCTS: readonly ProductRow[] = [
   { id: 'plans', module: 'PLANNING', icon: 'gantt', code: 'app.nav.plans', words: 'app.nav.words_plans', path: '/plans', routes: ['plans-home'], color: 'orange' },
   // *My notes* is a tab of the pages' home (§2.2) and a row of *For you* of its own (UC-DOC-19 check 2).
-  { id: 'pages', module: 'KNOWLEDGE', icon: 'book-open', code: 'app.nav.pages', words: 'app.nav.words_pages', path: '/pages', routes: ['pages-home'], color: 'teal' },
+  { id: 'pages', module: 'KNOWLEDGE', icon: 'book', code: 'app.nav.pages', words: 'app.nav.words_pages', path: '/pages', routes: ['pages-home'], color: 'teal' },
   { id: 'posts', module: 'POSTS', icon: 'megaphone', code: 'app.nav.posts', words: 'app.nav.words_posts', path: '/posts', routes: ['posts-home'], color: 'red' },
   { id: 'whiteboards', module: 'WHITEBOARD', icon: 'frame', code: 'app.nav.whiteboards', words: 'app.nav.words_whiteboards', path: '/whiteboards', routes: ['whiteboards-home'], color: 'amber' },
   { id: 'desk', module: 'SERVICE_DESK', icon: 'headset', code: 'app.nav.desk', words: 'app.nav.words_desk', path: '/desk', routes: ['desk-home', 'desk-desks', 'desk-reports', 'desk-settings', 'desk-settings-section'], color: 'magenta' },
@@ -197,7 +197,7 @@ export const PRODUCTS: readonly ProductRow[] = [
   { id: 'goals', module: 'GOALS', icon: 'flag', code: 'app.nav.goals', words: 'app.nav.words_goals', path: '/goals', routes: ['goals', 'goal', 'goal-results', 'portfolio'], color: 'green' },
   // The dashboards are Insight's own place, so a workspace without Goals reports (UC-WRK-50 check 15).
   { id: 'insight', module: 'INSIGHT', icon: 'gauge', code: 'app.nav.insight', words: 'app.nav.words_insight', path: '/insight', routes: ['insight', 'dashboard'], color: 'blue' },
-  { id: 'agents', module: 'AGENTS', icon: 'zap', code: 'app.nav.agents', words: 'app.nav.words_agents', path: '/agents', routes: ['agents-home', 'agents-settings', 'agents-settings-section', 'agent'], color: 'violet' },
+  { id: 'agents', module: 'AGENTS', icon: 'bot', code: 'app.nav.agents', words: 'app.nav.words_agents', path: '/agents', routes: ['agents-home', 'agents-settings', 'agents-settings-section', 'agent'], color: 'violet' },
 ];
 
 /** The products band: the rows of the modules switched on, in the one order; none while none is on. */
@@ -516,7 +516,7 @@ export const SETTINGS: readonly SectionGroup[] = [
       { id: 'calendars', icon: 'calendar', code: 'app.you.row_calendars', titleCode: 'app.pushes.title', path: '/profile/calendars', routes: ['calendars'] },
       { id: 'files', icon: 'paperclip', code: 'app.you.row_files', titleCode: 'app.filestores.title', path: '/profile/files', routes: ['filestores'] },
       { id: 'rules', icon: 'automation', code: 'app.you.row_rules', titleCode: 'app.rules.mine_title', path: '/profile/rules', routes: ['own-rules', 'own-rule', 'own-rule-new'] },
-      { id: 'agents', icon: 'zap', code: 'app.you.row_agents', titleCode: 'app.agents.title', path: '/profile/agents', routes: ['own-agents', 'own-agent'], module: 'AGENTS' },
+      { id: 'agents', icon: 'bot', code: 'app.you.row_agents', titleCode: 'app.agents.title', path: '/profile/agents', routes: ['own-agents', 'own-agent'], module: 'AGENTS' },
     ],
   },
 ];
