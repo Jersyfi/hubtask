@@ -458,7 +458,7 @@
     // The held space bar's or the hand's drag moves the board, wherever it starts (§2.5): no edge stands in its way.
     if (!store.writable || table?.kind !== 'TABLE' || table.locked || store.editing || (gesture && gesture.kind !== 'press') || store.spaceHeld || store.tool === 'HAND') return undefined;
     return {
-      table, laid: layouts.table(table, 'words'), zoom: store.view.zoom, hover: store.lastPoint, focus: store.chosenCells?.id === table.id ? store.chosenCells.focus : undefined,
+      table, laid: layouts.table(table, 'words'), zoom: store.view.zoom, hover: store.lastPoint, hasEnds: !viewport.isCompact, focus: store.chosenCells?.id === table.id ? store.chosenCells.focus : undefined,
       oninsert: (axis: 'row' | 'col', at: number) => store.insertLine(table.id, axis, at),
       onmenu: (axis: 'row' | 'col', index: number, client: Point) => {
         // The row or column whose menu opens is chosen whole, tinted and ringed as scene table draws it.

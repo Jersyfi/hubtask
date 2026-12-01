@@ -39,8 +39,8 @@ const boardOf = (elements, writable = true) => ({
   updated_by: OTHER.id, updated_at: '2026-11-30T09:00:00Z', version: 1, scene_version: 2,
 });
 
-async function open(browser, elements = ELEMENTS, writable = true, drawn = true, clock = false, live = undefined) {
-  const { page, context, failures } = await signedIn(browser, 1440, 900);
+async function open(browser, elements = ELEMENTS, writable = true, drawn = true, clock = false, live = undefined, { width = 1440, height = 900, isMobile = false } = {}) {
+  const { page, context, failures } = await signedIn(browser, width, height, { isMobile });
   // The page's clock, where a walk waits out the save's pause: it runs the pause, not the wall clock.
   if (clock) await page.clock.install();
   const saved = [];
@@ -698,4 +698,26 @@ test('chromium: at 99 rows both add a row at once: 100 stand, the one whose row 
   assert.ok([...anna.saved, ...bert.saved].every((body) => (tableIn(body.elements ?? [], 't1')?.rows ?? 100) <= 100), 'a row past the limit was saved');
   assert.deepEqual(anna.failures, []);
   assert.deepEqual(bert.failures, []);
+});
+
+test('chromium: on a phone a row\'s and a column\'s grip open their menus at a tap, and the ends draw no "+" (scene table at 390, §7.4)', async (t) => {
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), ELEMENTS, true, true, false, undefined, { width: 390, height: 800, isMobile: true });
+  t.after(() => context.close());
+  // A tap chooses the table; a second at once would open the cell's field, so the keys go to the cell.
+  const at = await cellPoint(page, 't1', 1, 1);
+  await page.touchscreen.tap(at.x, at.y);
+  await page.locator('[data-board-table-edges]').waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
+  await page.locator('[data-board-cells="1:1-1:1"]').waitFor({ timeout: 5_000 });
+  assert.equal(await canvas.locator('[data-board-row-plus], [data-board-col-plus]').count(), 0, 'an end\'s "+" is drawn on a phone');
+  for (const [axis, item] of [['row', 'Insert row above'], ['col', 'Insert column left']]) {
+    const grip = await page.locator(`[data-board-${axis}-grip="1"]`).boundingBox();
+    await page.touchscreen.tap(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.getByRole('menuitem', { name: item }).waitFor({ timeout: 5_000 });
+    await page.keyboard.press('Escape');
+    await page.getByRole('menuitem', { name: item }).waitFor({ state: 'detached', timeout: 5_000 });
+  }
+  assert.deepEqual(failures, []);
 });

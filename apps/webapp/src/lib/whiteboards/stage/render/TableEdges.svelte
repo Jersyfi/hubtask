@@ -5,7 +5,8 @@
   // row and the top of each column opens its menu; a "+" past the last row and the last column adds
   // one there, and one at an edge between two the pointer is near puts one in there; a column's
   // right line is dragged to its width. Drawn at the screen's size; at the limit a "+" is not drawn
-  // and its reason stands in the bar's and the menu's acts.
+  // and its reason stands in the bar's and the menu's acts. On a phone the ends draw no "+": rows and
+  // columns come from the grips' menus there (scene table at 390).
   import { DrawnIcon, tokenLength } from '@hubtask/design-system/components';
   import { MAX_COLS, MAX_ROWS, type Element, type Point, type TableLayout } from '@hubtask/whiteboard';
 
@@ -19,12 +20,14 @@
     hover: Point | undefined;
     /** The chosen cell, whose row and column keep their grips. */
     focus: { row: number; col: number } | undefined;
+    /** Whether the "+" past the last row and the last column stand: not on a phone. */
+    hasEnds: boolean;
     oninsert: (axis: 'row' | 'col', at: number) => void;
     onmenu: (axis: 'row' | 'col', index: number, client: Point) => void;
     onwidth: (col: number, phase: 'start' | 'move' | 'end', width: number) => void;
   }
 
-  const { table: e, laid, zoom, hover, focus, oninsert, onmenu, onwidth }: Props = $props();
+  const { table: e, laid, zoom, hover, focus, hasEnds, oninsert, onmenu, onwidth }: Props = $props();
   /** How far from an inner edge the pointer stands for its "+": the drag handle's reach, in screen pixels. */
   const near = $derived(tokenLength('--sp-100') / zoom);
   /** How far outside the table the grips and the "+" stand, in screen pixels. */
@@ -57,6 +60,13 @@
   const wordAt = $derived(tokenLength('--sp-200'));
   const at = (x: number, y: number) => `translate(${x} ${y}) scale(${1 / zoom})`;
   const press = (event: PointerEvent, act: () => void) => { event.stopPropagation(); event.preventDefault(); act(); };
+  /**
+   * A grip's menu opens at a mouse's press, a finger's or a pen's at its click: on a phone the menu is a sheet,
+   * and the click that ends a tap would land on its backdrop and close it at once.
+   */
+  const isFinger = (event: Event) => ['touch', 'pen'].includes((event as PointerEvent).pointerType);
+  const gripDown = (event: PointerEvent, act: () => void) => press(event, () => { if (!isFinger(event)) act(); });
+  const gripClick = (event: MouseEvent, act: () => void) => { event.stopPropagation(); if (isFinger(event)) act(); };
 
   let dragging: { col: number; from: number; width: number; pointer: number } | undefined;
   function widthDown(event: PointerEvent, col: number) {
@@ -86,24 +96,28 @@
       onpointerdown={(event) => widthDown(event, col)} onpointermove={widthMove} onpointerup={widthUp} onpointercancel={widthUp} data-board-col-width={col} />
   {/each}
   {#each gripRows as row (row)}
+    <!-- svelte-ignore a11y_click_events_have_key_events: the keyboard reaches the row's acts by the table's bar and menu (§7.4) -->
     <g class="grip" transform={at(e.x - out, e.y + (laid.tops[row] ?? 0) + (laid.heights[row] ?? 0) / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_menu', { n: String(row + 1) })}
-      onpointerdown={(event) => press(event, () => onmenu('row', row, { x: event.clientX, y: event.clientY }))} data-board-row-grip={row}>
+      onpointerdown={(event) => gripDown(event, () => onmenu('row', row, { x: event.clientX, y: event.clientY }))}
+      onclick={(event) => gripClick(event, () => onmenu('row', row, { x: event.clientX, y: event.clientY }))} data-board-row-grip={row}>
       <circle class="disc" /><DrawnIcon name="grip-vertical" class="glyph" />
     </g>
   {/each}
   {#each gripCols as col (col)}
+    <!-- svelte-ignore a11y_click_events_have_key_events: the keyboard reaches the column's acts by the table's bar and menu (§7.4) -->
     <g class="grip" transform={`${at(e.x + (laid.lefts[col] ?? 0) + (laid.widths[col] ?? 0) / 2, e.y - out)} rotate(90)`} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_menu', { n: String(col + 1) })}
-      onpointerdown={(event) => press(event, () => onmenu('col', col, { x: event.clientX, y: event.clientY }))} data-board-col-grip={col}>
+      onpointerdown={(event) => gripDown(event, () => onmenu('col', col, { x: event.clientX, y: event.clientY }))}
+      onclick={(event) => gripClick(event, () => onmenu('col', col, { x: event.clientX, y: event.clientY }))} data-board-col-grip={col}>
       <circle class="disc" /><DrawnIcon name="grip-vertical" class="glyph" />
     </g>
   {/each}
-  {#if canCol}
+  {#if canCol && hasEnds}
     <g class="plus" transform={at(e.x + laid.width + out, e.y + laid.height / 2)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_col_add_hint')}
       onpointerdown={(event) => press(event, () => oninsert('col', laid.widths.length))} data-board-col-plus>
       <circle class="disc" /><DrawnIcon name="plus" class="glyph" /><text class="word" x={wordAt} aria-hidden="true">{t('app.whiteboards.table_col_add')}</text>
     </g>
   {/if}
-  {#if canRow}
+  {#if canRow && hasEnds}
     <g class="plus" transform={at(e.x + laid.width / 2, e.y + laid.height + out)} role="button" tabindex="-1" aria-label={t('app.whiteboards.table_row_add_hint')}
       onpointerdown={(event) => press(event, () => oninsert('row', laid.heights.length))} data-board-row-plus>
       <circle class="disc" /><DrawnIcon name="plus" class="glyph" /><text class="word" x={wordAt} aria-hidden="true">{t('app.whiteboards.table_row_add')}</text>
