@@ -162,7 +162,15 @@
   $effect(() => {
     if (pageId || !hubFromRoute || !treeState) return;
     const home = homePageOf(treeState.data);
-    if (home) untrack(() => (onreplace ?? onnavigate)(`/pages/${home}${isCreateAsked ? '?new=1' : ''}`));
+    if (!home) return;
+    // After the flush, never inside it: a route change in the flush that also redrew the space's
+    // head (its words follow the hub's modules) left Svelte committing the head's keyed trail
+    // after the head was gone, and the screen failed.
+    let isLeft = false;
+    queueMicrotask(() => {
+      if (!isLeft) untrack(() => (onreplace ?? onnavigate)(`/pages/${home}${isCreateAsked ? '?new=1' : ''}`));
+    });
+    return () => { isLeft = true; };
   });
 
   const mayWrite = $derived(
