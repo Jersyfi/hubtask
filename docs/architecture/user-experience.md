@@ -76,7 +76,7 @@ there); the sidebar has three regions:
 
 | Region | Rows | Shown |
 |---|---|---|
-| Top, fixed: *For you* | *Today* (its count), *Inbox* (the jumble, its waiting count), *Waiting for your yes* (approvals, held agent acts and page reviews, with a count) | On both levels. *Waiting for your yes* only where a module that produces approvals is on. *Search* is the palette's field (§11.4 there), not a row |
+| Top, fixed: *For you* | *Today* (its count), *Inbox* (the jumble, its waiting count), *My notes* (the reader's own notes, `/notes`), *Waiting for your yes* (approvals, held agent acts and page reviews, with a count) | On both levels. *My notes* only where the workspace offers private hubs, with or without the Wiki (UC-DOC-19 check 2). *Waiting for your yes* only where a module that produces approvals is on. *Search* is the palette's field (§11.4 there), not a row |
 | Middle, scrolling: **the workspace level** | *Recent* (one row opening a flyout of the last 20 places, the device's), *Starred* (§2.9), *Products* (§2.2), *Hubs* (each with › to its level; ＋ creates one) | On *Today*, search, the inbox, a product home and a starred thing without a hub |
 | Middle, scrolling: **the hub level** | the hub's head, *Overview* and its tools, *Collections*, *Contents* (§2.4) | On anything of a hub: the hub, a collection, a page, a board, a queue, a tool, and a detail screen the hub owns |
 | Foot, fixed | *Administration* (only where the manifest's `workspace_permissions` carry `STRUCTURE` or `READ_CONFIGURATION`), *Archive*, *Trash* | On both levels, after a hairline |
@@ -106,7 +106,7 @@ By default in `Module.Keys()` order, so the section never reorders itself when a
 |---|---|---|---|
 | WORKFLOWS | — | — | No home: workflows shape entries in every product. Their screens are the administration's *Types & workflows* (§8) and the entry's status |
 | PLANNING | *Plans* | `/plans` | Every plan the reader may read — hub plans and collections with a plan, sprints running, releases due — with their state; *Roadmaps* as a tab |
-| KNOWLEDGE | *Pages* | `/pages` | The page spaces of the hubs the reader may read, recently changed pages, pages waiting for the reader's review; *My notes* as a tab (today `/notes`, which moves there) |
+| KNOWLEDGE | *Pages* | `/pages` | The page spaces of the hubs the reader may read, recently changed pages, pages waiting for the reader's review; *My notes* as a tab, at `/notes`, which is also *For you*'s row (§2.1); where *For you* draws none, this row stays current there |
 | POSTS | *Posts* | `/posts` | What is new for the reader across hubs, the posts gone out newest first; every post and the hubs with posts on as *All* |
 | WHITEBOARD | *Whiteboards* | `/whiteboards` | Every board the reader may read, as preview cards, recent first |
 | SERVICE_DESK | *Service desk* | `/desk` | The handler's queues across every desk collection the reader works in: *Mine*, *Unassigned in my groups*, *About to breach*, *All open*, as saved views; the desks as a tab |
