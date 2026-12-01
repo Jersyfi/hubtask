@@ -322,6 +322,28 @@ test('chromium: with the space bar held a drag that starts on a chosen table\'s 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: on a chosen cell the held space bar\'s drag moves the board and types nothing; a space tapped there does nothing (§2.5 hand, §11.4)', async (t) => {
+  const { page, context, failures, saved, canvas } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  await chooseCell(page, 2, 1);
+  const view = await canvas.getAttribute('viewBox');
+  const at = await cellPoint(page, 't1', 2, 1);
+  await page.keyboard.down(' ');
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  for (let step = 1; step <= 8; step += 1) await page.mouse.move(at.x + step * 20, at.y + step * 5);
+  await page.mouse.up();
+  await page.keyboard.up(' ');
+  assert.notEqual(await canvas.getAttribute('viewBox'), view, 'the board did not move');
+  // A tap on its own opens no field and writes nothing.
+  await page.keyboard.press(' ');
+  assert.equal(await page.locator('[data-board-field]').count(), 0, 'the space opened the cell\'s field');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  assert.equal(saved.filter((body) => (body.elements ?? []).some((e) => e.id === 't1' && e.cells?.[2]?.[1] !== '')).length, 0, 'a space was written into the cell');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: values from a spreadsheet land as a table, a note per row or a note per cell; Escape pastes nothing (§7.5)', async (t) => {
   const { page, context, failures, canvas } = await open(await sharedChromium(t), [ELEMENTS[1]]);
   t.after(() => context.close());

@@ -179,6 +179,7 @@ test('a chosen cell: the arrows go to the next cell and with Shift stretch a ran
   assert.deepEqual(press('Delete'), { id: 'cell.clear' });
   assert.deepEqual(press('Backspace'), { id: 'cell.clear' });
   assert.deepEqual(press('Escape'), { id: 'cell.leave' });
+  assert.equal(press(' '), undefined, 'the space bar is the board\'s hand, never a cell\'s first character');
   // Alt with ← or → narrows or widens the column by its step (§7.4), with Shift by five steps, as the
   // board's resize goes by 10 and by 50; with ↑ or ↓ it does nothing on a cell, nor resizes the table.
   assert.deepEqual(press('ArrowLeft', { alt: true }), { id: 'cell.width', by: -1 });

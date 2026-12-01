@@ -1341,7 +1341,9 @@ the notes too pass the board's limit.
 at and the cell the keys move); the awareness still carries the id. A press on a cell of the chosen
 table chooses the cell, a drag across cells a range, so a chosen table is moved by the arrows or by
 a drag before it is chosen. A character typed on a chosen cell opens its field at the end of its
-words with that character, which keeps the words; Enter opens it without one. Tab in a cell's
+words with that character, which keeps the words; Enter opens it without one. The space bar is no
+such character: §11.4 holds Space held as the hand on the whole board and no Space for a cell, so
+held it moves the board from a chosen cell too, and a tap of it does nothing. Tab in a cell's
 field writes the words and opens the next cell's field in the same flush; Shift+Tab the one
 before. The head row's words are measured and drawn bold. The "+" past the last row and the last
 column stands while the table is chosen, and one at an inner edge where the pointer is near it; a

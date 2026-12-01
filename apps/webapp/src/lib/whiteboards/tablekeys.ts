@@ -4,7 +4,7 @@
 /**
  * The keys of a chosen table cell (`specification-client.md` §7.3, §11.4): the arrows go to the
  * next cell and with Shift stretch a range, Tab and Shift+Tab walk the cells (Tab in the last adds a
- * row), Enter or a typed character edits, Delete clears the range, Escape goes back to the table,
+ * row), Enter or a typed character edits - the space bar stays the board's hand - Delete clears the range, Escape goes back to the table,
  * Alt with ← or → narrows or widens the cell's column, with Shift five times as far. A reader's
  * keys only look. Pure, so the keymap's tests read it without a screen; a key it does not take is
  * the board's.
@@ -39,8 +39,8 @@ export function cellKeyAct(key: KeyInfo, isWritable: boolean): CellAct | undefin
   if (!isWritable) return undefined;
   if (key.key === 'Enter' && !mod && !key.alt && !key.shift) return { id: 'cell.edit', typed: '' };
   if ((key.key === 'Delete' || key.key === 'Backspace') && !mod && !key.alt) return { id: 'cell.clear' };
-  // One character typed, as a person types it (AltGr reports Ctrl and Alt on some layouts): it starts the words.
+  // One character typed, as a person types it (AltGr reports Ctrl and Alt on some layouts): it starts the
+  // words. Not the space bar: held, it is the board's hand (§11.4), and a tap of it does nothing.
   if ([...key.key].length === 1 && key.key !== ' ' && !(mod && !key.alt) && /\S/u.test(key.key)) return { id: 'cell.edit', typed: key.key };
-  if (key.key === ' ' && !mod && !key.alt) return { id: 'cell.edit', typed: ' ' };
   return undefined;
 }
