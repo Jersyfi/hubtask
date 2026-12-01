@@ -744,8 +744,9 @@ function structureRoute(route, request, url, path) {
           // A hub names the collections that keep their own value (check 7): the list set its levels and views itself.
           keeping: previewed.type === 'HUB' ? [{ container_id: SHAPES.list.id, name: SHAPES.list.name, settings: ['levels', 'views'] }] : [],
           flatten: { entries: 15 },
+          relevel: [],
         }
-        : { narrows: false, levels: [], fields: [], views: [], automation: [], keeping: [], flatten: { entries: 0 } },
+        : { narrows: false, levels: [], fields: [], views: [], automation: [], keeping: [], flatten: { entries: 0 }, relevel: [] },
     });
   }
   const structured = [current(SHAPE_HUB), ...collections].find((c) => path.endsWith(`/api/v1/containers/${c.id}/structure`));
