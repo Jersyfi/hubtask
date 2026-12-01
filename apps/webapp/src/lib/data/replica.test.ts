@@ -449,6 +449,22 @@ test('a hub\'s pages and a page are answered from the copy', async () => {
   assert.equal(await storeFor({ path: '/pages/p-gone' }, storage), undefined);
 });
 
+// UC-DOC-19 check 7: offline a hub's note is read from the copy, whatever the Wiki's state - the
+// copy asks no module -, and is not written: no write to a note is queued, so the engine refuses it
+// where it was made with `sync.needs_connection`, the notice the screen says.
+test('UC-DOC-19 check 7: a hub\'s note is read offline and a write to it is refused, not queued', async () => {
+  const storage = new MemoryStorage();
+  await storage.put('pages', 'n-1', record({ id: 'n-1', hub_id: HUB, title: 'Plumber', body: 'Quote: 240', parent_id: null, position: 'a0' }));
+  const read = await storeFor({ path: '/pages/n-1' }, storage) as Record<string, unknown>;
+  assert.equal(read.body, 'Quote: 240');
+  assert.equal(read.writable, false, 'offline a note is read, not written');
+  const listed = await storeFor({ path: `/hubs/${HUB}/pages` }, storage) as { data: Record<string, unknown>[] };
+  assert.deepEqual(listed.data.map((row) => row.id), ['n-1']);
+  const h = helpers(storage);
+  assert.equal(await mutationFor('PATCH', '/pages/n-1', { title: 'Plumber, again' }, h), undefined, 'a note\'s change is never queued');
+  assert.equal(await mutationFor('POST', `/hubs/${HUB}/pages`, { title: 'New' }, h), undefined, 'nor a new note');
+});
+
 // A hub's inventory read while the server is away (UC-AST-01 check 10): the CIs of the hub in the
 // server's order without the merged, narrowed by a class and its descendants; a CI with its
 // relations and the protection it inherits; the impact walked by the catalogue's directions.
