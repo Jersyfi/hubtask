@@ -297,6 +297,14 @@ export function contentsTree(pages: readonly PageInput[], boards: readonly Board
   return build('', new Set());
 }
 
+/**
+ * A hub's contents where it does not use the Wiki (scene #s12 *Before*, concept §7.9): the tree
+ * sleeps and its pages read as a flat list of notes, in the tree's reading order.
+ */
+export function asNotes(nodes: readonly ContentNode[]): ContentNode[] {
+  return nodes.flatMap((node) => [{ ...node, children: [] }, ...asNotes(node.children)]);
+}
+
 /** How many pages and boards a tree holds, for the section's count (*Contents · 131*). */
 export function contentsCount(nodes: readonly ContentNode[]): number {
   return nodes.reduce((sum, node) => sum + 1 + contentsCount(node.children), 0);

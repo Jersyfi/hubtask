@@ -100,6 +100,7 @@
     HUBS_SHOWN,
     QUEUES_SHOWN,
     contentsCount,
+    asNotes,
     contentsTree,
     figureCount,
     foot,
@@ -426,14 +427,15 @@
   const postsAdd = $derived<RowAction | undefined>(mayWritePosts ? { label: t('app.posts.new'), onselect: () => void writePost() } : undefined);
   const postsMenu = $derived<RowAction>({ label: t('app.posts.nav_section'), items: [{ id: 'all', label: t('app.posts.nav_all') }], onselect: allPosts });
   const contentsMode = $derived<ContentsMode>((actor.account?.nav_contents_mode as ContentsMode | null | undefined) ?? 'TREE');
-  const contentNodes = $derived(contentsTree(pageRows, boardRows, contentsMode, messages.locale));
+  // Without the Wiki the tree sleeps: the notes read flat and none takes another below it (#s12).
+  const contentNodes = $derived(isWiki ? contentsTree(pageRows, boardRows, contentsMode, messages.locale) : asNotes(contentsTree(pageRows, boardRows, contentsMode, messages.locale)));
   const toTree = (node: ContentNode): NavTreeNode => ({
     id: node.id,
     label: node.title,
     icon: node.kind === 'page' ? 'file-text' : 'layout-template',
     kind: node.kind,
     part: 'contents',
-    canHoldChildren: node.kind === 'page',
+    canHoldChildren: node.kind === 'page' && isWiki,
     children: node.children.length > 0 ? node.children.map(toTree) : undefined,
   });
   const baseContentTree = $derived(contentNodes.map(toTree));

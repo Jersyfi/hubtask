@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { SOURCE } from './i18n/source.ts';
 import GERMAN from '../../../../locales/de.json' with { type: 'json' };
 import { ADMINISTRATION, DESTINATIONS, INSTANCE, KEEPING, MORE_CODE, PRODUCTS, TRASH, account, administration, administrationFor, bar, currentDestination, currentRow, firstScreen, installationPlace, instanceSection, leftToWebApp, primary, products, workspaceBand, HUB_TOOLS, hubTools, switchPath, toolOf, toolPath } from './navigation.ts';
-import { SECTION_OPEN_AT_FIRST, contentsCount, contentsTree, figureCount, foot, forYou, levelOf, navHubs, navProducts, orderHubs, withHidden, placedIndex, queuePath, queueRows, viewStarPath, type LevelRoute, type NavLevel } from './sidebar.ts';
+import { SECTION_OPEN_AT_FIRST, asNotes, contentsCount, contentsTree, figureCount, foot, forYou, levelOf, navHubs, navProducts, orderHubs, withHidden, placedIndex, queuePath, queueRows, viewStarPath, type LevelRoute, type NavLevel } from './sidebar.ts';
 import { ROUTES, movedTo } from './routes.ts';
 import { resolve } from './router.ts';
 
@@ -615,6 +615,18 @@ test('the content tree: pages and boards by their shared key, keyless boards aft
   assert.deepEqual(contentsTree(pages, boards, 'NAME', 'en').map((node) => node.title), ['Atlas', 'Hidden parent', 'Map', 'Onboarding', 'Retro', 'Start', 'Team', 'Zoo']);
   const recent = contentsTree([{ id: 'x', parent_id: null, title: 'Old', updated_at: '2026-01-01' }], [{ id: 'y', title: 'New', updated_at: '2026-02-01' }], 'RECENT');
   assert.deepEqual(recent.map((node) => node.id), ['y', 'x']);
+});
+
+test('without the Wiki the tree sleeps: the pages read as a flat list of notes in reading order (#s12)', () => {
+  const tree = contentsTree([
+    { id: 'p1', parent_id: null, title: 'Handbook', order_key: 'a0' },
+    { id: 'p2', parent_id: 'p1', title: 'Release', order_key: 'a0' },
+    { id: 'p3', parent_id: 'p2', title: 'Hotfix', order_key: 'a0' },
+    { id: 'p4', parent_id: null, title: 'Retro', order_key: 'a1' },
+  ], []);
+  const notes = asNotes(tree);
+  assert.deepEqual(notes.map((node) => node.id), ['p1', 'p2', 'p3', 'p4']);
+  assert.ok(notes.every((node) => node.children.length === 0));
 });
 
 test('a row placed after a sibling lands at that index among the others', () => {
