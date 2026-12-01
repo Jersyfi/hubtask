@@ -729,9 +729,15 @@
             level: actions?.levelOf(item),
           },
           t,
-        ).flatMap((each) => (each.id === 'copy-link' && phoneKeyCopy ? [each, { id: 'copy-key', label: t('app.entries.ticket_key', { key: phoneKeyCopy }) }] : [each]))
-          // A note about the entry (UC-DOC-19 check 6), where the reader writes in its hub: it does not write the entry.
-          .concat(mayWriteNote ? [{ id: 'write-note', label: t('app.notes.write_note_about'), hasSeparatorBefore: true }] : [])
+        ).flatMap((each) => (each.id === 'copy-link'
+          ? [
+              each,
+              ...(phoneKeyCopy ? [{ id: 'copy-key', label: t('app.entries.ticket_key', { key: phoneKeyCopy }) }] : []),
+              // A note about the entry (UC-DOC-19 check 6), after its links and before what puts it away:
+              // where the reader writes in its hub; it does not write the entry.
+              ...(mayWriteNote ? [{ id: 'write-note', label: t('app.notes.write_note_about') }] : []),
+            ]
+          : [each]))
       : [],
   );
   /** On a phone the key's copy is a row of the bar's ⋯ (the `deskentry` phone scene draws no icons under the head). */

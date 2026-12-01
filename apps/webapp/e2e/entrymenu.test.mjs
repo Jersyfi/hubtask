@@ -213,7 +213,10 @@ test('chromium: 1280 px — the entry\'s own page carries the same menu in its h
   const head = entry.page.locator('[data-opener="entry-menu"]').first();
   await head.click();
   const { read } = await readMenu(entry.page, DATED.title);
-  assert.deepEqual(read, COMMON.filter((label) => label !== 'Open'));
+  // The entry's own page adds *Write a note about this entry* after its links (UC-DOC-19 check 6).
+  const own = COMMON.filter((label) => label !== 'Open');
+  own.splice(own.indexOf('Copy link') + 1, 0, 'Write a note about this entry');
+  assert.deepEqual(read, own);
 
   // The level was read when the menu was reached for: the second of five moves up.
   await head.click();
