@@ -9,6 +9,7 @@
 // * UC-DOC-19 check 3 - the note's history is one of its acts;
 // * UC-DOC-19 check 4 - no comment, share, cover or template is offered; *Add a page below* adds the
 //   Wiki to the hub, offered to whoever may shape it;
+// * UC-DOC-19 check 7 - offline the note says that writing it waits for a connection;
 // * UC-DOC-19 check 6 - *Make an entry from this note*, *Write a note about this entry* on an entry,
 //   and an arrival filed as a note;
 // * UC-WRK-50 check 18 - *Move to another hub* asks the pre-check, says what it found in words and
@@ -154,5 +155,17 @@ test('an arrival in the inbox is filed as a note in a hub (UC-DOC-19 check 6)', 
   await page.getByRole('button', { name: 'File the note' }).click();
   await page.waitForURL(`**/pages/${HANDBOOK.id}`, { timeout: 5_000 });
   assert.deepEqual(filed, [{ hub_id: PD.id }]);
+  assert.deepEqual(failures, []);
+});
+
+test('offline the note says that writing it waits for a connection (UC-DOC-19 check 7)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures } = await opened(browser, t);
+  await page.context().setOffline(true);
+  const notice = page.locator('[data-note-offline]');
+  await notice.waitFor({ timeout: 10_000 });
+  assert.match(await notice.innerText(), /writing it waits for a connection/u);
+  await page.context().setOffline(false);
+  await notice.waitFor({ state: 'detached', timeout: 10_000 });
   assert.deepEqual(failures, []);
 });

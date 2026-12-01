@@ -14568,6 +14568,7 @@
   "app.notes.add_page_below_adds": "Adds the Wiki to this hub.",
   "app.notes.add": "Add",
   "app.notes.moved": "{name} moved to {hub}.",
+  "app.notes.offline_read_only": "You are offline. The note can be read; writing it waits for a connection.",
   "app.notes.make_entry": "Make an entry from this note",
   "app.notes.make_entry_none": "This hub has no collection to make an entry in.",
   "app.notes.make_entry_title": "Make an entry from “{title}”",

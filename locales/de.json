@@ -14568,6 +14568,7 @@
   "app.notes.add_page_below_adds": "Fügt diesem Hub das Wiki hinzu.",
   "app.notes.add": "Hinzufügen",
   "app.notes.moved": "{name} ist nach {hub} verschoben.",
+  "app.notes.offline_read_only": "Du bist offline. Die Notiz ist lesbar; schreiben kannst du sie wieder mit einer Verbindung.",
   "app.notes.make_entry": "Eintrag aus dieser Notiz machen",
   "app.notes.make_entry_none": "Dieser Hub hat keine Sammlung, in der ein Eintrag entstehen kann.",
   "app.notes.make_entry_title": "Eintrag aus „{title}“ machen",

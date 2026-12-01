@@ -40,6 +40,7 @@
   import { containers } from '../lib/data/containers.svelte.ts';
   import { engine } from '../lib/data/engine.ts';
   import { manifest } from '../lib/data/capabilities.svelte.ts';
+  import { live } from '../lib/data/live.svelte.ts';
   import { modules } from '../lib/data/modules.svelte.ts';
   import { modulesHere } from '../lib/data/modules.ts';
   import HubMoveDialog from '../lib/workspace/HubMoveDialog.svelte';
@@ -683,6 +684,10 @@
 {/snippet}
 <div class="space">
   <section class="page" aria-label={current?.title ?? t('app.pages.title')}>
+    {#if current && !post && live.state === 'offline'}
+      <!-- Offline a note is read from the device's copy and not written (UC-DOC-19 check 7). -->
+      <div data-note-offline><Banner tone="info">{t('app.notes.offline_read_only')}</Banner></div>
+    {/if}
     {#if refusal}
       <Banner tone="danger" dismissLabel={t('app.pages.dismiss')} onDismiss={() => (refusal = undefined)}>{refusal}</Banner>
     {/if}
