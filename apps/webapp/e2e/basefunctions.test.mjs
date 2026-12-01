@@ -14,7 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { sharedChromium } from './browser.mjs';
-import { ALL, GOALS, IT, MAP, PD, id, open, served } from './kompassstub.mjs';
+import { ALL, GOALS, IT, MAP, PD, boardRead, goalRead, id, open, served } from './kompassstub.mjs';
 
 test.after(() => served.close());
 
@@ -43,7 +43,7 @@ test('a board moves to another hub after the pre-check, which says what changes 
   t.after(close);
   const seen = await answering(page, {
     [`/whiteboards/${MAP.id}:move-to-hub-preview`]: { json: { movable: true, obstacles: [], consequences: [] } },
-    [`/whiteboards/${MAP.id}:move-to-hub`]: { json: { ...MAP, hub_id: PD.id, version: 2 } },
+    [`/whiteboards/${MAP.id}:move-to-hub`]: { json: (({ writable: _w, ...board }) => board)(boardRead({ ...MAP, hub_id: PD.id, version: 2 })) },
   });
   await (await boardMenu(page)).getByRole('menuitem', { name: 'Move to another hub' }).click();
   const dialog = page.getByRole('dialog', { name: `Move “${MAP.title}”` });
@@ -62,7 +62,7 @@ test('a board is copied and the copy opens (UC-WRK-50 check 18)', async (t) => {
   const { page, failures, close } = await open(browser, { modulesOn: ALL, owner: true, path: `/whiteboards/${MAP.id}`, ready: (at) => at.locator('[data-board-menu]') });
   t.after(close);
   const copy = { ...MAP, id: id(499) };
-  const seen = await answering(page, { [`/whiteboards/${MAP.id}:copy`]: { status: 201, json: { ...copy, elements: [], writable: true } } });
+  const seen = await answering(page, { [`/whiteboards/${MAP.id}:copy`]: { status: 201, json: boardRead(copy) } });
   await (await boardMenu(page)).getByRole('menuitem', { name: 'Copy board' }).click();
   await page.waitForURL(`**/whiteboards/${copy.id}`, { timeout: 5_000 });
   assert.equal(seen.length, 1);
@@ -91,7 +91,10 @@ test('an object is copied from its menu and the copy opens (UC-WRK-50 check 18)'
   t.after(close);
   const copy = id(990);
   const seen = await answering(page, {
-    [`/cis/${server}:copy`]: { status: 201, json: { id: copy, hub_id: IT.id, class: 'server', name: 'srv-app-00', stage: 'PRODUCTION', status: 'ACTIVE', attributes: {}, provenance: {}, version: 1 } },
+    [`/cis/${server}:copy`]: { status: 201, json: {
+      id: copy, hub_id: IT.id, class: 'server', name: 'srv-app-00', stage: 'IN_USE', status: 'OK', attributes: {}, provenance: {},
+      protection: { c: null, i: null, a: null, fixed: [], reason: '' }, quantity: 1, created_at: '2026-12-01T08:00:00Z', updated_at: '2026-12-01T08:00:00Z', version: 1,
+    } },
   });
   await page.getByRole('button', { name: 'Actions for srv-app-00' }).first().click();
   await page.getByRole('menuitem', { name: 'Copy object' }).click();
@@ -106,7 +109,7 @@ test('a goal is copied from its menu and the copy opens (UC-WRK-50 check 18)', a
   const { page, failures, close } = await open(browser, { modulesOn: ALL, owner: true, path: `/goals/${goal.id}` });
   t.after(close);
   const copy = id(720);
-  const seen = await answering(page, { [`/goals/${goal.id}:copy`]: { status: 201, json: { ...goal, id: copy } } });
+  const seen = await answering(page, { [`/goals/${goal.id}:copy`]: { status: 201, json: goalRead({ ...goal, id: copy }) } });
   await page.getByRole('button', { name: 'More', exact: true }).first().click();
   await page.getByRole('menuitem', { name: 'Copy goal' }).click();
   await page.waitForURL(`**/goals/${copy}`, { timeout: 5_000 });

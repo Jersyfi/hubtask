@@ -23,11 +23,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { sharedChromium } from './browser.mjs';
-import { ARRIVALS, ENTRIES, IT, PD, PD_PAGES, WEB, open, served } from './kompassstub.mjs';
+import { ACCOUNT, ARRIVALS, ENTRIES, IT, PD, PD_PAGES, WEB, open, served } from './kompassstub.mjs';
 
 test.after(() => served.close());
 
 const HANDBOOK = PD_PAGES[0];
+
+/** A note as the contract's `Page` answers it. */
+function asPage({ order_key: _order, ...found }) {
+  return {
+    icon: null, position: 'a1', content_language: 'en', owner_id: null, verified_until: null, verified_at: null, verified_by: null, due_for_review: false,
+    archived: false, restricted: false, daily_for: null, trashed_at: null, created_by: ACCOUNT.id, created_at: '2026-11-01T08:00:00Z',
+    updated_by: ACCOUNT.id, updated_at: '2026-11-06T10:00:00Z', ...found,
+  };
+}
+/** An entry as the contract's `WorkItem` answers it. */
+const asEntry = ({ labels: _labels, ...found }) => found;
 
 /** The handbook opened by its owner in a hub without the Wiki; answers the move and the switch. */
 async function opened(browser, t, { owner = true } = {}) {
@@ -43,7 +54,7 @@ async function opened(browser, t, { owner = true } = {}) {
     }
     if (path === `/pages/${HANDBOOK.id}:move-to-hub` && request.method() === 'POST') {
       seen.moves.push(request.postDataJSON());
-      return route.fulfill({ json: { ...HANDBOOK, hub_id: IT.id, version: 2 } });
+      return route.fulfill({ json: asPage({ ...HANDBOOK, hub_id: IT.id, version: 2 }) });
     }
     if (path === '/tenant/modules/KNOWLEDGE' && request.method() === 'PUT') {
       seen.switches.push(request.postDataJSON());
@@ -109,7 +120,7 @@ test('a note makes an entry in a collection of its hub and stays (UC-DOC-19 chec
   const made = [];
   await page.route(`**/api/v1/pages/${HANDBOOK.id}:make-entry`, (route) => {
     made.push(route.request().postDataJSON());
-    return route.fulfill({ status: 201, json: { ...ENTRIES[0], title: HANDBOOK.title } });
+    return route.fulfill({ status: 201, json: asEntry({ ...ENTRIES[0], title: HANDBOOK.title }) });
   });
   await page.getByRole('button', { name: 'More for this page' }).click();
   await page.getByRole('menuitem', { name: 'Make an entry from this note' }).click();
@@ -129,7 +140,7 @@ test('an entry writes a note about itself, which opens (UC-DOC-19 check 6)', asy
   const asked = [];
   await page.route(`**/api/v1/items/${entry.id}:write-note`, (route) => {
     asked.push(route.request().postDataJSON());
-    return route.fulfill({ status: 201, json: { ...HANDBOOK, title: entry.title } });
+    return route.fulfill({ status: 201, json: asPage({ ...HANDBOOK, title: entry.title }) });
   });
   await page.getByRole('button', { name: `Actions for ${entry.title}` }).first().click();
   await page.getByRole('menuitem', { name: 'Write a note about this entry' }).click();
