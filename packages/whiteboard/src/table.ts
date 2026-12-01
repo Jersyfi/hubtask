@@ -162,8 +162,22 @@ export function tableInBox(id: string, box: { x: number; y: number; width: numbe
   };
 }
 
-/** The members a change of a table's shape writes. */
-export type Reshaped = Required<Pick<Element, 'rows' | 'cols' | 'cells' | 'col_widths' | 'width'>>;
+/**
+ * A row or a column put in or taken out at a place: what the live document applies to the table's
+ * order of rows or columns, so that a cell another person writes at the same moment stays with its
+ * row and column (`specification-client.md` §3.2). `width` is a new column's.
+ */
+export interface TableEdit { line: 'row' | 'col'; insert: boolean; at: number; width?: number }
+
+/** The key under which a change of a table's shape carries its edit; a symbol, so no saved scene or copy carries it. */
+export const TABLE_EDIT: unique symbol = Symbol('table edit');
+
+/**
+ * The members a change of a table's shape writes. A row or a column put in or taken out also carries
+ * its edit (`TABLE_EDIT`): the live document applies the edit and takes the grid it answers as its
+ * result, rather than writing the grid by places.
+ */
+export type Reshaped = Required<Pick<Element, 'rows' | 'cols' | 'cells' | 'col_widths' | 'width'>> & { [TABLE_EDIT]?: TableEdit };
 
 /** A row put in before `at` (0 to rows); undefined at the limit. */
 export function insertRow(t: Element, at: number): Reshaped | undefined {
@@ -171,7 +185,7 @@ export function insertRow(t: Element, at: number): Reshaped | undefined {
   if (rows >= MAX_ROWS || at < 0 || at > rows) return undefined;
   const grid = gridOf(t);
   grid.splice(at, 0, Array.from({ length: tableShape(t).cols }, () => ''));
-  return reshaped(grid, widthsOf(t));
+  return { ...reshaped(grid, widthsOf(t)), [TABLE_EDIT]: { line: 'row', insert: true, at } };
 }
 
 /** A column put in before `at` (0 to cols), as wide as its neighbour; undefined at the limit. */
@@ -179,8 +193,10 @@ export function insertCol(t: Element, at: number): Reshaped | undefined {
   const { cols } = tableShape(t);
   if (cols >= MAX_COLS || at < 0 || at > cols) return undefined;
   const widths = widthsOf(t);
-  widths.splice(at, 0, widths[Math.max(0, at - 1)] ?? NEW_COL_WIDTH);
-  return reshaped(gridOf(t).map((row) => { const next = row.slice(); next.splice(at, 0, ''); return next; }), widths);
+  const width = widths[Math.max(0, at - 1)] ?? NEW_COL_WIDTH;
+  widths.splice(at, 0, width);
+  const grid = gridOf(t).map((row) => { const next = row.slice(); next.splice(at, 0, ''); return next; });
+  return { ...reshaped(grid, widths), [TABLE_EDIT]: { line: 'col', insert: true, at, width } };
 }
 
 /** A row taken out; undefined where it is the table's last. */
@@ -189,7 +205,7 @@ export function removeRow(t: Element, at: number): Reshaped | undefined {
   if (rows <= 1 || at < 0 || at >= rows) return undefined;
   const grid = gridOf(t);
   grid.splice(at, 1);
-  return reshaped(grid, widthsOf(t));
+  return { ...reshaped(grid, widthsOf(t)), [TABLE_EDIT]: { line: 'row', insert: false, at } };
 }
 
 /** A column taken out; undefined where it is the table's last. */
@@ -198,7 +214,7 @@ export function removeCol(t: Element, at: number): Reshaped | undefined {
   if (cols <= 1 || at < 0 || at >= cols) return undefined;
   const widths = widthsOf(t);
   widths.splice(at, 1);
-  return reshaped(gridOf(t).map((row) => row.filter((_, c) => c !== at)), widths);
+  return { ...reshaped(gridOf(t).map((row) => row.filter((_, c) => c !== at)), widths), [TABLE_EDIT]: { line: 'col', insert: false, at } };
 }
 
 /** A column's width set, within what the server stores and no narrower than `least`. */

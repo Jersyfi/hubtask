@@ -190,76 +190,239 @@ test('two people typing in two cells at once keep both; in the same cell both se
   assert.equal(one.get('t')?.cells?.[1]?.[1], 'Bert');
 });
 
-test('one inserts a row while the other types below it at once: the words land at their former place, as §3.2 accepts', () => {
-  // Offline at once, then merged, both orders of the two devices' ids. Rows: the head, "a", "b".
+/** A table's cell written as the field commits it: the grid as the writer sees it, one cell changed. */
+function type(board: Board, row: number, col: number, words: string): void {
+  const grid = (board.get('t')?.cells ?? []).map((line) => line.slice());
+  (grid[row] as string[])[col] = words;
+  board.update('t', { cells: grid });
+}
+
+/** A change of the table's shape, as the board store writes it. */
+function reshape(board: Board, change: (t: Element) => Partial<Element> | undefined): void {
+  const patch = change(board.get('t') as Element);
+  assert.ok(patch, 'the change is refused');
+  board.update('t', patch);
+}
+
+/**
+ * Two people change one table offline at once, then meet: for both orders of their devices' ids,
+ * each device takes the other's update, and a third device takes both, Anna's first and then Bert's,
+ * and Bert's first. Answers each run's merged table, once every device holds the same one.
+ */
+function concurrently(start: Element, anna: (b: Board) => void, bert: (b: Board) => void, check: (merged: Element, devices: Board[]) => void): void {
   for (const [annaId, bertId] of [[1, 2], [2, 1]] as const) {
-    const a = new Y.Doc(); a.clientID = annaId;
-    const b = new Y.Doc(); b.clientID = bertId;
-    const anna = new Board(a);
-    anna.add({ ...table(3, 2), cells: [['Was', 'Wer'], ['a', ''], ['b', '']] });
-    Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
-    const bert = new Board(b);
-    const before = anna.get('t') as Element;
-    // Anna puts a row above "a"; Bert types beside "b", in a cell that was empty.
-    anna.update('t', insertRow(before, 1) ?? {});
-    const typed = (bert.get('t')?.cells ?? []).map((row) => row.slice());
-    (typed[2] as string[])[1] = 'Bert';
-    bert.update('t', { cells: typed });
-    Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
-    Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
-    const merged = anna.get('t') as Element;
-    assert.deepEqual(bert.get('t'), merged, 'the two devices differ');
-    assert.ok(serverTakes(merged), 'the merged table is no table the server takes');
+    for (const annaFirst of [true, false]) {
+      const a = new Y.Doc(); a.clientID = annaId;
+      const b = new Y.Doc(); b.clientID = bertId;
+      const c = new Y.Doc(); c.clientID = 3;
+      const one = new Board(a);
+      one.add(start);
+      const common = Y.encodeStateAsUpdate(a);
+      Y.applyUpdate(b, common);
+      Y.applyUpdate(c, common);
+      const two = new Board(b);
+      const three = new Board(c);
+      const was = { a: Y.encodeStateVector(a), b: Y.encodeStateVector(b) };
+      anna(one);
+      bert(two);
+      const fromAnna = Y.encodeStateAsUpdate(a, was.a);
+      const fromBert = Y.encodeStateAsUpdate(b, was.b);
+      for (const [doc, update] of (annaFirst ? [[c, fromAnna], [c, fromBert]] : [[c, fromBert], [c, fromAnna]]) as [Y.Doc, Uint8Array][]) Y.applyUpdate(doc, update);
+      if (annaFirst) { Y.applyUpdate(b, fromAnna); Y.applyUpdate(a, fromBert); } else { Y.applyUpdate(a, fromBert); Y.applyUpdate(b, fromAnna); }
+      const devices = [one, two, three];
+      const merged = one.get('t') as Element;
+      for (const device of devices) assert.deepEqual(device.elements(), one.elements(), 'the devices differ');
+      assert.ok(serverTakes(merged), `no table the server takes: ${JSON.stringify(merged.cells)}`);
+      check(merged, devices);
+    }
+  }
+}
+
+test('one inserts a row above while the other types below: the words stay with their row, nothing is lost', () => {
+  // Bert types beside "b", in a cell that was empty, and rewrites "y" beside "c".
+  const start = { ...table(4, 2), cells: [['Was', 'Wer'], ['a', 'x'], ['b', ''], ['c', 'y']] };
+  concurrently(start, (anna) => reshape(anna, (t) => insertRow(t, 1)), (bert) => { type(bert, 2, 1, 'Bert'); type(bert, 3, 1, 'Berta'); }, (merged) => {
+    assert.deepEqual(merged.cells, [['Was', 'Wer'], ['', ''], ['a', 'x'], ['b', 'Bert'], ['c', 'Berta']]);
+  });
+});
+
+test('one inserts a column before while the other types after it: the words stay with their column, nothing is lost', () => {
+  const start = { ...table(2, 3), cells: [['a', 'b', 'c'], ['d', '', 'f']] };
+  concurrently(start, (anna) => reshape(anna, (t) => insertCol(t, 0)), (bert) => { type(bert, 1, 1, 'Bert'); type(bert, 1, 2, 'F'); }, (merged) => {
+    assert.deepEqual(merged.cells, [['', 'a', 'b', 'c'], ['', 'd', 'Bert', 'F']]);
+    assert.equal(merged.col_widths?.length, 4);
+  });
+});
+
+test('both insert a row at the same place: both rows stand, in one order on every device, no cell lost', () => {
+  const start = { ...table(2, 2), cells: [['h', 'i'], ['x', 'y']] };
+  concurrently(start, (anna) => { reshape(anna, (t) => insertRow(t, 1)); type(anna, 1, 0, 'Anna'); }, (bert) => { reshape(bert, (t) => insertRow(t, 1)); type(bert, 1, 1, 'Bert'); }, (merged) => {
     assert.equal(merged.rows, 4);
-    // "b" moved down a row with Anna's insert; Bert's words stayed at the place he typed them, now
-    // beside "a" - the case §3.2 accepts and does not build against. Nothing is lost here.
-    assert.deepEqual(merged.cells, [['Was', 'Wer'], ['', ''], ['a', 'Bert'], ['b', '']]);
-  }
+    assert.deepEqual([merged.cells?.[0], merged.cells?.[3]], [['h', 'i'], ['x', 'y']]);
+    const middle = [merged.cells?.[1], merged.cells?.[2]];
+    assert.ok(JSON.stringify(middle) === JSON.stringify([['Anna', ''], ['', 'Bert']]) || JSON.stringify(middle) === JSON.stringify([['', 'Bert'], ['Anna', '']]), JSON.stringify(middle));
+  });
 });
 
-test('one inserts a row while the other rewrites a cell below it at once: one of the two words at that place is kept', () => {
-  // Beyond §3.2's sentence: where the moved row brings words to the place the other wrote, the two
-  // writes meet at one key and one of them is kept - "x" of the moved row or Bert's word, by the
-  // devices' ids; the other is gone. The shape stays valid and both devices agree.
+test('one removes a row while the other types in it: the row is gone on every device with the words typed there, the table valid', () => {
+  const start = { ...table(3, 2), cells: [['h', 'i'], ['gone', ''], ['stay', '']] };
+  concurrently(start, (anna) => reshape(anna, (t) => removeRow(t, 1)), (bert) => type(bert, 1, 1, 'Bert'), (merged, devices) => {
+    assert.deepEqual(merged.cells, [['h', 'i'], ['stay', '']]);
+    // The words typed in the removed row are left without their row; settling takes them out, the projection unchanged.
+    for (const device of devices) {
+      assert.equal(device.settleTable('t'), 0);
+      assert.deepEqual(device.get('t'), merged);
+      const cells = (device.doc.getMap('elements').get('t') as Y.Map<unknown>).get('cells') as Y.Map<string>;
+      assert.deepEqual([...cells.values()].sort(), ['h', 'i', 'stay']);
+    }
+  });
+});
+
+test('one removes a row while the other types in another: the words stay with their row', () => {
+  const start = { ...table(3, 2), cells: [['h', 'i'], ['gone', ''], ['stay', '']] };
+  concurrently(start, (anna) => reshape(anna, (t) => removeRow(t, 1)), (bert) => type(bert, 2, 1, 'Bert'), (merged) => {
+    assert.deepEqual(merged.cells, [['h', 'i'], ['stay', 'Bert']]);
+  });
+});
+
+test('both write the same cell: one value on every device, the later write by the devices\' order', () => {
   const kept = new Set<string>();
-  for (const [annaId, bertId] of [[1, 2], [2, 1]] as const) {
-    const a = new Y.Doc(); a.clientID = annaId;
-    const b = new Y.Doc(); b.clientID = bertId;
-    const anna = new Board(a);
-    anna.add({ ...table(3, 2), cells: [['Was', 'Wer'], ['a', 'x'], ['b', 'y']] });
-    Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
-    const bert = new Board(b);
-    anna.update('t', insertRow(anna.get('t') as Element, 1) ?? {});
-    const typed = (bert.get('t')?.cells ?? []).map((row) => row.slice());
-    (typed[2] as string[])[1] = 'Bert';
-    bert.update('t', { cells: typed });
-    Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
-    Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
-    const merged = anna.get('t') as Element;
-    assert.deepEqual(bert.get('t'), merged);
-    assert.ok(serverTakes(merged));
-    assert.deepEqual(merged.cells?.map((row) => row[0]), ['Was', '', 'a', 'b']);
-    const at = merged.cells?.[2]?.[1] ?? '';
-    assert.ok(['x', 'Bert'].includes(at), at);
+  concurrently(table(2, 2), (anna) => type(anna, 1, 1, 'Anna'), (bert) => type(bert, 1, 1, 'Bert'), (merged) => {
+    const at = merged.cells?.[1]?.[1] ?? '';
+    assert.ok(['Anna', 'Bert'].includes(at), at);
     kept.add(at);
-    // "y" moved to the row below with "b", whoever's write is kept at the place above.
-    assert.equal(merged.cells?.[3]?.[1], 'y');
-  }
-  assert.equal(kept.size, 2, 'the kept write follows the devices\' ids, so each order keeps the other');
+    assert.deepEqual(merged.cells?.[0], ['0.0', '0.1']);
+  });
+  assert.equal(kept.size, 2, 'which write is kept follows the devices\' ids');
 });
 
-test('a table\'s change is one step to undo, its cells and its shape together', () => {
+test('one sets a column\'s width while the other inserts a column before it: the width stays with its column', () => {
+  const start = { ...table(1, 2), col_widths: [100, 120], width: 220 };
+  concurrently(start, (anna) => reshape(anna, (t) => withWidth(t, 1, 300)), (bert) => reshape(bert, (t) => insertCol(t, 1)), (merged) => {
+    assert.deepEqual(merged.col_widths, [100, 100, 300]);
+    assert.deepEqual(merged.cells, [['0.0', '', '0.1']]);
+  });
+});
+
+test('both add a row at 99: the projection keeps 100 rows; an empty row past them is taken out, one with words kept unsaved and said', () => {
+  const start = table(99, 1);
+  // Neither writes words in the new row: whichever falls past 100 is empty, and settling takes it out.
+  concurrently(start, (anna) => reshape(anna, (t) => insertRow(t, 99)), (bert) => reshape(bert, (t) => insertRow(t, 99)), (merged, devices) => {
+    assert.equal(merged.rows, 100);
+    for (const device of devices) assert.equal(device.settleTable('t'), 0);
+    for (const device of devices) assert.equal(((device.doc.getMap('elements').get('t') as Y.Map<unknown>).get('row_ids') as Y.Array<string>).length, 100);
+  });
+  // Both write words in their new row: the one past 100 is kept, not drawn, not saved, and said;
+  // once a row is taken out it stands again.
+  concurrently(start, (anna) => { reshape(anna, (t) => insertRow(t, 99)); type(anna, 99, 0, 'Anna'); }, (bert) => { reshape(bert, (t) => insertRow(t, 99)); type(bert, 99, 0, 'Bert'); }, (merged, devices) => {
+    assert.equal(merged.rows, 100);
+    const shown = merged.cells?.[99]?.[0] ?? '';
+    assert.ok(['Anna', 'Bert'].includes(shown), shown);
+    for (const device of devices) assert.equal(device.settleTable('t'), 1, 'one row with words stands past the limit');
+    const [one] = devices as [Board];
+    assert.deepEqual(one.get('t'), merged, 'settling changes nothing drawn');
+    reshape(one, (t) => removeRow(t, 0));
+    const after = one.get('t') as Element;
+    assert.equal(after.rows, 100);
+    assert.deepEqual(after.cells?.slice(-2).map((row) => row[0]).sort(), ['Anna', 'Bert']);
+    assert.equal(one.settleTable('t'), 0);
+    assert.ok(serverTakes(after));
+  });
+});
+
+test('random changes on two devices at once always leave both with one table the server takes', () => {
+  let seed = 11;
+  const r = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+  const at = (most: number) => Math.floor(r() * (most + 1));
+  const act = (board: Board) => {
+    const t = board.get('t') as Element;
+    const rows = t.rows ?? 1;
+    const cols = t.cols ?? 1;
+    const pick = r();
+    const patch = pick < 0.2 ? insertRow(t, at(rows)) : pick < 0.3 ? insertCol(t, at(cols)) : pick < 0.42 ? removeRow(t, at(rows - 1)) : pick < 0.5 ? removeCol(t, at(cols - 1))
+      : pick < 0.6 ? withWidth(t, at(cols - 1), r() * 400) : pick < 0.68 ? filled(t, { row: at(rows - 1), col: at(cols - 1) }, [['p', 'q'], ['r', 's']]) : undefined;
+    if (patch) board.update('t', patch);
+    else type(board, at(rows - 1), at(cols - 1), `w${Math.floor(r() * 1000)}`);
+  };
+  for (let round = 0; round < 150; round++) {
+    const start = { ...table(1 + at(6), 1 + at(4)) };
+    start.col_widths = Array.from({ length: start.cols ?? 1 }, () => 100);
+    concurrently(start, (anna) => { for (let n = at(4); n >= 0; n--) act(anna); }, (bert) => { for (let n = at(4); n >= 0; n--) act(bert); }, (merged, devices) => {
+      for (const device of devices) device.settleTable('t');
+      for (const device of devices) assert.deepEqual(device.get('t'), merged, 'settling changes nothing drawn');
+      assert.equal(merged.cells?.length, merged.rows);
+    });
+  }
+});
+
+test('a row or a column put in or taken out is one step to undo and to redo, its cells and widths restored', () => {
+  const board = new Board(new Y.Doc());
+  const start = { ...table(3, 3), col_widths: [100, 140, 180], width: 420 };
+  board.add(start);
+  const history = board.history();
+  const before = board.get('t') as Element;
+  for (const change of [(t: Element) => insertRow(t, 1), (t: Element) => insertCol(t, 0), (t: Element) => removeRow(t, 1), (t: Element) => removeCol(t, 1)]) {
+    history.stopCapturing();
+    reshape(board, change);
+    history.stopCapturing();
+    const after = board.get('t') as Element;
+    assert.notDeepEqual(after, before);
+    assert.ok(history.undo());
+    assert.deepEqual(board.get('t'), before, 'undone, the table stands as before');
+    assert.ok(history.redo());
+    assert.deepEqual(board.get('t'), after, 'redone, the change stands again');
+    assert.ok(history.undo());
+  }
+  // A column taken out and back brings its width and its words.
+  history.stopCapturing();
+  reshape(board, (t) => removeCol(t, 2));
+  history.stopCapturing();
+  history.undo();
+  assert.deepEqual(board.get('t')?.col_widths, [100, 140, 180]);
+  assert.deepEqual(board.get('t')?.cells?.map((row) => row[2]), ['0.2', '1.2', '2.2']);
+});
+
+test('a table copied, pasted or brought back gets ids of its own: a row put into one leaves the other as it was', async () => {
+  const { copy, paste } = await import('../src/index.ts');
   const board = new Board(new Y.Doc());
   board.add(table(2, 2));
-  const history = board.history();
-  const t = board.get('t') as Element;
-  history.stopCapturing();
-  board.update('t', insertRow(t, 1) as Partial<Element>);
-  history.stopCapturing();
-  assert.equal(board.get('t')?.rows, 3);
-  history.undo();
-  assert.deepEqual(board.get('t')?.cells, t.cells);
-  assert.equal(board.get('t')?.rows, 2);
+  let n = 0;
+  const [pasted] = paste(copy(board.elements(), ['t']), { x: 0, y: 500 }, () => `p${++n}`);
+  assert.ok(pasted);
+  board.addAll([pasted]);
+  const live = (id: string) => (board.doc.getMap('elements').get(id) as Y.Map<unknown>);
+  const ids = (id: string, key: string) => (live(id).get(key) as Y.Array<string>).toArray();
+  for (const key of ['row_ids', 'col_ids']) assert.equal(ids('t', key).filter((line) => ids(pasted.id, key).includes(line)).length, 0, key);
+  reshape(board, (t) => insertRow(t, 0));
+  assert.equal(board.get(pasted.id)?.rows, 2);
+  assert.deepEqual(board.get(pasted.id)?.cells, table(2, 2).cells);
+  // The saved scene carries no id of a row or a column.
+  assert.equal(JSON.stringify(board.scene()).includes('row_ids'), false);
+});
+
+test('a table of a newer client keeps a member this one does not know through cells written and rows put in', () => {
+  const board = new Board(new Y.Doc());
+  board.seed([{ ...table(2, 2), glow: 'soft' } as unknown as Element]);
+  type(board, 0, 0, 'Neu');
+  reshape(board, (t) => insertRow(t, 1));
+  const [saved] = board.scene() as unknown as Record<string, unknown>[];
+  assert.equal(saved?.glow, 'soft');
+  assert.deepEqual(saved?.cells, [['Neu', '0.1'], ['', ''], ['1.0', '1.1']]);
+});
+
+test('a board full of tables with short words seeds in updates the server takes', () => {
+  const words = (r: number, c: number) => `${r}${c}`;
+  const tables: Element[] = Array.from({ length: 150 }, (_, i) => ({
+    ...table(MAX_ROWS, MAX_COLS), id: `t${i}`, cells: Array.from({ length: MAX_ROWS }, (__, r) => Array.from({ length: MAX_COLS }, (___, c) => words(r, c))),
+  }));
+  const doc = new Y.Doc();
+  let largest = 0;
+  doc.on('update', (update: Uint8Array) => { largest = Math.max(largest, update.byteLength); });
+  assert.ok(new Board(doc).seed(tables));
+  assert.ok(largest < 512 * 1024, `an update of ${largest} bytes, over half the server's 1 MiB bound`);
+  const peer = new Y.Doc();
+  Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+  assert.deepEqual(new Board(peer).scene(), tables.map((t) => ({ ...t, head: undefined })).map(({ head: _, ...t }) => t));
 });
 
 test('the saved scene carries a table\'s cells as rows of strings, the head row\'s default left out', () => {

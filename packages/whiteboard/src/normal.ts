@@ -46,8 +46,12 @@ export interface Members {
 
 const within = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-MAX_SIZE, Math.min(MAX_SIZE, v)) : 0);
 
-/** Brings an object's members to their stored form in place. */
-export function normaliseMembers(m: Members): void {
+/**
+ * Brings an object's members to their stored form in place. `liveGrid`: a table's rows, columns,
+ * cells and widths are a live document's ordered ids (`specification-client.md` §3.2), brought to
+ * their stored form as a plain table before they are written there, so they are left alone here.
+ */
+export function normaliseMembers(m: Members, liveGrid = false): void {
   const kind = m.get('kind');
   if (typeof kind !== 'string' || !SERVER_KINDS.has(kind)) return;
   for (const [member, kinds] of Object.entries(CARRIED)) {
@@ -61,7 +65,10 @@ export function normaliseMembers(m: Members): void {
       m.set('target', rest);
     }
   }
-  if (kind === 'TABLE') { normaliseTable(m); return; }
+  if (kind === 'TABLE') {
+    if (liveGrid) { if (m.get('head') === true) m.delete('head'); } else normaliseTable(m);
+    return;
+  }
   if (kind !== 'CONNECTOR') return;
   for (const [end, side] of [['from', 'from_side'], ['to', 'to_side']] as const) {
     const at = m.get(end);
@@ -83,7 +90,6 @@ function normaliseTable(m: Members): void {
   if (m.get('rows') !== rows) m.set('rows', rows);
   if (m.get('cols') !== cols) m.set('cols', cols);
   const cells = m.get('cells');
-  // A live document's cells are a nested map, read as a grid of the table's shape; a plain object's are squared here.
   if (Array.isArray(cells)) {
     const grid = gridOf({ rows, cols, cells: cells as string[][] }).map((row) => row.map(storedText));
     if (JSON.stringify(grid) !== JSON.stringify(cells)) m.set('cells', grid);

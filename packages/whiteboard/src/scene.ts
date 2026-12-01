@@ -18,8 +18,7 @@
 import * as Y from 'yjs';
 
 import { normalised, normaliseMembers } from './normal.ts';
-import { tableShape } from './table.ts';
-import { storedText } from './text.ts';
+import { MAX_COLS, MAX_ROWS, NEW_COL_WIDTH, TABLE_EDIT, columnWidth, gridOf, tableShape, type TableEdit } from './table.ts';
 import { freedEnds } from './route.ts';
 import { SceneIndex, type Ranked } from './sceneindex.ts';
 import type { Side } from './sides.ts';
@@ -176,8 +175,20 @@ export function isDefaultMember(kind: string, member: string, value: unknown): b
 const FIELDS = ['kind', 'x', 'y', 'width', 'height', 'text', 'color_token', 'shape', 'from', 'to', 'route', 'start', 'end', 'target', 'locked', 'points', 'pen', 'url', 'group', 'media_id', 'rotation', 'slide', 'text_size', 'text_align',
   'from_side', 'to_side', 'stroke_token', 'stroke_width', 'stroke_style', 'fill', 'rows', 'cols', 'col_widths', 'head'] as const;
 
-/** A table's cells: a nested map keyed by each cell's place, so two people typing in two cells keep both (§3.2). */
+/**
+ * A table in the live document (`specification-client.md` §3.2): its rows' and its columns' ids in
+ * order, its cells in a nested map keyed `<row id>:<column id>` and its columns' widths in one keyed
+ * by column id. A row put in moves no cell's key, so words written by another person at the same
+ * moment stay with their row. The ids never reach the saved scene, which `read` projects.
+ */
+const ROW_IDS = 'row_ids';
+const COL_IDS = 'col_ids';
 const CELLS = 'cells';
+const WIDTHS = 'col_widths';
+/** A table's members the live document holds as its ids, never as the wire's values. */
+const GRID: ReadonlySet<string> = new Set(['rows', 'cols', CELLS, WIDTHS]);
+/** A table's keys of the live document alone. */
+const TABLE_LIVE: ReadonlySet<string> = new Set([ROW_IDS, COL_IDS]);
 /** A table's members: on an object of another kind, which a newer client wrote, kept as they are. */
 const TABLE_MEMBERS: ReadonlySet<string> = new Set(['rows', 'cols', 'col_widths', 'head', CELLS]);
 
@@ -190,6 +201,8 @@ type Stored = Y.Map<unknown>;
 
 /** The origin of a seed's change: not the person's, so not theirs to undo. */
 const SEEDED = Symbol('seeded');
+/** The origin of a table settled after another writer's change (`Board.settleTable`): nobody's to undo. */
+const SETTLED = Symbol('settled');
 
 /**
  * The JSON of one seed's update at most. Measured, an update is about 1.45 times its objects' JSON
@@ -477,7 +490,7 @@ export class Board {
       let end = start;
       let bytes = 0;
       while (end < all.length) {
-        const size = encoder.encode(JSON.stringify(all[end])).byteLength;
+        const size = encoder.encode(JSON.stringify(all[end])).byteLength + idBytes(all[end] as Element);
         if (end > start && bytes + size > SEED_PART_BYTES) break;
         bytes += size;
         end++;
@@ -532,10 +545,56 @@ export class Board {
           if (came.has(String(stored.get('from') ?? '')) || came.has(String(stored.get('to') ?? ''))) ids.add(id);
         });
       }
-      changed(ids, structural, transaction.local && transaction.origin !== SEEDED);
+      changed(ids, structural, transaction.local && transaction.origin !== SEEDED && transaction.origin !== SETTLED);
     };
     this.#map.observeDeep(handler);
     return () => this.#map.unobserveDeep(handler);
+  }
+
+  /**
+   * A table after another writer's change (`specification-client.md` §3.2): a row or a column past
+   * the limits that holds no words is taken out, and a cell or a width whose row or column was taken
+   * out goes with it. None of it is in the saved scene, so nothing is saved for it and nobody undoes
+   * it. Answers how many rows and columns past the limits hold words: kept, not drawn, not saved.
+   */
+  settleTable(id: string): number {
+    const stored = this.#map.get(id);
+    if (!stored || stored.get('kind') !== 'TABLE') return 0;
+    const rowIds = idsOf(stored, ROW_IDS);
+    const colIds = idsOf(stored, COL_IDS);
+    const cells = stored.get(CELLS);
+    const widths = stored.get(WIDTHS);
+    const rowSet = new Set(rowIds);
+    const colSet = new Set(colIds);
+    const worded = new Set<string>();
+    const orphans: string[] = [];
+    if (cells instanceof Y.Map) {
+      for (const key of cells.keys()) {
+        const [row = '', col = ''] = key.split(':');
+        if (!rowSet.has(row) || !colSet.has(col)) orphans.push(key);
+        else { worded.add(row); worded.add(col); }
+      }
+    }
+    const lonely = widths instanceof Y.Map ? [...widths.keys()].filter((key) => !colSet.has(key)) : [];
+    const rowsPast = rowIds.slice(MAX_ROWS);
+    const colsPast = colIds.slice(MAX_COLS);
+    const emptyPast = [...rowsPast, ...colsPast].filter((line) => !worded.has(line));
+    if (orphans.length > 0 || lonely.length > 0 || emptyPast.length > 0) {
+      this.doc.transact(() => {
+        for (const key of orphans) (cells as Y.Map<string>).delete(key);
+        for (const key of lonely) (widths as Y.Map<number>).delete(key);
+        for (const [key, past] of [[ROW_IDS, rowsPast], [COL_IDS, colsPast]] as const) {
+          const order = stored.get(key) as Y.Array<string>;
+          for (const line of past) {
+            if (worded.has(line)) continue;
+            const at = order.toArray().indexOf(line);
+            if (at >= 0) order.delete(at, 1);
+            if (key === COL_IDS && widths instanceof Y.Map) widths.delete(line);
+          }
+        }
+      }, SETTLED);
+    }
+    return [...rowsPast, ...colsPast].filter((line) => worded.has(line)).length;
   }
 
   #top(): number {
@@ -552,14 +611,14 @@ export class Board {
 function write(stored: Stored, patch: Partial<Element>): void {
   const isNew = stored.doc === null;
   const fields = isNew ? normalised(patch) : patch;
+  const isTable = (isNew ? fields.kind : stored.get('kind')) === 'TABLE';
   for (const field of FIELDS) {
-    if (!(field in fields)) continue;
+    if (!(field in fields) || (isTable && GRID.has(field))) continue;
     const value = fields[field];
     if (value === null || value === undefined) stored.delete(field);
     else stored.set(field, value);
   }
-  const isTable = (isNew ? fields.kind : stored.get('kind')) === 'TABLE';
-  if (isTable && CELLS in fields) writeCells(stored, fields.cells, isNew);
+  if (isTable) writeGrid(stored, fields, isNew);
   // A member this client does not know - in `extra`, or as a scene or a paste carries it - is
   // kept as it came.
   const unknown: Record<string, unknown> = { ...fields.extra };
@@ -567,42 +626,151 @@ function write(stored: Stored, patch: Partial<Element>): void {
     if (!KNOWN.has(key)) unknown[key] = value;
   }
   for (const [key, value] of Object.entries(unknown)) {
-    if (LIVE_ONLY.has(key) || KNOWN.has(key) || (isTable && key === CELLS)) continue;
+    if (LIVE_ONLY.has(key) || KNOWN.has(key) || (isTable && (key === CELLS || TABLE_LIVE.has(key)))) continue;
     if (value === undefined) stored.delete(key);
     else stored.set(key, value);
   }
-  if (!isNew) normaliseMembers(stored);
+  if (!isNew) normaliseMembers(stored, true);
+}
+
+/** A new id of a table's row or column: unique within its table, never in the saved scene. */
+function lineId(): string {
+  return crypto.randomUUID().replaceAll('-', '').slice(0, 12);
+}
+
+/** A table's row or column ids, in order. */
+function idsOf(stored: Stored, key: string): string[] {
+  const held = stored.get(key);
+  return held instanceof Y.Array ? (held.toArray() as string[]) : [];
+}
+
+/** A nested type of a table's map, made where it is missing. */
+function nested<T extends Y.Array<string> | Y.Map<unknown>>(stored: Stored, key: string, make: () => T): T {
+  const held = stored.get(key);
+  if (held instanceof Y.AbstractType) return held as T;
+  const made = make();
+  stored.set(key, made);
+  return made;
+}
+
+/** How much a table's ids add to its JSON in the live document: each row's and column's id and each written cell's key. */
+function idBytes(e: Element): number {
+  if (e.kind !== 'TABLE') return 0;
+  const written = (e.cells ?? []).reduce((n, row) => n + (Array.isArray(row) ? row.filter((v) => v !== '').length : 0), 0);
+  return 16 * ((e.rows ?? 0) + (e.cols ?? 0)) + 28 * written;
+}
+
+/** A table's grid as the live document holds it. */
+interface LiveGrid { rowIds: string[]; colIds: string[]; grid: Pick<Element, 'rows' | 'cols' | 'cells' | 'col_widths'> }
+
+/**
+ * A table's projection (§3.2): the first 100 rows and 20 columns in their order, at least one of
+ * each, every cell's words by its row's and column's ids, and the columns' widths where a column
+ * has one - a column without one, put in by another writer at the same moment, as wide as the one
+ * before it.
+ */
+function readGrid(stored: Stored): LiveGrid {
+  const rowIds = idsOf(stored, ROW_IDS).slice(0, MAX_ROWS);
+  const colIds = idsOf(stored, COL_IDS).slice(0, MAX_COLS);
+  const rows = Math.max(1, rowIds.length);
+  const cols = Math.max(1, colIds.length);
+  const held = stored.get(CELLS);
+  const cells = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (__, c) => {
+    const value = held instanceof Y.Map && rowIds[r] && colIds[c] ? held.get(`${rowIds[r]}:${colIds[c]}`) : undefined;
+    return typeof value === 'string' ? value : '';
+  }));
+  const grid: LiveGrid['grid'] = { rows, cols, cells };
+  const widths = stored.get(WIDTHS);
+  const own = colIds.map((col) => (widths instanceof Y.Map ? widths.get(col) : undefined));
+  if (own.some((w) => typeof w === 'number')) {
+    let before = NEW_COL_WIDTH;
+    grid.col_widths = Array.from({ length: cols }, (_, c) => {
+      const w = own[c];
+      before = typeof w === 'number' ? columnWidth(w) : before;
+      return before;
+    });
+  }
+  return { rowIds, colIds, grid };
 }
 
 /**
- * Writes a table's grid into its nested map: only the cells whose words changed, an empty cell as
- * no key, a place past the grid taken out. A change of the table's shape rewrites the keys after it
- * in the same transaction (§3.2).
+ * Writes a table's grid into the live document (§3.2). A new table gets an id per row and column. A
+ * row or a column put in or taken out (`TABLE_EDIT`) changes the order of ids alone, its cells and
+ * width with it. Any other grid is written by places as the person sees them now: only the cells and
+ * widths that changed, rows and columns added or taken out at the end.
  */
-function writeCells(stored: Stored, cells: unknown, isNew: boolean): void {
-  if (!Array.isArray(cells)) { if (cells === null) stored.delete(CELLS); return; }
-  let map = stored.get(CELLS);
-  if (!(map instanceof Y.Map) || isNew) {
-    map = new Y.Map<string>();
-    stored.set(CELLS, map);
-  }
-  const into = map as Y.Map<string>;
-  const wanted = new Map<string, string>();
-  cells.forEach((row: unknown, r) => {
-    if (!Array.isArray(row)) return;
-    row.forEach((value: unknown, c) => { if (typeof value === 'string' && value !== '') wanted.set(`${r}:${c}`, storedText(value)); });
-  });
-  for (const key of [...into.keys()]) if (!wanted.has(key)) into.delete(key);
-  for (const [key, value] of wanted) if (into.get(key) !== value) into.set(key, value);
+function writeGrid(stored: Stored, fields: Partial<Element>, isNew: boolean): void {
+  const edit = (fields as { [TABLE_EDIT]?: TableEdit })[TABLE_EDIT];
+  if (!isNew && edit) { applyEdit(stored, edit); return; }
+  if (!isNew && !['rows', 'cols', CELLS, WIDTHS].some((key) => key in fields)) return;
+  const now = isNew ? undefined : readGrid(stored);
+  const rows = fields.rows ?? (Array.isArray(fields.cells) ? fields.cells.length : now?.grid.rows);
+  const cols = fields.cols ?? (Array.isArray(fields.cells?.[0]) ? fields.cells[0].length : now?.grid.cols);
+  const shape = tableShape({ rows, cols });
+  let widths = WIDTHS in fields ? fields.col_widths : now?.grid.col_widths;
+  if (Array.isArray(widths) && widths.length !== shape.cols) widths = Array.from({ length: shape.cols }, (_, c) => widths?.[c] ?? widths?.at(-1) ?? NEW_COL_WIDTH);
+  // Every value written passes the stored form, as a plain table's does.
+  const target = normalised({ kind: 'TABLE', ...shape, cells: gridOf({ ...shape, cells: fields.cells ?? now?.grid.cells }), col_widths: widths ?? null });
+  const rowOrder = nested(stored, ROW_IDS, () => new Y.Array<string>());
+  const colOrder = nested(stored, COL_IDS, () => new Y.Array<string>());
+  const cells = nested(stored, CELLS, () => new Y.Map<unknown>()) as Y.Map<string>;
+  const widthsMap = nested(stored, WIDTHS, () => new Y.Map<unknown>()) as Y.Map<number>;
+  const rowIds = fit(rowOrder, now?.rowIds ?? [], target.rows ?? 1, MAX_ROWS, (line) => dropCells(cells, `${line}:`, true));
+  const colIds = fit(colOrder, now?.colIds ?? [], target.cols ?? 1, MAX_COLS, (line) => { dropCells(cells, `:${line}`, false); widthsMap.delete(line); });
+  rowIds.forEach((row, r) => colIds.forEach((col, c) => {
+    const value = target.cells?.[r]?.[c] ?? '';
+    const key = `${row}:${col}`;
+    if (value === '') { if (!isNew && cells.has(key)) cells.delete(key); } else if (isNew || cells.get(key) !== value) cells.set(key, value);
+  }));
+  const wanted = target.col_widths;
+  if (Array.isArray(wanted)) colIds.forEach((col, c) => { const w = wanted[c] as number; if (isNew || widthsMap.get(col) !== w) widthsMap.set(col, w); });
+  else if (!isNew) for (const key of [...widthsMap.keys()]) widthsMap.delete(key);
 }
 
-/** A table's cells as the live document holds them: a grid of its rows and columns, a missing cell empty. */
-function readCells(stored: Stored, rows: number, cols: number): string[][] {
-  const held = stored.get(CELLS);
-  const at = held instanceof Y.Map
-    ? (r: number, c: number) => held.get(`${r}:${c}`)
-    : (r: number, c: number) => (Array.isArray(held) && Array.isArray(held[r]) ? (held[r] as unknown[])[c] : undefined);
-  return Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (__, c) => { const value = at(r, c); return typeof value === 'string' ? value : ''; }));
+/**
+ * The visible ids of an order brought to a count: ids added at the end of the visible ones, or the
+ * last visible ones taken out with what they hold. Ids past the limit are left as they stand.
+ */
+function fit(order: Y.Array<string>, visible: readonly string[], count: number, most: number, dropped: (line: string) => void): string[] {
+  const ids = visible.slice(0, most);
+  while (ids.length < count) {
+    const line = lineId();
+    order.insert(ids.length, [line]);
+    ids.push(line);
+  }
+  if (ids.length > count) {
+    for (const line of ids.slice(count)) dropped(line);
+    order.delete(count, ids.length - count);
+    ids.length = count;
+  }
+  return ids;
+}
+
+/** Takes out the cells of a row (their keys start so) or of a column (they end so). */
+function dropCells(cells: Y.Map<string>, part: string, isRow: boolean): void {
+  for (const key of [...cells.keys()]) if (isRow ? key.startsWith(part) : key.endsWith(part)) cells.delete(key);
+}
+
+/** A row or a column put in or taken out by its id (§3.2): the order changes, no other cell's key. */
+function applyEdit(stored: Stored, edit: TableEdit): void {
+  const isRow = edit.line === 'row';
+  const most = isRow ? MAX_ROWS : MAX_COLS;
+  const order = nested(stored, isRow ? ROW_IDS : COL_IDS, () => new Y.Array<string>());
+  const visible = order.toArray().slice(0, most);
+  const cells = nested(stored, CELLS, () => new Y.Map<unknown>()) as Y.Map<string>;
+  const widths = nested(stored, WIDTHS, () => new Y.Map<unknown>()) as Y.Map<number>;
+  if (edit.insert) {
+    if (visible.length >= most || edit.at < 0 || edit.at > visible.length) return;
+    const line = lineId();
+    order.insert(edit.at, [line]);
+    if (!isRow && visible.some((col) => widths.has(col))) widths.set(line, columnWidth(edit.width ?? NEW_COL_WIDTH));
+    return;
+  }
+  const line = visible[edit.at];
+  if (line === undefined || visible.length <= 1) return;
+  order.delete(edit.at, 1);
+  dropCells(cells, isRow ? `${line}:` : `:${line}`, isRow);
+  if (!isRow) widths.delete(line);
 }
 
 /** An object as the contract carries it: the members this client does not know beside the others. */
@@ -638,16 +806,13 @@ function read(id: string, stored: Stored): Element {
   const points = stored.get('points');
   if (Array.isArray(points)) element.points = points.map(Number);
   if (element.kind === 'TABLE') {
-    const { rows, cols } = tableShape({ rows: stored.get('rows') as number, cols: stored.get('cols') as number });
-    Object.assign(element, { rows, cols, cells: readCells(stored, rows, cols) });
-    const widths = stored.get('col_widths');
-    if (Array.isArray(widths)) element.col_widths = widths.map(Number);
+    Object.assign(element, readGrid(stored).grid);
     if (stored.get('head') === false) element.head = false;
   }
   let extra: Record<string, unknown> | undefined;
   stored.forEach((value, key) => {
     const isTables = TABLE_MEMBERS.has(key);
-    if (LIVE_ONLY.has(key) || (element.kind === 'TABLE' ? KNOWN.has(key) || isTables : KNOWN.has(key) && !isTables)) return;
+    if (LIVE_ONLY.has(key) || (element.kind === 'TABLE' ? KNOWN.has(key) || isTables || TABLE_LIVE.has(key) : KNOWN.has(key) && !isTables)) return;
     (extra ??= {})[key] = value;
   });
   if (extra) element.extra = extra;

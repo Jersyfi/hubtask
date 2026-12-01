@@ -560,8 +560,10 @@ keys. `specification.md` §2.1 is the authority for every wire name; this table 
 | `fill` | SHAPE | as `specification.md` §2 | — |
 | `from_side`, `to_side` | CONNECTOR | `Side` or absent (automatic) | — |
 | `shape` | SHAPE | the twenty values | — |
-| `rows`, `cols`, `col_widths`, `head` | TABLE | numbers, number array, boolean | — |
-| `cells` | TABLE | **a nested `Y.Map<string>`** keyed `"<row>:<col>"` (§3.2) | — |
+| `head` | TABLE | boolean | — |
+| `row_ids`, `col_ids` | TABLE | **a nested `Y.Array<string>` each**: the rows' and the columns' ids in their order (§3.2); `rows` and `cols` are their lengths | yes |
+| `cells` | TABLE | **a nested `Y.Map<string>`** keyed `"<row id>:<column id>"` (§3.2) | — |
+| `col_widths` | TABLE | **a nested `Y.Map<number>`** keyed by column id (§3.2) | — |
 | `slide` | FRAME | number | — |
 | `z` | all | number | yes |
 | `by` | all | account id | yes |
@@ -579,15 +581,47 @@ person's name at the object while it stands open; a second person may still open
 
 ### 3.2 A table's cells
 
-A table's cells are **one nested `Y.Map` per table**, keyed by the cell's place `"r:c"`, each value
-the cell's Markdown. A flat array of cells, written whole, would make two people who type in two
-cells at once overwrite each other — the case a team filling a table in a meeting has. A nested
-map merges them, because each cell is its own key. Adding or removing a row or a column is one
-transaction that re-keys the cells after it; a cell typed by another person during that same
-second lands at its former place, beside the row or column that moved there; where that row
-brings words to the same place, one of the two writes is kept, by the devices' ids, and the other
-is gone. That case needs two people to change the table's shape and its words before their devices
-meet; it is accepted, not built against (`packages/whiteboard/test/table.test.ts`).
+A table keeps **stable ids** for its rows and columns: one nested `Y.Array` of row ids and one of
+column ids, each in its order; its cells in one nested `Y.Map` keyed `"<row id>:<column id>"`, each
+value the cell's Markdown; its columns' widths in one nested `Y.Map` keyed by column id. An id is
+twelve random hexadecimal characters, made by the device that adds the row or column, and never
+reaches the saved scene. A flat array of cells, written whole, would make two people who type in
+two cells at once overwrite each other — the case a team filling a table in a meeting has; a
+nested map merges them, because each cell is its own key.
+
+Cells are not keyed by their place. Keyed by place, a row put in re-keys every cell below it: words
+another person types below at the same moment land beside the row that moved into their place, and
+where that row brings words to the same key one of the two writes is lost. Keyed by ids, a row put
+in is one id inserted into the order; no other cell's key changes, so the typed words stay with
+their row. Two rows put in at one place both stand, in the order the document gives every device. A
+row taken out is its id taken out and its cells' keys deleted, in one transaction; words another
+person types in that row at the same moment go with the row. A cell or a width whose row or column
+is gone is deleted when a device next settles the table (`Board.settleTable`, below). Columns work
+the same way; a column's width is keyed by its id, so a width set while another person puts a
+column before it stays with its column. Both people writing one cell keep one of the two words, the
+same on every device (the document's last write).
+
+The board store keeps addressing a cell by its row and column number. `table.ts` answers a change
+of shape as the grid after it, with the edit it is (`TABLE_EDIT`: a row or a column, put in or taken
+out, at a place); `Board.update` applies the edit to the order of ids and writes no grid. Any other
+grid — words in a cell, a paste, widths — is written by places as the writer sees them now: only the
+cells and widths that changed, through `normal.ts`, and rows or columns added or taken out at the
+end. A table copied, pasted, duplicated or brought back is written as a new table, with ids of its
+own.
+
+**The saved scene** is the projection: the first 100 rows and the first 20 columns in their order,
+at least one of each, `cells` the grid of their words, `col_widths` the widths where a column has
+one (a column put in without one is as wide as the one before it), `rows` and `cols` the grid's
+size. The server's `checkTable` takes every projection.
+
+**Past the limits at once.** Two people who each add a row to a table of 99 rows leave 101 ids. The
+projection keeps the first 100, so the save never holds a table the server refuses. A device that
+receives another writer's change settles the table: a row or a column past the limits that holds no
+words is taken out; one that holds words is kept in the live document, neither drawn nor saved, and
+the toast says so on every writer's device (`app.whiteboards.table_past_limit`); once a row or a
+column is removed it stands again and is saved. Settling changes nothing drawn, so it saves nothing,
+and nobody undoes it. A table both people emptied to no rows draws one empty row, its id made by the
+first word written in it.
 
 ### 3.3 Order, `z`, and the saved scene
 
@@ -599,8 +633,8 @@ meet; it is accepted, not built against (`packages/whiteboard/test/table.test.ts
   to the identifiers and an inner frame stays over the outer one.
 * **The saved scene** is the objects in drawing order, without `z`, `by` and `covered`, with every
   other key as the live document holds it — the known members and any member or kind the client
-  does not know (A-10). A nested `cells` map is written as `specification.md` §2 sets the wire
-  `cells`.
+  does not know (A-10). A table is written as its projection (§3.2): `rows`, `cols`, the
+  `cells` grid and `col_widths` as `specification.md` §2 sets them, without its ids.
 * **Seeding** a version-1 scene (`Board.seed`, `PKG/scene.ts:323-334`): every member as it stands,
   `z` = the array index. A version-2 scene seeds the same way; its array order already is the
   drawing order. A member absent from a version-1 object means its default (`text_size` M,
@@ -1330,7 +1364,10 @@ ends at the middle of its side with its word, and the row or column whose menu o
 whole. While the space bar is held or the hand is the tool, the edges stand aside. Each cell's
 layout is kept by its words, width and head, so a word typed or a column dragged lays out those
 cells only, and a table draws the rows and columns within the view and its margin; a cell off the
-view is laid out once, for its row's height.
+view is laid out once, for its row's height. A table's cells are kept by its rows' and columns' ids
+in the live document (§3.2), so a row put in while another person types below it keeps that
+person's words with their row; a row or a column put in or taken out is one step to undo, its cells
+and widths with it.
 
 ---
 

@@ -210,3 +210,18 @@ test('every object the client writes, of every kind with any members set, is the
     if (kind === 'TABLE') assert.ok(tableTaken(live), JSON.stringify(live));
   }
 });
+
+test('a table as the server answers it, seeded into the live document by its rows\' and columns\' ids, keeps its key: opening saves nothing', async () => {
+  const { Board, Doc } = await import('@hubtask/whiteboard');
+  const answer = {
+    id: 't', kind: 'TABLE', x: 0, y: 0, width: 320, height: 80, text: '', color_token: null, locked: false, text_size: 14, text_align: 'LEFT', head: true,
+    rows: 2, cols: 2, cells: [['Risk', 'Owner'], ['', 'Jana']], col_widths: [120, 200],
+  };
+  const board = new Board(new Doc());
+  board.seed([answer as never]);
+  assert.equal(sceneKey(board.scene()), sceneKey([answer]));
+  const bare = { ...answer, col_widths: null };
+  const again = new Board(new Doc());
+  again.seed([bare as never]);
+  assert.equal(sceneKey(again.scene()), sceneKey([bare]), 'a table without widths stays without');
+});
