@@ -77,8 +77,8 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S10):** S10 Family: the base and the start, as
-[`specification/build.md`](./specification/build.md) §3 "S10" cuts it.
+**Next step (S10):** S10 Family: the base and the start is in progress; its next step stands in
+[`stages/s10.md`](./stages/s10.md), *Next step*.
 
 ## Decisions
 
