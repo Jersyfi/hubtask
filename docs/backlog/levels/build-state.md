@@ -30,7 +30,7 @@ changes the owner made:
 |---|---|---|
 | Every commit a worker makes | `make check` | the changed packages' gates, about a minute |
 | End of each server stage S1–S4 | `make check`, `make generate` without diff, `make verify`, `make gate-integration` and `make gate-data` (Testcontainers) | migrations, contract and repositories are what CI would catch and a unit run would not |
-| End of each screen stage S5–S10 | `make check`, `pnpm -r build && pnpm -r lint && pnpm -r typecheck && pnpm -r test`, the stage's `make e2e SUITES="…"`; where the stage changed server code, also `make gate-integration` and `make gate-upgrade` | the walks prove the client halves of the checks; the upgrade gate found S6's export defect only at S9 (S9 premise 385) |
+| End of each screen stage S5–S10 | `make check`, `pnpm -r build && pnpm -r lint && pnpm -r typecheck && pnpm -r test`, the stage's `make e2e SUITES="…"`, and from S10 on the whole `make e2e RECORD=1` with `make gate-walks`; where the stage changed server code, also `make gate-integration` and `make gate-upgrade` | the walks prove the client halves of the checks; the upgrade gate found S6's export defect only at S9 (S9 premise 385); the whole walk run found 34 tests red since earlier stages only at S10 (S10 premise 413) |
 | S11, S12 | `make check`, `make gate-docs`, the website builds | templates and words |
 | Before the push (after S13) | `make verify`, `make gate-integration`, `make gate-data`, `make e2e` (every suite), `make gate-pr BODY=… TITLE=…` | the one full local run before the one CI run |
 
