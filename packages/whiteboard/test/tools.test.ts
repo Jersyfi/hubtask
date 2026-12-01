@@ -232,4 +232,7 @@ test('pasted words are counted as the server counts them: past 2,000 characters 
   const copied = readCopied(JSON.stringify({ format: 'hubtask.whiteboard', version: 2, elements: [note('a', joined), note('b', 'x'.repeat(2001)), note('c', 'kurz')] }));
   assert.deepEqual(copied?.elements.map((e) => e.id), ['a', 'c']);
   assert.equal(copied?.tooLong, 1);
+  // A table's cell past the bound leaves its table out, counted and said as a note's words are.
+  const table = { id: 't', kind: 'TABLE', x: 0, y: 0, width: 160, height: 40, rows: 1, cols: 1, cells: [['x'.repeat(2001)]] };
+  assert.equal(readCopied(JSON.stringify({ format: 'hubtask.whiteboard', version: 2, elements: [table] }))?.tooLong, 1);
 });

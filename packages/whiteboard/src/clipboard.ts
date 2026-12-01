@@ -89,7 +89,8 @@ export function readCopied(text: string): Copied | undefined {
     const kept = typeof element?.id === 'string' && typeof element.kind === 'string' && (element.kind as string) !== '' &&
       [element.x ?? 0, element.y ?? 0, element.width ?? 0, element.height ?? 0].every((n) => typeof n === 'number' && Number.isFinite(n)) &&
       keepable(element as Element);
-    if (!kept && typeof element?.text === 'string' && runeCount(element.text) > MAX_TEXT_RUNES) tooLong++;
+    const cells = Array.isArray(element?.cells) ? element.cells.flat() : [];
+    if (!kept && [element?.text, ...cells].some((words) => typeof words === 'string' && runeCount(words) > MAX_TEXT_RUNES)) tooLong++;
     return kept;
   });
   return { format: CLIPBOARD_FORMAT, version: 2, elements: elements.slice(0, MAX_ELEMENTS), ...(tooLong > 0 ? { tooLong } : {}) };
