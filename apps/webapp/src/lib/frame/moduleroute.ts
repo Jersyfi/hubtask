@@ -79,7 +79,7 @@ export function offModuleOf(route: string, modulesOn: readonly string[] | undefi
 }
 
 /** What a module cannot work without, as the server's `Key.Needs` answers it. */
-const NEEDS: Readonly<Record<string, readonly string[]>> = { SERVICE_DESK: ['WORKFLOWS'], POSTS: ['KNOWLEDGE'] };
+const NEEDS: Readonly<Record<string, readonly string[]>> = { SERVICE_DESK: ['WORKFLOWS'] };
 
 /**
  * Whether a section of a module is drawn: only once the manifest says the module is on, since a

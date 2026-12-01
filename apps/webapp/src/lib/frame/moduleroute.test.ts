@@ -18,10 +18,10 @@ test('a module page whose module is off says so before it reads anything', () =>
   assert.equal(offModuleOf('approvals', []), 'WORKFLOWS');
   assert.equal(offModuleOf('approvals', ['WORKFLOWS']), undefined, 'the approvals need no service desk');
   assert.equal(offModuleOf('notes', []), undefined);
-  // A hub's posts are their own module, and need the pages they are written as.
+  // A hub's posts are their own module and need nothing but the base's notes (UC-WRK-50 check 5).
   assert.equal(offModuleOf('hub-posts', ['KNOWLEDGE']), 'POSTS');
-  assert.equal(offModuleOf('hub-posts', ['POSTS']), 'KNOWLEDGE');
-  assert.equal(offModuleOf('hub-posts', ['KNOWLEDGE', 'POSTS']), undefined);
+  assert.equal(offModuleOf('hub-posts', ['POSTS']), undefined);
+  assert.equal(offModuleOf('posts-home', ['POSTS']), undefined);
   // UC-WRK-50 check 15: a hub's dashboards are Insight's and need no Goals.
   assert.equal(offModuleOf('hub-insight', ['GOALS']), 'INSIGHT');
   assert.equal(offModuleOf('hub-insight', ['INSIGHT']), undefined);
