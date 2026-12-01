@@ -4,6 +4,8 @@
   // The paste's own small menu (§7.5, scene table): values from a spreadsheet pasted on the empty
   // board land as a table, a note per row or a note per cell, each with what it makes. A grid past a
   // table's bounds offers the notes only and says why; Escape and a press elsewhere paste nothing.
+  // A paste is a key (Ctrl/⌘ V), so the menu opens with its first choice ringed, as scene table
+  // draws *As a table* ready to take Enter.
   import { ContextMenu, type MenuItem } from '@hubtask/design-system/components';
   import { MAX_COLS, MAX_ROWS, READ_COLS, READ_ROWS, type ValuesAs } from '@hubtask/whiteboard';
 
@@ -36,6 +38,7 @@
 <ContextMenu
   label={pasting ? t('app.whiteboards.paste_heading', { rows: String(offer?.rows ?? 0), cols: String(offer?.cols ?? 0) }) : ''}
   isLabelShown
+  isByKeyboard
   {items}
   point={pasting?.client ?? { x: 0, y: 0 }}
   isOpen={!!pasting && store.writable}
