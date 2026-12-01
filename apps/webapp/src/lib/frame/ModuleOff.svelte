@@ -10,6 +10,7 @@
   import type { ConfigTemplate, ModuleState } from '@hubtask/sync-engine';
 
   import ObjectsExportDialog from '../assets/ObjectsExportDialog.svelte';
+  import TimeExportDialog from '../time/TimeExportDialog.svelte';
   import { holdsHere } from '../data/capability.svelte.ts';
   import { containers } from '../data/containers.svelte.ts';
   import { createHubPath } from '../workspace/createHub.ts';
@@ -37,6 +38,9 @@
   const { module, isProduct = false, onnavigate, hubId }: { module: string; isProduct?: boolean; onnavigate?: (path: string) => void; hubId?: string } = $props();
   const exportsObjects = $derived(module === 'ASSETS' && hubId !== undefined);
   let isExportAsked = $state(false);
+  // Time records are the reader's own and those they approve; exported here, in a hub its records.
+  const exportsTime = $derived(module === 'TIME');
+  let isTimeExportAsked = $state(false);
 
   const name = $derived(t(`app.modules.name_${module.toLowerCase()}`));
   $effect(() => page.entitle(name));
@@ -188,9 +192,16 @@
     <p class="note" data-objects-kept><Icon name="download" size="sm" />{t('app.export.objects_while_off')}
       <Button size="sm" tone="secondary" onclick={() => (isExportAsked = true)}>{t('app.export.export_objects')}</Button></p>
   {/if}
+  {#if exportsTime}
+    <p class="note" data-time-kept><Icon name="download" size="sm" />{t('app.export.time_while_off')}
+      <Button size="sm" tone="secondary" onclick={() => (isTimeExportAsked = true)}>{t('app.export.export_time')}</Button></p>
+  {/if}
   {#if refusal}<p class="refusal" role="alert">{refusal}</p>{/if}
 </Stack>
 
+{#if isTimeExportAsked}
+  <TimeExportDialog {hubId} bind:isOpen={isTimeExportAsked} />
+{/if}
 {#if isExportAsked && hubId}
   <ObjectsExportDialog {hubId} hubName={containers.find(hubId)?.name ?? ''} bind:isOpen={isExportAsked} />
 {/if}

@@ -3,12 +3,15 @@
 
 // The base functions of boards, objects and goals in their screens, UC-WRK-50 check 18: a board is
 // moved to another hub after its pre-check and copied; a hub's objects are exported, also while
-// Assets is off; an object and a goal are copied. A note's move is walked in `notesbase`.
+// Assets is off; a board is exported while Whiteboards is off and time records while Time is off;
+// an object and a goal are copied. A note's move is walked in `notesbase`.
 //
 // The server's halves are core/application/service/whiteboard/MoveToHub_test.go,
 // test/integration/whiteboard_move_to_hub_test.go, core/application/service/whiteboard/Copy_test.go,
-// core/application/service/cmdb/ExportCis_test.go, core/application/service/cmdb/CopyCi_test.go and
-// core/application/service/goal/Copy_test.go.
+// core/application/service/cmdb/ExportCis_test.go, core/application/service/cmdb/CopyCi_test.go,
+// core/application/service/goal/Copy_test.go, core/application/service/whiteboard/Boards_test.go,
+// core/application/service/timekeeping/Keeper_test.go and test/architecture/optiongate_test.go
+// (no product refuses an export).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -114,5 +117,45 @@ test('a goal is copied from its menu and the copy opens (UC-WRK-50 check 18)', a
   await page.getByRole('menuitem', { name: 'Copy goal' }).click();
   await page.waitForURL(`**/goals/${copy}`, { timeout: 5_000 });
   assert.equal(seen.length, 1);
+  assert.deepEqual(failures, []);
+});
+
+// Whiteboards off where the board lives: its link says so, and the board is exported all the same.
+test('a board is exported while Whiteboards is off (UC-WRK-50 check 18, P-03)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, close } = await open(browser, { modulesOn: ['PLANNING'], owner: true, path: '/' });
+  t.after(close);
+  await page.route(`**/api/v1/whiteboards/${MAP.id}`, (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ status: 403, contentType: 'application/problem+json', body: JSON.stringify({ status: 403, code: 'forbidden', detail_code: 'module.off', params: { module: 'WHITEBOARD' } }) })
+    : route.fallback()));
+  const seen = await answering(page, {
+    [`/whiteboards/${MAP.id}:export`]: { json: { format: 'hubtask.whiteboard', version: 1, title: MAP.title, exported_at: '2026-11-30T10:00:00Z', elements: [] } },
+  });
+  await page.goto(`${served.origin}/whiteboards/${MAP.id}`);
+  const kept = page.locator('[data-board-kept]');
+  assert.equal(await kept.waitFor({ timeout: 10_000 }).then(() => true, () => false), true, 'the board\'s link does not offer its export while Whiteboards is off');
+  assert.match(await kept.innerText(), /This board stays while Whiteboards is off\./u);
+  await kept.getByRole('button', { name: 'Export board' }).click();
+  await page.waitForResponse((answer) => answer.url().endsWith(`/whiteboards/${MAP.id}:export`), { timeout: 5_000 });
+  assert.equal(await page.getByText(/\.json was saved\./u).first().waitFor({ timeout: 5_000 }).then(() => true, () => false), true, 'the saved file is not said');
+  assert.deepEqual(seen.map((each) => each.path), [`/whiteboards/${MAP.id}:export`]);
+  assert.deepEqual(failures, []);
+});
+
+test('time records are exported while Time is off (UC-WRK-50 check 18, P-03)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, close } = await open(browser, { modulesOn: ['PLANNING'], owner: true, path: `/hubs/${IT.id}/time` });
+  t.after(close);
+  const seen = await answering(page, {
+    '/time-records:export': { json: { columns: [], rows: [], truncated: false } },
+  });
+  await page.locator('[data-time-kept]').getByRole('button', { name: 'Export time records' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export time records' });
+  await dialog.getByLabel('From').fill('2026-11-01');
+  await dialog.getByLabel('To').fill('2026-11-30');
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+  await dialog.locator('[data-time-exported]').waitFor({ timeout: 5_000 });
+  assert.deepEqual(seen.map((each) => each.body), [{ from: '2026-11-01', to: '2026-11-30', hub_id: IT.id }]);
+  assert.match(await dialog.locator('[data-time-exported]').innerText(), /time-2026-11-01-2026-11-30\.csv was saved\./u);
   assert.deepEqual(failures, []);
 });

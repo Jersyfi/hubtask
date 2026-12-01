@@ -19,6 +19,8 @@
   import { containers } from '../lib/data/containers.svelte.ts';
   import { resource } from '../lib/data/resource.svelte.ts';
   import { boardPath, whiteboards } from '../lib/data/whiteboards.svelte.ts';
+  import { boardFileName } from '../lib/data/whiteboards.ts';
+  import { platform } from '../lib/platform/index.ts';
   import { toast } from '../lib/frame/toasts.svelte.ts';
   import { page as frame } from '../lib/frame/page.svelte.ts';
   import { messages, naming, t } from '../lib/i18n/i18n.svelte.ts';
@@ -43,6 +45,25 @@
   const opened = untrack(() => resource<WhiteboardRead>(boardPath(boardId)));
   const current = $derived(opened.state.status === 'ready' ? opened.state.data : undefined);
   const openRefusal = $derived(opened.state.status === 'failed' ? renderProblem(opened.state.error, messages).message : undefined);
+  /**
+   * Whiteboards is off where the board lives: the board is kept and exported all the same, since
+   * exporting is the base's (P-03, UC-WRK-50 check 18) and asks only for its identifier.
+   */
+  const isProductOff = $derived(opened.state.status === 'failed' && (opened.state.error.detailCode === 'module.off' || opened.state.error.code === 'module.off'));
+  let isExportingKept = $state(false);
+  async function exportKept() {
+    isExportingKept = true;
+    try {
+      const native = await whiteboards.exportNative(boardId);
+      const name = boardFileName(native.title, 'json');
+      platform.saveFile(new Blob([JSON.stringify(native, null, 2)], { type: 'application/json' }), name);
+      toast.show({ text: t('app.export.done', { name }), tone: 'success' });
+    } catch (error) {
+      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+    } finally {
+      isExportingKept = false;
+    }
+  }
   const hubId = $derived(current?.hub_id ?? '');
   // The whiteboards' home continues what was opened here last (scene whome).
   $effect(() => {
@@ -127,6 +148,10 @@
     <h1 class="title">{t('app.whiteboards.title')}</h1>
     {#if openRefusal}
       <FailureNote problem={openRefusal} />
+      {#if isProductOff}
+        <p class="kept" data-board-kept>{t('app.export.board_while_off')}
+          <Button size="sm" tone="secondary" icon="download" isBusy={isExportingKept} busyLabel={t('app.workspace.saving')} onclick={() => void exportKept()}>{t('app.export.export_board')}</Button></p>
+      {/if}
     {:else}
       <Spinner label={t('app.whiteboards.loading')} />
     {/if}
@@ -168,6 +193,7 @@
 <style>
   .waiting { display: grid; gap: var(--sp-150); padding: var(--sp-300); }
   .title { margin: 0; font-size: var(--fs-400); font-weight: var(--fw-semibold); }
+  .kept { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); margin: 0; color: var(--text-secondary); }
   .trail { display: flex; align-items: center; gap: var(--sp-050); min-inline-size: 0; }
   .board-title { margin: 0; overflow: hidden; font-size: var(--fs-100); font-weight: var(--fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
 </style>
