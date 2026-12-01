@@ -34,6 +34,8 @@ export interface Workspace {
   readonly collectionId?: string;
   /** Any entry's identifier, or nothing. */
   readonly itemId?: string;
+  /** Whether that collection works with a level below its top, which the levels step tells (concept §7.8). */
+  readonly hasLevels?: boolean;
   /** Whether the jumble is the reader's to see: `READ` on the workspace itself. */
   readonly hasJumble: boolean;
   /** The module of the sidebar's first product row, where any product is on (user-experience.md §3.4). */
@@ -72,10 +74,10 @@ export function stepsFor(workspace: Workspace): readonly Step[] {
   }
   if (workspace.itemId) {
     steps.push({ id: 'entry', route: `/items/${workspace.itemId}`, selector: '[data-tour="entry"]', side: 'block-end' });
-    // The levels under an entry, where its type holds any; a list's entry holds none, and the step
-    // is passed over there.
-    steps.push({ id: 'levels', route: `/items/${workspace.itemId}`, selector: '[data-tour="levels"]', side: 'block-end' });
-  } else if (workspace.collectionId) {
+    // The levels under an entry, only where the collection has a level below its top: a plain
+    // list has none to tell.
+    if (workspace.hasLevels) steps.push({ id: 'levels', route: `/items/${workspace.itemId}`, selector: '[data-tour="levels"]', side: 'block-end' });
+  } else if (workspace.collectionId && workspace.hasLevels) {
     // No entry yet - a fresh workspace: the levels are told at the list's "show what is inside",
     // which is where they show before an entry holds any.
     steps.push({ id: 'levels', route: `/collections/${workspace.collectionId}`, selector: '[data-tour="levels-inside"]', side: 'block-end' });
@@ -97,6 +99,11 @@ export function stepsFor(workspace: Workspace): readonly Step[] {
       : { id: 'make', route: '/', selector: frame === 'phone' ? 'nav a[href="/browse"]' : '[data-tour="hubs"]', side: frame === 'phone' ? 'block-end' : 'inline-end' },
   );
   return steps;
+}
+
+/** Whether a place's structure holds a level below its top: its ladder, or before one its levels. */
+export function hasLevelsBelow(structure: { readonly ladder?: readonly unknown[]; readonly levels?: readonly unknown[] } | undefined): boolean {
+  return (structure?.ladder ?? structure?.levels ?? []).length > 1;
 }
 
 /**

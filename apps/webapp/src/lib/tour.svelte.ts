@@ -23,7 +23,7 @@ import { manifest } from './data/capabilities.svelte.ts';
 import { products } from './navigation.ts';
 import { preferences } from './data/preferences.svelte.ts';
 import { viewport } from './frame/viewport.svelte.ts';
-import { hubsInTourOrder, STARTER_HUB_SESSION_KEY, TOUR_SESSION_KEY, stepsFor, type Step } from './tour.ts';
+import { hasLevelsBelow, hubsInTourOrder, STARTER_HUB_SESSION_KEY, TOUR_SESSION_KEY, stepsFor, type Step } from './tour.ts';
 
 /** How long a route may take to draw the element a step points at. */
 const ARRIVAL_ATTEMPTS = 40;
@@ -215,7 +215,7 @@ class TourStore {
    * which is before the copy has been synchronised, and the engine answers from the copy anyway
    * where the server is away.
    */
-  async #workspace(): Promise<{ collectionId?: string; itemId?: string }> {
+  async #workspace(): Promise<{ collectionId?: string; itemId?: string; hasLevels?: boolean }> {
     try {
       // A collection is listed under its hub, so the hubs come first and the first hub with one
       // wins - the starter's before the workspace's default, which every workspace holds.
@@ -230,7 +230,8 @@ class TourStore {
       if (typeof collection?.id !== 'string') return {};
       const items = await engine.refresh<{ data?: readonly Document[] }>({ path: `/items?collection_id=${collection.id}&page_size=1` });
       const item = items.status === 'ready' ? items.data.data?.[0] : undefined;
-      return { collectionId: collection.id, ...(typeof item?.id === 'string' ? { itemId: item.id } : {}) };
+      const hasLevels = hasLevelsBelow(collection.structure as Parameters<typeof hasLevelsBelow>[0]);
+      return { collectionId: collection.id, hasLevels, ...(typeof item?.id === 'string' ? { itemId: item.id } : {}) };
     } catch {
       return {};
     }
