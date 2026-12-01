@@ -1374,7 +1374,11 @@ open and placed anew after every change, so words typed while another person put
 go into their own cell, and the menu acts on its own row. A field whose row or column another
 person takes out closes and says so, its words gone with the row; a range whose corner goes keeps
 the other. Where two people add a row or a column at the limit at once, the person whose line was
-left out is told; words typed into it stand past the limit, kept and said by the limit's note.
+left out is told; words typed into it stand past the limit, kept and said by the limit's note. Pasted
+values are read to 5,000 rows and 1,000 columns and one past (`READ_ROWS`, `READ_COLS`), a span
+cut there, so no paste holds up the page; a grid read to that bound says "more than" its size and
+offers nothing, since its notes too would be cut. A byte order mark and one blank line at the end
+of TSV are no cell.
 
 ---
 

@@ -12521,6 +12521,8 @@
   "app.whiteboards.paste_cell_notes_count": "{count, plural, one {# note} other {# notes}}, in a grid",
   "app.whiteboards.paste_too_many_rows": "This holds {rows} rows; a table takes {maximum}.",
   "app.whiteboards.paste_too_many_cols": "This holds {cols} columns; a table takes {maximum}.",
+  "app.whiteboards.paste_past_rows": "This holds more than {rows} rows; a table takes {maximum}.",
+  "app.whiteboards.paste_past_cols": "This holds more than {cols} columns; a table takes {maximum}.",
   "app.whiteboards.paste_notes_full": "As notes these values would pass the board's limit.",
   "app.whiteboards.paste_nothing": "Paste nothing",
   "app.whiteboards.history": "History",

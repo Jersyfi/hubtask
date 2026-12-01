@@ -12521,6 +12521,8 @@
   "app.whiteboards.paste_cell_notes_count": "{count, plural, one {# Notiz} other {# Notizen}}, im Raster",
   "app.whiteboards.paste_too_many_rows": "Das sind {rows} Zeilen; eine Tabelle fasst {maximum}.",
   "app.whiteboards.paste_too_many_cols": "Das sind {cols} Spalten; eine Tabelle fasst {maximum}.",
+  "app.whiteboards.paste_past_rows": "Das sind mehr als {rows} Zeilen; eine Tabelle fasst {maximum}.",
+  "app.whiteboards.paste_past_cols": "Das sind mehr als {cols} Spalten; eine Tabelle fasst {maximum}.",
   "app.whiteboards.paste_notes_full": "Als Notizen würden diese Werte die Grenze des Whiteboards überschreiten.",
   "app.whiteboards.paste_nothing": "Nichts einfügen",
   "app.whiteboards.history": "Verlauf",

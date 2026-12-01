@@ -7,7 +7,7 @@ import test from 'node:test';
 import * as Y from 'yjs';
 
 import {
-  Board, MAX_COLS, MAX_ROWS, cellAt, filled, gridOfRows, htmlTableOf, insertCol, insertRow, leastRowHeight, newTable, nextCell, readTsv, tableInBox, removeCol, removeRow, stepCell,
+  Board, MAX_COLS, MAX_ROWS, READ_COLS, READ_ROWS, cellAt, filled, gridOfRows, isPastReading, htmlTableOf, insertCol, insertRow, leastRowHeight, newTable, nextCell, readTsv, tableInBox, removeCol, removeRow, stepCell,
   tableLayout, tsvOf, valuesAs, valuesCount, withWidth, wordsOfValue, cellLayout, type Element, type Measurer,
 } from '../src/index.ts';
 
@@ -483,4 +483,36 @@ test('a cell written by its row\'s and column\'s ids lands in that cell after an
   anna.update('t', removeRow(anna.get('t') as Element, 3) as Partial<Element>);
   assert.equal(bert.setCell('t', row, col, 'Bert'), false);
   assert.equal(anna.lines('nothing'), undefined);
+});
+
+test('pastes past the read bounds are read to them and one past, quickly, and said by their size: spans, many lines, many cells', () => {
+  const timed = (what: string, read: () => string[][], budget = 1000) => {
+    const started = performance.now();
+    const grid = read();
+    const took = performance.now() - started;
+    assert.ok(took < budget, `${what} took ${Math.round(took)} ms`);
+    return grid;
+  };
+  // A hundred rows each of a thousand cells spanning 200 columns: cut at the bound, not placed past it.
+  const spanned = timed('spans', () => gridOfRows(Array.from({ length: 100 }, () => Array.from({ length: READ_COLS }, (_, c) => ({ text: `c${c}`, colspan: 200, rowspan: 3 })))));
+  assert.equal(spanned.length, 100);
+  assert.equal(spanned[0]?.length, READ_COLS + 1);
+  assert.equal(isPastReading(spanned), true);
+  // 150,000 lines of TSV: read to the bound, no stack spent on their widths.
+  const lines = timed('lines', () => readTsv(Array.from({ length: 150_000 }, (_, i) => `r${i}\tx`).join('\n')));
+  assert.equal(lines.length, READ_ROWS + 1);
+  assert.equal(isPastReading(lines), true);
+  // One line of 30,000 cells.
+  const wide = timed('cells', () => readTsv(Array.from({ length: 30_000 }, (_, i) => `c${i}`).join('\t')));
+  assert.equal(wide[0]?.length, READ_COLS + 1);
+  assert.equal(valuesCount(wide).cols, READ_COLS + 1);
+  // Within the bounds nothing is cut, and nothing is said past them.
+  const fits = readTsv(Array.from({ length: 140 }, (_, i) => `r${i}\tx`).join('\n'));
+  assert.equal(fits.length, 140);
+  assert.equal(isPastReading(fits), false);
+});
+
+test('tab-separated values: a byte order mark is no character of the first cell, one blank line at the end no row', () => {
+  assert.deepEqual(readTsv('﻿a\tb\r\nc\td\r\n\r\n'), [['a', 'b'], ['c', 'd']]);
+  assert.deepEqual(readTsv('a\tb\n\t\n'), [['a', 'b'], ['', '']], 'a row of empty cells was dropped');
 });

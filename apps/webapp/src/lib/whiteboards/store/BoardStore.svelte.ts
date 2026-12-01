@@ -23,7 +23,7 @@ import {
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
   MAX_COLS, MAX_ROWS, WIDTH_STEP, cellLayout, columnWidth, filled, gridOf, insertCol, insertRow, newTable, nextCell, tableInBox, rangeOf, removeCol, removeRow, stepCell, tableLayout, tableShape, valuesAs,
-  valuesCount, valuesFit, widthsOf, withWidth, wordsOfValue, MAX_ELEMENTS, tableText,
+  isPastReading, valuesCount, valuesFit, widthsOf, withWidth, wordsOfValue, MAX_ELEMENTS, tableText,
   type Cell, type Reshaped, type ValuesAs,
   type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type Side, type TemplateName, type TextAlign, type TextLayout, type TreeDirection, type Viewport,
 } from '@hubtask/whiteboard';
@@ -1419,7 +1419,9 @@ export class BoardStore {
   valuesOffer(values: readonly (readonly string[])[]) {
     const counted = valuesCount(values);
     const room = MAX_ELEMENTS - this.elements.length;
-    return { ...counted, rowNotesFit: counted.rowNotes > 0 && counted.rowNotes <= room, cellNotesFit: counted.cellNotes > 0 && counted.cellNotes <= room };
+    // Values read only to a bound are not known whole: nothing is offered that would cut them (W-8).
+    const isPast = isPastReading(values);
+    return { ...counted, isPast, rowNotesFit: !isPast && counted.rowNotes > 0 && counted.rowNotes <= room, cellNotesFit: !isPast && counted.cellNotes > 0 && counted.cellNotes <= room };
   }
 
   /** Words that would pass the server's bound are not written; the toast says why (§4.5). */

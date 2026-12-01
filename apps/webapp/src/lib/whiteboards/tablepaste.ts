@@ -7,17 +7,13 @@
  * else tab-separated values. Undefined where the clipboard holds neither.
  */
 
-import { MAX_COLS, MAX_ROWS, gridOfRows, isTsv, readTsv, type SpannedCell } from '@hubtask/whiteboard';
-
-/** How many rows and columns an HTML table is read to at most: a grid this large is said, never cut, past a table's bounds. */
-const READ_ROWS = MAX_ROWS * 50;
-const READ_COLS = MAX_COLS * 50;
+import { READ_COLS, READ_ROWS, gridOfRows, isTsv, readTsv, type SpannedCell } from '@hubtask/whiteboard';
 
 export function clipboardValues(html: string, plain: string): string[][] | undefined {
   if (/<table[\s>]/iu.test(html) && typeof DOMParser !== 'undefined') {
     const table = new DOMParser().parseFromString(html, 'text/html').querySelector('table');
     if (table) {
-      const rows: SpannedCell[][] = [...table.querySelectorAll('tr')].slice(0, READ_ROWS).map((tr) => [...tr.querySelectorAll(':scope > td, :scope > th')].slice(0, READ_COLS).map((cell) => ({
+      const rows: SpannedCell[][] = [...table.querySelectorAll('tr')].slice(0, READ_ROWS + 1).map((tr) => [...tr.querySelectorAll(':scope > td, :scope > th')].slice(0, READ_COLS + 1).map((cell) => ({
         text: (cell.textContent ?? '').trim(),
         colspan: Number(cell.getAttribute('colspan') ?? 1),
         rowspan: Number(cell.getAttribute('rowspan') ?? 1),

@@ -5,7 +5,7 @@
   // board land as a table, a note per row or a note per cell, each with what it makes. A grid past a
   // table's bounds offers the notes only and says why; Escape and a press elsewhere paste nothing.
   import { ContextMenu, type MenuItem } from '@hubtask/design-system/components';
-  import { MAX_COLS, MAX_ROWS, type ValuesAs } from '@hubtask/whiteboard';
+  import { MAX_COLS, MAX_ROWS, READ_COLS, READ_ROWS, type ValuesAs } from '@hubtask/whiteboard';
 
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
@@ -16,7 +16,9 @@
   const offer = $derived(pasting ? store.valuesOffer(pasting.values) : undefined);
   const items = $derived.by<MenuItem[]>(() => {
     if (!offer) return [];
-    const why = offer.rows > MAX_ROWS ? t('app.whiteboards.paste_too_many_rows', { rows: String(offer.rows), maximum: String(MAX_ROWS) })
+    const why = offer.rows > READ_ROWS ? t('app.whiteboards.paste_past_rows', { rows: String(READ_ROWS), maximum: String(MAX_ROWS) })
+      : offer.cols > READ_COLS ? t('app.whiteboards.paste_past_cols', { cols: String(READ_COLS), maximum: String(MAX_COLS) })
+      : offer.rows > MAX_ROWS ? t('app.whiteboards.paste_too_many_rows', { rows: String(offer.rows), maximum: String(MAX_ROWS) })
       : offer.cols > MAX_COLS ? t('app.whiteboards.paste_too_many_cols', { cols: String(offer.cols), maximum: String(MAX_COLS) }) : undefined;
     return [
       ...(offer.fitsTable ? [{ id: 'TABLE', label: t('app.whiteboards.paste_as_table'), icon: 'table' as const, description: t('app.whiteboards.paste_as_table_hint', { rows: String(offer.rows), cols: String(offer.cols) }) }]

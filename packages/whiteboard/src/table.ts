@@ -220,7 +220,7 @@ export function withWidth(t: Element, col: number, width: number, least = DRAG_M
 export function filled(t: Element, from: Cell, values: readonly (readonly string[])[]): Reshaped | undefined {
   const { rows, cols } = tableShape(t);
   const height = values.length;
-  const width = Math.max(0, ...values.map((row) => row.length));
+  const width = widest(values);
   const needRows = Math.max(rows, from.row + height);
   const needCols = Math.max(cols, from.col + width);
   if (needRows > MAX_ROWS || needCols > MAX_COLS) return undefined;
@@ -279,16 +279,38 @@ export function valuesFit(values: readonly (readonly string[])[]): boolean {
 }
 
 /**
- * Tab-separated values as a spreadsheet writes them (§7.5): lines by CR LF or LF, cells by tab, a
- * cell in double quotes may hold tabs, line breaks and `""` for a quote. A last empty line is no row.
+ * How many rows and columns pasted values are read to at most (§7.5): a grid this large is said,
+ * never cut, past a table's bounds. One more of each is read, so a grid past them is told by its
+ * size (`isPastReading`) and offered nothing; the rest is not read, so no paste holds up the page.
  */
-export function readTsv(text: string): string[][] {
+export const READ_ROWS = MAX_ROWS * 50;
+export const READ_COLS = MAX_COLS * 50;
+
+/** Whether values were read to a bound and their size is not known. */
+export function isPastReading(values: readonly (readonly string[])[]): boolean {
+  return values.length > READ_ROWS || widest(values) > READ_COLS;
+}
+
+/** The length of the longest row. */
+function widest(rows: readonly (readonly unknown[])[]): number {
+  let width = 0;
+  for (const row of rows) if (row.length > width) width = row.length;
+  return width;
+}
+
+/**
+ * Tab-separated values as a spreadsheet writes them (§7.5): lines by CR LF or LF, cells by tab, a
+ * cell in double quotes may hold tabs, line breaks and `""` for a quote. A byte order mark at the
+ * start, a last empty line and one blank line after it are no row. Read to `READ_ROWS` and `READ_COLS` and one past.
+ */
+export function readTsv(source: string): string[][] {
+  const text = source.startsWith('\uFEFF') ? source.slice(1) : source;
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
   let i = 0;
   let atStart = true;
-  while (i < text.length) {
+  while (i < text.length && rows.length <= READ_ROWS) {
     const ch = text[i] as string;
     if (atStart && ch === '"') {
       // A quoted cell: up to the quote that is not doubled, then to the next tab or line.
@@ -314,9 +336,9 @@ export function readTsv(text: string): string[][] {
       }
       // Not a quoted cell after all: the quote is a character of it.
     }
-    if (ch === '\t') { row.push(cell); cell = ''; atStart = true; i++; continue; }
+    if (ch === '\t') { if (row.length <= READ_COLS) row.push(cell); cell = ''; atStart = true; i++; continue; }
     if (ch === '\n' || ch === '\r') {
-      row.push(cell);
+      if (row.length <= READ_COLS) row.push(cell);
       rows.push(row);
       row = [];
       cell = '';
@@ -328,7 +350,9 @@ export function readTsv(text: string): string[][] {
     atStart = false;
     i++;
   }
-  if (cell !== '' || row.length > 0) { row.push(cell); rows.push(row); }
+  if ((cell !== '' || row.length > 0) && rows.length <= READ_ROWS) { if (row.length <= READ_COLS) row.push(cell); rows.push(row); }
+  // One blank line at the end, as some copies end in two line breaks; a row of empty cells, tabs between them, stays.
+  if (rows.length > 1 && rows.at(-1)?.length === 1 && rows.at(-1)?.[0] === '') rows.pop();
   return squared(rows);
 }
 
@@ -345,21 +369,22 @@ export interface SpannedCell { text: string; colspan?: number; rowspan?: number 
  * repeating its words in each place it covers. The web app reads the cells (`DOMParser`); this
  * places them.
  */
-export function gridOfRows(rows: readonly (readonly SpannedCell[])[]): string[][] {
-  const grid: string[][] = [];
-  const taken = new Set<string>();
+export function gridOfRows(source: readonly (readonly SpannedCell[])[]): string[][] {
+  // Read to the bounds and one past (`isPastReading`): a span is cut at them, so no paste holds up the page.
+  const rows = source.slice(0, READ_ROWS + 1);
+  const most = READ_COLS + 1;
+  const grid: (string | undefined)[][] = rows.map(() => []);
   rows.forEach((cells, r) => {
-    grid[r] ??= [];
+    const here = grid[r] as (string | undefined)[];
     let c = 0;
     for (const cell of cells) {
-      while (taken.has(`${r}:${c}`)) c++;
-      const across = Math.max(1, Math.min(MAX_COLS * 10, Math.floor(cell.colspan ?? 1) || 1));
+      while (c < most && here[c] !== undefined) c++;
+      if (c >= most) break;
+      const across = Math.max(1, Math.min(most - c, Math.floor(cell.colspan ?? 1) || 1));
       const down = Math.max(1, Math.min(rows.length - r, Math.floor(cell.rowspan ?? 1) || 1));
       for (let dr = 0; dr < down; dr++) {
-        for (let dc = 0; dc < across; dc++) {
-          taken.add(`${r + dr}:${c + dc}`);
-          (grid[r + dr] ??= [])[c + dc] = cell.text;
-        }
+        const line = grid[r + dr] as (string | undefined)[];
+        for (let dc = 0; dc < across; dc++) line[c + dc] = cell.text;
       }
       c += across;
     }
@@ -369,8 +394,9 @@ export function gridOfRows(rows: readonly (readonly SpannedCell[])[]): string[][
 
 /** Every row as long as the longest, filled with empty cells. */
 function squared(rows: string[][]): string[][] {
-  const width = Math.max(0, ...rows.map((row) => row.length));
-  return rows.map((row) => [...row, ...Array.from({ length: width - row.length }, () => '')]);
+  const width = widest(rows);
+  for (const row of rows) while (row.length < width) row.push('');
+  return rows;
 }
 
 /** Values as tab-separated values: a cell holding a tab, a line break or a quote is quoted. */
@@ -394,7 +420,7 @@ export type ValuesAs = 'TABLE' | 'NOTE_PER_ROW' | 'NOTE_PER_CELL';
 /** How many objects each way puts, and whether a table can hold the grid at all. */
 export function valuesCount(values: readonly (readonly string[])[]): { rows: number; cols: number; rowNotes: number; cellNotes: number; fitsTable: boolean } {
   const rows = values.length;
-  const cols = Math.max(0, ...values.map((row) => row.length));
+  const cols = widest(values);
   const rowNotes = values.filter((row) => row.some((value) => value.trim() !== '')).length;
   const cellNotes = values.reduce((n, row) => n + row.filter((value) => value.trim() !== '').length, 0);
   return { rows, cols, rowNotes, cellNotes, fitsTable: rows >= 1 && cols >= 1 && rows <= MAX_ROWS && cols <= MAX_COLS };
