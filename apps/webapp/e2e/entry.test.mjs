@@ -421,17 +421,19 @@ test('chromium: 1280 px — the details column is the capability matrix, and not
 
   // A task carries all fourteen; a work package neither a cover nor a repeat; an activity five of
   // the fourteen, and among them neither notes nor labels. `domain-model.md` §2, which the
-  // manifest answers and this client may not second-guess.
+  // manifest answers and this client may not second-guess. Each also has the row *Parent*: the
+  // task, at the top, may take one from another place; the work package and the activity show
+  // theirs in the tree (#s7).
   const task = await rowsOf(ENTRY.id);
-  assert.deepEqual(task, ['assignee', 'due', 'labels', 'reminders', 'recurrence', 'language', 'cover', 'attachments'].sort());
+  assert.deepEqual(task, ['assignee', 'due', 'labels', 'reminders', 'recurrence', 'language', 'cover', 'attachments', 'parent'].sort());
 
   const pack = await rowsOf(CHILDREN[ENTRY.id][0].id);
-  assert.deepEqual(pack, ['assignee', 'due', 'labels', 'reminders', 'language', 'attachments'].sort());
+  assert.deepEqual(pack, ['assignee', 'due', 'labels', 'reminders', 'language', 'attachments', 'parent'].sort());
   // The pages' editor arrives a moment after the head (E-3, a lazy chunk).
   await page.getByRole('textbox', { name: 'Notes', exact: true }).waitFor({ timeout: 10_000 }).catch(() => assert.fail('a work package carries notes'));
 
   const activity = await rowsOf(CHILDREN[CHILDREN[ENTRY.id][0].id][0].id);
-  assert.deepEqual(activity, ['assignee', 'due', 'reminders', 'language'].sort());
+  assert.deepEqual(activity, ['assignee', 'due', 'reminders', 'language', 'parent'].sort());
   assert.equal(await page.locator('#entry-description').count(), 0, 'an activity was offered notes it cannot keep');
   // And no conversation either: no tab standing there with a gate inside it saying so.
   assert.deepEqual(
