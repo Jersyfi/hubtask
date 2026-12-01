@@ -4,7 +4,8 @@
 // Notes are the base's (scene #s12 *Before*), UC-DOC-19 checks 1, 2, 3 and 4 and UC-WRK-50 check 18
 // (a note moved to another hub after its pre-check), walked in a hub that does not use the Wiki:
 //
-// * UC-DOC-19 check 1 - the one button offers *Note* there, and the hub's sidebar lists its notes;
+// * UC-DOC-19 check 1 - the one button offers *Note* there, the hub's sidebar lists its notes, and
+//   the search finds a note with nothing switched on;
 // * UC-DOC-19 check 2 - *My notes* is a place of *For you* where private hubs are offered;
 // * UC-DOC-19 check 3 - the note's history is one of its acts;
 // * UC-DOC-19 check 4 - no comment, share, cover or template is offered; *Add a page below* adds the
@@ -83,6 +84,23 @@ test('a note in a hub without the Wiki: its acts in one row, no Wiki word, and A
   assert.equal(await page.locator('[data-page-cover-add]').count(), 0, 'a cover is the Wiki\'s');
   const grow = page.locator('[data-add-page-below]');
   assert.match(await grow.innerText(), /Add a page below\s+Adds the Wiki to this hub\./u);
+  assert.deepEqual(failures, []);
+});
+
+test('the search finds a note with nothing switched on, and calls it a note (UC-DOC-19 check 1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, close } = await open(browser, { modulesOn: [], owner: true, path: '/search' });
+  t.after(close);
+  const asked = [];
+  await page.route('**/api/v1/search:all', (route) => {
+    asked.push(route.request().postDataJSON());
+    const hit = { kind: 'PAGE', id: HANDBOOK.id, title: HANDBOOK.title, hub_id: PD.id, collection_id: null, tile: null, snippet: null, state: null, key: null, updated_at: null, created_at: null, author_id: null, on: null };
+    return route.fulfill({ json: { data: [hit], facets: [{ kind: 'PAGE', count: 1, more: false }] } });
+  });
+  await page.locator('main [data-head="search"] input[role="combobox"]').fill('handbook');
+  await page.locator(`[data-hit="${HANDBOOK.id}"]`).waitFor({ timeout: 10_000 });
+  assert.ok(asked.at(-1).kinds.includes('PAGE'), 'the search does not ask for notes without the Wiki');
+  assert.match(await page.locator('main nav [data-facet="PAGE"]').first().innerText(), /^Notes/u);
   assert.deepEqual(failures, []);
 });
 

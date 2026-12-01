@@ -6,20 +6,32 @@ import assert from 'node:assert/strict';
 
 import type { WorkflowList } from '@hubtask/sync-engine';
 
-import { BAR_KINDS, PAGE_KINDS, arrange, countBy, keyIn, ordered, kindsOn, marked, markWords, pathOf, requestOf, saysItsKind, scopesOf, sinceOf, statusOfHit, tileOf, wordsForUnknownKeys, type Hit } from './everything.ts';
+import { BAR_KINDS, PAGE_KINDS, arrange, countBy, keyIn, ordered, kindsOn, marked, markWords, pathOf, requestOf, saysItsKind, scopesOf, sinceOf, statusOfHit, tileOf, wikiIn, wordKind, wordsForUnknownKeys, type Hit } from './everything.ts';
 
 const hit = (kind: Hit['kind'], id: string, extra: Partial<Hit> = {}): Hit => ({
   kind, id, title: id, hub_id: null, collection_id: null, tile: null, snippet: null, state: null, status: null, key: null, updated_at: null, created_at: null, author_id: null, on: null, ...extra,
 });
 
 test('a kind whose module is off is never asked (P-17)', () => {
-  assert.deepEqual(kindsOn(BAR_KINDS, []), ['ENTRY', 'PERSON', 'FILE']);
-  assert.deepEqual(kindsOn(BAR_KINDS, ['KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'ASSETS']), ['ENTRY', 'PAGE', 'POST', 'WHITEBOARD', 'PERSON', 'FILE', 'ASSET']);
+  assert.deepEqual(kindsOn(BAR_KINDS, ['POSTS', 'WHITEBOARD', 'ASSETS']), ['ENTRY', 'PAGE', 'POST', 'WHITEBOARD', 'PERSON', 'FILE', 'ASSET']);
   assert.deepEqual(kindsOn(BAR_KINDS, ['SERVICE_DESK', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'ASSETS', 'GOALS', 'INSIGHT', 'PLANNING']), [...BAR_KINDS]);
 });
 
 // UC-WRK-18 check 9. The header search asks what the search page asks; only comments, which its
 // scopes do not name (§6.11), are the page's alone.
+// UC-DOC-19 check 1: notes are the base's, so the search asks for them with nothing switched on,
+// and without the Wiki a note says so and draws no product's tile.
+test('the search asks for notes with nothing switched on', () => {
+  assert.deepEqual(kindsOn(BAR_KINDS, []), ['ENTRY', 'PAGE', 'PERSON', 'FILE']);
+  assert.ok(kindsOn(PAGE_KINDS, []).includes('PAGE'));
+  assert.deepEqual(tileOf(hit('PAGE', 'n'), false), { icon: 'file-text' });
+  assert.deepEqual(tileOf(hit('PAGE', 'n')), { icon: 'book-open', product: 'pages' });
+  assert.equal(wordKind('PAGE', false), 'NOTE');
+  assert.equal(wordKind('PAGE', true), 'PAGE');
+  assert.equal(wordKind('ALL', false), 'ALL');
+  assert.equal(wikiIn(undefined), false);
+});
+
 test('the header search asks every kind the search page asks, comments aside', () => {
   assert.deepEqual([...BAR_KINDS].sort(), PAGE_KINDS.filter((kind) => kind !== 'COMMENT').sort());
   // UC-WRK-50 check 15: a dashboard is Insight's, so a workspace without Goals finds its dashboards.
@@ -73,8 +85,7 @@ test('a portfolio, a release and a sprint are asked where their module is on, an
 });
 
 test('a published post is asked where posts are on, named as a post, and opens as one', () => {
-  assert.deepEqual(kindsOn(BAR_KINDS, ['KNOWLEDGE', 'POSTS']), ['ENTRY', 'PAGE', 'POST', 'PERSON', 'FILE']);
-  assert.deepEqual(kindsOn(BAR_KINDS, ['KNOWLEDGE']), ['ENTRY', 'PAGE', 'PERSON', 'FILE']);
+  assert.deepEqual(kindsOn(BAR_KINDS, ['POSTS']), ['ENTRY', 'PAGE', 'POST', 'PERSON', 'FILE']);
   assert.ok(PAGE_KINDS.includes('POST') && !kindsOn(PAGE_KINDS, []).includes('POST'));
   assert.equal(pathOf(hit('POST', 'p')), '/posts/p');
   assert.ok(saysItsKind('POST'));

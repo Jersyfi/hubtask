@@ -59,6 +59,8 @@
     scopesOf,
     sinceOf,
     tileOf,
+    wikiIn,
+    wordKind,
     wordsForUnknownKeys,
     type Answer,
     type Hit,
@@ -552,6 +554,7 @@
 
   /** The kinds this installation answers, by its modules (P-17). */
   const kinds = $derived(kindsOn(PAGE_KINDS, manifest.value?.modules_on as readonly string[] | undefined));
+  const wikiOn = $derived(wikiIn(manifest.value?.modules_on as readonly string[] | undefined));
   /** The facet chosen; unchosen, a line of words shows every kind and a narrowing alone entries. */
   let chosenKind = $state<'ALL' | Kind | undefined>(undefined);
   const shownKind = $derived<'ALL' | Kind>(chosenKind ?? (hasWords || line.trim() === '' ? 'ALL' : 'ENTRY'));
@@ -781,7 +784,7 @@
       <div class="strip" role="group" aria-label={t('app.search.facet_kind')}>
         {#each scopes as scope (scope.id)}
           <button type="button" class="chip" aria-pressed={shownKind === scope.id} data-facet={scope.id} onclick={() => { chosenKind = scope.id as 'ALL' | Kind; chosenHub = undefined; chosenAuthor = undefined; }}>
-            {t('app.palette.scope', { kind: scope.id })} {scope.count}{scope.more ? '+' : ''}
+            {t('app.palette.scope', { kind: wordKind(scope.id, wikiOn) })} {scope.count}{scope.more ? '+' : ''}
           </button>
         {/each}
       </div>
@@ -798,10 +801,10 @@
               {#if scope.id === 'ALL'}
                 <Icon name="search" size="sm" />
               {:else}
-                {@const tile = tileOf({ kind: scope.id as Kind, state: null, on: null })}
+                {@const tile = tileOf({ kind: scope.id as Kind, state: null, on: null }, wikiOn)}
                 <ProductTile icon={tile.icon as IconName} product={tile.product} color={tile.color} size="sm" />
               {/if}
-              <span class="name">{t('app.palette.scope', { kind: scope.id })}</span><span class="n">{scope.count}{scope.more ? '+' : ''}</span>
+              <span class="name">{t('app.palette.scope', { kind: wordKind(scope.id, wikiOn) })}</span><span class="n">{scope.count}{scope.more ? '+' : ''}</span>
             </button>
           {/each}
         </section>

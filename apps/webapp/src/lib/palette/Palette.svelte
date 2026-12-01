@@ -65,7 +65,7 @@
   import { content, parse, structural } from '../data/searchquery.ts';
   import { compactLine } from '../search/queryline.ts';
   import { views } from '../data/views.svelte.ts';
-  import { BAR_KINDS, arrange, keyIn, kindsOn, markWords, pathOf as hitPath, personLine, requestOf, saysItsKind, scopesOf, tileOf, type Answer, type Hit, type Scope } from '../search/everything.ts';
+  import { BAR_KINDS, arrange, keyIn, kindsOn, markWords, wikiIn, wordKind, pathOf as hitPath, personLine, requestOf, saysItsKind, scopesOf, tileOf, type Answer, type Hit, type Scope } from '../search/everything.ts';
   import { workspace } from '../data/workspace.svelte.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
   import { DRAWABLE } from '../entries/layouts.ts';
@@ -345,6 +345,7 @@
   // ------------------------------------------------------------------------------------------
 
   const kinds = $derived(kindsOn(BAR_KINDS, manifest.value?.modules_on as readonly string[] | undefined));
+  const wikiOn = $derived(wikiIn(manifest.value?.modules_on as readonly string[] | undefined));
   const scopes = $derived(scopesOf(answer.facets, kinds, hereHub !== undefined));
   const arranged = $derived(isCommandsOnly ? { best: [], more: [] } : arrange(answer.data, kinds, scope === 'ALL' || scope === 'HERE' ? undefined : scope));
   const foundByKey = $derived(new Map(answer.data.map((hit) => [`${hit.kind}:${hit.id}`, hit])));
@@ -394,7 +395,7 @@
   const total = $derived(scopes[0]?.count ?? 0);
   /** A phone draws *Filter* and *Show all* as a foot under the hits, as thumbs reach them (palette m 4). */
   const hasPhoneFoot = $derived(host === 'dialog' && viewport.isCompact && words !== '' && !isCommandsOnly && allRow !== undefined);
-  const scopeName = (each: Scope) => (each.id === 'HERE' ? t('app.palette.scope_here', { name: hereHub?.name ?? '' }) : t('app.palette.scope', { kind: each.id }));
+  const scopeName = (each: Scope) => (each.id === 'HERE' ? t('app.palette.scope_here', { name: hereHub?.name ?? '' }) : t('app.palette.scope', { kind: wordKind(each.id, wikiOn) }));
 
   // ------------------------------------------------------------------------------------------
   // Reads the answer needs, while it is open
@@ -713,7 +714,7 @@
   function contextOf(hit: Hit): string {
     const place = hit.collection_id ? containers.find(hit.collection_id)?.name : hit.hub_id ? containers.find(hit.hub_id)?.name : undefined;
     const state = hit.state ? t('app.search.state', { state: hit.state }) : undefined;
-    return [saysItsKind(hit.kind) ? t('app.search.kind_one', { kind: hit.kind }) : undefined, place, state].filter(Boolean).join(' · ');
+    return [saysItsKind(hit.kind) ? t('app.search.kind_one', { kind: wordKind(hit.kind, wikiOn) }) : undefined, place, state].filter(Boolean).join(' · ');
   }
 </script>
 
@@ -771,7 +772,7 @@
 {#snippet found(row: Row)}
   {@const hit = row.kind === 'jump' ? answer.data.find((each) => each.id === row.id) : foundByKey.get(row.id)}
   {#if hit}
-    {@const tile = tileOf(hit)}
+    {@const tile = tileOf(hit, wikiOn)}
     {@const key = keyOf(row)}
     <button
       type="button"
@@ -795,7 +796,7 @@
         {#each markWords(hit.title, words) as piece, index (index)}{#if piece.isFound}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}
       </span>
       <span class="context">{contextOf(hit)}</span>
-      <VisuallyHidden>{t('app.search.kind_one', { kind: hit.kind })}</VisuallyHidden>
+      <VisuallyHidden>{t('app.search.kind_one', { kind: wordKind(hit.kind, wikiOn) })}</VisuallyHidden>
       {#if rows[active] !== undefined && keyOf(rows[active]!) === key}<span class="key" aria-hidden="true"><Kbd size="sm">↵</Kbd></span>{/if}
     </button>
   {/if}

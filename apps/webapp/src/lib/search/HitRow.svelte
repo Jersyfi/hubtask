@@ -15,7 +15,8 @@
   import { workflows } from '../data/workflows.svelte.ts';
   import { formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
-  import { marked, markWords, pathOf, saysItsKind, statusOfHit, tileOf, type Hit } from './everything.ts';
+  import { manifest } from '../data/capabilities.svelte.ts';
+  import { marked, markWords, pathOf, saysItsKind, statusOfHit, tileOf, wikiIn, wordKind, type Hit } from './everything.ts';
 
   interface Props {
     hit: Hit;
@@ -27,7 +28,8 @@
 
   const { hit, words, onperson }: Props = $props();
 
-  const tile = $derived(tileOf(hit));
+  const wikiOn = $derived(wikiIn(manifest.value?.modules_on as readonly string[] | undefined));
+  const tile = $derived(tileOf(hit, wikiOn));
   const href = $derived(pathOf(hit));
   const collection = $derived(hit.collection_id ? containers.find(hit.collection_id) : undefined);
   const hub = $derived(hit.hub_id ? containers.find(hit.hub_id) : collection?.parent_id ? containers.find(collection.parent_id) : undefined);
@@ -48,7 +50,7 @@
       hub?.name && collection?.name ? `${hub.name} › ${collection.name}` : (hub?.name ?? collection?.name),
       hit.updated_at ? formatRelative(hit.updated_at, messages.locale) : undefined,
       hit.author_id && accounts.nameOf(hit.author_id) ? t('app.search.by_name', { name: accounts.nameOf(hit.author_id) ?? '' }) : undefined,
-      saysItsKind(hit.kind) || hit.kind === 'PERSON' ? t('app.search.kind_one', { kind: hit.kind }) : undefined,
+      saysItsKind(hit.kind) || hit.kind === 'PERSON' ? t('app.search.kind_one', { kind: wordKind(hit.kind, wikiOn) }) : undefined,
     ].filter(Boolean),
   );
   const initials = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('');
@@ -64,7 +66,7 @@
     <span class="line">
       {#if hit.key}<span class="key">{hit.key}</span>{/if}
       <span class="title">{#each markWords(hit.title, words) as piece, index (index)}{#if piece.isFound}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>
-      <VisuallyHidden>{t('app.search.kind_one', { kind: hit.kind })}</VisuallyHidden>
+      <VisuallyHidden>{t('app.search.kind_one', { kind: wordKind(hit.kind, wikiOn) })}</VisuallyHidden>
     </span>
     {#if hit.snippet}
       <span class="snippet">{#each marked(hit.snippet) as piece, index (index)}{#if piece.isFound}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>
