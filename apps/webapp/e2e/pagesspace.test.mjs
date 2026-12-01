@@ -13,7 +13,7 @@ import { join, dirname } from 'node:path';
 
 import { chromium } from 'playwright';
 
-import { ACCOUNT, HUB, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, HUB, MANIFEST, signedIn, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 import { chipsOf, focused, pick } from './several.mjs';
 
@@ -44,6 +44,9 @@ async function opened(browser, rows, width = 1280, { body = BODY, unpublished = 
     const path = new URL(request.url()).pathname.replace('/api/v1', '');
     const query = new URL(request.url()).searchParams;
     if (request.method() !== 'GET') written.push({ method: request.method(), path, body: request.postDataJSON() });
+    // The space is the Wiki's: the workspace and the hub use it (UC-DOC-19 check 4 draws a note without it).
+    if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: ['KNOWLEDGE'] } });
+    if (/^\/containers\/[^/]+\/modules$/.test(path)) return route.fulfill({ json: { modules_on: ['KNOWLEDGE'] } });
     if (path === `/hubs/${HUB.id}/pages` && request.method() === 'GET') {
       return route.fulfill({ json: { ...empty, data: query.get('templates') ? rows.filter((each) => each.template) : rows } });
     }

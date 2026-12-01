@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// Notes are the base's (scene #s12 *Before*), UC-DOC-19 checks 1, 2, 3 and 4 and UC-WRK-50 check 18
+// (a note moved to another hub after its pre-check), walked in a hub that does not use the Wiki:
+//
+// * UC-DOC-19 check 1 - the one button offers *Note* there, and the hub's sidebar lists its notes;
+// * UC-DOC-19 check 2 - *My notes* is a place of *For you* where private hubs are offered;
+// * UC-DOC-19 check 3 - the note's history is one of its acts;
+// * UC-DOC-19 check 4 - no comment, share, cover or template is offered; *Add a page below* adds the
+//   Wiki to the hub, offered to whoever may shape it;
+// * UC-WRK-50 check 18 - *Move to another hub* asks the pre-check, says what it found in words and
+//   moves.
+//
+// The server's halves are core/application/service/knowledge/Notes_test.go,
+// core/application/service/knowledge/MoveToHub_test.go and test/integration/page_move_to_hub_test.go.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { sharedChromium } from './browser.mjs';
+import { IT, PD, PD_PAGES, open, served } from './kompassstub.mjs';
+
+test.after(() => served.close());
+
+const HANDBOOK = PD_PAGES[0];
+
+/** The handbook opened by its owner in a hub without the Wiki; answers the move and the switch. */
+async function opened(browser, t, { owner = true } = {}) {
+  const { page, failures, close } = await open(browser, { modulesOn: ['PLANNING'], owner, path: `/pages/${HANDBOOK.id}` });
+  t.after(close);
+  const seen = { previews: [], moves: [], switches: [] };
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace('/api/v1', '');
+    if (path === `/pages/${HANDBOOK.id}:move-to-hub-preview`) {
+      seen.previews.push(request.postDataJSON());
+      return route.fulfill({ json: { movable: true, obstacles: [], consequences: [{ code: 'pages.move_takes_subpages', params: { count: '2' } }] } });
+    }
+    if (path === `/pages/${HANDBOOK.id}:move-to-hub` && request.method() === 'POST') {
+      seen.moves.push(request.postDataJSON());
+      return route.fulfill({ json: { ...HANDBOOK, hub_id: IT.id, version: 2 } });
+    }
+    if (path === '/tenant/modules/KNOWLEDGE' && request.method() === 'PUT') {
+      seen.switches.push(request.postDataJSON());
+      return route.fulfill({ json: { data: [] } });
+    }
+    return route.fallback();
+  });
+  await page.locator('[data-page-head]').waitFor({ timeout: 10_000 });
+  return { page, failures, seen };
+}
+
+test('a note in a hub without the Wiki: its acts in one row, no Wiki word, and Add a page below for the owner (UC-DOC-19 checks 3, 4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures } = await opened(browser, t);
+  const acts = page.locator('[data-note-acts]');
+  await acts.getByRole('button', { name: /^History/ }).waitFor({ timeout: 10_000 });
+  assert.deepEqual(
+    (await acts.getByRole('button').allTextContents()).map((each) => each.trim().replace(/ · .*/u, '')),
+    ['History', 'Move to another hub', 'Export', 'Copy'],
+    'the note\'s acts, in #s12\'s order',
+  );
+  assert.equal(await page.locator('[data-page-comments]').count(), 0, 'a comment is the Wiki\'s');
+  assert.equal(await page.locator('[data-page-share]').count(), 0, 'sharing is the Wiki\'s');
+  assert.equal(await page.locator('[data-page-cover-add]').count(), 0, 'a cover is the Wiki\'s');
+  const grow = page.locator('[data-add-page-below]');
+  assert.match(await grow.innerText(), /Add a page below\s+Adds the Wiki to this hub\./u);
+  assert.deepEqual(failures, []);
+});
+
+test('a member who may not shape the hub is not offered Add a page below (UC-DOC-19 check 4, P-05)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page } = await opened(browser, t, { owner: false });
+  await page.locator('[data-note-acts]').waitFor({ timeout: 10_000 });
+  assert.equal(await page.locator('[data-add-page-below]').count(), 0);
+});
+
+test('Add a page below switches the Wiki on in this hub before anything else (UC-DOC-19 check 4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, seen } = await opened(browser, t);
+  await page.locator('[data-add-page-below]').getByRole('button', { name: 'Add' }).click();
+  await page.waitForResponse((answer) => answer.url().endsWith('/tenant/modules/KNOWLEDGE'), { timeout: 5_000 });
+  assert.equal(seen.switches.length, 1);
+  assert.equal(seen.switches[0].hub_id, PD.id, 'the hub, not the workspace');
+});
+
+test('a note moves to another hub after the pre-check, which says what changes (UC-WRK-50 check 18)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, seen, failures } = await opened(browser, t);
+  await page.locator('[data-note-acts]').getByRole('button', { name: 'Move to another hub' }).click();
+  const dialog = page.getByRole('dialog', { name: `Move “${HANDBOOK.title}”` });
+  await dialog.getByRole('radio', { name: IT.name }).click();
+  await dialog.getByText('2 pages below go with it.').waitFor({ timeout: 5_000 });
+  assert.deepEqual(seen.previews.at(-1), { target_hub_id: IT.id });
+  await dialog.getByRole('button', { name: 'Move', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden', timeout: 5_000 });
+  assert.deepEqual(seen.moves, [{ target_hub_id: IT.id }]);
+  assert.deepEqual(failures, []);
+});

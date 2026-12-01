@@ -12,7 +12,7 @@
  */
 
 import type {
-  Page, PageChange, PageComment, PageCommentCreate, PageCreate, PageExport, PageHitList, PageLabels, PageSearch, PageArticle, PageLanguageVariant, PageMove, PagePublicLinkMinted, PageShare, PageSpaceDrafts, PublicLinksPolicy, CoverImagesPolicy, CoverImageSearch, CoverImageFetched, PageTrashed, PageVersionNamed,
+  Page, PageChange, PageComment, PageCommentCreate, PageCreate, PageExport, PageHitList, PageLabels, PageSearch, PageArticle, PageLanguageVariant, PageMove, PagePublicLinkMinted, PageShare, PageSpaceDrafts, PublicLinksPolicy, CoverImagesPolicy, CoverImageSearch, CoverImageFetched, PageTrashed, PageVersionNamed, WorkItem,
 } from '@hubtask/sync-engine';
 
 import { engine, INTENT } from './engine.ts';
@@ -104,6 +104,26 @@ class Pages {
     return engine.mutate<Page>('POST', `${pagePath(page.id)}:copy`, {}, {
       idempotencyKey: INTENT,
       invalidates: [`/hubs/${page.hub_id}/pages`],
+    });
+  }
+
+  /**
+   * To another hub, after its pre-check (UC-WRK-50 check 18): the note keeps its id, history and
+   * references, the pages under it go with it; both hubs' lists are stale.
+   */
+  moveToHub(page: Page, targetHubId: string): Promise<Page> {
+    return engine.mutate<Page>('POST', `${pagePath(page.id)}:move-to-hub`, { target_hub_id: targetHubId }, {
+      idempotencyKey: INTENT,
+      ifMatch: `"${page.version}"`,
+      invalidates: [...touched(page.hub_id, page.id), `/hubs/${targetHubId}/pages`],
+    });
+  }
+
+  /** An entry made from the note in a collection; the note stays and both point at each other (UC-DOC-19 check 6). */
+  makeEntry(page: Page, collectionId: string): Promise<WorkItem> {
+    return engine.mutate<WorkItem>('POST', `${pagePath(page.id)}:make-entry`, { collection_id: collectionId }, {
+      idempotencyKey: INTENT,
+      invalidates: [backlinksPath(page.id), '/items:query'],
     });
   }
 
