@@ -449,6 +449,8 @@
   }
 
   const laidOf = (table: Element) => layouts.table(table, 'words');
+  /** The column whose line is being dragged, by its id. */
+  let widening: string | undefined;
 
   /** A chosen table's edges (§7.4): a writer's, while it is chosen alone, unlocked and not being edited or moved. */
   const edges = $derived.by(() => {
@@ -463,11 +465,13 @@
         const last = (axis === 'row' ? laidOf(table).widths.length : laidOf(table).heights.length) - 1;
         store.chooseCell(table.id, axis === 'row' ? { row: index, col: 0 } : { row: 0, col: index });
         store.chooseCell(table.id, axis === 'row' ? { row: index, col: last } : { row: last, col: index }, true);
-        store.tableMenu = { id: table.id, axis, index, client };
+        const line = store.lineAt(table.id, axis, index);
+        if (line) store.tableMenu = { id: table.id, axis, line, client };
       },
       onwidth: (col: number, phase: 'start' | 'move' | 'end', width: number) => {
-        if (phase === 'start') store.history.stopCapturing();
-        else store.dragWidth(table.id, col, width);
+        // The column is held by its id from the drag's start: one another person puts in before it moves it.
+        if (phase === 'start') { widening = store.lineAt(table.id, 'col', col); store.history.stopCapturing(); }
+        else { const at = widening ? store.lineIndex(table.id, 'col', widening) : undefined; if (at !== undefined) store.dragWidth(table.id, at, width); }
         if (phase === 'end') store.history.stopCapturing();
       },
     };

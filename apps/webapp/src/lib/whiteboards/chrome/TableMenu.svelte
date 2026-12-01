@@ -13,9 +13,11 @@
   const { store, room }: { store: BoardStore; room: HTMLElement | null } = $props();
 
   const asked = $derived(store.tableMenu);
+  /** The line's place now: another person's row put in meanwhile moves it, one taken out closes the menu. */
+  const index = $derived(store.tableMenuIndex);
   const table = $derived(asked ? store.tableOf(asked.id) : undefined);
   const items = $derived.by<MenuItem[]>(() => {
-    if (!asked || !table) return [];
+    if (!asked || !table || index === undefined) return [];
     const { rows, cols } = tableShape(table);
     const isRow = asked.axis === 'row';
     const full = isRow ? rows >= MAX_ROWS : cols >= MAX_COLS;
@@ -24,7 +26,7 @@
     return [
       { id: 'before', label: t(isRow ? 'app.whiteboards.table_row_above' : 'app.whiteboards.table_col_left'), icon: isRow ? 'chevron-up' : 'chevron-left', disabledReason: fullWhy },
       { id: 'after', label: t(isRow ? 'app.whiteboards.table_row_below' : 'app.whiteboards.table_col_right'), icon: isRow ? 'chevron-down' : 'chevron-right', disabledReason: fullWhy },
-      ...(isRow && asked.index === 0 ? [{ id: 'head', label: t('app.whiteboards.table_head'), icon: 'table' as const, isChecked: hasHead(table), hasSeparatorBefore: true }] : []),
+      ...(isRow && index === 0 ? [{ id: 'head', label: t('app.whiteboards.table_head'), icon: 'table' as const, isChecked: hasHead(table), hasSeparatorBefore: true }] : []),
       {
         id: 'remove', label: t(isRow ? 'app.whiteboards.table_row_remove' : 'app.whiteboards.table_col_remove'), icon: 'trash', isDestructive: true, hasSeparatorBefore: true,
         disabledReason: last ? t('app.whiteboards.table_least') : undefined,
@@ -33,21 +35,22 @@
   });
 
   function chose(id: string) {
-    if (!asked) return;
-    const { id: table, axis, index } = asked;
+    const at = store.tableMenuIndex;
+    if (!asked || at === undefined) return;
+    const { id: table, axis } = asked;
     store.tableMenu = undefined;
-    if (id === 'before') store.insertLine(table, axis, index);
-    else if (id === 'after') store.insertLine(table, axis, index + 1);
+    if (id === 'before') store.insertLine(table, axis, at);
+    else if (id === 'after') store.insertLine(table, axis, at + 1);
     else if (id === 'head') store.toggleHead(table);
-    else if (id === 'remove') store.removeLine(table, axis, index);
+    else if (id === 'remove') store.removeLine(table, axis, at);
   }
 </script>
 
 <ContextMenu
-  label={asked ? t(asked.axis === 'row' ? 'app.whiteboards.table_row_menu' : 'app.whiteboards.table_col_menu', { n: String(asked.index + 1) }) : ''}
+  label={asked ? t(asked.axis === 'row' ? 'app.whiteboards.table_row_menu' : 'app.whiteboards.table_col_menu', { n: String((index ?? 0) + 1) }) : ''}
   {items}
   point={asked?.client ?? { x: 0, y: 0 }}
-  isOpen={!!asked && !!table && store.writable}
+  isOpen={!!asked && !!table && index !== undefined && store.writable}
   {room}
   onselect={chose}
   onClose={() => queueMicrotask(() => { store.tableMenu = undefined; })}

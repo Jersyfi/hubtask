@@ -69,6 +69,9 @@ const PICTURES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 
 /** The one-time hint (scene `wbfiles`): what happens to a dropped file, once per device. */
 const FILE_HINT = 'hubtask.board.file-hint';
 
+/** A table's cell by its row's and its column's ids in the live document (§3.2). */
+export interface CellRef { row: string; col: string }
+
 /** An entry type a note is made an entry of. */
 type EntryKind = Parameters<typeof entryOfNote>[2];
 
@@ -136,14 +139,17 @@ export class BoardStore {
   /** The object whose words stand in the editing field, and the words as typed so far. */
   editing = $state<string | undefined>(undefined);
   draft = $state('');
-  /** With `editing` a table: the cell whose words stand in the field (§7.3). */
-  editingCell = $state.raw<Cell | undefined>(undefined);
+  /**
+   * With `editing` a table: the cell whose words stand in the field (§7.3), by its row's and its
+   * column's ids, so a row another person puts in or takes out meanwhile moves it with its words.
+   */
+  editingRef = $state.raw<CellRef | undefined>(undefined);
   /** A character typed on a chosen cell that opened its field: the field takes it first (§7.3). */
   typed = '';
-  /** The chosen cells of the one chosen table: the corner a range started at, and the cell the keys move (§7.3). */
-  cells = $state.raw<{ id: string; anchor: Cell; focus: Cell } | undefined>(undefined);
-  /** A row's or a column's menu, open at a point of the window (§7.4). */
-  tableMenu = $state.raw<{ id: string; axis: 'row' | 'col'; index: number; client: Point } | undefined>(undefined);
+  /** The chosen cells of the one chosen table by their lines' ids: the corner a range started at, and the cell the keys move (§7.3). */
+  cells = $state.raw<{ id: string; anchor: CellRef; focus: CellRef } | undefined>(undefined);
+  /** A row's or a column's menu, open at a point of the window (§7.4), held by the line's id. */
+  tableMenu = $state.raw<{ id: string; axis: 'row' | 'col'; line: string; client: Point } | undefined>(undefined);
   /** Values pasted on the empty board, waiting for the paste's small menu to say how they land (§7.5). */
   pastingValues = $state.raw<{ values: string[][]; at: Point; client: Point } | undefined>(undefined);
 
@@ -187,14 +193,75 @@ export class BoardStore {
   chosen = $derived(this.selected.length === 1 ? this.byId.get(this.selected[0] ?? '') : undefined);
   /** The chosen cells, where their table is the one object chosen; held inside its grid. */
   chosenCells = $derived.by(() => {
+    void this.version;
     const at = this.cells;
     const table = this.chosen;
     if (!at || table?.kind !== 'TABLE' || table.id !== at.id) return undefined;
-    const held = (cell: Cell) => stepCell(table, cell, 0, 0);
-    const anchor = held(at.anchor);
-    const focus = held(at.focus);
+    // A corner whose row or column another person took out: the range shrinks to the one left.
+    const anchor = this.cellOf(at.id, at.anchor) ?? this.cellOf(at.id, at.focus);
+    const focus = this.cellOf(at.id, at.focus) ?? anchor;
+    if (!anchor || !focus) return undefined;
     return { id: at.id, anchor, focus, ...rangeOf(anchor, focus) };
   });
+
+  /** The cell in the field, at its place now. */
+  get editingCell(): Cell | undefined {
+    void this.version;
+    return this.editing && this.editingRef ? this.cellOf(this.editing, this.editingRef) : undefined;
+  }
+
+  /** The open row's or column's menu's place now; undefined where the line is gone. */
+  get tableMenuIndex(): number | undefined {
+    void this.version;
+    const menu = this.tableMenu;
+    return menu ? this.lineIndex(menu.id, menu.axis, menu.line) : undefined;
+  }
+
+  /**
+   * A table's rows' and columns' ids: the live document's, or, for a scene shown before the live
+   * document holds it, its places, which nothing changes meanwhile.
+   */
+  #linesOf(id: string): { rows: string[]; cols: string[]; allRows: string[]; allCols: string[] } | undefined {
+    const lines = this.model.lines(id);
+    if (lines && lines.rows.length > 0) return lines;
+    const table = this.tableOf(id);
+    if (!table) return undefined;
+    const { rows, cols } = tableShape(table);
+    const places = (n: number) => Array.from({ length: n }, (_, i) => `@${i}`);
+    return { rows: places(rows), cols: places(cols), allRows: places(rows), allCols: places(cols) };
+  }
+
+  /** A cell's ids, from its place now; held inside the grid. */
+  refOf(id: string, cell: Cell): CellRef | undefined {
+    const lines = this.#linesOf(id);
+    const table = this.tableOf(id);
+    if (!lines || !table) return undefined;
+    const at = stepCell(table, cell, 0, 0);
+    const row = lines.rows[at.row];
+    const col = lines.cols[at.col];
+    return row !== undefined && col !== undefined ? { row, col } : undefined;
+  }
+
+  /** A cell's place now, from its ids; undefined where its row or column is not drawn. */
+  cellOf(id: string, ref: CellRef): Cell | undefined {
+    const lines = this.#linesOf(id);
+    const row = lines ? lines.rows.indexOf(ref.row) : -1;
+    const col = lines ? lines.cols.indexOf(ref.col) : -1;
+    return row >= 0 && col >= 0 ? { row, col } : undefined;
+  }
+
+  /** A table's row's or column's place now, by its id. */
+  lineIndex(id: string, axis: 'row' | 'col', line: string): number | undefined {
+    const lines = this.#linesOf(id);
+    const at = lines ? (axis === 'row' ? lines.rows : lines.cols).indexOf(line) : -1;
+    return at >= 0 ? at : undefined;
+  }
+
+  /** The id of a table's row or column at its place now. */
+  lineAt(id: string, axis: 'row' | 'col', index: number): string | undefined {
+    const lines = this.#linesOf(id);
+    return lines ? (axis === 'row' ? lines.rows : lines.cols)[index] : undefined;
+  }
   /** The frames in the order they are presented and paged: by `slide`, then in reading order (§10.3). */
   frames = $derived(frameOrder(this.elements.filter((e) => e.kind === 'FRAME')));
 
@@ -248,6 +315,8 @@ export class BoardStore {
   #ownAt = Number.NEGATIVE_INFINITY;
   /** The tables whose rows or columns past the limits the toast has said (§3.2). */
   #pastLimit = new Set<string>();
+  /** The row or column this device put in last that brought its table to the limit, until it is known to stand. */
+  #atLimit = new Map<string, { axis: 'row' | 'col'; line: string }>();
   /** Saves that failed in a row; at `FAILURES_BEFORE_SILENCE` this writer stops announcing that it writes. */
   #failures = 0;
   #sized: SceneSize | undefined;
@@ -370,11 +439,52 @@ export class BoardStore {
   #settleTables(ids: ReadonlySet<string>): void {
     for (const id of ids) {
       const past = this.model.settleTable(id);
+      this.#lostLine(id);
       if (past === 0) { this.#pastLimit.delete(id); continue; }
       if (this.#pastLimit.has(id)) continue;
       this.#pastLimit.add(id);
       toast.show({ text: t('app.whiteboards.table_past_limit', { rows: String(MAX_ROWS), cols: String(MAX_COLS) }), tone: 'warning' });
     }
+  }
+
+  /**
+   * After a change, the cell in the field and the line of an open menu are looked for again (§3.2).
+   * A field whose row or column another person took out closes, its words gone with their row; one
+   * whose row only stands past the limits - two added at once - keeps its words there, unsaved until
+   * it stands again, as the limit's note says. A menu whose line is gone closes.
+   */
+  #keepCells(): void {
+    const id = this.editing;
+    const ref = this.editingRef;
+    const lines = id && ref ? this.#linesOf(id) : undefined;
+    if (id && ref && lines && !(lines.rows.includes(ref.row) && lines.cols.includes(ref.col))) {
+      const text = storedText(this.draft);
+      this.editing = undefined;
+      this.editingRef = undefined;
+      this.cells = undefined;
+      this.parts.surface?.focus();
+      if (lines.allRows.includes(ref.row) && lines.allCols.includes(ref.col)) {
+        queueMicrotask(() => this.#step(() => this.model.setCell(id, ref.row, ref.col, text)));
+        toast.show({ text: t('app.whiteboards.table_past_limit', { rows: String(MAX_ROWS), cols: String(MAX_COLS) }), tone: 'warning' });
+      } else toast.show({ text: t('app.whiteboards.table_cell_gone'), tone: 'warning' });
+    }
+    if (this.tableMenu && this.tableMenuIndex === undefined) this.tableMenu = undefined;
+  }
+
+  /**
+   * The row or column this device put in to reach the limit, when another person's at the same
+   * moment left it out (§3.2): an empty one is taken out, one with words kept past the limits. Said
+   * once, so the "added" this device said is not the last word.
+   */
+  #lostLine(id: string): void {
+    const own = this.#atLimit.get(id);
+    const lines = own ? this.model.lines(id) : undefined;
+    if (!own || !lines) return;
+    const [shown, all, most] = own.axis === 'row' ? [lines.rows, lines.allRows, MAX_ROWS] : [lines.cols, lines.allCols, MAX_COLS];
+    if (shown.includes(own.line) || shown.length < most) return;
+    this.#atLimit.delete(id);
+    // One kept past the limits is said by the limit's own note.
+    if (!all.includes(own.line)) toast.show({ text: t(own.axis === 'row' ? 'app.whiteboards.table_row_lost' : 'app.whiteboards.table_col_lost', { maximum: String(most) }), tone: 'warning' });
   }
 
   #changed(ids?: ReadonlySet<string>): void {
@@ -385,6 +495,7 @@ export class BoardStore {
     else this.#size.reset(this.elements);
     this.sceneBytes = this.#size.bytes;
     this.version += 1;
+    if (this.editingRef || this.tableMenu) this.#keepCells();
     this.makers = new Map(this.elements.flatMap((e) => {
       const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
       return by ? [[e.id, by] as const] : [];
@@ -957,9 +1068,9 @@ export class BoardStore {
    */
   commitEdit(): void {
     const id = this.editing;
-    const cell = this.editingCell;
+    const cell = this.editingRef;
     this.editing = undefined;
-    this.editingCell = undefined;
+    this.editingRef = undefined;
     const e = id ? this.wordedNow(id) : undefined;
     if (!e) return;
     if (e.kind === 'TABLE') { if (cell) this.#commitCell(e, cell); return; }
@@ -1115,8 +1226,11 @@ export class BoardStore {
     if (!table) return;
     if (this.selected.length !== 1 || this.selected[0] !== id) this.selected = [id];
     const at = stepCell(table, cell, 0, 0);
-    const anchor = extend && this.cells?.id === id ? this.cells.anchor : at;
-    this.cells = { id, anchor, focus: at };
+    const ref = this.refOf(id, at);
+    if (!ref) return;
+    const anchorRef = extend && this.cells?.id === id ? this.cells.anchor : ref;
+    this.cells = { id, anchor: anchorRef, focus: ref };
+    const anchor = this.cellOf(id, anchorRef) ?? at;
     const words = plainOf(gridOf(table)[at.row]?.[at.col] ?? '', (ref) => this.chipName(ref), true);
     const place = { row: String(at.row + 1), col: String(at.col + 1) };
     const range = rangeOf(anchor, at);
@@ -1135,25 +1249,33 @@ export class BoardStore {
     if (!this.writable || !table) return;
     if (table.locked) { this.refuse(); return; }
     const at = stepCell(table, cell, 0, 0);
+    const ref = this.refOf(id, at);
+    if (!ref) return;
     if (this.selected.length !== 1 || this.selected[0] !== id) this.selected = [id];
-    this.cells = { id, anchor: at, focus: at };
+    this.cells = { id, anchor: ref, focus: ref };
     this.typed = typed;
-    this.editingCell = at;
+    this.editingRef = ref;
     this.editing = id;
     this.draft = gridOf(table)[at.row]?.[at.col] ?? '';
   }
 
-  /** The field's words written into their cell as one step; the same words write nothing (§4.5). */
-  #commitCell(e: Element, cell: Cell): void {
-    const grid = gridOf(e);
-    const was = grid[cell.row]?.[cell.col];
+  /**
+   * The field's words written into their cell as one step, by its row's and column's ids, so a row
+   * another person put in meanwhile takes nothing of them; the same words write nothing (§4.5).
+   */
+  #commitCell(e: Element, ref: CellRef): void {
+    const cell = this.cellOf(e.id, ref);
+    const was = cell ? gridOf(e)[cell.row]?.[cell.col] : undefined;
     if (was === undefined) return;
     const text = storedText(this.draft);
     if (text === was || textOfDoc(docOfText(text)) === textOfDoc(docOfText(was))) return;
     if (e.locked) { this.refuse(); return; }
     if (runeCount(text) > MAX_TEXT_RUNES && runeCount(text) > runeCount(was)) { this.refuseLength(); return; }
-    (grid[cell.row] as string[])[cell.col] = text;
-    this.#step(() => this.#writeTable(e, { cells: grid }));
+    this.#step(() => {
+      if (!this.model.setCell(e.id, ref.row, ref.col, text)) return;
+      const now = this.model.get(e.id);
+      if (now) this.#writeTable(now, {});
+    });
   }
 
   /**
@@ -1167,6 +1289,7 @@ export class BoardStore {
     if (next || back || !this.writable) return next;
     const rows = tableShape(table).rows;
     if (!this.changeTable(id, (e) => insertRow(e, rows), 'rows')) return undefined;
+    this.#noteLimit(id, 'row', rows);
     return { row: rows, col: 0 };
   }
 
@@ -1192,7 +1315,16 @@ export class BoardStore {
   /** A row or a column put in before `at`, the chosen cell kept on its words. */
   insertLine(id: string, axis: 'row' | 'col', at: number): void {
     if (!this.changeTable(id, (e) => (axis === 'row' ? insertRow(e, at) : insertCol(e, at)), axis === 'row' ? 'rows' : 'cols')) return;
+    this.#noteLimit(id, axis, at);
     announcer.say(t(axis === 'row' ? 'app.whiteboards.table_row_added' : 'app.whiteboards.table_col_added', { at: String(at + 1) }));
+  }
+
+  /** A row or a column just put in at `at` that brought its table to the limit, kept to be looked for (`#lostLine`). */
+  #noteLimit(id: string, axis: 'row' | 'col', at: number): void {
+    const lines = this.model.lines(id);
+    const shown = lines ? (axis === 'row' ? lines.rows : lines.cols) : [];
+    const line = shown[at];
+    if (line && shown.length === (axis === 'row' ? MAX_ROWS : MAX_COLS)) this.#atLimit.set(id, { axis, line });
   }
 
   /** A row or a column taken out; the last one stays. */

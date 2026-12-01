@@ -50,8 +50,8 @@
       width: laid.widths[at.col] ?? 0, height: laid.heights[at.row] ?? 0, isHead: hasHead(editing) && at.row === 0,
     };
   });
-  /** What the field stands open for: the object, and a table's cell. */
-  const openKey = () => (store.editing ? `${store.editing}${store.editingCell ? `:${store.editingCell.row}:${store.editingCell.col}` : ''}` : undefined);
+  /** What the field stands open for: the object, and a table's cell by its row's and column's ids, which another person's row put in does not change. */
+  const openKey = () => (store.editing ? `${store.editing}${store.editingRef ? `:${store.editingRef.row}:${store.editingRef.col}` : ''}` : undefined);
   const align = $derived<TextAlign>(editing ? textAlignOf(editing) : 'LEFT');
 
   let host = $state<HTMLElement | null>(null);
@@ -92,7 +92,7 @@
 
   function open(element: HTMLElement) {
     const from = editing;
-    const inCell = store.editingCell;
+    const inCell = !!store.editingRef;
     openedFor = openKey();
     // The words as they were: a line left as it was is written as it was (§4.5).
     const original = store.draft;
@@ -119,11 +119,12 @@
           'Mod-Enter': () => { done(); store.grow(store.byId.get(from.id) ?? from, 'sibling'); return true; },
         } : {}),
         // In a cell's field Tab writes the words and opens the next cell's, Shift+Tab the one before;
-        // past the last a row is added (§7.3). Escape writes them and chooses the cell.
+        // past the last a row is added (§7.3). Escape writes them and chooses the cell. The cell is
+        // read at the key, where another person's row may have moved it.
         ...(from?.kind === 'TABLE' && inCell ? {
-          Tab: () => { toCell(from.id, inCell, false); return true; },
-          'Shift-Tab': () => { toCell(from.id, inCell, true); return true; },
-          Escape: () => { done(); store.chooseCell(from.id, inCell); store.parts.surface?.focus(); return true; },
+          Tab: () => { toCell(from.id, false); return true; },
+          'Shift-Tab': () => { toCell(from.id, true); return true; },
+          Escape: () => { const at = store.editingCell; done(); if (at) store.chooseCell(from.id, at); store.parts.surface?.focus(); return true; },
         } : {}),
         'Mod-k': () => { linkAsked(); return true; },
       },
@@ -146,8 +147,10 @@
   }
 
   /** Tab in a cell's field: its words written, the next cell's field opened in the same flush. */
-  function toCell(id: string, from: { row: number; col: number }, back: boolean) {
+  function toCell(id: string, back: boolean) {
+    const from = store.editingCell;
     done();
+    if (!from) return;
     const next = store.nextCellOf(id, from, back);
     if (next) store.editCell(id, next);
     else { store.chooseCell(id, from); store.parts.surface?.focus(); }

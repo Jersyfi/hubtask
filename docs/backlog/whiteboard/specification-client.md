@@ -1368,7 +1368,13 @@ view is laid out once, for its row's height. A table's cells are kept by its row
 in the live document (§3.2), so a row put in while another person types below it keeps that
 person's words with their row (`table.test.ts`, and a walk of two pages on one board,
 `whiteboardtable`); a row or a column put in or taken out is one step to undo, its cells and widths
-with it.
+with it. The screen holds a cell the same way: the field's cell, the range's two corners, a row's or a
+column's open menu and a column whose line is dragged are kept by their ids from the moment they
+open and placed anew after every change, so words typed while another person puts a row in above
+go into their own cell, and the menu acts on its own row. A field whose row or column another
+person takes out closes and says so, its words gone with the row; a range whose corner goes keeps
+the other. Where two people add a row or a column at the limit at once, the person whose line was
+left out is told; words typed into it stand past the limit, kept and said by the limit's note.
 
 ---
 

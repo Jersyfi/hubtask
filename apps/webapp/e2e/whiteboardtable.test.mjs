@@ -532,3 +532,148 @@ test('chromium: two people at once, one putting a row in above while the other t
   assert.deepEqual(anna.failures, []);
   assert.deepEqual(bert.failures, []);
 });
+
+/** Two pages on one board, meeting on one live document. */
+async function twoPages(t, elements = ELEMENTS) {
+  const live = relay(elements);
+  const browser = await sharedChromium(t);
+  const anna = await open(browser, elements, true, true, false, live);
+  t.after(() => anna.context.close());
+  const bert = await open(browser, elements, true, true, false, live);
+  t.after(() => bert.context.close());
+  return { live, anna, bert };
+}
+
+/** Chooses a cell: the first press chooses the table, the second the cell. */
+async function chooseCell(page, row, col, id = 't1') {
+  const at = await cellPoint(page, id, row, col);
+  await page.mouse.click(at.x, at.y);
+  await page.mouse.click(at.x, at.y);
+  await page.locator(`[data-board-cells="${row}:${col}-${row}:${col}"]`).waitFor({ timeout: 5_000 });
+}
+
+/** Opens a row's or a column's menu by its grip, at the chosen cell's row or column. */
+const openLineMenu = (page, axis, index) => page.locator(`[data-board-${axis}-grip="${index}"]`).dispatchEvent('pointerdown', { button: 0, clientX: 0, clientY: 0 });
+
+const rowsOf = (page) => page.locator('g.object.table[data-id="t1"]').getAttribute('data-rows');
+
+test('chromium: words typed and not yet written while another person puts a row in above go into the cell they were typed in, its field moving with it (§3.2)', async (t) => {
+  const { anna, bert } = await twoPages(t);
+  await chooseCell(anna.page, 2, 1);
+  await anna.page.keyboard.press('Enter');
+  const field = anna.page.locator('[data-board-field]');
+  await field.waitFor({ timeout: 5_000 });
+  await anna.page.keyboard.type('Bert', { delay: 0 });
+  await chooseCell(bert.page, 1, 0);
+  await openLineMenu(bert.page, 'row', 1);
+  await bert.page.getByRole('menuitem', { name: 'Insert row above' }).click();
+  await anna.page.locator('g.object.table[data-id="t1"][data-rows="4"]').waitFor({ timeout: 5_000 });
+  // The field stands over the cell it was opened in, now the fourth row.
+  const box = await field.boundingBox();
+  const fourth = await cellPoint(anna.page, 't1', 3, 1);
+  await anna.page.waitForFunction(([y]) => { const r = document.querySelector('[data-board-field]')?.getBoundingClientRect(); return r && Math.abs(r.y + r.height / 2 - y) < 20; }, [fourth.y], { timeout: 5_000 })
+    .catch(() => assert.fail(`the field stands at ${box.y}, the fourth row's middle is ${fourth.y}`));
+  const merged = [['Was', 'Wer', 'Bis'], ['', '', ''], ['Review', 'Jana', '2. Dez.'], ['', 'Bert', '']];
+  const saving = saveWhere(anna.page, (elements) => JSON.stringify(tableIn(elements, 't1')?.cells) === JSON.stringify(merged));
+  await anna.page.keyboard.press('Escape');
+  await saving;
+  assert.deepEqual(anna.failures, []);
+  assert.deepEqual(bert.failures, []);
+});
+
+test('chromium: a row another person takes out while its cell is typed in closes the field, the words going with the row and said; no other row takes them (§3.2)', async (t) => {
+  const { anna, bert } = await twoPages(t);
+  await chooseCell(anna.page, 2, 1);
+  await anna.page.keyboard.press('Enter');
+  await anna.page.locator('[data-board-field]').waitFor({ timeout: 5_000 });
+  await anna.page.keyboard.type('Bert', { delay: 0 });
+  await chooseCell(bert.page, 2, 0);
+  await openLineMenu(bert.page, 'row', 2);
+  const removed = [['Was', 'Wer', 'Bis'], ['Review', 'Jana', '2. Dez.']];
+  const saving = saveWhere(bert.page, (elements) => JSON.stringify(tableIn(elements, 't1')?.cells) === JSON.stringify(removed));
+  await bert.page.getByRole('menuitem', { name: 'Remove row' }).click();
+  await saving;
+  await anna.page.getByText('removed by another person', { exact: false }).first().waitFor({ timeout: 5_000 });
+  assert.equal(await anna.page.locator('[data-board-field]').count(), 0, 'the field stayed open over a row that is gone');
+  // A key typed now writes nothing anywhere.
+  await anna.page.keyboard.press('Escape');
+  await anna.page.keyboard.press('Escape');
+  assert.equal(await rowsOf(anna.page), '2');
+  assert.equal(await anna.page.locator('g.object.table[data-id="t1"]').getByText('Bert').count(), 0, 'the words landed in another row');
+  assert.ok(anna.saved.every((body) => !JSON.stringify(tableIn(body.elements ?? [], 't1')?.cells ?? []).includes('Bert')), 'the words were saved into another row');
+  assert.deepEqual(anna.failures, []);
+  assert.deepEqual(bert.failures, []);
+});
+
+test('chromium: a row\'s menu open while another person puts a row in above acts on the row it was opened for (§3.2, §7.4)', async (t) => {
+  const { anna, bert } = await twoPages(t);
+  await chooseCell(anna.page, 2, 0);
+  await openLineMenu(anna.page, 'row', 2);
+  await anna.page.getByRole('menuitem', { name: 'Remove row' }).waitFor({ timeout: 5_000 });
+  await chooseCell(bert.page, 1, 0);
+  await openLineMenu(bert.page, 'row', 1);
+  await bert.page.getByRole('menuitem', { name: 'Insert row above' }).click();
+  await anna.page.locator('g.object.table[data-id="t1"][data-rows="4"]').waitFor({ timeout: 5_000 });
+  const kept = [['Was', 'Wer', 'Bis'], ['', '', ''], ['Review', 'Jana', '2. Dez.']];
+  const saving = saveWhere(anna.page, (elements) => JSON.stringify(tableIn(elements, 't1')?.cells) === JSON.stringify(kept));
+  await anna.page.getByRole('menuitem', { name: 'Remove row' }).click();
+  await saving;
+  assert.deepEqual(anna.failures, []);
+  assert.deepEqual(bert.failures, []);
+});
+
+test('chromium: a range chosen while another person puts a column in before it is cleared by Delete where its words are, the new column untouched (§3.2, §7.3)', async (t) => {
+  const { anna, bert } = await twoPages(t);
+  await chooseCell(anna.page, 1, 0);
+  await anna.page.keyboard.press('Shift+ArrowRight');
+  await anna.page.locator('[data-board-cells="1:0-1:1"]').waitFor({ timeout: 5_000 });
+  await chooseCell(bert.page, 0, 0);
+  await openLineMenu(bert.page, 'col', 0);
+  await bert.page.getByRole('menuitem', { name: 'Insert column left' }).click();
+  // The range moves with its cells.
+  await anna.page.locator('[data-board-cells="1:1-1:2"]').waitFor({ timeout: 5_000 });
+  const cleared = [['', 'Was', 'Wer', 'Bis'], ['', '', '', '2. Dez.'], ['', '', '', '']];
+  const saving = saveWhere(anna.page, (elements) => JSON.stringify(tableIn(elements, 't1')?.cells) === JSON.stringify(cleared));
+  await anna.page.keyboard.press('Delete');
+  await saving;
+  assert.deepEqual(anna.failures, []);
+  assert.deepEqual(bert.failures, []);
+});
+
+test('chromium: at 99 rows both add a row at once: 100 stand, the one whose row did not stay is told, words typed in it are not dropped unsaid (§3.2, §7.4)', async (t) => {
+  const cells = Array.from({ length: 99 }, (_, r) => [`r${r}`, '']);
+  const tall = { id: 't1', kind: 'TABLE', x: 0, y: 0, width: 320, height: 99 * 34, rows: 99, cols: 2, col_widths: [160, 160], cells };
+  const { live, anna, bert } = await twoPages(t, [tall]);
+  // Anna's last cell: Tab past it adds a row and opens its first cell, where she types.
+  await chooseCell(anna.page, 0, 1);
+  for (let i = 0; i < 98; i++) await anna.page.keyboard.press('ArrowDown');
+  await anna.page.locator('[data-board-cells="98:1-98:1"]').waitFor({ timeout: 5_000 });
+  await chooseCell(bert.page, 0, 0);
+  await bert.page.keyboard.press('Escape');
+  live.hold();
+  await anna.page.keyboard.press('Enter');
+  await anna.page.locator('[data-board-field]').waitFor({ timeout: 5_000 });
+  await anna.page.keyboard.press('Tab');
+  await anna.page.locator('g.object.table[data-id="t1"][data-rows="100"]').waitFor({ timeout: 5_000 });
+  await anna.page.keyboard.type('Anna', { delay: 0 });
+  await bert.page.getByRole('button', { name: 'Row', exact: true }).click();
+  await bert.page.locator('g.object.table[data-id="t1"][data-rows="100"]').waitFor({ timeout: 5_000 });
+  live.release();
+  // Each page settles on one order: either Anna's row stands, her words with it, and Bert's empty
+  // row is gone and said; or hers stands past the limit, her words kept there and said.
+  const lost = bert.page.getByText('The row you added did not stay', { exact: false }).first();
+  const past = anna.page.getByText('took this table past 100 rows', { exact: false }).first();
+  const which = await Promise.race([lost.waitFor({ timeout: 10_000 }).then(() => 'bert'), past.waitFor({ timeout: 10_000 }).then(() => 'anna')]);
+  if (which === 'bert') {
+    const saving = saveWhere(anna.page, (elements) => tableIn(elements, 't1')?.rows === 100 && tableIn(elements, 't1')?.cells[99][0] === 'Anna');
+    await anna.page.keyboard.press('Escape');
+    await saving;
+  } else {
+    assert.equal(await anna.page.locator('[data-board-field]').count(), 0, 'the field stayed open over a row past the limit');
+    assert.equal(await anna.page.getByText('The row you added did not stay', { exact: false }).count(), 0);
+  }
+  for (const { page } of [anna, bert]) assert.equal(await rowsOf(page), '100');
+  assert.ok([...anna.saved, ...bert.saved].every((body) => (tableIn(body.elements ?? [], 't1')?.rows ?? 100) <= 100), 'a row past the limit was saved');
+  assert.deepEqual(anna.failures, []);
+  assert.deepEqual(bert.failures, []);
+});

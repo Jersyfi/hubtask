@@ -597,6 +597,36 @@ export class Board {
     return [...rowsPast, ...colsPast].filter((line) => worded.has(line)).length;
   }
 
+  /**
+   * A table's rows' and columns' ids in order (§3.2): `shown` the ones drawn and saved, within the
+   * limits, `all` with those past them. Undefined where the object is no table of this document.
+   */
+  lines(id: string): { rows: string[]; cols: string[]; allRows: string[]; allCols: string[] } | undefined {
+    const stored = this.#map.get(id);
+    if (!stored || stored.get('kind') !== 'TABLE') return undefined;
+    const allRows = idsOf(stored, ROW_IDS);
+    const allCols = idsOf(stored, COL_IDS);
+    return { rows: allRows.slice(0, MAX_ROWS), cols: allCols.slice(0, MAX_COLS), allRows, allCols };
+  }
+
+  /**
+   * Writes one cell by its row's and column's ids (§3.2), also one past the limits, which stays
+   * unsaved until it stands again. Answers whether both lines exist and the table takes words.
+   */
+  setCell(id: string, row: string, col: string, text: string): boolean {
+    const stored = this.#map.get(id);
+    if (!stored || stored.get('kind') !== 'TABLE' || stored.get('locked') === true) return false;
+    if (!idsOf(stored, ROW_IDS).includes(row) || !idsOf(stored, COL_IDS).includes(col)) return false;
+    this.doc.transact(() => {
+      const cells = nested(stored, CELLS, () => new Y.Map<unknown>()) as Y.Map<string>;
+      const value = normalised({ kind: 'TABLE', rows: 1, cols: 1, cells: [[text]] }).cells?.[0]?.[0] ?? '';
+      const key = `${row}:${col}`;
+      if (value === '') cells.delete(key);
+      else cells.set(key, value);
+    });
+    return true;
+  }
+
   #top(): number {
     let top = 0;
     this.#map.forEach((stored) => (top = Math.max(top, Number(stored.get('z') ?? 0))));

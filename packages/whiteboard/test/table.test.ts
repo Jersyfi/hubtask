@@ -467,3 +467,20 @@ test('a table drawn by dragging takes the rows and columns its rectangle holds, 
   // The head row is on, as on a table put by a press.
   assert.equal(three.head, newTable('t', { x: 0, y: 0 }).head);
 });
+
+test('a cell written by its row\'s and column\'s ids lands in that cell after another person put a row in before it; a line past the limits takes words, a removed one none', () => {
+  const [anna, bert] = pair();
+  anna.add(table(3, 2));
+  const lines = bert.lines('t');
+  assert.ok(lines);
+  const row = lines.rows[2] as string;
+  const col = lines.cols[1] as string;
+  anna.update('t', insertRow(anna.get('t') as Element, 1) as Partial<Element>);
+  assert.equal(bert.setCell('t', row, col, 'Bert'), true);
+  assert.deepEqual(anna.get('t')?.cells?.map((r) => r[1]), ['0.1', '', '1.1', 'Bert']);
+  assert.equal(anna.lines('t')?.rows.indexOf(row), 3);
+  // A row taken out takes no words any more; an object that is no table answers nothing.
+  anna.update('t', removeRow(anna.get('t') as Element, 3) as Partial<Element>);
+  assert.equal(bert.setCell('t', row, col, 'Bert'), false);
+  assert.equal(anna.lines('nothing'), undefined);
+});
