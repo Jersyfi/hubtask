@@ -6364,6 +6364,7 @@
   "app.products.option.AVAILABLE": "Erlaubt, nicht im Standardumfang",
   "app.products.option.OFF": "Nicht erlaubt",
   "app.products.title": "Produkte",
+  "app.products.title_hub": "Produkte dieses Hubs",
   "app.products.intro": "Was Hubs in diesem Arbeitsbereich einschalten dürfen und welche Optionen ein Produkt mitbringt, wenn ein Hub es einschaltet.",
   "app.products.reading": "Die Produkte werden gelesen …",
   "app.products.always_on": "Immer an",

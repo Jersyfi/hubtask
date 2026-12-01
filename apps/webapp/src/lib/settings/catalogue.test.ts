@@ -104,3 +104,8 @@ test('a hub\'s own settings are offered at the hub, opening its own settings', (
   assert.equal((offers[1]?.target as { path?: string } | undefined)?.path, '/hubs/h1/settings/views');
   assert.equal(screenOf(define('module.planning', ['WORKSPACE', 'HUB']), 'COLLECTION', { level: 'COLLECTION', id: 'c1' }), undefined);
 });
+
+test('a setting of the workspace and the hub reads as two places, not one row twice', () => {
+  const offers = catalogueOffers([define('module.planning.sprints', ['WORKSPACE', 'HUB'], 'FLAG')], { isAdministrationReachable: true, isInstanceReachable: false }, t, { level: 'HUB', id: 'h1' });
+  assert.deepEqual(offers.map((offer) => offer.context), ['app.products.title', 'app.products.title_hub']);
+});

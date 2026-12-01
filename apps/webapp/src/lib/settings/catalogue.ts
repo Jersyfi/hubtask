@@ -87,12 +87,13 @@ const WORKSPACE: Readonly<Record<string, Screen>> = {
 export const workspaceScreens = (): Readonly<Record<string, Screen>> => WORKSPACE;
 
 /** Where an area is drawn on a hub's or a collection's own pages, below the place's address. */
+// A hub's products are named as the hub's, so a setting found at both levels reads as two places.
 const PLACE: Readonly<Record<string, Screen>> = {
-  module: { path: 'settings/modules', code: 'app.products.title' },
+  module: { path: 'settings/modules', code: 'app.products.title_hub' },
   // The desk's public forms, a flag option, are chosen at a hub with its products' options.
-  servicedesk: { path: 'settings/modules', code: 'app.products.title' },
+  servicedesk: { path: 'settings/modules', code: 'app.products.title_hub' },
   // So are Goals' public roadmaps, a flag option a hub only narrows.
-  goals: { path: 'settings/modules', code: 'app.products.title' },
+  goals: { path: 'settings/modules', code: 'app.products.title_hub' },
   planning: { path: 'plan', code: 'app.planning.title' },
   // A space's drafts are switched beside its tree (UC-DOC-15).
   knowledge: { path: 'pages', code: 'app.pages.title' },

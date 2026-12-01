@@ -4765,6 +4765,7 @@
   "app.products.option.AVAILABLE": "Allowed, not in the standard set",
   "app.products.option.OFF": "Not allowed",
   "app.products.title": "Products",
+  "app.products.title_hub": "This hub's products",
   "app.products.intro": "What hubs in this workspace may switch on, and which options a product brings when a hub switches it on.",
   "app.products.reading": "Reading the products…",
   "app.products.always_on": "Always on",
