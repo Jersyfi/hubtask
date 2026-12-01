@@ -7,12 +7,17 @@
 // switched, its text size, a bold word). Values from a spreadsheet pasted as a table, one note per
 // row and one note per cell, Escape pasting nothing; cells copied out as values; the limits said
 // before a write; the list view's table; a board left alone writing nothing; a locked table and a
-// reader that change nothing. Mouse and keyboard; Chromium.
+// reader that change nothing; two people at once, one putting a row in while the other types
+// below it, each keeping their words with their row (specification-client.md §3.2). Mouse and
+// keyboard; Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, dirname } from 'node:path';
+
+import { Board, Doc } from '@hubtask/whiteboard';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
@@ -34,12 +39,13 @@ const boardOf = (elements, writable = true) => ({
   updated_by: OTHER.id, updated_at: '2026-11-30T09:00:00Z', version: 1, scene_version: 2,
 });
 
-async function open(browser, elements = ELEMENTS, writable = true, drawn = true, clock = false) {
+async function open(browser, elements = ELEMENTS, writable = true, drawn = true, clock = false, live = undefined) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
   // The page's clock, where a walk waits out the save's pause: it runs the pause, not the wall clock.
   if (clock) await page.clock.install();
   const saved = [];
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    if (live) { live.connect(ws); return; }
     ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
   });
   await context.unroute('**/api/v1/**');
@@ -108,6 +114,54 @@ function saveWhere(page, accepts) {
   return page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID) && accepts(request.postDataJSON().elements ?? []), { timeout: 15_000 });
 }
 const tableIn = (elements, id) => elements.find((e) => e.id === id);
+
+// The Yjs the board package draws with, as its own module: a second copy would not read its documents.
+const Y = await import(pathToFileURL(createRequire(import.meta.resolve('@hubtask/whiteboard')).resolve('yjs').replace(/\.cjs$/, '.mjs')).href);
+
+function varUint(n) {
+  const out = [];
+  while (n > 0x7f) { out.push(0x80 | (n & 0x7f)); n = Math.floor(n / 128); }
+  out.push(n);
+  return out;
+}
+
+/** A sync message of a kind (0 the state vector, 1 what the other lacks, 2 an update) holding bytes. */
+const syncOf = (kind, bytes) => Buffer.from([0, kind, ...varUint(bytes.length), ...bytes]);
+
+/**
+ * The realtime server as two pages meet on it: one live document holding the elements, handed to
+ * each page as it connects, and every update a page sends handed to the other. While `hold` stands,
+ * the updates wait, as two devices offline at once; `release` hands them on.
+ */
+function relay(elements) {
+  const doc = new Doc();
+  new Board(doc).seed(elements);
+  const sockets = [];
+  const held = [];
+  let holding = false;
+  const deliver = (from, update) => { for (const ws of sockets) if (ws !== from) ws.send(syncOf(2, update)); };
+  return {
+    connect(ws) {
+      sockets.push(ws);
+      ws.onMessage((message) => {
+        const bytes = typeof message === 'string' ? Buffer.from(message) : message;
+        // A sync message of what the server lacks or of an update; awareness and a state vector are not relayed.
+        if (bytes[0] !== 0 || (bytes[1] !== 1 && bytes[1] !== 2)) return;
+        let at = 2;
+        let length = 0;
+        for (let shift = 1; ; shift *= 128) { const b = bytes[at++]; length += (b & 0x7f) * shift; if (b < 0x80) break; }
+        const update = new Uint8Array(bytes.subarray(at, at + length));
+        Y.applyUpdate(doc, update);
+        if (holding) held.push([ws, update]);
+        else deliver(ws, update);
+      });
+      ws.send(syncOf(1, Y.encodeStateAsUpdate(doc)));
+      ws.send(syncOf(0, Y.encodeStateVector(doc)));
+    },
+    hold() { holding = true; },
+    release() { holding = false; for (const [ws, update] of held.splice(0)) deliver(ws, update); },
+  };
+}
 
 /** Frames held back, as on a busy machine: what the page asks to do at the next frame waits until released. */
 const holdFrames = (page) => page.evaluate(() => {
@@ -434,4 +488,47 @@ test('chromium: a locked table refuses every change; a reader chooses cells and 
   assert.equal(await reader.page.locator('[data-board-table-edges]').count(), 0, 'a reader sees the table\'s edges');
   assert.equal(reader.saved.length, 0);
   assert.deepEqual([...locked.failures, ...reader.failures], []);
+});
+
+test('chromium: two people at once, one putting a row in above while the other types below it: both keep the words with their row (§3.2)', async (t) => {
+  const live = relay(ELEMENTS);
+  const browser = await sharedChromium(t);
+  const anna = await open(browser, ELEMENTS, true, true, false, live);
+  t.after(() => anna.context.close());
+  const bert = await open(browser, ELEMENTS, true, true, false, live);
+  t.after(() => bert.context.close());
+  // Neither hears the other while both change the table.
+  live.hold();
+  const above = await cellPoint(anna.page, 't1', 1, 0);
+  await anna.page.mouse.click(above.x, above.y);
+  await anna.page.mouse.click(above.x, above.y);
+  await anna.page.locator('[data-board-cells="1:0-1:0"]').waitFor({ timeout: 5_000 });
+  await anna.page.locator('[data-board-row-grip="1"]').dispatchEvent('pointerdown', { button: 0, clientX: 0, clientY: 0 });
+  await anna.page.getByRole('menuitem', { name: 'Insert row above' }).click();
+  await anna.page.locator('g.object.table[data-id="t1"][data-rows="4"]').waitFor({ timeout: 5_000 });
+  const below = await cellPoint(bert.page, 't1', 2, 1);
+  await bert.page.mouse.click(below.x, below.y);
+  await bert.page.mouse.click(below.x, below.y);
+  await bert.page.locator('[data-board-cells="2:1-2:1"]').waitFor({ timeout: 5_000 });
+  await bert.page.keyboard.press('Enter');
+  await bert.page.locator('[data-board-field]').waitFor({ timeout: 5_000 });
+  await bert.page.keyboard.type('Bert', { delay: 0 });
+  await bert.page.keyboard.press('Escape');
+  await bert.page.locator('g.object.table[data-id="t1"]').getByText('Bert', { exact: true }).waitFor({ timeout: 5_000 });
+  // They meet: each saves the same table, Bert's words in the row they were typed in, below the row put in.
+  const merged = [['Was', 'Wer', 'Bis'], ['', '', ''], ['Review', 'Jana', '2. Dez.'], ['', 'Bert', '']];
+  const sameTable = (elements) => JSON.stringify(tableIn(elements, 't1')?.cells) === JSON.stringify(merged);
+  const saves = [saveWhere(anna.page, sameTable), saveWhere(bert.page, sameTable)];
+  live.release();
+  await Promise.all(saves);
+  for (const { page } of [anna, bert]) {
+    const table = page.locator('g.object.table[data-id="t1"]');
+    assert.equal(await table.getAttribute('data-rows'), '4');
+    // Bert's words are drawn in the fourth row, beside no other words of the second.
+    const words = await table.getByText('Bert', { exact: true }).boundingBox();
+    const fourth = await cellPoint(page, 't1', 3, 1);
+    assert.ok(Math.abs(words.y + words.height / 2 - fourth.y) < 20, `Bert's words are drawn at ${words.y}, the fourth row's middle is ${fourth.y}`);
+  }
+  assert.deepEqual(anna.failures, []);
+  assert.deepEqual(bert.failures, []);
 });
