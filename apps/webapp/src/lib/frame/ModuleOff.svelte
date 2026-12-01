@@ -189,12 +189,16 @@
   {/if}
   {/if}
   {#if exportsObjects}
-    <p class="note" data-objects-kept><Icon name="download" size="sm" />{t('app.export.objects_while_off')}
-      <Button size="sm" tone="secondary" onclick={() => (isExportAsked = true)}>{t('app.export.export_objects')}</Button></p>
+    <div class="kept" data-objects-kept>
+      <p class="kept-words"><Icon name="download" size="sm" />{t('app.export.objects_while_off')}</p>
+      <Button size="sm" tone="secondary" onclick={() => (isExportAsked = true)}>{t('app.export.export_objects')}</Button>
+    </div>
   {/if}
   {#if exportsTime}
-    <p class="note" data-time-kept><Icon name="download" size="sm" />{t('app.export.time_while_off')}
-      <Button size="sm" tone="secondary" onclick={() => (isTimeExportAsked = true)}>{t('app.export.export_time')}</Button></p>
+    <div class="kept" data-time-kept>
+      <p class="kept-words"><Icon name="download" size="sm" />{t('app.export.time_while_off')}</p>
+      <Button size="sm" tone="secondary" onclick={() => (isTimeExportAsked = true)}>{t('app.export.export_time')}</Button>
+    </div>
   {/if}
   {#if refusal}<p class="refusal" role="alert">{refusal}</p>{/if}
 </Stack>
@@ -211,5 +215,8 @@
 
 <style>
   .refusal { margin: 0; color: var(--text-danger); }
-  .note { display: inline-flex; align-items: center; gap: var(--sp-050); }
+  /* The words and their export in one row that wraps whole; the button never breaks its line. */
+  .kept { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050) var(--sp-100); }
+  .kept-words { display: inline-flex; align-items: center; gap: var(--sp-050); margin: 0; }
+  .kept :global(button) { white-space: nowrap; }
 </style>
