@@ -584,9 +584,12 @@
     {/key}
   {:else if route.name === 'approvals'}
     <LazyView load={views.ApprovalsView} props={{ onnavigate: (path: string) => router.navigate(path) }} />
-  {:else if route.name === 'notes'}
+  {:else if route.name === 'notes' && manifest.value?.modules_on?.includes('KNOWLEDGE')}
     <!-- *My notes* is the pages' home's second tab (user-experience.md §2.2), at its own address. -->
     <LazyView load={views.ProductHomeView} props={{ module: 'KNOWLEDGE', tab: 'notes', onnavigate: (path: string) => router.navigate(path) }} />
+  {:else if route.name === 'notes'}
+    <!-- Without the Wiki the notes are the base's and stand alone (UC-DOC-19 check 2). -->
+    <LazyView load={views.NotesView} props={{ onnavigate: (path: string) => router.navigate(path) }} />
   {:else if route.name === 'assets-settings' || route.name === 'assets-settings-section'}
     <!-- The assets' last tab, its settings page under the home's view bar (the navigation concept §4). -->
     <LazyView load={views.CmdbView} props={{ section: route.params.section, onreplace: (path: string) => router.replace(path), onnavigate: (path: string) => router.navigate(path) }} />

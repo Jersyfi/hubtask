@@ -363,12 +363,15 @@
   const queueName = (row: { name: string | null; key: string }) => row.name ?? t(`app.desk_queues.${row.key}`);
   const currentQueue = $derived(route.name === 'hub-desk' && !addPanel.hub ? route.query['queue'] : undefined);
 
-  // The content tree: the hub's pages and boards, one read each (§2.4 part 3, the limits).
+  // The content tree: the hub's notes and boards, one read each (§2.4 part 3, the limits). Notes
+  // are the base's, read in every hub whatever is switched on (UC-DOC-19 check 1); the Wiki only
+  // calls them pages and nests them.
   let pageRows = $state<PageList['data']>([]);
   let boardRows = $state<WhiteboardList['data']>([]);
-  const hasContents = $derived(isOn('KNOWLEDGE') || isOn('WHITEBOARD'));
+  const isWiki = $derived(isOn('KNOWLEDGE'));
+  const pagesWord = $derived(isWiki ? 'app.nav.kind_pages' : 'app.nav.kind_notes');
   $effect(() => {
-    const at = isOn('KNOWLEDGE') ? hubId : undefined;
+    const at = hubId;
     pageRows = [];
     if (!at) return;
     return untrack(() => engine.subscribe<PageList>({ path: pagesPath(at) }, (next) => {
@@ -1076,7 +1079,7 @@
   // ＋ on *Contents* creates at the top, ＋ on a page under it (§5.2): *Page · Whiteboard*; a
   // whiteboard has no children and so no ＋. Templates are the create dialog's, not the tree's.
   const createItems = $derived([
-    ...(isOn('KNOWLEDGE') ? [{ id: 'page', label: t('app.nav.create_page'), icon: 'file-text' as const }] : []),
+    { id: 'page', label: t(isWiki ? 'app.nav.create_page' : 'app.nav.create_note'), icon: 'file-text' as const },
     ...(isOn('WHITEBOARD') ? [{ id: 'whiteboard', label: t('app.nav.create_whiteboard'), icon: 'layout-template' as const }] : []),
   ]);
   const createPath = (at: string, kind: string, under?: string) =>
@@ -1459,7 +1462,7 @@
         <NavItem label={t('app.nav.create_first_collection')} icon="plus" tone="link" size="touch" onnavigate={() => { collectionHubId = hub.id; isCreatingCollection = true; }} />
       </NavGroup>
     {/if}
-    {#if hasContents && contentNodes.length > 0 && reordering !== 'collections'}
+    {#if contentNodes.length > 0 && reordering !== 'collections'}
       <div class="drop-part" data-press-row data-reordering={reordering === 'contents' ? '' : undefined}>
       <NavGroup label={t('app.nav.contents')} size="touch" headLink={reordering ? undefined : { label: t('app.nav.kind_all'), onselect: () => onnavigate(contentsStep(hub.id)) }}>
         {#each contentTree.slice(0, CONTENTS_SHOWN) as node (node.id)}
@@ -1476,9 +1479,9 @@
         {/if}
       </NavGroup>
       </div>
-    {:else if hasContents && contentsAdd && !reordering}
+    {:else if contentsAdd && !reordering}
       <NavGroup label={t('app.nav.contents')} size="touch">
-        {@render firstOne('touch', t(isOn('KNOWLEDGE') ? 'app.nav.create_first_page' : 'app.nav.create_first_whiteboard'), () => hubId && onnavigate(createPath(hubId, isOn('KNOWLEDGE') ? 'page' : 'whiteboard')))}
+        {@render firstOne('touch', t(isWiki ? 'app.nav.create_first_page' : 'app.nav.create_first_note'), () => hubId && onnavigate(createPath(hubId, 'page')))}
       </NavGroup>
     {/if}
     {#if postRows.length > 0 && !reordering}
@@ -1512,11 +1515,11 @@
       <button type="button" class="chip" aria-pressed={isStepFiltering} onclick={() => { isStepFiltering = !isStepFiltering; if (!isStepFiltering) stepFilter = ''; }}>
         <span class="pill"><Icon name="search" size="sm" />{t('app.nav.filter')}</span>
       </button>
-      {#if isOn('KNOWLEDGE') && isOn('WHITEBOARD')}
-        <Menu isAnchored label={t('app.nav.kind_label')} items={(['all', 'page', 'whiteboard'] as const).map((id) => ({ id, label: t(id === 'all' ? 'app.nav.kind_all' : id === 'page' ? 'app.nav.kind_pages' : 'app.nav.kind_whiteboards'), ...(id === stepKind ? { icon: 'check' as const } : {}) }))}
+      {#if isOn('WHITEBOARD')}
+        <Menu isAnchored label={t('app.nav.kind_label')} items={(['all', 'page', 'whiteboard'] as const).map((id) => ({ id, label: t(id === 'all' ? 'app.nav.kind_all' : id === 'page' ? pagesWord : 'app.nav.kind_whiteboards'), ...(id === stepKind ? { icon: 'check' as const } : {}) }))}
           onselect={(id) => (stepKind = id as typeof stepKind)}>
           {#snippet trigger(props)}
-            <button type="button" class="chip" {...props}><span class="pill">{t(stepKind === 'all' ? 'app.nav.kind_all' : stepKind === 'page' ? 'app.nav.kind_pages' : 'app.nav.kind_whiteboards')}<Icon name="chevron-down" size="sm" /></span></button>
+            <button type="button" class="chip" {...props}><span class="pill">{t(stepKind === 'all' ? 'app.nav.kind_all' : stepKind === 'page' ? pagesWord : 'app.nav.kind_whiteboards')}<Icon name="chevron-down" size="sm" /></span></button>
           {/snippet}
         </Menu>
       {/if}
@@ -1750,7 +1753,7 @@
       {/if}
       {#if rankFailure}<p class="failure">{rankFailure}</p>{/if}
 
-      {#if hasContents && contentTree.length > 0}
+      {#if contentTree.length > 0}
         <NavGroup
           label={t('app.nav.contents')}
           count={String(contentsCount(contentNodes))}
@@ -1778,13 +1781,13 @@
           filterFrom={CONTENTS_FILTER_FROM}
           filterLabel={t('app.nav.filter_contents')}
           bind:filter={contentsFilter}
-          kinds={isOn('KNOWLEDGE') && isOn('WHITEBOARD') ? [{ id: 'all', label: t('app.nav.kind_all') }, { id: 'page', label: t('app.nav.kind_pages') }, { id: 'whiteboard', label: t('app.nav.kind_whiteboards') }] : undefined}
+          kinds={isOn('WHITEBOARD') ? [{ id: 'all', label: t('app.nav.kind_all') }, { id: 'page', label: t(pagesWord) }, { id: 'whiteboard', label: t('app.nav.kind_whiteboards') }] : undefined}
           bind:kind={contentsKind}
           kindLabel={t('app.nav.kind_label')}
         />
-      {:else if hasContents && contentsAdd}
+      {:else if contentsAdd}
         <NavGroup label={t('app.nav.contents')} add={contentsAdd}>
-          {@render firstOne('md', t(isOn('KNOWLEDGE') ? 'app.nav.create_first_page' : 'app.nav.create_first_whiteboard'), () => hubId && onnavigate(createPath(hubId, isOn('KNOWLEDGE') ? 'page' : 'whiteboard')))}
+          {@render firstOne('md', t(isWiki ? 'app.nav.create_first_page' : 'app.nav.create_first_note'), () => hubId && onnavigate(createPath(hubId, 'page')))}
         </NavGroup>
       {/if}
       {#if postRows.length > 0}

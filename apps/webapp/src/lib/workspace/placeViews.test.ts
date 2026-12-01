@@ -78,9 +78,9 @@ test('a hub tool with tabs of its own holds them in one bar; a hub itself has no
   assert.deepEqual(ids(toolViews('h', 'overview')), []);
 });
 
-test('the palette reaches a hub\'s tools and contents only where their module is on there', () => {
+test('the palette reaches a hub\'s tools only where their module is on there, its notes always', () => {
   assert.deepEqual(ids(hubPlaces('h', ALL)), ['plan', 'inventory', 'time', 'goals', 'contents', 'posts']);
-  assert.deepEqual(ids(hubPlaces('h', [])), []);
+  assert.deepEqual(ids(hubPlaces('h', [])), ['contents'], 'notes are the base\'s (UC-DOC-19 check 1)');
   assert.equal(hubPlaceOf('h', 'PLANNING')?.href, '/hubs/h/plan');
   assert.equal(hubPlaceOf('h', 'KNOWLEDGE')?.href, '/hubs/h/contents');
   assert.equal(hubPlaceOf('h', 'POSTS')?.href, '/hubs/h/posts');

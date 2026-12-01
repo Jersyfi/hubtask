@@ -251,7 +251,7 @@
       : undefined,
   );
   const newPage = $derived<PageAction | undefined>(
-    mayWrite && isOn('KNOWLEDGE') ? { label: t('app.pages.new'), icon: 'plus', onclick: () => onnavigate(`/hubs/${hubId}/pages?new=1`) } : undefined,
+    mayWrite ? { label: t(isOn('KNOWLEDGE') ? 'app.pages.new' : 'app.notes.new_note'), icon: 'plus', onclick: () => onnavigate(`/hubs/${hubId}/pages?new=1`) } : undefined,
   );
   const contentsHead = $derived<PageHead>({
     title: t('app.nav.all_contents'),

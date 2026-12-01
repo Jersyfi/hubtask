@@ -48,7 +48,7 @@
   follow<ItemQueryResult>(() => '/items:query', (data) => (entries = data.data.slice(0, SHOWN)),
     () => ({ scope: { container_id: hubId, include_descendants: true }, sort: [{ field: 'updated_at', dir: 'DESC' }], page: { size: SHOWN } }));
   let pages = $state<PageList['data']>([]);
-  follow<PageList>(() => (modulesOn.includes('KNOWLEDGE') ? pagesPath(hubId) : undefined), (data) => (pages = data.data));
+  follow<PageList>(() => pagesPath(hubId), (data) => (pages = data.data));
   let boards = $state<WhiteboardList['data']>([]);
   follow<WhiteboardList>(() => (modulesOn.includes('WHITEBOARD') ? boardsPath(hubId) : undefined), (data) => (boards = data.data));
 

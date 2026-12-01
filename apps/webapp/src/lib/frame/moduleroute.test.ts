@@ -13,10 +13,11 @@ test('a module page whose module is off says so before it reads anything', () =>
   assert.equal(offModuleOf('workflows', []), 'WORKFLOWS');
   assert.equal(offModuleOf('service-desk', undefined), undefined, 'a manifest not read yet withholds nothing');
   assert.equal(offModuleOf('webhooks', []), undefined, 'a page of no module');
-  // The approvals waiting for the reader are Workflows', the notes the pages': off, each is refused.
+  // The approvals waiting for the reader are Workflows'; the notes are the base's, never off
+  // (UC-DOC-19 check 1).
   assert.equal(offModuleOf('approvals', []), 'WORKFLOWS');
   assert.equal(offModuleOf('approvals', ['WORKFLOWS']), undefined, 'the approvals need no service desk');
-  assert.equal(offModuleOf('notes', ['WORKFLOWS']), 'KNOWLEDGE');
+  assert.equal(offModuleOf('notes', []), undefined);
   // A hub's posts are their own module, and need the pages they are written as.
   assert.equal(offModuleOf('hub-posts', ['KNOWLEDGE']), 'POSTS');
   assert.equal(offModuleOf('hub-posts', ['POSTS']), 'KNOWLEDGE');

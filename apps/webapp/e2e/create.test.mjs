@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Create anything from one button, UC-WRK-46 checks 1-6, walked against the shared fixture:
+// Create anything from one button, UC-WRK-46 checks 1-6 and UC-DOC-19 check 1, walked against the
+// shared fixture:
 //
 // * check 1 - *Create* in the bar, `C`, `Q` and the phone's ＋ open one menu; its first line is capture's;
 // * check 2 - the kinds the place allows, the kinds made last; a kind whose module is off is absent;
 // * check 3 - the place is preset from where one stands and is a chip one changes; the kinds follow it;
-// * check 4 - a page, a whiteboard and a dashboard are made at once and opened; an inventory item, a
+// * check 4 - a note, a whiteboard and a dashboard are made at once and opened; an inventory item, a
 //   collection and an entry open their own dialog or screen;
 // * check 5 - a kind's letter makes it while the menu is open; holding the phone's ＋ makes the kind made last;
 // * check 6 - from a template and an import stand at the foot and open capture in that mode.
+// * UC-DOC-19 check 1 - with nothing switched on the one button offers *Note* beside *Entry*.
 //
 // What capture does with the line is UC-WRK-26's, walked in `capture.test.mjs`. Chromium only: a
 // menu of buttons and a native select have no engine-specific part.
@@ -75,7 +77,7 @@ async function land(page, path) {
 async function summon(page, key = 'c') {
   await page.keyboard.press(key);
   await lineOf(page).waitFor({ timeout: 5_000 });
-  await createOf(page).locator('[data-kind="page"]').first().waitFor({ timeout: 5_000 });
+  await createOf(page).locator('[data-kind="note"]').first().waitFor({ timeout: 5_000 });
 }
 
 test('chromium: Create, C, Q and the phone’s ＋ open one menu whose first line is capture’s (check 1)', async (t) => {
@@ -129,7 +131,7 @@ test('chromium: the kinds the place allows, the kinds made last, and none whose 
   t.after(() => context.close());
   await land(page, `/collections/${COLLECTION.id}`);
   await summon(page);
-  assert.deepEqual(await kindsOf(page), ['entry', 'page', 'whiteboard', 'goal', 'dashboard', 'asset', 'time', 'collection']);
+  assert.deepEqual(await kindsOf(page), ['entry', 'note', 'whiteboard', 'goal', 'dashboard', 'asset', 'time', 'collection']);
   assert.equal(await createOf(page).getByRole('heading', { name: 'Here in House' }).count(), 1, 'the kinds are not named after the hub');
   assert.equal(await createOf(page).locator('section[aria-labelledby="create-last"]').count(), 0, 'nothing was made yet, yet something is "last"');
 
@@ -142,14 +144,16 @@ test('chromium: the kinds the place allows, the kinds made last, and none whose 
   assert.deepEqual(await last.locator('[data-kind]').evaluateAll((buttons) => buttons.map((each) => each.getAttribute('data-kind'))), ['goal']);
   assert.deepEqual(failures, []);
 
-  // With no product on, only the entry and the collection remain: absent, not grey.
+  // With no product on, the entry, the note and the collection remain: absent, not grey. The note
+  // is the base's and says what it is for (UC-DOC-19 check 1).
   const bare = await as(browser, { modulesOn: [] });
   t.after(() => bare.context.close());
   await land(bare.page, `/collections/${COLLECTION.id}`);
   await bare.page.keyboard.press('c');
   await lineOf(bare.page).waitFor({ timeout: 5_000 });
   await createOf(bare.page).locator('[data-kind="collection"]').first().waitFor({ timeout: 5_000 });
-  assert.deepEqual(await kindsOf(bare.page), ['entry', 'collection']);
+  assert.deepEqual(await kindsOf(bare.page), ['entry', 'note', 'collection']);
+  assert.match(await createOf(bare.page).locator('[data-kind="note"]').first().innerText(), /Note\s+Something to write down/);
   assert.equal(await createOf(bare.page).locator('[data-kind][disabled]').count(), 0, 'a kind is drawn greyed');
   assert.deepEqual(bare.failures, []);
 
@@ -158,7 +162,7 @@ test('chromium: the kinds the place allows, the kinds made last, and none whose 
   t.after(() => member.context.close());
   await land(member.page, `/collections/${COLLECTION.id}`);
   await summon(member.page);
-  assert.deepEqual(await kindsOf(member.page), ['entry', 'page', 'whiteboard', 'goal', 'dashboard', 'asset', 'time']);
+  assert.deepEqual(await kindsOf(member.page), ['entry', 'note', 'whiteboard', 'goal', 'dashboard', 'asset', 'time']);
   const ask = createOf(member.page).locator('section[aria-labelledby="create-ask"]');
   assert.match(await ask.innerText(), /Request to a department[\s\S]*IT help/iu);
   assert.deepEqual(member.failures, []);
@@ -186,8 +190,8 @@ test('chromium: the place is preset from where one stands, a chip one changes, a
   assert.deepEqual(await kindsOf(fresh.page), ['entry', 'time']);
   // Choosing House in the chip brings the hub's kinds.
   await createOf(fresh.page).getByRole('combobox', { name: 'Where it is made' }).selectOption(`h:${HUB.id}`);
-  await createOf(fresh.page).locator('[data-kind="page"]').first().waitFor({ timeout: 5_000 });
-  assert.deepEqual(await kindsOf(fresh.page), ['entry', 'page', 'whiteboard', 'goal', 'dashboard', 'asset', 'time', 'collection']);
+  await createOf(fresh.page).locator('[data-kind="note"]').first().waitFor({ timeout: 5_000 });
+  assert.deepEqual(await kindsOf(fresh.page), ['entry', 'note', 'whiteboard', 'goal', 'dashboard', 'asset', 'time', 'collection']);
   assert.match(await createOf(fresh.page).locator('label.place').innerText(), /in House/u);
   assert.deepEqual(failures, []);
   assert.deepEqual(fresh.failures, []);
@@ -200,7 +204,7 @@ test('chromium: a page, a whiteboard and a dashboard are made at once; the other
 
   // A kind's letter makes it while the menu is open (check 5), and it is made at once (check 4).
   for (const [letter, call, path, title] of [
-    ['s', `POST /hubs/${HUB.id}/pages`, `/pages/${MADE}`, 'Untitled page'],
+    ['n', `POST /hubs/${HUB.id}/pages`, `/pages/${MADE}`, 'Untitled note'],
     ['w', `POST /hubs/${HUB.id}/whiteboards`, `/whiteboards/${MADE}`, 'Untitled whiteboard'],
     ['d', 'POST /dashboards', `/dashboards/${MADE}`, 'Untitled dashboard'],
   ]) {

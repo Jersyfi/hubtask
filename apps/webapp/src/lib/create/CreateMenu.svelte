@@ -143,7 +143,7 @@
 
   async function atOnce(kind: CreateKind, hubId: string): Promise<string> {
     const title = await defaultName('app.create.untitled', { kind });
-    if (kind === 'page') return `/pages/${(await pages.create(hubId, { title })).id}`;
+    if (kind === 'note') return `/pages/${(await pages.create(hubId, { title })).id}`;
     if (kind === 'whiteboard') return newBoardPath((await whiteboards.create(hubId, { title })).id);
     return `/dashboards/${(await goals.createDashboard({ hub_id: hubId, name: title })).id}`;
   }

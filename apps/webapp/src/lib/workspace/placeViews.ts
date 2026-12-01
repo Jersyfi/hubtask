@@ -177,14 +177,13 @@ export function layoutOfView(view: string | undefined, listLayout: string): stri
 
 /**
  * Where a hub's products are, for the palette's *Go to <hub> › <place>* (user-experience.md §5.3):
- * its tools - without *Queues*, whose desk the palette does not read -, its pages and boards, and its posts.
+ * its tools - without *Queues*, whose desk the palette does not read -, its notes and boards, and its posts.
+ * Notes are the base's, so every hub has *Contents* (UC-DOC-19 check 1).
  */
 export function hubPlaces(hubId: string, modulesOn: readonly string[]): readonly PlaceView[] {
   return [
     ...hubTools({ modulesOn, hasDesk: false }).map((tool) => ({ id: tool.id, code: tool.code, icon: tool.icon, href: toolPath(hubId, tool.id) })),
-    ...(modulesOn.includes('KNOWLEDGE') || modulesOn.includes('WHITEBOARD')
-      ? [{ id: 'contents', code: 'app.nav.all_contents', icon: 'book-open' as const, href: `/hubs/${hubId}/contents` }]
-      : []),
+    { id: 'contents', code: 'app.nav.all_contents', icon: 'file-text' as const, href: `/hubs/${hubId}/contents` },
     ...(modulesOn.includes('POSTS') ? [{ id: 'posts', code: 'app.posts.nav_section', icon: 'megaphone' as const, href: `/hubs/${hubId}/posts` }] : []),
   ];
 }
@@ -194,5 +193,6 @@ export function hubPlaceOf(hubId: string, module: string): PlaceView | undefined
   const tool = HUB_TOOLS.find((each) => each.module === module);
   if (tool) return { id: tool.id, code: tool.code, icon: tool.icon, href: toolPath(hubId, tool.id) };
   if (module === 'WHITEBOARD') return { id: 'contents', code: 'app.nav.all_contents', icon: 'frame', href: `/hubs/${hubId}/contents?kind=whiteboards` };
-  return hubPlaces(hubId, [module]).find((each) => each.id === 'contents' || each.id === 'posts');
+  if (module === 'POSTS') return hubPlaces(hubId, [module]).find((each) => each.id === 'posts');
+  return module === 'KNOWLEDGE' ? hubPlaces(hubId, []).find((each) => each.id === 'contents') : undefined;
 }

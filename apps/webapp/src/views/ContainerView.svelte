@@ -867,12 +867,12 @@
   /**
    * *New* in a hub's head opens *Create* preset to the hub (§6.12, C-1, C-2): one way to create,
    * whose kinds follow the reader's role and the modules on here. Drawn where *Create* offers this
-   * reader something to make here - a collection for whoever shapes the hub, a page or a whiteboard
-   * where their product is on and the reader writes; nothing offered, no button (P-05).
+   * reader something to make here - a collection for whoever shapes the hub, a note wherever the
+   * reader writes, as the base has it (UC-DOC-19 check 1); nothing offered, no button (P-05).
    */
   const mayWriteHere = $derived(holds(structureRole, 'WRITE_ITEMS').status === 'permitted');
   const offersNew = $derived(
-    container?.type === 'HUB' && !readOnlyReason && (mayShape || (mayWriteHere && (modulesOn.includes('KNOWLEDGE') || modulesOn.includes('WHITEBOARD')))),
+    container?.type === 'HUB' && !readOnlyReason && (mayShape || mayWriteHere),
   );
   const newMenu = $derived(
     offersNew ? { label: t('app.nav.new'), icon: 'plus' as const, opener: 'new-in-hub', onclick: () => create.summon() } : undefined,
