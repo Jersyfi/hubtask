@@ -383,6 +383,8 @@
    * 4). Only where the workspace allows the Wiki: a hub switches on nothing the workspace has off.
    */
   const wikiAllowed = $derived((manifest.value?.modules_on ?? []).includes('KNOWLEDGE'));
+  /** Offline what writes waits for a connection, said as the banner says it (UC-DOC-19 check 7). */
+  const offlineReason = $derived(live.state === 'offline' ? t('app.notes.offline_read_only') : undefined);
   let isAddingWiki = $state(false);
   async function addPageBelow() {
     if (!current || !hubId) return;
@@ -832,12 +834,13 @@
                 <div class="page-adds"><Button size="sm" tone="subtle" icon="image" data-page-cover-add onclick={addCover}>{t('app.pages.cover_add')}</Button></div>
               {/if}
               {#if !isWiki && !post}
-                <!-- A note's acts in one row (#s12 *Before*): base, whatever is switched on. -->
+                <!-- A note's acts in one row (#s12 *Before*): base, whatever is switched on. Offline
+                     what writes waits, its reason the banner's words. -->
                 <div class="note-acts" data-note-acts>
                   <Button size="sm" tone="secondary" icon="clock" aria-pressed={side === 'history'} onclick={() => toggleSide('history')}>{t('app.notes.history', { count: versionState.length })}</Button>
-                  {#if current.writable}<Button size="sm" tone="secondary" icon="arrow-right" onclick={() => (isMovingHub = true)}>{t('app.notes.move_to_hub')}</Button>{/if}
+                  {#if current.writable}<Button size="sm" tone="secondary" icon="arrow-right" disabledReason={offlineReason} onclick={() => (isMovingHub = true)}>{t('app.notes.move_to_hub')}</Button>{/if}
                   <Button size="sm" tone="secondary" aria-pressed={side === 'details'} onclick={() => toggleSide('details')}>{t('app.notes.export')}</Button>
-                  {#if current.writable}<Button size="sm" tone="secondary" onclick={copy}>{t('app.notes.copy')}</Button>{/if}
+                  {#if current.writable}<Button size="sm" tone="secondary" disabledReason={offlineReason} onclick={copy}>{t('app.notes.copy')}</Button>{/if}
                 </div>
               {/if}
               {#if current.icon}<span class="icon" aria-hidden="true">{current.icon}</span>{/if}
@@ -921,7 +924,7 @@
                 <div class="grow" data-add-page-below>
                   <Icon name="plus" />
                   <span class="grow-words"><strong>{t('app.notes.add_page_below')}</strong><small>{t('app.notes.add_page_below_adds')}</small></span>
-                  <Button size="sm" tone="secondary" isBusy={isAddingWiki} onclick={() => void addPageBelow()}>{t('app.notes.add')}</Button>
+                  <Button size="sm" tone="secondary" isBusy={isAddingWiki} disabledReason={offlineReason} onclick={() => void addPageBelow()}>{t('app.notes.add')}</Button>
                 </div>
               {/if}
               <!-- What links here, at the page's end (§3 knowledge): a quiet list, not a panel. -->
