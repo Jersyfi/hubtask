@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SECTIONS, addsOnly, answersOf, asksWorkspaceFirst, startsWithWorkspace, byOrigin, changeWords, galleryScope, modulesToSwitchOn, offerOf, offersSamples, refusalWords, takenFirst } from './configtemplates.ts';
+import { SECTIONS, addsOnly, answersOf, asksWorkspaceFirst, startsWithWorkspace, byOrigin, changeWords, galleryScope, modulesToSwitchOn, offerOf, offersSamples, refusalWords, takenFirst, waitsForUpdate } from './configtemplates.ts';
 
 test('the gallery draws the four origins in order and leaves an empty one out', () => {
   const groups = byOrigin([
@@ -130,4 +130,12 @@ test('a place takes the workspace part first where the workspace has not taken i
   assert.equal(startsWithWorkspace({ workspace_first: true }, undefined, true), false);
   assert.equal(startsWithWorkspace({ workspace_first: true }, 'hub', false), false);
   assert.equal(startsWithWorkspace({ workspace_first: false }, 'hub', true), false);
+});
+
+// Data §7, scene #s13: before the release gate opens the gallery offers a reworked template's
+// previous version and says that the new one arrives with the next update.
+test('a template whose new version waits for the next update says so', () => {
+  assert.equal(waitsForUpdate({ update_waiting: true }), true);
+  assert.equal(waitsForUpdate({ update_waiting: false }), false);
+  assert.equal(waitsForUpdate({}), false);
 });

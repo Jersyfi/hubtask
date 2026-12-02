@@ -24,6 +24,14 @@ export function byOrigin<T extends { readonly origin: Origin }>(templates: reado
     .filter((group) => group.templates.length > 0);
 }
 
+/**
+ * Whether a newer version of the template ships with this release and waits for the next update
+ * to open the release gate (data.md §7): the gallery offers the version before it and says so.
+ */
+export function waitsForUpdate(template: { readonly update_waiting?: boolean | null }): boolean {
+  return template.update_waiting === true;
+}
+
 /** What the gallery offers for a template. */
 export function offerOf(template: Offered): 'TAKE' | 'UPDATE' | 'IN_USE' {
   if (template.taken_version === null || template.taken_version === undefined) return 'TAKE';

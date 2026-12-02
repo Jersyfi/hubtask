@@ -4827,6 +4827,7 @@
   "app.templates.take": "Verwenden",
   "app.templates.update": "Aktualisieren",
   "app.templates.update_available": "Aktualisierung verfügbar: Version {from} → {to}",
+  "app.templates.update_waiting": "Die neue Version kommt mit dem nächsten Update.",
   "app.templates.in_use": "In Verwendung, Version {version}",
   "app.templates.ask_admin": "Zuerst übernimmt der Arbeitsbereich diese Vorlage. Bitte die Administration, sie hinzuzufügen.",
   "app.templates.ask_admin_named": "Zuerst übernimmt der Arbeitsbereich diese Vorlage. Bitte die Administration, sie hinzuzufügen: {names}.",

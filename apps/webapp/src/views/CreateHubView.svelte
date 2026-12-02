@@ -58,6 +58,7 @@
     type StartFamily,
   } from '../lib/workspace/createHub.ts';
   import { createsOf, hubFamilies, markOf, prefilledName, switchedOn } from '../lib/workspace/hubGallery.ts';
+  import { waitsForUpdate } from '../lib/data/configtemplates.ts';
   import type { PlaceSymbol } from '../lib/workspace/look.ts';
   import { afterStarter } from '../lib/workspace/starterSet.ts';
 
@@ -166,7 +167,10 @@
       summary: each.origin === 'HUBTASK' ? t(`app.templates.summary.${each.key.toUpperCase()}`) : undefined,
       chips: switchedOn(each).map((module) => t(`app.modules.name_${module.toLowerCase()}`)),
       icon: markOf(each),
-      note: each.taken_version == null ? undefined : t('app.workspace.hub_template_in_workspace'),
+      note: [
+        each.taken_version == null ? undefined : t('app.workspace.hub_template_in_workspace'),
+        waitsForUpdate(each) ? t('app.templates.update_waiting') : undefined,
+      ].filter((line) => line !== undefined).join(' ') || undefined,
     }))),
   ]);
   const shown = $derived(shownStarts(starts, family, query, familyName, messages.locale));

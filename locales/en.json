@@ -5887,6 +5887,7 @@
   "app.templates.take": "Use",
   "app.templates.update": "Update",
   "app.templates.update_available": "Update available: version {from} → {to}",
+  "app.templates.update_waiting": "The new version arrives with the next update.",
   "app.templates.in_use": "In use, version {version}",
   "app.templates.ask_admin": "The workspace takes this template first. Ask an administrator to add it.",
   "app.templates.ask_admin_named": "The workspace takes this template first. Ask an administrator to add it: {names}.",

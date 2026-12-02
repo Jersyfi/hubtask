@@ -22,7 +22,7 @@
   import { holds, holdsHere } from '../data/capability.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
   import { people } from '../data/people.svelte.ts';
-  import { byOrigin, galleryScope, offerOf } from '../data/configtemplates.ts';
+  import { byOrigin, galleryScope, offerOf, waitsForUpdate } from '../data/configtemplates.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
   import { familiesOf, familyOf, switchedOn } from '../workspace/hubGallery.ts';
@@ -178,6 +178,9 @@
                     ? t('app.templates.in_use', { version: template.version })
                     : ''}
             </span>
+            {#if waitsForUpdate(template)}
+              <span class="quiet" data-update-waiting>{t('app.templates.update_waiting')}</span>
+            {/if}
           {/if}
         {/snippet}
         {#snippet verb(template)}
