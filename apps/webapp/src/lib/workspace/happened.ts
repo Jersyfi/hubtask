@@ -90,7 +90,7 @@ export function latestHappenings(reads: Reads, shown: number): Happening[] {
     all.push({
       kind: 'entry', id: entry.id, title: entry.title, href: `/items/${entry.id}`, at,
       actorId: step?.actor.id ?? undefined, actorKind: step?.actor.type, code: step?.code, collectionId: entry.collection_id,
-      entryType: entry.type, statusKey: statusSet(step),
+      entryType: entry.entry_type, statusKey: statusSet(step),
     });
   }
   // A row without its time says nothing of when; it is left out rather than sorted as now.
