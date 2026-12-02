@@ -62,7 +62,7 @@ const PALETTE = ['slate', 'blue', 'teal', 'green', 'lime', 'amber', 'orange', 'r
 test('a level wears the colour of the first type on it, else one its key always picks', () => {
   assert.equal(levelColour(sys('work_package', 'WORK_PACKAGE'), [], PALETTE), 'teal', 'Hubtask\'s own levels keep the scene\'s colours');
   assert.equal(levelColour(sys('activity', 'ACTIVITY'), [], PALETTE), 'slate');
-  assert.equal(levelColour(sys('task', 'TASK'), [{ color_token: 'violet', position: 0 }], PALETTE), 'violet', 'a type on it comes first');
+  assert.equal(levelColour(sys('task', 'TASK'), [{ color_token: 'slate', position: 0 }], PALETTE), 'blue', 'Hubtask\'s own level keeps its colour whatever types it holds (#s3)');
   assert.equal(levelColour(level('story', 'TASK'), [{ color_token: 'red', position: 3 }, { color_token: 'green', position: 2 }], PALETTE), 'green');
   assert.equal(levelColour(level('story', 'TASK'), [{ color_token: '', position: 0 }, { color_token: 'label.amber', position: 1 }], PALETTE), 'amber');
   const picked = levelColour(level('feature', 'TASK'), [], PALETTE);
