@@ -56,14 +56,12 @@ class LevelRows {
     return subscribeWhileOn<{ data: ModuleOption[] }>('WORKFLOWS', { path: OPTIONS }, (next) => (this.#options = next));
   }
 
-  /** Starts the reads. **From `untrack`**, for the reason the other stores record. */
+  /**
+   * Reads the levels. **From `untrack`**, for the reason the other stores record. Workflows' options
+   * are the level editor's (`watchOptions`): a reader who may not shape is refused them.
+   */
   open(hubId?: string): () => void {
-    const levels = engine.subscribe<LevelList>({ path: levelsPath(hubId) }, (next) => (this.#state = next));
-    const options = this.watchOptions();
-    return () => {
-      levels();
-      options();
-    };
+    return engine.subscribe<LevelList>({ path: levelsPath(hubId) }, (next) => (this.#state = next));
   }
 
   create(body: LevelCreate): Promise<Level> {

@@ -81,9 +81,10 @@
   });
   const collections = $derived(container?.type === 'HUB' ? containers.collectionsOf(id) : []);
 
-  // A hub's own levels, where Own levels is in use (UC-WRK-47 check 2).
+  // A hub's own levels, where Own levels is in use (UC-WRK-47 check 2); Workflows' options are read
+  // only by a person who may shape, as anybody else is refused them.
   $effect(() => {
-    if (container?.type !== 'HUB') return;
+    if (container?.type !== 'HUB' || !mayShape) return;
     return untrack(() => levelRows.watchOptions());
   });
 

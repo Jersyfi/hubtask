@@ -57,6 +57,11 @@
     const at = hubId;
     return untrack(() => levelRows.open(at));
   });
+  // Workflows' options say whether the editor is offered; a reader who may not shape is refused them.
+  $effect(() => {
+    if (!mayShape) return;
+    return untrack(() => levelRows.watchOptions());
+  });
   $effect(() => untrack(() => entryTypes.open()));
 
   const reading = $derived(levelRows.state);

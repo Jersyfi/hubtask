@@ -260,6 +260,33 @@ test('chromium: stories grouped by their epic, each head the epic with its progr
   assert.deepEqual(errors(), []);
 });
 
+test('chromium: a saved view of the stories by the epic level groups them by their epic, the stories\' parent (#s6)', async (t) => {
+  const view = {
+    id: '01a0e2e0-0000-7000-8000-0000000049a1', key: 'backlog_by_epic', scope_type: 'COLLECTION', scope_id: APP.id, owner_id: ACCOUNT.id,
+    name: 'Backlog by epic', layout: 'LIST_COLLAPSED', query: { scope_container_id: APP.id, filter: { field: 'level', op: 'EQ', value: 'story' } },
+    grouping: { field: 'ancestor.epic' }, visible_fields: [], sharing: 'SCOPE', queue: false, queue_position: null, version: 1,
+  };
+  const { page, reads, errors } = await collection(t, { views: [view] });
+  await page.goto(`${served.origin}/collections/${APP.id}?view=${view.id}`);
+  const heads = page.getByRole('heading', { level: 2 }).filter({ has: page.locator('.title') });
+  await heads.filter({ hasText: 'Without Epic' }).waitFor({ timeout: 10_000 }).catch(() => {});
+  const asked = reads.filter((body) => body.group_by && body.group_by.limit_per_group !== 1).at(-1);
+  assert.equal(asked?.group_by.field, 'parent', `the view's grouping by the epics was dropped: ${JSON.stringify(asked?.group_by)}`);
+  assert.deepEqual((await heads.evaluateAll((all) => all.map((each) => each.querySelector('.title')?.textContent.trim()))).slice(0, 2), ['Checkout redesign', 'Offline mode']);
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: a collection with levels asks nothing of Workflows\' options, which only the level editor needs and a member is refused (P-05)', async (t) => {
+  const { page, errors } = await collection(t);
+  const asked = [];
+  page.on('request', (request) => { if (request.url().includes('/tenant/modules/WORKFLOWS/options')) asked.push(request.url()); });
+  await page.reload();
+  await page.getByText('Checkout redesign').first().waitFor({ timeout: 10_000 });
+  await page.getByRole('navigation', { name: APP.name }).waitFor({ timeout: 10_000 });
+  assert.deepEqual(asked, [], 'the collection read Workflows\' options');
+  assert.deepEqual(errors(), []);
+});
+
 test('chromium: sub-tasks grouped by the epic two levels up, a level above (UC-WRK-49 check 2, UC-WRK-47 check 7)', async (t) => {
   const { page, reads, errors } = await collection(t);
   await showLevel(page, 'Sub-tasks');
