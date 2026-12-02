@@ -242,7 +242,8 @@ test('the export holds what the screen draws (L-2): frames filled and solid unde
   assert.match(svg, /<text x="18" y="-8" font-size="14" font-weight="600" fill="line" xml:space="preserve">Retro<\/text>/u);
   assert.match(svg, /stroke="amber-fg" stroke-width="16"[^>]* stroke-opacity="0.4"\/>/u, 'the marker in the label\'s ink at its opacity');
   assert.match(svg, /<text x="32" y="128" font-size="10.5" fill="line">Jana<\/text>/u, 'the maker at the note\'s foot');
-  assert.match(svg, /<image href="data:image\/png;base64,iVBO" data-hubtask-id="p" /u, 'a PDF\'s card with its first page');
+  assert.match(svg, /<image href="data:image\/png;base64,iVBO" x=/u, 'a PDF\'s card with its first page, not named as a picture an import takes (specification.md §2.9)');
+  assert.doesNotMatch(svg, /data-hubtask-id="p"/u);
   assert.match(svg, />PDF<\/text>/u);
   assert.match(svg, />3 pages · 1 MB<\/text>/u);
   assert.match(svg, /<image href="data:image\/jpeg;base64,\/9j\/" data-hubtask-id="i" /u, 'a picture in its own encoding, named by its object');

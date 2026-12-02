@@ -313,7 +313,8 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         const foot = Math.min(e.height * 0.4, 64);
         parts.push(`<path d="${outlinePath(e)}" fill="${colours.surface}" stroke="${colours.border ?? colours.line}"/>`);
         parts.push(`<rect x="${e.x + 1}" y="${e.y + 1}" width="${Math.max(e.width - 2, 0)}" height="${n1(Math.max(e.height - foot - 1, 0))}" fill="${colours.recess ?? colours.surface}"/>`);
-        if (shown?.page) parts.push(`<image href="${escape(shown.page)}" data-hubtask-id="${escape(e.id)}" x="${n1(e.x + e.width * 0.3)}" y="${e.y + 12}" width="${n1(e.width * 0.4)}" height="${n1(Math.max(e.height - foot - 18, 0))}" preserveAspectRatio="xMidYMin meet"/>`);
+        // No `data-hubtask-id`: that names an IMAGE whose bytes an import takes (`specification.md` §2.9).
+        if (shown?.page) parts.push(`<image href="${escape(shown.page)}" x="${n1(e.x + e.width * 0.3)}" y="${e.y + 12}" width="${n1(e.width * 0.4)}" height="${n1(Math.max(e.height - foot - 18, 0))}" preserveAspectRatio="xMidYMin meet"/>`);
         if (shown?.mark) {
           parts.push(`<rect x="${e.x + 10}" y="${e.y + 10}" width="${shown.mark.length * 8 + 12}" height="18" rx="3" fill="${colours.emphasis ?? colours.ink}"/>`);
           parts.push(`<text x="${e.x + 16}" y="${e.y + 23}" font-size="11" font-weight="700" fill="${colours.inverse ?? colours.paper}">${escape(shown.mark)}</text>`);
