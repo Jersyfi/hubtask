@@ -22,7 +22,7 @@ import (
 
 func itilTemplate(t *testing.T) domain.Template {
 	t.Helper()
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}

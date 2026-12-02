@@ -1,6 +1,7 @@
 {
   "key": "kanban_team",
-  "version": 4,
+  "version": 5,
+  "requires_floor": 451,
   "document": {
     "modules": {
       "workflows": {
@@ -131,6 +132,20 @@
           ],
           "default": "KANBAN"
         }
+      },
+      "ladder": {
+        "value": [
+          {
+            "key": "task",
+            "shape": "TASK",
+            "name": "Card",
+            "done_name": null,
+            "children": [],
+            "standalone": true,
+            "nests": 1,
+            "board": true
+          }
+        ]
       }
     },
     "samples": {
@@ -145,6 +160,38 @@
       "review_card": {
         "title": "Ask for a review before a card is done",
         "entry_type": "card"
+      }
+    },
+    "views": {
+      "board_by_type": {
+        "name": "Board by type",
+        "layout": "KANBAN",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "task"
+          }
+        },
+        "grouping": {
+          "field": "entry_type"
+        }
+      },
+      "board_by_parent": {
+        "name": "Board by parent",
+        "layout": "KANBAN",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "task"
+          }
+        },
+        "grouping": {
+          "field": "parent"
+        }
       }
     }
   }

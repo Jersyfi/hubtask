@@ -19,7 +19,7 @@ import (
 // roles it asks for, and a hub part whose scheme runs each type in its own workflow - every block one
 // the use cases that apply it accept, and every section one the document has.
 func TestThePlanningTemplatesAreWholeWaysOfWorking(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,8 @@ func TestThePlanningTemplatesAreWholeWaysOfWorking(t *testing.T) {
 			if err != nil {
 				t.Errorf("%s: type %s's form: %v", key, entryType, err)
 			}
-			if template.Hub[sectionScheme][entryType] == nil {
+			// A record runs no workflow (the RAID item); every other type runs its own.
+			if record, _ := block["record"].(bool); !record && template.Hub[sectionScheme][entryType] == nil {
 				t.Errorf("%s: the hub's scheme leaves %s out", key, entryType)
 			}
 		}
@@ -106,7 +107,7 @@ func TestThePlanningTemplatesAreWholeWaysOfWorking(t *testing.T) {
 // §7.5): the Kanban and the Scrum team on the board, the Classic project on its timeline. The value
 // is the hub's structure, so a collection made later inherits it and may set its own.
 func TestThePlanningTemplatesOpenOnTheirOwnView(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +137,7 @@ func TestThePlanningTemplatesOpenOnTheirOwnView(t *testing.T) {
 // and rows (user-experience.md §2.5, §7.9; UC-WRK-29 check 1): the hub's structure names a figure,
 // which its collections inherit, instead of the default that counts nothing.
 func TestTheWorkTemplatesCountSomethingOnTheirCollections(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +158,7 @@ func TestTheWorkTemplatesCountSomethingOnTheirCollections(t *testing.T) {
 // The starter's Kanban team offers sample entries, on by default (user-experience.md §3.2): its
 // hub part carries cards of its own type, which a hub made from it holds in its first collection.
 func TestTheKanbanTemplateBringsSampleCards(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}

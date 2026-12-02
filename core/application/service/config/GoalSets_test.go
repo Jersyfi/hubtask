@@ -279,7 +279,7 @@ func TestAWorkspaceTemplateIsTakenOnceByKey(t *testing.T) {
 // UC-GOL-01 check 12: a shipped goal set's key results stand at their start, so a goal taken today
 // shows no progress it did not make - a key result counting down would otherwise stand at its target.
 func TestAShippedGoalSetStartsWhereItsKeyResultsStart(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}

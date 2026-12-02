@@ -1,10 +1,14 @@
 {
   "key": "scaled_agile",
-  "version": 2,
+  "version": 3,
+  "requires_floor": 451,
   "document": {
     "modules": {
       "workflows": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "own_levels": "ON"
+        }
       },
       "planning": {
         "switch": "ON"
@@ -117,7 +121,8 @@
               "section": "wsjf"
             }
           ]
-        }
+        },
+        "level_key": "feature"
       },
       "train_story": {
         "level": "TASK",
@@ -308,12 +313,40 @@
           ]
         }
       }
+    },
+    "levels": {
+      "epic": {
+        "shape": "TASK",
+        "name": "Epic",
+        "plural_name": "Epics",
+        "icon": "zap",
+        "position": 0,
+        "standalone": true
+      },
+      "capability": {
+        "shape": "TASK",
+        "name": "Capability",
+        "plural_name": "Capabilities",
+        "icon": "layers",
+        "position": 1
+      },
+      "feature": {
+        "shape": "TASK",
+        "name": "Feature",
+        "plural_name": "Features",
+        "icon": "box",
+        "position": 2,
+        "standalone": true
+      }
     }
   },
   "hub": {
     "modules": {
       "workflows": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "own_levels": "ON"
+        }
       },
       "planning": {
         "switch": "ON"
@@ -325,6 +358,115 @@
       },
       "train_story": {
         "workflow": "train_story"
+      }
+    },
+    "structure": {
+      "ladder": {
+        "value": [
+          {
+            "key": "epic",
+            "shape": "TASK",
+            "name": "Epic",
+            "done_name": null,
+            "children": [
+              "capability",
+              "feature"
+            ],
+            "standalone": true,
+            "nests": 0,
+            "board": false
+          },
+          {
+            "key": "capability",
+            "shape": "TASK",
+            "name": "Capability",
+            "done_name": null,
+            "children": [
+              "feature"
+            ],
+            "standalone": false,
+            "nests": 0,
+            "board": false
+          },
+          {
+            "key": "feature",
+            "shape": "TASK",
+            "name": "Feature",
+            "done_name": null,
+            "children": [
+              "task"
+            ],
+            "standalone": true,
+            "nests": 0,
+            "board": false
+          },
+          {
+            "key": "task",
+            "shape": "TASK",
+            "name": "Story",
+            "done_name": null,
+            "children": [
+              "work_package"
+            ],
+            "standalone": true,
+            "nests": 0,
+            "board": true
+          },
+          {
+            "key": "work_package",
+            "shape": "WORK_PACKAGE",
+            "name": "Sub-task",
+            "done_name": null,
+            "children": [],
+            "standalone": false,
+            "nests": 0,
+            "board": false
+          }
+        ]
+      }
+    },
+    "views": {
+      "programme_board": {
+        "name": "Programme board by feature",
+        "layout": "KANBAN",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "task"
+          }
+        },
+        "grouping": {
+          "field": "ancestor.feature"
+        }
+      },
+      "features_by_epic": {
+        "name": "Features by epic",
+        "layout": "LIST_COLLAPSED",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "feature"
+          }
+        },
+        "grouping": {
+          "field": "ancestor.epic"
+        }
+      },
+      "roadmap": {
+        "name": "Roadmap",
+        "layout": "TIMELINE",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "feature"
+          }
+        }
       }
     }
   }

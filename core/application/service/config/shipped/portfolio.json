@@ -1,10 +1,14 @@
 {
   "key": "portfolio",
-  "version": 2,
+  "version": 3,
+  "requires_floor": 451,
   "document": {
     "modules": {
       "workflows": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "own_levels": "ON"
+        }
       },
       "goals": {
         "switch": "ON"
@@ -90,7 +94,8 @@
               "section": "health"
             }
           ]
-        }
+        },
+        "level_key": "initiative"
       }
     },
     "workflows": {
@@ -168,12 +173,25 @@
           ]
         }
       }
+    },
+    "levels": {
+      "initiative": {
+        "shape": "TASK",
+        "name": "Initiative",
+        "plural_name": "Initiatives",
+        "icon": "compass",
+        "position": 0,
+        "standalone": true
+      }
     }
   },
   "hub": {
     "modules": {
       "workflows": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "own_levels": "ON"
+        }
       },
       "goals": {
         "switch": "ON"
@@ -182,6 +200,53 @@
     "scheme": {
       "initiative": {
         "workflow": "initiative"
+      }
+    },
+    "structure": {
+      "ladder": {
+        "value": [
+          {
+            "key": "initiative",
+            "shape": "TASK",
+            "name": "Initiative",
+            "done_name": null,
+            "children": [],
+            "standalone": true,
+            "nests": 0,
+            "board": true
+          }
+        ]
+      },
+      "counts": {
+        "value": {
+          "figure": "PROGRESS"
+        }
+      }
+    },
+    "views": {
+      "initiatives_progress": {
+        "name": "Initiatives with progress",
+        "layout": "LIST_EXPANDED",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "initiative"
+          }
+        }
+      },
+      "roadmap_by_initiative": {
+        "name": "Roadmap by initiative",
+        "layout": "TIMELINE",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "initiative"
+          }
+        }
       }
     }
   }

@@ -40,7 +40,7 @@ var catalogueKeys = map[string][]string{
 // error in it (configuration.md §11), and a key two templates share meaning the same thing in both -
 // one workspace may take any two of them.
 func TestEveryShippedTemplateIsOneAWorkspaceCanTake(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestEveryShippedTemplateIsOneAWorkspaceCanTake(t *testing.T) {
 				t.Errorf("%s: hub section %s is not one of a hub's document", key, name)
 			}
 		}
-		for _, section := range []string{sectionTypes, sectionFields, sectionWorkflows, sectionRoles} {
+		for _, section := range []string{sectionTypes, sectionFields, sectionWorkflows, sectionRoles, sectionLevels} {
 			for blockKey, block := range template.Document[section] {
 				at := section + "." + blockKey
 				if other, taken := seen[at]; taken && !reflect.DeepEqual(other, block) {
@@ -231,7 +231,7 @@ func TestEveryShippedTemplateIsOneAWorkspaceCanTake(t *testing.T) {
 // warning included: an administrator's first look at the overview must not say the product's own
 // template is misconfigured.
 func TestEveryShippedTemplatePassesTheConfigurationCheck(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +255,7 @@ func TestEveryShippedTemplatePassesTheConfigurationCheck(t *testing.T) {
 // and nothing beside them is: a request type of the workspace is usable everywhere, and a client
 // counting that alone made every Scrum collection a desk (UC-SVC-05).
 func TestEveryServiceTemplateMakesItsHubsCollectionsDesks(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestEveryServiceTemplateMakesItsHubsCollectionsDesks(t *testing.T) {
 // first request without anybody defining a role first (user-experience.md §4: a portal is there
 // on first use).
 func TestEveryServiceTemplateShipsARequesterRole(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}
