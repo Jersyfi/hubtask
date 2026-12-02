@@ -212,9 +212,10 @@ function drawable(parts: readonly (readonly Element[])[], scale: number): void {
   if (!isDrawable(sizes, scale)) throw new PictureTooLargeError(scale, smallerScale(sizes, scale));
 }
 
-const tooLarge = ({ scale, smaller }: PictureTooLargeError) => smaller
-  ? t('app.whiteboards.export_picture_too_large', { scale: String(scale), smaller: String(smaller) })
-  : t('app.whiteboards.export_picture_too_large_part', { scale: String(scale) });
+/** Says a picture is too large, with what helps for the act and the part: a copy offers no SVG, a frame or a selection no frame. */
+const tooLarge = ({ scale, smaller }: PictureTooLargeError, act: 'export' | 'copy', what: What) => smaller
+  ? t('app.whiteboards.export_picture_too_large', { scale: String(scale), smaller: String(smaller), act })
+  : t('app.whiteboards.export_picture_too_large_part', { scale: String(scale), act, part: what === 'frame' || what === 'selection' ? 'part' : 'whole' });
 
 /** The part as a PNG at the chosen scale and background; answers whether its faces stayed out. */
 async function pngOf(store: BoardStore, choice: Choice, pictures: Pictures): Promise<{ blob: Blob; isFaceless: boolean }> {
@@ -370,7 +371,7 @@ export async function exportBoard(store: BoardStore, choice: Choice, { isKept = 
     platform.saveFile(blob, name);
     return said(store, pictures, 'app.whiteboards.export_pictures_unread', isFaceless);
   } catch (error) {
-    const text = error instanceof PictureTooLargeError ? tooLarge(error)
+    const text = error instanceof PictureTooLargeError ? tooLarge(error, 'export', choice.what)
       : error instanceof UnsavedError ? t('app.whiteboards.export_unsaved', { why: error.reason ? 'known' : 'unknown', reason: error.reason })
       : error instanceof ZipTooLargeError ? t('app.whiteboards.export_too_large', { limit: formatFileSize(ZIP_LIMIT, messages.locale, t) })
       : error instanceof Error && error.message === 'picture' ? t('app.whiteboards.export_failed')
@@ -390,7 +391,7 @@ export function copyPicture(store: BoardStore, choice: Choice, onLeft: (left: Le
   try {
     drawable([part], choice.scale);
   } catch (error) {
-    toast.show({ text: tooLarge(error as PictureTooLargeError), tone: 'danger' });
+    toast.show({ text: tooLarge(error as PictureTooLargeError, 'copy', choice.what), tone: 'danger' });
     return;
   }
   const read = pictureBytes(part);

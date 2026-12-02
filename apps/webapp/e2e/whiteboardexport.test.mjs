@@ -647,6 +647,8 @@ test('chromium: a picture too large to draw at the scale says so and names a sma
   await exportButton(pane).click();
   await page.getByText('The picture is too large to draw at 4×. Choose 1×, or save it as SVG.').first().waitFor();
   assert.equal(downloads.length, 0, 'nothing saved');
+  await pane.getByRole('button', { name: 'Copy as picture' }).click();
+  await page.getByText('The picture is too large to draw at 4×. Choose 1×.', { exact: true }).first().waitFor();
   const svg = await save(page, pane, { format: 'SVG' });
   assert.match(svg.bytes.toString('utf8'), /^<svg [^>]*width="37616" height="37216"/u, 'the SVG at 4×');
   assert.deepEqual(failures, []);
