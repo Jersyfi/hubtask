@@ -677,32 +677,38 @@ test('chromium: at 390 and 820 a drop of six keeps the zoom, its placeholders st
   assert.deepEqual(failures, []);
 });
 
-test('chromium: far out, failed placeholders with long names and reasons stand on none of each other, each Remove in reach (§8.1)', async (t) => {
-  const { page, context, failures, canvas } = await open(await sharedChromium(t), { elements: [] });
-  t.after(() => context.close());
-  await canvas.focus();
-  const zoom = () => page.getByRole('application').evaluate((svg) => svg.getBoundingClientRect().width / Number(svg.getAttribute('viewBox').split(/\s+/u)[2]));
-  while ((await zoom()) > 0.21) await page.keyboard.press('ControlOrMeta+-');
-  const stage = await canvas.boundingBox();
-  // Empty files fail at once, each with its name over two lines and its reason.
-  const names = Array.from({ length: 6 }, (_, i) => `An empty file number ${i + 1} with a long name.txt`);
-  await dropFiles(page, names.map((name) => ({ name, type: 'text/plain', size: 0 })), { x: Math.round(stage.x + stage.width / 2), y: Math.round(stage.y + stage.height / 2) });
-  await page.locator('[data-board-upload].failed').nth(5).waitFor({ timeout: 10_000 });
-  const seen = await page.evaluate(() => {
-    const boxes = [...document.querySelectorAll('[data-board-upload]')].map((each) => ({ name: each.getAttribute('aria-label'), r: each.getBoundingClientRect(), button: each.querySelector('button') }));
-    const overlapping = [];
-    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => { if (a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1) overlapping.push(`${a.name} on ${b.name}`); }));
-    const unreached = boxes.filter(({ r, button }) => {
-      const at = button.getBoundingClientRect();
-      return at.bottom > r.bottom + 0.5 || !button.contains(document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2));
-    }).map((each) => each.name);
-    return { overlapping, unreached };
-  });
-  assert.deepEqual(seen.overlapping, [], 'failed placeholders on each other');
-  assert.deepEqual(seen.unreached, [], 'a Remove out of its placeholder or under another');
-  // The whole reason stays with its placeholder, where it is cut.
-  assert.equal(await page.getByRole('group', { name: names[0] }).getByText('Not uploaded: The file is empty.').getAttribute('title'), 'Not uploaded: The file is empty.');
-  assert.deepEqual(failures, []);
+test('chromium: at 1440 and 390, far out, failed placeholders with long names and reasons stand on none of each other, each button in reach (§8.1)', async (t) => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const { page, context, failures, canvas, media: store } = await open(await sharedChromium(t), { elements: [], width, height });
+    t.after(() => context.close());
+    await canvas.focus();
+    const zoom = () => page.getByRole('application').evaluate((svg) => svg.getBoundingClientRect().width / Number(svg.getAttribute('viewBox').split(/\s+/u)[2]));
+    while ((await zoom()) > 0.21) await page.keyboard.press('ControlOrMeta+-');
+    const stage = await canvas.boundingBox();
+    // Empty files fail at once with Remove; two whose connection drops offer Try again beside it.
+    const names = Array.from({ length: 6 }, (_, i) => `An empty file number ${i + 1} with a long name.txt`);
+    for (const name of names.slice(4)) store.cut(name);
+    await dropFiles(page, names.map((name, i) => ({ name, type: 'text/plain', size: i < 4 ? 0 : 32 })), { x: Math.round(stage.x + stage.width / 2), y: Math.round(stage.y + stage.height / 2) });
+    await page.getByRole('button', { name: /^Try again/ }).nth(1).waitFor({ timeout: 10_000 });
+    const seen = await page.evaluate(() => {
+      const boxes = [...document.querySelectorAll('[data-board-upload]')].map((each) => ({ name: each.getAttribute('aria-label'), r: each.getBoundingClientRect(), buttons: [...each.querySelectorAll('button')] }));
+      const overlapping = [];
+      boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => { if (a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1) overlapping.push(`${a.name} on ${b.name}`); }));
+      const unreached = boxes.flatMap(({ name, r, buttons }) => buttons.filter((button) => {
+        const at = button.getBoundingClientRect();
+        // Out of view or under the dock is the act's tail, shown by a pan; under another placeholder is not.
+        const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+        return at.bottom > r.bottom + 0.5 || (!!hit?.closest('[data-board-upload]') && !button.contains(hit));
+      }).map((button) => `${name}: ${button.textContent.trim()}`));
+      return { overlapping, unreached };
+    });
+    assert.deepEqual(seen.overlapping, [], `${width}: failed placeholders on each other`);
+    assert.deepEqual(seen.unreached, [], `${width}: a button out of its placeholder or under another one`);
+    // The whole reason stays with its placeholder, where it is cut.
+    assert.equal(await page.getByRole('group', { name: names[0] }).getByText('Not uploaded: The file is empty.').getAttribute('title'), 'Not uploaded: The file is empty.');
+    assert.deepEqual(failures, []);
+    await context.close();
+  }
 });
 
 test('chromium: a picture pasted lands where things land; plain text pasted is one note per line; past the board\'s room it says so and puts nothing (UC-CNV-08 check 5, §8.2)', async (t) => {
