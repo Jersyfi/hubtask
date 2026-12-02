@@ -410,6 +410,65 @@ test('chromium: a PDF\'s page whose upload fails stops the act with its reason, 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: an act past the board\'s room is refused in the board\'s words before anything is staged, a PDF\'s pages after the menu (§8.4, W-8)', async (t) => {
+  const full = Array.from({ length: 4990 }, (_, i) => ({ id: `s${i}`, kind: 'STICKY', x: (i % 100) * 200, y: Math.floor(i / 100) * 160, width: 160, height: 120, text: '' }));
+  const { page, context, failures, saved, canvas, media: store } = await open(await sharedChromium(t), { elements: full });
+  t.after(() => context.close());
+  await canvas.focus();
+  const staged = [];
+  page.on('request', (request) => { if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/media')) staged.push(request.url()); });
+  await dropFiles(page, Array.from({ length: 11 }, (_, i) => ({ name: `Shot ${i}.txt`, type: 'text/plain', size: 32 })), { x: 700, y: 400 });
+  const said = page.getByText('A whiteboard may hold at most 5,000 objects.').first();
+  await said.waitFor({ timeout: 5_000 });
+  assert.equal(await page.locator('[data-board-upload]').count(), 0, 'a placeholder stood for a refused act');
+  await dropFiles(page, [{ name: 'Long.pdf', type: 'application/pdf', b64: pdfOf(60) }], { x: 700, y: 400 });
+  const menu = page.getByRole('menu', { name: 'Long.pdf · 60 pages' });
+  await menu.waitFor({ timeout: 10_000 });
+  await menu.getByRole('menuitem', { name: /The first 50 pages/ }).click();
+  await page.getByText('A whiteboard may hold at most 5,000 objects.').nth(1).waitFor({ timeout: 5_000 });
+  assert.deepEqual(staged, [], 'an upload was staged');
+  assert.deepEqual(store.sent, []);
+  assert.deepEqual(saved, []);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a PDF\'s pages cancelled while the last page goes up place nothing; cancelled while placing, they place no further and put nothing (§8.4)', async (t) => {
+  const { page, context, failures, saved, canvas, media: store } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  await canvas.focus();
+  const release = store.hold('Deck – 12.jpg');
+  await dropFiles(page, [{ name: 'Deck.pdf', type: 'application/pdf', b64: pdfOf(12) }], { x: 600, y: 300 });
+  const menu = page.getByRole('menu', { name: 'Deck.pdf · 12 pages' });
+  await menu.waitFor({ timeout: 10_000 });
+  await menu.getByRole('menuitem', { name: /As its pages/ }).click();
+  await page.waitForFunction(() => document.querySelector('[data-board-upload][aria-label="Deck.pdf"] progress')?.value >= 91, null, { timeout: 20_000 });
+  const deck = page.getByRole('group', { name: 'Deck.pdf' });
+  await deck.getByRole('button', { name: /^Cancel/ }).click();
+  release();
+  await deck.waitFor({ state: 'detached', timeout: 5_000 });
+  // The cancelled act's bytes may still land; nothing of it is placed.
+  await page.waitForFunction(() => !document.querySelector('[data-board-upload]'));
+  assert.equal(store.sent.filter(([what]) => what === 'place').length, 0, 'a page was placed after the cancel');
+
+  // Cancelled while its first page is being placed: that placing stands, no other follows, nothing is put.
+  let open2;
+  store.placing.gate = new Promise((resolve) => (open2 = resolve));
+  await dropFiles(page, [{ name: 'Late.pdf', type: 'application/pdf', b64: pdfOf(12) }], { x: 600, y: 300 });
+  const menu2 = page.getByRole('menu', { name: 'Late.pdf · 12 pages' });
+  await menu2.waitFor({ timeout: 10_000 });
+  const placing = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/whiteboards/${BOARD_ID}/media`), { timeout: 20_000 });
+  await menu2.getByRole('menuitem', { name: /As its pages/ }).click();
+  await placing;
+  const late = page.getByRole('group', { name: 'Late.pdf' });
+  await late.getByRole('button', { name: /^Cancel/ }).click();
+  open2();
+  await late.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.waitForFunction(() => !document.querySelector('[data-board-upload]'));
+  assert.ok(store.sent.filter(([what]) => what === 'place').length <= 1, 'placing went on after the cancel');
+  assert.ok(saved.every((body) => (body.elements ?? []).every((e) => e.kind !== 'FRAME')), 'a cancelled act was put');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a picture pasted lands where things land; plain text pasted is one note per line; past the board\'s room it says so and puts nothing (UC-CNV-08 check 5, §8.2)', async (t) => {
   const { page, context, failures, canvas } = await open(await sharedChromium(t));
   t.after(() => context.close());

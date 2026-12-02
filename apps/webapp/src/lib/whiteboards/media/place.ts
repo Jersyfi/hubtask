@@ -63,6 +63,24 @@ export function gridOf(sizes: readonly { width: number; height: number }[], at: 
   });
 }
 
+/**
+ * What a board has room for: objects and files left, and its limits as the board says them. Infinity
+ * where a limit is not known; the server then decides.
+ */
+export interface Room {
+  readonly objects: number;
+  readonly files: number;
+  readonly mostObjects: string;
+  readonly mostFiles: string;
+}
+
+/** Which of the board's limits an act would pass - its objects first - or none. */
+export function shortOf(room: Room, need: { objects: number; files: number }): 'objects' | 'files' | undefined {
+  if (need.objects > room.objects) return 'objects';
+  if (need.files > room.files) return 'files';
+  return undefined;
+}
+
 /** How many of a PDF's pages are put as pages at most (§8.4). */
 export const PDF_PAGES_MOST = 50;
 /** The width a PDF's page is drawn at, in pixels, at a device ratio of 1 (§8.4). */

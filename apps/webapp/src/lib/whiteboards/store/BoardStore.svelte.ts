@@ -48,6 +48,7 @@ import { viewOf as fileViewOf } from '../../files/viewing.ts';
 import { formatFileSize } from '../../i18n/bytes.ts';
 import { formatDateTime } from '../../i18n/datetime.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
+import { formatCount } from '../../i18n/number.ts';
 import { renderProblem } from '../../problem.ts';
 import { keyboardTool } from '../keys.ts';
 import { frameOrder, readingOrder } from '../list.ts';
@@ -194,6 +195,8 @@ export class BoardStore {
 
   /** The scene's size in bytes as the save sends it, kept as a sum per object (§3.5). */
   sceneBytes = $state(0);
+  /** How many files the server holds placed on the board: read at the opening, counted up by each placing. */
+  fileCount = 0;
   /** How full the board is by its nearest limit, from four fifths on (W-14). */
   fullness = $derived(fullnessOf(limitsOf(manifest.value?.limits as Record<string, unknown> | undefined), {
     elements: this.elements.length, bytes: this.sceneBytes, files: this.elements.filter((e) => !!e.media_id).length,
@@ -350,11 +353,26 @@ export class BoardStore {
     this.scene = new LiveScene(this.#saved, !this.writable);
     this.elements = this.scene.elements;
     this.sceneBytes = typeof board.scene_bytes === 'number' ? board.scene_bytes : this.#size.bytes;
+    this.fileCount = typeof board.file_count === 'number' ? board.file_count : 0;
     this.uploads = new Uploads({
-      boardId: board.id,
       put: (elements, said) => {
         this.putAll(elements, said, true);
         this.#showFileHint();
+      },
+      room: () => {
+        const limits = limitsOf(manifest.value?.limits as Record<string, unknown> | undefined);
+        const mostObjects = limits.elements ?? MAX_ELEMENTS;
+        return {
+          objects: mostObjects - this.elements.length,
+          files: limits.files === undefined ? Number.POSITIVE_INFINITY : limits.files - this.fileCount,
+          mostObjects: formatCount(mostObjects, messages.locale),
+          mostFiles: limits.files === undefined ? '' : formatCount(limits.files, messages.locale),
+        };
+      },
+      refuse: (text) => toast.show({ text, tone: 'danger' }),
+      place: async (mediaId) => {
+        await whiteboards.placeMedia(board.id, mediaId);
+        this.fileCount += 1;
       },
     });
   }
@@ -457,6 +475,7 @@ export class BoardStore {
       live.awareness.off('change', options.onPeers);
       live.awareness.off('change', peersChanged);
       live.destroy();
+      this.uploads.leave();
       unsentDocuments.forget(`whiteboard:${board.id}`);
       this.connection = undefined;
       this.scene.destroy();
@@ -720,7 +739,7 @@ export class BoardStore {
       element.y += dy;
     }
     if (!this.model.add(element, actor.account?.id)) {
-      toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
+      toast.show({ text: this.fullText(), tone: 'danger' });
       return undefined;
     }
     // A frame drawn round other frames lies under them and over the frames round it (§3.3).
@@ -737,11 +756,17 @@ export class BoardStore {
     const next = dx === 0 && dy === 0 ? next0 : next0.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
     if (next.length === 0) return;
     if (!this.model.addAll(next, actor.account?.id)) {
-      toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
+      toast.show({ text: this.fullText(), tone: 'danger' });
       return;
     }
     this.selected = next.filter((e) => e.kind !== 'CONNECTOR').map((e) => e.id);
     announcer.say(said);
+  }
+
+  /** The board's own words for an act past its objects' limit, the number as the reader writes numbers. */
+  fullText(): string {
+    const limits = limitsOf(manifest.value?.limits as Record<string, unknown> | undefined);
+    return t('whiteboards.too_many_elements', { maximum: formatCount(limits.elements ?? MAX_ELEMENTS, messages.locale) });
   }
 
   /** Chooses objects with the groups they belong to; one object chosen is announced. */
@@ -1558,7 +1583,7 @@ export class BoardStore {
     history.stopCapturing();
     const added = this.model.addAll([next, line], actor.account?.id);
     history.stopCapturing();
-    if (!added) { toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' }); return; }
+    if (!added) { toast.show({ text: this.fullText(), tone: 'danger' }); return; }
     this.choose([next.id]);
     this.edit(next.id);
   }
@@ -1675,7 +1700,7 @@ export class BoardStore {
     const lines = linesOf(plain, room);
     if (lines.length === 0) return;
     if (lines.length > room) {
-      toast.show({ text: t('app.whiteboards.paste_lines_full', { maximum: String(room) }), tone: 'warning' });
+      toast.show({ text: t('app.whiteboards.paste_lines_full', { maximum: formatCount(room, messages.locale) }), tone: 'warning' });
       return;
     }
     if (!valuesFit(lines.map((line) => [line]))) { this.refuseLength(); return; }
@@ -1760,7 +1785,7 @@ export class BoardStore {
     history.stopCapturing();
     const added = this.model.addAll(then ? [then, connector] : [connector], actor.account?.id);
     history.stopCapturing();
-    if (!added) { toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' }); return undefined; }
+    if (!added) { toast.show({ text: this.fullText(), tone: 'danger' }); return undefined; }
     if (line.announce) announcer.say(t('app.whiteboards.connected'));
     return id;
   }

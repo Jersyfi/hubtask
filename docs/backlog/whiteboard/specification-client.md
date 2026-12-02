@@ -1463,6 +1463,31 @@ a HEIC photo from a phone included, since it is none of these types.
   Uploads that finished stay unreferenced until the reconciliation takes them, as an abandoned
   upload does today (`media.svelte.ts:13-17`).
 
+**As E.1 built it: the order of an act.** A placement (`POST /whiteboards/{id}/media`) is kept as
+long as the board and counts against its files, and there is no call that takes one back. Every
+act of files, a PDF's pages, plain-text notes and the emoji therefore runs in one order
+(`media/uploads.svelte.ts`, `media/run.ts`): (a) before anything is staged, the act is refused in
+the board's own words (`whiteboards.too_many_elements`, `whiteboards.media_full`, the number as the
+reader writes numbers) where its objects do not fit the objects left - a PDF's pages are two
+objects each, asked after the small menu's choice and before the first page is drawn - or its files
+do not fit `max_board_files` less the board's `file_count`; the acts under way hold their room, so
+two acts cannot both take it; (b) the files are uploaded; (c) they are placed one after the other
+only once the whole act is up and still fits, the cancel read before each; (d) the act is put. A
+page or file that fails stops its act with its own reason; the uploads still running are aborted
+and awaited. Leaving the board aborts every upload of it, and a file up whose act is cancelled or
+refused is not placed. What the client cannot close, and stays possible:
+
+* A cancel pressed while a placing request is on its way leaves that one file placed (its request
+  is not taken back); no further file of the act is placed.
+* A tab closed, the connection lost or the board left between the first placing and the put of
+  the act leaves the files placed so far counted in `file_count` with no object drawing them.
+* A put the live document refuses after the placings (another writer filled the board in the
+  meantime), or a save the server refuses afterwards, leaves the act's files placed and not drawn.
+
+In each case the files hold the board's file slots for as long as the board lives. Closing them
+needs the server: a placing taken back (`DELETE` of a placement no object names), or the placings
+of one act sent in the put's own save. That is the owner's decision; nothing of it is built.
+
 ### 8.5 A file's card
 
 As today (`CANVAS:1622-1648`) with its first page (`firstPageOf`, `apps/webapp/src/lib/files/firstPage.ts`);

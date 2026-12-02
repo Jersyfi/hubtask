@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { GRID_GAP, PAGE_FRAME_GAP, PAGE_FRAME_PAD, gridOf, kindOfFile, linesOf, pageFileName, pagesRow, pictureBox } from './place.ts';
+import { shortOf, GRID_GAP, PAGE_FRAME_GAP, PAGE_FRAME_PAD, gridOf, kindOfFile, linesOf, pageFileName, pagesRow, pictureBox } from './place.ts';
 
 test('a file is a picture by the five picture types, a PDF asks, everything else is a card - a HEIC photo too', () => {
   for (const type of ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']) assert.equal(kindOfFile(type), 'picture', type);
@@ -63,4 +63,14 @@ test('a page\'s file is named after the PDF and its number', () => {
 test('a plain text pasted is one note per line; empty lines are none, and the reading stops past its bound', () => {
   assert.deepEqual(linesOf('one\r\n\n  two  \nthree\n', 10), ['one', 'two', 'three']);
   assert.equal(linesOf('a\nb\nc\nd', 2).length, 3);
+});
+
+test('an act fits by its objects and its files; objects are said first; an unknown limit fits everything', () => {
+  const room = { objects: 10, files: 3, mostObjects: '5,000', mostFiles: '200' };
+  assert.equal(shortOf(room, { objects: 10, files: 3 }), undefined);
+  assert.equal(shortOf(room, { objects: 11, files: 4 }), 'objects');
+  assert.equal(shortOf(room, { objects: 2, files: 4 }), 'files');
+  // A PDF of 50 pages: a frame and a picture each.
+  assert.equal(shortOf({ ...room, objects: 99, files: 50 }, { objects: 100, files: 50 }), 'objects');
+  assert.equal(shortOf({ ...room, objects: Infinity, files: Infinity }, { objects: 1e6, files: 1e6 }), undefined);
 });

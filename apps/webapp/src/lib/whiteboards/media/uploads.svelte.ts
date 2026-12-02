@@ -9,19 +9,23 @@
  * *Remove*; it holds nothing else back, and what is tried again is put on its own.
  * A PDF first asks how it lands: as its card, or as its pages, each a picture in a frame.
  * Placeholders are this screen's own: they never enter the live document.
+ *
+ * Every act runs in one order (§8.4, As E.1 built it): the board's room is asked before anything is
+ * staged, then the files go up, then they are placed on the board - which the server keeps - only
+ * when the act is about to be put and still fits, then the act is put. A cancel, a refusal or the
+ * board being left places nothing further.
  */
 
 import { DEFAULT_SIZE, elementId, type Element, type Point } from '@hubtask/whiteboard';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 import { media } from '../../data/media.svelte.ts';
-import { whiteboards } from '../../data/whiteboards.svelte.ts';
 import { drawPage, openPdf } from '../../files/pdf.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { renderProblem } from '../../problem.ts';
 import { naturalSize } from './natural.ts';
 import { placeAll, uploadPages } from './run.ts';
-import { PDF_PAGES_MOST, PDF_PAGE_WIDTH, PICTURE_TYPES, gridOf, kindOfFile, pageFileName, pagesRow, pictureBox } from './place.ts';
+import { PDF_PAGES_MOST, PDF_PAGE_WIDTH, PICTURE_TYPES, gridOf, kindOfFile, pageFileName, pagesRow, pictureBox, shortOf, type Room } from './place.ts';
 
 /** One file on its way: where it stands on the board, how far it is, and why it failed. */
 export interface Placeholder {
@@ -45,11 +49,16 @@ export interface PdfAsked {
   readonly client: Point;
 }
 
-/** What the board lends the uploads: its id and the one step that puts objects. */
+/** What the board lends the uploads. */
 export interface UploadHost {
-  readonly boardId: string;
   /** Puts objects in one step, choosing them and saying `said`; they step aside from what they would stand on. */
   put(elements: Element[], said: string): void;
+  /** What the board has room for now, and its limits. */
+  room(): Room;
+  /** Says that an act does not fit, in the board's own words. */
+  refuse(text: string): void;
+  /** Makes an upload one of the board's files; the server keeps the placement. */
+  place(mediaId: string): Promise<unknown>;
 }
 
 interface Waiting {
@@ -61,27 +70,29 @@ interface Waiting {
 
 /** A file up, its object made, and the placeholder that stands for it until the object is put. */
 interface Up {
-  readonly element: Element;
+  readonly element: Element & { media_id: string };
   readonly name: string;
   readonly placeholderId: string;
+  /** Tries the file again on its own, where its placing failed. */
+  readonly again: () => void;
 }
 
 /** One act's files that are not PDFs: how many are still on their way, and what is up. */
 class Act {
   #open: number;
   readonly #up: Up[] = [];
-  readonly #put: (up: readonly Up[]) => void;
+  readonly #done: (up: readonly Up[]) => void;
 
-  constructor(count: number, put: (up: readonly Up[]) => void) {
+  constructor(count: number, done: (up: readonly Up[]) => void) {
     this.#open = count;
-    this.#put = put;
+    this.#done = done;
   }
 
   /** One upload ended: up with its object, or failed or cancelled without one. */
   ended(up?: Up): void {
     if (up) this.#up.push(up);
     this.#open -= 1;
-    if (this.#open === 0 && this.#up.length > 0) this.#put(this.#up);
+    if (this.#open === 0) this.#done(this.#up);
   }
 }
 
@@ -103,6 +114,9 @@ export class Uploads {
   /** How a placeholder's upload tells its act it ended, when it is cancelled. */
   readonly #ends = new Map<string, () => void>();
   readonly #pdfs: Waiting[] = [];
+  /** What the acts under way will put, held against the board's room so two acts cannot both take it. */
+  #held = { objects: 0, files: 0 };
+  #isGone = false;
 
   constructor(host: UploadHost) {
     this.#host = host;
@@ -110,14 +124,18 @@ export class Uploads {
 
   /**
    * Files put in one act at a board point: their boxes as a grid centred there, in the order given
-   * (§8.1). `client` is where a PDF's small menu opens.
+   * (§8.1). `client` is where a PDF's small menu opens. An act the board has no room for stages nothing.
    */
   async putFiles(files: readonly File[], at: Point, client: Point): Promise<void> {
-    if (files.length === 0) return;
+    if (files.length === 0 || !this.#admits(files.length, files.length)) return;
+    const others = files.filter((file) => kindOfFile(file.type) !== 'pdf').length;
+    const held = this.#hold(others, others);
     const sizes = await Promise.all(files.map(async (file) => (kindOfFile(file.type) === 'picture' ? pictureBox(await naturalSize(file)) : { ...DEFAULT_SIZE.FILE })));
+    if (this.#isGone) return;
     const centres = gridOf(sizes, at);
     const pdfs: Promise<void>[] = [];
-    const act = new Act(files.filter((file) => kindOfFile(file.type) !== 'pdf').length, (up) => this.#putUp(up));
+    const act = new Act(others, (up) => void this.#finish(up, held));
+    if (others === 0) held();
     files.forEach((file, i) => {
       const centre = centres[i]!;
       const size = sizes[i]!;
@@ -146,18 +164,51 @@ export class Uploads {
     this.#forget(id);
   }
 
+  /** The board is left: every upload under way stops, and nothing more is placed or put. */
+  leave(): void {
+    this.#isGone = true;
+    for (const controller of this.#aborts.values()) controller.abort();
+    for (const end of this.#ends.values()) end();
+    for (const waiting of this.#pdfs.splice(0)) void waiting.doc.destroy();
+    this.#aborts.clear();
+    this.#retries.clear();
+    this.#ends.clear();
+    this.placeholders = [];
+    this.asking = undefined;
+  }
+
   /** The open PDF's small menu chose: its card, its pages (the first 50 of a longer one), or nothing. */
   choosePdf(how: 'card' | 'pages' | 'none'): void {
     const waiting = this.#pdfs.shift();
     this.asking = undefined;
     if (waiting) {
+      const pages = Math.min(waiting.doc.numPages, PDF_PAGES_MOST);
       if (how === 'card') {
         void waiting.doc.destroy();
-        void this.#upload(waiting.file, waiting.centre, { ...DEFAULT_SIZE.FILE });
-      } else if (how === 'pages') void this.#putPages(waiting);
+        if (this.#admits(1, 1)) void this.#upload(waiting.file, waiting.centre, { ...DEFAULT_SIZE.FILE });
+      } else if (how === 'pages' && this.#admits(2 * pages, pages)) void this.#putPages(waiting);
       else void waiting.doc.destroy();
     }
     this.#askNext();
+  }
+
+  /** Whether the board has room for an act beside the acts under way; where not, says so. */
+  #admits(objects: number, files: number): boolean {
+    const room = this.#host.room();
+    const short = shortOf(room, { objects: objects + this.#held.objects, files: files + this.#held.files });
+    if (short) this.#host.refuse(short === 'objects' ? t('whiteboards.too_many_elements', { maximum: room.mostObjects }) : t('whiteboards.media_full', { maximum: room.mostFiles }));
+    return !short;
+  }
+
+  /** Holds room for an act under way; answers how it is given back, once. */
+  #hold(objects: number, files: number): () => void {
+    this.#held = { objects: this.#held.objects + objects, files: this.#held.files + files };
+    let isGiven = false;
+    return () => {
+      if (isGiven) return;
+      isGiven = true;
+      this.#held = { objects: this.#held.objects - objects, files: this.#held.files - files };
+    };
   }
 
   #forget(id: string): void {
@@ -165,6 +216,10 @@ export class Uploads {
     this.#retries.delete(id);
     this.#ends.delete(id);
     this.placeholders = this.placeholders.filter((each) => each.id !== id);
+  }
+
+  #stands(id: string): boolean {
+    return !this.#isGone && this.placeholders.some((p) => p.id === id);
   }
 
   #placeholder(name: string, centre: Point, size: { width: number; height: number }, isPages = false): Placeholder {
@@ -177,15 +232,46 @@ export class Uploads {
     return this.placeholders.at(-1)!;
   }
 
-  /** What one act brought up, put in one step and said. */
-  #putUp(all: readonly Up[]): void {
-    // A placeholder taken away while its act waited (Cancel on a finished file) puts nothing.
-    const up = all.filter((each) => this.placeholders.some((p) => p.id === each.placeholderId));
-    for (const each of up) this.#forget(each.placeholderId);
+  /**
+   * What one act brought up: placed one after the other where it still fits, then put in one step
+   * and said. A file cancelled before its placing is left out; one whose placing fails says why.
+   */
+  async #finish(all: readonly Up[], held: () => void): Promise<void> {
+    held();
+    // A placeholder taken away while its act waited (Cancel on a finished file) places nothing.
+    const up = all.filter((each) => this.#stands(each.placeholderId));
     if (up.length === 0) return;
+    if (!this.#admits(up.length, up.length)) {
+      for (const each of up) this.#forget(each.placeholderId);
+      return;
+    }
+    const giveBack = this.#hold(up.length, up.length);
+    const placed: Up[] = [];
+    try {
+      for (const each of up) {
+        if (!this.#stands(each.placeholderId)) continue;
+        try {
+          await this.#host.place(each.element.media_id);
+        } catch (error) {
+          const placeholder = this.placeholders.find((p) => p.id === each.placeholderId);
+          if (placeholder) {
+            placeholder.problem = reasonOf(error);
+            this.#retries.set(each.placeholderId, each.again);
+          }
+          continue;
+        }
+        // Cancelled while it was placed: the placement stands, the object is not put.
+        if (this.#stands(each.placeholderId)) placed.push(each);
+      }
+    } finally {
+      giveBack();
+    }
+    if (this.#isGone) return;
+    for (const each of placed) this.#forget(each.placeholderId);
+    if (placed.length === 0) return;
     this.#host.put(
-      up.map((each) => each.element),
-      up.length === 1 ? t('app.whiteboards.file_put', { name: up[0]!.name }) : t('app.whiteboards.files_put', { count: up.length }),
+      placed.map((each) => each.element),
+      placed.length === 1 ? t('app.whiteboards.file_put', { name: placed[0]!.name }) : t('app.whiteboards.files_put', { count: placed.length }),
     );
   }
 
@@ -194,6 +280,8 @@ export class Uploads {
    * handed to its act, or put alone where it has none (tried again, a PDF as its card).
    */
   async #upload(file: File, centre: Point, size: { width: number; height: number }, act?: Act): Promise<void> {
+    const held = act ? undefined : this.#hold(1, 1);
+    const into = act ?? new Act(1, (up) => void this.#finish(up, held!));
     const placeholder = this.#placeholder(file.name, centre, size);
     // Known before a byte leaves, so the bar starts at nothing sent rather than at "not knowable".
     placeholder.total = file.size;
@@ -203,12 +291,12 @@ export class Uploads {
     const end = (up?: Up) => {
       if (isEnded) return;
       isEnded = true;
-      if (act) act.ended(up);
-      else if (up) this.#putUp([up]);
+      into.ended(up);
     };
+    const again = () => { if (this.#admits(1, 1)) void this.#upload(file, centre, size); };
     this.#aborts.set(placeholder.id, controller);
     this.#ends.set(placeholder.id, () => end());
-    this.#retries.set(placeholder.id, () => void this.#upload(file, centre, size));
+    this.#retries.set(placeholder.id, again);
     try {
       const object = await media.upload(file, 'ATTACHMENT', {
         idempotencyKey: key,
@@ -216,11 +304,10 @@ export class Uploads {
         invalidates: [],
         onProgress: (sent, total) => { placeholder.sent = sent; placeholder.total = total; },
       });
-      await whiteboards.placeMedia(this.#host.boardId, object.id);
       if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
       const isPicture = PICTURE_TYPES.has(object.content_type ?? '');
       const box = isPicture ? size : DEFAULT_SIZE.FILE;
-      // The placeholder stands, all sent, until its act is put.
+      // The placeholder stands, all sent, until its act is placed and put.
       placeholder.sent = placeholder.total;
       this.#aborts.delete(placeholder.id);
       this.#retries.delete(placeholder.id);
@@ -228,6 +315,7 @@ export class Uploads {
         placeholderId: placeholder.id,
         element: { id: elementId(), kind: isPicture ? 'IMAGE' : 'FILE', x: Math.round(centre.x - box.width / 2), y: Math.round(centre.y - box.height / 2), width: box.width, height: box.height, media_id: object.id },
         name: file.name,
+        again,
       });
     } catch (error) {
       if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
@@ -242,9 +330,11 @@ export class Uploads {
     try {
       doc = await openPdf(await file.arrayBuffer());
     } catch {
-      void this.#upload(file, centre, { ...DEFAULT_SIZE.FILE });
+      if (this.#isGone) return;
+      if (this.#admits(1, 1)) void this.#upload(file, centre, { ...DEFAULT_SIZE.FILE });
       return;
     }
+    if (this.#isGone) { void doc.destroy(); return; }
     this.#pdfs.push({ file, doc, centre, client });
     if (!this.asking) this.#askNext();
   }
@@ -263,13 +353,14 @@ export class Uploads {
   async #putPages(waiting: Waiting): Promise<void> {
     const { file, doc } = waiting;
     const count = Math.min(doc.numPages, PDF_PAGES_MOST);
+    const held = this.#hold(2 * count, count);
     const placeholder = this.#placeholder(file.name, waiting.centre, { ...DEFAULT_SIZE.FILE }, true);
     placeholder.total = count;
     const controller = new AbortController();
     this.#aborts.set(placeholder.id, controller);
     const canvas = document.createElement('canvas');
     const failed = (error: unknown) => {
-      if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
+      if (controller.signal.aborted || !this.#stands(placeholder.id)) return;
       this.#retries.set(placeholder.id, () => void this.#pagesAgain(file, waiting));
       placeholder.problem = reasonOf(error);
     };
@@ -287,19 +378,23 @@ export class Uploads {
         controller.signal,
         () => { placeholder.sent += 1; },
       );
-      if ('cancelled' in drawn) return;
+      if ('cancelled' in drawn || !this.#stands(placeholder.id)) return;
       if ('failed' in drawn) { failed(drawn.failed); return; }
       const pages = drawn.done;
-      const placed = await placeAll(pages.map((page) => page.mediaId), (id) => whiteboards.placeMedia(this.#host.boardId, id), controller.signal);
-      if ('cancelled' in placed) return;
+      // Placed only where the act still fits as it is about to be put.
+      held();
+      if (!this.#admits(2 * count, count)) { this.#forget(placeholder.id); return; }
+      const giveBack = this.#hold(2 * count, count);
+      const placed = await placeAll(pages.map((page) => page.mediaId), (id) => this.#host.place(id), controller.signal).finally(giveBack);
+      if ('cancelled' in placed || !this.#stands(placeholder.id)) return;
       if ('failed' in placed) { failed(placed.failed); return; }
-      if (!this.#aborts.has(placeholder.id)) return;
       this.#forget(placeholder.id);
       const topLeft = { x: placeholder.x, y: placeholder.y };
       this.#host.put(pagesRow(pages, topLeft, (n) => t('app.whiteboards.pdf_page', { n: String(n) }), () => elementId()), t('app.whiteboards.pdf_pages_put', { count: String(pages.length) }));
     } catch (error) {
       failed(error);
     } finally {
+      held();
       canvas.width = 0;
       canvas.height = 0;
       void doc.destroy();
@@ -312,9 +407,11 @@ export class Uploads {
     try {
       doc = await openPdf(await file.arrayBuffer());
     } catch {
-      void this.#upload(file, waiting.centre, { ...DEFAULT_SIZE.FILE });
+      if (this.#admits(1, 1)) void this.#upload(file, waiting.centre, { ...DEFAULT_SIZE.FILE });
       return;
     }
+    const count = Math.min(doc.numPages, PDF_PAGES_MOST);
+    if (this.#isGone || !this.#admits(2 * count, count)) { void doc.destroy(); return; }
     await this.#putPages({ ...waiting, doc });
   }
 }

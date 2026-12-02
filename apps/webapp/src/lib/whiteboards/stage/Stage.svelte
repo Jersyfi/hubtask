@@ -194,7 +194,7 @@
       case 'connector.end': store.reattach(effect.args.id, effect.args.end, effect.args.to, effect.args.side, effect.args.at); break;
       case 'strokes.add': {
         const strokes = strokesOf(effect.args.points, pen, () => elementId(), pen === 'HIGHLIGHTER' ? 'amber' : undefined);
-        if (!store.model.addAll(strokes, actor.account?.id)) toast.show({ text: t('whiteboards.too_many_elements', { maximum: '5000' }), tone: 'danger' });
+        if (!store.model.addAll(strokes, actor.account?.id)) toast.show({ text: store.fullText(), tone: 'danger' });
         break;
       }
       case 'strokes.erase': store.model.remove(effect.args.ids); break;
