@@ -262,7 +262,7 @@ func build(doc document, path, method string, shared []parameter, op operation) 
 			if !strings.Contains(media, "json") {
 				return Command{}, fmt.Errorf("the request body %s is not JSON", media)
 			}
-			body := doc.resolve(content.Schema)
+			body := doc.composed(content.Schema)
 			if body.Type != "object" && len(body.Properties) == 0 {
 				return Command{}, fmt.Errorf("the request body is not a JSON object")
 			}
@@ -375,10 +375,13 @@ func (doc document) composed(s schema) schema {
 	}
 	merged := s
 	merged.Properties = map[string]schema{}
+	merged.Required = slices.Clone(s.Required)
 	for _, part := range s.AllOf {
-		for name, property := range doc.composed(part).Properties {
+		composed := doc.composed(part)
+		for name, property := range composed.Properties {
 			merged.Properties[name] = property
 		}
+		merged.Required = append(merged.Required, composed.Required...)
 	}
 	for name, property := range s.Properties {
 		merged.Properties[name] = property
