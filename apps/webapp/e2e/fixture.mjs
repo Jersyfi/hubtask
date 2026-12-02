@@ -94,10 +94,11 @@ export const SCRUM_LEVELS = [
   scrumLevel('story', 'TASK', 'Story', 'Stories', { standalone: true, children: ['sub_task'], board: true }),
   scrumLevel('sub_task', 'WORK_PACKAGE', 'Sub-task', 'Sub-tasks'),
 ].map((each, rank) => ({ ...each, rank }));
+// Each rung with its children, as the server answers a ladder.
 const SCRUM_LADDER = [
-  { key: 'epic', shape: 'TASK', name: null, standalone: true, nests: 0, board: false },
-  { key: 'story', shape: 'TASK', name: null, standalone: true, nests: 0, board: true },
-  { key: 'sub_task', shape: 'WORK_PACKAGE', name: null, standalone: false, nests: 0, board: false },
+  { key: 'epic', shape: 'TASK', name: null, children: ['story'], standalone: true, nests: 0, board: false },
+  { key: 'story', shape: 'TASK', name: null, children: ['sub_task'], standalone: true, nests: 0, board: true },
+  { key: 'sub_task', shape: 'WORK_PACKAGE', name: null, children: [], standalone: false, nests: 0, board: false },
 ];
 /** The collection of `COLLECTION`'s id with that ladder. */
 export const SCRUM_APP = {

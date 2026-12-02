@@ -149,7 +149,7 @@ test('a list row\'s labels carry no ✕ and its type one look: a mark and a word
   const list = sources.find(({ path }) => path === 'lib/entries/EntryList.svelte')?.text ?? '';
   const values = list.slice(list.indexOf('{#snippet fieldValue'), list.indexOf('{/snippet}', list.indexOf('{#snippet fieldValue')));
   assert.doesNotMatch(values, /onRemove=/u);
-  assert.match(values, /<span class="type-word" data-entry-type=\{type\.key\}><Icon name=\{iconOf\(type\)\} size="sm" \/>\{typeName\(type\.key\)\}<\/span>/u);
+  assert.match(values, /<span class="type-word" data-entry-type=\{type\.key\}><Icon name=\{iconOf\(type\)\} size="sm" \/>\{typeWord\(type, row\.item\.level\)\}<\/span>/u);
   // A desk's list names its columns as its queue does (§6.2).
   assert.match(list, /requester: 'app\.desk_queues\.col_requester', people: 'app\.desk_queues\.col_assignee'/u);
 });

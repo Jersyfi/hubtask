@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { LadderLevel, Level } from '@hubtask/sync-engine';
 
-import { boardColumnsBy, boardReadLevel, columnsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, portfolioLevelOf, showChoices, showLine, shownLevel } from './viewshow.ts';
+import { boardColumnsBy, boardReadLevel, childRungsOf, columnsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, portfolioLevelOf, showChoices, showLine, shownLevel } from './viewshow.ts';
 
 const t = (code: string, params?: Record<string, string>) => `${code}${params ? JSON.stringify(params) : ''}`;
 const rung = (key: string, shape: LadderLevel['shape'], extra: Partial<LadderLevel> = {}): LadderLevel => ({ key, shape, ...extra });
@@ -88,6 +88,29 @@ test('a level is drawn by the place\'s name, its own symbol, or its shape\'s', (
   assert.equal(looks.get('sub_task')?.icon, 'work-package');
 });
 
+
+// Findings 38 and 8 of S13's coherence review: a place that calls a level by the level's own name
+// counts it by the level's plural; a place's own name, and a system level's word, stay plural too.
+test('a level the place names by its own name is counted by its plural; a system level by its shape\'s', () => {
+  const ladder = [rung('features', 'TASK', { name: 'Feature' }), rung('task', 'TASK', { name: 'Story' }), rung('work_package', 'WORK_PACKAGE')];
+  const levels = [level('features', 'TASK', { name: 'Feature', plural_name: 'Features' }), level('task', 'TASK', { system: true }), level('work_package', 'WORK_PACKAGE', { system: true })];
+  const looks = levelLooks(ladder, levels, 'en', t, (each) => `c-${each.key}`);
+  assert.equal(looks.get('features')?.plural, 'Features', 'the level\'s plural, not its name twice');
+  assert.equal(looks.get('task')?.plural, 'Story', 'a name of the place\'s own has no other plural');
+  assert.equal(looks.get('work_package')?.plural, 'app.view.show_plural{"shape":"WORK_PACKAGE"}', 'a system level by its shape\'s plural');
+  assert.deepEqual(showChoices(ladder, levels, 'en', t).map((each) => each.label), ['Features', 'Story', 'app.view.show_plural{"shape":"WORK_PACKAGE"}']);
+});
+
+// Findings 38 and 44: a row adds what its own level holds on the ladder, not what its shape may.
+test('the rungs below a level are its children on the ladder; a level the ladder names no children for keeps the shapes\' answer', () => {
+  const ladder = [rung('epics', 'TASK', { children: ['task'] }), rung('task', 'TASK', { name: 'Story', children: ['work_package'] }), rung('work_package', 'WORK_PACKAGE', { children: [] })];
+  assert.deepEqual(childRungsOf(ladder, 'epics')?.map((each) => each.key), ['task'], 'an epic holds stories, not sub-tasks');
+  assert.deepEqual(childRungsOf(ladder, 'task')?.map((each) => each.key), ['work_package']);
+  assert.deepEqual(childRungsOf(ladder, 'work_package'), [], 'the last rung holds nothing');
+  assert.equal(childRungsOf([rung('task', 'TASK')], 'task'), undefined, 'a rung without children named');
+  assert.equal(childRungsOf(ladder, 'gone'), undefined, 'a level not on the ladder');
+  assert.equal(childRungsOf(ladder, undefined), undefined);
+});
 
 test('a board of a level other than the board\'s groups by status, or by done without a workflow', () => {
   const ladder = [rung('epic', 'TASK'), rung('story', 'TASK', { board: true }), rung('sub_task', 'WORK_PACKAGE')];

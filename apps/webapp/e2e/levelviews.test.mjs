@@ -257,7 +257,7 @@ test('chromium: stories grouped by their epic, each head the epic with its progr
   assert.match(await checkout.textContent(), /5 of 8/, 'the parent\'s progress in words');
   assert.equal(await checkout.getByRole('progressbar').count(), 1, 'and as a bar');
   assert.match(await checkout.textContent(), /Open/, 'its state as text');
-  assert.match(await heads.filter({ hasText: 'Without Epic' }).textContent(), /1 Story/, 'the group says what it holds by the level');
+  assert.match(await heads.filter({ hasText: 'Without Epic' }).textContent(), /1 story/, 'the group says what it holds by the level, lower case inside the phrase');
   const rows = await page.getByRole('link').evaluateAll((links) => links.map((link) => link.textContent.trim()));
   const at = (title) => rows.indexOf(title);
   assert.ok(at('Pay with a saved card') > at('Checkout redesign') && at('Pay with a saved card') < at('Offline mode'), 'a story under its epic');
@@ -340,7 +340,16 @@ test('chromium: sub-tasks grouped by the epic two levels up, a level above (UC-W
   const names = (await heads.evaluateAll((all) => all.map((each) => each.querySelector('.title')?.textContent.trim())));
   assert.deepEqual(names, ['Checkout redesign', 'Offline mode', 'Without Epic']);
   assert.match(await heads.filter({ hasText: 'Offline mode' }).textContent(), /2 of 6/);
-  assert.match(await heads.filter({ hasText: 'Checkout redesign' }).textContent(), /1 Sub-task/);
+  assert.match(await heads.filter({ hasText: 'Checkout redesign' }).textContent(), /1 sub-task/, 'lower case inside the phrase');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: each row adds the level its own level holds on the ladder, an epic a story and only a story a sub-task (#s6, S13 findings 38 and 44)', async (t) => {
+  const { page, errors } = await collection(t);
+  const inside = (name) => page.getByRole('button', { name, exact: true });
+  await inside('Add Story inside Checkout redesign').waitFor({ state: 'attached', timeout: 5_000 });
+  assert.equal(await inside('Add Sub-task inside Checkout redesign').count(), 0, 'an epic offers no sub-task: the rung below it is Story');
+  assert.equal(await inside('Add Sub-task inside Update the store screenshots').count(), 1, 'a story offers its sub-task');
   assert.deepEqual(errors(), []);
 });
 

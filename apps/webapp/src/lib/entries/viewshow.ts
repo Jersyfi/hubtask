@@ -71,12 +71,22 @@ export function showLine(line: string, key: string | undefined): string {
 export function showChoices(ladder: readonly LadderLevel[], levels: readonly Level[], language: string, t: Translate): readonly ShowChoice[] {
   return ladder.map((rung) => {
     const level = levels.find((each) => each.key === rung.key);
-    const own = level?.translations?.[language];
-    const label = [rung.name, own?.plural_name, level?.plural_name, own?.name, level?.name]
-      .map((each) => each?.trim() ?? '')
-      .find((each) => each !== '');
-    return { key: rung.key, label: label ?? t('app.view.show_plural', { shape: rung.shape }) };
+    return { key: rung.key, label: pluralOf(rung, level, level?.translations?.[language]) ?? t('app.view.show_plural', { shape: rung.shape }) };
   });
+}
+
+const firstName = (...names: (string | null | undefined)[]) => names.map((each) => each?.trim() ?? '').find((each) => each !== '');
+
+/**
+ * A rung's plural for this reader: the place's own name where it renames the level, else the
+ * level's plural (#s6's *3 features* where the place calls the level by its own name, #s7's
+ * *Sub-tasks*); a level without a plural by its name; `undefined` where nothing names it.
+ */
+function pluralOf(rung: LadderLevel, level: Level | undefined, own: { readonly name?: string | null; readonly plural_name?: string | null } | undefined): string | undefined {
+  const levelName = firstName(own?.name, level?.name);
+  const here = firstName(rung.name);
+  if (here !== undefined && here !== levelName) return here;
+  return firstName(own?.plural_name, level?.plural_name, here, levelName);
 }
 
 /** How a level of the place's ladder is drawn: its names for this reader, its symbol and colour. */
@@ -104,13 +114,22 @@ export function levelLooks(
   for (const rung of ladder) {
     const level = levels.find((each) => each.key === rung.key);
     const own = level?.translations?.[language];
-    const first = (...names: (string | null | undefined)[]) => names.map((each) => each?.trim() ?? '').find((each) => each !== '');
-    const name = first(rung.name, own?.name, level?.name) ?? t('app.item.type_name', { type: rung.shape });
-    const plural = first(rung.name, own?.plural_name, level?.plural_name) ?? name;
+    const name = firstName(rung.name, own?.name, level?.name) ?? t('app.item.type_name', { type: rung.shape });
+    const plural = pluralOf(rung, level, own) ?? t('app.view.show_plural', { shape: rung.shape });
     const icon = level && (TYPE_ICONS as readonly string[]).includes(level.icon) ? (level.icon as IconName) : (SHAPE_ICONS[rung.shape] ?? 'tag');
     looks.set(rung.key, { name, plural, icon, colorToken: level ? colour(level) : 'slate' });
   }
   return looks;
+}
+
+/**
+ * The rungs an entry of this level may hold here, by the place's ladder (#s6: *Add sub-task* only
+ * under a story); `undefined` where the ladder does not hold the level or names no children, so
+ * the caller keeps the shapes' answer.
+ */
+export function childRungsOf(ladder: readonly LadderLevel[], level: string | null | undefined): readonly LadderLevel[] | undefined {
+  const children = ladder.find((each) => each.key === level)?.children;
+  return children ? children.flatMap((key) => ladder.filter((each) => each.key === key)) : undefined;
 }
 
 /** The levels above the one shown, nearest first; none for the tree or a level not on the ladder. */

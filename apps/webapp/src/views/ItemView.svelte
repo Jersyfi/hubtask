@@ -702,7 +702,9 @@
   const typeName = (type: string) => offer.level(type).label;
   // Scene #s7: the level the children stand on names them, *Sub-tasks*, where the entry's level
   // holds one; the figures are the server's count for this reader, children and parts.
-  const childLevel = $derived(childLevelOf(item?.level, levelRows.inUse));
+  // The place's ladder says what its level holds here; the workspace's levels where it has none.
+  const placeLadder = $derived(collection?.structure?.settings.ladder ?? []);
+  const childLevel = $derived(childLevelOf(item?.level, placeLadder.some((rung) => rung.children) ? placeLadder : levelRows.inUse));
   const subtreeHeading = $derived(
     (childLevel ? levelLooksHere.get(childLevel)?.plural : undefined) ?? (heldTypes.length === 1 ? typeName(heldTypes[0] ?? '') : t('app.item.children')),
   );
@@ -1594,7 +1596,7 @@
   const jumpMarks = $derived.by(() => {
     const marks = [
     ...(!isTypeKnown || carries('NOTES') ? [{ id: 'entry-description', label: t('app.entry.mark_description') }] : []),
-    ...(takesChildren ? [{ id: 'entry-parts', label: t('app.entry.mark_parts'), count: subtreeProgress ? t('app.view.progress', { done: String(subtreeProgress.done), total: String(subtreeProgress.total) }) : undefined }] : []),
+    ...(takesChildren ? [{ id: 'entry-parts', label: childLevel ? subtreeHeading : t('app.entry.mark_parts'), count: subtreeProgress ? t('app.view.progress', { done: String(subtreeProgress.done), total: String(subtreeProgress.total) }) : undefined }] : []),
     { id: 'entry-links', label: t('app.entry.mark_links'), count: linkCount ? String(linkCount) : undefined },
     ...(modulesOn.includes('ASSETS') ? [{ id: 'entry-affected', label: t('app.entry.mark_affected'), count: affectedCount ? String(affectedCount) : undefined }] : []),
     { id: 'entry-files', label: t('app.entry.mark_files'), count: attachmentCount ? String(attachmentCount) : undefined },
@@ -1852,7 +1854,7 @@
             {#if hasAi}
               <AiPlace {item} place="steps" proposals={proposalsAt('steps')} mayChange={isChangeable && !isCollectionArchived} onclose={closeProposal} />
             {/if}
-            <EntryList bind:this={subtree} collectionId={item.collection_id} root={item} rowLimit={8} isReadOnly={isCollectionArchived} readOnlyReason={isCollectionArchived ? readOnlyReason : undefined} readOnlyNoticeId={readOnlyNoticeId} {onnavigate} mayShare={mayShareHere} changeRefusal={changeRefusalOf} mayCreate={mayCreateHere} isAddedInPlace />
+            <EntryList bind:this={subtree} collectionId={item.collection_id} root={item} rowLimit={8} isReadOnly={isCollectionArchived} readOnlyReason={isCollectionArchived ? readOnlyReason : undefined} readOnlyNoticeId={readOnlyNoticeId} {onnavigate} mayShare={mayShareHere} changeRefusal={changeRefusalOf} mayCreate={mayCreateHere} isAddedInPlace lookOf={(key) => levelLooksHere.get(key)} />
             {#if mayCreateHere && !isCollectionArchived && item.collection_id}
               <div class="parts-capture" data-parts-capture>
                 <CaptureDialog inPlace={{ collectionId: item.collection_id, parentId: item.id, parentTitle: item.title, types: heldTypes, keepsOpen: true }} inPlaceLabel={childLevel && levelLooksHere.get(childLevel) ? t('app.entries.add_named_in', { name: levelLooksHere.get(childLevel)?.name ?? '', group: item.title }) : heldTypes.length === 1 ? t('app.entries.add_named_in', { name: typeName(heldTypes[0] ?? ''), group: item.title }) : t('app.entries.add_in', { group: item.title })} />

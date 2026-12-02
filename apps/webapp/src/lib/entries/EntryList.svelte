@@ -52,7 +52,8 @@
 
   import { partition, type Sections } from './simplelist.ts';
   import { DUE_BANDS, dueBandOf, groupRows, isParentGrouping, isServerGrouping, type ListArrangement, type ListField } from './listview.ts';
-  import { shapeIcon, type LevelLook } from './viewshow.ts';
+  import { childRungsOf, shapeIcon, type LevelLook } from './viewshow.ts';
+  import { nounInPhrase } from '../i18n/text.ts';
   import { cardParentOf } from './cardparent.ts';
   import { buckets } from '../data/buckets.svelte.ts';
   import { statusLabel } from '../data/workflows.ts';
@@ -473,8 +474,20 @@
   const acceptsChild = (parentType: string, childType: string, parentDepth = 0) => offer.acceptsChild(parentType, childType, parentDepth);
   const placementOf: typeof offer.placementOf = (type, destination) => offer.placementOf(type, destination);
 
+  /**
+   * The rungs an entry may hold here, by the place's ladder; `undefined` where the ladder does not
+   * say, and the shapes answer (#s6: an epic adds a story, only a story a sub-task).
+   */
+  const ladder = $derived(containers.find(collectionId)?.structure?.settings?.ladder ?? []);
+  const childRungs = (entry: { readonly level?: string | null }) => childRungsOf(ladder, entry.level);
+  /** The types an entry may hold here: its rungs' shapes, else what its shape may hold. */
+  function childTypesOf(entry: { readonly type: string; readonly level?: string | null }): readonly string[] {
+    const rungs = childRungs(entry);
+    return rungs ? [...new Set(rungs.map((rung) => rung.shape as string))] : childTypes(entry.type);
+  }
+
   /** The types the top level of this list may hold: the collection's roots, or the root's children. */
-  const topTypes = () => (root ? childTypes(root.type) : rootTypes());
+  const topTypes = () => (root ? childTypesOf(root) : rootTypes());
 
   /** Where this device keeps which levels of a subtree are open (design-system.md §11.10). */
   const expansionKey = $derived(root ? `hubtask.subtree.${root.id}` : undefined);
@@ -705,7 +718,7 @@
       rows.push({
         item,
         depth,
-        takesChildren: childTypes(item.type).length > 0 && (held ?? known ?? true),
+        takesChildren: childTypesOf(item).length > 0 && (held ?? known ?? true),
         siblings: parents,
         index,
         parentId,
@@ -880,6 +893,10 @@
     return typeNameOf(entryTypes.all, key, (level) => t('app.entry_types.level', { level }));
   }
 
+  /** The TYPE column's word: a level's own type is called by its level as the place names it (#s7: *Sub-task*). */
+  const typeWord = (type: { readonly key: string; readonly system?: boolean }, level: string | null | undefined): string =>
+    (type.system && level ? lookOf?.(level)?.name : undefined) ?? typeName(type.key);
+
   /** A category's heading: its label's name, or the words for the entries that carry none. */
   function categoryName(category: string | null): string {
     if (category === null) return t('app.entries.no_category');
@@ -1015,7 +1032,7 @@
   function startAdding(under: string, type?: string) {
     const row = under === 'root' ? undefined : rows.find((each) => each.item.id === under)?.item;
     const parentId = under === 'root' ? root?.id : row?.id;
-    const types = type ? [type] : under === 'root' ? topTypes() : childTypes(row?.type ?? '');
+    const types = type ? [type] : under === 'root' ? topTypes() : row ? childTypesOf(row) : [];
     captureField.open({ collectionId, parentId, parentTitle: row?.title, types, keepsOpen: isSimple && under === 'root' });
   }
 
@@ -1269,10 +1286,13 @@
    * (ADR-0088).
    */
   /** What the ＋ under a row says: the one level it adds, or "something" where it may add several. */
-  const addInsideLabel = (row: Row) =>
-    childTypes(row.item.type).length === 1
-      ? offer.level(childTypes(row.item.type)[0] ?? '').addInside(row.item.title)
-      : t('app.entries.add_child', { title: row.item.title });
+  function addInsideLabel(row: Row): string {
+    const rungs = childRungs(row.item);
+    const rung = rungs?.length === 1 ? rungs[0] : undefined;
+    if (rung) return t('app.level.add_inside', { level: lookOf?.(rung.key)?.name ?? rung.name ?? offer.level(rung.shape).label, title: row.item.title });
+    const types = childTypesOf(row.item);
+    return types.length === 1 ? offer.level(types[0] ?? '').addInside(row.item.title) : t('app.entries.add_child', { title: row.item.title });
+  }
 
   function menuItems(row: Row) {
     const next = isFrozen(row) ? undefined : advanceFor(row.item);
@@ -1919,7 +1939,7 @@
         {@const spanColumn = columned.includes('due') ? 'due' : undefined}
         <!-- A parent's own head counts nothing more, its progress says how far (#s6 a); a head
              further up (#s6c) and a head without a parent say what they hold. -->
-        {#if !parent || arrangement?.grouping !== 'parent'}<span>{t('app.view.group_count', { count: String(count), name: (count === 1 ? shownLook?.name : shownLook?.plural) ?? '' })}</span>{/if}
+        {#if !parent || arrangement?.grouping !== 'parent'}<span>{t('app.view.group_count', { count: String(count), name: nounInPhrase((count === 1 ? shownLook?.name : shownLook?.plural) ?? '', messages.locale) })}</span>{/if}
         {#if figures}
           {#each figures.sums.filter((sum) => !sumColumn(sum.key)) as sum (sum.key)}{@render headSum(sum)}{/each}
           {#if !spanColumn}{@render headSpan(figures)}{/if}
@@ -1971,7 +1991,7 @@
     {@const type = typeOf(entryTypes.all, row.item.type, row.item.entry_type)}
     {#if type}
       <!-- A mark and a word, as the queue names its kinds (§6.2): one look in every list. -->
-      <span class="type-word" data-entry-type={type.key}><Icon name={iconOf(type)} size="sm" />{typeName(type.key)}</span>
+      <span class="type-word" data-entry-type={type.key}><Icon name={iconOf(type)} size="sm" />{typeWord(type, row.item.level)}</span>
     {/if}
   {:else if field === 'requester'}
     <span class="who">{accounts.nameOf(row.item.created_by) ?? ''}</span>
