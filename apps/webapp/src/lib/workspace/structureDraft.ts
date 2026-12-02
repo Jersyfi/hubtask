@@ -285,44 +285,6 @@ export function typesTopDown(manifest: Capabilities | undefined): readonly strin
   return order;
 }
 
-/** The parent types the installation gives a type: an activity has two. */
-const parentsOf = (manifest: Capabilities | undefined, type: string): readonly string[] =>
-  typesTopDown(manifest).filter((each) => allowedChildTypes(manifest, each).includes(type));
-
-/**
- * Why a level cannot be switched as asked, or nothing: the top level is always offered, and a
- * level is offered only beneath a level it belongs under (`structure.levels_not_closed`).
- */
-export function levelRefusal(manifest: Capabilities | undefined, offered: readonly string[], type: string): 'top' | 'parent' | undefined {
-  if (rootTypes(manifest).includes(type)) return 'top';
-  if (offered.includes(type)) return undefined;
-  return parentsOf(manifest, type).some((parent) => offered.includes(parent)) ? undefined : 'parent';
-}
-
-/**
- * The levels after switching one: in the installation's order, names kept; a level that loses
- * every level it sits beneath goes with it, as the server would refuse it otherwise.
- */
-export function toggleLevel(manifest: Capabilities | undefined, levels: StructureSettings['levels'], type: string): NonNullable<StructureSettings['levels']> {
-  const current = levels ?? [];
-  const names = new Map(current.map((level) => [level.type as string, level.name ?? null]));
-  const wanted = new Set(current.map((level) => level.type as string));
-  if (wanted.has(type)) wanted.delete(type);
-  else wanted.add(type);
-  const kept: string[] = [];
-  for (const each of typesTopDown(manifest)) {
-    if (!wanted.has(each)) continue;
-    if (rootTypes(manifest).includes(each) || parentsOf(manifest, each).some((parent) => kept.includes(parent))) kept.push(each);
-  }
-  return kept.map((each) => ({ type: each, name: names.get(each) ?? null })) as NonNullable<StructureSettings['levels']>;
-}
-
-/** The levels with one level's own name set; an empty one is no name, and the translated default applies. */
-export function renameLevel(levels: StructureSettings['levels'], type: string, name: string): NonNullable<StructureSettings['levels']> {
-  const trimmed = name.trim();
-  return (levels ?? []).map((level) => (level.type === type ? { ...level, name: trimmed === '' ? null : name } : level)) as NonNullable<StructureSettings['levels']>;
-}
-
 /**
  * The fields after the panel's checkboxes for one level changed. The checkboxes speak only for the
  * capabilities they draw: one the installation does not offer here stays as it is, and so does the

@@ -20,7 +20,7 @@
 
   import { tick, untrack, type Snippet } from 'svelte';
 
-  import { Banner, Button, Checkbox, DataTable, Input, MultiSelect, SaveBar, Select, SettingRow, SettingsLayout, SettingsSection, SourceChip } from '@hubtask/design-system/components';
+  import { Banner, Button, Checkbox, DataTable, MultiSelect, SaveBar, Select, SettingRow, SettingsLayout, SettingsSection, SourceChip } from '@hubtask/design-system/components';
   import type { ChoiceGroup, ChoiceOption, MultiSelectPresentation } from '@hubtask/design-system/components';
   import type { DataColumn, PageHead, SectionLink } from '@hubtask/design-system/components';
   import type { Container, CustomFieldDefinition, EffectiveStructure, EntryType, StructureChange, StructurePreview, StructureSettings, TransportError, Workflow } from '@hubtask/sync-engine';
@@ -66,9 +66,7 @@
     ownChangeOf,
     rebase,
     toSave,
-    levelRefusal,
     lockOf,
-    renameLevel,
     resetSetting,
     chooseEntryTypesOf,
     chooseFieldsOf,
@@ -77,7 +75,6 @@
     afterJob,
     afterSave,
     followStructure,
-    toggleLevel,
     typesTopDown,
     type Draft,
     type SettingName,
@@ -283,7 +280,6 @@
     };
   }
 
-  const typeName = (type: string): string => t('app.item.type_name', { type });
   const levelName = (type: string): string => levelWords(values, type, t).label;
 
   /** The value in force, as a person reads it - what the chip's details say. */
@@ -383,29 +379,6 @@
 
   const types = $derived(typesTopDown(manifest.value));
   const offeredTypes = $derived((values.levels ?? []).map((level) => level.type as string));
-
-  const levelOptions = $derived(
-    types.map((type) => {
-      const refusal = levelRefusal(manifest.value, offeredTypes, type);
-      return {
-        value: type,
-        label: typeName(type),
-        disabledReason: refusal === 'top' ? t('app.structure.level_top') : refusal === 'parent' ? t('app.structure.level_needs_parent') : undefined,
-      };
-    }),
-  );
-
-  function chooseLevels(selected: readonly string[]) {
-    if (!draft) return;
-    const toggled = types.find((type) => selected.includes(type) !== offeredTypes.includes(type));
-    if (!toggled) return;
-    draft = setValue(draft, 'levels', toggleLevel(manifest.value, values.levels, toggled));
-  }
-
-  function nameLevel(type: string, name: string) {
-    if (!draft) return;
-    draft = setValue(draft, 'levels', renameLevel(values.levels, type, name));
-  }
 
   /** What a level carries here: its own list, or everything the installation gives it. */
   function carried(type: string): readonly string[] {
@@ -808,23 +781,6 @@
 
 {#snippet typesAdvanced()}
   {#if draft}
-    <!-- A ladder names its levels in its own rungs. -->
-    {#each structure?.settings.ladder ? [] : offeredTypes as type (type)}
-      <SettingRow label={t('app.structure.level_name', { type: typeName(type) })} fieldWidth="sm">
-        {#snippet control(nameId)}
-          <Input
-            label={t('app.structure.level_name', { type: typeName(type) })}
-            isLabelHidden
-            aria-labelledby={nameId}
-            placeholder={typeName(type)}
-            maxlength={60}
-            disabledReason={lockReason('levels')}
-            value={values.levels?.find((level) => level.type === type)?.name ?? ''}
-            oninput={(event: Event) => nameLevel(type, (event.currentTarget as HTMLInputElement).value)}
-          />
-        {/snippet}
-      </SettingRow>
-    {/each}
     <div data-setting="fields">
     {#each offeredTypes as type, index (type)}
       <SettingRow
@@ -932,26 +888,19 @@
 
         {#each rows as setting (setting)}
           <div class="setting" data-setting={setting}>
-            {#if setting === 'levels' && structure.settings.ladder}
-              <LadderSection
-                {container}
-                {structure}
-                ladder={values.ladder ?? structure.settings.ladder}
-                lockReason={lockReason('levels')}
-                refusal={ladderRefusal}
-                onchange={(ladder) => draft && (draft = setValue(draft, 'ladder', ladder))}
-              >
-                {#snippet reset()}{@render resetOf('levels')}{/snippet}
-              </LadderSection>
-            {:else if setting === 'levels'}
-              <SettingRow label={titleOf(setting)} help={t('app.structure.levels_hint')} fieldWidth="lg" lockReason={lockReason('levels')} isChanged={draft.reset.includes(setting)}>
-                {#snippet source()}{@render chipFor(setting)}{/snippet}
-                {#snippet control(nameId)}
-                  <span class="acts">
-                    {@render choices(nameId, 'levels', 'inline', { options: levelOptions }, offeredTypes, chooseLevels)}
-                  </span>
-                {/snippet}
-              </SettingRow>
+            {#if setting === 'levels'}
+              {#if structure.settings.ladder}
+                <LadderSection
+                  {container}
+                  {structure}
+                  ladder={values.ladder ?? structure.settings.ladder}
+                  lockReason={lockReason('levels')}
+                  refusal={ladderRefusal}
+                  onchange={(ladder) => draft && (draft = setValue(draft, 'ladder', ladder))}
+                >
+                  {#snippet reset()}{@render resetOf('levels')}{/snippet}
+                </LadderSection>
+              {/if}
             {:else if setting === 'views'}
               <SettingRow label={t('app.structure.views_offered')} fieldWidth="lg" isRequired lockReason={lockReason('views')}>
                 {#snippet source()}{@render chipFor(setting)}{/snippet}

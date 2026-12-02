@@ -21,16 +21,13 @@ import {
   followStructure,
   isBehind,
   isOwn,
-  levelRefusal,
   ownChangeOf,
   rebase,
-  renameLevel,
   resetSetting,
   setValue,
   startAnswered,
   startDraft,
   toSave,
-  toggleLevel,
   typesTopDown,
 } from './structureDraft.ts';
 
@@ -120,33 +117,8 @@ test('only a value set here, and not locked, may be reset (UC-WRK-23 check 3)', 
   assert.equal(isOwn(project, 'completion', 'HUB'), false, "a hub's own is HUB");
 });
 
-test('the levels: the top always, a level only beneath one it belongs under', () => {
+test('the levels top-down, as the installation orders them', () => {
   assert.deepEqual(typesTopDown(manifest), ['TASK', 'WORK_PACKAGE', 'ACTIVITY']);
-  assert.equal(levelRefusal(manifest, ['TASK'], 'TASK'), 'top');
-  assert.equal(levelRefusal(manifest, ['TASK'], 'ACTIVITY'), undefined, 'an activity may sit under a task');
-
-  const withoutPackages = toggleLevel(manifest, project.settings.levels, 'WORK_PACKAGE');
-  assert.deepEqual(withoutPackages.map((level) => level.type), ['TASK', 'ACTIVITY']);
-  const again = toggleLevel(manifest, withoutPackages, 'WORK_PACKAGE');
-  assert.deepEqual(again.map((level) => level.type), ['TASK', 'WORK_PACKAGE', 'ACTIVITY'], 'the order is top-down');
-});
-
-test('a level that loses every level above it goes with it', () => {
-  const narrow = { item_types: [
-    { type: 'TASK', allowed_child_types: ['WORK_PACKAGE'] },
-    { type: 'WORK_PACKAGE', allowed_child_types: ['ACTIVITY'] },
-    { type: 'ACTIVITY', allowed_child_types: [] },
-  ] } as unknown as Capabilities;
-  const levels = [{ type: 'TASK', name: null }, { type: 'WORK_PACKAGE', name: null }, { type: 'ACTIVITY', name: null }] as never;
-  assert.deepEqual(toggleLevel(narrow, levels, 'WORK_PACKAGE').map((level) => level.type), ['TASK']);
-  assert.equal(levelRefusal(narrow, ['TASK'], 'ACTIVITY'), 'parent');
-});
-
-test('a level named, and its name taken away', () => {
-  const named = renameLevel(project.settings.levels, 'TASK', 'Item');
-  assert.equal(named[0]?.name, 'Item');
-  assert.deepEqual(changeOf(setValue(startDraft(project), 'levels', named), project, undefined), { settings: { levels: named } });
-  assert.equal(renameLevel(named, 'TASK', '  ')[0]?.name, null);
 });
 
 test('the fields checkboxes keep what they do not draw: the categories and an amount not offered here', () => {

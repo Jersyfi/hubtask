@@ -124,9 +124,9 @@ const SECTION_OF = { levels: 'Types & forms', fields: 'Types & forms', views: 'V
 async function toSection(page, section) {
   await page.getByRole('navigation', { name: 'Parts of the structure' }).getByRole('link', { name: new RegExp(`^${section}( |$)`, 'u') }).click();
   await page.locator('[data-structure-panel]').waitFor({ timeout: 5_000 });
-  // *Types & forms* folds the levels' names and what each carries under *Advanced* (page-system §9.6).
+  // *Types & forms* folds what each level carries under *Advanced* (page-system §9.6).
   if (section === 'Types & forms') {
-    const advanced = page.locator('[data-structure-panel]').getByRole('button', { name: /^Names of the levels and what each carries/u });
+    const advanced = page.locator('[data-structure-panel]').getByRole('button', { name: /^What each level carries/u });
     if ((await advanced.getAttribute('aria-expanded')) === 'false') await advanced.click();
   }
 }
@@ -675,7 +675,7 @@ for (const place of [
 }
 
 /** The settings section at its address, with *Types & forms*' fold open. */
-async function openSectionAt(page, collection, section, fold = /^Names of the levels and what each carries/u) {
+async function openSectionAt(page, collection, section, fold = /^What each level carries/u) {
   await page.goto(`${served.origin}/collections/${collection.id}/settings/${section}`);
   await page.locator('[data-structure-panel]').waitFor({ timeout: 15_000 });
   if (section !== 'types') return;
@@ -787,7 +787,7 @@ test('chromium: 390 px - in German the field says "Alle 15 Felder" and its group
   t.after(() => context.close());
   await context.route('**/api/v1/accounts/me', (route) => (route.request().method() === 'GET' ? route.fulfill({ json: { ...ACCOUNT, locale: 'de' } }) : route.fallback()));
 
-  await openSectionAt(page, SHAPES.locked, 'types', /^Namen der Ebenen und was jede trägt/u);
+  await openSectionAt(page, SHAPES.locked, 'types', /^Was jede Ebene trägt/u);
   await page.waitForFunction(() => document.documentElement.lang === 'de', null, { timeout: 15_000 });
   const field = page.locator('[data-setting="fields"]').getByRole('button', { name: /^Was Aufgabe trägt/u });
   await field.waitFor({ timeout: 5_000 });
