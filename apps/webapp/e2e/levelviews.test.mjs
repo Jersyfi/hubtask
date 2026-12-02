@@ -445,9 +445,11 @@ test('chromium: the sprint backlog offers the stories grouped by their epic, Not
   // Alt and the down arrow rank a row one place down the whole backlog: before the entry two
   // places further on, since the next one, the hidden epic's story, is passed.
   await backlog.getByRole('button', { name: 'Rank of Show what is waiting to sync: Alt with the arrow keys' }).focus();
-  const sent = page.waitForRequest((request) => request.url().endsWith(':reorder'), { timeout: 5_000 });
+  // The answer, not the request: the route records the write before it answers, so the write is
+  // in `written` once the answer arrives.
+  const answered = page.waitForResponse((response) => response.url().endsWith(':reorder'), { timeout: 5_000 });
   await page.keyboard.press('Alt+ArrowDown');
-  await sent;
+  await answered;
   const ranked = written.find((each) => each.path.endsWith(':reorder'));
   assert.equal(ranked.path, `/items/${IN_BACKLOG[2][0].id}:reorder`);
   assert.equal(ranked.body.before_item_id, IN_BACKLOG[4][0].id, 'the rank is the backlog\'s, not the group\'s');
