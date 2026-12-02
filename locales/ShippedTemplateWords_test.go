@@ -67,13 +67,13 @@ func TestEveryShippedTemplateWordHasItsWordsInEachCatalogue(t *testing.T) {
 	}
 }
 
-// templateWords are the strings under name, title and body, at any depth.
+// templateWords are the strings under name, plural_name, title and body, at any depth.
 func templateWords(value any) []string {
 	var out []string
 	switch typed := value.(type) {
 	case map[string]any:
 		for key, inner := range typed {
-			if text, ok := inner.(string); ok && (key == "name" || key == "title" || key == "body") && text != "" {
+			if text, ok := inner.(string); ok && (key == "name" || key == "plural_name" || key == "title" || key == "body") && text != "" {
 				out = append(out, text)
 				continue
 			}
