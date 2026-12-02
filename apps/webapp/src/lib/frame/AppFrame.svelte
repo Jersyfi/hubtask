@@ -391,6 +391,8 @@
     isInAdministration
       ? {
           label: t('app.admin.nav'),
+          // The way back names the workspace it leads to (#s3).
+          backLabel: workspace.workspace?.display_name,
           groups: administrationFor({
             isPrivateHubsReadable: privateHubs.isReadable,
             hasAnyPrivateHub: privateHubs.hasAny,
@@ -927,7 +929,7 @@
       {#if viewport.isBelowExpanded && !isPhone}
         <NavDrawer bind:isOpen={isDrawerOpen} title={section?.label ?? t('app.nav.title')} dismissLabel={t('app.nav.close')}>
           {#if section}
-            <AreaNav label={section.label} groups={section.groups} figures={sectionFigures} current={sectionRow} onnavigate={go} />
+            <AreaNav label={section.label} groups={section.groups} backLabel={section.backLabel} figures={sectionFigures} current={sectionRow} onnavigate={go} />
           {:else}
             <WorkspaceNav {route} level={navLevel} located={page.place} hasForYou={!viewport.isCompact} onnavigate={go} />
           {/if}
@@ -951,7 +953,7 @@
             <!-- The section's own list, in place of the tree (ADR-0063 decision 7). The tour's
                  `hubs` step points at the tree, so it does not point here: a step that pointed at
                  a column the tree is not in would explain the wrong thing. -->
-            <AreaNav label={section.label} groups={section.groups} figures={sectionFigures} current={sectionRow} {isRail} onnavigate={go} />
+            <AreaNav label={section.label} groups={section.groups} backLabel={section.backLabel} figures={sectionFigures} current={sectionRow} {isRail} onnavigate={go} />
           {:else}
             <WorkspaceNav {route} level={navLevel} located={page.place} isRail={isRail && !isPeeking} onnavigate={go} />
           {/if}
@@ -1061,7 +1063,7 @@
         </div>
         {#if areaStep && section}
           <!-- An area's groups as a step of the phone's Browse stack (§9). -->
-          <AreaNav label={section.label} groups={section.groups} figures={sectionFigures} size="touch" onnavigate={go} />
+          <AreaNav label={section.label} groups={section.groups} backLabel={section.backLabel} figures={sectionFigures} size="touch" onnavigate={go} />
         {:else if addPanel.hub}
           <AddProducts hubId={addPanel.hub.id} hubName={addPanel.hub.name} onclose={() => addPanel.close()} onnavigate={go} />
         {:else}

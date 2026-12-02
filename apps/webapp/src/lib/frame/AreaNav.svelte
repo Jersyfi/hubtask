@@ -31,10 +31,12 @@
     isRail?: boolean;
     /** The phone's Browse step: cards of touch rows, each one level down; the way back is the bar's. */
     size?: 'md' | 'touch';
+    /** The way back's words where the area names where it leads (*‹ Juniper Works*, #s3); else the row's code. */
+    backLabel?: string;
     onnavigate: (path: string) => void;
   }
 
-  const { label, groups, figures = {}, current, isRail = false, size = 'md', onnavigate }: Props = $props();
+  const { label, groups, figures = {}, current, isRail = false, size = 'md', backLabel, onnavigate }: Props = $props();
 
   const head = $derived(groups.find((group) => !group.code));
   const way = $derived(head?.rows.find((row) => row.id === 'back'));
@@ -91,7 +93,7 @@
       {#each rows as each (each.id)}{@render row(each)}{/each}
     </ul>
   {:else}
-    <NavLevel levelKey={label} {label} tools={heads.length > 0 ? headRows : undefined} back={way ? { label: t(way.code), href: way.path, onback: go(way) } : undefined}>
+    <NavLevel levelKey={label} {label} tools={heads.length > 0 ? headRows : undefined} back={way ? { label: backLabel || t(way.code), href: way.path, onback: go(way) } : undefined}>
       {#each parts as group (group.id)}
         {@const name = t(group.code ?? '')}
         <NavGroup label={name} collapseLabel={t('app.nav.fold', { name })}
