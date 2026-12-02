@@ -88,7 +88,7 @@ for (const [width, scheme] of [[1280, 'light'], [375, 'dark']]) {
     // The catalogue counts as the gallery does - templates in families - and a template's card
     // carries its ladder as the gallery's tile does (#s13); a card without one draws none.
     assert.match(await page.locator('main').innerText(), /8 templates in \d+ families · 0 in use/u);
-    const ladder = await card('Scrum team').locator('.ladder').innerText();
+    const ladder = await card('Scrum team').locator('.ladder').first().innerText();
     for (const word of ['Epic', 'Story', 'Sub-task']) assert.ok(ladder.includes(word), `Scrum's card says ${word}: ${ladder}`);
     assert.equal(await card('Household').locator('.ladder').count(), 0, 'a card without a ladder draws one');
     // What taking it creates is said in its dialog, beside the questions.
