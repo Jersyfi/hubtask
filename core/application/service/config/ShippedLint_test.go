@@ -4,6 +4,7 @@
 package config
 
 import (
+	"fmt"
 	"io/fs"
 	"maps"
 	"slices"
@@ -70,6 +71,31 @@ func TestEveryShippedTemplatePassesTheTemplateLint(t *testing.T) {
 		}
 	}
 	lintPrevious(t)
+	lintLevelKeys(t)
+}
+
+// lintLevelKeys holds a level's key apart from every type key a shipped template brings, in any of
+// its versions: keys are unique across levels and types (levels contract §2), a workspace may take
+// any two templates, and one that took a previous version keeps its types when it takes the newest.
+func lintLevelKeys(t *testing.T) {
+	t.Helper()
+	all, err := bundledTemplates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	types := map[string]string{}
+	for _, template := range all {
+		for key := range template.Document[sectionTypes] {
+			types[key] = fmt.Sprintf("%s@%d", template.Key, template.Version)
+		}
+	}
+	for _, template := range all {
+		for key := range template.Document[sectionLevels] {
+			if holder, held := types[key]; held {
+				t.Errorf("%s@%d: the level %s has the key of a type of %s", template.Key, template.Version, key, holder)
+			}
+		}
+	}
 }
 
 // lintTypesOnLevels holds a ladder's rungs to the types they offer (build.md §3 "S11").
@@ -409,7 +435,7 @@ func TestAMethodTemplatesSamplesStandOnTheirLevels(t *testing.T) {
 		}
 	}
 	want := map[string]string{
-		"guest_checkout": "epic", "pay_as_guest": "task", "remember_address": "task", "coupon_total": "task",
+		"guest_checkout": "epics", "pay_as_guest": "task", "remember_address": "task", "coupon_total": "task",
 	}
 	if !maps.Equal(scrum, want) {
 		t.Errorf("Scrum's samples stand on %v, want %v", scrum, want)

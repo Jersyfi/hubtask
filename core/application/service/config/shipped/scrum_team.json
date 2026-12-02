@@ -89,7 +89,7 @@
       },
       "epic": {
         "level": "TASK",
-        "level_key": "epic",
+        "level_key": "epics",
         "name": "Epic",
         "icon": "zap",
         "color_token": "violet",
@@ -346,7 +346,7 @@
       }
     },
     "levels": {
-      "epic": {
+      "epics": {
         "shape": "TASK",
         "name": "Epic",
         "plural_name": "Epics",
@@ -409,7 +409,7 @@
       "ladder": {
         "value": [
           {
-            "key": "epic",
+            "key": "epics",
             "shape": "TASK",
             "name": "Epic",
             "done_name": null,
@@ -468,7 +468,7 @@
           }
         },
         "grouping": {
-          "field": "ancestor.epic"
+          "field": "ancestor.epics"
         }
       },
       "backlog_by_epic": {
@@ -488,7 +488,7 @@
           ]
         },
         "grouping": {
-          "field": "ancestor.epic"
+          "field": "ancestor.epics"
         }
       },
       "epics_roadmap": {
@@ -499,7 +499,7 @@
           "filter": {
             "field": "level",
             "op": "EQ",
-            "value": "epic"
+            "value": "epics"
           }
         }
       },

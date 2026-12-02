@@ -428,12 +428,12 @@ func TestATemplatesLevelsArePlacedByItsLadder(t *testing.T) {
 				keys = append(keys, text(row["key"]))
 			}
 			for _, made := range f.world.inputs["CreateLevel"] {
-				if slices.Contains([]string{"epic", "capability", "feature"}, text(made["key"])) && countOf(f.world.inputs["CreateLevel"], text(made["key"])) > 1 {
+				if slices.Contains([]string{"epics", "capabilities", "features"}, text(made["key"])) && countOf(f.world.inputs["CreateLevel"], text(made["key"])) > 1 {
 					t.Errorf("the level %v is created twice", made["key"])
 				}
 			}
 			want := []string{}
-			for _, key := range []string{"initiative", "epic", "capability", "feature", "task", "work_package", "activity"} {
+			for _, key := range []string{"initiatives", "epics", "capabilities", "features", "task", "work_package", "activity"} {
 				if slices.Contains(keys, key) {
 					want = append(want, key)
 				}
@@ -458,11 +458,11 @@ func TestATemplatesLevelsArePlacedByItsLadder(t *testing.T) {
 			if !slices.Equal(ranked, want) {
 				t.Errorf("the domain ranks the levels %v, want %v", ranked, want)
 			}
-			if slices.Contains(want, "initiative") && slices.Contains(want, "epic") {
+			if slices.Contains(want, "initiatives") && slices.Contains(want, "epics") {
 				initiative := domainwork.WorkItem{ID: shared.MustParseID("0190a8f0-0000-7000-8000-0000000000a1"),
-					CollectionID: shared.MustParseID("0190a8f0-0000-7000-8000-0000000000c1"), Type: domainwork.ItemTask, Level: "initiative"}
+					CollectionID: shared.MustParseID("0190a8f0-0000-7000-8000-0000000000c1"), Type: domainwork.ItemTask, Level: "initiatives"}
 				epic := domainwork.WorkItem{ID: shared.MustParseID("0190a8f0-0000-7000-8000-0000000000a2"),
-					CollectionID: shared.MustParseID("0190a8f0-0000-7000-8000-0000000000c2"), Type: domainwork.ItemTask, Level: "epic"}
+					CollectionID: shared.MustParseID("0190a8f0-0000-7000-8000-0000000000c2"), Type: domainwork.ItemTask, Level: "epics"}
 				if err := domainwork.PartOfAllowed(epic, initiative, rank, nil, true); err != nil {
 					t.Errorf("an epic cannot be part of an initiative: %v", err)
 				}
@@ -521,11 +521,11 @@ func TestATemplatesLevelIsPlacedPastAHubsOwnLevel(t *testing.T) {
 	f.world.levels = append([]map[string]any{
 		{"key": "theme", "system": false, "shape": "TASK", "name": "Theme", "icon": "layers", "children": []any{},
 			"standalone": true, "nests": 0, "board": false, "hub_id": "0190a8f0-0000-7000-8000-0000000000e1", "translations": map[string]any{}},
-		{"key": "initiative", "system": false, "shape": "TASK", "name": "Initiative", "icon": "rocket", "children": []any{},
+		{"key": "initiatives", "system": false, "shape": "TASK", "name": "Initiative", "icon": "rocket", "children": []any{},
 			"standalone": true, "nests": 0, "board": false, "hub_id": nil, "translations": map[string]any{}},
 	}, systemLevelRows()...)
 	takeLevelsOf(t, f, "scrum_team")
-	if got := strings.Join(levelKeys(f), " "); got != "theme initiative epic task work_package activity" {
+	if got := strings.Join(levelKeys(f), " "); got != "theme initiatives epics task work_package activity" {
 		t.Errorf("the levels rank %s, want the epic below the initiative", got)
 	}
 }
@@ -537,7 +537,7 @@ func TestATemplatesLevelReusesTheWorkspacesOwn(t *testing.T) {
 	for _, archived := range []bool{false, true} {
 		f := newFixture()
 		f.world.levels = append([]map[string]any{
-			{"key": "epic", "system": false, "shape": "TASK", "name": "Theme", "plural_name": "Themes", "icon": "layers",
+			{"key": "epics", "system": false, "shape": "TASK", "name": "Theme", "plural_name": "Themes", "icon": "layers",
 				"children": []any{}, "standalone": false, "nests": 0, "board": false, "hub_id": nil,
 				"translations": map[string]any{}, "archived": archived},
 		}, systemLevelRows()...)

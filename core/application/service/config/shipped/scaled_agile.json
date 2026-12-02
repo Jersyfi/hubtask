@@ -121,8 +121,7 @@
               "section": "wsjf"
             }
           ]
-        },
-        "level_key": "feature"
+        }
       },
       "train_story": {
         "level": "TASK",
@@ -189,7 +188,7 @@
       },
       "epic": {
         "level": "TASK",
-        "level_key": "epic",
+        "level_key": "epics",
         "name": "Epic",
         "icon": "zap",
         "color_token": "violet",
@@ -216,7 +215,7 @@
       },
       "capability": {
         "level": "TASK",
-        "level_key": "capability",
+        "level_key": "capabilities",
         "name": "Capability",
         "icon": "layers",
         "color_token": "amber",
@@ -421,7 +420,7 @@
       }
     },
     "levels": {
-      "epic": {
+      "epics": {
         "shape": "TASK",
         "name": "Epic",
         "plural_name": "Epics",
@@ -429,14 +428,14 @@
         "position": 0,
         "standalone": true
       },
-      "capability": {
+      "capabilities": {
         "shape": "TASK",
         "name": "Capability",
         "plural_name": "Capabilities",
         "icon": "layers",
         "position": 1
       },
-      "feature": {
+      "features": {
         "shape": "TASK",
         "name": "Feature",
         "plural_name": "Features",
@@ -476,13 +475,13 @@
       "ladder": {
         "value": [
           {
-            "key": "epic",
+            "key": "epics",
             "shape": "TASK",
             "name": "Epic",
             "done_name": null,
             "children": [
-              "capability",
-              "feature"
+              "capabilities",
+              "features"
             ],
             "standalone": true,
             "nests": 0,
@@ -492,12 +491,12 @@
             ]
           },
           {
-            "key": "capability",
+            "key": "capabilities",
             "shape": "TASK",
             "name": "Capability",
             "done_name": null,
             "children": [
-              "feature"
+              "features"
             ],
             "standalone": false,
             "nests": 0,
@@ -507,7 +506,7 @@
             ]
           },
           {
-            "key": "feature",
+            "key": "features",
             "shape": "TASK",
             "name": "Feature",
             "done_name": null,
@@ -566,7 +565,7 @@
           }
         },
         "grouping": {
-          "field": "ancestor.feature"
+          "field": "ancestor.features"
         }
       },
       "features_by_epic": {
@@ -577,11 +576,11 @@
           "filter": {
             "field": "level",
             "op": "EQ",
-            "value": "feature"
+            "value": "features"
           }
         },
         "grouping": {
-          "field": "ancestor.epic"
+          "field": "ancestor.epics"
         }
       },
       "roadmap": {
@@ -592,7 +591,7 @@
           "filter": {
             "field": "level",
             "op": "EQ",
-            "value": "feature"
+            "value": "features"
           }
         }
       }

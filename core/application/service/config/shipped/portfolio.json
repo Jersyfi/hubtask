@@ -94,8 +94,7 @@
               "section": "health"
             }
           ]
-        },
-        "level_key": "initiative"
+        }
       }
     },
     "workflows": {
@@ -175,7 +174,7 @@
       }
     },
     "levels": {
-      "initiative": {
+      "initiatives": {
         "shape": "TASK",
         "name": "Initiative",
         "plural_name": "Initiatives",
@@ -206,7 +205,7 @@
       "ladder": {
         "value": [
           {
-            "key": "initiative",
+            "key": "initiatives",
             "shape": "TASK",
             "name": "Initiative",
             "done_name": null,
@@ -235,7 +234,7 @@
           "filter": {
             "field": "level",
             "op": "EQ",
-            "value": "initiative"
+            "value": "initiatives"
           }
         }
       },
@@ -247,7 +246,7 @@
           "filter": {
             "field": "level",
             "op": "EQ",
-            "value": "initiative"
+            "value": "initiatives"
           }
         }
       }
