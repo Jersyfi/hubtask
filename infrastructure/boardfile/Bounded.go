@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -251,18 +252,67 @@ func xmlRoot(data []byte) xml.Name {
 	return xml.Name{}
 }
 
-// openZip reads an archive's directory and refuses one listing more than MaxZipEntries. A name with
-// `..` is no danger here: only entries of known names are ever opened, and nothing is written to a
-// disk.
+// openZip refuses an archive whose directory lists more than MaxZipEntries before the directory
+// is read, then reads it. A name with `..` is no danger here: only entries of known names are ever
+// opened, and nothing is written to a disk.
 func openZip(data []byte, format domain.Format) (*zip.Reader, error) {
+	if listed(data) > domain.MaxZipEntries {
+		return nil, domain.ConvertTooLarge(domain.MaxZipEntries)
+	}
 	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil && !errors.Is(err, zip.ErrInsecurePath) {
 		return nil, domain.ConvertMalformed(format)
 	}
-	if len(archive.File) > domain.MaxZipEntries {
-		return nil, domain.ConvertTooLarge(domain.MaxZipEntries)
-	}
 	return archive, nil
+}
+
+// The records of a ZIP's end (APPNOTE 4.3.12-4.3.16) and their least sizes.
+var (
+	directoryHeader = []byte("PK\x01\x02")
+	directoryEnd    = []byte("PK\x05\x06")
+	zip64End        = []byte("PK\x06\x06")
+	zip64Locator    = []byte("PK\x06\x07")
+)
+
+const (
+	directoryHeaderSize = 46
+	directoryEndSize    = 22
+	zip64LocatorSize    = 20
+)
+
+// listed counts the headers of an archive's directory where they stand, without reading them: the
+// end record names the directory's size, zip64's where it says the end record cannot, and the
+// directory lies just before them. The count the end record claims is never trusted, since the
+// reader reads every header the directory holds. 0 for no end record, which the reader refuses.
+func listed(data []byte) int {
+	end := bytes.LastIndex(data[max(0, len(data)-directoryEndSize-0xffff):], directoryEnd)
+	if end < 0 {
+		return 0
+	}
+	end += max(0, len(data)-directoryEndSize-0xffff)
+	if end+directoryEndSize > len(data) {
+		return 0
+	}
+	size, before := uint64(binary.LittleEndian.Uint32(data[end+12:])), end
+	if locator := end - zip64LocatorSize; locator >= 0 && bytes.HasPrefix(data[locator:], zip64Locator) {
+		record := binary.LittleEndian.Uint64(data[locator+8:])
+		if record > uint64(locator) || !bytes.HasPrefix(data[record:], zip64End) || record+56 > uint64(len(data)) {
+			return 0
+		}
+		size, before = binary.LittleEndian.Uint64(data[record+40:]), int(record)
+	}
+	if size > uint64(before) {
+		return 0
+	}
+	count := 0
+	for at := before - int(size); at+directoryHeaderSize <= before && bytes.HasPrefix(data[at:], directoryHeader); count++ {
+		if count > domain.MaxZipEntries {
+			break
+		}
+		at += directoryHeaderSize + int(binary.LittleEndian.Uint16(data[at+28:])) +
+			int(binary.LittleEndian.Uint16(data[at+30:])) + int(binary.LittleEndian.Uint16(data[at+32:]))
+	}
+	return count
 }
 
 // zipEntries answers the entries of each name once; a name listed twice is malformed.

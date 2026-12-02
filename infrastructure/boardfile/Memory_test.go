@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/base64"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -179,6 +180,45 @@ func TestATextIsReadWithinThreeTimesItsSize(t *testing.T) {
 			t.Logf("allocated %.2f times the %d MiB read", float64(total)/float64(len(tc.content)), len(tc.content)>>20)
 			if limit := uint64(textAllocation * len(tc.content)); total > limit {
 				t.Fatalf("allocated %d MiB for %d MiB; the bound is %d times", total>>20, len(tc.content)>>20, textAllocation)
+			}
+		})
+	}
+}
+
+// TestAnArchiveOfTooManyEntriesIsRefusedBeforeItsDirectoryIsRead: the entries are counted from the
+// directory's headers where they stand, whatever the archive's end claims, and zip64's too.
+func TestAnArchiveOfTooManyEntriesIsRefusedBeforeItsDirectoryIsRead(t *testing.T) {
+	entries := func(n int) []byte {
+		var out bytes.Buffer
+		writer := zip.NewWriter(&out)
+		for i := range n {
+			if _, err := writer.CreateRaw(&zip.FileHeader{Name: strconv.Itoa(i), Method: zip.Store}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return out.Bytes()
+	}
+	claimingOne := entries(domain.MaxZipEntries + 1)
+	end := bytes.LastIndex(claimingOne, []byte("PK\x05\x06"))
+	claimingOne[end+8], claimingOne[end+9], claimingOne[end+10], claimingOne[end+11] = 1, 0, 1, 0
+	for _, tc := range []struct {
+		name    string
+		content []byte
+	}{
+		{"many", entries(200_000)},
+		{"an end claiming one", claimingOne},
+		{"zip64", entries(1<<16 + 1)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			total, got := allocated(source(tc.content))
+			if got == nil || got.DetailCode != "whiteboards.convert_too_large" || got.Params["maximum"] != strconv.Itoa(domain.MaxZipEntries) {
+				t.Fatalf("answered %v", got)
+			}
+			if limit := uint64(1 << 20); total > limit {
+				t.Fatalf("allocated %d KiB for %d KiB; the bound is %d KiB", total>>10, len(tc.content)>>10, limit>>10)
 			}
 		})
 	}
