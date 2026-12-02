@@ -446,13 +446,14 @@ export interface PageEditorOptions {
 
 /**
  * A pasted address put as its block (`specification-client.md` §12.5): only into an empty
- * paragraph with nothing selected, which the block takes the place of. Null anywhere else, so
+ * paragraph of the document's own, with nothing selected, which the block takes the place of. Null anywhere else, so
  * pasted inside words it stays the link the paste makes of it.
  */
 export function blockInEmptyLine(state: EditorState, ref: ReferenceAttrs): Transaction | null {
   const { selection, schema } = state;
   const line = selection.$from.parent;
-  if (!selection.empty || line.type.name !== 'paragraph' || line.content.size > 0 || !schema.nodes['referenceBlock']) return null;
+  // Only a line of the document itself: in a list item, a quote or a cell the block breaks the schema.
+  if (!selection.empty || selection.$from.depth !== 1 || line.type.name !== 'paragraph' || line.content.size > 0 || !schema.nodes['referenceBlock']) return null;
   const at = selection.$from;
   return state.tr.replaceWith(at.before(), at.after(), schema.nodes['referenceBlock'].create({ ...ref })).scrollIntoView();
 }

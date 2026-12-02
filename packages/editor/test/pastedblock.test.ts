@@ -6,6 +6,7 @@ import { test } from 'node:test';
 
 import { getSchema } from '@tiptap/core';
 import { EditorState, TextSelection } from '@tiptap/pm/state';
+import { TableKit } from '@tiptap/extension-table';
 import StarterKit from '@tiptap/starter-kit';
 
 import { Reference, ReferenceBlock, blockInEmptyLine } from '../src/editor.ts';
@@ -38,4 +39,23 @@ test('pasted inside words, or over a selection, it stays what the paste makes of
   const doc = schema.nodeFromJSON(fromMarkdown('Some words'));
   const selected = EditorState.create({ doc, selection: TextSelection.create(doc, 1, 5) });
   assert.equal(blockInEmptyLine(selected, BOARD), null);
+});
+
+// A block stands only at the top level; in a list item, a quote or a table cell it would break the schema.
+test('an empty line inside a list item, a quote or a table cell takes no block', () => {
+  const tableSchema = getSchema([StarterKit, TableKit, Reference, ReferenceBlock]);
+  const empty = { type: 'paragraph' };
+  const cases = {
+    'list item': { type: 'bulletList', content: [{ type: 'listItem', content: [empty] }] },
+    blockquote: { type: 'blockquote', content: [empty] },
+    'table cell': { type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [empty] }] }] },
+  };
+  for (const [name, node] of Object.entries(cases)) {
+    const doc = tableSchema.nodeFromJSON({ type: 'doc', content: [node] });
+    let at = -1;
+    doc.descendants((child, pos) => { if (at < 0 && child.type.name === 'paragraph') at = pos + 1; });
+    const state = EditorState.create({ doc, selection: TextSelection.create(doc, at) });
+    assert.equal(state.selection.$from.parent.content.size, 0, `${name}: the caret stands in an empty line`);
+    assert.ok(blockInEmptyLine(state, BOARD) === null, `${name}: a block was put`);
+  }
 });
