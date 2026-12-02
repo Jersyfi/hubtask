@@ -20961,11 +20961,11 @@ type ItemQuery struct {
 	// bound that keeps a query's cost a function of the data rather than of the request.
 	Filter *FilterNode `json:"filter,omitempty"`
 
-	// GroupBy The board projection: one group per distinct value, each with its own rows and its own cursor. A group's cursor continues that group and is sent back with the group's key as a filter. A custom field with one value per entry groups by that value.
+	// GroupBy The board projection: one group per distinct value, each with its own rows and its own cursor. A group's cursor continues that group and is sent back with the group's key as a filter. A custom field with one value per entry groups by that value. `goals` groups by the goals an entry serves - linked to the goal, or the entry a milestone key result waits for - among the live goals of the places the reader reads; an entry stands in the group of each, and the entries that serve none of them stand in the group without a value.
 	GroupBy *struct {
 		Field string `json:"field"`
 
-		// GroupsCursor Continues the groups after the last one answered. Grouped by `parent`, `parent_id`, `ancestor.<key>` or `labels`, a response holds at most 200 groups and `groups_page.next_cursor` is this cursor for the next ones.
+		// GroupsCursor Continues the groups after the last one answered. Grouped by `parent`, `parent_id`, `ancestor.<key>`, `labels` or `goals`, a response holds at most 200 groups and `groups_page.next_cursor` is this cursor for the next ones.
 		GroupsCursor  *string `json:"groups_cursor,omitempty"`
 		LimitPerGroup *int    `json:"limit_per_group,omitempty"`
 	} `json:"group_by,omitempty"`
@@ -21032,7 +21032,7 @@ type ItemQueryResult struct {
 	// Groups One entry per distinct value of the grouping field, in the field's own order with the group of entries that have no value last. Empty without `group_by`.
 	Groups []ItemQueryGroup `json:"groups"`
 
-	// GroupsPage The walk over the groups themselves. Grouped by `parent`, `parent_id`, `ancestor.<key>` or `labels`, its `next_cursor` is sent as `group_by.groups_cursor` for the next groups; the groups without a parent or a label come on the page whose `next_cursor` is null. No snapshot is promised between two pages.
+	// GroupsPage The walk over the groups themselves. Grouped by `parent`, `parent_id`, `ancestor.<key>`, `labels` or `goals`, its `next_cursor` is sent as `group_by.groups_cursor` for the next groups; the groups without a parent, a label or a goal come on the page whose `next_cursor` is null. No snapshot is promised between two pages.
 	GroupsPage *PageInfo `json:"groups_page,omitempty"`
 	Page       PageInfo  `json:"page"`
 
