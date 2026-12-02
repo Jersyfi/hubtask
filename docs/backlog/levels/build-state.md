@@ -77,8 +77,8 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
 
-**Next step (S11):** S11 Templates, as
-[`specification/build.md`](./specification/build.md) §3 "S11" cuts it.
+**Next step (S11):** the checkpoint by the steering session; the record and its gates stand in
+[`stages/s11.md`](./stages/s11.md).
 
 ## Decisions
 
