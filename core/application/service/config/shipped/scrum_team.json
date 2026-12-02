@@ -468,7 +468,8 @@
           }
         },
         "grouping": {
-          "field": "ancestor.epics"
+          "field": "status",
+          "lanes_by": "ancestor.epics"
         }
       },
       "backlog_by_epic": {

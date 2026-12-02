@@ -565,7 +565,8 @@
           }
         },
         "grouping": {
-          "field": "ancestor.features"
+          "field": "status",
+          "lanes_by": "ancestor.features"
         }
       },
       "features_by_epic": {
