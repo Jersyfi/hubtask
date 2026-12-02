@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { PRODUCTS } from '../navigation.ts';
 import { homeModuleOf, marksFirstVisit, productTourSteps, withSeen } from './producttour.ts';
 
-const free = { baseTourOpen: false, baseTourMayStart: true, baseTourTaken: true };
+const free = { baseTourOpen: false, baseTourMayStart: true };
 
 test('every product with a home has its three steps, with words for each', () => {
   const catalogue = JSON.parse(readFileSync(new URL('../../../../../locales/en.json', import.meta.url), 'utf8')) as Record<string, string>;
@@ -26,7 +26,7 @@ test('every product with a home has its three steps, with words for each', () =>
   assert.deepEqual(productTourSteps('WORKFLOWS'), []);
 });
 
-test('the first visit is marked on a product home not yet seen, after the starter and the base tour', () => {
+test('the first visit is marked on a product home not yet seen, while neither the starter nor the base tour leads', () => {
   assert.equal(homeModuleOf('desk-home', PRODUCTS), 'SERVICE_DESK');
   assert.equal(homeModuleOf('desk-settings', PRODUCTS), undefined);
   // A tab of the home is not its first visit: the mark would take the reader away from it.
@@ -39,7 +39,8 @@ test('the first visit is marked on a product home not yet seen, after the starte
   assert.equal(marksFirstVisit('SERVICE_DESK', undefined, free), false);
   assert.equal(marksFirstVisit('SERVICE_DESK', {}, { ...free, baseTourOpen: true }), false);
   assert.equal(marksFirstVisit('SERVICE_DESK', {}, { ...free, baseTourMayStart: false }), false);
-  assert.equal(marksFirstVisit('SERVICE_DESK', {}, { ...free, baseTourTaken: false }), false);
+  // A newcomer who never takes the base tour still finds each product's mark (S13 choice 921).
+  assert.equal(marksFirstVisit('TIME', { products_seen: ['SERVICE_DESK'] }, { baseTourOpen: false, baseTourMayStart: true }), true);
 });
 
 test('a product seen is added once, at the end', () => {

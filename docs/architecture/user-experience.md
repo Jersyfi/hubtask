@@ -307,8 +307,9 @@ the concept's §5 (UC-WRK-38, UC-WRK-39, UC-CNV-10).
 
 Nothing opens by itself before a newcomer's first entry (levels concept §7.8): Today's first steps
 offer the starter (§3.2) and the base tour (§3.4), and the person starts either. The tour then walks
-what the starter made, where it made something; a product's first-visit mark follows the base tour
-when a product home is opened for the first time. One coordinator (`apps/webapp/src/lib/onboarding/`)
+what the starter made, where it made something. A product's first-visit mark stands when a product
+home is opened for the first time, while neither the starter nor the base tour is open, whether or
+not the person ever took the base tour. One coordinator (`apps/webapp/src/lib/onboarding/`)
 keeps the tour and the starter from opening together.
 
 ### 3.2 The starter: what do you want to run here?
@@ -404,7 +405,7 @@ person to another device, and a card their roles or modules do not give is neith
 ### 3.4 Tours
 
 * **The base tour** (`apps/webapp/src/lib/tour.ts`) never starts by itself: Today's *Take a short
-  tour* and *Help* start it, after the starter on what it made, so its steps point at real
+  tour* and *Help* start it (*Take the tour* until the account took it, *Take the tour again* after), after the starter on what it made, so its steps point at real
   collections; a tab loaded anew in its middle goes on where it was. It gains one step, *Your products live here*, pointing at
   the products band.
 * **A product tour** of three steps per product (where to create, where to find, where to
@@ -414,7 +415,7 @@ person to another device, and a card their roles or modules do not give is neith
 
 **As built.** `Account.products_seen` (migration 0383) holds the products whose mark was seen,
 written as the whole list through `PATCH /accounts/{id}/preferences` (a null clears it). The first
-visit of a product's home, once the starter and the base tour are behind the person, opens that
+visit of a product's home, while neither the starter nor the base tour is open, opens that
 product's tour at its first step, the create act: the page head's primary, or the empty home's
 where the head leaves it to the empty state. Its next steps are the product's row in the column
 and its card on *Products*, which links the product's own settings. Ending it, walked or with

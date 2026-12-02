@@ -7341,6 +7341,7 @@
   "app.help.detail_workspace": "Workspace",
   "app.help.detail_route": "Page",
   "app.help.detail_references": "References",
+  "app.help.tour": "Take the tour",
   "app.help.tour_again": "Take the tour again",
   "app.shortcuts.group.everywhere": "Everywhere",
   "app.shortcuts.group.palette": "In the search and command list",

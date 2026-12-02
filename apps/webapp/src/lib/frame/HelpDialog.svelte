@@ -10,6 +10,7 @@
   import { Button, Dialog, Kbd, Stack } from '@hubtask/design-system/components';
 
   import { accounts } from '../data/accounts.svelte.ts';
+  import { actor } from '../data/account.svelte.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
   import { people } from '../data/people.svelte.ts';
   import { mayReadWorkspace } from '../data/capability.svelte.ts';
@@ -142,7 +143,8 @@
       </section>
     {/each}
     <div class="tours">
-      <Button icon="compass" onclick={takeTour}>{t('app.help.tour_again')}</Button>
+      <!-- *again* only once the account took it (S13 choice 921): a newcomer starts it here first. -->
+      <Button icon="compass" onclick={takeTour}>{t(actor.account?.onboarding_completed_at ? 'app.help.tour_again' : 'app.help.tour')}</Button>
       {#if productRow && onproducttour}
         <Button icon="compass" data-product-tour={productRow.module} onclick={() => takeProductTour(productRow.module)}>
           {t('app.product_tour.start', { product: t(productRow.code) })}

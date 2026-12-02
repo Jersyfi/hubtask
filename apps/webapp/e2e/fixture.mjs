@@ -1689,7 +1689,7 @@ export async function takeTheTour(page) {
     await page.keyboard.press('Shift+?');
     await help.waitFor({ timeout: 250 }).catch(() => undefined);
   }
-  await help.getByRole('button', { name: 'Take the tour again' }).click({ timeout: 10_000 });
+  await help.getByRole('button', { name: /^Take the tour( again)?$/ }).click({ timeout: 10_000 });
 }
 
 /** A workspace in which nobody wrote an entry yet: Today shows its first steps (user-experience.md §3.3). */
