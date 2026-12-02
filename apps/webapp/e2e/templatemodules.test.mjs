@@ -305,7 +305,7 @@ for (const [workspaceOn, expected, words, said] of [
 // The banner in German, for both cases: the hub's own switch, and the workspace's naming the hub.
 for (const [workspaceOn, said] of [
   [true, 'Braucht Planung – hier ausgeschaltet. Einschalten schaltet das Produkt in diesem Hub ein; kein anderer Hub ändert sich, und sonst nichts, bis du die Vorlage anwendest.'],
-  [false, 'Braucht Planung – hier ausgeschaltet. Einschalten schaltet das Produkt auch für den ganzen Arbeitsbereich ein: Es zeigt allen im Arbeitsbereich seine Ansichten, und Hubs, die ab jetzt entstehen, haben es. Von den bestehenden Hubs bekommt es nur dieser; sonst ändert sich nichts, bis du die Vorlage anwendest.'],
+  [false, 'Braucht Planung – hier ausgeschaltet. Einschalten schaltet das Produkt auch für den ganzen Arbeitsbereich ein: Das Produkt zeigt allen im Arbeitsbereich die Ansichten des Produkts, und Hubs, die ab jetzt entstehen, haben das Produkt. Von den bestehenden Hubs bekommt nur dieser das Produkt; sonst ändert sich nichts, bis du die Vorlage anwendest.'],
 ]) {
   test(`chromium: in German, the hub's banner says what switching on does - ${workspaceOn ? 'in this hub only' : 'at the workspace as well'}`, async (t) => {
     const browser = await sharedChromium(t);
