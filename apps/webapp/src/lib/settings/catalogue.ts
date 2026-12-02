@@ -78,7 +78,7 @@ const WORKSPACE: Readonly<Record<string, Screen>> = {
   goals: { path: '/administration/workspace', code: 'app.admin.workspace' },
   config: { path: '/administration/changes', code: 'app.changes.title' },
   agents: { path: '/agents/settings', code: 'app.agents.title' },
-  // The workspace's tolerance is drawn beside the modules it belongs to (WorkspaceTolerance).
+  // The workspace's tolerance is drawn in Planning's options on *Products* (WorkspaceTolerance).
   planning: { path: '/administration/modules', code: 'app.products.title' },
   time: { path: '/time/settings', code: 'app.time_settings.title' },
 };

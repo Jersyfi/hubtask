@@ -11,6 +11,7 @@
   import { Button, Checkbox, OptionRow, StateLozenge } from '@hubtask/design-system/components';
   import type { ModuleOption, ModuleState } from '@hubtask/sync-engine';
 
+  import WorkspaceTolerance from './WorkspaceTolerance.svelte';
   import { modules } from '../data/modules.svelte.ts';
   import { holdsHere } from '../data/capability.svelte.ts';
   import { toast } from '../frame/toasts.svelte.ts';
@@ -165,6 +166,9 @@
       </section>
     {/if}
   {/if}
+  <!-- The plans' tolerance the workspace decides (UC-PLN-04 check 7) is Planning's own setting:
+       it stands in Planning's options, as #s10h draws no block of its own on the page. -->
+  {#if moduleState.module === 'PLANNING' && moduleState.on}<WorkspaceTolerance />{/if}
 </div>
 
 <style>
