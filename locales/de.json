@@ -6480,6 +6480,8 @@
   "app.bundles.views": "{count, plural, one {# Ansicht} other {# Ansichten}}",
   "app.bundles.relevel": "{count, plural, one {# vorhandener Eintrag auf {from} wird: {to}} other {# vorhandene Einträge auf {from} werden: {to}}}",
   "app.bundles.relevel_hidden": "{count, plural, one {# vorhandener Eintrag auf {from} wird verborgen} other {# vorhandene Einträge auf {from} werden verborgen}}",
+  "app.bundles.renamed": "Vorhandene {level} werden: {name}",
+  "app.bundles.pages": "{count, plural, one {# Seite} other {# Seiten}}",
   "app.bundles.already_here": "Schon da",
   "app.bundles.overwrites_nothing": "Überschreibt nichts.",
   "app.bundles.kept": "{count, plural, one {Dieser Hub behält # eigenen Wert, wie er ist.} other {Dieser Hub behält # eigene Werte, wie sie sind.}}",

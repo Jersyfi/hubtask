@@ -94,7 +94,8 @@
     if (!isBundle) return;
     return untrack(() => levelRows.open());
   });
-  const samplesOffered = $derived(offersSamples(chosen, hubId));
+  // A bundle on a hub in use adds products, not sample entries among the hub's own (#s10i draws none).
+  const samplesOffered = $derived(!isBundle && offersSamples(chosen, hubId));
   const asksGroup = $derived(chosen?.questions?.some((question) => question.kind === 'GROUP') ?? false);
   $effect(() => {
     if (!asksGroup) return;

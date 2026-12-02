@@ -19,10 +19,12 @@ type Block = Readonly<Record<string, unknown>> | null | undefined;
 
 export interface BundleSheet {
   readonly products: readonly { readonly module: Module; readonly options: readonly string[] }[];
-  /** The ladder's levels by key, top first; empty where the bundle brings none. */
-  readonly ladder: readonly string[];
+  /** The ladder's levels, top first, each with the name the template gives it; empty where the bundle brings none. */
+  readonly ladder: readonly { readonly key: string; readonly name?: string }[];
   /** The views it adds, by name. */
   readonly views: readonly string[];
+  /** The pages it adds, by title. */
+  readonly pages: readonly string[];
   readonly others: readonly Change[];
   readonly already: readonly Module[];
   readonly relevel: ConfigTemplatePlan['relevel'];
@@ -33,26 +35,41 @@ const isOn = (value: unknown): boolean => value === 'ON' || value === true;
 const optionsOf = (block: Block): Readonly<Record<string, unknown>> =>
   (block?.['options'] && typeof block['options'] === 'object' ? block['options'] : {}) as Readonly<Record<string, unknown>>;
 
+/** Blocks a row of the sheet already says: a ladder's settings with *Levels*, a type's workflow with *Types and forms*. */
+const FOLDED: ReadonlySet<string> = new Set(['structure', 'scheme']);
+
 export function bundleSheet(plan: Plan): BundleSheet {
   const products: { module: Module; options: string[] }[] = [];
   const views: string[] = [];
+  const pages: string[] = [];
   const others: Change[] = [];
-  let ladder: string[] = [];
+  let ladder: { key: string; name?: string }[] = [];
   for (const change of plan.changes) {
     if (change.section === 'modules') {
       const before = optionsOf(change.before);
-      const options = Object.entries(optionsOf(change.after)).filter(([key, value]) => isOn(value) && !isOn(before[key])).map(([key]) => key);
       const switchedOn = isOn(change.after?.['switch']) && !isOn(change.before?.['switch']);
+      // A product switched on brings every option on in it; one already on, only those it turns on.
+      const options = Object.entries(optionsOf(change.after)).filter(([key, value]) => isOn(value) && (switchedOn || !isOn(before[key]))).map(([key]) => key);
       if (switchedOn || options.length > 0) products.push({ module: change.key.toUpperCase() as Module, options });
     } else if (change.section === 'structure' && change.key === 'ladder') {
-      const rungs = Array.isArray(change.after?.['value']) ? (change.after['value'] as readonly { key?: unknown }[]) : [];
-      ladder = rungs.map((rung) => rung.key).filter((key): key is string => typeof key === 'string');
+      const rungs = Array.isArray(change.after?.['value']) ? (change.after['value'] as readonly { key?: unknown; name?: unknown }[]) : [];
+      ladder = rungs.flatMap((rung) => (typeof rung.key === 'string'
+        ? [typeof rung.name === 'string' && rung.name.trim() !== '' ? { key: rung.key, name: rung.name } : { key: rung.key }]
+        : []));
     } else if (change.section === 'views' && change.op === 'ADD') {
       const name = change.after?.['name'];
       views.push(typeof name === 'string' && name.trim() !== '' ? name : change.key);
-    } else if (change.op === 'ADD') {
+    } else if (change.section === 'template_pages' && change.op === 'ADD') {
+      const title = change.after?.['title'];
+      if (typeof title === 'string' && title.trim() !== '') pages.push(title);
+    } else if (change.op === 'ADD' && !FOLDED.has(change.section)) {
       others.push(change);
     }
+  }
+  // The workflows a bundle gives its types are what *Types and forms* is.
+  const workflows = products.find((each) => each.module === 'WORKFLOWS');
+  if (workflows && !workflows.options.includes('types_forms') && plan.changes.some((change) => change.section === 'scheme' && change.op === 'ADD')) {
+    workflows.options.unshift('types_forms');
   }
   const named = new Set(products.map((each) => each.module));
   const blocks = ((plan.document as Record<string, unknown> | undefined)?.['modules'] ?? {}) as Readonly<Record<string, Block>>;
@@ -61,7 +78,7 @@ export function bundleSheet(plan: Plan): BundleSheet {
     .map(([key]) => key.toUpperCase() as Module)
     .filter((module) => !named.has(module));
   return {
-    products, ladder, views, others, already,
+    products, ladder, views, pages, others, already,
     relevel: plan.relevel,
     kept: plan.upgrade.filter((row) => row.state === 'KEPT').length,
   };

@@ -30,7 +30,7 @@ test('a bundle lists what it adds: each product with the options it switches on,
     { module: 'PLANNING', options: ['estimates', 'sprints'] },
     { module: 'WORKFLOWS', options: ['own_levels'] },
   ]);
-  assert.deepEqual(sheet.ladder, ['epic', 'story', 'subtask']);
+  assert.deepEqual(sheet.ladder, [{ key: 'epic' }, { key: 'story' }, { key: 'subtask' }]);
   assert.deepEqual(sheet.views, ['Board by epic', 'Sprint board']);
   assert.deepEqual(sheet.others.map((each) => each.path), ['types.story']);
 });
@@ -47,7 +47,7 @@ test('a bundle says what becomes of existing entries and how many of this hub\'s
 
 test('a bundle that adds nothing lists nothing', () => {
   const sheet = bundleSheet({ changes: [], document: {}, relevel: [], upgrade: [] });
-  assert.deepEqual(sheet, { products: [], ladder: [], views: [], others: [], already: [], relevel: [], kept: 0 });
+  assert.deepEqual(sheet, { products: [], ladder: [], views: [], pages: [], others: [], already: [], relevel: [], kept: 0 });
 });
 
 test('the bundle a product came from is named by its template, or by its key where the list does not hold it', () => {
@@ -57,4 +57,27 @@ test('the bundle a product came from is named by its template, or by its key whe
   assert.equal(bundleFrom('gone@1', templates, name), 'gone');
   assert.equal(bundleFrom(null, templates, name), undefined);
   assert.equal(bundleFrom(undefined, templates, name), undefined);
+});
+
+test('a bundle reads as words: a product switched on with every option it brings, Types and forms for its workflows, the ladder by the template\'s names, its pages by title, no setting by its key (#s10i)', () => {
+  const sheet = bundleSheet({
+    changes: [
+      change('modules', 'workflows', 'CHANGE', { switch: 'OFF' }, { switch: 'ON', options: { own_levels: 'ON' } }),
+      change('modules', 'planning', 'CHANGE', { switch: 'OFF' }, { switch: 'ON', options: { estimates: 'ON', sprints: 'ON', releases: 'AVAILABLE' } }),
+      change('structure', 'counts', 'ADD', null, { value: { figure: 'OPEN' } }),
+      change('structure', 'ladder', 'ADD', null, { value: [{ key: 'epics', name: 'Epic' }, { key: 'task', name: 'Story' }, { key: 'work_package', name: 'Teilaufgabe' }] }),
+      change('structure', 'views', 'ADD', null, { value: { default: 'KANBAN' } }),
+      change('scheme', 'bug', 'ADD', null, { workflow: 'bug' }),
+      change('scheme', 'story', 'ADD', null, { workflow: 'story' }),
+      change('template_pages', 'how_we_work', 'ADD', null, { title: 'Wie dieses Team arbeitet', body: 'text' }),
+    ],
+    document: {}, relevel: [], upgrade: [],
+  });
+  assert.deepEqual(sheet.products, [
+    { module: 'WORKFLOWS', options: ['types_forms', 'own_levels'] },
+    { module: 'PLANNING', options: ['estimates', 'sprints'] },
+  ]);
+  assert.deepEqual(sheet.ladder, [{ key: 'epics', name: 'Epic' }, { key: 'task', name: 'Story' }, { key: 'work_package', name: 'Teilaufgabe' }]);
+  assert.deepEqual(sheet.pages, ['Wie dieses Team arbeitet']);
+  assert.deepEqual(sheet.others, [], 'a setting, a workflow assignment or a page was listed by its key');
 });

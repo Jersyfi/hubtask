@@ -57,7 +57,7 @@ const PLAN = {
   document: { modules: { planning: { switch: 'ON' }, workflows: { switch: 'ON' }, time: { switch: 'ON' } } },
 };
 
-function backend() {
+function backend(plan = PLAN) {
   let taken = false;
   const states = () => [
     { module: 'WORKFLOWS', on: true, source: 'WORKSPACE', options: [], bundle: taken ? 'scrum@1' : null },
@@ -69,7 +69,7 @@ function backend() {
     if (path === '/config/templates' && method === 'GET') {
       return { json: { data: query.get('hub_id') === HUB.id ? [{ ...SCRUM, taken_version: taken ? 1 : null }, KANBAN] : [] } };
     }
-    if (path === `/config/templates/${SCRUM.key}:plan` && method === 'POST') return { json: PLAN };
+    if (path === `/config/templates/${SCRUM.key}:plan` && method === 'POST') return { json: plan };
     if (path === '/config:apply' && method === 'POST') {
       taken = true;
       return { json: { state: 'APPLIED' } };
@@ -79,8 +79,8 @@ function backend() {
   };
 }
 
-async function sheet(browser, size = {}) {
-  const walk = await productWalk(browser, { modules: ['WORKFLOWS', 'PLANNING', 'TIME'], answer: backend(), ...size });
+async function sheet(browser, size = {}, plan = PLAN) {
+  const walk = await productWalk(browser, { modules: ['WORKFLOWS', 'PLANNING', 'TIME'], answer: backend(plan), ...size });
   await walk.page.goto(`${served.origin}/hubs/${HUB.id}/settings/template`);
   const planned = walk.page.waitForResponse((response) => response.url().endsWith(`/config/templates/${SCRUM.key}:plan`), { timeout: 10_000 });
   // A phone shows no verb in the row: the row itself opens the template (PS-6).
@@ -139,5 +139,38 @@ test('chromium: 390 × 844, the bundle\'s sheet keeps the note on where each cam
   assert.equal(await isShown(note.filter({ visible: true })), true, 'the note is not shown');
   assert.equal(await note.filter({ visible: true }).count(), 1, 'the note on where each came from is drawn twice or not at all');
   assert.equal(await walk.dialog.getByRole('button', { name: 'Add', exact: true }).first().isVisible(), true, 'Add is out of reach on a phone');
+  assert.deepEqual(walk.errors(), []);
+});
+
+// The plan as the server answers Scrum team for a hub without Workflows: the template names its
+// rungs, gives its types their workflows, sets the ladder's counts and adds a page.
+const NAMED = {
+  ...PLAN,
+  changes: [
+    change('modules', 'planning', 'CHANGE', { switch: 'OFF' }, { switch: 'ON', options: { estimates: 'ON', sprints: 'ON' } }),
+    change('modules', 'workflows', 'CHANGE', { switch: 'OFF' }, { switch: 'ON', options: { own_levels: 'ON' } }),
+    change('structure', 'counts', 'ADD', null, { value: { figure: 'OPEN' } }),
+    change('structure', 'ladder', 'ADD', null, { value: [{ key: 'epic', name: 'Epic' }, { key: 'task', name: 'Story' }, { key: 'sub_task' }] }),
+    change('structure', 'views', 'ADD', null, { value: { default: 'KANBAN' } }),
+    change('scheme', 'bug', 'ADD', null, { workflow: 'bug' }),
+    change('scheme', 'story', 'ADD', null, { workflow: 'story' }),
+    change('views', 'board_by_epic', 'ADD', null, { name: 'Board by epic' }),
+    change('template_pages', 'how_we_work', 'ADD', null, { title: 'How this team works in sprints', body: 'text' }),
+  ],
+  relevel: [],
+  document: { modules: { time: { switch: 'ON' } } },
+};
+
+test('chromium: the bundle names what it adds in words: Types and forms, the template\'s level names, its page, never a key (#s10i)', async (t) => {
+  const walk = await sheet(await sharedChromium(t), {}, NAMED);
+  t.after(walk.close);
+  const adds = walk.dialog.locator('[data-bundle-adds]');
+  const text = (await adds.innerText()).replace(/\s+/g, ' ');
+  assert.match(text, /Workflows Types and forms and Own levels/, 'Workflows does not name Types and forms');
+  assert.equal(await adds.getByRole('listitem').filter({ hasText: /^\s*Levels/u }).innerText().then((each) => each.replace(/\s+/g, ' ').trim()), 'Levels Epic Story Sub-task');
+  assert.match(text, /Existing Tasks become: Story/, 'what the hub\'s tasks become is not said');
+  assert.match(text, /1 page How this team works in sprints/);
+  assert.doesNotMatch(text, /"|counts|how_we_work|assignment/, 'a block is listed by its key');
+  assert.equal(await walk.dialog.locator('[data-template-samples]').count(), 0, 'a bundle on a hub in use offers sample entries');
   assert.deepEqual(walk.errors(), []);
 });

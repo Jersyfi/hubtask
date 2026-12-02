@@ -42,7 +42,16 @@
     return level ? levelLabel(level, messages.locale, t) : key;
   };
   const shapeOf = (key: string): string => levels.find((each) => each.key === key)?.shape ?? 'TASK';
-  const isEmpty = $derived(sheet.products.length + sheet.ladder.length + sheet.views.length + sheet.others.length === 0);
+  /** The workspace's plural of a level, for what this hub's entries on it become. */
+  const pluralOf = (key: string): string => {
+    const level = levels.find((each) => each.key === key);
+    const own = level?.translations?.[messages.locale]?.plural_name?.trim() || level?.plural_name?.trim();
+    return own || t('app.view.show_plural', { shape: shapeOf(key) });
+  };
+  /** The rungs the template names other than the workspace does: the hub's entries on them take that name. */
+  const renamed = $derived(sheet.ladder.filter((rung) => rung.name !== undefined && rung.name !== levelOf(rung.key)
+    && !sheet.relevel.some((moved) => moved.from === rung.key) && levels.some((each) => each.key === rung.key)));
+  const isEmpty = $derived(sheet.products.length + sheet.ladder.length + sheet.views.length + sheet.pages.length + sheet.others.length === 0);
   const otherText = (change: (typeof sheet.others)[number]) => {
     const words = changeWords(change);
     return t(words.code, { section: t(words.section), key: words.module ? t(words.module) : words.key });
@@ -81,12 +90,15 @@
           <li class="row" data-bundle-ladder>
             <span class="mark" aria-hidden="true" data-tick><Icon name="check" size="sm" /></span>
             <span class="ladder"><b>{t('app.bundles.levels')}</b>
-              {#each sheet.ladder as key, index (key)}
+              {#each sheet.ladder as rung, index (rung.key)}
                 {#if index > 0}<span class="dim" aria-hidden="true"><Icon name="arrow-right" size="sm" /></span>{/if}
-                <LevelChip name={levelOf(key)} shape={shapeOf(key)} />
+                <LevelChip name={rung.name ?? levelOf(rung.key)} shape={shapeOf(rung.key)} />
               {/each}
             </span>
           </li>
+          {#each renamed as rung (rung.key)}
+            <li class="row sub" data-bundle-renamed={rung.key}>{t('app.bundles.renamed', { level: pluralOf(rung.key), name: rung.name ?? '' })}</li>
+          {/each}
           {#each sheet.relevel as moved (moved.from)}
             <li class="row sub" data-bundle-relevel={moved.from}>
               {moved.to
@@ -99,6 +111,12 @@
           <li class="row" data-bundle-views>
             <span class="mark" aria-hidden="true" data-tick><Icon name="check" size="sm" /></span>
             <span class="words"><b>{t('app.bundles.views', { count: sheet.views.length })}</b><small>{sheet.views.join(' · ')}</small></span>
+          </li>
+        {/if}
+        {#if sheet.pages.length > 0}
+          <li class="row" data-bundle-pages>
+            <span class="mark" aria-hidden="true" data-tick><Icon name="check" size="sm" /></span>
+            <span class="words"><b>{t('app.bundles.pages', { count: sheet.pages.length })}</b><small>{sheet.pages.join(' · ')}</small></span>
           </li>
         {/if}
         {#each sheet.others as change (change.path)}
