@@ -95,15 +95,16 @@ test('no product appears in the place menu: it holds only verbs on the place', (
   assert.ok(menu.every((item) => !products.has(item.label)));
 });
 
-test('a collection\'s bar holds the views of the collection, its hub and the workspace, not the reader\'s own views of other places', () => {
+test('a collection\'s bar holds the views of the collection, its hub and the workspace, not the reader\'s own views of other places; the reader\'s own view saved here stays', () => {
   const views = [
     { id: 'here', scope_type: 'COLLECTION', scope_id: 'c' },
     { id: 'hub', scope_type: 'HUB', scope_id: 'h' },
     { id: 'workspace', scope_type: 'TENANT', scope_id: null },
     { id: 'other-hub', scope_type: 'HUB', scope_id: 'h2' },
     { id: 'other-list', scope_type: 'COLLECTION', scope_id: 'c2' },
-    { id: 'mine', scope_type: 'ACCOUNT', scope_id: 'a' },
+    { id: 'mine', scope_type: 'ACCOUNT', scope_id: 'a', query: { scope_container_id: 'c2' } },
+    { id: 'mine-here', scope_type: 'ACCOUNT', scope_id: 'a', query: { scope_container_id: 'c' } },
   ];
-  assert.deepEqual(ids(viewsOfPlace(views, 'c', 'h')), ['here', 'hub', 'workspace']);
-  assert.deepEqual(ids(viewsOfPlace(views, 'c', null)), ['here', 'workspace']);
+  assert.deepEqual(ids(viewsOfPlace(views, 'c', 'h')), ['here', 'hub', 'workspace', 'mine-here']);
+  assert.deepEqual(ids(viewsOfPlace(views, 'c', null)), ['here', 'workspace', 'mine-here']);
 });

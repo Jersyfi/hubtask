@@ -112,15 +112,17 @@ export function collectionViews(input: CollectionInput): readonly CollectionView
 
 /**
  * The saved views of a collection's bar: those scoped to the collection, to its hub or to the
- * workspace. `GET /views` answers the reader's own views wherever they live beside what is shared
- * along the path, so an own view of another place is left out here, not shown in every bar.
+ * workspace, and the reader's own views asked of this collection. `GET /views` answers the
+ * reader's own views wherever they live beside what is shared along the path, so an own view of
+ * another place is left out here, not shown in every bar.
  */
-export function viewsOfPlace<T extends { readonly scope_type: string; readonly scope_id?: string | null }>(
+export function viewsOfPlace<T extends { readonly scope_type: string; readonly scope_id?: string | null; readonly query?: Readonly<Record<string, unknown>> }>(
   views: readonly T[],
   collectionId: string,
   hubId: string | null | undefined,
 ): readonly T[] {
-  return views.filter((view) => view.scope_type === 'TENANT' || (view.scope_type !== 'ACCOUNT' && (view.scope_id === collectionId || (!!hubId && view.scope_id === hubId))));
+  return views.filter((view) => view.scope_type === 'TENANT'
+    || (view.scope_type === 'ACCOUNT' ? view.query?.scope_container_id === collectionId : view.scope_id === collectionId || (!!hubId && view.scope_id === hubId)));
 }
 
 /**

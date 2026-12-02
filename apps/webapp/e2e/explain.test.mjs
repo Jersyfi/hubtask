@@ -227,7 +227,7 @@ const TEMPLATES = [
   { id: '01a0e2e0-0000-7000-8000-0000000007a2', scope_type: 'TENANT', scope_id: null, name: 'Weekly review', root_type: 'TASK', nodes: [], created_at: '2026-09-01T08:00:00Z', version: 1 },
 ];
 const VIEWS = [
-  { id: '01a0e2e0-0000-7000-8000-0000000007b1', scope_type: 'ACCOUNT', scope_id: ACCOUNT.id, name: 'Mine, due soon', layout: 'LIST_COLLAPSED', query: {}, sharing: 'PRIVATE', version: 1 },
+  { id: '01a0e2e0-0000-7000-8000-0000000007b1', scope_type: 'ACCOUNT', scope_id: ACCOUNT.id, name: 'Mine, due soon', layout: 'LIST_COLLAPSED', query: { scope_container_id: COLLECTION.id }, sharing: 'PRIVATE', version: 1 },
 ];
 
 /**
