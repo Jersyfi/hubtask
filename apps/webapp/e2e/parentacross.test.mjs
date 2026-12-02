@@ -397,11 +397,12 @@ const QUIET = { ...INITIATIVE, id: '01a0e2e0-0000-7000-8000-000000004a21', title
  * #s8's collection opened. `onList` answers the list instead of `rows`; `before` runs before the
  * page opens; `from` opens another address first and leaves the walk to go on from there.
  */
-async function portfolio(t, rows, { onList, before, from, levels = LEVELS, views = [] } = {}) {
+async function portfolio(t, rows, { onList, onQuery, before, from, levels = LEVELS, views = [] } = {}) {
   const asked = [];
   const walk = await productWalk(await sharedChromium(t), {
     modules: ['WORKFLOWS'],
-    answer: (method, path, query) => {
+    answer: (method, path, query, body) => {
+      if (onQuery && method === 'POST' && path === '/items:query' && body?.scope?.container_id === INITIATIVES.id) return onQuery(body);
       if (method !== 'GET') return undefined;
       if (path === '/items' && query.get('collection_id') === INITIATIVES.id) {
         asked.push(query.get('expand') ?? '');
@@ -412,6 +413,9 @@ async function portfolio(t, rows, { onList, before, from, levels = LEVELS, views
       if (path === '/levels') return { json: { data: levels, release_waiting: false } };
       if (path === '/views') return { json: views };
       if (path === `/containers/${INITIATIVES.id}`) return { json: PORTFOLIO_LIST };
+      // The portfolio is one of the reader's hubs, so its level is read with the others, as the frame reads them.
+      if (path === '/containers' && query.get('type') === 'HUB') return { json: { data: [HUB, PORTFOLIO], page: { next_cursor: null, has_more: false } } };
+      if (path === '/containers' && query.get('parent_id') === PORTFOLIO.id) return { json: { data: [PORTFOLIO_LIST], page: { next_cursor: null, has_more: false } } };
       if (path === `/containers/${PORTFOLIO.id}`) return { json: PORTFOLIO };
       if (path === `/containers/${APP.id}`) return { json: APP };
       if (path === `/containers/${MOBILE.id}`) return { json: MOBILE };
@@ -476,6 +480,48 @@ test('chromium: an initiative unfolds into its parts with their place, by keyboa
   await place.waitFor({ timeout: 5_000 }).catch(() => {});
   assert.equal(await place.count(), 1, 'the part names its place');
   assert.equal(await main.getByRole('button', { name: 'Hide what is inside Faster checkout everywhere' }).getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: the roadmap by initiative draws each initiative\'s parts below its bar with their hub, and one without dates spans its parts (UC-WRK-48 check 3, scene #s8)', async (t) => {
+  const levels = LEVELS.map((level) => (level.key === 'initiative' ? { ...level, children: [] } : level));
+  const view = {
+    id: '01a0e2e0-0000-7000-8000-000000004a92', key: 'initiatives_roadmap', scope_type: 'HUB', scope_id: PORTFOLIO.id, owner_id: ACCOUNT.id,
+    name: 'Roadmap by initiative', layout: 'TIMELINE', query: { scope_container_id: PORTFOLIO.id, filter: { field: 'level', op: 'EQ', value: 'initiative' } },
+    grouping: {}, visible_fields: [], sharing: 'SCOPE', queue: false, queue_position: null, version: 1,
+  };
+  const dated = { ...INITIATIVE, start_at: '2027-01-04T08:00:00Z', due_at: '2027-06-25T17:00:00Z' };
+  const undatedOne = { ...QUIET, start_at: null, due_at: null };
+  const quietPart = { ...entry('08', 'Contrast everywhere', 'epic'), start_at: '2027-03-01T08:00:00Z', due_at: '2027-05-28T17:00:00Z' };
+  const datedPart = { ...PART, start_at: '2027-01-04T08:00:00Z', due_at: '2027-03-26T17:00:00Z' };
+  const partsAsked = [];
+  const { page, errors } = await portfolio(t, [], {
+    levels, views: [view], from: `/collections/${INITIATIVES.id}/timeline?view=${view.id}`,
+    onQuery: () => ({ json: { data: [dated, undatedOne], page: { next_cursor: null, has_more: false } } }),
+    before: ({ context }) => context.route(/\/api\/v1\/items\/[^/]+\/parts$/, (route) => {
+      const id = new URL(route.request().url()).pathname.split('/').at(-2);
+      partsAsked.push(id);
+      const data = id === INITIATIVE_ID ? [datedPart, { ...LONE, start_at: null, due_at: null }] : id === QUIET.id ? [quietPart] : [];
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data, page: { next_cursor: null, has_more: false } }) });
+    }),
+  });
+  const chart = page.locator('[data-plan-view="schedule"]');
+  const partRow = chart.locator(`[data-row="${CHECKOUT.id}"]`);
+  await partRow.waitFor({ timeout: 10_000 }).catch(() => {});
+  assert.equal(await partRow.count(), 1, `the part stands on the roadmap, parts read for ${JSON.stringify(partsAsked)}: ${await chart.innerText().catch(() => '')}`);
+  assert.deepEqual([...new Set(partsAsked)].sort(), [INITIATIVE_ID, QUIET.id].sort(), 'each initiative\'s parts are read, for this reader');
+  const order = await chart.locator('[data-row]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-row')));
+  assert.deepEqual(order.filter((id) => [INITIATIVE_ID, CHECKOUT.id, QUIET.id, quietPart.id].includes(id)), [INITIATIVE_ID, CHECKOUT.id, QUIET.id, quietPart.id], 'each part stands below its initiative');
+  assert.equal(await partRow.getByText(HUB.name, { exact: true }).count(), 1, 'the part names its hub');
+  const quiet = chart.locator(`[data-row="${QUIET.id}"]`);
+  assert.match(await quiet.innerText(), /from its parts/, 'an initiative without dates spans its parts, and says so');
+  assert.equal(await chart.getByText('1 without dates', { exact: true }).count(), 1, 'a part without dates waits in the tray, counted');
+  const twist = chart.getByRole('button', { name: 'Parts of Faster checkout everywhere' });
+  assert.equal(await twist.getAttribute('aria-expanded'), 'true', 'an initiative with parts folds');
+  await twist.focus();
+  await page.keyboard.press('Enter');
+  await partRow.waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {});
+  assert.equal(await partRow.count(), 0, 'folded, its parts leave the roadmap');
   assert.deepEqual(errors(), []);
 });
 

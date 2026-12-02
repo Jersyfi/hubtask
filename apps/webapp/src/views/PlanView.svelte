@@ -33,7 +33,7 @@
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import {
     Banner, Button, Checkbox, DataTable, DetailPane, Dialog, Icon, IconButton, StateLozenge, Inline, Input, Popover, Select, Sheet, Skeleton, Stack, Timeline, VisuallyHidden, WorkPage,
-    type DataColumn, type DataRowMenu, type PageAction, type TimelineCarry, type TimelineColumn, type TimelineDependency, type TimelineLink,
+    type DataColumn, type DataRowMenu, type PageAction, type TimelineCarry, type TimelineColumn, type TimelineDependency, type TimelineLink, type TimelineRow,
   } from '@hubtask/design-system/components';
   import type { QueryKey } from '@hubtask/query';
   import type { BaselineComparison, PlanBaselineList, PlanSchedule, PlanTolerance, WorkItem } from '@hubtask/sync-engine';
@@ -86,7 +86,9 @@
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
   import { modules } from '../lib/data/modules.svelte.ts';
   import { levelColour } from '../lib/data/levelorder.ts';
-  import { levelLooks } from '../lib/entries/viewshow.ts';
+  import { levelLooks, portfolioLevelOf } from '../lib/entries/viewshow.ts';
+  import { partsOfEach } from '../lib/data/entryparts.svelte.ts';
+  import { partDays, spanOfParts } from '../lib/planning/partbars.ts';
   import { labelTokens } from '@hubtask/design-system';
   import { views as savedViews } from '../lib/data/views.svelte.ts';
   import { VIEW_SCOPES, queryDocumentOf, scopeIdOf, type ViewScope } from '../lib/data/views.ts';
@@ -448,8 +450,51 @@
   // The entries with no dates follow, which the chart trays with *Give it dates*.
   const undated = $derived(schedule?.undated ?? []);
   const undatedIds = $derived(new Set(undated.map((each) => each.item_id)));
-  const timelineRows = $derived([
-    ...openRows.map((row) => ({
+
+  // #s8's roadmap: where the place's one level keeps its work as parts in other places, each entry's
+  // parts stand below it with their hub, read per entry for this reader (P-12). An entry without
+  // dates of its own spans its parts, marked so. The parts belong to other plans: never moved here.
+  const portfolioLevel = $derived(place?.type === 'COLLECTION' ? portfolioLevelOf(ladder, levelRows.inUse, setup.line) : undefined);
+  const heads = $derived(
+    portfolioLevel ? [...openRows.map((row) => row.id), ...undated.map((each) => each.item_id)].filter((id) => levelOf.get(id) === portfolioLevel) : [],
+  );
+  const partsHere = partsOfEach(() => heads);
+  const dayOf = (instant: string) => dateIn(instant, zone);
+  const partIds = $derived(new Set(heads.flatMap((id) => partsHere.of(id).map((part) => part.id))));
+  // A phone has no tray beside the chart: there a part stands under its entry only with a date.
+  const partsShownOf = (id: string) => (portfolioLevel === undefined ? [] : partsHere.of(id).filter((part) => !viewport.isCompact || part.due_at));
+  const hasPartsBelow = (id: string) => partsShownOf(id).length > 0;
+  const spanned = $derived(new Map(heads.filter((id) => undatedIds.has(id)).flatMap((id) => {
+    const span = spanOfParts(partsHere.of(id), dayOf);
+    return span ? [[id, span] as const] : [];
+  })));
+  const partCollectionKey = $derived([...new Set(heads.flatMap((id) => partsHere.of(id).map((part) => part.collection_id)))].filter(Boolean).sort().join(' '));
+  $effect(() => openEach(partCollectionKey));
+  const partHubKey = $derived([...new Set(partCollectionKey.split(' ').map((id) => (id ? (containers.find(id)?.parent_id ?? '') : '')))].filter(Boolean).sort().join(' '));
+  $effect(() => openEach(partHubKey));
+  function openEach(key: string): () => void {
+    const closers = untrack(() => key.split(' ').filter(Boolean).map((id) => containers.openSingle(id)));
+    return () => closers.forEach((close) => close());
+  }
+  /** The hub a part stands in, as the scene marks it after the title; its collection where the hub is unknown. */
+  function placeOfPart(part: WorkItem): string | undefined {
+    const collection = containers.find(part.collection_id);
+    return (collection?.parent_id ? containers.find(collection.parent_id)?.name : undefined) ?? collection?.name;
+  }
+  const partRowsOf = (id: string) => (hasPartsBelow(id) && !folded.includes(id)
+    ? partsShownOf(id).map((part) => ({
+        id: part.id,
+        title: part.title,
+        ...partDays(part, dayOf),
+        depth: 1,
+        isLocked: true,
+        isDone: setup.bars.progress && (part.completion?.is_completed ?? false),
+        tag: placeOfPart(part),
+      }))
+    : []);
+  const foldOf = (id: string, title: string) => ({ isOpen: !folded.includes(id), foldLabel: t('app.planview.fold_parts', { title }) });
+  const timelineRows = $derived<TimelineRow[]>([
+    ...openRows.flatMap((row) => [{
       id: row.id,
       title: row.title,
       start: row.entry.due_only ? undefined : row.start,
@@ -471,8 +516,16 @@
       tag: tagOf(row),
       isOpen: withParts.has(row.id) ? !folded.includes(row.id) : undefined,
       foldLabel: withParts.has(row.id) ? t('app.planview.fold_parts', { title: row.title }) : undefined,
-    })),
-    ...undated.map((each) => ({ id: each.item_id, title: each.title, isLocked: !mayChange(each.item_id) })),
+      ...(hasPartsBelow(row.id) ? foldOf(row.id, row.title) : {}),
+    }, ...partRowsOf(row.id)]),
+    ...undated.flatMap((each) => {
+      const span = spanned.get(each.item_id);
+      if (!span) return [{ id: each.item_id, title: each.title, isLocked: !mayChange(each.item_id) }];
+      return [{
+        id: each.item_id, title: each.title, ...span, kind: 'summary' as const, isLocked: true, note: t('app.planview.span_note'),
+        icon: lookOf(each.item_id)?.icon, colorToken: lookOf(each.item_id)?.colorToken, hasStrongTitle: true, ...foldOf(each.item_id, each.title),
+      }, ...partRowsOf(each.item_id)];
+    }),
   ]);
   const criticalCount = $derived(rows.filter((row) => row.isCritical).length);
 
@@ -577,6 +630,8 @@
   const opensBeside = $derived(place?.type === 'COLLECTION' && viewport.isLarge && device.openMode === 'panel');
   const timelinePath = $derived(`/collections/${planId}/timeline`);
   function openEntry(id: string) {
+    // A part stands in another place: it opens on its own page, not beside this plan.
+    if (partIds.has(id)) return onnavigate(`/items/${id}`);
     onnavigate(opensBeside ? `${timelinePath}?item=${encodeURIComponent(id)}` : `/items/${id}`);
   }
   const openItem = $derived(openItemId ? items.find(openItemId) : undefined);
@@ -794,8 +849,9 @@
   const showsTable = $derived(isEntriesOnly ? false : !isHub || part === 'table');
   const showsDependencies = $derived(isEntriesOnly ? false : !isHub || part === 'dependencies');
   // On a phone the fold is a sheet (§5.1): a tray inside a chart that scrolls sideways is not reached.
-  const chartRows = $derived(viewport.isCompact ? timelineRows.filter((row) => !undatedIds.has(row.id)) : timelineRows);
-  const undatedSaid = $derived(t('app.planning.figure_undated', { count: String(undated.length) }));
+  const chartRows = $derived(viewport.isCompact ? timelineRows.filter((row) => !undatedIds.has(row.id) || spanned.has(row.id)) : timelineRows);
+  // The tray holds every row without dates, a part without dates under an entry among them.
+  const undatedSaid = $derived(t('app.planning.figure_undated', { count: String(timelineRows.filter((row) => !row.start && !row.due).length) }));
   let isUndatedOpen = $state(false);
   const titleOfUndated = (id: string) => undated.find((each) => each.item_id === id)?.title ?? '';
   const slipOf = (id: string) => comparison?.entries.find((each) => each.item_id === id)?.finish_variance_days;
@@ -968,7 +1024,7 @@
           look={isGantt ? 'gantt' : 'light'}
           titleHead={t(isGantt ? 'app.planview.head_task' : 'app.planview.head_entry')}
           numberHead={t('app.planview.head_number')}
-          onFold={isFoldable ? fold : undefined}
+          onFold={isFoldable || portfolioLevel ? fold : undefined}
           {outline}
           {outlineCell}
           hasWeekends={setup.bars.weekends}

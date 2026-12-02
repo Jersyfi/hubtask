@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { LadderLevel, Level } from '@hubtask/sync-engine';
 
-import { boardColumnsBy, boardReadLevel, columnsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, showChoices, showLine, shownLevel } from './viewshow.ts';
+import { boardColumnsBy, boardReadLevel, columnsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, portfolioLevelOf, showChoices, showLine, shownLevel } from './viewshow.ts';
 
 const t = (code: string, params?: Record<string, string>) => `${code}${params ? JSON.stringify(params) : ''}`;
 const rung = (key: string, shape: LadderLevel['shape'], extra: Partial<LadderLevel> = {}): LadderLevel => ({ key, shape, ...extra });
@@ -106,6 +106,19 @@ test('a board of a place without columns groups by done; with columns, a workflo
   assert.equal(columnsOf('bucket_id', 'WORKFLOW'), 'bucket_id');
   assert.equal(columnsOf('bucket_id', undefined), 'bucket_id', 'unknown until the level is read');
   assert.equal(columnsOf('assignee_id', 'NONE'), 'assignee_id');
+});
+
+// UC-WRK-48 check 3, #s8: the portfolio's level, whose parts stand in other places.
+test('a ladder of one level that tops the rank or names children is #s8\'s level, unless the line names more', () => {
+  const ladder = [rung('initiative', 'TASK')];
+  const ranked = [level('initiative', 'TASK'), level('epic', 'TASK')];
+  assert.equal(portfolioLevelOf(ladder, ranked, ''), 'initiative', 'the top of the rank with levels below');
+  assert.equal(portfolioLevelOf(ladder, ranked, 'level: initiative'), 'initiative');
+  assert.equal(portfolioLevelOf(ladder, ranked, 'level: initiative is: open'), undefined, 'a line naming more is the query\'s');
+  assert.equal(portfolioLevelOf(ladder, [level('epic', 'TASK'), level('initiative', 'TASK')], ''), undefined, 'a level below another, without children');
+  assert.equal(portfolioLevelOf(ladder, [level('epic', 'TASK'), level('initiative', 'TASK', { children: ['epic'] })], ''), 'initiative', 'a level with children');
+  assert.equal(portfolioLevelOf([rung('task', 'TASK')], [level('task', 'TASK')], ''), undefined, 'a list of tasks alone');
+  assert.equal(portfolioLevelOf([...ladder, rung('epic', 'TASK')], ranked, ''), undefined, 'a ladder of two');
 });
 
 test('a board that shows no level reads the ladder\'s board level; a list, a chosen level and a ladder of one read as they are', () => {

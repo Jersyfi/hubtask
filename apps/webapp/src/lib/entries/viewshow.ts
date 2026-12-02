@@ -41,6 +41,20 @@ export function namesOnlyLevel(line: string, key: string): boolean {
   return pieces.length === 1 && shownLevel(line) === key;
 }
 
+/**
+ * #s8's level (UC-WRK-48 check 3): where the place's ladder holds one level that holds levels of
+ * its own and the line names no more than it, the level whose entries keep their work as parts
+ * in other places. A level holds levels by its children, or as the top of the rank with levels
+ * below: the portfolio's initiatives name no children, their parts are the teams' epics elsewhere.
+ */
+export function portfolioLevelOf(ladder: readonly LadderLevel[], levels: readonly Level[], line: string): string | undefined {
+  const key = ladder[0]?.key ?? '';
+  if (ladder.length !== 1 || !namesOnlyLevel(line, key)) return undefined;
+  const rank = levels.findIndex((each) => each.key === key);
+  const holds = (levels[rank]?.children?.length ?? 0) > 0 || (rank === 0 && levels.length > 1);
+  return holds ? key : undefined;
+}
+
 /** Whether the line chooses levels at all, one or several. */
 export function holdsLevel(line: string): boolean {
   return segments(`${line} `).pieces.some((piece) => LEVEL_PIECE.test(piece));

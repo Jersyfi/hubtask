@@ -152,7 +152,7 @@
   import BoardPlacing from '../lib/levels/BoardPlacing.svelte';
   import InitiativeList from '../lib/entries/InitiativeList.svelte';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
-  import { boardColumnsBy, boardReadLevel, columnsOf, groupingLevel, levelLooks, levelsAbove, namesOnlyLevel, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
+  import { boardColumnsBy, boardReadLevel, columnsOf, groupingLevel, levelLooks, levelsAbove, portfolioLevelOf, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
   import { levelColour } from '../lib/data/levelorder.ts';
   import { labelTokens } from '@hubtask/design-system';
 
@@ -1229,22 +1229,8 @@
     return untrack(() => labelStore.open(at));
   });
 
-  /**
-   * #s8's list (UC-WRK-48 check 3): a collection whose ladder holds one level, a level that holds
-   * levels of its own, keeps its entries' work in other places, so its list shows each entry's
-   * progress from its parts and the hubs they stand in. A typed line is the query's, as anywhere,
-   * unless it names no more than that one level.
-   */
-  const portfolioLevel = $derived.by(() => {
-    const ladder = container?.structure?.settings.ladder ?? [];
-    const key = ladder[0]?.key ?? '';
-    if (ladder.length !== 1 || !namesOnlyLevel(line, key)) return undefined;
-    // A level holds levels of its own by its children, or as the top of the rank with levels below:
-    // the portfolio's initiatives name no children, their parts are the teams' epics elsewhere.
-    const rank = levelRows.inUse.findIndex((each) => each.key === key);
-    const holds = (levelRows.inUse[rank]?.children?.length ?? 0) > 0 || (rank === 0 && levelRows.inUse.length > 1);
-    return holds ? key : undefined;
-  });
+  /** #s8's list: the place's one level whose entries keep their work in other places. */
+  const portfolioLevel = $derived(portfolioLevelOf(container?.structure?.settings.ladder ?? [], levelRows.inUse, line));
   /** #s8's list is drawn: it selects nothing and takes neither density nor the *View* panel, so neither is offered. */
   const isPortfolioList = $derived(portfolioLevel !== undefined && layout !== 'CALENDAR' && layout !== 'KANBAN');
   /** A list of a place with levels that shows none: everything, as a tree. */
