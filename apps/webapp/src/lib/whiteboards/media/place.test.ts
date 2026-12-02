@@ -91,6 +91,7 @@ test('an act is laid out where it lands at the board\'s zoom: the view stays whe
   const narrow = { left: 0, top: 56, right: 390, bottom: 680 };
   const six = Array.from({ length: 6 }, () => ({ width: 480, height: 320 }));
   const laid = actLayout(six, { x: 195, y: 360 }, { view: phone, room: narrow, least, aside: () => ({ dx: 0, dy: 0 }) });
+  // ceil(√6) is 3 columns; at 390 px wide not even two pass, so one.
   assert.equal(new Set(laid.centres.map((c) => c.x)).size, 1, 'one column');
   assert.ok(laid.view, 'the view moves');
   assert.equal(laid.view.zoom, 1, 'the zoom is kept');
@@ -104,9 +105,15 @@ test('an act is laid out where it lands at the board\'s zoom: the view stays whe
     const a = shown[i]!; const b = shown[j]!;
     assert.ok(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5, `placeholders ${i} and ${j} overlap`);
   }
-  // Four large pictures at 100 % where three columns pass the room: two columns, all four in view.
-  const four = actLayout(Array.from({ length: 4 }, () => ({ width: 480, height: 320 })), { x: 700, y: 440 }, { view, room, least, aside: () => ({ dx: 0, dy: 0 }) });
-  assert.equal(new Set(four.centres.map((c) => c.x)).size, 2, 'two columns');
+  // Five wide pictures at 100 % on a desktop: ceil(√5) is 3 columns, 1,488 wide, past the room's
+  // 1,440; two columns show all five, so two it is, and the view stays.
+  const wide = Array.from({ length: 5 }, () => ({ width: 480, height: 200 }));
+  const five = actLayout(wide, { x: 700, y: 440 }, { view, room, least, aside: () => ({ dx: 0, dy: 0 }) });
+  assert.equal(new Set(five.centres.map((c) => c.x)).size, 2, 'two columns');
+  assert.equal(five.view, undefined);
+  for (const [i, c] of five.centres.entries()) {
+    assert.ok(c.x - 240 >= room.left && c.x + 240 <= room.right && c.y - 100 >= room.top && c.y + 100 <= room.bottom, `picture ${i + 1} out of view`);
+  }
   // An act that shows where it lands keeps the view, however far out the board is.
   assert.equal(out.view, undefined);
   // Stepped aside out of view, the act is shown where it went by a pan alone.
