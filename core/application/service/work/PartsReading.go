@@ -42,6 +42,8 @@ type PartsReading struct {
 	// no parent reads hidden.
 	Gate       EntryGate
 	UnitOfWork persistence.UnitOfWork
+	// Estimates answers `expand=estimate`; unwired, no entry carries one.
+	Estimates EstimateReading
 }
 
 // Wired reports whether the reading has what it needs; unwired, an answer carries neither member.
@@ -381,11 +383,14 @@ func (r PartsReading) Permitted(ctx context.Context, actor appshared.ActorContex
 
 // Expansion is what a page asked of PartsReading.Page (contract §5): each member is answered only
 // where it was asked.
-type Expansion struct{ Parts, Progress, PartsIn bool }
+type Expansion struct{ Parts, Progress, PartsIn, Estimate bool }
 
-// Expanded reads which of the three a read's input asked for.
+// Expanded reads which of the four a read's input asked for.
 func Expanded(in usecase.Input) Expansion {
-	return Expansion{Parts: in.Bool("expand_part_of"), Progress: in.Bool("expand_progress"), PartsIn: in.Bool("expand_parts_in")}
+	return Expansion{
+		Parts: in.Bool("expand_part_of"), Progress: in.Bool("expand_progress"), PartsIn: in.Bool("expand_parts_in"),
+		Estimate: in.Bool("expand_estimate"),
+	}
 }
 
 // Page gives the rows of a page their parent in another place and their progress, as decorate
@@ -395,6 +400,18 @@ func Expanded(in usecase.Input) Expansion {
 func (r PartsReading) Page(
 	ctx context.Context, actor appshared.ActorContext, asked Expansion, items []domain.WorkItem, out usecase.Output,
 ) (usecase.Output, error) {
+	if asked.Estimate {
+		estimates, err := r.Estimates.of(ctx, actor, items)
+		if err != nil {
+			return nil, err
+		}
+		stampRows(out, func(row usecase.Output) {
+			id, _ := row["id"].(string)
+			if estimate, held := estimates[shared.ID(id)]; held {
+				row["estimate"] = estimate
+			}
+		})
+	}
 	if (!asked.Parts && !asked.Progress && !asked.PartsIn) || !r.Reads() || len(items) == 0 {
 		return out, nil
 	}
@@ -459,17 +476,26 @@ func (r PartsReading) Page(
 			}
 		}
 	}
+	stampRows(out, func(row usecase.Output) { stamp([]usecase.Output{row}) })
+	return out, nil
+}
+
+// stampRows calls each with every row of a page, those of its groups included.
+func stampRows(out usecase.Output, each func(usecase.Output)) {
 	if rows, ok := out["data"].([]usecase.Output); ok {
-		stamp(rows)
+		for _, row := range rows {
+			each(row)
+		}
 	}
 	if groups, ok := out["groups"].([]usecase.Output); ok {
 		for _, group := range groups {
 			if rows, ok := group["data"].([]usecase.Output); ok {
-				stamp(rows)
+				for _, row := range rows {
+					each(row)
+				}
 			}
 		}
 	}
-	return out, nil
 }
 
 // partsIn answers, for each of items with parts in other places, the hubs those parts stand in

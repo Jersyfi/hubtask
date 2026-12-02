@@ -5127,6 +5127,7 @@ class WorkItem(TypedDict, total=False):
     part_of: "EntryParentRef" | Any
     progress: "EntryProgress"
     parts_in: "EntryPartsIn"
+    estimate: "Estimate"
     matched: bool
     rollup: dict[str, Any]
     rollup_truncated: bool

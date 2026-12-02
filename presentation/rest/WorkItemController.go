@@ -120,6 +120,9 @@ func workItemResponse(out usecase.Output) openapi.WorkItem {
 	if in, held := out["parts_in"].(usecase.Output); held {
 		item.PartsIn = entryPartsInResponse(in)
 	}
+	if estimate, held := out["estimate"].(usecase.Output); held {
+		item.Estimate = estimateResponse(estimate)
+	}
 	// Present exactly when automatic assignment ran: the outcome of an :auto-assign call,
 	// or of a create a policy applied to. Absent means it did not run, which is a different
 	// answer from "it ran and assigned nobody".
@@ -275,6 +278,18 @@ type partsInHub = struct {
 	Icon       *string            `json:"icon,omitempty"`
 	Id         openapi_types.UUID `json:"id"` //nolint:revive // var-naming: the generated type's field
 	Name       string             `json:"name"`
+}
+
+// estimateResponse is an entry's estimate as `expand=estimate` answered it (Estimate).
+func estimateResponse(in usecase.Output) *openapi.Estimate {
+	unit, _ := in["unit"].(string)
+	value, _ := in["value"].(float64)
+	out := &openapi.Estimate{Unit: openapi.EstimateUnit(unit), Value: value}
+	if size, held := in["size"].(string); held {
+		named := openapi.EstimateSize(size)
+		out.Size = &named
+	}
+	return out
 }
 
 // entryPartsInResponse is the hubs of an entry's parts as the read answered them (EntryPartsIn).

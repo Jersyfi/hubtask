@@ -20950,7 +20950,7 @@ type ItemQuery struct {
 	// Count `exact` counts the whole result with a second query and answers `total`; it is opt-in because it costs a second pass, and bounded: a count that takes longer than two seconds is left out (`total` and each group's `count` null) and the rows are answered. `estimated` is not served and is refused by name rather than answered with a null total.
 	Count *ItemQueryCount `json:"count,omitempty"`
 
-	// Expand Relations to include, as on `GET /items`. `labels`, `counts`, `progress`, `part_of` and `parts_in` are served (`counts` here only: what each entry holds, counted for the whole page in one query; `progress` and `part_of` as a read of one entry answers them, for this reader, read for the whole page at once; `parts_in` as on `GET /items`); anything else is `items.expand_not_supported`.
+	// Expand Relations to include, as on `GET /items`. `labels`, `counts`, `progress`, `part_of`, `parts_in` and `estimate` are served (`counts` here only: what each entry holds, counted for the whole page in one query; `progress` and `part_of` as a read of one entry answers them, for this reader, read for the whole page at once; `parts_in` and `estimate` as on `GET /items`); anything else is `items.expand_not_supported`.
 	Expand *[]string `json:"expand,omitempty"`
 
 	// Filter Either a leaf (`field`, `op`, `value`) or a combination (`op` of `AND`, `OR`, `NOT` with
@@ -29330,6 +29330,9 @@ type WorkItem struct {
 
 	// EntryType The key of the entry's type (`GET /entry-types`); where it has none of the workspace's, the system type of its shape - `task`, `work_package`, `activity` -, on a level of the workspace's own as well.
 	EntryType *string `json:"entry_type,omitempty"`
+
+	// Estimate How big the entry is, as `setEntryEstimate` set it. Only on a list or a query with `expand=estimate`, only on an entry with an estimate whose hub uses Planning's option *Estimates*; absent otherwise.
+	Estimate *Estimate `json:"estimate,omitempty"`
 
 	// Hidden What the entry's collection does not show of it. A collection's structure (its levels and fields) may offer less than the entry holds; nothing is deleted when it does. The entry and every value stay stored, are answered here as they are, and writing them is refused with `capability_not_supported` until the collection offers them again.
 	//
@@ -42164,7 +42167,8 @@ type ClientInterface interface {
 	// `expand=part_of` answer each entry's progress and its parent in another place as
 	// `GET /items/{itemId}` answers them for this reader, read for the whole page at once.
 	// `expand=parts_in` answers, for each entry with parts in other places, the hubs they stand
-	// in, for the whole page at once.
+	// in, for the whole page at once. `expand=estimate` answers each entry's estimate where
+	// Planning's option *Estimates* is in use at its hub.
 	ListWorkItems(ctx context.Context, params *ListWorkItemsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateWorkItemWithBody performs a POST /items (the `CreateWorkItem` operationId) request,
@@ -61828,7 +61832,8 @@ func (c *Client) SendWebhook(ctx context.Context, webhookId WebhookId, body Send
 // `expand=part_of` answer each entry's progress and its parent in another place as
 // `GET /items/{itemId}` answers them for this reader, read for the whole page at once.
 // `expand=parts_in` answers, for each entry with parts in other places, the hubs they stand
-// in, for the whole page at once.
+// in, for the whole page at once. `expand=estimate` answers each entry's estimate where
+// Planning's option *Estimates* is in use at its hub.
 func (c *Client) ListWorkItems(ctx context.Context, params *ListWorkItemsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListWorkItemsRequest(c.Server, params)
 	if err != nil {
@@ -126645,7 +126650,8 @@ type ClientWithResponsesInterface interface {
 	// `expand=part_of` answer each entry's progress and its parent in another place as
 	// `GET /items/{itemId}` answers them for this reader, read for the whole page at once.
 	// `expand=parts_in` answers, for each entry with parts in other places, the hubs they stand
-	// in, for the whole page at once.
+	// in, for the whole page at once. `expand=estimate` answers each entry's estimate where
+	// Planning's option *Estimates* is in use at its hub.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ListWorkItemsWithResponse(ctx context.Context, params *ListWorkItemsParams, reqEditors ...RequestEditorFn) (*ListWorkItemsResult, error)
@@ -190761,7 +190767,8 @@ func (c *ClientWithResponses) SendWebhookWithResponse(ctx context.Context, webho
 // `expand=part_of` answer each entry's progress and its parent in another place as
 // `GET /items/{itemId}` answers them for this reader, read for the whole page at once.
 // `expand=parts_in` answers, for each entry with parts in other places, the hubs they stand
-// in, for the whole page at once.
+// in, for the whole page at once. `expand=estimate` answers each entry's estimate where
+// Planning's option *Estimates* is in use at its hub.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) ListWorkItemsWithResponse(ctx context.Context, params *ListWorkItemsParams, reqEditors ...RequestEditorFn) (*ListWorkItemsResult, error) {

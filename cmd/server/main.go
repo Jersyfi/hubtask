@@ -2257,6 +2257,8 @@ func run() error {
 	// entries; an accepted move goes through UpdateWorkItem in the registry.
 	planMoves := &deferredCatalogue{}
 	planningStore := postgres.NewPlanningRepository()
+	// `expand=estimate` (#s6): an entry's estimate where its hub uses Estimates.
+	partsReading.Estimates = work.EstimateReading{Estimates: planningStore.Sprints(), Options: modules, Containers: containers, UnitOfWork: unitOfWork}
 	planner := planningservice.Planner{
 		Plans: planningStore, Baselines: planningStore.Baselines(), Sprints: planningStore.Sprints(), Releases: planningStore.Releases(), Settings: postgres.SettingRepository{}, Items: items, Containers: containers, Options: modules,
 		LinkTypes: linkTypeRegistry.Types, Links: entryLinks, References: entryLinks, Workflows: workflows,

@@ -21866,7 +21866,7 @@ paths:
       tags: [items]
       operationId: listWorkItems
       x-hubtask-rest: generated
-      x-hubtask-rest-expand: { labels: expand_labels, progress: expand_progress, part_of: expand_part_of, parts_in: expand_parts_in }
+      x-hubtask-rest-expand: { labels: expand_labels, progress: expand_progress, part_of: expand_part_of, parts_in: expand_parts_in, estimate: expand_estimate }
       x-hubtask-rest-answer: workItemResponse
       description: |
         The items of one level, in their manual order: the items directly in the collection when
@@ -21875,7 +21875,8 @@ paths:
         `expand=part_of` answer each entry's progress and its parent in another place as
         `GET /items/{itemId}` answers them for this reader, read for the whole page at once.
         `expand=parts_in` answers, for each entry with parts in other places, the hubs they stand
-        in, for the whole page at once.
+        in, for the whole page at once. `expand=estimate` answers each entry's estimate where
+        Planning's option *Estimates* is in use at its hub.
       parameters:
         - $ref: "#/components/parameters/CollectionId"
         - $ref: "#/components/parameters/ParentId"
@@ -21987,7 +21988,7 @@ paths:
       operationId: queryItems
       x-hubtask-rest: generated
       x-hubtask-rest-flatten: { scope: { container_id: scope_container_id, item_id: scope_item_id, include_descendants: include_descendants }, page: { cursor: cursor, size: size } }
-      x-hubtask-rest-expand: { labels: expand_labels, counts: expand_counts, progress: expand_progress, part_of: expand_part_of, parts_in: expand_parts_in }
+      x-hubtask-rest-expand: { labels: expand_labels, counts: expand_counts, progress: expand_progress, part_of: expand_part_of, parts_in: expand_parts_in, estimate: expand_estimate }
       x-hubtask-rest-answer: queryResponse
       x-hubtask-rest-list: whole
       summary: The generic query - the basis for list, kanban, and timeline
@@ -42269,6 +42270,14 @@ components:
           $ref: "#/components/schemas/EntryProgress"
         parts_in:
           $ref: "#/components/schemas/EntryPartsIn"
+        estimate:
+          allOf:
+            - $ref: "#/components/schemas/Estimate"
+          readOnly: true
+          description: >
+            How big the entry is, as `setEntryEstimate` set it. Only on a list or a query with
+            `expand=estimate`, only on an entry with an estimate whose hub uses Planning's option
+            *Estimates*; absent otherwise.
         matched:
           type: boolean
           readOnly: true
@@ -42848,11 +42857,11 @@ components:
         expand:
           type: array
           description: >
-            Relations to include, as on `GET /items`. `labels`, `counts`, `progress`, `part_of` and
-            `parts_in` are served (`counts` here only: what each entry holds, counted for the whole
-            page in one query; `progress` and `part_of` as a read of one entry answers them, for
-            this reader, read for the whole page at once; `parts_in` as on `GET /items`); anything
-            else is `items.expand_not_supported`.
+            Relations to include, as on `GET /items`. `labels`, `counts`, `progress`, `part_of`,
+            `parts_in` and `estimate` are served (`counts` here only: what each entry holds, counted
+            for the whole page in one query; `progress` and `part_of` as a read of one entry answers
+            them, for this reader, read for the whole page at once; `parts_in` and `estimate` as on
+            `GET /items`); anything else is `items.expand_not_supported`.
           items: { type: string }
         page:
           type: object

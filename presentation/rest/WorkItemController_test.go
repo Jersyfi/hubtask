@@ -287,6 +287,35 @@ func TestAParentInAnotherPlaceCarriesItsHiddenMark(t *testing.T) {
 	}
 }
 
+// #s6, UC-PLN-07: an entry's estimate travels as the read answered it, a size with its letter,
+// and not at all where the read gave none (the option off, nothing set, not asked).
+func TestAnEntryCarriesItsEstimateWhereTheReadAnsweredOne(t *testing.T) {
+	answered := createdItem()
+	answered["estimate"] = usecase.Output{"unit": "SIZE", "value": 3.0, "size": "M"}
+	recorder := postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	var body struct {
+		Estimate map[string]any `json:"estimate"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("the response is not JSON: %v", err)
+	}
+	if body.Estimate["unit"] != "SIZE" || body.Estimate["value"] != 3.0 || body.Estimate["size"] != "M" {
+		t.Errorf("estimate = %v, want a size M counted as 3", body.Estimate)
+	}
+
+	answered["estimate"] = usecase.Output{"unit": "POINTS", "value": 8.0, "size": nil}
+	recorder = postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	if !strings.Contains(recorder.Body.String(), `"estimate":{"size":null,"unit":"POINTS","value":8}`) {
+		t.Errorf("points answered as %s", recorder.Body)
+	}
+
+	delete(answered, "estimate")
+	recorder = postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	if strings.Contains(recorder.Body.String(), `"estimate"`) {
+		t.Errorf("an estimate answered where the read gave none: %s", recorder.Body)
+	}
+}
+
 // UC-WRK-48 check 3, scene #s8: the hubs of an entry's parts travel as the read answered them - the
 // named ones with their mark, the others as a count alone.
 func TestAnEntryCarriesTheHubsItsPartsStandIn(t *testing.T) {

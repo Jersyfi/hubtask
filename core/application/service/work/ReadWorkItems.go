@@ -264,6 +264,11 @@ var (
 		Description: "Includes, for each entry with parts in other places, the hubs they stand in: " +
 			"named where the reader may read a collection holding them, else only counted.",
 	}
+	expandEstimateField = usecase.Field{
+		Name: "expand_estimate", Kind: usecase.KindBool,
+		Description: "Includes each entry's estimate where Planning's option Estimates is in use " +
+			"at its hub; an entry without one, or elsewhere, carries none.",
+	}
 )
 
 // ListWorkItemsQuery is the input, typed.
@@ -394,7 +399,7 @@ func (h ListWorkItems) Descriptor() usecase.Descriptor {
 				Description: "Includes the labels each entry carries, read for the whole page in " +
 					"one query. Omitted leaves the field out of the answer entirely.",
 			},
-			expandProgressField, expandPartOfField, expandPartsInField,
+			expandProgressField, expandPartOfField, expandPartsInField, expandEstimateField,
 		},
 		Audit: usecase.AuditDeclaration{
 			Action: ItemReadAction, TargetType: itemTarget,
