@@ -116,3 +116,18 @@ func TestAnInstantIsShownInTheReadersOwnTimeZone(t *testing.T) {
 		t.Errorf("%q, want %q", got, want)
 	}
 }
+
+// A board's words may hold control characters, as a person typed or a file carried them; a table
+// shows them escaped, so that none reaches the terminal as a command or breaks a row.
+func TestTableOutputEscapesControlCharacters(t *testing.T) {
+	cli, out, _ := emitter(false)
+	if err := cli.Emit(nil, Table{Columns: []string{"title"}, Rows: [][]string{{"a\x1b[2Jb\tc\nd\x7fe\u0085f"}}}); err != nil {
+		t.Fatalf("emitting: %v", err)
+	}
+	if strings.ContainsAny(out.String(), "\x1b\t\x7f\u0085") || strings.Count(out.String(), "\n") != 2 {
+		t.Fatalf("a control character reached the terminal: %q", out.String())
+	}
+	if !strings.Contains(out.String(), `a\x1b[2Jb\tc\nd\x7fe\u0085f`) {
+		t.Fatalf("the words are not shown escaped: %q", out.String())
+	}
+}

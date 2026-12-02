@@ -9,6 +9,7 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+	"unicode"
 
 	openapitypes "github.com/oapi-codegen/runtime/types"
 )
@@ -52,9 +53,39 @@ func (cli *CLI) emitTable(table Table) {
 	tabbed := tabwriter.NewWriter(cli.Out, 0, 0, 3, ' ', 0)
 	printf(tabbed, "%s\n", strings.Join(upper(table.Columns), "\t"))
 	for _, row := range table.Rows {
-		printf(tabbed, "%s\n", strings.Join(row, "\t"))
+		cells := make([]string, len(row))
+		for i, cell := range row {
+			cells[i] = escaped(cell)
+		}
+		printf(tabbed, "%s\n", strings.Join(cells, "\t"))
 	}
 	_ = tabbed.Flush()
+}
+
+// escaped writes a cell's control characters as escapes: a cell holds what people wrote, which
+// may carry one, and a terminal would take it as a command, or a row would break at it.
+func escaped(cell string) string {
+	if !strings.ContainsFunc(cell, unicode.IsControl) {
+		return cell
+	}
+	var out strings.Builder
+	for _, r := range cell {
+		switch {
+		case !unicode.IsControl(r):
+			out.WriteRune(r)
+		case r == '\t':
+			out.WriteString(`\t`)
+		case r == '\n':
+			out.WriteString(`\n`)
+		case r == '\r':
+			out.WriteString(`\r`)
+		case r < 0x80:
+			fmt.Fprintf(&out, `\x%02x`, r)
+		default:
+			fmt.Fprintf(&out, `\u%04x`, r)
+		}
+	}
+	return out.String()
 }
 
 func upper(columns []string) []string {
