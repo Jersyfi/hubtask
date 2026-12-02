@@ -1558,8 +1558,11 @@ menu; `chrome/DropOutline.svelte` draws the drop target over the islands. Decide
   paste does (W-8).
 * **"/" › *Whiteboard*** opens the dialog §12.5 names (`pages/BoardEmbedDialog.svelte`, size S): a
   radio list of the hub's boards, then a second of the chosen board's frames, *Whole board* first
-  and chosen. The boards are the first page of the hub's list; a hub with more boards than one page
-  holds is not paged.
+  and chosen. The boards come a page at a time, *More boards* reading the next (`LoadMore`). The
+  frames are read from the chosen board's saved objects (`GET /whiteboards/{id}`): no lighter read
+  names a board's frames - `references:resolve` echoes an anchor and looks none up. Tab passes once
+  out of the dialog after its last control, as in every `Dialog`: the native modal lets the focus
+  reach the browser's own controls there, and comes back to the dialog's first.
 
 ---
 
