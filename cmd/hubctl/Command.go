@@ -131,7 +131,7 @@ func groups() []group {
 		templateGroup(), viewGroup(), calendarGroup(), commentGroup(), fieldGroup(), mediaGroup(),
 		trashGroup(), searchGroup(), importGroup(), watchGroup(), syncGroup(), conformanceGroup(), jobGroup(), backupGroup(), restoreGroup(), retentionGroup(), holdGroup(), auditGroup(), dsrGroup(),
 		ruleGroup(), webhookGroup(), jumbleGroup(), eventsGroup(), oauthGroup(), quotaGroup(), moduleGroup(), configGroup(), entryTypeGroup(), peopleGroup(), workspaceGroup(), adminGroup(),
-		aiGroup(), suggestionGroup(), mcpGroup(),
+		aiGroup(), suggestionGroup(), mcpGroup(), whiteboardGroup(),
 	})
 }
 
