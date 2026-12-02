@@ -74,7 +74,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S10 Family: the base and the start | closed (checkpoint green, review fixed) | in the record | The base and the start, scenes #s10, #s10e (Posts without the Wiki) and #s12, cut into P1-P12; the record is [`stages/s10.md`](./stages/s10.md). |
 | S11 Templates | open | in the record | The shipped templates as bundles, scene #s13 and decision 286, cut into P1-P11; the record is [`stages/s11.md`](./stages/s11.md). |
 | S12 Words | open | | |
-| S13 Coherence pass | open | | |
+| S13 Coherence pass | open | | Carries OKR's view by goal (S11 choice 783), after its own design brief. |
 | S14 Presentation | open | | |
 
 **Next step (S11):** the checkpoint by the steering session; the record and its gates stand in
