@@ -83,6 +83,7 @@
     { id: 'a1', title: 'Collect the signatures', due: '2026-09-09', depth: 3, outlineNumber: '1.1.1.1', icon: 'activity', colorToken: 'slate' },
     { id: 'w2', title: 'Order the furniture', start: '2026-09-11', due: '2026-09-16', depth: 1, outlineNumber: '1.2', icon: 'work-package', colorToken: 'teal' },
     { id: 'p3', title: 'The move', start: '2026-09-17', due: '2026-09-20', outlineNumber: '2', icon: 'flag', colorToken: 'amber', hasStrongTitle: true },
+    { id: 'x1', title: 'Network in the new office', start: '2026-09-18', due: '2026-09-21', depth: 1, isLocked: true, icon: 'zap', colorToken: 'violet', place: { name: 'Platform', icon: 'hub', colorToken: 'blue' } },
   ];
   // Every label colour a level may wear, each a bar of its own dates, then a band spanning parts
   // and an open and a done point: what the light look must keep readable in both themes.

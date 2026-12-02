@@ -111,6 +111,11 @@
     readonly foldLabel?: string;
     /** A few words after the title, as #s9 marks a phase in a phase. Already worded. */
     readonly tag?: string;
+    /**
+     * The place a row stands in, where it is not the chart's own (#s8: a part's hub): its symbol
+     * in a small tile after the title, the name said to a screen reader and on hover.
+     */
+    readonly place?: { readonly name: string; readonly icon: IconName; readonly colorToken?: string };
   }
 
   /** One outline column left of the axis (a Gantt's start, end, duration): its id and its head. */
@@ -817,6 +822,7 @@
                 {entry.row.title}{#if entry.row.isCritical && criticalLabel}<VisuallyHidden>, {criticalLabel}</VisuallyHidden>{/if}
               </button>
               {#if entry.row.tag}<span class="tag">{entry.row.tag}</span>{/if}
+              {#if entry.row.place}<span class="place" title={entry.row.place.name}><ProductTile icon={entry.row.place.icon} color={entry.row.place.colorToken ?? 'slate'} size="sm" /><VisuallyHidden>{entry.row.place.name}</VisuallyHidden></span>{/if}
               {#if rowAction}<span class="action" data-action>{@render rowAction(entry.row.id)}</span>{/if}
             </span>
             {#if outline.length > 0}
@@ -1172,6 +1178,7 @@
   /* A tag gives way before the title: it grows from nothing up to its own width into what the
      title leaves. */
   .title:has(+ .tag) { flex: 0 1 auto; }
+  .place { display: inline-flex; flex: none; }
   .tag {
     flex: 1 1 0;
     max-inline-size: max-content;

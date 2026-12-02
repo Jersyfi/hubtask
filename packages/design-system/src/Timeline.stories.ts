@@ -82,7 +82,7 @@ export const gantt: Story = {
 export const levels: Story = {
   name: 'Nested by level, numbered',
   about:
-    'The classic project tree of scene #s9 on the light look: each row its outline number in a column before the indent, a twist where it has parts (the arrow keys on its title fold and open it), its level’s symbol in the level’s tile, a phase’s title bold, a phase in a phase tagged. On a phone the number keeps its own width and the indent is dropped, since the number says the depth. A bar takes its level’s colour; a parent without dates of its own spans what is below it as a hatched, dashed band, *from its parts* after it, and cannot be carried, a work package keeps its own dates, an activity with one date is a point (UC-WRK-49 check 5).',
+    'The classic project tree of scene #s9 on the light look: each row its outline number in a column before the indent, a twist where it has parts (the arrow keys on its title fold and open it), its level’s symbol in the level’s tile, a phase’s title bold, a phase in a phase tagged, a part that stands in another place with that place’s tile after its full title (#s8). On a phone the number keeps its own width and the indent is dropped, since the number says the depth. A bar takes its level’s colour; a parent without dates of its own spans what is below it as a hatched, dashed band, *from its parts* after it, and cannot be carried, a work package keeps its own dates, an activity with one date is a point (UC-WRK-49 check 5).',
   args: { mode: 'levels' },
 };
 
