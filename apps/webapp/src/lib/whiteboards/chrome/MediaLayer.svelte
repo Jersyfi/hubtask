@@ -1,28 +1,17 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // Files on their way onto the board (§8.2–§8.4, scene media): while files are dragged over it the
-  // whole board is the drop target and says what will land and where; each upload's placeholder at
-  // its box with its name, how far it is and *Cancel*, or why it failed with *Try again* and *Remove*;
-  // a PDF's small menu at the drop: as its card or as its pages.
+  // Files on their way onto the board (§8.2–§8.4, scene media): each upload's placeholder at its
+  // box with its name, how far it is and *Cancel*, or why it failed with *Try again* and *Remove*;
+  // a PDF's small menu at the drop: as its card or as its pages. Under the islands, as the objects are.
   import { Button, ContextMenu, Icon, ProgressBar, type MenuItem } from '@hubtask/design-system/components';
 
   import { messages, t } from '../../i18n/i18n.svelte.ts';
   import { formatCount } from '../../i18n/number.ts';
-  import { dragLeave, dragOver, dropped } from '../media/drop.ts';
   import { PDF_PAGES_MOST } from '../media/place.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
 
   const { store, room }: { store: BoardStore; room: HTMLElement | null } = $props();
-
-  const over = $derived(store.filesOver);
-  const count = $derived(over ? over.pictures + over.pdfs + over.files : 0);
-  const kinds = $derived(over ? [
-    over.pictures > 0 ? t('app.whiteboards.drop_pictures', { count: over.pictures }) : '',
-    over.files > 0 ? t('app.whiteboards.drop_files', { count: over.files }) : '',
-    over.pdfs > 0 ? t('app.whiteboards.drop_pdfs', { count: over.pdfs }) : '',
-  ].filter(Boolean) : []);
-  const listed = $derived(kinds.length > 1 ? t('app.whiteboards.drop_kinds', { first: kinds.slice(0, -1).join(', '), last: kinds.at(-1) ?? '' }) : (kinds[0] ?? ''));
 
   const view = $derived(store.view);
   const percent = $derived(new Intl.NumberFormat(messages.locale, { style: 'percent', maximumFractionDigits: 0 }));
@@ -36,18 +25,6 @@
     },
   ] : []);
 </script>
-
-{#if over}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="drop" data-board-drop role="status" ondragover={(event) => dragOver(store, event)} ondragleave={(event) => dragLeave(store, event)} ondrop={(event) => dropped(store, event)}>
-    <div class="tint"></div>
-    <div class="say">
-      <span class="tile"><Icon name="cloud-upload" /></span>
-      <strong>{t('app.whiteboards.drop_here', { count })}</strong>
-      {#if listed}<span class="sub">{t('app.whiteboards.drop_where', { kinds: listed })}</span>{/if}
-    </div>
-  </div>
-{/if}
 
 {#each store.uploads.placeholders as each (each.id)}
   <div
@@ -89,13 +66,6 @@
 />
 
 <style>
-  /* The whole board is the drop target (scene media): a dashed line a space step inside its edge. */
-  .drop { position: absolute; inset: var(--sp-200); display: grid; place-items: center; border: var(--bw-ring) dashed var(--accent-primary); border-radius: var(--r-xl); }
-  .tint { position: absolute; inset: 0; border-radius: inherit; background: var(--accent-primary-subtle); opacity: 0.8; pointer-events: none; }
-  .say { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--sp-150); text-align: center; padding: var(--sp-300) var(--sp-400); border-radius: var(--r-xl); background: var(--bg-raised); box-shadow: var(--shadow-overlay); pointer-events: none; }
-  .say strong { font-size: var(--fs-300); font-weight: var(--fw-semibold); }
-  .tile { display: inline-grid; place-items: center; inline-size: var(--sp-500); block-size: var(--sp-500); border-radius: var(--r-lg); background: var(--accent-primary-subtle); color: var(--text-brand); }
-  .sub { color: var(--text-secondary); font-size: var(--fs-090); }
   /* A placeholder stands at its box, at the board's zoom, on the sunken surface (scene media). */
   .upload { position: absolute; inset-block-start: 0; inset-inline-start: 0; transform-origin: 0 0; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--sp-050); padding: var(--sp-100) var(--sp-150); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
   .upload.failed { border: var(--bw-thick) dashed var(--status-danger-border); background: var(--status-danger-surface); color: var(--status-danger-text); }

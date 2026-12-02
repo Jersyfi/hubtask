@@ -30,7 +30,6 @@
   import { keyAct } from '../keymap.ts';
   import { cellKeyAct, type CellAct } from '../tablekeys.ts';
   import { clipboardValues } from '../tablepaste.ts';
-  import { dragLeave, dragOver, dropped } from '../media/drop.ts';
   import { revealed } from '../store/reveal.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Presence } from '../store/presence.svelte.ts';
@@ -597,9 +596,6 @@
   onwheel={wheel}
   onkeydown={key}
   ondblclick={doubled}
-  ondragover={(event) => dragOver(store, event)}
-  ondragleave={(event) => dragLeave(store, event)}
-  ondrop={(event) => dropped(store, event)}
 >
   <BoardSvg
     view={store.view}

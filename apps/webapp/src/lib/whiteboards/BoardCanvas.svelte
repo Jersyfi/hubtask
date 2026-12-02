@@ -49,6 +49,8 @@
   import TemplateDialog from './chrome/dialogs/TemplateDialog.svelte';
   import EmojiDialog from './chrome/dialogs/EmojiDialog.svelte';
   import MediaLayer from './chrome/MediaLayer.svelte';
+  import DropOutline from './chrome/DropOutline.svelte';
+  import { dragLeave, dragOver, dropped } from './media/drop.ts';
   import ViewIsland from './chrome/ViewIsland.svelte';
   import LockTips from './chrome/LockTips.svelte';
   import SelectionBar from './chrome/SelectionBar.svelte';
@@ -194,6 +196,8 @@
 </script>
 
 <div class="board" data-board data-page-kind="work">
+  <!-- The drag's events on the whole frame, so a file let go on an island lands on the board (§8.2). -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="stage"
     class:following={followed !== undefined}
@@ -202,6 +206,9 @@
     data-mode={store.mode}
     bind:clientWidth={store.view.width}
     bind:clientHeight={store.view.height}
+    ondragover={(event) => dragOver(store, event)}
+    ondragleave={(event) => dragLeave(store, event)}
+    ondrop={(event) => dropped(store, event)}
   >
     <Stage {store} {presence} {sessionState} />
     <SelectionBar {store} {collections} />
@@ -246,6 +253,7 @@
     <LockTips {store} />
 
     <BoardPane {store} {sessionState} {presence} />
+    <DropOutline {store} />
   </div>
 </div>
 
