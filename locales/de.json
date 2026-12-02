@@ -11950,6 +11950,8 @@
   "app.pages.board_embed_title": "Whiteboard einbetten",
   "app.pages.board_embed_confirm": "Einfügen",
   "app.pages.board_embed_which": "Welches Board",
+  "app.pages.boards_more": "Weitere Boards",
+  "app.pages.boards_arrived": "{count} Boards sind aufgeführt.",
   "app.pages.tool_block": "Block",
   "app.pages.block_callout_info": "Info-Kasten",
   "app.pages.block_callout_warning": "Warnhinweis",

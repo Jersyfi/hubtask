@@ -4,13 +4,15 @@
   // "/" › *Whiteboard* in a page (whiteboard concept, specification-client.md §12.5, L-10): a
   // dialog lists the hub's boards, and once one is chosen its frames, *Whole board* first, in the
   // frames' order; *Insert* puts the live board, or that frame of it, as the page's block.
-  import { Button, Dialog, Radio, Stack } from '@hubtask/design-system/components';
+  import { Button, Dialog, LoadMore, Radio, Stack } from '@hubtask/design-system/components';
   import type { WhiteboardList, WhiteboardRead } from '@hubtask/sync-engine';
   import type { Element as BoardElement } from '@hubtask/whiteboard';
 
   import { engine } from '../data/engine.ts';
+  import { resourceWhen } from '../data/resource.svelte.ts';
   import { boardPath, boardsPath } from '../data/whiteboards.svelte.ts';
-  import { t } from '../i18n/i18n.svelte.ts';
+  import { messages, t } from '../i18n/i18n.svelte.ts';
+  import { renderProblem } from '../problem.ts';
   import { frameOrder } from '../whiteboards/list.ts';
 
   interface Props {
@@ -26,19 +28,32 @@
   /** The whole board's value among the frames; a frame's id is never empty. */
   const WHOLE = '';
 
-  let boards = $state<readonly { id: string; title: string }[] | undefined>(undefined);
+  // The hub's boards while the dialog is open, a page at a time: *More boards* reads the next, as
+  // every list of the app does (apps/webapp/AGENTS.md, no page numbers).
+  const list = resourceWhen<WhiteboardList>(() => (isOpen ? boardsPath(hubId) : undefined));
+  const boards = $derived(list.state.status === 'ready' ? list.state.data.data.map((each) => ({ id: each.id, title: each.title })) : list.state.status === 'failed' ? [] : undefined);
+  const hasMore = $derived(list.state.status === 'ready' && (list.state.data.page?.has_more ?? false));
   let boardId = $state('');
   let frames = $state<readonly { id: string; name: string }[] | undefined>(undefined);
   let frame = $state(WHOLE);
+  let arrived = $state<string | undefined>(undefined);
+  let moreFailed = $state<string | undefined>(undefined);
 
   $effect(() => {
     if (!isOpen) return;
-    boards = undefined;
     boardId = '';
-    void engine.refresh<WhiteboardList>({ path: boardsPath(hubId) }).then((state) => {
-      boards = state.status === 'ready' ? state.data.data.map((each) => ({ id: each.id, title: each.title })) : [];
-    });
+    arrived = undefined;
   });
+
+  async function more(): Promise<void> {
+    moreFailed = undefined;
+    try {
+      await list.loadMore();
+      arrived = t('app.pages.boards_arrived', { count: boards?.length ?? 0 });
+    } catch (error) {
+      moreFailed = renderProblem(error as never, messages).message;
+    }
+  }
 
   // A board chosen: its frames, read from its saved scene, in their order.
   $effect(() => {
@@ -77,6 +92,9 @@
         <p class="quiet">{t('app.pages.no_boards')}</p>
       {:else}
         <Radio label={t('app.pages.board_embed_which')} options={boards.map((each) => ({ value: each.id, label: each.title }))} bind:value={boardId} />
+        {#if hasMore || arrived}
+          <LoadMore label={t('app.pages.boards_more')} {hasMore} arrivedLabel={arrived} failedLabel={moreFailed} onLoadMore={() => void more()} />
+        {/if}
         {#if boardId && frames === undefined}
           <p class="quiet" aria-live="polite">{t('app.pages.reference_loading')}</p>
         {:else if boardId && frames}
