@@ -178,11 +178,12 @@ test('the outline numbers the levels from a nesting rung down, never a level bes
 });
 
 // S13's finding 30, rest: a plain list's cards carry no *No parent*, its top level has none above.
-test('a level has one above where a rung holds it or it nests; a level unknown to the ladder is left to the answer', () => {
+test('a level has one above where a rung holds it; a level unknown to the ladder is left to the answer', () => {
   const plain = [rung('task', 'TASK', { children: ['work_package', 'activity'] }), rung('work_package', 'WORK_PACKAGE', { children: ['activity'] }), rung('activity', 'ACTIVITY', { children: [] })];
   assert.equal(hasLevelAbove(plain, 'task'), false, 'the top level of a plain list');
   assert.equal(hasLevelAbove(plain, 'activity'), true);
-  assert.equal(hasLevelAbove([rung('task', 'TASK', { nests: 2, children: [] })], 'task'), true, 'a level that nests stands under its own');
+  assert.equal(hasLevelAbove([rung('task', 'TASK', { nests: 2, children: [] })], 'task'), false, 'a level that only nests in itself is a top level');
+  assert.equal(hasLevelAbove([rung('epic', 'TASK', { children: ['phase'] }), rung('phase', 'TASK', { nests: 2, children: [] })], 'phase'), true);
   assert.equal(hasLevelAbove(plain, 'gone'), true);
   assert.equal(hasLevelAbove(plain, undefined), true);
 });
