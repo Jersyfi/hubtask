@@ -33,13 +33,19 @@ export const LIST_FIELDS: readonly ListField[] = ['key', 'type', 'requester', 'p
  * How the top level is grouped: nothing, by one value each entry has, or - grouped by the server,
  * which alone knows a parent the reader may not see - by the parent or by a level further up.
  */
-export type ListGrouping = 'none' | 'status' | 'type' | 'category' | 'column' | 'assignee' | 'due' | ParentGrouping;
+export type ListGrouping = 'none' | 'status' | 'type' | 'category' | 'column' | 'assignee' | 'due' | 'goals' | ParentGrouping;
 export type ParentGrouping = 'parent' | `ancestor.${string}`;
-export const LIST_GROUPINGS: readonly ListGrouping[] = ['none', 'status', 'type', 'category', 'column', 'assignee', 'due'];
+export const LIST_GROUPINGS: readonly ListGrouping[] = ['none', 'status', 'type', 'category', 'column', 'assignee', 'due', 'goals'];
 
 /** Whether the server groups the list: by the parent or a level above (UC-WRK-49 check 2). */
 export const isParentGrouping = (grouping: string): grouping is ParentGrouping =>
   grouping === 'parent' || /^ancestor\.[a-z][a-z0-9_]*$/u.test(grouping);
+
+/**
+ * Whether the server makes the groups: by the parent, a level above, or the goals the entries serve
+ * (UC-WRK-49 check 8), which only the server reads as this reader may see them.
+ */
+export const isServerGrouping = (grouping: string): boolean => isParentGrouping(grouping) || grouping === 'goals';
 
 /** Where a done entry goes: where it stands, gathered at the end, or out of sight. */
 export type DonePlacement = 'inline' | 'bottom' | 'hidden';
@@ -70,6 +76,8 @@ export interface ListOffer {
   readonly runsWorkflow?: boolean;
   /** The custom fields in force, offered as `cf.<key>` columns after the collection's own (E-21). */
   readonly customKeys?: readonly string[];
+  /** Goals are on where the list stands: its entries can serve a goal, a way to group them. */
+  readonly offersGoals?: boolean;
   /** The levels above the one the view shows, nearest first: its parent's, then each further up. */
   readonly levelsAbove?: readonly string[];
   /** The custom fields in force that hold a number, an amount or a duration: what can be added up. */
@@ -130,6 +138,8 @@ export function offeredGroupings(offer: ListOffer): readonly ListGrouping[] {
         return offer.carriesPeople;
       case 'due':
         return offer.carriesDue;
+      case 'goals':
+        return offer.offersGoals === true;
       default:
         return false;
     }

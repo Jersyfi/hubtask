@@ -59,8 +59,8 @@ export interface ItemsQuery {
   readonly rollup?: readonly { readonly function: 'SUM' | 'MIN' | 'MAX'; readonly field: string }[];
 }
 
-/** A list grouped by the server: by the parent or a level above (UC-WRK-49 check 2). */
-const isParentGroup = (field: string | undefined) => field === 'parent' || (field?.startsWith('ancestor.') ?? false);
+/** A list grouped by the server: by the parent or a level above (UC-WRK-49 check 2), or by goals (check 8). */
+const isParentGroup = (field: string | undefined) => field === 'parent' || field === 'goals' || (field?.startsWith('ancestor.') ?? false);
 
 /** The manual order: `order_key ASC`, which is also the query's own default. */
 const MANUAL = [{ field: 'order_key', dir: 'ASC' as const }];
@@ -142,7 +142,10 @@ const columnKey = (containerId: string, key: string | null) => `column:${contain
 const rowsOf = (state: ResourceState<ItemQueryResult> | undefined): readonly WorkItem[] => {
   if (state?.status !== 'ready') return [];
   const grouped = state.data.groups ?? [];
-  return grouped.length > 0 ? grouped.flatMap((group) => group.data) : (state.data.data ?? []);
+  if (grouped.length === 0) return state.data.data ?? [];
+  // Grouped by goals an entry stands in each of its goals' groups; a list's row stands once.
+  const seen = new Set<string>();
+  return grouped.flatMap((group) => group.data).filter((item) => !seen.has(item.id) && seen.add(item.id));
 };
 
 type ItemGroup = NonNullable<ItemQueryResult['groups']>[number];

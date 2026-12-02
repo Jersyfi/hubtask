@@ -48,10 +48,10 @@
   } from '@hubtask/design-system/components';
   import { groupTone, priorityLevel, priorityOf } from '../servicedesk/queues.ts';
   import FailureState from '../frame/FailureState.svelte';
-  import type { BulkResult, EffectiveStructure, StateMode, WorkflowShape, WorkItem } from '@hubtask/sync-engine';
+  import type { BulkResult, EffectiveStructure, GoalList, StateMode, WorkflowShape, WorkItem } from '@hubtask/sync-engine';
 
   import { partition, type Sections } from './simplelist.ts';
-  import { DUE_BANDS, dueBandOf, groupRows, isParentGrouping, type ListArrangement, type ListField } from './listview.ts';
+  import { DUE_BANDS, dueBandOf, groupRows, isParentGrouping, isServerGrouping, type ListArrangement, type ListField } from './listview.ts';
   import { shapeIcon, type LevelLook } from './viewshow.ts';
   import { cardParentOf } from './cardparent.ts';
   import { buckets } from '../data/buckets.svelte.ts';
@@ -84,6 +84,8 @@
   import CelebrationSlot from './CelebrationSlot.svelte';
   import { offerIn } from '../data/capability.svelte.ts';
   import { items } from '../data/items.svelte.ts';
+  import { engine } from '../data/engine.ts';
+  import { goalsPath } from '../data/goals.svelte.ts';
   import { queue } from '../data/queue.svelte.ts';
   import { labels } from '../data/labels.svelte.ts';
   import { selection } from '../data/selection.svelte.ts';
@@ -289,6 +291,16 @@
     parentLook,
     isNumbered = false,
   }: Props = $props();
+
+  // Grouped by goals, each group is named by its goal's title, as the goal list answers it to this
+  // reader (UC-WRK-49 check 8).
+  let goalTitles = $state<ReadonlyMap<string, string>>(new Map());
+  $effect(() => {
+    if (arrangement?.grouping !== 'goals') return;
+    return untrack(() => engine.subscribe<GoalList>({ path: goalsPath() }, (next) => {
+      if (next.status === 'ready') goalTitles = new Map(next.data.data.map((goal) => [goal.id, goal.title]));
+    }));
+  });
 
   // A column chip reads the board's columns (an engine subscription, shared with the board's own).
   $effect(() => {
@@ -773,10 +785,12 @@
     const weekEnd = dayIn(now + 6 * 86_400_000, zone);
     const columnOrder = buckets.of(collectionId).map((bucket) => bucket.id);
     const labelOrder = available.map((label) => label.id);
-    // Grouped by a parent, the server made the groups: a row stands in the group it was answered in.
-    const byParent = isParentGrouping(arrangement.grouping);
+    // Grouped by a parent or by goals, the server made the groups: a row stands in the group it was
+    // answered in, the first where it was answered in several (an entry serving two goals).
+    const byParent = isServerGrouping(arrangement.grouping);
     const served = byParent ? items.collectionGroups(collectionId) : [];
-    const servedKey = new Map(served.flatMap((group) => group.data.map((item) => [item.id, group.key ?? null] as const)));
+    const servedKey = new Map<string, string | null>();
+    for (const group of served) for (const item of group.data) if (!servedKey.has(item.id)) servedKey.set(item.id, group.key ?? null);
     const keyOf = (row: Row): string | null => {
       if (byParent) return servedKey.get(row.item.id) ?? null;
       switch (arrangement.grouping) {
@@ -854,6 +868,8 @@
         return categoryName(key);
       case 'due':
         return key === null ? t('app.list.due_none') : t(`app.list.due_${key}`);
+      case 'goals':
+        return key === null ? t('app.list.no_goal') : (goalTitles.get(key) ?? t('app.list.goal_unread'));
       default:
         return '';
     }

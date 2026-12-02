@@ -9,6 +9,7 @@ import {
   dueBandOf,
   groupRows,
   isParentGrouping,
+  isServerGrouping,
   offeredFields,
   offeredGroupings,
   openingArrangement,
@@ -163,4 +164,13 @@ test('the read asks the rolled-up columns, and grouped by the parent the heads\'
     { function: 'SUM', field: 'custom_fields.points' },
   ], 'grouped by the parent, the head sums the number shown and spans the dates (#s6 a)');
   assert.equal(rollupsAsked(['cf.points', 'cf.cost', 'sum.points', 'earliest', 'latest'], 'ancestor.epic', keys).length, 4, 'the server takes four');
+});
+
+test('a list groups by goals where Goals is on, and the server makes those groups (UC-WRK-49 check 8)', () => {
+  assert.ok(!offeredGroupings(project).includes('goals'));
+  assert.deepEqual(offeredGroupings({ ...project, offersGoals: true }).slice(-1), ['goals']);
+  assert.equal(isServerGrouping('goals'), true);
+  assert.equal(isServerGrouping('parent'), true);
+  assert.equal(isServerGrouping('category'), false);
+  assert.equal(isParentGrouping('goals'), false, 'a goal heads no group as a parent does');
 });

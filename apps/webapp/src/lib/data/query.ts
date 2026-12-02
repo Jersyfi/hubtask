@@ -114,12 +114,16 @@ export function sortableFields(
   return allFields(manifest, extra).filter((field) => field.sortable);
 }
 
-/** The fields a board may be cut into columns by, from the same two sources. */
+/**
+ * The fields a board may be cut into columns by, from the same two sources. Not `goals`: an entry
+ * stands in each of its goals' groups, which a column of cards cannot draw and a summary refuses;
+ * a list groups by them (`listview.ts`).
+ */
 export function groupableFields(
   manifest: Capabilities | undefined,
   extra: readonly FilterField[] = [],
 ): readonly FilterField[] {
-  return allFields(manifest, extra).filter((field) => field.groupable);
+  return allFields(manifest, extra).filter((field) => field.groupable && field.field !== 'goals');
 }
 
 /** The languages this installation can index text in, and what a `content_language` picker offers. */

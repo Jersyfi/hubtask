@@ -63,6 +63,7 @@
   import { deviceStore, openingLayout, rememberLayout } from '../lib/entries/layoutmemory.ts';
   import {
     isParentGrouping,
+    isServerGrouping,
     offeredFields,
     rollupsAsked,
     offeredGroupings,
@@ -555,6 +556,7 @@
       isDesk: isDesk && modulesOn.includes('SERVICE_DESK'),
       runsWorkflow: stateMode === 'WORKFLOW' || workflowsHere.length > 0,
       customKeys: customFieldFilters.map((field) => field.field.slice('custom_fields.'.length)),
+      offersGoals: modulesOn.includes('GOALS'),
       levelsAbove: aboveShown,
       rollupKeys,
     };
@@ -1053,7 +1055,9 @@
     showsLimits = grouping?.['limits'] !== false;
     chooseLayout(appliedLayout, true);
     if (arrangement && listOffer) {
-      const list = grouping?.['list'];
+      // A view that names no list grouping groups its list by its field where the list offers it:
+      // a template's *By parent* or *By goal* names only `field`.
+      const list = grouping?.['list'] ?? (isListLayout(appliedLayout) ? grouping?.['field'] : undefined);
       const done = grouping?.['done'];
       arrange({
         ...arrangement,
@@ -1220,7 +1224,7 @@
   /** A list of a place with levels that shows none: everything, as a tree. */
   const readsTree = $derived(levelChoices.length > 0 && shownKey === undefined && isListLayout(layout));
   // A string, so a fresh arrangement with the same grouping does not read the list again.
-  const listGroupedBy = $derived(arrangement !== undefined && isParentGrouping(arrangement.grouping) ? arrangement.grouping : undefined);
+  const listGroupedBy = $derived(arrangement !== undefined && isServerGrouping(arrangement.grouping) ? arrangement.grouping : undefined);
   const lineRead = $derived(readQuery(line, names, sortField ? { field: sortField, dir: sortDir } : undefined));
   // The figures of what lies below, as a string so that the same figures do not read the list again.
   const listRollup = $derived(isListLayout(layout) && arrangement ? JSON.stringify(rollupsAsked(arrangement.fields, arrangement.grouping, rollupKeys)) : '[]');
