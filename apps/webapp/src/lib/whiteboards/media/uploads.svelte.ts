@@ -4,8 +4,9 @@
 /**
  * Files dropped, pasted or chosen on a board (`specification-client.md` §8.2–§8.4): each lands at
  * its place in one act's grid, a placeholder stands there while it uploads - its name, how much is
- * sent, *Cancel* - and the object is put in one step once the board holds the file. A failure stays
- * on its placeholder with the reason, *Try again* and *Remove*; nothing else of the board waits.
+ * sent, *Cancel* - and the act's objects are put in one step once each of its uploads has ended, so
+ * one undo takes the act back. A failure stays on its placeholder with the reason, *Try again* and
+ * *Remove*; it holds nothing else back, and what is tried again is put on its own.
  * A PDF first asks how it lands: as its card, or as its pages, each a picture in a frame.
  * Placeholders are this screen's own: they never enter the live document.
  */
@@ -60,6 +61,25 @@ interface Waiting {
 /** Pages are uploaded at most two at a time while the next is drawn (§8.4). */
 const PAGE_UPLOADS = 2;
 
+/** One act's files that are not pictures' PDFs: how many are still on their way, and what is up. */
+class Act {
+  #open: number;
+  readonly #up: { element: Element; name: string }[] = [];
+  readonly #put: (up: readonly { element: Element; name: string }[]) => void;
+
+  constructor(count: number, put: (up: readonly { element: Element; name: string }[]) => void) {
+    this.#open = count;
+    this.#put = put;
+  }
+
+  /** One upload ended: up with its object, or failed or cancelled without one. */
+  ended(up?: { element: Element; name: string }): void {
+    if (up) this.#up.push(up);
+    this.#open -= 1;
+    if (this.#open === 0 && this.#up.length > 0) this.#put(this.#up);
+  }
+}
+
 export class Uploads {
   /** Every placeholder on the board now, in the order they were put. */
   placeholders = $state<Placeholder[]>([]);
@@ -69,6 +89,8 @@ export class Uploads {
   readonly #host: UploadHost;
   readonly #aborts = new Map<string, AbortController>();
   readonly #retries = new Map<string, () => void>();
+  /** How a placeholder's upload tells its act it ended, when it is cancelled. */
+  readonly #ends = new Map<string, () => void>();
   readonly #pdfs: Waiting[] = [];
 
   constructor(host: UploadHost) {
@@ -84,11 +106,12 @@ export class Uploads {
     const sizes = await Promise.all(files.map(async (file) => (kindOfFile(file.type) === 'picture' ? pictureBox(await naturalSize(file)) : { ...DEFAULT_SIZE.FILE })));
     const centres = gridOf(sizes, at);
     const pdfs: Promise<void>[] = [];
+    const act = new Act(files.filter((file) => kindOfFile(file.type) !== 'pdf').length, (up) => this.#putUp(up));
     files.forEach((file, i) => {
       const centre = centres[i]!;
       const size = sizes[i]!;
       if (kindOfFile(file.type) === 'pdf') pdfs.push(this.#askPdf(file, centre, client));
-      else void this.#upload(file, centre, size);
+      else void this.#upload(file, centre, size, act);
     });
     await Promise.all(pdfs);
   }
@@ -96,6 +119,7 @@ export class Uploads {
   /** Cancels an upload or a PDF's pages: what was sent is left to the reconciliation (§8.4). */
   cancel(id: string): void {
     this.#aborts.get(id)?.abort();
+    this.#ends.get(id)?.();
     this.#forget(id);
   }
 
@@ -128,6 +152,7 @@ export class Uploads {
   #forget(id: string): void {
     this.#aborts.delete(id);
     this.#retries.delete(id);
+    this.#ends.delete(id);
     this.placeholders = this.placeholders.filter((each) => each.id !== id);
   }
 
@@ -141,12 +166,33 @@ export class Uploads {
     return this.placeholders.at(-1)!;
   }
 
-  /** One file up and onto the board: a picture as itself, anything else as its card (by the type the server judged). */
-  async #upload(file: File, centre: Point, size: { width: number; height: number }): Promise<void> {
+  /** What one act brought up, put in one step and said. */
+  #putUp(up: readonly { element: Element; name: string }[]): void {
+    this.#host.put(
+      up.map((each) => each.element),
+      up.length === 1 ? t('app.whiteboards.file_put', { name: up[0]!.name }) : t('app.whiteboards.files_put', { count: up.length }),
+    );
+  }
+
+  /**
+   * One file up: a picture as itself, anything else as its card (by the type the server judged),
+   * handed to its act, or put alone where it has none (tried again, a PDF as its card).
+   */
+  async #upload(file: File, centre: Point, size: { width: number; height: number }, act?: Act): Promise<void> {
     const placeholder = this.#placeholder(file.name, centre, size);
+    // Known before a byte leaves, so the bar starts at nothing sent rather than at "not knowable".
+    placeholder.total = file.size;
     const controller = new AbortController();
     const key = crypto.randomUUID();
+    let isEnded = false;
+    const end = (up?: { element: Element; name: string }) => {
+      if (isEnded) return;
+      isEnded = true;
+      if (act) act.ended(up);
+      else if (up) this.#putUp([up]);
+    };
     this.#aborts.set(placeholder.id, controller);
+    this.#ends.set(placeholder.id, () => end());
     this.#retries.set(placeholder.id, () => void this.#upload(file, centre, size));
     try {
       const object = await media.upload(file, 'ATTACHMENT', {
@@ -160,13 +206,14 @@ export class Uploads {
       const isPicture = PICTURE_TYPES.has(object.content_type ?? '');
       const box = isPicture ? size : DEFAULT_SIZE.FILE;
       this.#forget(placeholder.id);
-      this.#host.put(
-        [{ id: elementId(), kind: isPicture ? 'IMAGE' : 'FILE', x: Math.round(centre.x - box.width / 2), y: Math.round(centre.y - box.height / 2), width: box.width, height: box.height, media_id: object.id }],
-        t('app.whiteboards.file_put', { name: file.name }),
-      );
+      end({
+        element: { id: elementId(), kind: isPicture ? 'IMAGE' : 'FILE', x: Math.round(centre.x - box.width / 2), y: Math.round(centre.y - box.height / 2), width: box.width, height: box.height, media_id: object.id },
+        name: file.name,
+      });
     } catch (error) {
       if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
       placeholder.problem = renderProblem(error as never, messages).message;
+      end();
     }
   }
 

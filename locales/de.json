@@ -12495,6 +12495,7 @@
   "app.whiteboards.upload_remove": "Entfernen",
   "app.whiteboards.upload_cancel": "Abbrechen",
   "app.whiteboards.file_put": "{name} aufs Whiteboard gelegt.",
+  "app.whiteboards.files_put": "{count, plural, one {# Datei aufs Whiteboard gelegt.} other {# Dateien aufs Whiteboard gelegt.}}",
   "app.whiteboards.pdf_heading": "{name} · {count, plural, one {# Seite} other {# Seiten}}",
   "app.whiteboards.pdf_as_card": "Als Karte",
   "app.whiteboards.pdf_as_card_hint": "Eine Karte mit der ersten Seite",

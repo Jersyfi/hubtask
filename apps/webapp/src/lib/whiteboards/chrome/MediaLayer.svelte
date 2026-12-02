@@ -25,6 +25,8 @@
   const listed = $derived(kinds.length > 1 ? t('app.whiteboards.drop_kinds', { first: kinds.slice(0, -1).join(', '), last: kinds.at(-1) ?? '' }) : (kinds[0] ?? ''));
 
   const view = $derived(store.view);
+  const percent = $derived(new Intl.NumberFormat(messages.locale, { style: 'percent', maximumFractionDigits: 0 }));
+  const shareOf = (each: { sent: number; total: number }) => (each.total > 0 ? Math.min(1, each.sent / each.total) : 0);
   const asked = $derived(store.uploads.asking);
   const pdfItems = $derived<MenuItem[]>(asked ? [
     { id: 'card', label: t('app.whiteboards.pdf_as_card'), icon: 'file-text', description: t('app.whiteboards.pdf_as_card_hint') },
@@ -66,12 +68,11 @@
       </span>
     {:else}
       <span class="name sub">{each.name}</span>
-      {#if each.isPages}
-        <ProgressBar label={t('app.whiteboards.pdf_pages_up', { name: each.name })} value={each.total > 0 ? Math.round((100 * each.sent) / each.total) : undefined} valueLabel={t('app.whiteboards.pdf_pages_count', { done: String(each.sent), count: String(each.total) })} size="sm" />
-      {:else}
-        <ProgressBar label={t('app.whiteboards.upload_of', { name: each.name })} value={each.total > 0 ? Math.round((100 * each.sent) / each.total) : undefined} size="sm" />
-      {/if}
-      <span class="acts"><Button size="sm" tone="subtle" onclick={() => store.uploads.cancel(each.id)}>{t('app.whiteboards.upload_cancel')}</Button></span>
+      <ProgressBar label={each.isPages ? t('app.whiteboards.pdf_pages_up', { name: each.name }) : t('app.whiteboards.upload_of', { name: each.name })} value={Math.round(100 * shareOf(each))} size="sm" />
+      <span class="acts">
+        <span class="share" aria-hidden="true">{each.isPages ? t('app.whiteboards.pdf_pages_count', { done: String(each.sent), count: String(each.total) }) : percent.format(shareOf(each))}</span>
+        <Button size="sm" tone="subtle" onclick={() => store.uploads.cancel(each.id)}>{t('app.whiteboards.upload_cancel')}</Button>
+      </span>
     {/if}
   </div>
 {/each}
@@ -100,5 +101,7 @@
   .upload.failed { border: var(--bw-thick) dashed var(--status-danger-border); background: var(--status-danger-surface); color: var(--status-danger-text); }
   .upload.failed .sub { color: var(--status-danger-text); }
   .name { display: flex; align-items: center; gap: var(--sp-050); font-size: var(--fs-075); font-weight: var(--fw-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .acts { display: flex; gap: var(--sp-050); justify-content: flex-end; }
+  .acts { display: flex; align-items: center; gap: var(--sp-050); justify-content: flex-end; }
+  /* How far, at the row's start, Cancel at its end (scene media). */
+  .share { margin-inline-end: auto; font-family: var(--font-mono); font-size: var(--fs-075); color: var(--text-primary); }
 </style>
