@@ -384,7 +384,7 @@ see (one in use, where nothing is on the reader, shows *In use here* instead: it
 products, each leading there): *Choose what you use Hubtask for*
 (where the starter was skipped), *Create a hub*, *Capture*, *Invite*, and **More in Hubtask**: a
 strip of the switched-off products, each with a one-line value and *Try it*, which takes the
-matching template through §3.2's dialog (*Pages* takes the *Team wiki*, *Inventory* the
+matching template through §3.2's dialog (*Wiki* takes the *Team wiki*, *Assets* the
 *Inventory objects*) — for holders of `STRUCTURE` only; nobody else sees a
 product they cannot switch on. The strip can be dismissed for good.
 
@@ -953,15 +953,16 @@ template is chosen in the same gallery and put by the dialog's own button.
 
 ### 7.3 Inventory: objects and their relations
 
-The product is *Inventory* (de *Inventar*), an object database: it maps any structure as related
-objects - hardware, software, services, contracts, locations, anything a process needs - so that
-processes can be automated over connected information, not merely an inventory tool (the owner's
-decision of 2026-11-14). Its words on every screen: *object* (de *Objekt*), *object type*
-(*Objekttyp*), *attribute* (*Attribut*), *relation* (*Beziehung*) and *relation type*
-(*Beziehungstyp*); an object's cost, supplier and warranty are its *register record* (*Bestand*,
-*Bestandsdatensatz*) under *Devices and licences* (*Geräte und Lizenzen*). "Object" is
-said only in the help, as the ITIL word for objects in IT operations (*In IT, objects are also
-called objects (ITIL)*, the empty inventory's hint); no display text says "Asset".
+The product is *Assets* (de *Assets*); its core is the *Inventory* (de *Inventar*), an object
+database: it maps any structure as related objects - hardware, software, services, contracts,
+locations, anything a process needs - so that processes can be automated over connected information,
+not merely an inventory tool (the owner's decision of 2026-11-14). Its words on every screen:
+*object* (de *Objekt*), *object type* (*Objekttyp*), *attribute* (*Attribut*), *relation*
+(*Beziehung*) and *relation type* (*Beziehungstyp*); an object's cost, supplier and warranty are its
+*register record* (*Bestand*, *Bestandsdatensatz*) under *Devices and licences* (*Geräte und
+Lizenzen*). "Object" is said only in the help, as the ITIL word for objects in IT operations (*In
+IT, objects are also called objects (ITIL)*, the empty inventory's hint); no display text calls an
+object an "asset": *Assets* is the product's name.
 
 *Stock* first, with a health summary above it (*12 objects · 2 need attention · 1 review overdue ·
 Completeness 100 %*), work-surface §6.10. The operator's former sections - runs, duplicates,
