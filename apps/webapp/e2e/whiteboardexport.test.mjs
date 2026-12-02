@@ -227,7 +227,8 @@ test('chromium: a picture whose bytes cannot be read is named in a toast and in 
   assert.match(markup, /data-hubtask-id="p1"/u, 'the readable picture is in');
   const said = '1 picture could not be included: verloren.png. Its place and name stand where it was. The storage did not allow this page to read them.';
   await page.getByText(said).first().waitFor();
-  assert.ok(await pane.getByText(said).isVisible(), 'the pane keeps it in view');
+  assert.ok(await pane.getByText('1 picture could not be included:').isVisible(), 'the pane keeps it in view');
+  assert.ok(await pane.getByText('verloren.png. Its place and name stand where it was. The storage did not allow this page to read them.').isVisible());
   assert.deepEqual(failures.filter((f) => !/Failed to fetch|net::/u.test(f)), []);
 });
 

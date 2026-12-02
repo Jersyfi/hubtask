@@ -34,7 +34,7 @@ export type Scale = 1 | 2 | 4;
 export interface Choice { what: What; format: Format; scale: Scale; background: Background }
 
 /** What an export said it could not carry, for the pane to keep in view (W-8). */
-export interface Left { text: string }
+export interface Left { title: string; text: string }
 
 const KEPT = 'hubtask.board.export';
 const FORMATS: readonly Format[] = ['png', 'svg', 'pdf', 'package', 'csv'];
@@ -185,12 +185,13 @@ export async function pngOf(store: BoardStore, choice: Choice, pictures?: Pictur
 function said(pictures: Pictures, code: 'app.whiteboards.export_pictures_unread' | 'app.whiteboards.export_files_unread'): Left | undefined {
   if (pictures.unread.length === 0) return undefined;
   const names = pictures.unread.map((id) => media.fileNameOf(id) ?? t('app.whiteboards.card_unavailable'));
-  const text = [
-    t(code, { count: String(names.length), names: names.join(', ') }),
-    ...(pictures.isRefusedByStorage ? [t('app.whiteboards.export_pictures_storage')] : []),
-  ].join(' ');
-  toast.show({ text, tone: 'warning' });
-  return { text };
+  const count = String(names.length);
+  const left = {
+    title: t(code, { count }),
+    text: [t(`${code}_names`, { count, names: names.join(', ') }), ...(pictures.isRefusedByStorage ? [t('app.whiteboards.export_pictures_storage')] : [])].join(' '),
+  };
+  toast.show({ text: `${left.title} ${left.text}`, tone: 'warning' });
+  return left;
 }
 
 async function picturesOf(store: BoardStore, choice: Choice): Promise<{ blob: Blob; name: string; pictures: Pictures }> {
