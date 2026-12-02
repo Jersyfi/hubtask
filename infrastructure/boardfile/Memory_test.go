@@ -9,10 +9,13 @@ import (
 	"context"
 	"encoding/base64"
 	"runtime"
+	"strings"
 	"testing"
+	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 )
 
 // allocated answers the bytes a conversion allocated in all, and its refusal.
@@ -104,5 +107,31 @@ func TestAHostileDocumentIsRefusedBeforeItGrows(t *testing.T) {
 					total>>20, read>>10, jsonAllocation, limit>>20)
 			}
 		})
+	}
+}
+
+// TestAnItemOfManyLinesIsReadInLinearTime: each line of text under an item joins its words; eight
+// MiB of such lines are read within a second a MiB, well inside the conversion's deadline.
+func TestAnItemOfManyLinesIsReadInLinearTime(t *testing.T) {
+	const size = 8 << 20
+	var text bytes.Buffer
+	text.WriteString("- item\n")
+	for text.Len() < size {
+		text.WriteString("continuation\n")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	start := time.Now()
+	converted, err := New().Convert(ctx, source(text.Bytes()))
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("after %v: %v", elapsed, err)
+	}
+	if limit := time.Duration(size>>20) * time.Second; elapsed > limit {
+		t.Fatalf("read in %v; the bound is %v", elapsed, limit)
+	}
+	if len(converted.Scene.Elements) != 1 || converted.Report.Count(domain.ReportTextShortened) != 1 ||
+		!strings.HasPrefix(converted.Scene.Elements[0].Text, "item continuation continuation") {
+		t.Fatalf("one node of shortened words: %d objects, report %+v", len(converted.Scene.Elements), converted.Report.LeftOut())
 	}
 }
