@@ -207,7 +207,7 @@
   /** The ticket's one deadline chip in the action bar (ET-6). */
   let deadlineChip = $state<DeadlineChip | undefined>(undefined);
   /** The sections a phone draws under the description instead of as a mark of their own. */
-  const PHONE_FOLDED = { task: ['entry-links', 'entry-affected'], ticket: ['entry-links', 'entry-files'] } as const;
+  const PHONE_FOLDED = { task: ['entry-parts', 'entry-links', 'entry-affected'], ticket: ['entry-links', 'entry-files'] } as const;
   /** The section the jump marks stand at; on a phone the one shown (§7). */
   let mark = $state('entry-description');
 
@@ -216,7 +216,7 @@
   // Read once, and `untrack` says the once is deliberate: `App.svelte` keys this view on the id,
   // so a different entry is a different component rather than the same one asking again. A
   // resource that followed the prop would be a second answer to which entry this screen is.
-  const entry = resource<WorkItem>(untrack(() => itemPath(id)));
+  const entry = resource<WorkItem>(untrack(() => itemPath(id, { withEstimate: true })));
   const history = resource<ActivityPage>(untrack(() => activityPath(id)));
 
   /** What the reader's last edit in place answered, held until a read of it lands (`entryShown`). */
@@ -1252,6 +1252,11 @@
     keptEmpty = new Set([...baseRows.filter((row) => !row.isSet).map((row) => row.id), ...customShown.filter((row) => !isFieldSet(row)).map((row) => `field-${row.key}`)]);
     return { destroy: () => (keptEmpty = new Set()) };
   }
+  /** An estimate as the list's column writes it (#s6): points a number, a size its letter, hours with *h*. */
+  const estimateWord = (estimate: NonNullable<WorkItem['estimate']>) =>
+    estimate.unit === 'SIZE' ? (estimate.size ?? '')
+      : estimate.unit === 'HOURS' ? t('app.sprints.column_value', { value: new Intl.NumberFormat(messages.locale).format(estimate.value), unit: t('app.sprints.unit_short_HOURS') })
+        : new Intl.NumberFormat(messages.locale).format(estimate.value);
   const isEmptyRow = (rowId: string, isSet: boolean) => keptEmpty.has(rowId) || !isSet;
   /** Whether a base row stands among `which`: the set ones in *Details*, the empty ones under *More fields*. */
   const standsIn = (which: 'set' | 'empty', rowId: string) =>
@@ -1417,7 +1422,7 @@
       return 'written';
     } catch (error) {
       if ((error as { isVersionConflict?: boolean }).isVersionConflict) {
-        await engine.refresh<WorkItem>({ path: itemPath(id) });
+        await engine.refresh<WorkItem>({ path: itemPath(id, { withEstimate: true }) });
         if (!isLastTry) return 'stale';
       }
       const problem = error as { detailCode?: string };
@@ -1472,7 +1477,7 @@
       return;
     }
     inlineBase = { ...(inlineBase ?? base), ...('title' in edit ? { title: sent.title } : {}), ...('notes' in edit ? { notes: sent.notes } : {}) };
-    await engine.refresh<WorkItem>({ path: itemPath(item.id) });
+    await engine.refresh<WorkItem>({ path: itemPath(item.id, { withEstimate: true }) });
     await commitInline();
   }
 
@@ -1523,7 +1528,7 @@
     } catch (error) {
       overwriteFailure = renderProblem(error as never, messages);
       announcer.say(t('app.sync.meanwhile.not_written'));
-      if ((error as { isVersionConflict?: boolean }).isVersionConflict) await engine.refresh<WorkItem>({ path: itemPath(id) });
+      if ((error as { isVersionConflict?: boolean }).isVersionConflict) await engine.refresh<WorkItem>({ path: itemPath(id, { withEstimate: true }) });
       return;
     } finally {
       isOverwriting = false;
@@ -2009,10 +2014,16 @@
         foldLabel={(title) => t('app.entry.fold', { title })}
         unfoldLabel={(title) => t('app.entry.unfold', { title })}
         allLabel={t('app.entry.all_properties', { count: String(setCount + railSections.length) })}
+        summary={viewport.isCompact && !isInPane ? phoneProperties : undefined}
         sheetTitle={t('app.entry.all_properties_title')}
         closeLabel={t('app.workflows.close')}
       />
     </div>
+  {/snippet}
+
+  <!-- #s7 at 390: the entry's place and its plan in view above *All properties*, the rest behind it. -->
+  {#snippet phoneProperties()}
+    <div class="rows" data-phone-properties>{@render detailRows('phone')}</div>
   {/snippet}
 
   {#snippet railSection(section: RailSection)}
@@ -2133,9 +2144,10 @@
   {#if item}<AiPlace {item} place="labels" proposals={proposalsAt('labels')} mayChange={isWritable} onclose={closeProposal} />{/if}
 {/snippet}
 
-{#snippet detailRows(which: 'set' | 'empty')}
+{#snippet detailRows(which: 'set' | 'empty' | 'phone')}
   {#if item}
-            {#if which === 'set' && parentField}
+            {@const among = which === 'phone' ? 'set' : which}
+            {#if which !== 'empty' && parentField}
               <DetailRow id="parent" label={t('app.level.parent')} isWideValue value={parentField.variant === 'parent' ? (parentField.place ? t('app.level.parent_elsewhere', { title: parentField.title, place: parentField.place }) : parentField.title) : t('app.level.not_available')} shown={parentValue} isReadOnly>
                 {#snippet children()}{/snippet}
               </DetailRow>
@@ -2143,17 +2155,17 @@
             {#if which === 'empty' && mayTakePartOf && !item.part_of}
               <DetailRow id="parent" label={t('app.level.parent')}>{@render parentPanel()}</DetailRow>
             {/if}
-            {#if which === 'set' && item.level && levelLook}
+            {#if which !== 'empty' && item.level && levelLook}
               <DetailRow id="level" label={t('app.level.level')} value={levelLook.name} shown={levelField} isReadOnly>
                 {#snippet children()}{/snippet}
               </DetailRow>
             {/if}
-            {#if standsIn(which, 'assignee') && (carries('ASSIGNMENT') || carries('MEMBERS'))}
+            {#if standsIn(among, 'assignee') && (carries('ASSIGNMENT') || carries('MEMBERS'))}
               <DetailRow id="assignee" label={t('app.people.assignee')} value={item.assignee_id ? (accounts.nameOf(item.assignee_id) ?? t('app.people.unnamed')) : undefined} isReadOnly={!isWritable}>
                 <AssigneePanel {item} path={peoplePath} />
               </DetailRow>
             {/if}
-            {#if standsIn(which, 'due') && carries('DUE_DATE')}
+            {#if standsIn(among, 'due') && carries('DUE_DATE')}
               <!-- One row, because `DuePanel` is one editor: it writes the start and the due
                    together, and two rows opening it showed the reader the other date wherever
                    they pressed. -->
@@ -2161,6 +2173,13 @@
                 <DuePanel {item} />
               </DetailRow>
             {/if}
+            {#if which !== 'empty' && item.estimate}
+              <!-- #s7's *Points 5*: answered only where the hub uses Estimates; set where sprints are planned. -->
+              <DetailRow id="estimate" label={t('app.list.col_estimate')} value={estimateWord(item.estimate)} isReadOnly>
+                {#snippet children()}{/snippet}
+              </DetailRow>
+            {/if}
+            {#if which !== 'phone'}
             {#if standsIn(which, 'amount') && offersAmount}
               <DetailRow id="amount" label={t('app.entries.amount_label')} value={item.amount ?? undefined} isReadOnly={!isChangeable}>
                 <AmountPanel {item} disabledReason={frozenReason} />
@@ -2228,6 +2247,7 @@
               {#each customShown.filter((row) => !formSectionOf.has(row.key) && isCustomSet(row)) as row (row.definition.id)}{@render fieldRow(row)}{/each}
             {:else}
               {#each emptyCustomRows as row (row.definition.id)}{@render fieldRow(row)}{/each}
+            {/if}
             {/if}
   {/if}
 {/snippet}
@@ -2341,6 +2361,9 @@
     .entry-main[data-show='entry-description'] > :global(#entry-links),
     .entry-main[data-show='entry-description'][data-kind='task'] > :global(#entry-affected),
     .entry-main[data-show='entry-description'][data-kind='ticket'] > :global(#entry-files) { display: flex; }
+    /* #s7: a task's parts stand as its checklist under the properties, whichever section shows. */
+    .entry-main[data-kind='task'] > [data-tour='levels'],
+    .entry-main[data-kind='task'] > :global(#entry-parts-elsewhere) { display: flex; order: -1; }
   }
 
   .failure { margin: 0; color: var(--text-danger); font-size: var(--fs-075); max-width: 64ch; }

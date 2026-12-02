@@ -80,10 +80,11 @@ const LEVEL_STEP = {
 };
 const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY, VEILED, LONE, OPENED_INITIATIVE, COUNTED];
 
-async function opened(t, entryId, { onLevel, onPartOf, width, app = APP } = {}) {
+async function opened(t, entryId, { onLevel, onPartOf, width, height, app = APP } = {}) {
   const walk = await productWalk(await sharedChromium(t), {
     modules: ['WORKFLOWS'],
     ...(width ? { width } : {}),
+    ...(height ? { height, isMobile: true } : {}),
     answer: (method, path, query, body) => {
       const moved = /^\/items\/([^/]+)\/level$/.exec(path);
       if (moved && method === 'PUT' && onLevel) return onLevel(ENTRIES.find((each) => each.id === moved[1]), body);
@@ -104,7 +105,7 @@ async function opened(t, entryId, { onLevel, onPartOf, width, app = APP } = {}) 
       if (path === `/containers/${INITIATIVES.id}`) return { json: INITIATIVES };
       const one = /^\/items\/([^/:]+)$/.exec(path);
       const found = one ? ENTRIES.find((each) => each.id === one[1]) : undefined;
-      if (found) return { json: found };
+      if (found) return { json: found.id === COUNTED.id && query.get('expand')?.split(',').includes('estimate') ? { ...found, estimate: { unit: 'POINTS', value: 5, size: null } } : found };
       return undefined;
     },
   });
@@ -355,6 +356,32 @@ test('chromium: an epic\'s children stand under the plural the place gave its ow
   assert.equal(await section.getByRole('heading', { name: 'Kundenwünsche' }).count(), 1, 'headed by the place\'s plural, not its name');
   const mark = page.getByRole('navigation', { name: /^Sections of / }).getByRole('link', { name: /^Kundenwünsche/ });
   assert.match((await mark.textContent()).replace(/\s+/g, ' ').trim(), /^Kundenwünsche\s*2 of 3$/, 'the jump mark says the same');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: at 390 the entry shows its parent, its level with Change level, its points and its children without a press (UC-WRK-49 check 4, scene #s7)', async (t) => {
+  const { page, errors } = await opened(t, COUNTED.id, { width: 390, height: 844 });
+  const level = page.locator('[data-detail="level"]').filter({ visible: true });
+  await level.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await level.count(), 1, 'the level stands in view, not behind All properties');
+  assert.equal(await level.getByRole('button', { name: 'Change level' }).filter({ visible: true }).count(), 1, 'Change level beside it');
+  const points = page.locator('[data-detail="estimate"]').filter({ visible: true });
+  assert.match(await points.textContent(), /Points\s*5/, 'the points the read answered');
+  const section = page.locator('#entry-parts');
+  assert.equal(await section.isVisible(), true, 'the children stand under the properties, not behind a mark');
+  await section.getByRole('link', { name: 'Store the card token safely' }).waitFor({ timeout: 5_000 });
+  assert.equal(await section.getByRole('progressbar', { name: '2 of 3' }).count(), 1, 'with their count');
+  assert.equal(await page.getByRole('navigation', { name: /^Sections of / }).getByRole('link', { name: /^Stories/ }).count(), 0, 'no mark for them');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390), 'nothing scrolls sideways');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: at 390 a story names its epic in view (UC-WRK-48 check 1, scene #s7)', async (t) => {
+  const { page, errors } = await opened(t, STORY.id, { width: 390, height: 844 });
+  const row = page.locator('[data-detail="parent"]').filter({ visible: true });
+  await row.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await row.count(), 1, 'Parent stands in view');
+  assert.equal(await row.getByRole('link', { name: 'Checkout redesign' }).count(), 1, 'naming the epic');
   assert.deepEqual(errors(), []);
 });
 
