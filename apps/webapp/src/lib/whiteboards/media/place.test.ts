@@ -57,11 +57,15 @@ test('a PDF\'s pages stand in a row, each picture in a frame 24 larger on every 
 });
 
 test('a page\'s file is named after the PDF and its number', () => {
-  assert.equal(pageFileName('Brief.PDF', 3), 'Brief – 3.jpg');
+  assert.equal(pageFileName('Brief.PDF', 3, (n) => `Page ${n}`), 'Brief – 3.jpg');
+  // A PDF named only ".pdf" names its pages in the reader's words.
+  assert.equal(pageFileName('.pdf', 2, (n) => `Seite ${n}`), 'Seite 2.jpg');
 });
 
 test('a plain text pasted is one note per line; empty lines are none, and the reading stops past its bound', () => {
   assert.deepEqual(linesOf('one\r\n\n  two  \nthree\n', 10), ['one', 'two', 'three']);
+  // A lone carriage return, as an older system ends a line, ends one too.
+  assert.deepEqual(linesOf('one\rtwo\r\rthree', 10), ['one', 'two', 'three']);
   assert.equal(linesOf('a\nb\nc\nd', 2).length, 3);
 });
 

@@ -65,7 +65,7 @@ import { boardRoom, clearOf, landingPoint, placed } from './placing.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
 import { uploadLimitOf } from '../../data/media.ts';
-import { actLayout } from '../media/place.ts';
+import { actLayout, gridOf as actGrid } from '../media/place.ts';
 import { Uploads } from '../media/uploads.svelte.ts';
 import { linesOf } from '../media/place.ts';
 
@@ -1727,7 +1727,10 @@ export class BoardStore {
       toast.show({ text: t('app.whiteboards.paste_line_too_long', { maximum: formatCount(MAX_TEXT_RUNES, messages.locale) }), tone: 'warning' });
       return;
     }
-    const notes = valuesAs('NOTE_PER_ROW', lines.map((line) => [line]), this.landing(), () => elementId());
+    // One act's notes stand as §8.1's grid, `ceil(√n)` columns, where they land.
+    const made = valuesAs('NOTE_PER_ROW', lines.map((line) => [line]), this.landing(), () => elementId());
+    const centres = actGrid(made, this.landing());
+    const notes = made.map((note, i) => ({ ...note, x: Math.round(centres[i]!.x - note.width / 2), y: Math.round(centres[i]!.y - note.height / 2) }));
     this.putAll(notes, t('app.whiteboards.pasted', { count: String(notes.length) }), true);
   }
 

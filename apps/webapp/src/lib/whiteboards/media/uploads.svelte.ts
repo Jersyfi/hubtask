@@ -413,7 +413,7 @@ export class Uploads {
           const size = { width: canvas.width, height: canvas.height };
           const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
           if (!blob) throw new Error('whiteboard: a page could not be drawn');
-          return { ...size, file: new File([blob], pageFileName(file.name, n), { type: 'image/jpeg' }) };
+          return { ...size, file: new File([blob], pageFileName(file.name, n, (page) => t('app.whiteboards.pdf_page', { n: String(page) })), { type: 'image/jpeg' }) };
         },
         (page, _n, signal) => media.upload(page.file, 'ATTACHMENT', { idempotencyKey: crypto.randomUUID(), signal, invalidates: [] }).then((object) => object.id),
         controller.signal,

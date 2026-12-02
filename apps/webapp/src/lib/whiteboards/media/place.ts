@@ -165,16 +165,16 @@ export function pagesRow(
   return [...frames, ...pictures];
 }
 
-/** A page's file name: the PDF's name without its ending, a dash and the page's number (§8.4). */
-export function pageFileName(pdfName: string, n: number): string {
-  const base = pdfName.replace(/\.pdf$/iu, '') || 'page';
-  return `${base} – ${n}.jpg`;
+/** A page's file name: the PDF's name without its ending, a dash and the page's number (§8.4); without a name, the page's own. */
+export function pageFileName(pdfName: string, n: number, pageName: (n: number) => string): string {
+  const base = pdfName.replace(/\.pdf$/iu, '');
+  return base ? `${base} – ${n}.jpg` : `${pageName(n)}.jpg`;
 }
 
 /** The lines of a plain-text paste, each a note (§8.2): empty lines are none. */
 export function linesOf(plain: string, most: number): string[] {
   const lines: string[] = [];
-  for (const line of plain.split(/\r?\n/u)) {
+  for (const line of plain.split(/\r\n|\r|\n/u)) {
     if (line.trim() === '') continue;
     lines.push(line.trim());
     if (lines.length > most) break;
