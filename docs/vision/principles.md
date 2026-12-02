@@ -226,12 +226,14 @@ which an administrator answers.
 
 ### P-17: Depth is switched on, and starts from a default that works
 
-**Rule.** Every capability beyond the core — workflows and types, planning, pages, whiteboards,
-forms and the service desk, assets, time, goals and insight, governed agents — is a module switched
-on per workspace, and where it makes sense per hub. A module that is off is invisible — no menu
-entry, no field, no word of its vocabulary. A module that is on works immediately from a shipped
-default (a three-status workflow, a blank page tree, a two-week sprint length) and is configured
-only by whoever may shape the workspace.
+**Rule.** Every hub has Lists and Notes, the base. Every capability beyond them — workflows and
+types, planning, the wiki, whiteboards, forms and the service desk, assets, time, goals, insight,
+governed agents — is a product allowed per workspace and used per hub, with options a hub, and
+where an option says so a collection, may leave out. A product or an option that is off is
+invisible — no menu entry, no field, no word of its vocabulary. A product that is added works
+immediately from a shipped default and the workspace's standard set of its options (a
+three-status workflow, a blank page tree, a two-week sprint length) and is configured only by
+whoever may shape the workspace.
 
 **Why.** The owner wants the full breadth of the market's suites; P-10 says the smallest deployment
 comes first. Both hold only if breadth is opt-in. The lesson of the market's last five years is that
@@ -239,9 +241,9 @@ configuration depth without a working default sinks adoption, and depth with one
 Decided by the owner on 2026-10-28 with the suite ([ADR-0098](../adr/ADR-0098-the-suite-and-its-foundation.md);
 the modules are in [`backlog/suite/products.md`](../backlog/suite/products.md)).
 
-**Broken when** a new workspace must configure something before its first task; a person meets a
-scheme, a status category or a sprint in a workspace that never switched the module on; or switching
-a module off loses data (it hides; P-03).
+**Broken when** a new workspace must configure something before its first entry; a person meets a
+scheme, a status category or a sprint in a hub that does not use the product or the option; or
+switching a product or an option off loses data (it hides; P-03).
 
 ### P-18: One feature, one building block, every door
 

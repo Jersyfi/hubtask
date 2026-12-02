@@ -7,10 +7,11 @@ workspaces, every guarantee can be checked.
 
 ## The promise, in six sentences
 
-1. **One model holds a life, a client roster and a company's way of working.** "Buy milk", a
-   release plan, an IT request and the wiki page that explains it live in the same five levels —
-   Hub → Collection → Task → Work Package → Activity — with types, statuses and pages around them,
-   without becoming five products.
+1. **One model holds a life, a client roster and a company's way of working.** Hubs and
+   collections hold your things. Inside them, work breaks down into as many levels as it needs —
+   one for a shopping list, three out of the box, your own names for an initiative, an epic and a
+   story. "Buy milk", a release plan, an IT request and the note that explains it live in it, with
+   types, statuses and pages around them, without becoming five products.
 2. **It is yours to run.** One image and PostgreSQL, `docker compose up`, the full feature set, no
    licence key that switches anything off, nothing that phones home.
 3. **Everything you can click, a script and an agent can do too** — through the same API, under
@@ -20,10 +21,11 @@ workspaces, every guarantee can be checked.
    missing instead of failing silently.
 5. **Every person sees what is theirs to use, and nothing else.** A control that may not be used is
    not shown; a value set by someone else says who set it.
-6. **It grows with you, and never forces the growth on you.** Workflows, sprints, pages, forms,
-   time and goals are modules a workspace switches on where it needs them. A module that is off
-   leaves no word on any screen; a module that is on starts from a default that works before
-   anybody configures it ([P-17](./principles.md#p-17-depth-is-switched-on-and-starts-from-a-default-that-works)).
+6. **It grows with you, and never forces the growth on you.** Every hub starts as a list and a
+   note. Workflows, planning, the wiki, the service desk, time and goals are products a workspace
+   allows and a hub adds where it needs them, each with options to leave out. A product that is
+   off leaves no word on any screen; a product that is added starts from a default that works
+   before anybody configures it ([P-17](./principles.md#p-17-depth-is-switched-on-and-starts-from-a-default-that-works)).
 
 ## Who it is for, in one line each
 
