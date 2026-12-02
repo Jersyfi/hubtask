@@ -592,6 +592,11 @@ func (g GetCapabilities) Execute(ctx context.Context, actor appshared.ActorConte
 			"max_board_elements":    int64(whiteboard.MaxElements),
 			"max_board_scene_bytes": int64(whiteboard.MaxSceneBytes),
 			"max_board_files":       int64(whiteboard.MaxFiles),
+			// What a conversion reads (specification.md §4.3, §2.9): a text given inline, and a
+			// native package, which a client refuses to write past these before it is saved.
+			"max_convert_content": int64(whiteboard.MaxConvertContent),
+			"max_package_entries": int64(whiteboard.MaxPackageEntries),
+			"max_package_bytes":   int64(whiteboard.MaxArchiveYield),
 		},
 		Features: map[string]bool{
 			// What is configured, not what is implemented. A client uses this to decide whether

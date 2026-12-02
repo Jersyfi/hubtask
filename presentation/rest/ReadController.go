@@ -44,6 +44,11 @@ func (c *RestController) read(
 
 	out, err := c.UseCases.Invoke(r.Context(), name, actor, in)
 	if err != nil {
+		// A use case that refuses for a while says how long in a parameter; the header is this
+		// layer's (api-guidelines.md §6).
+		if seconds := retryAfterOf(err); seconds != "" {
+			w.Header().Set("Retry-After", seconds)
+		}
 		WriteProblem(w, err, requestID)
 		return nil, false
 	}

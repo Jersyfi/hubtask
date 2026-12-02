@@ -114,6 +114,7 @@ import (
 	auditadapter "github.com/Jersyfi/hubtask/infrastructure/audit"
 	"github.com/Jersyfi/hubtask/infrastructure/automation"
 	"github.com/Jersyfi/hubtask/infrastructure/backupstorage"
+	"github.com/Jersyfi/hubtask/infrastructure/boardfile"
 	calendarpushadapter "github.com/Jersyfi/hubtask/infrastructure/calendarpush"
 	chatbotadapter "github.com/Jersyfi/hubtask/infrastructure/chatbot"
 	"github.com/Jersyfi/hubtask/infrastructure/clamd"
@@ -2624,6 +2625,15 @@ func run() error {
 		whiteboardservice.TrashWhiteboard{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.RestoreWhiteboard{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ExportWhiteboard{Studio: boardStudio}.Descriptor(),
+		whiteboardservice.ConvertWhiteboardFile{
+			Studio: boardStudio, Converter: boardfile.New(), Store: mediaStore, MaxUploadBytes: cfg.Request.MaxUploadBytes,
+			Slots: whiteboardservice.NewConvertSlots(),
+			Ingest: mediaservice.IngestMedia{
+				Objects: mediaObjects, Store: mediaStore, Guard: mediaGuard, Jobs: jobs,
+				UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Config: cfg,
+				Text: forms, Scanner: mediaScanner,
+			},
+		}.Descriptor(),
 		whiteboardservice.ListWhiteboardVersions{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ReadWhiteboardVersion{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.NameWhiteboardVersion{Studio: boardStudio}.Descriptor(),

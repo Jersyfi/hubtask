@@ -189,6 +189,7 @@ func Descriptors() []usecase.Descriptor {
 		whiteboardservice.TrashWhiteboard{}.Descriptor(),
 		whiteboardservice.RestoreWhiteboard{}.Descriptor(),
 		whiteboardservice.ExportWhiteboard{}.Descriptor(),
+		whiteboardservice.ConvertWhiteboardFile{}.Descriptor(),
 		whiteboardservice.ListWhiteboardVersions{}.Descriptor(),
 		whiteboardservice.ReadWhiteboardVersion{}.Descriptor(),
 		whiteboardservice.NameWhiteboardVersion{}.Descriptor(),
