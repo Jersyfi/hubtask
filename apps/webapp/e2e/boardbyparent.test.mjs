@@ -285,6 +285,20 @@ test('chromium: the columns\' heads stand once above the lanes, each lane only c
   assert.deepEqual(errors(), []);
 });
 
+test('chromium: 1440 — a card with a long epic stands inside its column (scene #s5)', async (t) => {
+  const was = CHECKOUT.title;
+  CHECKOUT.title = 'Checkout redesign for every market, every currency and every saved wallet';
+  t.after(() => { CHECKOUT.title = was; });
+  const { page, errors } = await board(t);
+  await page.getByRole('heading').filter({ hasText: 'Checkout redesign for every market' }).waitFor({ timeout: 5_000 });
+  const over = await page.locator('[data-column-zone]').evaluateAll((zones) => zones.flatMap((zone) => {
+    const edge = zone.getBoundingClientRect().right;
+    return [...zone.querySelectorAll('[data-card]')].filter((card) => card.getBoundingClientRect().right > edge + 0.5).map((card) => card.textContent.trim().slice(0, 40));
+  }));
+  assert.deepEqual(over, [], 'no card stands past its column');
+  assert.deepEqual(errors(), []);
+});
+
 test('chromium: a card dropped on another lane is put under that lane\'s epic (UC-WRK-50 check 3, the parent)', async (t) => {
   const { page, written, errors } = await board(t, { height: 1600 });
   const card = page.locator('[data-card]').filter({ hasText: 'Update the store screenshots' });

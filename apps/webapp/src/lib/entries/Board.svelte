@@ -1812,7 +1812,8 @@
   .lanes-head,
   .board[data-lanes] .lane-columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-100); align-items: start; }
   .board[data-lanes] .lane-columns { align-items: stretch; }
-  .board[data-lanes] .zone > :global(.column) { flex: 1; block-size: 100%; box-sizing: border-box; }
+  /* A column takes its share of the lane and no more: a long parent chip ends in an ellipsis. */
+  .board[data-lanes] .zone > :global(.column) { flex: 1; min-inline-size: 0; block-size: 100%; box-sizing: border-box; }
   .board[data-lanes] .add-column { align-self: flex-start; }
   /* A lane by parent is headed across the whole lane, its parent in a box (scene #s5). */
   .parent-lane { align-self: stretch; border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); overflow: hidden; }
