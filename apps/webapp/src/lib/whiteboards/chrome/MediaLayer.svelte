@@ -44,8 +44,8 @@
     style:inline-size={`${each.width * view.zoom}px`}
   >
     {#if each.problem}
-      <span class="name wraps"><Icon name="circle-alert" size="sm" />{each.name}</span>
-      <span class="sub">{t('app.whiteboards.upload_failed', { reason: each.problem })}</span>
+      <span class="name" title={each.name}><Icon name="circle-alert" size="sm" /><span class="cut">{each.name}</span></span>
+      <span class="sub" title={t('app.whiteboards.upload_failed', { reason: each.problem })}>{t('app.whiteboards.upload_failed', { reason: each.problem })}</span>
       <span class="acts">
         {#if each.canRetry}
           <Button size="sm" tone="secondary" aria-label={t('app.whiteboards.upload_retry_named', { name: each.name })} onclick={() => store.uploads.retry(each.id)}>{t('app.whiteboards.upload_retry')}</Button>
@@ -78,14 +78,18 @@
   /* A placeholder stands on its box, at the board's zoom, on the sunken surface (scene media); never wider than the board's view. */
   /* At least as large as its name, its share and Cancel need however far out the board is: the act's cells are laid this far apart (place.ts). */
   .upload { position: absolute; inset-block-start: 0; inset-inline-start: 0; transform-origin: 0 0; box-sizing: border-box; min-inline-size: var(--layout-upload-least); max-inline-size: calc(100% - 2 * var(--sp-300)); min-block-size: var(--layout-upload-least-block); display: flex; flex-direction: column; gap: var(--sp-050); padding: var(--sp-100) var(--sp-150); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
-  /* The name in the primary tone, the reason in the secondary, both kept inside the box (scene media). */
+  /* The name in the primary tone on one line, the reason in the secondary on two at most, the rest
+     in their titles: a failed placeholder is as tall as the act's cells leave it however long its
+     words are, so the next row's placeholder never stands on it (place.ts, actLayout). */
   /* Centred on its box's middle line. */
   .upload { translate: 0 -50%; }
+  /* On its way it holds less than its least height: its name, bar and Cancel stand in the middle. */
+  .upload:not(.failed) { justify-content: center; }
   .upload.failed { border: var(--bw-thick) dashed var(--status-danger-border); border-radius: var(--r-xs); background: var(--status-danger-surface); color: var(--text-primary); }
-  .upload.failed .sub { color: var(--text-secondary); font-size: var(--fs-075); overflow-wrap: anywhere; }
+  .upload.failed .sub { color: var(--text-secondary); font-size: var(--fs-075); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .cut { overflow: hidden; text-overflow: ellipsis; }
+  .upload.failed .acts { margin-block-start: auto; }
   .upload.failed :global(svg) { flex: none; color: var(--status-danger-text); }
-  .name.wraps { align-items: flex-start; white-space: normal; overflow-wrap: anywhere; }
-  .acts { flex-wrap: wrap; }
   /* On its way, the name stands quiet in the secondary tone and regular weight; failed, it leads (scene media). */
   .upload:not(.failed) .name { color: var(--text-secondary); font-weight: var(--fw-regular); }
   .name { display: flex; align-items: center; gap: var(--sp-050); font-size: var(--fs-075); font-weight: var(--fw-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
