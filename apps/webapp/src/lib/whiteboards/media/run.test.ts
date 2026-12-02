@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { placeAll, uploadPages } from './run.ts';
+import { Placing, placeAll, uploadPages } from './run.ts';
 
 const unhandled: unknown[] = [];
 process.on('unhandledRejection', (reason) => unhandled.push(reason));
@@ -141,4 +141,34 @@ test('placing goes one after the other, stops at a cancel before the next, and s
   const refused = await placeAll(['a', 'b', 'c'], async (id) => { if (id === 'b') throw new Error('full'); }, new AbortController().signal);
   assert.ok('failed' in refused);
   assert.equal(refused.placed, 1);
+});
+
+test('a PDF of 50 pages whose 30th placing fails: placed again, the act starts at the 30th, so the board holds 50 files for 50 pages', async () => {
+  const ids = Array.from({ length: 50 }, (_, i) => `page-${i + 1}`);
+  // The server: a placing kept as long as the board, the same upload placed twice counted once.
+  const held = new Set<string>();
+  const sent: string[] = [];
+  let isRefusing = true;
+  const place = async (id: string) => {
+    sent.push(id);
+    if (id === 'page-30' && isRefusing) { isRefusing = false; throw new Error('rate limited'); }
+    held.add(id);
+  };
+  const placing = new Placing(ids);
+  const first = await placing.run(place, new AbortController().signal);
+  assert.ok('failed' in first);
+  assert.equal(placing.placed, 29);
+  const again = await placing.run(place, new AbortController().signal);
+  assert.ok('done' in again);
+  assert.equal(placing.placed, 50);
+  assert.equal(held.size, 50);
+  // Nothing placed before the failure is sent again.
+  assert.deepEqual(sent.slice(30), ids.slice(29));
+  assert.equal(sent.filter((id) => id === 'page-1').length, 1);
+  // Cancelled before its first placing, a run places nothing and keeps its count.
+  const done = new Placing(ids);
+  const gone = new AbortController();
+  gone.abort();
+  assert.ok('cancelled' in (await done.run(place, gone.signal)));
+  assert.equal(done.placed, 0);
 });

@@ -104,3 +104,28 @@ export async function placeAll(
   if (signal.aborted) return { cancelled: true, placed };
   return { done: placed, placed };
 }
+
+/**
+ * An act's uploads to place, holding how many are placed (§8.4): run again after a failure, it
+ * starts at the first one not placed. The server counts a placing for as long as the board lives,
+ * so what it took is never sent again, and nothing that is up is uploaded again.
+ */
+export class Placing {
+  readonly #ids: readonly string[];
+  #placed = 0;
+
+  constructor(ids: readonly string[]) {
+    this.#ids = ids;
+  }
+
+  /** How many of the act's uploads the board holds. */
+  get placed(): number {
+    return this.#placed;
+  }
+
+  async run(place: (id: string) => Promise<unknown>, signal: AbortSignal): Promise<Outcome<number> & { readonly placed: number }> {
+    const outcome = await placeAll(this.#ids.slice(this.#placed), place, signal);
+    this.#placed += outcome.placed;
+    return outcome;
+  }
+}

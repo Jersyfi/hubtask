@@ -61,7 +61,8 @@ function pdfOf(n) {
  * The media of this walk's workspace: staging, the bytes, the confirmation that judges the type,
  * the record and its download, and the board's placing. `hold` keeps a file's bytes until the walk
  * lets them go; `refuse` answers a file's confirmation as the server does for a type it does not
- * see in the bytes, once.
+ * see in the bytes, once; `refusePlacing` answers the nth placing from now with a problem. A placing
+ * counts once per upload, as the server keeps it (`placedCount`, the board's `file_count`).
  */
 function mediaStore() {
   const objects = new Map();
@@ -70,6 +71,8 @@ function mediaStore() {
   const refused = new Set();
   const cut = new Set();
   const placing = { gate: undefined };
+  const placingRefusals = new Map();
+  let placings = 0;
   let next = 0;
   const later = new Date(Date.now() + 10 * 60_000).toISOString();
   const recordOf = (id) => {
@@ -80,6 +83,8 @@ function mediaStore() {
     sent, objects, placing,
     hold(name) { let release; const gate = new Promise((resolve) => (release = resolve)); held.set(name, gate); return release; },
     refuse(name) { refused.add(name); },
+    refusePlacing(nth, problem) { placingRefusals.set(placings + nth, problem); },
+    placedCount() { return [...objects.values()].filter((o) => o.placed).length; },
     /** The connection drops whenever a file's bytes go, until the answer heals it. */
     cut(name) { cut.add(name); return () => cut.delete(name); },
     async answer(route, path, method) {
@@ -126,6 +131,12 @@ function mediaStore() {
         const { media_id: id } = request.postDataJSON();
         if (placing.gate) await placing.gate;
         const o = objects.get(id);
+        placings += 1;
+        const problem = placingRefusals.get(placings);
+        if (problem) {
+          sent.push(['place refused', o?.name]);
+          return route.fulfill({ status: problem.status, contentType: 'application/problem+json', body: JSON.stringify(problem) });
+        }
         if (o) o.placed = true;
         sent.push(['place', o?.name]);
         return route.fulfill({ json: { media_id: id } });
@@ -154,7 +165,7 @@ async function open(browser, { elements = [NOTE], writable = true, clock = false
       saved.push(body);
       return route.fulfill({ json: boardOf(body.elements ?? elements) });
     }
-    if (path === `/whiteboards/${BOARD_ID}`) { reads.push(path); return route.fulfill({ json: boardOf(elements, writable) }); }
+    if (path === `/whiteboards/${BOARD_ID}`) { reads.push(path); return route.fulfill({ json: { ...boardOf(elements, writable), file_count: media.placedCount() } }); }
     if (path === `/whiteboards/${BOARD_ID}/comments`) return route.fulfill({ json: { data: [] } });
     if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(path)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -425,6 +436,54 @@ test('chromium: a PDF\'s page whose upload fails stops the act with its reason, 
   const elements = (await all).postDataJSON().elements;
   assert.equal(elements.filter((e) => e.kind === 'IMAGE').length, 4);
   assert.equal(store.sent.filter(([what]) => what === 'place').length, 4);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a placing that fails keeps what is up: Try again places the rest and uploads nothing again, so the board holds as many files as it draws; a full board offers no Try again (§8.4)', async (t) => {
+  const { page, context, failures, canvas, media: store } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  await canvas.focus();
+  const fileCount = () => page.evaluate(async (id) => (await (await fetch(`/api/v1/whiteboards/${id}`)).json()).file_count, BOARD_ID);
+  const count = (what, name) => store.sent.filter(([w, n]) => w === what && (name === undefined || n === name)).length;
+  const busy = { status: 429, code: 'rate_limited' };
+  // A PDF of four pages whose third placing is refused once.
+  store.refusePlacing(3, busy);
+  await dropFiles(page, [{ name: 'Plan.pdf', type: 'application/pdf', b64: pdfOf(4) }], { x: 600, y: 300 });
+  const menu = page.getByRole('menu', { name: 'Plan.pdf · 4 pages' });
+  await menu.waitFor({ timeout: 10_000 });
+  await menu.getByRole('menuitem', { name: /As its pages/ }).click();
+  const pdf = page.getByRole('group', { name: 'Plan.pdf' });
+  await pdf.getByRole('button', { name: /^Try again/ }).waitFor({ timeout: 10_000 });
+  assert.deepEqual([count('stage'), count('place'), count('place refused')], [4, 2, 1]);
+  const pages = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'IMAGE').length === 4);
+  await pdf.getByRole('button', { name: /^Try again/ }).click();
+  const drawn = (await pages).postDataJSON().elements.filter((e) => e.kind === 'IMAGE');
+  assert.equal(count('stage'), 4, 'a page was uploaded again');
+  assert.equal(new Set(drawn.map((e) => e.media_id)).size, 4);
+  assert.equal(await fileCount(), drawn.length, 'the board holds files no object draws');
+  // The one-time file hint and the pages' bar stand where the next placeholder will.
+  await page.locator('[data-board-file-hint]').getByRole('button').click();
+  await page.keyboard.press('Escape');
+
+  // One file whose placing is refused once: tried again, the same upload is placed.
+  store.refusePlacing(1, busy);
+  await dropFiles(page, [{ name: 'Notes.txt', type: 'text/plain', size: 32 }], { x: 700, y: 600 });
+  const notes = page.getByRole('group', { name: 'Notes.txt' });
+  await notes.getByRole('button', { name: /^Try again/ }).waitFor({ timeout: 10_000 });
+  const card = saveWhere(page, (elements) => elements.some((e) => e.kind === 'FILE'));
+  await notes.getByRole('button', { name: /^Try again/ }).click();
+  await card;
+  assert.equal(count('stage', 'Notes.txt'), 1, 'the file was uploaded again');
+  assert.equal(await fileCount(), 5);
+
+  // A board full of files: no try can pass, so the placeholder offers Remove alone.
+  store.refusePlacing(1, { status: 409, code: 'conflict', detail_code: 'whiteboards.media_full', params: { maximum: '200' } });
+  await dropFiles(page, [{ name: 'Late.txt', type: 'text/plain', size: 32 }], { x: 700, y: 600 });
+  const late = page.getByRole('group', { name: 'Late.txt' });
+  await late.getByText('A whiteboard may hold at most 200 files.', { exact: false }).waitFor({ timeout: 10_000 });
+  assert.equal(await late.getByRole('button', { name: /Try again/ }).count(), 0);
+  await late.getByRole('button', { name: /^Remove/ }).click();
+  await late.waitFor({ state: 'detached', timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 

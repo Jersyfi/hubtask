@@ -13,7 +13,8 @@
  * Every act runs in one order (`specification-client.md` §8.4): the board's room is asked before
  * anything is staged, then the files go up, then they are placed on the board - which the server
  * keeps - only when the act is about to be put and still fits, then the act is put. A cancel, a
- * refusal or the board being left places nothing further.
+ * refusal or the board being left places nothing further; a placing that fails keeps what is up,
+ * and *Try again* places it, never uploading it again.
  */
 
 import { DEFAULT_SIZE, elementId, type Element, type Point } from '@hubtask/whiteboard';
@@ -25,7 +26,7 @@ import { formatFileSize } from '../../i18n/bytes.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { renderProblem } from '../../problem.ts';
 import { SIZES_AT_ONCE, fewAtATime, naturalSize } from './natural.ts';
-import { placeAll, uploadPages } from './run.ts';
+import { Placing, uploadPages, type PageUp } from './run.ts';
 import { PDF_PAGES_MOST, PDF_PAGE_WIDTH, PICTURE_TYPES, kindOfFile, pageFileName, pagesRow, pictureBox, shortOf, type Room } from './place.ts';
 
 /** One file on its way: where it stands on the board, how far it is, and why it failed. */
@@ -41,7 +42,7 @@ export interface Placeholder {
   /** A PDF put as its pages: how many of them are up. */
   readonly isPages: boolean;
   problem: string | undefined;
-  /** Whether trying again can succeed: not for a file too large, empty or of a type refused. */
+  /** Whether trying again can succeed: not for a refusal no try passes, such as a file too large or a board full of files. */
   canRetry: boolean;
 }
 
@@ -80,8 +81,6 @@ interface Up {
   readonly element: Element & { media_id: string };
   readonly name: string;
   readonly placeholderId: string;
-  /** Tries the file again on its own, where its placing failed. */
-  readonly again: () => void;
 }
 
 /** One act's files that are not PDFs: how many are still on their way, and what is up. */
@@ -103,8 +102,14 @@ class Act {
   }
 }
 
-/** Refusals that the same file meets again however often it is tried. */
-const FINAL = new Set(['media.too_large', 'media.size_required', 'media.content_required', 'media.type_mismatch', 'media.file_name_too_long', 'media.file_name_invalid', 'media.infected', 'media.too_large_to_scan']);
+/**
+ * Refusals that the same file meets again however often it is tried: of its upload, and of its
+ * placing (a board full of files, an upload it may not place, one staged for another use).
+ */
+const FINAL = new Set([
+  'media.too_large', 'media.size_required', 'media.content_required', 'media.type_mismatch', 'media.file_name_too_long', 'media.file_name_invalid', 'media.infected', 'media.too_large_to_scan',
+  'whiteboards.media_full', 'whiteboards.media_not_found', 'media.usage_mismatch',
+]);
 
 /** Refusals whose server sentence speaks to a developer: the placeholder's own words instead. */
 const OWN_WORDS: Readonly<Record<string, string>> = {
@@ -125,6 +130,9 @@ function reasonOf(error: unknown): { text: string; isFinal: boolean } {
   const rendered = renderProblem(error as never, messages);
   return { text: rendered.sentence ?? rendered.message, isFinal };
 }
+
+/** The middle of a placeholder's box: where its file stands again when it is tried again. */
+const centreOf = (box: { x: number; y: number; width: number; height: number }): Point => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 
 export class Uploads {
   /** Every placeholder on the board now, in the order they were put. */
@@ -299,7 +307,7 @@ export class Uploads {
           await this.#host.place(each.element.media_id);
         } catch (error) {
           const placeholder = this.placeholders.find((p) => p.id === each.placeholderId);
-          if (placeholder) this.#failed(placeholder, error, each.again);
+          if (placeholder) this.#failed(placeholder, error, () => this.#placeAgain(each, placeholder));
           continue;
         }
         // Cancelled while it was placed: the placement stands, the object is not put.
@@ -315,6 +323,14 @@ export class Uploads {
       placed.map((each) => each.element),
       placed.length === 1 ? t('app.whiteboards.file_put', { name: placed[0]!.name }) : t('app.whiteboards.files_put', { count: placed.length }),
     );
+  }
+
+  /** A file up whose placing failed, placed again as it is, under a placeholder at its place, and put alone. */
+  #placeAgain(up: Up, at: Placeholder): void {
+    const placeholder = this.#placeholder(up.name, centreOf(at), at);
+    placeholder.sent = 1;
+    placeholder.total = 1;
+    void this.#finish([{ ...up, placeholderId: placeholder.id }], () => {});
   }
 
   /**
@@ -356,7 +372,6 @@ export class Uploads {
         placeholderId: placeholder.id,
         element: { id: elementId(), kind: isPicture ? 'IMAGE' : 'FILE', x: Math.round(centre.x - box.width / 2), y: Math.round(centre.y - box.height / 2), width: box.width, height: box.height, media_id: object.id },
         name: file.name,
-        again,
       });
     } catch (error) {
       if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
@@ -389,7 +404,8 @@ export class Uploads {
    * A PDF's pages, one after the other on one canvas at 1,200 pixels and a ratio of 1, each a JPEG
    * uploaded while the next is drawn (two at most at once, `uploadPages`); every page placed and put
    * in one step once all are up, each in a frame in a row from the PDF's place (§8.4). A page that
-   * fails stops the act with its own reason; *Try again* runs the whole act again.
+   * fails to go up stops the act with its own reason, and *Try again* runs the whole act again; a
+   * placing that fails keeps the pages, and *Try again* places those not yet placed.
    */
   async #putPages(waiting: Waiting): Promise<void> {
     const { file, doc } = waiting;
@@ -420,17 +436,8 @@ export class Uploads {
       );
       if ('cancelled' in drawn || !this.#stands(placeholder.id)) return;
       if ('failed' in drawn) { failed(drawn.failed); return; }
-      const pages = drawn.done;
-      // Placed only where the act still fits as it is about to be put.
       held();
-      if (!this.#admits(2 * count, count)) { this.#forget(placeholder.id); return; }
-      const giveBack = this.#hold(2 * count, count);
-      const placed = await placeAll(pages.map((page) => page.mediaId), (id) => this.#host.place(id), controller.signal).finally(giveBack);
-      if ('cancelled' in placed || !this.#stands(placeholder.id)) return;
-      if ('failed' in placed) { failed(placed.failed); return; }
-      this.#forget(placeholder.id);
-      const topLeft = { x: placeholder.x, y: placeholder.y };
-      this.#host.put(pagesRow(pages, topLeft, (n) => t('app.whiteboards.pdf_page', { n: String(n) }), () => elementId()), t('app.whiteboards.pdf_pages_put', { count: String(pages.length) }));
+      await this.#placePages(placeholder, drawn.done, new Placing(drawn.done.map((page) => page.mediaId)), controller);
     } catch (error) {
       failed(error);
     } finally {
@@ -439,6 +446,34 @@ export class Uploads {
       canvas.height = 0;
       void doc.destroy();
     }
+  }
+
+  /**
+   * A PDF's pages up, placed where the act still fits as it is about to be put, then put as a row
+   * from the placeholder's place. A placing that fails says why, and *Try again* places the pages
+   * not yet placed under a placeholder at the same place.
+   */
+  async #placePages(placeholder: Placeholder, pages: readonly PageUp[], placing: Placing, controller: AbortController): Promise<void> {
+    const count = pages.length;
+    // The pages placed before a failure are counted in the board's files already.
+    if (!this.#admits(2 * count, count - placing.placed)) { this.#forget(placeholder.id); return; }
+    const giveBack = this.#hold(2 * count, count - placing.placed);
+    const placed = await placing.run((id) => this.#host.place(id), controller.signal).finally(giveBack);
+    if ('cancelled' in placed || !this.#stands(placeholder.id)) return;
+    if ('failed' in placed) {
+      this.#failed(placeholder, placed.failed, () => {
+        const again = this.#placeholder(placeholder.name, centreOf(placeholder), placeholder, true);
+        again.sent = count;
+        again.total = count;
+        const stop = new AbortController();
+        this.#aborts.set(again.id, stop);
+        void this.#placePages(again, pages, placing, stop);
+      });
+      return;
+    }
+    this.#forget(placeholder.id);
+    const topLeft = { x: placeholder.x, y: placeholder.y };
+    this.#host.put(pagesRow(pages, topLeft, (n) => t('app.whiteboards.pdf_page', { n: String(n) }), () => elementId()), t('app.whiteboards.pdf_pages_put', { count: String(pages.length) }));
   }
 
   /** A PDF's pages tried again: read once more and run as pages, without asking again. */
