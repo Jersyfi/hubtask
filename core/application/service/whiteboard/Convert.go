@@ -145,18 +145,17 @@ func (h ConvertWhiteboardFile) Execute(ctx context.Context, actor appshared.Acto
 	if err := h.judgeKept(ctx, actor, &result, minted); err != nil {
 		return Conversion{}, h.timedOut(ctx, err)
 	}
-	if cmd.DryRun {
-		for _, each := range pictures {
-			result.Files = append(result.Files, ConvertedFile{ElementIDs: naming(result.Scene, shared.ID(each.Ref))})
-		}
-	} else if err := h.store(ctx, actor, &result, pictures); err != nil {
-		return Conversion{}, h.timedOut(ctx, err)
-	}
 	if err := h.check(&result, cmd.DryRun); err != nil {
 		return Conversion{}, err
 	}
 	if cmd.DryRun {
+		for _, each := range pictures {
+			result.Files = append(result.Files, ConvertedFile{ElementIDs: naming(result.Scene, shared.ID(each.Ref))})
+		}
 		return result, nil
+	}
+	if err := h.store(ctx, actor, &result, pictures); err != nil {
+		return Conversion{}, h.timedOut(ctx, err)
 	}
 	return result, h.timedOut(ctx, h.finish(ctx, actor, cmd, &result))
 }

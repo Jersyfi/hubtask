@@ -359,3 +359,15 @@ func TestTheConversionsInputIsReadAsSent(t *testing.T) {
 		t.Fatalf("a point off the board: %v", err)
 	}
 }
+
+// §6.6: the result is judged (step 7) before anything is stored (step 8); a result the scene's
+// bounds refuse stores nothing.
+func TestAResultTheSceneRefusesStoresNothing(t *testing.T) {
+	refused := pictured()
+	refused.Scene.Elements = append(refused.Scene.Elements, domain.Element{ID: "a", Kind: domain.KindSticky, Width: 1, Height: 1})
+	h, _, sink, stored := converting(gate{}, &converter{converted: refused})
+	_, err := h.Execute(t.Context(), actor(anna), ConvertCommand{HubID: hub, Content: inline("x")})
+	if detail(err) != "whiteboards.convert_defect" || len(stored.stored) != 0 || len(sink.entries) != 0 {
+		t.Fatalf("err %v, stored %d, audited %d", err, len(stored.stored), len(sink.entries))
+	}
+}
