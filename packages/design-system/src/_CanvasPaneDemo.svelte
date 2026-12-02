@@ -11,15 +11,17 @@
   let opener = $state<HTMLElement | null>(null);
 </script>
 
+<!-- Passed only where the story asks for it: a pane without acts draws no foot. -->
+{#snippet acts()}
+  <Button size="sm" icon="copy">Copy as picture</Button><Button size="sm" tone="primary" icon="download">Export PDF</Button>
+{/snippet}
+
 <div class="canvas">
   <div class="opener" bind:this={opener}><Button size="sm" onclick={() => (isOpen = !isOpen)}>Comments</Button></div>
-  <CanvasPane title="Comments" {icon} closeLabel="Close" {isOpen} onClose={() => { isOpen = false; opener?.querySelector('button')?.focus(); }}>
+  <CanvasPane title="Comments" {icon} closeLabel="Close" {isOpen} onClose={() => { isOpen = false; opener?.querySelector('button')?.focus(); }} foot={hasFoot ? acts : undefined}>
     {#each ['Flaky tests cost half a day', 'Who books the room?', 'Move the review to Tuesday'] as thread (thread)}
       <p class="thread">{thread}</p>
     {/each}
-    {#snippet foot()}
-      {#if hasFoot}<Button size="sm" icon="copy">Copy as picture</Button><Button size="sm" tone="primary" icon="download">Export PDF</Button>{/if}
-    {/snippet}
   </CanvasPane>
 </div>
 
