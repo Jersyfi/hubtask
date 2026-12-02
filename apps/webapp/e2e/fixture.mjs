@@ -38,6 +38,30 @@ export const DEFAULT_STRUCTURE = {
   locks: {},
   counts_clipped: null,
 };
+/**
+ * The ladder a server answers beside the old `levels` member (`ReadLadder`): each system level of
+ * its shape, its children those of the system level the ladder holds, the first standing alone
+ * and the task the board's.
+ */
+const SYSTEM_RUNGS = {
+  TASK: { key: 'task', children: ['work_package', 'activity'], standalone: true, board: true },
+  WORK_PACKAGE: { key: 'work_package', children: ['activity'], standalone: false, board: false },
+  ACTIVITY: { key: 'activity', children: [], standalone: false, board: false },
+};
+export function ladderOf(levels) {
+  const keys = levels.map((level) => SYSTEM_RUNGS[level.type].key);
+  const ladder = levels.map((level) => {
+    const rung = SYSTEM_RUNGS[level.type];
+    return {
+      key: rung.key, shape: level.type, name: level.name ?? null, done_name: level.done_name ?? null,
+      children: rung.children.filter((child) => keys.includes(child)), standalone: rung.standalone, nests: 0, board: rung.board,
+    };
+  });
+  if (!ladder.some((rung) => rung.standalone)) ladder[0].standalone = true;
+  return ladder;
+}
+/** A structure's settings with the ladder the server answers for their levels. */
+const laddered = (settings) => ({ ...settings, ladder: ladderOf(settings.levels) });
 export const HUB = { id: '01a0e2e0-0000-7000-8000-000000000002', type: 'HUB', parent_id: null, name: 'House', order_key: 'a0', version: 1, structure: DEFAULT_STRUCTURE };
 export const COLLECTION = { id: '01a0e2e0-0000-7000-8000-000000000003', type: 'COLLECTION', parent_id: HUB.id, name: 'Kitchen', description: 'The renovation, room by room.', order_key: 'a0', version: 1, structure: DEFAULT_STRUCTURE, handle: 'kitchen' };
 /** One that was put aside: out of the tree, and the only thing the archive screen should find. */
@@ -609,6 +633,7 @@ const structureOf = (levels, counts, extra = {}) => ({
     levels: levels.map((type) => ({ type, name: null })),
     fields: Object.fromEntries(levels.map((type) => [type, { capabilities: MANIFEST.item_types.find((t) => t.type === type).capabilities }])),
     counts,
+    ladder: ladderOf(levels.map((type) => ({ type, name: null }))),
   },
   sources: { levels: 'COLLECTION', fields: 'COLLECTION', views: 'DEFAULT', counts: 'COLLECTION', completion: 'DEFAULT', capture: 'DEFAULT', celebration: 'DEFAULT', automation: 'DEFAULT' },
   locks: {},
@@ -653,9 +678,9 @@ export const AMOUNT_FIELD = { id: '01a0e2e0-0000-7000-8000-000000000070', collec
  * dates the workspace locked (Mara Lind set the locks). Shown where a walk asks for it
  * (`showStructures`) or the preview is started with `HUBTASK_FIXTURE_STRUCTURES=1`.
  */
-export const SHAPE_HUB = { id: '01a0e2e0-0000-7000-8000-000000000081', type: 'HUB', parent_id: null, name: 'Errands', order_key: 'a3', version: 1, structure: DEFAULT_STRUCTURE };
+export const SHAPE_HUB = { id: '01a0e2e0-0000-7000-8000-000000000081', type: 'HUB', parent_id: null, name: 'Errands', order_key: 'a3', version: 1, structure: { ...DEFAULT_STRUCTURE, settings: laddered(DEFAULT_STRUCTURE.settings) } };
 const own = (extra = {}) => ({ levels: 'COLLECTION', fields: 'COLLECTION', views: 'COLLECTION', counts: 'COLLECTION', completion: 'COLLECTION', capture: 'COLLECTION', celebration: 'COLLECTION', automation: 'DEFAULT', ...extra });
-export const PRESET_SETTINGS = {
+const PRESET_VALUES = {
   LIST: {
     levels: [{ type: 'TASK', name: null }],
     fields: { TASK: { capabilities: ['COMPLETION', 'HISTORY', 'CUSTOM_FIELDS'] } },
@@ -679,6 +704,7 @@ export const PRESET_SETTINGS = {
     counts: { figure: 'FLOW', field_key: null }, completion: 'MANUAL', capture: ['DATE', 'PERSON', 'LABEL'], celebration: 'ALL', automation: ['REQUIRED_BEYOND_FIRST_COLUMN'],
   },
 };
+export const PRESET_SETTINGS = Object.fromEntries(Object.entries(PRESET_VALUES).map(([key, settings]) => [key, laddered(settings)]));
 /** A container's structure in force, as every read of it carries one (the settings screen draws it). */
 export const presetStructure = (preset) => ({ preset, settings: PRESET_SETTINGS[preset], sources: own(), locks: {}, counts_clipped: null });
 /** Hubtask's four presets, as `GET /presets` answers them. */
@@ -687,7 +713,7 @@ export const SHAPES = {
   list: {
     id: '01a0e2e0-0000-7000-8000-000000000082', type: 'COLLECTION', parent_id: SHAPE_HUB.id, name: 'Shopping', order_key: 'a0', version: 1,
     structure: {
-      preset: 'LIST', settings: { ...PRESET_SETTINGS.LIST, levels: [{ type: 'TASK', name: 'item' }] }, sources: own(), locks: {}, counts_clipped: null,
+      preset: 'LIST', settings: laddered({ ...PRESET_SETTINGS.LIST, levels: [{ type: 'TASK', name: 'item' }] }), sources: own(), locks: {}, counts_clipped: null,
     },
   },
   locked: {
@@ -756,6 +782,7 @@ function structureRoute(route, request, url, path) {
     const change = request.postDataJSON();
     const settings = { ...structured.structure.settings, ...(change.preset ? PRESET_SETTINGS[change.preset] : {}), ...(change.settings ?? {}) };
     for (const name of change.reset ?? []) settings[name] = DEFAULT_STRUCTURE.settings[name];
+    if (change.settings?.levels || change.reset?.includes('levels')) settings.ladder = ladderOf(settings.levels);
     const kept = change.preset ? Object.keys(structured.structure.locks).filter((key) => !key.includes('.')) : [];
     for (const key of kept) settings[key] = structured.structure.settings[key];
     const written = { ...structured, version: structured.version + 1, structure: { ...structured.structure, preset: change.preset ?? structured.structure.preset, settings } };

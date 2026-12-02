@@ -940,7 +940,9 @@
                 lockReason={lockReason('levels')}
                 refusal={ladderRefusal}
                 onchange={(ladder) => draft && (draft = setValue(draft, 'ladder', ladder))}
-              />
+              >
+                {#snippet reset()}{@render resetOf('levels')}{/snippet}
+              </LadderSection>
             {:else if setting === 'levels'}
               <SettingRow label={titleOf(setting)} help={t('app.structure.levels_hint')} fieldWidth="lg" lockReason={lockReason('levels')} isChanged={draft.reset.includes(setting)}>
                 {#snippet source()}{@render chipFor(setting)}{/snippet}

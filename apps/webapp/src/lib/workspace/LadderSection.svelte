@@ -7,7 +7,7 @@
   // order (`levels.rank_order`), so the grip holds a rung's acts and nothing reorders (choice 467).
   // It changes the panel's one draft; the save bar saves it with the rest.
 
-  import { tick, untrack } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
 
   import { Icon, IconButton, Input, LadderEditor, Menu, Select, SourceChip, Button, type IconName, type MenuItem, type Rung, type RungColumn } from '@hubtask/design-system/components';
   import { labelTokens } from '@hubtask/design-system';
@@ -34,9 +34,11 @@
     /** A refusal of the last save that concerns the ladder, said under it. */
     refusal?: string;
     onchange: (ladder: LadderLevel[]) => void;
+    /** The reset of a ladder set here, beside where it comes from (UC-WRK-23 check 3). */
+    reset?: Snippet;
   }
 
-  const { container, structure, ladder, lockReason, refusal, onchange }: Props = $props();
+  const { container, structure, ladder, lockReason, refusal, onchange, reset }: Props = $props();
 
   const isHub = $derived(container.type === 'HUB');
   const hubId = $derived(isHub ? container.id : (container.parent_id ?? undefined));
@@ -252,6 +254,7 @@
       {/if}
     </ol>
     <p class="note" data-ladder-provenance>{provenance}</p>
+    {#if reset}<span class="reset">{@render reset()}</span>{/if}
   </section>
 
   <fieldset class="part starts">
@@ -339,6 +342,8 @@
   /* The scene's small heads over each part. */
   .label { margin: 0 0 var(--sp-100); padding: 0; color: var(--text-subtle); font-size: var(--fs-065); font-weight: var(--fw-semibold); text-transform: uppercase; letter-spacing: var(--ls-caps); }
   .note { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
+  .reset { justify-self: start; }
+  .reset:empty { display: none; }
 
   /* The scene's four steps on one line: a step narrows and wraps its own words before the path wraps. */
   .path { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--sp-100); margin: 0; padding: 0; list-style: none; }

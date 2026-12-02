@@ -238,6 +238,13 @@ test('chromium: the owner - a list offers what a list offers, and its panel says
     await toSection(page, SECTION_OF[setting]);
     const section = panel.locator(`[data-setting="${setting}"]`);
     assert.equal(await section.count(), 1, `${setting} missing`);
+    if (setting === 'levels') {
+      // The levels are the ladder: it says where it comes from in words, and resets what is set here.
+      assert.equal(await section.locator('[data-ladder]').count(), 1, 'the levels are not drawn as the ladder');
+      assert.equal((await section.locator('[data-ladder-provenance]').textContent()).trim(), 'This collection chose its own ladder. Another collection\'s ladder does not change.');
+      assert.equal(await section.getByRole('button', { name: 'Reset Levels' }).count(), 1, 'levels: reset');
+      continue;
+    }
     const chip = (await section.locator('.head button').first().textContent()).trim();
     assert.equal(chip, setting === 'automation' ? 'Default' : 'Set here', `${setting}: ${chip}`);
     assert.equal(await section.getByRole('button', { name: /^Reset / }).count(), setting === 'automation' ? 0 : 1, `${setting}: reset`);
