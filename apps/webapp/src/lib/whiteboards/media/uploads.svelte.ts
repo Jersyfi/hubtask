@@ -152,6 +152,7 @@ export class Uploads {
       const object = await media.upload(file, 'ATTACHMENT', {
         idempotencyKey: key,
         signal: controller.signal,
+        invalidates: [],
         onProgress: (sent, total) => { placeholder.sent = sent; placeholder.total = total; },
       });
       await whiteboards.placeMedia(this.#host.boardId, object.id);
@@ -213,7 +214,7 @@ export class Uploads {
         if (controller.signal.aborted) return;
         const page = new File([blob], pageFileName(file.name, n), { type: 'image/jpeg' });
         const at = n - 1;
-        const up: Promise<void> = media.upload(page, 'ATTACHMENT', { idempotencyKey: crypto.randomUUID(), signal: controller.signal })
+        const up: Promise<void> = media.upload(page, 'ATTACHMENT', { idempotencyKey: crypto.randomUUID(), signal: controller.signal, invalidates: [] })
           .then((object) => { pages[at] = { mediaId: object.id, ...size }; placeholder.sent += 1; })
           .finally(() => running.delete(up));
         running.add(up);

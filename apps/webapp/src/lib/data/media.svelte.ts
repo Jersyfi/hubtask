@@ -52,6 +52,11 @@ export interface UploadOptions {
    * a browser guesses for a `.csv` differs by platform, and the server judges the bytes anyway.
    */
   readonly contentType?: string;
+  /**
+   * What the staging and the confirmation make stale. Left out, every resource a screen watches
+   * is read again, twice per file; a board putting fifty pages names none.
+   */
+  readonly invalidates?: readonly string[];
 }
 
 class Media {
@@ -145,7 +150,7 @@ class Media {
         size: file.size,
         usage,
       },
-      { idempotencyKey: options.idempotencyKey },
+      { idempotencyKey: options.idempotencyKey, invalidates: options.invalidates },
     );
     options.onStaged?.(staged);
 
@@ -172,7 +177,7 @@ class Media {
       'POST',
       `${mediaPath(staged.id)}:confirm`,
       undefined,
-      { idempotencyKey: options.idempotencyKey },
+      { idempotencyKey: options.idempotencyKey, invalidates: options.invalidates },
     );
     this.#records = { ...this.#records, [sealed.id]: sealed };
     return sealed;
