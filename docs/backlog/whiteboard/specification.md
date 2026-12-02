@@ -1868,6 +1868,18 @@ them. A text format named in the request (`MARKDOWN`, `CSV`, `TSV`, `PLAIN_TEXT`
 no hex, `transparent` or `none` is the kind's own and counted `colour_nearest`. The departures from
 this section are in `build-plan.md` §10.
 
+**As F-1 built it, the second part.** A FreeMind arrow link starts at the node that holds it,
+whether or not that node carries an `ID`. `hubctl whiteboard export --package` (§5.8) is written by
+hand in `cmd/hubctl/WhiteboardPackage.go`: the native export, each file read through its record's
+download address and kept once under its hash, `hubtask-board.json` stored DEFLATE; it refuses a
+package past the capabilities' bounds before any file is read, and without `--package` it is the
+generated command. The package's entries (`packageEntries`) and the board an SVG carries
+(`carriedBoard`) are composed in `@hubtask/whiteboard`, by the export pane and by the round-trip
+test that writes `testdata/client/`. The integration tests of §10.1 for UC-CNV-11 checks 3, 8 and 9
+and UC-CNV-03 check 10, and §11.1's `TestAPackageOfFiveHundredPicturesConvertsInTime`, are in
+`test/integration/whiteboard_convert_test.go`; REST leaves out an element's member that is null, and
+the door test reads the two alike.
+
 ---
 
 ## 7. Templates and administration
