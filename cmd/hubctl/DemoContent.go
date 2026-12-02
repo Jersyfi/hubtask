@@ -32,6 +32,8 @@ type entryOptions struct {
 	start, due       string
 	fields           map[string]any
 	labels           []any
+	// level and partOf place an entry on a ladder: its level, and its parent in another place.
+	level, partOf string
 }
 
 func (d *demo) run(ctx context.Context) {
@@ -211,7 +213,7 @@ func (d *demo) item(ctx context.Context, key string, body map[string]any, o entr
 		}
 	}
 	for field, value := range map[string]any{"entry_type": o.entryType, "notes": o.notes, "assignee_id": o.assignee,
-		"start_at": o.start, "due_at": o.due} {
+		"start_at": o.start, "due_at": o.due, "level": o.level, "part_of_id": o.partOf} {
 		body[field] = value
 	}
 	if len(o.fields) > 0 {

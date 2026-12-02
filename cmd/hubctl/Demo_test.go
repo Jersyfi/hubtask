@@ -649,3 +649,97 @@ func TestTheShowcaseAddsTheOptionsItUsesAndPinsScrumsVersion(t *testing.T) {
 		}
 	}
 }
+
+// The portfolio's content (`--content portfolio`): the initiative ranks above the epic, each team's
+// epic names an initiative of the portfolio's hub as its parent in another place, and every hub
+// gets its ladder.
+func TestThePortfoliosEpicsArePartsOfItsInitiatives(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht", "--content", "portfolio"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	var levels []string
+	initiatives := map[string]bool{}
+	epics := 0
+	for _, w := range s.bodies {
+		switch {
+		case w.path == "/levels":
+			levels = append(levels, fmt.Sprint(w.body["key"], "@", w.body["position"]))
+		case w.path == "/items" && w.body["level"] == "initiative":
+			initiatives[w.id] = true
+		case w.path == "/items" && w.body["level"] == "epic":
+			epics++
+			if !initiatives[str(w.body["part_of_id"])] {
+				t.Errorf("the epic %q names no initiative as its parent: %v", w.body["title"], w.body["part_of_id"])
+			}
+		}
+	}
+	if strings.Join(levels, " ") != "epic@0 initiative@0" {
+		t.Errorf("the levels were made as %v, want the epic first and the initiative above it", levels)
+	}
+	if len(initiatives) != len(demoInitiatives) || epics != 6 {
+		t.Errorf("%d initiatives and %d epics were made", len(initiatives), epics)
+	}
+	ladders := 0
+	for _, c := range s.changes {
+		if strings.HasSuffix(c.path, "/structure") {
+			ladders++
+		}
+	}
+	if ladders != 1+len(demoTeams) {
+		t.Errorf("%d hubs got a ladder, want the portfolio's and each team's", ladders)
+	}
+}
+
+// A hub of the base alone has every product switched off; the Scrum hub's views are shared or the
+// person's own; each hub beside it changes an option of its products, so Settings → Products
+// shows changes there.
+func TestTheScrumWorkspacesHubsDifferInProductsViewsAndOptions(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht", "--content", "scrum"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	hubs := map[string]string{}
+	for _, w := range s.bodies {
+		if w.path == "/containers" && w.body["type"] == "HUB" {
+			hubs[w.id] = str(w.body["name"])
+		}
+	}
+	off, options := map[string]int{}, map[string]int{}
+	for _, c := range s.changes {
+		hub := hubs[str(c.body["hub_id"])]
+		if c.body["switch"] == "OFF" {
+			off[hub]++
+		}
+		if strings.Contains(c.path, "/options/") && hub != "" {
+			options[hub]++
+		}
+	}
+	if off["Team-Notizen"] != len(demoModules) {
+		t.Errorf("the notes hub switched %d products off, want all %d", off["Team-Notizen"], len(demoModules))
+	}
+	for _, hub := range []string{"Kunden-App", "Produkt-Wiki", "Retros und Workshops", "App-Support"} {
+		if options[hub] == 0 {
+			t.Errorf("%s changes no option", hub)
+		}
+	}
+	sharing := map[any]int{}
+	for _, w := range s.bodies {
+		if w.path == "/views" {
+			sharing[w.body["sharing"]]++
+		}
+	}
+	if sharing["SCOPE"] == 0 || sharing["PRIVATE"] == 0 {
+		t.Errorf("the views are shared %v, want some for everyone and some for the person", sharing)
+	}
+}
+
+func TestTheDemoRefusesAContentItDoesNotKnow(t *testing.T) {
+	s := serveShowcase(t)
+	if code, _, _ := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht", "--content", "waterfall"); code != exitUsage {
+		t.Fatalf("an unknown content set exits %d, want %d", code, exitUsage)
+	}
+	if len(s.creates) > 0 {
+		t.Errorf("an unknown content set made %v", s.creates)
+	}
+}
