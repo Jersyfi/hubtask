@@ -958,7 +958,7 @@ func inPositionOrder(changes []domain.BlockChange) []domain.BlockChange {
 		}
 	}
 	slices.SortStableFunc(added, func(a, b domain.BlockChange) int {
-		return levelPosition(a) - levelPosition(b)
+		return levelPosition(a.After) - levelPosition(b.After)
 	})
 	for i, slot := range slots {
 		changes[slot] = added[i]
@@ -967,11 +967,11 @@ func inPositionOrder(changes []domain.BlockChange) []domain.BlockChange {
 }
 
 // levelPosition is a new level's position; one that names none is inserted after those that do.
-func levelPosition(change domain.BlockChange) int {
-	if position, held := change.After["position"].(float64); held {
+func levelPosition(block domain.Block) int {
+	if position, held := block["position"].(float64); held {
 		return int(position)
 	}
-	if position, held := change.After["position"].(int); held {
+	if position, held := block["position"].(int); held {
 		return position
 	}
 	return maxPlannedPosition

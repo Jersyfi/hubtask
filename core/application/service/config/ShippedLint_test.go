@@ -131,7 +131,7 @@ func lintLadder(t *testing.T, template domain.Template) []string {
 		}
 		planned.Standalone, _ = change.After["standalone"].(bool)
 		var err error
-		if rank, err = rank.Planned(planned, levelPosition(change), 0, service.OrderKeyBetween); err != nil {
+		if rank, err = rank.Planned(planned, levelPosition(change.After), 0, service.OrderKeyBetween); err != nil {
 			t.Errorf("%s: its level %s cannot be made: %v", template.Key, change.Key, err)
 			return nil
 		}

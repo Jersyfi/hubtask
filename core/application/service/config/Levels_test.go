@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/config"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
@@ -39,14 +40,22 @@ func levelsAnswer(w *world, name string, in usecase.Input) (usecase.Output, erro
 		}
 		return usecase.Output{"data": rows, "page": map[string]any{"has_more": false}}, nil
 	case "CreateLevel":
+		// Inserted at its position among the levels, as CreateLevel places it.
 		row := map[string]any{"system": false}
 		maps.Copy(row, in)
-		w.levels = append(w.levels, row)
+		at := min(max(in.Int("position"), 0), len(w.levels))
+		w.levels = slices.Insert(w.levels, at, row)
 	case "ChangeLevel":
-		for _, row := range w.levels {
-			if row["key"] == key {
-				maps.Copy(row, in)
+		for i, row := range w.levels {
+			if row["key"] != key {
+				continue
 			}
+			maps.Copy(row, in)
+			if _, moved := in["position"]; moved {
+				w.levels = slices.Delete(w.levels, i, i+1)
+				w.levels = slices.Insert(w.levels, min(max(in.Int("position"), 0), len(w.levels)), row)
+			}
+			break
 		}
 	case "DeleteLevel":
 		w.levels = slices.DeleteFunc(w.levels, func(row map[string]any) bool { return row["key"] == key })
@@ -305,4 +314,73 @@ func TestALadderNamingALevelTheSameDocumentCreatesIsPlannedInOneStep(t *testing.
 	if strings.Join(created, " ") != "levels.epic levels.story" {
 		t.Errorf("the levels are created as %v, want epic before story", created)
 	}
+}
+
+// A workspace that takes the portfolio and Scrum in either order, or one of them alone, applies
+// each template's workspace part in one step, and an epic can be part of an initiative: a level
+// the workspace already has is reused where it stands, a new one placed by the template's ladder
+// (choice 781).
+func TestATemplatesLevelsArePlacedByItsLadder(t *testing.T) {
+	templates, err := newestBundled()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, order := range [][]string{
+		{"portfolio", "scrum_team"}, {"scrum_team", "portfolio"}, {"portfolio"}, {"scrum_team"},
+		{"scaled_agile"}, {"portfolio", "scaled_agile"}, {"scaled_agile", "portfolio"}, {"scrum_team", "scaled_agile"},
+		{"portfolio", "scrum_team", "scaled_agile"},
+	} {
+		t.Run(strings.Join(order, "+"), func(t *testing.T) {
+			f := newFixture()
+			f.world.levels = systemLevelRows()
+			// Each template's levels and its ladder, as a newer version than the bundled one; the fake
+			// catalogue holds no types or products, whose blocks the shipped tests hold.
+			for _, template := range templates {
+				template.Version += 100
+				template.Document = domain.Document{sectionLevels: template.Document[sectionLevels]}
+				f.store.templates = append(f.store.templates, template)
+			}
+			f.desk.Floor = &floorAt{reached: true}
+			for _, key := range order {
+				plan := invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": key})
+				if refusals, _ := plan["refusals"].([]usecase.Output); len(refusals) > 0 || plan["plan_hash"] == nil {
+					t.Fatalf("%s's workspace part is refused: %v", key, refusals)
+				}
+				applied := invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{
+					"document": plan["document"], "plan_hash": plan["plan_hash"], "template": plan["template"],
+				})
+				if applied["state"] != "APPLIED" {
+					t.Fatalf("%s is not applied: %v", key, applied)
+				}
+			}
+			var keys []string
+			for _, row := range f.world.levels {
+				keys = append(keys, text(row["key"]))
+			}
+			for _, made := range f.world.inputs["CreateLevel"] {
+				if slices.Contains([]string{"epic", "capability", "feature"}, text(made["key"])) && countOf(f.world.inputs["CreateLevel"], text(made["key"])) > 1 {
+					t.Errorf("the level %v is created twice", made["key"])
+				}
+			}
+			want := []string{}
+			for _, key := range []string{"initiative", "epic", "capability", "feature", "task", "work_package", "activity"} {
+				if slices.Contains(keys, key) {
+					want = append(want, key)
+				}
+			}
+			if !slices.Equal(keys, want) {
+				t.Errorf("the levels rank %v, want %v", keys, want)
+			}
+		})
+	}
+}
+
+func countOf(inputs []usecase.Input, key string) int {
+	n := 0
+	for _, in := range inputs {
+		if in.String("key") == key {
+			n++
+		}
+	}
+	return n
 }

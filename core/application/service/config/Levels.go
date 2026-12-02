@@ -4,7 +4,9 @@
 package config
 
 import (
+	"maps"
 	"reflect"
+	"slices"
 
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/config"
@@ -154,4 +156,100 @@ func ladderInput(change domain.BlockChange) usecase.Input {
 		}}
 	}
 	return usecase.Input{"settings": map[string]any{structureLadder: change.After[settingValueField]}}
+}
+
+// placedByLadder places the levels a template's workspace part brings (choice 781): a level the
+// workspace already has is reused where it stands; a new one goes directly below the lowest level
+// whose rung in the template's ladders names it as a child, else directly above the highest level
+// its own rung names as a child, among the levels in use and those placed before it. One the ladders anchor nowhere
+// keeps the template's position. Each new level's position is its place in the order that
+// results, so the plan, which runs them by position, inserts each where CreateLevel then puts it.
+func placedByLadder(document, now domain.Document, ladders ...domain.Document) domain.Document {
+	levels := document[sectionLevels]
+	if len(levels) == 0 {
+		return document
+	}
+	held := now[sectionLevels]
+	order := slices.SortedStableFunc(maps.Keys(held), func(a, b string) int {
+		return number(held[a]["position"]) - number(held[b]["position"])
+	})
+	parents, children := map[string][]string{}, map[string][]string{}
+	for _, ladder := range ladders {
+		rungs, _ := ladder[sectionStructure][structureLadder][settingValueField].([]any)
+		for _, raw := range rungs {
+			rung, _ := raw.(map[string]any)
+			named, _ := rung["children"].([]any)
+			for _, child := range named {
+				children[text(rung["key"])] = append(children[text(rung["key"])], text(child))
+				parents[text(child)] = append(parents[text(child)], text(rung["key"]))
+			}
+		}
+	}
+	var pending []string
+	for _, key := range slices.Sorted(maps.Keys(levels)) {
+		if _, kept := held[key]; !kept && levels[key] != nil {
+			pending = append(pending, key)
+		}
+	}
+	for placed := true; placed; {
+		placed = false
+		for _, key := range pending {
+			if slices.Contains(order, key) {
+				continue
+			}
+			if at := anchoredAt(order, parents[key], children[key]); at >= 0 {
+				order, placed = slices.Insert(order, at, key), true
+			}
+		}
+	}
+	slices.SortStableFunc(pending, func(a, b string) int { return levelPosition(levels[a]) - levelPosition(levels[b]) })
+	for _, key := range pending {
+		if !slices.Contains(order, key) {
+			order = slices.Insert(order, min(max(levelPosition(levels[key]), 0), len(order)), key)
+		}
+	}
+	// A level kept stays at its rank, which counts the levels of hubs this document does not list;
+	// a new one goes directly below the one before it, those made before it counted.
+	positions, next, made := map[string]float64{}, 0, 0
+	for _, key := range order {
+		if kept, ok := held[key]; ok {
+			next = number(kept["position"]) + made + 1
+			continue
+		}
+		positions[key] = float64(next)
+		next, made = next+1, made+1
+	}
+	out := maps.Clone(document)
+	out[sectionLevels] = domain.Section{}
+	for key, block := range levels {
+		if block != nil {
+			block = maps.Clone(block)
+			if kept, ok := held[key]; ok {
+				block["position"] = kept["position"]
+			} else {
+				block["position"] = positions[key]
+			}
+		}
+		out[sectionLevels][key] = block
+	}
+	return out
+}
+
+// anchoredAt is where a new level goes in order: directly below the lowest of its parents there,
+// else directly above the highest of its children; -1 where none stands in order yet.
+func anchoredAt(order []string, parents, children []string) int {
+	below := -1
+	for _, parent := range parents {
+		below = max(below, slices.Index(order, parent))
+	}
+	if below >= 0 {
+		return below + 1
+	}
+	at := -1
+	for _, child := range children {
+		if i := slices.Index(order, child); i >= 0 && (at < 0 || i < at) {
+			at = i
+		}
+	}
+	return at
 }

@@ -627,6 +627,9 @@ func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hu
 		if document, err = d.answered(ctx, actor, *chosen, document, answers); err != nil {
 			return err
 		}
+		if hub.IsZero() && collection.IsZero() {
+			document = placedByLadder(document, now.Document, chosen.Document, chosen.Hub)
+		}
 		// The samples are offered once, to a hub taking the template: an upgrade that compared
 		// them would trash the entries a person had started to try the flow on.
 		// Its pages come with the first take alone, for the same reason: the guide is the hub's
