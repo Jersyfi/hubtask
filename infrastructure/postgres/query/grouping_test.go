@@ -89,7 +89,7 @@ func TestAPagedGroupingIsNoPlainGrouping(t *testing.T) {
 
 // The parent across places is the tree parent, else the parent in another place, each column
 // compared on its own so that its index serves it; a parent in another place matches only where the
-// use case answered it readable, bound as one array (choice 122).
+// use case answered it readable, bound as one array.
 func TestTheParentAcrossPlacesComparesBothColumns(t *testing.T) {
 	id := "11111111-1111-4111-8111-111111111111"
 	readable := shared.ID("22222222-2222-4222-8222-222222222222")

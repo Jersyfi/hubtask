@@ -701,7 +701,7 @@ func rankKey(rank float32) string {
 var _ repository.ItemAggregates = ItemRepository{}
 
 // UnavailableParents answers the parents out of the readable collections of the kept parts,
-// each once, in id order, at most limit (choice 122).
+// each once, in id order, at most limit.
 func (r ItemRepository) UnavailableParents(
 	ctx context.Context, search repository.ItemSearch, readable []shared.ID, limit int,
 ) ([]shared.ID, error) {

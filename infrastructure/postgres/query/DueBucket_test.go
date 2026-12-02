@@ -26,7 +26,7 @@ func dueAnswered(search repository.ItemSearch) repository.ItemSearch {
 	return search
 }
 
-// data §8.3, choice 130: each bucket is a due_at range with its moments bound, never a COALESCE
+// data §8.3: each bucket is a due_at range with its moments bound, never a COALESCE
 // or a CASE in a condition, and completion plays no part.
 func TestADueBucketLeafIsADueRange(t *testing.T) {
 	tests := []struct {

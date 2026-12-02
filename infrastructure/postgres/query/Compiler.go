@@ -1394,7 +1394,7 @@ func (b *builder) timeLogged(node view.Node) {
 // parent compares the tree parent, else the parent in another place (view.FieldParent). Spelled
 // as the two columns rather than their coalesce, so that each keeps its own index. A parent in
 // another place matches only where the use case answered it readable, per entry as S1 asks it:
-// S1 withholds its id from anyone else (UC-WRK-48, choice 122), and an unanswered leaf binds none.
+// S1 withholds its id from anyone else (UC-WRK-48), and an unanswered leaf binds none.
 func (b *builder) parent(node view.Node) {
 	switch node.Op {
 	case view.OpIsNull:

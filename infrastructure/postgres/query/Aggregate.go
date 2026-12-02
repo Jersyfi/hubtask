@@ -49,7 +49,7 @@ func Aggregate(
 	}
 	if key, _ := view.CustomField(aggregation.GroupBy.Name); aggregation.Grouping().Listed() {
 		// An entry counts in the row of each option it holds, the options bound as one array, and
-		// once under the null key where it holds none of them (choice 134).
+		// once under the null key where it holds none of them.
 		b.write(` LEFT JOIN LATERAL (SELECT k.g FROM unnest(`)
 		b.param(aggregation.Options)
 		b.write(`::text[]) AS k(g) WHERE EXISTS (SELECT 1 FROM `, customDefinitionJoin)
@@ -275,7 +275,7 @@ func (b *builder) answeredGroupKey(aggregation view.Aggregation) bool {
 }
 
 // UnavailableParents compiles the parents of the kept parts whose parent stands in none of the
-// readable collections, each once, in id order, at most limit (choice 122).
+// readable collections, each once, in id order, at most limit.
 func UnavailableParents(search repository.ItemSearch, readable []shared.ID, limit int) (Statement, error) {
 	b := newBuilder(search)
 	b.write(`SELECT DISTINCT wi.part_of_id FROM work_item wi WHERE `)

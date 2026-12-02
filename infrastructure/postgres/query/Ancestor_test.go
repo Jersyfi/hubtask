@@ -114,7 +114,7 @@ func TestAGroupingByAncestorPagesItsHeads(t *testing.T) {
 		// filter's collection is no second index ANDed to the range; the entries between head and
 		// row are asked only where the subtree holds another entry on the level.
 		// The rows come whole from their own statement and are ordered there, not read again by
-		// their key (choice 170).
+		// their key.
 		`CROSS JOIN LATERAL (SELECT wi.id FROM (SELECT wi.* FROM (SELECT s.* FROM work_item s WHERE s.tenant_id = current_tenant_id() AND s.path ~>=~ k.p AND s.path ~<~ k.e AND s.id <> k.g OFFSET 0) wi WHERE `,
 		` AND (NOT EXISTS (SELECT 1 FROM work_item n WHERE n.tenant_id = current_tenant_id() AND n.path ~>=~ k.p AND n.path ~<~ k.e AND n.id <> k.g AND n.type = $`,
 		` OR NOT EXISTS (SELECT 1 FROM unnest(work_item_path_ids(substr(wi.path, length(k.p)))) AS pa(id) JOIN work_item a ON `,

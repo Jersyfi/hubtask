@@ -330,7 +330,7 @@ func TestAPagesSummaryCountsTheBoundSpaces(t *testing.T) {
 
 // Contract §5: a summary groups by the due bucket, the parent across places and the ancestor on a
 // level, one key per entry; a part whose parent is out of the reader's reach is keyed UNAVAILABLE,
-// never by its parent's id, unless the reader may read that parent itself (choice 122). An
+// never by its parent's id, unless the reader may read that parent itself. An
 // unanswered summary is refused rather than compiled as nothing.
 func TestASummaryGroupsByTheNewGroupableFields(t *testing.T) {
 	readable := []shared.ID{shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")}
@@ -384,7 +384,7 @@ func TestASummaryGroupsByTheNewGroupableFields(t *testing.T) {
 	}
 }
 
-// The parents a summary by parent asks the reader about (choice 122): those of the kept parts
+// The parents a summary by parent asks the reader about: those of the kept parts
 // whose parent stands in no readable collection, each once, at most the bound.
 func TestASummaryReadsTheUnavailableParentsBounded(t *testing.T) {
 	readable := []shared.ID{shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")}
@@ -455,7 +455,7 @@ func TestASummaryBySeveralChoicesCountsAnEntryInEachOption(t *testing.T) {
 	}
 }
 
-// A summary's rows come in the order its grouping shows (choice 132's ORDER BY 1 replaced): the due
+// A summary's rows come in the order its grouping shows: the due
 // buckets in the enum's order, bound as one array; the statement sorts its own columns, so the
 // grouped key is not written twice.
 func TestASummaryByDueBucketOrdersItsRowsByTheBuckets(t *testing.T) {
