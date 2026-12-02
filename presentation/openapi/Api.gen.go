@@ -29328,7 +29328,7 @@ type WorkItem struct {
 	// EntryType The key of the entry's type (`GET /entry-types`); where it has none of the workspace's, the system type of its shape - `task`, `work_package`, `activity` -, on a level of the workspace's own as well.
 	EntryType *string `json:"entry_type,omitempty"`
 
-	// Estimate How big the entry is, as `setEntryEstimate` set it. Only on a list or a query with `expand=estimate`, only on an entry with an estimate whose hub uses Planning's option *Estimates*; absent otherwise.
+	// Estimate How big the entry is, as `setEntryEstimate` set it. Only on a read, a list or a query with `expand=estimate`, only on an entry with an estimate whose hub uses Planning's option *Estimates*; absent otherwise.
 	Estimate *Estimate `json:"estimate,omitempty"`
 
 	// Hidden What the entry's collection does not show of it. A collection's structure (its levels and fields) may offer less than the entry holds; nothing is deleted when it does. The entry and every value stay stored, are answered here as they are, and writing them is refused with `capability_not_supported` until the collection offers them again.

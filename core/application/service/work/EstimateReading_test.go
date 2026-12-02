@@ -164,3 +164,34 @@ func equalOutput(got any, want usecase.Output) bool {
 	}
 	return true
 }
+
+// #s7: the entry's own read answers its estimate where asked and the option is in use there.
+func TestTheEntrysReadAnswersItsEstimateWhereAsked(t *testing.T) {
+	read := func(t *testing.T, input usecase.Input, options *estimateOptions) usecase.Output {
+		t.Helper()
+		store, containerStore := readFixture()
+		out, err := GetWorkItem{
+			Items: store, Containers: containerStore, Authorizer: &authorizer{}, UnitOfWork: &unitOfWork{},
+			Parts: PartsReading{Estimates: EstimateReading{
+				Estimates: &estimateStore{held: map[shared.ID]planning.Estimate{
+					readItemID: {EntryID: readItemID, Unit: planning.EstimateUnit("POINTS"), Value: 5},
+				}},
+				Options: options, Containers: containerStore, UnitOfWork: &unitOfWork{},
+			}},
+		}.Descriptor().Handler.Invoke(t.Context(), actorFixture(), input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	asked := usecase.Input{"item_id": readItemID.String(), "expand_estimate": true}
+	if got := read(t, asked, &estimateOptions{})["estimate"]; !equalOutput(got, usecase.Output{"unit": "POINTS", "value": 5.0, "size": nil}) {
+		t.Fatalf("asked: %v", got)
+	}
+	if _, held := read(t, usecase.Input{"item_id": readItemID.String()}, &estimateOptions{})["estimate"]; held {
+		t.Fatal("unasked, the entry carries its estimate")
+	}
+	if _, held := read(t, asked, &estimateOptions{off: []shared.ID{readCollectionID}})["estimate"]; held {
+		t.Fatal("an estimate shows where the option is off")
+	}
+}

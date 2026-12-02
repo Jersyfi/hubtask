@@ -21927,8 +21927,11 @@ paths:
       tags: [items]
       operationId: getWorkItem
       x-hubtask-rest: generated
-      x-hubtask-rest-expand: { labels: expand_labels }
+      x-hubtask-rest-expand: { labels: expand_labels, estimate: expand_estimate }
       x-hubtask-rest-answer: workItemResponse
+      description: |
+        One entry. `expand=labels` answers the labels it carries; `expand=estimate` answers its
+        estimate where Planning's option *Estimates* is in use at its hub.
       parameters:
         - $ref: "#/components/parameters/Expand"
       responses:
@@ -42282,8 +42285,8 @@ components:
             - $ref: "#/components/schemas/Estimate"
           readOnly: true
           description: >
-            How big the entry is, as `setEntryEstimate` set it. Only on a list or a query with
-            `expand=estimate`, only on an entry with an estimate whose hub uses Planning's option
+            How big the entry is, as `setEntryEstimate` set it. Only on a read, a list or a query
+            with `expand=estimate`, only on an entry with an estimate whose hub uses Planning's option
             *Estimates*; absent otherwise.
         matched:
           type: boolean

@@ -199,6 +199,7 @@ func (h GetWorkItem) Descriptor() usecase.Descriptor {
 					"of the answer entirely, so that a client can tell an entry with no labels " +
 					"from one whose labels it did not ask for.",
 			},
+			expandEstimateField,
 		},
 		Audit: usecase.AuditDeclaration{
 			Action: ItemReadAction, TargetType: itemTarget,
@@ -230,7 +231,18 @@ func (h GetWorkItem) invoke(
 	if err != nil {
 		return nil, err
 	}
-	return h.Parts.decorate(ctx, actor, withHidden(withLabels(ItemOutput(item), item, carried), marks, item.ID), item)
+	out, err := h.Parts.decorate(ctx, actor, withHidden(withLabels(ItemOutput(item), item, carried), marks, item.ID), item)
+	if err != nil || !in.Bool("expand_estimate") {
+		return out, err
+	}
+	estimates, err := h.Parts.Estimates.of(ctx, actor, []domain.WorkItem{item})
+	if err != nil {
+		return nil, err
+	}
+	if estimate, held := estimates[item.ID]; held {
+		out["estimate"] = estimate
+	}
+	return out, nil
 }
 
 // ListWorkItems reads one level of one collection.
