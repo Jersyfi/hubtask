@@ -296,7 +296,11 @@
     cursor: inherit;
   }
 
+  /* Measured by its border and never shrunk: its column is as wide as the dot, and a dot that grew by
+     its border and shrank to the column was drawn as an oval. Chosen, a filled dot inside its ring. */
   .dot {
+    box-sizing: border-box;
+    flex: none;
     pointer-events: none;
     display: inline-block;
     width: var(--sp-250);
@@ -309,7 +313,8 @@
 
   .native:checked + .dot {
     border-color: var(--accent-primary);
-    box-shadow: inset 0 0 0 var(--sp-050) var(--accent-primary);
+    background: var(--accent-primary);
+    box-shadow: inset 0 0 0 var(--sp-050) var(--bg-surface);
   }
 
   .native:disabled + .dot { background: var(--bg-surface-sunken); border-color: var(--border-subtle); }
