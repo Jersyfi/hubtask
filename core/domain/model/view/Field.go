@@ -114,6 +114,9 @@ const (
 	FieldDueBucket  = "due_bucket"
 	FieldArchivedAt = "archived_at"
 	FieldLabels     = "labels"
+	// FieldGoals are the goals an entry serves (GoalPlaces): a grouping, and CONTAINS for a
+	// group's next page.
+	FieldGoals      = "goals"
 	FieldAssigneeID = "assignee_id"
 	FieldMembers    = "members"
 	// FieldText is the one field with no column of its own: the full-text index over an entry's
@@ -391,6 +394,12 @@ var catalogue = []Field{
 		Name: FieldLabels, Kind: KindIDSet,
 		Operators: []Operator{OpContains, OpContainsAny, OpContainsAll},
 		// An entry stands in the group of each of its labels (GroupBy.Paged).
+		Groupable: true,
+	},
+	{
+		// CONTAINS alone: the key of a group, sent back to continue it.
+		Name: FieldGoals, Kind: KindIDSet,
+		Operators: []Operator{OpContains},
 		Groupable: true,
 	},
 	{

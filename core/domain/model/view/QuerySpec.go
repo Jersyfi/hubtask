@@ -36,6 +36,9 @@ type Spec struct {
 	WithAncestors bool
 	// Rollup asks, per entry answered, figures over the entries below it (contract §5).
 	Rollup []Rollup
+	// Goals are the places whose goals a goals leaf or grouping reads, answered by the use case
+	// (AnswerGoals).
+	Goals GoalPlaces
 }
 
 // MaxExportRows bounds one export of a view. Ten times the bulk bound of 500, and the largest
@@ -124,10 +127,10 @@ type GroupBy struct {
 const GroupUnavailable = "UNAVAILABLE"
 
 // Paged reports whether the groups themselves come in pages of at most MaxGroups: a grouping
-// whose groups are data without a bound, one per parent or per label (data.md §8.3). A grouping
+// whose groups are data without a bound, one per parent, per label or per goal (data.md §8.3). A grouping
 // by level keeps its branch per level and no page.
 func (g GroupBy) Paged() bool {
-	return g.Headed() || g.Field.Name == FieldLabels
+	return g.Headed() || g.Field.Name == FieldLabels || g.Field.Name == FieldGoals
 }
 
 // Headed reports whether each group is an entry, answered as its head: grouped by parent or by
@@ -157,12 +160,12 @@ func (g GroupBy) Listed() bool {
 func (g GroupBy) Keyed() bool { return g.Paged() || g.Listed() }
 
 // CountsGroups reports whether an exact count counts each group: where each entry stands in one
-// group by a value of its own row. Grouped by labels, by several choices, by the parent across
-// places or by ancestor, the count answers the total alone.
+// group by a value of its own row. Grouped by labels, by goals, by several choices, by the parent
+// across places or by ancestor, the count answers the total alone.
 func (g GroupBy) CountsGroups() bool {
 	_, ancestor := AncestorField(g.Field.Name)
 	return !g.IsZero() && !g.Listed() && !ancestor &&
-		g.Field.Name != FieldLabels && g.Field.Name != FieldParent
+		g.Field.Name != FieldLabels && g.Field.Name != FieldParent && g.Field.Name != FieldGoals
 }
 
 // Ancestor is the level a grouping by ancestor groups on, answered by the use case; a key no level

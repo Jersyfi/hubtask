@@ -327,7 +327,8 @@ func ParseAggregation(raw any, path string) (Aggregation, error) {
 		if err != nil {
 			return Aggregation{}, err
 		}
-		if !target.Groupable {
+		// A summary sums each row once; grouped by goals a row would count in each of its goals.
+		if !target.Groupable || target.Name == FieldGoals {
 			return Aggregation{}, fieldError(path+"/group_by", "query.field_not_groupable",
 				map[string]string{"field": target.Name})
 		}

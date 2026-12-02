@@ -95,6 +95,8 @@ func TestAnAggregationIsReadFromTheClosedVocabulary(t *testing.T) {
 			"query.aggregate_time_minutes_only"},
 		{"minutes of entries", map[string]any{"function": "SUM", "field": "minutes"}, "query.field_unknown"},
 		{"entries per person", map[string]any{"function": "COUNT", "group_by": "person"}, "query.field_unknown"},
+		// Each entry counts once, and grouped by goals it would stand in each of its goals.
+		{"entries per goal", map[string]any{"function": "COUNT", "group_by": "goals"}, "query.field_not_groupable"},
 		{"entries per record day", map[string]any{"function": "COUNT",
 			"bucket": map[string]any{"field": "day", "period": "day"}}, "query.field_unknown"},
 	}
