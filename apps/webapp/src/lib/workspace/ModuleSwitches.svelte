@@ -11,8 +11,8 @@
   // in which of them (check 13) - because it changes no hub by itself.
   //
   // **What a level above locked is not offered** (check 6): the control is switched off with the
-  // reason, and the chip says whose value it is and whom to ask. A value set here offers *Reset*,
-  // which hands the module back to the level above.
+  // reason, and the tag says the level that locked it. *Reset* hands a value set here back to the
+  // level above, in the card's foot where it would change what the place uses.
 
   import { untrack } from 'svelte';
 
@@ -32,7 +32,6 @@
   import { changesOf, isChangedHere, startedFrom } from '../product/hub.ts';
   import { bundleFrom } from '../product/bundle.ts';
   import { isOffered } from '../product/addsheet.ts';
-  import ValueSource from './ValueSource.svelte';
   import ViewAsFile from '../settings/ViewAsFile.svelte';
   import SectionFindings from '../settings/SectionFindings.svelte';
   import { asksFirst, isSetHere, moduleCodes, modules, offReach, unavailableBecause } from '../data/modules.svelte.ts';
@@ -63,6 +62,10 @@
   const place = $derived(hubId ? 'HUB' : 'WORKSPACE');
   /** Whom may shape the workspace is offered its switches; anybody else reads them as words (P-05). */
   const shapes = $derived(holdsHere('STRUCTURE') === true);
+  /** Whether *Reset* would change what the place uses (choice 900 of the levels record). */
+  const resets = (state: ModuleState): boolean =>
+    shapes && !state.locked_by && isSetHere(state, place)
+    && (place === 'HUB' ? state.on !== (manifest.value?.modules_on ?? []).includes(state.module) : !state.on);
   /** The one product whose options stand unfolded on *Products* (scene #s10h). */
   let unfolded = $state<ModuleState['module'] | undefined>(undefined);
 
@@ -531,19 +534,14 @@
   </Dialog>
 {/if}
 
-<!-- Where the module's value comes from, and *Reset* beside "Set here", the words it undoes. -->
-{#snippet origin(state: ModuleState)}
-  <ValueSource
-    source={state.source}
-    lock={state.locked_by}
-    atHub={place === 'HUB'}
-    value={state.on ? t('app.signin_settings.on') : t('app.signin_settings.off')}
-  />
-  {#if shapes && isSetHere(state, place)}
-    <Button tone="subtle" size="sm" data-reset={state.module} onclick={() => send(state, 'INHERIT')}>
-      {t('app.modules.reset')}
-    </Button>
-  {/if}
+<!-- *Reset* hands the product back to the level above (UC-WRK-50 check 13). The cards draw no origin
+     (#s10f, #s10h), so it stands in the foot, and only where it would change what the place uses:
+     at a hub where its value differs from the workspace's, at the workspace where the product is not
+     allowed - without a plan the level above allows it (UC-INS-21 check 7); a lock says its level. -->
+{#snippet reset(state: ModuleState)}
+  <Button tone="subtle" size="sm" data-reset={state.module} onclick={() => send(state, 'INHERIT')}>
+    {t('app.modules.reset')}
+  </Button>
 {/snippet}
 
 <!-- A refused switch, and the card of a module just switched on (user-experience.md §2.8): where
@@ -613,8 +611,6 @@
             </p>
           {/if}
           <span class="acts">
-            <!-- A lock above says its level in the card's tag and reason; the origin would say it twice. -->
-            {#if !lock}{@render origin(state)}{/if}
             {#if settings}<a class="act" href={settings} data-module-settings={state.module}>{t('app.modules.settings_of', { module: t(moduleCodes(state).name) })}</a>{/if}
           </span>
         </div>
@@ -622,6 +618,7 @@
         {#if isOpen}<div id={`options-${state.module}`}><ProductOptionsAdmin moduleState={state} {product} /></div>{/if}
       {/snippet}
       {#snippet footAct()}
+        {#if resets(state)}{@render reset(state)}{/if}
         {#if hasOptions}
           <Button tone="secondary" size="sm" iconEnd={isOpen ? 'chevron-up' : 'chevron-down'} aria-expanded={isOpen} aria-controls={`options-${state.module}`}
             onclick={() => (unfolded = isOpen ? undefined : state.module)}>{t('app.products.options')}</Button>
@@ -631,8 +628,8 @@
   </div>
 {/snippet}
 
-<!-- A product in a hub's Settings → Products (scene #s10f): *On in this hub*, the origin of the
-     inventory, its core and options while it is on; *Standard set* or *n changes*, and the way back. -->
+<!-- A product in a hub's Settings → Products (scene #s10f): *On in this hub*, its core and options
+     while it is on; *Standard set* or *n changes*, and the way back. -->
 {#snippet hubCard(state: ModuleState)}
   {@const codes = productCodes(state.module)}
   {@const reason = unavailableBecause(state, place, manifest.value?.modules_on)}
@@ -643,8 +640,9 @@
       onclick={() => askBack(state)}>{t('app.products.back_to_standard')}</Button>
     {#if bundleNote(state)}<span class="foot-note">{bundleNote(state)}</span>{/if}
   {/snippet}
+  {#snippet resetAct()}{@render reset(state)}{/snippet}
   <div class="module" data-module={state.module} data-setting={`module.${state.module.toLowerCase()}`}>
-    <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...markOf(state.module)} footNote={changes > 0 ? undefined : bundleNote(state)} footAct={changes > 0 ? backAct : undefined}>
+    <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...markOf(state.module)} footNote={changes > 0 ? undefined : bundleNote(state)} footAct={changes > 0 ? backAct : resets(state) ? resetAct : undefined}>
       {#snippet status()}
         {#if state.on && changes > 0}<StateLozenge label={t('app.products.changes', { count: changes })} tone="warning" shape="tag" />
         {:else if state.on && (state.options?.length ?? 0) > 0}<StateLozenge label={t('app.products.standard_set')} tone="success" shape="tag" />{/if}
@@ -660,7 +658,6 @@
             busyLabel={t('app.workspace.saving')}
             disabledReason={reason ? t(reason) : undefined}
           />
-          <span class="acts">{@render origin(state)}</span>
         </div>
         {@render afterSwitch(state)}
         {#if state.on && hubId}<ProductOptionsHub moduleState={state} {hubId} productsOn={onHere} standard={standardOf(state.module)} />{/if}

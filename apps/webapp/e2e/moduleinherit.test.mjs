@@ -133,7 +133,7 @@ test('chromium: switching a product on asks in which existing hubs, and each hub
 
   assert.deepEqual(await pick(page, question, ['House']), ['House']);
   await dialog.getByRole('button', { name: 'Switch on', exact: true }).click();
-  await row.locator(`[data-reset="${MODULE}"]`).waitFor({ timeout: 5_000 });
+  await row.getByRole('switch', { checked: true }).waitFor({ timeout: 5_000 });
   assert.deepEqual(switches().map((each) => each.body), [{ switch: 'ON', hub_ids: [HUB.id] }]);
   assert.equal(await row.getByRole('switch').isChecked(), true);
   // The count in its plural form (known-traps.md, "A count needs the plural form").
