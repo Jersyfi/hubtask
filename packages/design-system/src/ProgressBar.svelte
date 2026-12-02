@@ -75,15 +75,16 @@
   .bar::-webkit-progress-value { background: var(--accent-primary); border-radius: var(--r-full); }
   .bar::-moz-progress-bar { background: var(--accent-primary); border-radius: var(--r-full); }
 
-  /* Indeterminate: the track breathes rather than filling. Opacity only — rule 6 — so nothing
-     beside it moves, and a reader who cannot see the animation still has `valueLabel`. */
+  /* Indeterminate: the track breathes rather than filling. Opacity only - rule 6 - so nothing
+     beside it moves, and a reader who cannot see the animation still has `valueLabel`. In the
+     indicator's neutral tone, seen on every surface (3:1, contrast.test.js), and never the accent's
+     fill, which would read as done where motion is reduced. */
   .bar[data-state='indeterminate'] {
-    background: var(--accent-primary-subtle);
+    background: var(--border-strong);
     animation: breathe var(--motion-pending-duration) var(--motion-pending-easing) infinite alternate;
   }
-  /* The engine draws the track of an indeterminate bar too: in the breathing tone, or the bar is
-     unseen on a sunken surface. */
-  .bar[data-state='indeterminate']::-webkit-progress-bar { background: var(--accent-primary-subtle); }
+  /* The engine draws the track of an indeterminate bar too, so it takes the same tone. */
+  .bar[data-state='indeterminate']::-webkit-progress-bar { background: var(--border-strong); }
 
   .value { color: var(--text-secondary); font-size: var(--fs-075); }
 
