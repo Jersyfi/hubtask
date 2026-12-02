@@ -258,6 +258,15 @@ test('a field a spreadsheet would read as a formula is kept as words, an apostro
   assert.equal(csv.slice(1), 'Worte,Farbe,Rahmen\r\n\'=1+1,\'+Gelb,\'-Retro\r\n\'@SUM(A1),\'\tx,"\'\rx"\r\na=1,,"\'=HYPERLINK(""x"")"\r\n');
 });
 
+test('a field that is only a signed number is no formula and keeps its sign without an apostrophe (UC-CNV-03 check 12)', () => {
+  const csv = notesCsv({ words: 'Worte', colour: 'Farbe', frame: 'Rahmen' }, [
+    { words: '-5', colour: '+3,5', frame: '-1.200,50' },
+    { words: '-5+1', colour: '- 5', frame: '-' },
+    { words: '+1e5', colour: '-5 Euro', frame: '-1,' },
+  ]);
+  assert.equal(csv.slice(1), 'Worte,Farbe,Rahmen\r\n-5,"+3,5","-1.200,50"\r\n\'-5+1,\'- 5,\'-\r\n\'+1e5,\'-5 Euro,"\'-1,"\r\n');
+});
+
 test('the notes of a part are named by the first frame holding them on the whole board, in reading order (UC-CNV-03 check 12)', () => {
   const frame: Element = { id: 'f', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Retro' };
   const later: Element = { id: 'g', kind: 'FRAME', x: 0, y: -10, width: 500, height: 400, text: 'Later' };

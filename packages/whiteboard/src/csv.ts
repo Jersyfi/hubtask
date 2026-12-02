@@ -15,14 +15,17 @@ export interface NoteRow { words: string; colour: string; frame: string }
 /** What a spreadsheet reads as the start of a formula; such a field gets an apostrophe before it (§9.5). */
 const FORMULA = /^[=+\-@\t\r]/u;
 
+/** A signed number alone - `-5`, `+3,5`, `-1.200,50` - computes nothing, so it keeps its sign bare. */
+const SIGNED_NUMBER = /^[+-]\d+(?:[.,]\d+)*$/u;
+
 const field = (raw: string) => {
-  const value = FORMULA.test(raw) ? `'${raw}` : raw;
+  const value = FORMULA.test(raw) && !SIGNED_NUMBER.test(raw) ? `'${raw}` : raw;
   return /[",\r\n]/u.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 };
 
 /** The rows under a head row, each line ended by CRLF. */
 export function notesCsv(head: NoteRow, rows: readonly NoteRow[]): string {
-  return `﻿${[head, ...rows].map((row) => `${field(row.words)},${field(row.colour)},${field(row.frame)}\r\n`).join('')}`;
+  return `\uFEFF${[head, ...rows].map((row) => `${field(row.words)},${field(row.colour)},${field(row.frame)}\r\n`).join('')}`;
 }
 
 const reading = (a: Element, b: Element) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id);

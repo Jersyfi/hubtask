@@ -1661,7 +1661,9 @@ page as today.
   `apps/webapp/src/lib/data/whiteboards.ts:91-112`). No author: the saved scene stores none
   (`PKG/scene.ts:80-85`). A field that starts with `=`, `+`, `-`, `@`, a tab or a carriage return
   gets an apostrophe before it, the usual guard against formula injection: a spreadsheet shows the
-  words and computes nothing.
+  words and computes nothing. A field that is only a signed number (`-5`, `+3,5`, `-1.200,50`) keeps
+  its sign bare: it computes nothing. A reader other than a spreadsheet sees the apostrophe as part
+  of the words.
 * **The native package** (`zipStore`): a zip written by hand — local file headers, the central
   directory and its end record, **stored** (no compression; pictures are compressed already), CRC-32
   by the table method, UTF-8 names (general purpose flag bit 11), no ZIP64: a package past 4 GiB is
