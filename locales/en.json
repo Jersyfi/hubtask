@@ -11106,7 +11106,7 @@
   "app.palette.jump": "Go to",
   "app.palette.jump_group": "The entry with this key",
   "app.palette.make_entry": "Create entry “{words}”",
-  "app.palette.all_hits": "Show all {count} hits",
+  "app.palette.all_hits": "{count, plural, one {Show the # hit} other {Show all # hits}}",
   "app.palette.hint_move": "choose",
   "app.palette.hint_open": "open",
   "app.palette.hint_scope": "choose kind",

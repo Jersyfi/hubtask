@@ -894,7 +894,7 @@
           onclick={() => pick(allRow)}
         >
           <Icon name="search" />
-          <span class="title">{words === '' ? t('app.searchmenu.open') : t('app.palette.all_hits', { count: String(total) })}</span>
+          <span class="title">{words === '' ? t('app.searchmenu.open') : t('app.palette.all_hits', { count: total })}</span>
           <span class="key" aria-hidden="true"><Kbd size="sm">{words === '' ? '↵' : '⌘↵'}</Kbd></span>
           <VisuallyHidden><span id={enterHintId}>{t('app.palette.enter_hint')}</span></VisuallyHidden>
         </button>
@@ -959,7 +959,7 @@
       {#if hasPhoneFoot && allRow}
         <div class="phone-foot">
           {#if scopes.length > 1}<Button tone="secondary" icon="funnel" onclick={() => (isFilterOpen = true)}>{t('app.palette.filter')}</Button>{/if}
-          <Button tone="primary" onclick={() => pick(allRow)}>{t('app.palette.all_hits', { count: String(total) })}</Button>
+          <Button tone="primary" onclick={() => pick(allRow)}>{t('app.palette.all_hits', { count: total })}</Button>
         </div>
       {/if}
     </form>

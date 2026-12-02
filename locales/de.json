@@ -11106,7 +11106,7 @@
   "app.palette.jump": "Gehe zu",
   "app.palette.jump_group": "Der Eintrag mit diesem Schlüssel",
   "app.palette.make_entry": "Eintrag „{words}“ erstellen",
-  "app.palette.all_hits": "Alle {count} Treffer zeigen",
+  "app.palette.all_hits": "{count, plural, one {Den # Treffer zeigen} other {Alle # Treffer zeigen}}",
   "app.palette.hint_move": "wählen",
   "app.palette.hint_open": "öffnen",
   "app.palette.hint_scope": "Art wählen",
