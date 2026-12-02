@@ -5,7 +5,10 @@
   "document": {
     "modules": {
       "workflows": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "own_levels": "ON"
+        }
       },
       "planning": {
         "switch": "ON"
@@ -501,12 +504,25 @@
           ]
         }
       }
+    },
+    "levels": {
+      "log_entry": {
+        "shape": "TASK",
+        "name": "Log entry",
+        "plural_name": "RAID log",
+        "icon": "list",
+        "position": 1,
+        "standalone": true
+      }
     }
   },
   "hub": {
     "modules": {
       "workflows": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "own_levels": "ON"
+        }
       },
       "planning": {
         "switch": "ON"
@@ -561,7 +577,27 @@
             ],
             "standalone": true,
             "nests": 3,
-            "board": true
+            "board": true,
+            "entry_types": [
+              "task",
+              "deliverable"
+            ]
+          },
+          {
+            "key": "log_entry",
+            "shape": "TASK",
+            "name": "Log entry",
+            "done_name": null,
+            "children": [],
+            "standalone": true,
+            "nests": 0,
+            "board": false,
+            "entry_types": [
+              "raid_item",
+              "risk",
+              "issue",
+              "change_request"
+            ]
           },
           {
             "key": "work_package",
@@ -573,7 +609,10 @@
             ],
             "standalone": false,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "work_package"
+            ]
           },
           {
             "key": "activity",
@@ -583,7 +622,10 @@
             "children": [],
             "standalone": false,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "activity"
+            ]
           }
         ]
       }
@@ -598,7 +640,17 @@
             {
               "field": "order_key"
             }
-          ]
+          ],
+          "filter": {
+            "op": "NOT",
+            "nodes": [
+              {
+                "field": "level",
+                "op": "EQ",
+                "value": "log_entry"
+              }
+            ]
+          }
         }
       },
       "timeline": {
@@ -627,6 +679,30 @@
         "grouping": {
           "field": "parent"
         }
+      }
+    },
+    "samples": {
+      "initiation": {
+        "title": "Initiation"
+      },
+      "requirements": {
+        "title": "Requirements specification",
+        "entry_type": "deliverable"
+      },
+      "supplier_late": {
+        "title": "The supplier may miss the delivery date",
+        "entry_type": "risk"
+      },
+      "server_room": {
+        "title": "Assumption: the server room is ready in May",
+        "entry_type": "raid_item"
+      }
+    },
+    "template_pages": {
+      "how_we_run_this_project": {
+        "title": "How we run this project",
+        "icon": "🧭",
+        "body": "This hub plans a project in phases, as PRINCE2 and the PMBOK describe it.\n\n- A **phase** may hold phases; its **work packages** are what a person or a supplier is given to deliver, broken into **activities**.\n- *Tree with numbers* is the work breakdown structure; *Timeline* shows the phases; *By phase* lists the work packages under their phase.\n- Risks, assumptions, issues, dependencies and change requests are entries of the **RAID log**, not phases: record each where it is found.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

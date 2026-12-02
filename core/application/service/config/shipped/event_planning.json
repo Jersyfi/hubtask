@@ -216,7 +216,11 @@
             ],
             "standalone": true,
             "nests": 0,
-            "board": true
+            "board": true,
+            "entry_types": [
+              "event_task",
+              "event_guest"
+            ]
           },
           {
             "key": "work_package",
@@ -226,7 +230,10 @@
             "children": [],
             "standalone": false,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "work_package"
+            ]
           }
         ]
       }
@@ -246,6 +253,27 @@
         "grouping": {
           "field": "parent"
         }
+      }
+    },
+    "samples": {
+      "book_venue": {
+        "title": "Book the venue",
+        "entry_type": "event_task"
+      },
+      "catering": {
+        "title": "Order catering for 80 guests",
+        "entry_type": "event_task"
+      },
+      "council_speaker": {
+        "title": "Speaker from the city council",
+        "entry_type": "event_guest"
+      }
+    },
+    "template_pages": {
+      "how_we_plan_the_event": {
+        "title": "How we plan the event",
+        "icon": "🧭",
+        "body": "Every **task** has an owner and a due date counted back from the day of the event; guests who need an answer are entries of their own.\n\n- Book what is scarce first: the venue, the speakers, the catering.\n- A week before the event, walk through every open task together.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

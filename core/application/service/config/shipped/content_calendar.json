@@ -200,7 +200,10 @@
             ],
             "standalone": true,
             "nests": 0,
-            "board": true
+            "board": true,
+            "entry_types": [
+              "content_piece"
+            ]
           },
           {
             "key": "work_package",
@@ -210,7 +213,10 @@
             "children": [],
             "standalone": false,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "work_package"
+            ]
           }
         ]
       }
@@ -230,6 +236,23 @@
         "grouping": {
           "field": "parent"
         }
+      }
+    },
+    "samples": {
+      "spring_newsletter": {
+        "title": "Spring newsletter",
+        "entry_type": "content_piece"
+      },
+      "library_case": {
+        "title": "Case study: the city library",
+        "entry_type": "content_piece"
+      }
+    },
+    "template_pages": {
+      "how_we_publish": {
+        "title": "How we publish",
+        "icon": "🧭",
+        "body": "Each **piece** runs from idea to published; its sub-tasks are the steps a piece needs - text, images, review.\n\n- Give each piece its publishing date, so the calendar shows the month ahead.\n- A piece is done once it is published, not once it is written.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

@@ -323,7 +323,11 @@
             ],
             "standalone": true,
             "nests": 0,
-            "board": true
+            "board": true,
+            "entry_types": [
+              "client_deliverable",
+              "raid_item"
+            ]
           },
           {
             "key": "work_package",
@@ -335,7 +339,10 @@
             ],
             "standalone": false,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "work_package"
+            ]
           },
           {
             "key": "activity",
@@ -345,7 +352,10 @@
             "children": [],
             "standalone": false,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "activity"
+            ]
           }
         ]
       }
@@ -365,6 +375,27 @@
         "grouping": {
           "field": "parent"
         }
+      }
+    },
+    "samples": {
+      "brand_guide": {
+        "title": "Brand guidelines delivered",
+        "entry_type": "client_deliverable"
+      },
+      "kickoff_workshop": {
+        "title": "Kick-off workshop with the client's team",
+        "entry_type": "client_deliverable"
+      },
+      "slow_approvals": {
+        "title": "Risk: approvals take longer than a week",
+        "entry_type": "raid_item"
+      }
+    },
+    "template_pages": {
+      "how_we_work_with_the_client": {
+        "title": "How we work with the client",
+        "icon": "🧭",
+        "body": "Each **deliverable** is something the client receives and approves; its work packages and activities are ours.\n\n- Time is recorded against the work it was spent on, so the invoice follows from it.\n- Risks and open questions are RAID items, so the client sees them early.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

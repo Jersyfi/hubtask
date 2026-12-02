@@ -61,8 +61,56 @@ func TestEveryShippedTemplatePassesTheTemplateLint(t *testing.T) {
 		lintProducts(t, template)
 		ladder := lintLadder(t, template)
 		lintViews(t, template, ladder)
+		lintTypesOnLevels(t, template)
+		if (template.Hub[sectionStructure][structureLadder] != nil || len(template.Document[sectionLevels]) > 0) && template.RequiresFloor == 0 {
+			t.Errorf("%s brings a ladder or levels and does not wait for the release gate", template.Key)
+		}
 	}
 	lintPrevious(t)
+}
+
+// lintTypesOnLevels holds a ladder's rungs to the types they offer (build.md §3 "S11").
+func lintTypesOnLevels(t *testing.T, template domain.Template) {
+	t.Helper()
+	block := template.Hub[sectionStructure][structureLadder]
+	if block == nil {
+		return
+	}
+	rungs, _ := block[settingValueField].([]any)
+	types := template.Document[sectionTypes]
+	placed := map[string]bool{}
+	for _, raw := range rungs {
+		rung, _ := raw.(map[string]any)
+		key, shape := text(rung["key"]), text(rung["shape"])
+		offered, _ := rung["entry_types"].([]any)
+		if len(offered) == 0 {
+			t.Errorf("%s: the rung %s names no entry type", template.Key, key)
+		}
+		for _, each := range offered {
+			name := text(each)
+			placed[name] = true
+			if domainwork.IsSystemLevelKey(name) {
+				if name != strings.ToLower(shape) {
+					t.Errorf("%s: the rung %s offers the system type %s of another shape", template.Key, key, name)
+				}
+				continue
+			}
+			declared, held := types[name]
+			switch {
+			case !held:
+				t.Errorf("%s: the rung %s offers %s, which the template does not bring", template.Key, key, name)
+			case text(declared["level"]) != shape:
+				t.Errorf("%s: the rung %s of shape %s offers %s of %v", template.Key, key, shape, name, declared["level"])
+			case text(declared["level_key"]) != "" && text(declared["level_key"]) != key:
+				t.Errorf("%s: %s sits on its level %v, offered on the rung %s", template.Key, name, declared["level_key"], key)
+			}
+		}
+	}
+	for name, declared := range types {
+		if declared != nil && text(declared["level"]) == string(domainwork.ItemTask) && !placed[name] {
+			t.Errorf("%s: its type %s stands on no rung of its ladder", template.Key, name)
+		}
+	}
 }
 
 func lintProducts(t *testing.T, template domain.Template) {
@@ -316,5 +364,46 @@ func TestAHubFromAMethodTemplateBringsItsLadderAndViews(t *testing.T) {
 				t.Errorf("%d views saved, want %d", saved, len(template.Hub[sectionViews]))
 			}
 		})
+	}
+}
+
+// Choice 790 over the shipped samples: a sample names its type and no level, so it lands on its
+// type's own level, else on the first standalone rung that offers its type - in a hub from Scrum
+// the epic on Epic, the stories and the bug on Story, never a story on Epic. Every method
+// template's samples find their level so; the create's half is TestACreateOfANamedTypeLandsOnItsLevel.
+func TestAMethodTemplatesSamplesStandOnTheirLevels(t *testing.T) {
+	templates, err := newestBundled()
+	if err != nil {
+		t.Fatal(err)
+	}
+	scrum := map[string]string{}
+	for _, template := range templates {
+		rungs, _ := template.Hub[sectionStructure][structureLadder][settingValueField].([]any)
+		if len(rungs) == 0 {
+			continue
+		}
+		for key, sample := range template.Hub[sectionSamples] {
+			entryType := text(sample["entry_type"])
+			level := text(template.Document[sectionTypes][entryType]["level_key"])
+			for _, raw := range rungs {
+				rung, _ := raw.(map[string]any)
+				offered, _ := rung["entry_types"].([]any)
+				if level == "" && rung["standalone"] == true && (entryType == "" || slices.Contains(offered, any(entryType))) {
+					level = text(rung["key"])
+				}
+			}
+			if level == "" {
+				t.Errorf("%s: the sample %s of type %q stands on no level of its ladder", template.Key, key, entryType)
+			}
+			if template.Key == "scrum_team" {
+				scrum[key] = level
+			}
+		}
+	}
+	want := map[string]string{
+		"guest_checkout": "epic", "pay_as_guest": "task", "remember_address": "task", "coupon_total": "task",
+	}
+	if !maps.Equal(scrum, want) {
+		t.Errorf("Scrum's samples stand on %v, want %v", scrum, want)
 	}
 }

@@ -213,7 +213,10 @@
             "children": [],
             "standalone": true,
             "nests": 0,
-            "board": true
+            "board": true,
+            "entry_types": [
+              "initiative"
+            ]
           }
         ]
       },
@@ -247,6 +250,23 @@
             "value": "initiative"
           }
         }
+      }
+    },
+    "samples": {
+      "enter_austria": {
+        "title": "Enter the Austrian market",
+        "entry_type": "initiative"
+      },
+      "faster_onboarding": {
+        "title": "Halve the time to onboard a customer",
+        "entry_type": "initiative"
+      }
+    },
+    "template_pages": {
+      "how_the_portfolio_is_reviewed": {
+        "title": "How the portfolio is reviewed",
+        "icon": "🧭",
+        "body": "Each **initiative** is an investment the organisation decides on. The teams' epics are its parts, so its progress counts what the teams finish.\n\n- *Initiatives with progress* is the list the portfolio review walks through.\n- *Roadmap by initiative* shows when each initiative is due.\n- An initiative that no longer serves a goal is stopped, not left open.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

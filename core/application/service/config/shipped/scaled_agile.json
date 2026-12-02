@@ -186,6 +186,60 @@
             }
           ]
         }
+      },
+      "epic": {
+        "level": "TASK",
+        "level_key": "epic",
+        "name": "Epic",
+        "icon": "zap",
+        "color_token": "violet",
+        "workflow": true,
+        "form": {
+          "sections": [
+            {
+              "key": "work",
+              "name": "Work"
+            }
+          ],
+          "fields": [
+            {
+              "key": "title",
+              "section": "work",
+              "required": true
+            },
+            {
+              "key": "notes",
+              "section": "work"
+            }
+          ]
+        }
+      },
+      "capability": {
+        "level": "TASK",
+        "level_key": "capability",
+        "name": "Capability",
+        "icon": "layers",
+        "color_token": "amber",
+        "workflow": true,
+        "form": {
+          "sections": [
+            {
+              "key": "work",
+              "name": "Work"
+            }
+          ],
+          "fields": [
+            {
+              "key": "title",
+              "section": "work",
+              "required": true
+            },
+            {
+              "key": "notes",
+              "section": "work"
+            }
+          ]
+        }
       }
     },
     "workflows": {
@@ -312,6 +366,58 @@
             }
           ]
         }
+      },
+      "epic": {
+        "name": "Epic",
+        "shape": {
+          "initial": "open",
+          "statuses": [
+            {
+              "key": "open",
+              "name": "Open",
+              "category": "TODO",
+              "color_token": "slate"
+            },
+            {
+              "key": "in_progress",
+              "name": "In progress",
+              "category": "IN_PROGRESS",
+              "color_token": "blue"
+            },
+            {
+              "key": "done",
+              "name": "Done",
+              "category": "DONE",
+              "color_token": "green"
+            }
+          ],
+          "steps": [
+            {
+              "key": "start",
+              "name": "Start",
+              "from": [
+                "open"
+              ],
+              "to": "in_progress"
+            },
+            {
+              "key": "finish",
+              "name": "Done",
+              "from": [
+                "in_progress"
+              ],
+              "to": "done"
+            },
+            {
+              "key": "reopen",
+              "name": "Reopen",
+              "from": [
+                "done"
+              ],
+              "to": "open"
+            }
+          ]
+        }
       }
     },
     "levels": {
@@ -358,6 +464,12 @@
       },
       "train_story": {
         "workflow": "train_story"
+      },
+      "epic": {
+        "workflow": "epic"
+      },
+      "capability": {
+        "workflow": "epic"
       }
     },
     "structure": {
@@ -374,7 +486,10 @@
             ],
             "standalone": true,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "epic"
+            ]
           },
           {
             "key": "capability",
@@ -386,7 +501,10 @@
             ],
             "standalone": false,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "capability"
+            ]
           },
           {
             "key": "feature",
@@ -398,7 +516,11 @@
             ],
             "standalone": true,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "feature",
+              "roam_risk"
+            ]
           },
           {
             "key": "task",
@@ -410,7 +532,10 @@
             ],
             "standalone": true,
             "nests": 0,
-            "board": true
+            "board": true,
+            "entry_types": [
+              "train_story"
+            ]
           },
           {
             "key": "work_package",
@@ -420,7 +545,10 @@
             "children": [],
             "standalone": false,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "work_package"
+            ]
           }
         ]
       }
@@ -467,6 +595,31 @@
             "value": "feature"
           }
         }
+      }
+    },
+    "samples": {
+      "self_onboarding": {
+        "title": "Business customers onboard themselves",
+        "entry_type": "epic"
+      },
+      "company_accounts": {
+        "title": "Verified company accounts",
+        "entry_type": "capability"
+      },
+      "trade_register": {
+        "title": "Upload a trade register extract",
+        "entry_type": "feature"
+      },
+      "invite_colleagues": {
+        "title": "As an account admin I invite my colleagues",
+        "entry_type": "train_story"
+      }
+    },
+    "template_pages": {
+      "how_the_train_plans": {
+        "title": "How the train plans",
+        "icon": "🚆",
+        "body": "This hub follows a scaled agile way of working: several teams plan together in a planning interval.\n\n- An **epic** is a large initiative; a **capability** groups features across teams and may be skipped.\n- A **feature** is what the train delivers in one interval; its **stories** are what each team takes into its sprints.\n- Risks raised in planning are recorded on the feature they threaten and sorted by ROAM: resolved, owned, accepted or mitigated.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

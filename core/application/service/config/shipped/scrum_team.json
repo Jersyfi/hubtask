@@ -418,7 +418,10 @@
             ],
             "standalone": true,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "epic"
+            ]
           },
           {
             "key": "task",
@@ -430,7 +433,11 @@
             ],
             "standalone": true,
             "nests": 0,
-            "board": true
+            "board": true,
+            "entry_types": [
+              "story",
+              "bug"
+            ]
           },
           {
             "key": "work_package",
@@ -440,7 +447,10 @@
             "children": [],
             "standalone": false,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "work_package"
+            ]
           }
         ]
       }
@@ -532,6 +542,17 @@
       "remember_address": {
         "title": "As a returning guest I find my address filled in",
         "entry_type": "story"
+      },
+      "coupon_total": {
+        "title": "The total keeps the old price after a coupon is removed",
+        "entry_type": "bug"
+      }
+    },
+    "template_pages": {
+      "how_we_work": {
+        "title": "How this team works in sprints",
+        "icon": "🧭",
+        "body": "This hub follows Scrum as most teams run it.\n\n- An **epic** holds a larger goal. **Stories** and **bugs** stand under it and are what a sprint takes in; a **sub-task** splits a story where that helps.\n- *Backlog by epic* is ordered from top to bottom: the product owner keeps that order.\n- *Sprint board* shows every entry planned into a sprint; *Epics as a roadmap* shows when each epic is due.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

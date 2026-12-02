@@ -34,6 +34,58 @@
             }
           ]
         }
+      },
+      "bug": {
+        "level": "TASK",
+        "name": "Bug",
+        "icon": "triangle-alert",
+        "color_token": "red",
+        "workflow": true,
+        "form": {
+          "sections": [
+            {
+              "key": "work",
+              "name": "Work"
+            }
+          ],
+          "fields": [
+            {
+              "key": "title",
+              "section": "work",
+              "required": true
+            },
+            {
+              "key": "notes",
+              "section": "work"
+            }
+          ]
+        }
+      },
+      "chore": {
+        "level": "TASK",
+        "name": "Chore",
+        "icon": "wrench",
+        "color_token": "slate",
+        "workflow": true,
+        "form": {
+          "sections": [
+            {
+              "key": "work",
+              "name": "Work"
+            }
+          ],
+          "fields": [
+            {
+              "key": "title",
+              "section": "work",
+              "required": true
+            },
+            {
+              "key": "notes",
+              "section": "work"
+            }
+          ]
+        }
       }
     },
     "workflows": {
@@ -114,6 +166,12 @@
     "scheme": {
       "card": {
         "workflow": "card"
+      },
+      "bug": {
+        "workflow": "card"
+      },
+      "chore": {
+        "workflow": "card"
       }
     },
     "structure": {
@@ -143,7 +201,12 @@
             "children": [],
             "standalone": true,
             "nests": 1,
-            "board": true
+            "board": true,
+            "entry_types": [
+              "card",
+              "bug",
+              "chore"
+            ]
           }
         ]
       }
@@ -159,7 +222,11 @@
       },
       "review_card": {
         "title": "Ask for a review before a card is done",
-        "entry_type": "card"
+        "entry_type": "chore"
+      },
+      "broken_link": {
+        "title": "The link in the welcome mail leads nowhere",
+        "entry_type": "bug"
       }
     },
     "views": {
@@ -192,6 +259,13 @@
         "grouping": {
           "field": "parent"
         }
+      }
+    },
+    "template_pages": {
+      "how_cards_flow": {
+        "title": "How cards flow",
+        "icon": "🧭",
+        "body": "Work flows across the board from left to right; a card is pulled into the next column when somebody has room for it, never pushed.\n\n- A **card** is a piece of work, a **bug** something broken, a **chore** the routine that keeps things running.\n- *Board by type* shows the three side by side; *Board by parent* groups cards under the larger piece they belong to.\n- Keep few cards in progress: finishing comes before starting.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

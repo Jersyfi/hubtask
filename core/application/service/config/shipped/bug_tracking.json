@@ -234,7 +234,10 @@
             ],
             "standalone": true,
             "nests": 0,
-            "board": true
+            "board": true,
+            "entry_types": [
+              "defect"
+            ]
           },
           {
             "key": "work_package",
@@ -244,7 +247,10 @@
             "children": [],
             "standalone": false,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "work_package"
+            ]
           }
         ]
       }
@@ -264,6 +270,23 @@
         "grouping": {
           "field": "parent"
         }
+      }
+    },
+    "samples": {
+      "login_after_reset": {
+        "title": "Sign-in fails after the password is reset",
+        "entry_type": "defect"
+      },
+      "csv_umlauts": {
+        "title": "The CSV export drops umlauts",
+        "entry_type": "defect"
+      }
+    },
+    "template_pages": {
+      "how_we_handle_defects": {
+        "title": "How we handle defects",
+        "icon": "🧭",
+        "body": "Every **defect** says what happened, what was expected and how to reproduce it. A sub-task splits the fix where several people work on it.\n\n- Take the defect that hurts most people first.\n- Close a defect only once the fix is released.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

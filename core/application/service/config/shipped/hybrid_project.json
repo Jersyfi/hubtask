@@ -364,7 +364,12 @@
             ],
             "standalone": true,
             "nests": 0,
-            "board": true
+            "board": true,
+            "entry_types": [
+              "hybrid_deliverable",
+              "hybrid_story",
+              "raid_item"
+            ]
           },
           {
             "key": "work_package",
@@ -376,7 +381,10 @@
             ],
             "standalone": false,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "work_package"
+            ]
           },
           {
             "key": "activity",
@@ -386,7 +394,10 @@
             "children": [],
             "standalone": false,
             "nests": 0,
-            "board": false
+            "board": false,
+            "entry_types": [
+              "activity"
+            ]
           }
         ]
       }
@@ -406,6 +417,27 @@
         "grouping": {
           "field": "parent"
         }
+      }
+    },
+    "samples": {
+      "portal_live": {
+        "title": "The customer portal goes live",
+        "entry_type": "hybrid_deliverable"
+      },
+      "download_invoices": {
+        "title": "As a customer I download my invoices",
+        "entry_type": "hybrid_story"
+      },
+      "payment_sandbox": {
+        "title": "Dependency: the payment provider's test access",
+        "entry_type": "raid_item"
+      }
+    },
+    "template_pages": {
+      "how_we_combine": {
+        "title": "How we combine plan and sprints",
+        "icon": "🧭",
+        "body": "Deliverables and their dates are planned like a classic project; the work inside a deliverable runs in sprints as stories.\n\n- *By parent* lists each entry under the deliverable it serves.\n- Risks, assumptions, issues and dependencies are RAID items: record each where it is found.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }
