@@ -11,7 +11,7 @@ workspaces, every guarantee can be checked.
    collections hold your things. Inside them, work breaks down into as many levels as it needs —
    one for a shopping list, three out of the box, your own names for an initiative, an epic and a
    story. "Buy milk", a release plan, an IT request and the note that explains it live in it, with
-   types, statuses and pages around them, without becoming five products.
+   types, statuses and notes around them, without becoming five tools.
 2. **It is yours to run.** One image and PostgreSQL, `docker compose up`, the full feature set, no
    licence key that switches anything off, nothing that phones home.
 3. **Everything you can click, a script and an agent can do too** — through the same API, under
