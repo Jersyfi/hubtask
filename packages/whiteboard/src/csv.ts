@@ -9,9 +9,15 @@
 
 export interface NoteRow { words: string; colour: string; frame: string }
 
-const field = (value: string) => (/[",\r\n]/u.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
+/** What a spreadsheet reads as the start of a formula; such a field gets an apostrophe before it (§9.5). */
+const FORMULA = /^[=+\-@\t\r]/u;
+
+const field = (raw: string) => {
+  const value = FORMULA.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/u.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+};
 
 /** The rows under a head row, each line ended by CRLF. */
 export function notesCsv(head: NoteRow, rows: readonly NoteRow[]): string {
-  return `\uFEFF${[head, ...rows].map((row) => `${field(row.words)},${field(row.colour)},${field(row.frame)}\r\n`).join('')}`;
+  return `﻿${[head, ...rows].map((row) => `${field(row.words)},${field(row.colour)},${field(row.frame)}\r\n`).join('')}`;
 }

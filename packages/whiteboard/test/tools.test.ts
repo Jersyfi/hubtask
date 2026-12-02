@@ -249,6 +249,15 @@ test('the notes as values: RFC 4180 with a byte-order mark, CRLF, quoted where a
   assert.equal(csv.slice(1), 'Worte,Farbe,Rahmen\r\n"Grüße, ""alle""",Gelb,Retro\r\n"two\nlines",,\r\n');
 });
 
+test('a field a spreadsheet would read as a formula is kept as words, an apostrophe before it (UC-CNV-03 check 12)', () => {
+  const csv = notesCsv({ words: 'Worte', colour: 'Farbe', frame: 'Rahmen' }, [
+    { words: '=1+1', colour: '+Gelb', frame: '-Retro' },
+    { words: '@SUM(A1)', colour: '\tx', frame: '\rx' },
+    { words: 'a=1', colour: '', frame: '=HYPERLINK("x")' },
+  ]);
+  assert.equal(csv.slice(1), 'Worte,Farbe,Rahmen\r\n\'=1+1,\'+Gelb,\'-Retro\r\n\'@SUM(A1),\'\tx,"\'\rx"\r\na=1,,"\'=HYPERLINK(""x"")"\r\n');
+});
+
 test('a stroke and a web link are drawn in the picture', () => {
   const svg = toSvg(
     [
