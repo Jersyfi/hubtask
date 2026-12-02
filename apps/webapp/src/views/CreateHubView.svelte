@@ -58,7 +58,7 @@
     type StartFamily,
   } from '../lib/workspace/createHub.ts';
   import { createsOf, hubFamilies, markOf, prefilledName, switchedOn } from '../lib/workspace/hubGallery.ts';
-  import { ladderOf, viewsOf, type LadderWords } from '../lib/workspace/templateLadder.ts';
+  import { ladderNoteOf, ladderOf, ladderWordsOf, viewsOf, type LadderWords } from '../lib/workspace/templateLadder.ts';
   import { optionWord } from '../lib/data/customfields.ts';
   import { waitsForUpdate } from '../lib/data/configtemplates.ts';
   import type { PlaceSymbol } from '../lib/workspace/look.ts';
@@ -154,17 +154,13 @@
   /** A template's own words - its levels', types' and views' names - in the reader's language. */
   const wordOf = (each: ConfigTemplate) => (text: string): string =>
     each.origin === 'HUBTASK' ? optionWord(text, { has: (code) => messages.has(code), t: (code) => t(code) }) : text;
-  const ladderWords = (each: ConfigTemplate): LadderWords => ({
-    word: wordOf(each),
-    systemName: (shape) => t('app.item.type_name', { type: shape }),
-    nests: t('app.templates.ladder_nests'),
-    skippable: t('app.templates.ladder_skippable'),
-  });
-  /** The note a Hubtask template's ladder carries after it, where the catalogue names one. */
-  const ladderNote = (each: ConfigTemplate): string | undefined => {
-    const code = `app.templates.ladder_note.${each.key.toUpperCase()}`;
-    return each.origin === 'HUBTASK' && messages.has(code) ? t(code) : undefined;
+  const ladderCatalogue = {
+    t: (code: string, params?: Record<string, string>) => t(code, params),
+    has: (code: string) => messages.has(code),
+    ownWord: (text: string) => optionWord(text, { has: (code) => messages.has(code), t: (code) => t(code) }),
   };
+  const ladderWords = (each: ConfigTemplate): LadderWords => ladderWordsOf(each, ladderCatalogue);
+  const ladderNote = (each: ConfigTemplate): string | undefined => ladderNoteOf(each, ladderCatalogue);
 
   const families = $derived(offersCatalogue ? hubFamilies(catalogue) : []);
   const starts = $derived<Start[]>([

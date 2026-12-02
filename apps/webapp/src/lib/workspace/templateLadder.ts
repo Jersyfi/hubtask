@@ -88,3 +88,27 @@ export function viewsOf(template: WithLadder, word: (text: string) => string): s
   const views = template.hub_document?.views ?? {};
   return Object.values(views).map((each) => text(each?.name)).filter((name) => name !== '').map(word);
 }
+
+/** What the ladder's words are read through: the reader's catalogue. */
+export interface LadderCatalogue {
+  t(code: string, params?: Record<string, string>): string;
+  has(code: string): boolean;
+  /** A shipped template's own word in the reader's language (`optionWord`). */
+  ownWord(text: string): string;
+}
+
+/** The words a template's ladder is drawn in, wherever its tile or card draws it (#s13). */
+export function ladderWordsOf(template: { readonly origin?: string }, words: LadderCatalogue): LadderWords {
+  return {
+    word: (text) => (template.origin === 'HUBTASK' ? words.ownWord(text) : text),
+    systemName: (shape) => words.t('app.item.type_name', { type: shape }),
+    nests: words.t('app.templates.ladder_nests'),
+    skippable: words.t('app.templates.ladder_skippable'),
+  };
+}
+
+/** The note a Hubtask template's ladder carries after it, where the catalogue names one. */
+export function ladderNoteOf(template: { readonly origin?: string; readonly key: string }, words: Pick<LadderCatalogue, 't' | 'has'>): string | undefined {
+  const code = `app.templates.ladder_note.${template.key.toUpperCase()}`;
+  return template.origin === 'HUBTASK' && words.has(code) ? words.t(code) : undefined;
+}

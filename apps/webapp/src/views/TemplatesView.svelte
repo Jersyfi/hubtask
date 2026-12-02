@@ -38,7 +38,8 @@
 
   import { config } from '../lib/data/config.svelte.ts';
   import { holdsHere } from '../lib/data/capability.svelte.ts';
-  import { offerOf } from '../lib/data/configtemplates.ts';
+  import { offerOf, waitsForUpdate } from '../lib/data/configtemplates.ts';
+  import { optionWord } from '../lib/data/customfields.ts';
   import { presets } from '../lib/data/presets.svelte.ts';
   import { workspace } from '../lib/data/workspace.svelte.ts';
   import FailureNote from '../lib/frame/FailureNote.svelte';
@@ -58,6 +59,7 @@
   import { TEMPLATE_TABS, TEMPLATES_PATH, figures, narrowed, tabOf, tabPath, type TemplateTab } from '../lib/templates/templatespage.ts';
   import { familiesOf, familyOf, markOf, switchedOn, type Family } from '../lib/workspace/hubGallery.ts';
   import WorkspaceGate from '../lib/workspace/WorkspaceGate.svelte';
+  import { ladderNoteOf, ladderOf, ladderWordsOf } from '../lib/workspace/templateLadder.ts';
 
   interface Props {
     /** The tab the address names (`?tab=`); the catalogue where it names none or an unknown one. */
@@ -84,6 +86,13 @@
   const templates = $derived(list?.status === 'ready' ? list.data.data : []);
   const refusal = $derived(list?.status === 'failed' ? renderProblem(list.error, messages) : undefined);
   const counted = $derived(figures(templates));
+  /** A template's ladder, as the gallery's tile draws it (#s13); none while its new version waits. */
+  const ladderCatalogue = {
+    t: (code: string, params?: Record<string, string>) => t(code, params),
+    has: (code: string) => messages.has(code),
+    ownWord: (text: string) => optionWord(text, { has: (code) => messages.has(code), t: (code) => t(code) }),
+  };
+  const ladderFor = (each: ConfigTemplate) => (waitsForUpdate(each) ? [] : ladderOf(each, ladderWordsOf(each, ladderCatalogue)));
   const structure = $derived(workspace.workspace?.structure);
   const mayChange = $derived(holdsHere('STRUCTURE') === true);
 
@@ -183,8 +192,8 @@
     list?.status !== 'ready'
       ? undefined
       : counted.updates > 0
-        ? t('app.templates.figure_updates', { catalogue: counted.catalogue, in_use: counted.inUse, updates: counted.updates })
-        : t('app.templates.figure', { catalogue: counted.catalogue, in_use: counted.inUse }),
+        ? t('app.templates.figure_updates', { catalogue: counted.catalogue, families: families.length, in_use: counted.inUse, updates: counted.updates })
+        : t('app.templates.figure', { catalogue: counted.catalogue, families: families.length, in_use: counted.inUse }),
   );
   const fileAction = $derived(viewAsFileAction(() => (isFileOpen = true)));
   const head = $derived({
@@ -315,6 +324,8 @@
           description={summaryOf(each)}
           mark={markOf(each)}
           chips={productsOf(each)}
+          ladder={ladderFor(each)}
+          ladderNote={ladderNoteOf(each, ladderCatalogue)}
           state={stateOf(each)}
           onopen={() => (opened = each)}
         />
