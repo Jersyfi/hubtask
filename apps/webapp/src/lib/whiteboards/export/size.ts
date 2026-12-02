@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 /**
- * How large a PNG or a PDF's page can be drawn (`specification-client.md` §9.3): a canvas past
- * these is refused by the engine and the picture comes out empty. The bounds are Chromium's, as
+ * How large a PNG or a PDF's page can be drawn (`specification-client.md` §9.3): past these
+ * Chromium draws nothing on the canvas and makes no file of it. The bounds are Chromium's, as
  * measured: a side of at most 65,535 pixels and at most 16,384 × 16,384 pixels in all. An SVG is
  * not drawn on a canvas and knows no such bound.
  */
