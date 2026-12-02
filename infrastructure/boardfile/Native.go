@@ -79,10 +79,24 @@ type target struct {
 	Anchor string `json:"anchor"`
 }
 
+// nativeBounds are the bounds of a native document's lists, judged before it is decoded: the
+// objects a board holds, a stroke's points, a table's rows, columns and widths, a board's files.
+func nativeBounds(format domain.Format) []jsonBound {
+	malformed := func(int) error { return domain.ConvertMalformed(format) }
+	return []jsonBound{
+		{key: "elements", most: domain.MaxElements, refuse: tooMany},
+		{key: "points", most: 2 * domain.MaxStrokePoints, refuse: malformed},
+		{key: "cells", most: domain.MaxTableRows, refuse: malformed},
+		{key: "cells[]", most: domain.MaxTableCols, refuse: malformed},
+		{key: "col_widths", most: domain.MaxTableCols, refuse: malformed},
+		{key: "files", most: domain.MaxFiles, refuse: func(found int) error { return domain.ConvertTooManyFiles(found, domain.MaxFiles) }},
+	}
+}
+
 // native reads a native file.
 func (r *reading) native(data []byte) error {
 	var document nativeDocument
-	if err := decodeJSON(r.ctx, data, &document, domain.FormatNative); err != nil {
+	if err := decodeJSON(r.ctx, data, &document, domain.FormatNative, nativeBounds(domain.FormatNative)...); err != nil {
 		return err
 	}
 	return r.document(document, domain.FormatNative)
@@ -96,9 +110,6 @@ func (r *reading) document(document nativeDocument, format domain.Format) error 
 	}
 	if document.Version != 1 && document.Version != 2 {
 		return domain.ConvertUnsupported(string(format))
-	}
-	if len(document.Elements) > domain.MaxElements {
-		return tooMany(len(document.Elements))
 	}
 	known := domain.Kinds()
 	left := map[string]bool{}
@@ -162,7 +173,7 @@ func (r *reading) nativeElement(raw nativeElement) (domain.Element, bool) {
 			return domain.Element{}, false
 		}
 	}
-	if len(raw.Points)%2 != 0 || len(raw.Points) > 2*domain.MaxStrokePoints {
+	if len(raw.Points)%2 != 0 {
 		return domain.Element{}, false
 	}
 	for i := 0; i+1 < len(raw.Points); i += 2 {

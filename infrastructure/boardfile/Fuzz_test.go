@@ -25,11 +25,12 @@ var ownCodes = map[string]bool{
 	"whiteboards.convert_source_kind": true, "whiteboards.convert_file_malformed": true,
 	"whiteboards.convert_file_unsafe": true, "whiteboards.convert_too_large": true,
 	"whiteboards.convert_too_deep": true, "whiteboards.convert_too_many_elements": true,
-	"whiteboards.convert_table_too_large": true,
+	"whiteboards.convert_table_too_large": true, "whiteboards.convert_too_many_files": true,
 }
 
-// fuzzMemory bounds the process while a fuzz input runs: an allocation past the bounds shows as a
-// collector working itself to a standstill rather than as a machine out of memory.
+// fuzzMemory keeps an input that allocates much from taking the machine's memory while the fuzzer
+// explores; it asserts nothing about allocation, which TestAHostileDocumentIsRefusedBeforeItGrows
+// measures.
 const fuzzMemory = 256 << 20
 
 func fuzzConvert(f *testing.F, format domain.Format, seeds ...[]byte) {

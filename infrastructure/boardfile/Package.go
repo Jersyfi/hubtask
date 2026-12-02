@@ -43,7 +43,7 @@ func (r *reading) pack(data []byte) error {
 		return err
 	}
 	var document nativeDocument
-	if err := decodeJSON(r.ctx, raw, &document, domain.FormatNativePackage); err != nil {
+	if err := decodeJSON(r.ctx, raw, &document, domain.FormatNativePackage, nativeBounds(domain.FormatNativePackage)...); err != nil {
 		return err
 	}
 	if err := r.document(document, domain.FormatNativePackage); err != nil {

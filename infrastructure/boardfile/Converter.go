@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -128,7 +130,7 @@ func detect(ctx context.Context, data []byte) (domain.Format, error) {
 	}
 	trimmed := bytes.TrimLeft(data, " \t\r\n")
 	if bytes.HasPrefix(trimmed, []byte("{")) {
-		if format, ok := detectJSON(ctx, trimmed); ok {
+		if format, ok := detectJSON(trimmed); ok {
 			return format, nil
 		}
 	}
@@ -166,34 +168,87 @@ func detectZip(data []byte) (domain.Format, error) {
 	return "", domain.ConvertUnsupported("ZIP")
 }
 
-// detectJSON reads the top level only; a document too deep or not JSON is left to the rows after.
-func detectJSON(ctx context.Context, data []byte) (domain.Format, bool) {
-	var top map[string]json.RawMessage
-	if decodeJSON(ctx, data, &top, domain.FormatNative) != nil {
+// detectJSON reads the top level only, without decoding a member it does not judge; a document
+// that is not JSON is left to the rows after.
+func detectJSON(data []byte) (domain.Format, bool) {
+	var top topLevel
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
 		return "", false
 	}
-	text := func(name string) string {
-		var value string
-		_ = json.Unmarshal(top[name], &value)
-		return value
+	for decoder.More() {
+		token, err := decoder.Token()
+		if err != nil {
+			return "", false
+		}
+		var into json.Unmarshaler = &skipped{}
+		switch token {
+		case "format":
+			into = &top.format
+		case "type":
+			into, top.typed = &top.kind, true
+		case "tldrawFileFormatVersion":
+			top.tldraw = true
+		case "nodes":
+			into, top.nodes.present = &top.nodes, true
+		case "edges":
+			into, top.edges.present = &top.edges, true
+		}
+		if err := decoder.Decode(into); err != nil {
+			return "", false
+		}
 	}
-	isArray := func(name string) bool { return bytes.HasPrefix(bytes.TrimSpace(top[name]), []byte("[")) }
-	_, typed := top["type"]
-	_, edges := top["edges"]
+	if token, err := decoder.Token(); err != nil || token != json.Delim('}') {
+		return "", false
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return "", false
+	}
 	switch {
-	case text("format") == nativeFormat:
+	case top.format == nativeFormat:
 		return domain.FormatNative, true
-	case text("type") == "excalidraw":
+	case top.kind == "excalidraw":
 		return domain.FormatExcalidraw, true
-	case text("type") == "excalidraw/clipboard":
+	case top.kind == "excalidraw/clipboard":
 		return domain.FormatExcalidrawClipboard, true
-	case top["tldrawFileFormatVersion"] != nil:
+	case top.tldraw:
 		return domain.FormatTldraw, true
-	case isArray("nodes") && (!edges || isArray("edges")) && !typed:
+	case top.nodes.array && (!top.edges.present || top.edges.array) && !top.typed:
 		return domain.FormatJSONCanvas, true
 	}
 	return "", false
 }
+
+// topLevel is what detection judges of a JSON document's top level.
+type topLevel struct {
+	format, kind  text
+	typed, tldraw bool
+	nodes, edges  list
+}
+
+// text is a member's string, empty for a value of another kind.
+type text string
+
+func (t *text) UnmarshalJSON(data []byte) error {
+	var value string
+	if json.Unmarshal(data, &value) == nil {
+		*t = text(value)
+	}
+	return nil
+}
+
+// list records whether a member is a list, without decoding it.
+type list struct{ present, array bool }
+
+func (l *list) UnmarshalJSON(data []byte) error {
+	l.array = data[0] == '['
+	return nil
+}
+
+// skipped is a member detection does not judge; the decoder only scans it.
+type skipped struct{}
+
+func (*skipped) UnmarshalJSON([]byte) error { return nil }
 
 func detectXML(ctx context.Context, data []byte) (domain.Format, bool, error) {
 	root := xmlRoot(data)

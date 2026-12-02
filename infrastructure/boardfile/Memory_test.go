@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package boardfile
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"encoding/base64"
+	"runtime"
+	"testing"
+
+	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+)
+
+// allocated answers the bytes a conversion allocated in all, and its refusal.
+func allocated(s repository.ConvertSource) (uint64, *shared.Error) {
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	_, err := New().Convert(context.Background(), s)
+	runtime.ReadMemStats(&after)
+	return after.TotalAlloc - before.TotalAlloc, shared.AsError(err)
+}
+
+// many repeats a member until the document is about size bytes long.
+func many(head, member, tail string, size int) []byte {
+	var out bytes.Buffer
+	out.WriteString(head)
+	for out.Len() < size {
+		out.WriteString(member)
+		out.WriteByte(',')
+	}
+	out.WriteString(member)
+	out.WriteString(tail)
+	return out.Bytes()
+}
+
+func zipOf(t *testing.T, name string, data []byte) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	writer := zip.NewWriter(&out)
+	entry, _ := writer.Create(name)
+	_, _ = entry.Write(data)
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+// jsonAllocation is how many times the bytes read a JSON reader may allocate before it answers:
+// the source, what it yields, the token walk and the decoded objects within their bounds.
+const jsonAllocation = 12
+
+// TestAHostileDocumentIsRefusedBeforeItGrows holds every JSON reader to allocating a small multiple
+// of the bytes it reads - the source and what it yields - however many empty members a document
+// lists past a bound.
+func TestAHostileDocumentIsRefusedBeforeItGrows(t *testing.T) {
+	const size = 1 << 20
+	empties := func(version string) []byte {
+		return many(`{"format":"hubtask.whiteboard","version":`+version+`,"elements":[`, `{}`, `]}`, size)
+	}
+	nativeFile := func(member, list string) []byte {
+		return many(`{"format":"hubtask.whiteboard","version":2,"elements":[{"id":"a","kind":"`+member+`","`+list+`":[`, `[]`, `]}]}`, size)
+	}
+	topics := many(`[{"rootTopic":{"title":"r","children":{"attached":[`, `{}`, `]}}}]`, size)
+	markers := many(`[{"rootTopic":{"title":"r","markers":[`, `{}`, `]}}]`, size)
+	carried := func(board []byte) []byte {
+		return []byte(`<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard">` +
+			base64.StdEncoding.EncodeToString(board) + `</hubtask-board></metadata></svg>`)
+	}
+	for _, tc := range []struct {
+		name    string
+		content []byte
+		yields  int
+		code    string
+	}{
+		{"native version 1", empties("1"), 0, "whiteboards.convert_too_many_elements"},
+		{"native version 2", empties("2"), 0, "whiteboards.convert_too_many_elements"},
+		{"a table's rows", nativeFile("TABLE", "cells"), 0, "whiteboards.convert_file_malformed"},
+		{"a stroke's points", many(`{"format":"hubtask.whiteboard","version":2,"elements":[{"id":"a","kind":"STROKE","points":[`, `0`, `]}]}`, size), 0, "whiteboards.convert_file_malformed"},
+		{"a package's files", many(`{"format":"hubtask.whiteboard","version":2,"elements":[],"files":[`, `{}`, `]}`, size), 0, "whiteboards.convert_too_many_files"},
+		{"the package", zipOf(t, packageBoard, empties("2")), size, "whiteboards.convert_too_many_elements"},
+		{"the SVG's carried board", carried(empties("2")), size, "whiteboards.convert_too_many_elements"},
+		{"XMind's topics", zipOf(t, xmindContent, topics), size, "whiteboards.convert_too_many_elements"},
+		{"XMind's markers", zipOf(t, xmindContent, markers), size, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			read := len(tc.content) + tc.yields
+			total, got := allocated(source(tc.content))
+			if code := ""; got != nil {
+				code = got.DetailCode
+				if code != tc.code {
+					t.Fatalf("answered %v, want %s", got, tc.code)
+				}
+			} else if tc.code != "" {
+				t.Fatalf("converted, want %s", tc.code)
+			}
+			t.Logf("allocated %.1f times the %d KiB read", float64(total)/float64(read), read>>10)
+			if limit := uint64(jsonAllocation * read); total > limit {
+				t.Fatalf("allocated %d MiB for %d KiB read; the bound is %d times, %d MiB",
+					total>>20, read>>10, jsonAllocation, limit>>20)
+			}
+		})
+	}
+}

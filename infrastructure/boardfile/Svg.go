@@ -56,7 +56,7 @@ func (r *reading) svg(data []byte) error {
 		return domain.ConvertMalformed(domain.FormatNativeSvg)
 	}
 	var document nativeDocument
-	if err := decodeJSON(r.ctx, raw, &document, domain.FormatNativeSvg); err != nil {
+	if err := decodeJSON(r.ctx, raw, &document, domain.FormatNativeSvg, nativeBounds(domain.FormatNativeSvg)...); err != nil {
 		return err
 	}
 	if err := r.document(document, domain.FormatNativeSvg); err != nil {

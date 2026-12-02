@@ -40,12 +40,45 @@ func readUpTo(r io.Reader, limit int64) ([]byte, error) {
 	return data, nil
 }
 
-// decodeJSON walks the document's tokens first, refusing nesting past MaxNesting before anything is
-// unmarshalled, then decodes it into v; a document that does not decode is malformed.
-func decodeJSON(ctx context.Context, data []byte, v any, format domain.Format) error {
+// jsonBound bounds the members of the arrays a document lists under one name: each array alone,
+// or with total every such array together. key is the member's name, `[]` after it for an array
+// within that array, empty for the document's own array.
+type jsonBound struct {
+	key    string
+	most   int
+	total  bool
+	refuse func(found int) error
+}
+
+// decodeJSON walks the document's tokens first, refusing nesting past MaxNesting and an array past
+// its bound before anything is unmarshalled, then decodes it into v; a document that does not
+// decode is malformed. Only what v names is ever allocated, so the bounds hold the decoded objects
+// to the number a board holds; a member v does not name is skipped by the decoder.
+func decodeJSON(ctx context.Context, data []byte, v any, format domain.Format, bounds ...jsonBound) error {
+	if err := walkJSON(ctx, data, format, bounds); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(data, v); err != nil {
+		return domain.ConvertMalformed(format)
+	}
+	return nil
+}
+
+// jsonFrame is an open object or array of the walk: an array's name and members so far, or
+// whether an object's next string is a member's name.
+type jsonFrame struct {
+	array   bool
+	key     string
+	members int
+	naming  bool
+}
+
+func walkJSON(ctx context.Context, data []byte, format domain.Format, bounds []jsonBound) error {
 	decoder := json.NewDecoder(bytes.NewReader(data))
-	depth, tokens := 0, 0
-	for {
+	var open []jsonFrame
+	key := ""
+	largest, total := make([]int, len(bounds)), make([]int, len(bounds))
+	for tokens := 1; ; tokens++ {
 		token, err := decoder.Token()
 		if errors.Is(err, io.EOF) {
 			break
@@ -53,24 +86,52 @@ func decodeJSON(ctx context.Context, data []byte, v any, format domain.Format) e
 		if err != nil {
 			return domain.ConvertMalformed(format)
 		}
-		if tokens++; tokens%tick == 0 {
+		if tokens%tick == 0 {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
 		}
-		if delim, ok := token.(json.Delim); ok {
-			switch delim {
-			case '{', '[':
-				if depth++; depth > domain.MaxNesting {
-					return domain.ConvertTooDeep()
+		if delim, ok := token.(json.Delim); ok && (delim == '}' || delim == ']') {
+			closed := open[len(open)-1]
+			open = open[:len(open)-1]
+			for i, bound := range bounds {
+				if closed.array && closed.key == bound.key {
+					largest[i] = max(largest[i], closed.members)
+					total[i] += closed.members
 				}
-			default:
-				depth--
+			}
+			continue
+		}
+		name := ""
+		if n := len(open); n > 0 {
+			parent := &open[n-1]
+			if parent.naming {
+				key, parent.naming = token.(string), false
+				continue
+			}
+			if parent.array {
+				parent.members++
+				name = parent.key + "[]"
+			} else {
+				parent.naming = true
+				name = key
 			}
 		}
+		if delim, ok := token.(json.Delim); ok {
+			if len(open) >= domain.MaxNesting {
+				return domain.ConvertTooDeep()
+			}
+			open = append(open, jsonFrame{array: delim == '[', key: name, naming: delim == '{'})
+		}
 	}
-	if err := json.Unmarshal(data, v); err != nil {
-		return domain.ConvertMalformed(format)
+	for i, bound := range bounds {
+		found := largest[i]
+		if bound.total {
+			found = total[i]
+		}
+		if found > bound.most {
+			return bound.refuse(found)
+		}
 	}
 	return nil
 }
