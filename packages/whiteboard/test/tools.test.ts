@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 
 import {
   Board, Facilitation, MAX_STROKE_POINTS, TEMPLATES, TEMPLATE_WORDS, align, copy, fromMinimap, hit, minimap, paste, pdfOfPages, readCopied,
-  penWidth, strokePath, strokesOf, template, toSvg, touches, withGroups, type Element,
+  penWidth, strokePath, strokesOf, template, toSvg, touches, withGroups, zipStore, crc32, ZipTooLargeError, type Element,
 } from '../src/index.ts';
 
 const sticky = (id: string, x = 0, y = 0, group?: string): Element => ({ id, kind: 'STICKY', x, y, width: 100, height: 100, text: id, ...(group ? { group } : {}) });
@@ -188,6 +188,56 @@ test('a PDF of every frame has a page per frame in their order, its cross-refere
   assert.equal(offsets.length, 12);
   offsets.forEach((offset, i) => assert.equal(text.slice(offset, offset + `${i + 1} 0 obj`.length), `${i + 1} 0 obj`));
   assert.match(text, /\/Title <FEFF0052006500740072006F>/, 'the title stays UTF-16BE');
+});
+
+/** The entries of a stored ZIP read back by its central directory, as an unzip does. */
+function unzipped(zip: Uint8Array): { name: string; bytes: Uint8Array; crc: number; flags: number }[] {
+  const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+  const end = zip.byteLength - 22;
+  assert.equal(view.getUint32(end, true), 0x06054b50, 'the end record closes the file');
+  const count = view.getUint16(end + 10, true);
+  let at = view.getUint32(end + 16, true);
+  assert.equal(at + view.getUint32(end + 12, true), end, 'the central directory ends where the end record starts');
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    assert.equal(view.getUint32(at, true), 0x02014b50);
+    const flags = view.getUint16(at + 8, true);
+    assert.equal(view.getUint16(at + 10, true), 0, 'stored');
+    const crc = view.getUint32(at + 16, true);
+    const size = view.getUint32(at + 20, true);
+    const nameLength = view.getUint16(at + 28, true);
+    const local = view.getUint32(at + 42, true);
+    const name = new TextDecoder().decode(zip.subarray(at + 46, at + 46 + nameLength));
+    assert.equal(view.getUint32(local, true), 0x04034b50, `${name}: its local header where the directory says`);
+    assert.equal(view.getUint32(local + 14, true), crc);
+    const start = local + 30 + view.getUint16(local + 26, true);
+    out.push({ name, bytes: zip.slice(start, start + size), crc, flags });
+    at += 46 + nameLength;
+  }
+  return out;
+}
+
+test('the native package is a stored ZIP with UTF-8 names whose entries read back whole (UC-CNV-03 check 10)', () => {
+  assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926, 'the check value of CRC-32');
+  const document = new TextEncoder().encode('{"format":"hubtask.whiteboard","title":"Grüße"}');
+  const picture = new Uint8Array(1000).map((_, i) => i % 251);
+  const at = new Date(2026, 11, 2, 9, 30, 14);
+  const zip = zipStore([{ name: 'hubtask-board.json', bytes: document, modified: at }, { name: 'files/ä.png', bytes: picture, modified: at }]);
+  const entries = unzipped(zip);
+  assert.deepEqual(entries.map((e) => e.name), ['hubtask-board.json', 'files/ä.png']);
+  assert.deepEqual(entries[0]?.bytes, document);
+  assert.deepEqual(entries[1]?.bytes, picture);
+  assert.equal(entries[1]?.crc, crc32(picture));
+  assert.ok(entries.every((e) => (e.flags & 0x0800) !== 0), 'names in UTF-8');
+  const view = new DataView(zip.buffer);
+  assert.equal(view.getUint16(10, true), (9 << 11) | (30 << 5) | 7, 'the time in two-second steps');
+  assert.equal(view.getUint16(12, true), ((2026 - 1980) << 9) | (12 << 5) | 2);
+  assert.equal(zipStore([]).length, 22, 'an empty package is its end record');
+});
+
+test('a package past what a ZIP without ZIP64 holds is refused', () => {
+  const big = { name: 'x', bytes: { length: 0xffff_fff0 } as unknown as Uint8Array, modified: new Date(2026, 0, 1) };
+  assert.throws(() => zipStore([big]), ZipTooLargeError);
 });
 
 

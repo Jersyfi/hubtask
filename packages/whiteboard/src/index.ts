@@ -37,6 +37,8 @@ export { Facilitation, MAX_TIMER, MAX_VOTES_PER_PERSON } from './facilitation.ts
 export type { Timer, Voting } from './facilitation.ts';
 export { pdfOfPages } from './pdf.ts';
 export type { PdfPage } from './pdf.ts';
+export { ZIP_LIMIT, ZipTooLargeError, crc32, zipStore } from './zip.ts';
+export type { ZipEntry } from './zip.ts';
 export {
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, MAX_ZOOM, MIN_ZOOM, bounds, box, center, connectorPath, connectorPoints, corners, culled, pointsBox, ends, FIT_MARGIN, fit, hit, inside, labelPoint, localBox, outline, snap, toBoard,
   visibleBox, withinFrame, zoomAt,
