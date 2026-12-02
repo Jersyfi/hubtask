@@ -42,6 +42,8 @@ function wordsOf(cell: Element): string {
       if (child.nodeType === Node.TEXT_NODE) out += isPre ? child.nodeValue ?? '' : (child.nodeValue ?? '').replace(/\s+/gu, ' ');
       else if (child instanceof Element) {
         if (child.tagName === 'BR') { out += '\n'; continue; }
+        // The cells of a row of a nested table stand side by side: a space between them.
+        if ((child.tagName === 'TD' || child.tagName === 'TH') && out !== '' && !/\s$/u.test(out)) out += ' ';
         const isBlock = BLOCKS.has(child.tagName);
         if (isBlock && out !== '' && !out.endsWith('\n')) out += '\n';
         walk(child, isPre || child.tagName === 'PRE');

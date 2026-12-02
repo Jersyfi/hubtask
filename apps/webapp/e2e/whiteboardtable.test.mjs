@@ -888,7 +888,7 @@ test('chromium: an HTML table pasted keeps a cell\'s line breaks and paragraphs 
   const { page, context, failures, canvas } = await open(await sharedChromium(t), [ELEMENTS[1]]);
   t.after(() => context.close());
   const html = '<table><tr><td>Line1<br>Line2</td><td><p>P1</p><p>P2</p></td></tr>'
-    + '<tr><td>Outer <table><tr><td>in1</td></tr><tr><td>in2</td></tr></table></td><td>  spaced\n   words </td></tr><tr><td>last</td><td></td></tr></table>';
+    + '<tr><td>Outer <table><tr><td>in1</td></tr><tr><td>in2</td><td>in3</td></tr></table></td><td>  spaced\n   words </td></tr><tr><td>last</td><td></td></tr></table>';
   await canvas.focus();
   const saving = saveWhere(page, (elements) => elements.some((e) => e.kind === 'TABLE'));
   await pasteData(page, { 'text/html': html, 'text/plain': 'x' });
@@ -896,7 +896,7 @@ test('chromium: an HTML table pasted keeps a cell\'s line breaks and paragraphs 
   const made = (await saving).postDataJSON().elements.find((e) => e.kind === 'TABLE');
   assert.deepEqual([made.rows, made.cols], [3, 2], 'the nested table\'s rows became rows of the pasted one');
   assert.deepEqual(made.cells[0], ['Line1\nLine2', 'P1\nP2']);
-  assert.deepEqual(made.cells[1], ['Outer\nin1\nin2', 'spaced words']);
+  assert.deepEqual(made.cells[1], ['Outer\nin1\nin2 in3', 'spaced words'], 'a nested table\'s cells run together');
   assert.deepEqual(made.cells[2], ['last', '']);
   assert.deepEqual(failures, []);
 });
