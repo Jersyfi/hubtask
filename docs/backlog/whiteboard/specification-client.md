@@ -687,6 +687,18 @@ member ship in stage F2 (`build-plan.md` §4), before any stage writes a version
   state and the other has not yet — both save; two saves of the same scene are harmless, because a
   save replaces the scene whole and the server answers both. That is the only case of two savers,
   and it ends with the next awareness update.
+* **A seed in parts:** a large saved scene is seeded in updates of at most 256 KiB of its objects'
+  JSON, and a table past that size in parts of its rows (§3.2), so a document can hold some parts
+  and not the rest. **As D built it.** Where a seed has several parts, its first sets a live-only
+  marker, the seeder's client identifier in the document's `seeding` map, and its last takes it
+  away (`Board.seed`, `Board.seeder`); the marker is no object's member, so it never reaches the
+  saved scene, the size sum or `sceneKey`. While it stands, no writer saves (`keep`) and `owesSave`
+  owes nothing. A writer that finds a marker whose client is not among the awareness states - once
+  it saw that client leave, or `AWARENESS_TIMEOUT_MS` (30 s) after its document arrived, by which
+  time every client present has renewed its state - seeds the saved scene again in its place if it
+  is the saver (`Board.reseed`, `seedLeft`), replacing what stands and what was written over it
+  meanwhile. A reader does nothing with it. A seeder that reconnects mid-seed sends what was unsent
+  as one update, which can pass the server's 1 MiB bound; that case is not built against.
 * **Offline:** a client whose connection is down is not a saver; its changes reach the saver when
   it reconnects. It never sends a save while its live document's status is not `connected`.
 * **An old client** (§1.4) announces nothing and saves as today. Over a board whose saved scene

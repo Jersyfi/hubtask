@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 
 import {
   Board, MAX_COLS, MAX_ROWS, READ_COLS, READ_ROWS, cellAt, filled, gridOfRows, isPastReading, htmlTableOf, insertCol, insertRow, leastRowHeight, newTable, nextCell, readTsv, tableInBox, removeCol, removeRow, stepCell,
-  tableLayout, tsvOf, valuesAs, valuesCount, withWidth, wordsOfValue, cellLayout, type Element, type Measurer,
+  tableLayout, tsvOf, valuesAs, valuesCount, withWidth, wordsOfValue, cellLayout, owesSave, type Element, type Measurer,
 } from '../src/index.ts';
 
 /** Every character half a size wide: wrapping by count. */
@@ -435,6 +435,45 @@ test('a full table of 2,000 long cells, near the scene\'s 4 MiB, seeds in update
   const scene = new Board(peer).scene();
   assert.deepEqual(scene.map((e) => e.id), ['full', 'n']);
   assert.deepEqual(scene[0]?.cells, full.cells);
+});
+
+test('a seed cut off after some of its parts is marked as seeding, so no saver writes the half over the saved scene, and is seeded again whole (§3.5)', () => {
+  const long = (r: number, c: number) => `${r}.${c} ${'x'.repeat(1990)}`;
+  const full: Element = { ...table(MAX_ROWS, MAX_COLS), id: 'full', cells: Array.from({ length: MAX_ROWS }, (_, r) => Array.from({ length: MAX_COLS }, (__, c) => long(r, c))) };
+  const note: Element = { id: 'n', kind: 'STICKY', x: 0, y: 5000, width: 160, height: 120, text: 'before' };
+  const saved = [note, full];
+  const doc = new Y.Doc();
+  const updates: Uint8Array[] = [];
+  doc.on('update', (update: Uint8Array) => updates.push(update));
+  const seeder = new Board(doc);
+  assert.ok(seeder.seed(saved));
+  assert.ok(updates.length > 3);
+  assert.equal(seeder.seeder, undefined, 'the last part takes the marker away');
+  const key = (scene: readonly Element[]) => JSON.stringify(scene);
+  const held = key(seeder.scene());
+  for (const k of [1, 2, updates.length - 1]) {
+    const peer = new Board(new Y.Doc());
+    for (const update of updates.slice(0, k)) Y.applyUpdate(peer.doc, update);
+    assert.equal(peer.seed(saved), false, 'a document holding parts is not empty');
+    assert.notEqual(key(peer.scene()), held, `after ${k} parts the scene is not whole`);
+    assert.equal(peer.seeder, doc.clientID, `after ${k} parts the seeder's marker stands`);
+    assert.equal(owesSave({ was: false, now: true, reconnected: false, seeding: peer.seeder !== undefined }, () => key(peer.scene()), held), false);
+    assert.equal(owesSave({ was: false, now: true, reconnected: false, seeding: false }, () => key(peer.scene()), held), true, 'without the marker the half would be saved');
+    // The seeder is gone: the next writer seeds again from the saved scene, replacing what stands.
+    assert.ok(peer.reseed(saved));
+    assert.equal(peer.seeder, undefined);
+    assert.equal(key(peer.scene()), held);
+  }
+  // The marker is no member of any object and never reaches the saved scene.
+  const half = new Board(new Y.Doc());
+  Y.applyUpdate(half.doc, updates[0] as Uint8Array);
+  assert.ok(half.scene().every((e) => !Object.values(e).includes(doc.clientID)));
+  // A seed of one part writes no marker.
+  const small = new Y.Doc();
+  let marked = false;
+  small.getMap('seeding').observe(() => { marked = true; });
+  new Board(small).seed([note]);
+  assert.equal(marked, false);
 });
 
 test('the saved scene carries a table\'s cells as rows of strings, the head row\'s default left out', () => {

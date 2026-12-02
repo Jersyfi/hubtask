@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { LONGEST_WAIT_MS, isSaver, owesSave, pauseFor, waitFor } from '../src/index.ts';
+import { LONGEST_WAIT_MS, isSaver, owesSave, pauseFor, seedLeft, waitFor } from '../src/index.ts';
 
 const writer = { name: 'A writer', writes: 2 };
 const reader = { name: 'A reader' };
@@ -64,7 +64,17 @@ test('a writer that becomes the saver, or comes back online as the saver, saves 
   assert.equal(owesSave({ was: true, now: true, reconnected: false }, scene('changed'), 'saved'), false);
   assert.equal(owesSave({ was: true, now: false, reconnected: false }, scene('changed'), 'saved'), false);
   assert.equal(owesSave({ was: false, now: false, reconnected: true }, scene('changed'), 'saved'), false);
+  // A board still seeding is not whole: nothing is owed, and the scene is not read.
+  assert.equal(owesSave({ was: false, now: true, reconnected: true, seeding: true }, scene('changed'), 'saved'), false);
   assert.equal(asked, 0, 'the scene was read where no save could follow');
+});
+
+test('a seed is left unfinished when its seeder is not present, once this device has heard from everyone present (§3.5)', () => {
+  const states = new Map<number, unknown>([[3, { writes: 2 }], [7, {}]]);
+  assert.equal(seedLeft(undefined, states, true), false, 'no marker: no seed under way');
+  assert.equal(seedLeft(3, states, true), false, 'the seeder is present and still sending its parts');
+  assert.equal(seedLeft(5, states, false), false, 'too soon to know who is present');
+  assert.equal(seedLeft(5, states, true), true);
 });
 
 test('the pause grows with the size: 1,200 ms up to 1 MiB, 10 s at 4 MiB, evenly between', () => {

@@ -311,6 +311,42 @@ test('chromium: a writer with a lower live identifier saves the board, so this o
   assert.deepEqual(failures, []);
 });
 
+// A seed in parts whose seeder left after its first part: the next writer found a live document that
+// was not empty, did not seed, was the saver, and saved the board without its table.
+test('chromium: a live document holding only the first part of a seed is not saved over the saved scene; once its seeder is known gone, the saved scene is seeded again whole (specification-client §3.5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const long = (r, c) => `${r}.${c} ${'x'.repeat(1990)}`;
+  const full = {
+    id: 't1', kind: 'TABLE', x: 0, y: 220, width: 2000, height: 4000, rows: 100, cols: 20,
+    cells: Array.from({ length: 100 }, (_, r) => Array.from({ length: 20 }, (__, c) => long(r, c))), col_widths: Array(20).fill(100),
+  };
+  const elements = [ELEMENTS[2], full];
+  // The seeder's first part only - the note and its marker - then its state vector.
+  const seeder = new Doc();
+  const parts = [];
+  seeder.on('update', (update) => parts.push(update));
+  new Board(seeder).seed(elements);
+  assert.ok(parts.length > 2);
+  const half = new Doc();
+  Y.applyUpdate(half, parts[0]);
+  const update = Y.encodeStateAsUpdate(half);
+  const vector = Y.encodeStateVector(half);
+  const drawing = [Buffer.from([0, 1, ...varUint(update.length), ...update]), Buffer.from([0, 0, ...varUint(vector.length), ...vector])];
+  const { page, context, failures, saved } = await open(browser, { elements, drawing, clock: true });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.object.sticky').first().waitFor({ timeout: 20_000 });
+  // Past the longest wait, and short of the time after which every client present has been heard from.
+  await page.clock.runFor(15_000);
+  assert.equal(saved.length, 0, 'the half-seeded board was saved over the saved scene');
+  // Past it: the seeder is not present, so this writer, the saver, seeds the saved scene again.
+  await page.clock.runFor(20_000);
+  await canvas.locator('g.object.table').waitFor({ timeout: 10_000 });
+  await page.clock.runFor(15_000);
+  assert.equal(saved.length, 0, 'the board seeded again is the saved scene, and was saved again');
+  assert.deepEqual(failures, []);
+});
+
 for (const isSaver of [true, false]) {
   test(`chromium: ${isSaver ? 'the saver' : 'a writer that is not the saver'} leaving the board within the pause saves its change and closes the live socket (specification-client §3.5)`, async (t) => {
     const browser = await sharedChromium(t);

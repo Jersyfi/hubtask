@@ -210,6 +210,9 @@ const SETTLED = Symbol('settled');
  */
 const SEED_PART_BYTES = 256 * 1024;
 
+/** The key of the `seeding` map: the client identifier of a seed whose last part has not been written. */
+const SEEDER = 'by';
+
 /**
  * Who put an object on the board: the account's identifier, beside `z` in the object's own map and
  * never in the saved scene - the contract has no author per object, so the board says it from the
@@ -268,10 +271,12 @@ export class BoardHistory {
 export class Board {
   readonly doc: Y.Doc;
   readonly #map: Y.Map<Stored>;
+  readonly #seeding: Y.Map<number>;
 
   constructor(doc: Y.Doc) {
     this.doc = doc;
     this.#map = doc.getMap<Stored>('elements');
+    this.#seeding = doc.getMap<number>('seeding');
   }
 
   get size(): number {
@@ -483,15 +488,51 @@ export class Board {
    */
   seed(elements: readonly Element[]): boolean {
     if (this.#map.size > 0 || elements.length === 0) return false;
+    this.#seedParts(elements, false);
+    return true;
+  }
+
+  /**
+   * The client whose seed in parts has not yet written its last part, while its marker stands in
+   * the live document's `seeding` map - never in an object, never in the saved scene. While it
+   * stands the board is not whole, and nobody saves it (`specification-client.md` §3.5).
+   */
+  get seeder(): number | undefined {
+    const by = this.#seeding.get(SEEDER);
+    return typeof by === 'number' ? by : undefined;
+  }
+
+  /** Calls back when a seed's marker comes or goes; answers the unsubscription. */
+  observeSeeding(changed: () => void): () => void {
+    this.#seeding.observe(changed);
+    return () => this.#seeding.unobserve(changed);
+  }
+
+  /**
+   * A seed whose seeder left before its last part: the saved scene seeded again in its place,
+   * replacing the parts that arrived and whatever was written over them meanwhile.
+   */
+  reseed(elements: readonly Element[]): boolean {
+    if (elements.length === 0) return false;
+    this.#seedParts(elements, true);
+    return true;
+  }
+
+  /**
+   * The seed's parts, each its own update; where there are several, the first sets this client's
+   * marker and the last takes it away, so a document that holds only some of them says so.
+   */
+  #seedParts(elements: readonly Element[], over: boolean): void {
     const all = elements.slice(0, MAX_ELEMENTS);
     const encoder = new TextEncoder();
     const sizeOf = (value: unknown) => encoder.encode(JSON.stringify(value)).byteLength;
+    const parts: (() => void)[] = [];
     let start = 0;
     while (start < all.length) {
       const first = all[start] as Element;
       // A table larger than a part on its own - 2,000 cells of long words - is seeded in parts too.
       if (first.kind === 'TABLE' && sizeOf(first) + idBytes(first) > SEED_PART_BYTES) {
-        this.#seedTable(first, start, sizeOf);
+        parts.push(...this.#tableParts(first, start, sizeOf));
         start++;
         continue;
       }
@@ -505,7 +546,7 @@ export class Board {
         end++;
       }
       const from = start;
-      this.doc.transact(() => {
+      parts.push(() => {
         for (let index = from; index < end; index++) {
           const element = all[index] as Element;
           const stored = new Y.Map<unknown>();
@@ -513,43 +554,56 @@ export class Board {
           stored.set('z', index);
           this.#map.set(element.id, stored);
         }
-      }, SEEDED);
+      });
       start = end;
     }
-    return true;
+    const marked = parts.length > 1;
+    parts.forEach((part, index) => {
+      this.doc.transact(() => {
+        if (index === 0) {
+          if (over) for (const id of [...this.#map.keys()]) this.#map.delete(id);
+          if (marked) this.#seeding.set(SEEDER, this.doc.clientID);
+          else if (over) this.#seeding.delete(SEEDER);
+        }
+        part();
+        if (marked && index === parts.length - 1) this.#seeding.delete(SEEDER);
+      }, SEEDED);
+    });
   }
 
   /**
-   * One table seeded in updates of a part's size at most: the table with the rows that fit, then
+   * One table's seed in updates of a part's size at most: the table with the rows that fit, then
    * the other rows' cells by their ids. The server takes no update past 1 MiB (`realtime.update_too_large`).
    */
-  #seedTable(table: Element, z: number, sizeOf: (value: unknown) => number): void {
+  #tableParts(table: Element, z: number, sizeOf: (value: unknown) => number): (() => void)[] {
     const grid = normalised(table).cells ?? [];
     const rowBytes = grid.map((row) => sizeOf(row) + 28 * row.length);
     let fit = 0;
     let bytes = sizeOf({ ...table, cells: [] }) + idBytes({ ...table, cells: [] });
     while (fit < grid.length && (fit === 0 || bytes + (rowBytes[fit] ?? 0) <= SEED_PART_BYTES)) bytes += rowBytes[fit++] ?? 0;
     const stored = new Y.Map<unknown>();
-    this.doc.transact(() => {
+    const parts: (() => void)[] = [() => {
       write(stored, { ...table, cells: grid.map((row, r) => (r < fit ? row : row.map(() => ''))) });
       stored.set('z', z);
       this.#map.set(table.id, stored);
-    }, SEEDED);
-    const rowIds = idsOf(stored, ROW_IDS);
-    const colIds = idsOf(stored, COL_IDS);
-    const cells = stored.get(CELLS) as Y.Map<string>;
+    }];
     let row = fit;
     while (row < grid.length) {
       const from = row;
       let part = 0;
       while (row < grid.length && (row === from || part + (rowBytes[row] ?? 0) <= SEED_PART_BYTES)) part += rowBytes[row++] ?? 0;
       const to = row;
-      this.doc.transact(() => {
+      parts.push(() => {
+        // Read when the part runs: the first part made the ids.
+        const rowIds = idsOf(stored, ROW_IDS);
+        const colIds = idsOf(stored, COL_IDS);
+        const cells = stored.get(CELLS) as Y.Map<string>;
         for (let r = from; r < to; r++) {
           (grid[r] ?? []).forEach((value, c) => { if (value !== '' && rowIds[r] && colIds[c]) cells.set(`${rowIds[r]}:${colIds[c]}`, value); });
         }
-      }, SEEDED);
+      });
     }
+    return parts;
   }
 
   /**

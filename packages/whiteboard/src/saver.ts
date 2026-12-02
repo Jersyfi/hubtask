@@ -41,10 +41,20 @@ export function isSaver(states: ReadonlyMap<number, unknown>, self: number, sile
  * Whether a writer owes a save no change of its own scheduled: it has just become the saver - the
  * one before it left, timed out or fell silent - or has just come back online as the saver, and
  * its scene is not the one last saved. `scene` gives the scene's key; it is read only then, as it
- * passes over the whole board.
+ * passes over the whole board. A board still `seeding` is not whole and owes nothing.
  */
-export function owesSave(saver: { was: boolean; now: boolean; reconnected: boolean }, scene: () => string, held: string): boolean {
-  return saver.now && (!saver.was || saver.reconnected) && scene() !== held;
+export function owesSave(saver: { was: boolean; now: boolean; reconnected: boolean; seeding?: boolean }, scene: () => string, held: string): boolean {
+  return saver.now && !saver.seeding && (!saver.was || saver.reconnected) && scene() !== held;
+}
+
+/**
+ * Whether a seed in parts was left unfinished: its `seeder`'s marker stands, and that client is not
+ * among the awareness states - though this device has waited long enough to have heard from every
+ * client present (`settled`), since the server keeps no awareness and a newcomer learns of the
+ * others only as each renews its state.
+ */
+export function seedLeft(seeder: number | undefined, states: ReadonlyMap<number, unknown>, settled: boolean): boolean {
+  return seeder !== undefined && settled && !states.has(seeder);
 }
 
 /** The pause after the last change before a save, for a scene up to one MiB. */

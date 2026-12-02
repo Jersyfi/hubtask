@@ -13,13 +13,13 @@
  */
 
 import { tick } from 'svelte';
-import { LiveDocument, type LiveSocket, type LiveStatus } from '@hubtask/editor';
+import { AWARENESS_TIMEOUT_MS, LiveDocument, type LiveSocket, type LiveStatus } from '@hubtask/editor';
 import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
   zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, FIT_MARGIN, fit, isKnownKind, nestedFrameZ,
-  isSaver, normalTurn, owesSave, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
+  isSaver, normalTurn, owesSave, seedLeft, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
   MAX_COLS, MAX_ROWS, WIDTH_STEP, cellLayout, columnWidth, filled, gridOf, insertCol, insertRow, newTable, nextCell, tableInBox, rangeOf, removeCol, removeRow, stepCell, tableLayout, tableShape, valuesAs,
@@ -329,6 +329,10 @@ export class BoardStore {
   }
   /** When the first change the server has not had was taken in: no change waits more than the longest wait. */
   #firstUnsaved: number | undefined;
+  /** When the live document first arrived: from `AWARENESS_TIMEOUT_MS` later this device knows who is present. */
+  #syncedAt = Number.POSITIVE_INFINITY;
+  /** Whether the seeder of a seed under way was seen present: its going is then known at once. */
+  #seederSeen = false;
 
   constructor(board: WhiteboardRead, navigate: (path: string) => void, measure: Measurer) {
     this.board = board;
@@ -411,9 +415,18 @@ export class BoardStore {
         this.isLive = true;
         // A board with a saved scene and no live document yet: the first writer seeds it.
         if (writable) model.seed(this.#saved);
+        this.#syncedAt = Date.now();
         this.#changed();
         options.onSynced();
+        if (writable) seedTimer = setTimeout(() => this.#seedCheck(), AWARENESS_TIMEOUT_MS);
       },
+    });
+    let seedTimer: ReturnType<typeof setTimeout> | undefined;
+    const stopSeeding = model.observeSeeding(() => {
+      if (model.seeder !== undefined) return this.#seedCheck();
+      // The seed's last part: the board is whole, and the saver saves what differs from the saved scene.
+      this.#seederSeen = false;
+      if (this.#wasSaver) this.#schedule();
     });
     this.connection = live;
     live.awareness.setLocalState(writable ? { ...options.awareness, [WRITES_FIELD]: WRITES } : options.awareness);
@@ -422,6 +435,8 @@ export class BoardStore {
     live.awareness.on('change', peersChanged);
     return () => {
       clearTimeout(this.#timer);
+      clearTimeout(seedTimer);
+      stopSeeding();
       if (this.isLive && writable && (this.#isSaver() || (this.#connected() && Date.now() - this.#ownAt <= LEAVE_SAVE_MS))) void this.save();
       stop();
       stopHistory();
@@ -504,7 +519,7 @@ export class BoardStore {
       return by ? [[e.id, by] as const] : [];
     }));
     this.#wasSaver = this.writable && this.isLive && this.#isSaver();
-    if (this.#wasSaver) this.#schedule();
+    if (this.#wasSaver && this.model.seeder === undefined) this.#schedule();
   }
 
   /** The peers changed or the connection came back: a writer that is the saver only now saves what is unsaved (§3.5). */
@@ -513,7 +528,19 @@ export class BoardStore {
     const now = this.writable && this.isLive && this.#isSaver();
     this.#wasSaver = now;
     // Only a saver compares: the held scene's key is not taken for a reader.
-    if (now && owesSave({ was, now, reconnected }, () => sceneKey(this.model.scene()), this.#held)) this.#schedule();
+    if (now && owesSave({ was, now, reconnected, seeding: this.model.seeder !== undefined }, () => sceneKey(this.model.scene()), this.#held)) this.#schedule();
+    this.#seedCheck();
+  }
+
+  /** A seed in parts whose seeder left before its last part: the saver seeds the saved scene again (§3.5). */
+  #seedCheck(): void {
+    const seeder = this.model.seeder;
+    if (!this.writable || !this.isLive || seeder === undefined) return;
+    const states = this.connection?.awareness.getStates() ?? new Map();
+    if (states.has(seeder)) this.#seederSeen = true;
+    if (!seedLeft(seeder, states, this.#seederSeen || Date.now() - this.#syncedAt >= AWARENESS_TIMEOUT_MS) || !this.#isSaver()) return;
+    this.#seederSeen = false;
+    this.model.reseed(this.#saved);
   }
 
   #schedule(): void {
@@ -562,6 +589,8 @@ export class BoardStore {
 
   /** Saves the scene where it differs from what the server holds; a failure is the caller's. */
   async keep(): Promise<void> {
+    // A seed whose parts have not all arrived is not the board: saved, it would replace the whole.
+    if (this.model.seeder !== undefined) return;
     const scene = this.model.scene();
     const key = sceneKey(scene);
     if (key === this.#held) { this.#firstUnsaved = undefined; return; }

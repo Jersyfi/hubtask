@@ -9,7 +9,7 @@
 
 export { CALLOUT_TONES, STATUS_TONES, addressOf, embeddable, fromMarkdown, parseAddress, parseInline, texOf, textOf, toMarkdown } from './markdown.ts';
 export type { DocNode, ReferenceAttrs } from './markdown.ts';
-export { CLOSE_ACCESS_ENDED, LiveDocument } from './live.ts';
+export { AWARENESS_TIMEOUT_MS, CLOSE_ACCESS_ENDED, LiveDocument } from './live.ts';
 export type { LiveDocumentOptions, LiveSocket, LiveStatus, UpdateKeeper } from './live.ts';
 export { compareBlocks, compareBodies, MAX_COMPARED_LINES } from './compare.ts';
 export type { BlockMarks, CompareLine } from './compare.ts';

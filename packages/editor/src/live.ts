@@ -39,6 +39,13 @@ const RECONNECT_MAX_MS = 30_000;
  */
 export const OPEN_DEADLINE_MS = 10_000;
 
+/**
+ * How long another client's awareness state stands without being renewed. Every client present
+ * renews its own within half of it, and the server keeps none, so a newcomer has heard from every
+ * client present once this long has passed since it connected.
+ */
+export const AWARENESS_TIMEOUT_MS = awarenessProtocol.outdatedTimeout;
+
 /** The close code the server ends a connection with when access ends while connected. */
 export const CLOSE_ACCESS_ENDED = 4403;
 /** The close code of a writer past its byte budget; the reason names the seconds to wait. */
