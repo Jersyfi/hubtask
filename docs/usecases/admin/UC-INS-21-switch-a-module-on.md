@@ -15,9 +15,8 @@ checked_by: [core/domain/model/module/Module_test.go, core/domain/model/module/D
 ## Goal
 
 A workspace uses exactly the parts of Hubtask it needs. Whoever shapes the workspace switches a
-product on or off for the workspace, which allows it there; each hub then decides for itself
-whether it uses it. Everybody
-else meets only what is on, and nothing is lost by switching off.
+product on or off for the workspace, which allows it there; each hub then decides for itself whether
+it uses it. Everybody else meets only what is on, and nothing is lost by switching off.
 
 ## Story
 
