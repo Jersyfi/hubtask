@@ -566,6 +566,10 @@ test('pastes past the read bounds are read to them and one past, quickly, and sa
   const wide = timed('cells', () => readTsv(Array.from({ length: 30_000 }, (_, i) => `c${i}`).join('\t')));
   assert.equal(wide[0]?.length, READ_COLS + 1);
   assert.equal(valuesCount(wide).cols, READ_COLS + 1);
+  // Past a bound no note is offered, so the five million cells read are not counted for notes.
+  const row = Array<string>(READ_COLS + 1).fill('word');
+  const counted = timed('count', () => [[String(JSON.stringify(valuesCount(Array.from({ length: READ_ROWS + 1 }, () => row))))]], 50);
+  assert.deepEqual(JSON.parse(counted[0]?.[0] ?? '{}'), { rows: READ_ROWS + 1, cols: READ_COLS + 1, rowNotes: 0, cellNotes: 0, fitsTable: false });
   // Within the bounds nothing is cut, and nothing is said past them.
   const fits = readTsv(Array.from({ length: 140 }, (_, i) => `r${i}\tx`).join('\n'));
   assert.equal(fits.length, 140);

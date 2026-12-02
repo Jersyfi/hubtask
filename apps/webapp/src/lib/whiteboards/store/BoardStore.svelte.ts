@@ -1465,7 +1465,8 @@ export class BoardStore {
    */
   pasteValues(values: string[][], at: Point, client: Point): void {
     if (values.length === 0) return;
-    if (!valuesFit(values)) { this.refuseLength(); return; }
+    // A paste past a reading bound is offered nothing: its cells' lengths are not read.
+    if (!isPastReading(values) && !valuesFit(values)) { this.refuseLength(); return; }
     const cells = this.chosenCells;
     if (cells) {
       const from = cells.from;

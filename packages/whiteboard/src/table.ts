@@ -430,6 +430,8 @@ export type ValuesAs = 'TABLE' | 'NOTE_PER_ROW' | 'NOTE_PER_CELL';
 export function valuesCount(values: readonly (readonly string[])[]): { rows: number; cols: number; rowNotes: number; cellNotes: number; fitsTable: boolean } {
   const rows = values.length;
   const cols = widest(values);
+  // Past a reading bound no note is offered (`isPastReading`): its millions of cells are not counted.
+  if (rows > READ_ROWS || cols > READ_COLS) return { rows, cols, rowNotes: 0, cellNotes: 0, fitsTable: false };
   const rowNotes = values.filter((row) => row.some((value) => value.trim() !== '')).length;
   const cellNotes = values.reduce((n, row) => n + row.filter((value) => value.trim() !== '').length, 0);
   return { rows, cols, rowNotes, cellNotes, fitsTable: rows >= 1 && cols >= 1 && rows <= MAX_ROWS && cols <= MAX_COLS };
