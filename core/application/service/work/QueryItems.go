@@ -66,6 +66,9 @@ type QueryItems struct {
 	Parts PartsReading
 	// Weeks answers the calendar `due_bucket`'s week ends by; unwired, Monday to Friday.
 	Weeks WeekCalendars
+	// GoalPlaces answers where the goals a `goals` leaf or grouping reads stand; with Reader it
+	// decides which the reader reads. Unwired, `goals` is refused.
+	GoalPlaces GoalPlaces
 }
 
 // Execute answers the query.

@@ -17,8 +17,8 @@ import (
 )
 
 // answerReadable answers a query's parent leaves with the parents they name that the reader may
-// read, and its ancestor leaves and grouping by parent or ancestor with the collections the reader
-// reads, so that a parent in another place matches, or heads a group, only where S1 would show its
+// read, its goals leaves and grouping with the places whose goals the reader reads, and its
+// ancestor leaves and grouping by parent or ancestor with the collections the reader reads, so that a parent in another place matches, or heads a group, only where S1 would show its
 // id (UC-WRK-48, choices 55, 66, 122 and 123). A door without the reading refuses the key rather
 // than answering it unbounded.
 func (h QueryItems) answerReadable(ctx context.Context, actor appshared.ActorContext, spec view.Spec) (view.Spec, error) {
@@ -41,7 +41,64 @@ func (h QueryItems) answerReadable(ctx context.Context, actor appshared.ActorCon
 		}
 		spec = spec.AnswerCollections(readable)
 	}
+	if spec.NamesGoals() {
+		places, err := h.readableGoalPlaces(ctx, actor)
+		if err != nil {
+			return view.Spec{}, err
+		}
+		spec = spec.AnswerGoals(places)
+	}
 	return spec, nil
+}
+
+// GoalPlaces answers the hubs that hold a live goal, and whether the workspace holds one.
+type GoalPlaces interface {
+	GoalPlaces(ctx context.Context) ([]shared.ID, bool, error)
+}
+
+// readableGoalPlaces are the places holding a goal where the reader reads goals: READ at the
+// goal's place, the goals module's rule (visibleGoals). Unwired, it refuses the field.
+func (h QueryItems) readableGoalPlaces(ctx context.Context, actor appshared.ActorContext) (view.GoalPlaces, error) {
+	if h.GoalPlaces == nil || h.Reader == nil {
+		return view.GoalPlaces{}, shared.ErrValidation.WithDetail("query.key_not_here").
+			WithParams(map[string]string{"field": view.FieldGoals})
+	}
+	var (
+		hubs      []shared.ID
+		workspace bool
+	)
+	err := h.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		hubs, workspace, err = h.GoalPlaces.GoalPlaces(ctx)
+		return err
+	})
+	if err != nil {
+		return view.GoalPlaces{}, err
+	}
+	paths := make([][]identity.Scope, 0, len(hubs)+1)
+	for _, hub := range hubs {
+		paths = append(paths, placeOf(hub))
+	}
+	if workspace {
+		paths = append(paths, placeOf(""))
+	}
+	readable := view.GoalPlaces{Hubs: []shared.ID{}}
+	if len(paths) == 0 {
+		return readable, nil
+	}
+	allowed, err := h.Reader.Permitted(ctx, actor, access.Request{
+		Permission: service.PermissionRead, Action: ItemReadAction, TokenScope: itemsRead, TargetType: "goal",
+	}, paths)
+	if err != nil {
+		return view.GoalPlaces{}, err
+	}
+	for i, hub := range hubs {
+		if i < len(allowed) && allowed[i] {
+			readable.Hubs = append(readable.Hubs, hub)
+		}
+	}
+	readable.Workspace = workspace && len(allowed) > len(hubs) && allowed[len(hubs)]
+	return readable, nil
 }
 
 // collectionsPage is the largest page the adapter answers in one statement: the readable collections
