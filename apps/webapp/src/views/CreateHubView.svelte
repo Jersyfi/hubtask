@@ -58,6 +58,8 @@
     type StartFamily,
   } from '../lib/workspace/createHub.ts';
   import { createsOf, hubFamilies, markOf, prefilledName, switchedOn } from '../lib/workspace/hubGallery.ts';
+  import { ladderOf, viewsOf, type LadderWords } from '../lib/workspace/templateLadder.ts';
+  import { optionWord } from '../lib/data/customfields.ts';
   import { waitsForUpdate } from '../lib/data/configtemplates.ts';
   import type { PlaceSymbol } from '../lib/workspace/look.ts';
   import { afterStarter } from '../lib/workspace/starterSet.ts';
@@ -149,6 +151,20 @@
   const templateName = (each: ConfigTemplate): string =>
     each.origin === 'HUBTASK' ? t(`app.structure.preset.${each.key.toUpperCase()}`) : each.name;
   const familyName = (each: StartFamily): string => t(`app.workspace.hub_family.${each}`);
+  /** A template's own words - its levels', types' and views' names - in the reader's language. */
+  const wordOf = (each: ConfigTemplate) => (text: string): string =>
+    each.origin === 'HUBTASK' ? optionWord(text, { has: (code) => messages.has(code), t: (code) => t(code) }) : text;
+  const ladderWords = (each: ConfigTemplate): LadderWords => ({
+    word: wordOf(each),
+    systemName: (shape) => t('app.item.type_name', { type: shape }),
+    nests: t('app.templates.ladder_nests'),
+    skippable: t('app.templates.ladder_skippable'),
+  });
+  /** The note a Hubtask template's ladder carries after it, where the catalogue names one. */
+  const ladderNote = (each: ConfigTemplate): string | undefined => {
+    const code = `app.templates.ladder_note.${each.key.toUpperCase()}`;
+    return each.origin === 'HUBTASK' && messages.has(code) ? t(code) : undefined;
+  };
 
   const families = $derived(offersCatalogue ? hubFamilies(catalogue) : []);
   const starts = $derived<Start[]>([
@@ -169,8 +185,12 @@
       icon: markOf(each),
       note: [
         each.taken_version == null ? undefined : t('app.workspace.hub_template_in_workspace'),
-        waitsForUpdate(each) ? t('app.templates.update_waiting') : undefined,
+        waitsForUpdate(each) ? t('app.templates.previous_version') : undefined,
       ].filter((line) => line !== undefined).join(' ') || undefined,
+      ladder: waitsForUpdate(each) ? undefined : ladderOf(each, ladderWords(each)),
+      ladderNote: waitsForUpdate(each) ? undefined : ladderNote(each),
+      views: waitsForUpdate(each) ? undefined : viewsOf(each, wordOf(each)),
+      message: waitsForUpdate(each) ? t('app.templates.update_waiting') : undefined,
     }))),
   ]);
   const shown = $derived(shownStarts(starts, family, query, familyName, messages.locale));
@@ -178,7 +198,10 @@
   const isFiltered = $derived(query.trim() !== '' || family !== 'all');
   const groups = $derived<ChoiceCardGroup[]>(shown.groups.map((group) => ({
     label: familyName(group.family),
-    options: group.starts.map((each) => ({ value: each.value, label: each.label, description: each.note, summary: each.summary, chips: each.chips, icon: each.icon })),
+    options: group.starts.map((each) => ({
+      value: each.value, label: each.label, description: each.note, summary: each.summary, chips: each.chips, icon: each.icon,
+      ladder: each.ladder, ladderNote: each.ladder?.length ? each.ladderNote : undefined, views: each.views, message: each.message,
+    })),
   })));
   const empty = $derived({ value: EMPTY_HUB, label: t('app.workspace.hub_empty'), summary: t('app.workspace.hub_empty_about'), icon: 'plus' as const, isBlank: true });
 

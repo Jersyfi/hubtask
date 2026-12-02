@@ -23,6 +23,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 
@@ -329,6 +330,33 @@ test('chromium: a template the workspace already took, pressed at once after it 
   }
 });
 
+// UC-WRK-49 check 8 on the gallery (scene #s13): a method template's tile shows its ladder, the
+// types on a level and the views it ships, read from the shipped file; scaled agile's capability
+// says it may be skipped; a tile without a ladder draws none.
+test('chromium: a method template\'s tile shows its ladder and its views', async (t) => {
+  const browser = await sharedChromium(t);
+  const shipped = (key) => {
+    const file = JSON.parse(readFileSync(new URL(`../../../core/application/service/config/shipped/${key}.json`, import.meta.url), 'utf8'));
+    return { ...template(key, []), version: file.version, document: file.document, hub_document: file.hub };
+  };
+  const catalogue = [...CATALOGUE.filter((each) => each.key !== 'scrum_team'), shipped('scrum_team'), shipped('scaled_agile')];
+  const { page, failures, context } = await as(browser, { catalogue });
+  t.after(() => context.close());
+  await page.goto(`${served.origin}/hubs/new`);
+  const described = (name) => main(page).getByRole('radio', { name }).evaluate((radio) =>
+    (radio.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' | '));
+  await main(page).getByRole('radio', { name: /^Scrum team/u }).waitFor({ timeout: 10_000 });
+  const scrum = await described(/^Scrum team/u);
+  for (const word of ['Epic', 'Story', 'Story · Bug', 'Sub-task', 'Board by epic', 'Backlog by epic', 'Epics as a roadmap', 'Sprint board']) {
+    assert.ok(scrum.includes(word), `Scrum's tile says ${word}: ${scrum}`);
+  }
+  const scaled = await described(/^Scaled agile/u);
+  assert.match(scaled, /Capability\s*may be skipped/u, scaled);
+  assert.match(scaled, /Programme board by feature/u, scaled);
+  assert.equal(await main(page).locator('label', { has: page.getByRole('radio', { name: /^Kanban team/u }) }).locator('.ladder').count(), 0, 'a tile without a ladder draws none');
+  assert.deepEqual(failures, []);
+});
+
 // UC-WRK-49 check 8 before the release gate opens (data §7, scene #s13): a template whose reworked
 // version waits is offered in the version before it, and its tile says that the new version
 // arrives with the next update; a tile without a waiting version says nothing of it.
@@ -343,6 +371,8 @@ test('chromium: a template whose new version waits for the next update says so o
   await main(page).getByRole('radio', { name: /^Scrum team/u }).waitFor({ timeout: 10_000 });
   const scrum = await described(/^Scrum team/u);
   assert.match(scrum, /The new version arrives with the next update\./u, scrum);
+  assert.match(scrum, /The version this installation had before\./u, scrum);
+  assert.equal(await main(page).locator('label', { has: page.getByRole('radio', { name: /^Scrum team/u }) }).locator('.message').count(), 1, 'said in an info message');
   const kanban = await described(/^Kanban team/u);
   assert.doesNotMatch(kanban, /next update/u, kanban);
   assert.deepEqual(failures, []);

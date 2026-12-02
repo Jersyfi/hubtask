@@ -9,7 +9,7 @@
   // with a collection part, which the collection takes under its own handle.
 
   import { untrack } from 'svelte';
-  import { Button, DataTable, Dialog, Spinner, ViewSwitcher } from '@hubtask/design-system/components';
+  import { Button, Callout, DataTable, Dialog, LadderLine, Spinner, ViewSwitcher } from '@hubtask/design-system/components';
   import type { DataColumn } from '@hubtask/design-system/components';
   import TableSection from '../page/TableSection.svelte';
   import { Continued } from '../page/continued.svelte.ts';
@@ -26,6 +26,8 @@
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
   import { familiesOf, familyOf, switchedOn } from '../workspace/hubGallery.ts';
+  import { ladderOf } from '../workspace/templateLadder.ts';
+  import { optionWord } from '../data/customfields.ts';
 
   interface Props {
     /** A hub taking a template's hub part; omitted is the workspace. */
@@ -94,6 +96,14 @@
   /** What a card says it does: Hubtask's own sentence, with the standard it follows; nothing for another's. */
   const summaryOf = (template: ConfigTemplate) =>
     template.origin === 'HUBTASK' ? t(`app.templates.summary.${template.key.toUpperCase()}`) : undefined;
+  /** A method template's ladder (#s13), its words in the reader's language; none while it waits. */
+  const ladderShown = (template: ConfigTemplate) =>
+    waitsForUpdate(template) ? [] : ladderOf(template, {
+      word: (text) => (template.origin === 'HUBTASK' ? optionWord(text, { has: (code) => messages.has(code), t: (code) => t(code) }) : text),
+      systemName: (shape) => t('app.item.type_name', { type: shape }),
+      nests: t('app.templates.ladder_nests'),
+      skippable: t('app.templates.ladder_skippable'),
+    });
   const productsOf = (template: ConfigTemplate): string[] =>
     switchedOn(template).map((module) => t(`app.modules.name_${module.toLowerCase()}`));
 
@@ -107,6 +117,7 @@
   let previewed = $state<ConfigTemplate>();
   const columns = $derived<DataColumn[]>([
     { id: 'name', label: t('app.settings.type_name'), priority: 1 },
+    { id: 'ladder', label: t('app.templates.ladder'), priority: 3 },
     { id: 'products', label: t('app.templates.products'), priority: 3 },
     { id: 'state', label: t('app.templates.state'), priority: 2, isStatus: true },
   ]);
@@ -166,6 +177,9 @@
           {@const isAsked = isAskedOf(template)}
           {#if column.id === 'name'}
             <span class="name" data-template={template.key} data-origin={template.origin} data-ask-admin={isAsked ? '' : undefined}>{nameOf(template)}</span>
+          {:else if column.id === 'ladder'}
+            {@const ladder = ladderShown(template)}
+            {#if ladder.length > 0}<span data-ladder={template.key}><LadderLine rungs={ladder} /></span>{/if}
           {:else if column.id === 'products'}
             <span class="quiet">{productsOf(template).join(', ')}</span>
           {:else if column.id === 'state'}
@@ -179,7 +193,7 @@
                     : ''}
             </span>
             {#if waitsForUpdate(template)}
-              <span class="quiet" data-update-waiting>{t('app.templates.update_waiting')}</span>
+              <span class="waiting" data-update-waiting><Callout tone="info">{t('app.templates.update_waiting')}</Callout></span>
             {/if}
           {/if}
         {/snippet}
@@ -210,4 +224,5 @@
   .name { font-weight: var(--fw-medium); }
   .news { color: var(--text-brand); font-weight: var(--fw-medium); }
   .quiet { margin: 0; color: var(--text-secondary); max-width: 64ch; }
+  .waiting { display: block; margin-block-start: var(--sp-050); }
 </style>
