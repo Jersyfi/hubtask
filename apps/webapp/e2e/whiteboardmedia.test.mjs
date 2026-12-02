@@ -487,6 +487,31 @@ test('chromium: a placing that fails keeps what is up: Try again places the rest
   assert.deepEqual(failures, []);
 });
 
+test('chromium: files that finish while the person looks elsewhere land where their placeholders stood, and the view stays where the person panned (§8.1)', async (t) => {
+  const { page, context, failures, canvas, media: store } = await open(await sharedChromium(t), { elements: [] });
+  t.after(() => context.close());
+  await canvas.focus();
+  const stage = await canvas.boundingBox();
+  const at = { x: Math.round(stage.x + stage.width / 2), y: Math.round(stage.y + stage.height / 2) };
+  const point = await boardOfPoint(page, at.x, at.y);
+  const release = store.hold('Away.png');
+  await dropFiles(page, [{ name: 'Away.png', type: 'image/png', width: 400, height: 300 }], at);
+  await page.getByRole('group', { name: 'Away.png' }).waitFor({ timeout: 10_000 });
+  const viewBox = () => page.getByRole('application').getAttribute('viewBox');
+  const start = await viewBox();
+  // Beside the placeholder, which takes no wheel.
+  await page.mouse.move(Math.round(stage.x + stage.width * 0.15), at.y);
+  await page.mouse.wheel(2400, 0);
+  await page.waitForFunction(([svg, before]) => svg.getAttribute('viewBox') !== before, [await page.getByRole('application').elementHandle(), start]);
+  const away = await viewBox();
+  const putting = saveWhere(page, (elements) => media(elements).length === 1);
+  release();
+  const [picture] = media((await putting).postDataJSON().elements);
+  assert.ok(Math.abs(centreOf(picture).x - point.x) <= 1 && Math.abs(centreOf(picture).y - point.y) <= 1, `the picture ${JSON.stringify(centreOf(picture))} left its placeholder's place ${JSON.stringify(point)}`);
+  assert.equal(await viewBox(), away, 'the view moved back to the picture');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a note put by its key where the visible room has no free place lands beside the room, and the view pans to it at the same zoom (§8.1)', async (t) => {
   // Notes edge to edge round the board's middle, wider and taller than the view at 100 %.
   const grid = [];
@@ -510,6 +535,33 @@ test('chromium: a note put by its key where the visible room has no free place l
   const from = await screenOf(page, note.x, note.y);
   const to = await screenOf(page, note.x + note.width, note.y + note.height);
   assert.ok(from.x >= stage.x && to.x <= stage.x + stage.width && from.y >= stage.y && to.y <= stage.y + stage.height, `the note is out of view: ${JSON.stringify([from, to, stage])}`);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: an act the board refuses as it is put, filled meanwhile, says so and moves the view nowhere (§8.4)', async (t) => {
+  const full = Array.from({ length: 4997 }, (_, i) => ({ id: `s${i}`, kind: 'STICKY', x: (i % 100) * 200, y: Math.floor(i / 100) * 160, width: 160, height: 120, text: '' }));
+  const { page, context, failures, canvas, media: store } = await open(await sharedChromium(t), { elements: full });
+  t.after(() => context.close());
+  await canvas.focus();
+  let place;
+  store.placing.gate = new Promise((resolve) => (place = resolve));
+  const placing = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/whiteboards/${BOARD_ID}/media`), { timeout: 20_000 });
+  await dropFiles(page, [{ name: 'Last.txt', type: 'text/plain', size: 32 }], { x: 700, y: 400 });
+  await placing;
+  // Three notes fill the board while the file is placed; they are chosen.
+  const filled = saveWhere(page, (elements) => elements.length === 5000);
+  await paste(page, { data: { 'text/plain': 'One\nTwo\nThree' } });
+  await filled;
+  const viewBox = () => page.getByRole('application').getAttribute('viewBox');
+  const start = await viewBox();
+  const stage = await canvas.boundingBox();
+  await page.mouse.move(Math.round(stage.x + stage.width * 0.15), Math.round(stage.y + stage.height / 2));
+  await page.mouse.wheel(0, 3000);
+  await page.waitForFunction(([svg, before]) => svg.getAttribute('viewBox') !== before, [await page.getByRole('application').elementHandle(), start]);
+  const away = await viewBox();
+  place();
+  await page.getByText('A whiteboard may hold at most 5,000 objects.').first().waitFor({ timeout: 10_000 });
+  assert.equal(await viewBox(), away, 'a refused act moved the view');
   assert.deepEqual(failures, []);
 });
 

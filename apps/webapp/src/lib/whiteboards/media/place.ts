@@ -127,6 +127,17 @@ export function panToShow(area: Box, view: Viewport, room: Box): Viewport | unde
 }
 
 /**
+ * The view once an act is put where its placeholders stood (§8.1): panned as little as shows it
+ * while any of it is in the room - a PDF's first page past the room's edge - and left alone where
+ * the person panned away from it while it uploaded. Undefined where the view stays.
+ */
+export function viewAfterPut(area: Box, view: Viewport, room: Box): Viewport | undefined {
+  const z = view.zoom;
+  const isSeen = (area.right - view.x) * z > room.left && (area.left - view.x) * z < room.right && (area.bottom - view.y) * z > room.top && (area.top - view.y) * z < room.bottom;
+  return isSeen ? panToShow(area, view, room) : undefined;
+}
+
+/**
  * One act's boxes laid out where it lands (`specification-client.md` §8.1), at the board's zoom - a drop
  * never zooms. Each box takes a cell at least a placeholder's least size (`least`, screen pixels)
  * at this zoom, so the placeholders, centred on their boxes, never stand on each other. The grid

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { actLayout, panToShow, shortOf, standing, GRID_GAP, PAGE_FRAME_GAP, PAGE_FRAME_PAD, gridOf, kindOfFile, linesOf, pageFileName, pagesRow, pictureBox } from './place.ts';
+import { actLayout, panToShow, shortOf, viewAfterPut, standing, GRID_GAP, PAGE_FRAME_GAP, PAGE_FRAME_PAD, gridOf, kindOfFile, linesOf, pageFileName, pagesRow, pictureBox } from './place.ts';
 
 test('a file is a picture by the five picture types, a PDF asks, everything else is a card - a HEIC photo too', () => {
   for (const type of ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']) assert.equal(kindOfFile(type), 'picture', type);
@@ -146,4 +146,16 @@ test('a placeholder stands centred on its box, at least its least size at the zo
   assert.deepEqual(standing({ x: 0, y: 0, width: 480, height: 320 }, { width: 220, height: 80 }, 1), { left: 0, top: 0, right: 480, bottom: 320 });
   // Far out (25 %), a small box's placeholder takes 880 × 320 board units round its centre.
   assert.deepEqual(standing({ x: 0, y: 0, width: 200, height: 100 }, { width: 220, height: 80 }, 0.25), { left: -340, top: -110, right: 540, bottom: 210 });
+});
+
+test('an act put where its placeholders stood: the view pans to show what sticks out while the person looks at it, and stays where they panned away (§8.1)', () => {
+  const view = { x: 0, y: 0, zoom: 1, width: 1000, height: 800 };
+  const room = { left: 0, top: 60, right: 1000, bottom: 720 };
+  // A PDF's row whose first page reaches past the room's foot: panned down as little as shows its start.
+  const row = viewAfterPut({ left: 200, top: 400, right: 6000, bottom: 900 }, view, room);
+  assert.ok(row && row.y > 0 && row.x === 0 && row.zoom === 1, JSON.stringify(row));
+  // Wholly in view: nothing moves.
+  assert.equal(viewAfterPut({ left: 200, top: 200, right: 400, bottom: 400 }, view, room), undefined);
+  // The person panned away while it uploaded: it lands out of view and the view stays.
+  assert.equal(viewAfterPut({ left: 3000, top: 200, right: 3400, bottom: 400 }, view, room), undefined);
 });

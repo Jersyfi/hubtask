@@ -65,7 +65,7 @@ import { landAside, landingPoint, placed } from './placing.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
 import { uploadLimitOf } from '../../data/media.ts';
-import { actLayout, gridOf as actGrid, panToShow, standing } from '../media/place.ts';
+import { actLayout, gridOf as actGrid, standing, viewAfterPut } from '../media/place.ts';
 import { Uploads } from '../media/uploads.svelte.ts';
 import { linesOf } from '../media/place.ts';
 
@@ -361,9 +361,13 @@ export class BoardStore {
     this.sceneBytes = typeof board.scene_bytes === 'number' ? board.scene_bytes : this.#size.bytes;
     this.fileCount = typeof board.file_count === 'number' ? board.file_count : 0;
     this.uploads = new Uploads({
+      // Where its placeholders stood: the act stepped aside as it was laid out (§8.1).
       put: (elements, said) => {
-        this.putAll(elements, said, true);
-        this.#showPut();
+        const area = bounds(elements);
+        if (this.putAll(elements, said) && area) {
+          const view = viewAfterPut(area, this.view, this.room());
+          if (view) this.view = view;
+        }
         this.#showFileHint();
       },
       lay: (sizes, at) => {
@@ -734,14 +738,6 @@ export class BoardStore {
     const placeholders = this.uploads.placeholders.map((each) => standing(each, least, this.view.zoom));
     const others = [...this.elements.filter((e) => e.kind !== 'CONNECTOR' && (isFrame || e.kind !== 'FRAME')).map((e) => box(e)), ...placeholders];
     return landAside(placing, others, this.view, this.room());
-  }
-
-  /** An act put where it stepped aside, or larger than the room (a PDF's row), shown by a pan alone (§8.1). */
-  #showPut(): void {
-    const put = this.selected.map((id) => this.byId.get(id) ?? this.model.get(id)).filter((e): e is Element => !!e);
-    const area = put.length === 0 ? undefined : bounds(put);
-    const view = area ? panToShow(area, this.view, this.room()) : undefined;
-    if (view) this.view = view;
   }
 
   /** Shows the frame at a place in the frames' order, as the phone's pager does. */
