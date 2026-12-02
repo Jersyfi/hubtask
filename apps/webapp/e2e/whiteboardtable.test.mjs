@@ -474,6 +474,7 @@ test('chromium: the limits are said on the screen before anything is written: 10
   await canvas.focus();
   await pasteData(page, { 'text/plain': Array.from({ length: 1200 }, (_, i) => `c${i}`).join('\t') });
   await page.getByText('This holds more than 1,000 columns; a table takes 20.').first().waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByText('Pasted: 1 row × more than 1,000 columns', { exact: true }).count(), 1, 'the heading does not say the paste is past the bound');
   assert.equal(await page.getByRole('menuitem', { name: /^One note per/u }).count(), 0, 'notes of a grid read only to its bound are offered');
   await page.keyboard.press('Escape');
   // 2,001 characters in a cell's field: refused before they are written, the field says the limit.

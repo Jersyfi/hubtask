@@ -12513,7 +12513,7 @@
   "app.whiteboards.table_cell_gone": "The cell's row or column was removed by another person; the words typed there went with it.",
   "app.whiteboards.table_row_lost": "The row you added did not stay: another person added one at the same moment, and a table holds at most {maximum} rows.",
   "app.whiteboards.table_col_lost": "The column you added did not stay: another person added one at the same moment, and a table holds at most {maximum} columns.",
-  "app.whiteboards.paste_heading": "Pasted: {rows, plural, one {# row} other {# rows}} × {cols, plural, one {# column} other {# columns}}",
+  "app.whiteboards.paste_heading": "Pasted: {rows_past, select, true {more than {rows, plural, one {# row} other {# rows}}} other {{rows, plural, one {# row} other {# rows}}}} × {cols_past, select, true {more than {cols, plural, one {# column} other {# columns}}} other {{cols, plural, one {# column} other {# columns}}}}",
   "app.whiteboards.paste_as_table": "As a table",
   "app.whiteboards.paste_as_table_hint": "{rows} × {cols}, the first row as the head row",
   "app.whiteboards.paste_row_notes": "One note per row",
