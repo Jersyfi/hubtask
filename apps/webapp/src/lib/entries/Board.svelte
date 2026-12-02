@@ -61,7 +61,7 @@
   import { goesOverLimit } from './wip.ts';
   import { laneOf, lanesOf } from '../data/viewquery.ts';
   import { groupTone } from '../servicedesk/queues.ts';
-  import { shapeIcon, type LevelLook } from './viewshow.ts';
+  import { hasLevelAbove, shapeIcon, type LevelLook } from './viewshow.ts';
   import { cardParentOf } from './cardparent.ts';
   import { NO_COLUMN, columnRefusals, unmappedStatuses } from './boardlevel.ts';
   import StateChip from './StateChip.svelte';
@@ -1538,7 +1538,7 @@
                   {#if named?.variant === 'parent'}
                     {@const parentLook = named.level ? cardLook?.(named.level) : undefined}
                     <ParentChip title={named.title} icon={parentLook?.icon ?? shapeIcon(named.type)} colorToken={parentLook?.colorToken} href={`/items/${named.id}`} onOpen={onnavigate ? () => onnavigate(`/items/${named.id}`) : undefined} />
-                  {:else if named}
+                  {:else if named && (named.variant !== 'none' || hasLevelAbove(keyedCollection?.structure?.settings.ladder ?? [], card.level))}
                     <ParentChip variant={named.variant} title={t(named.variant === 'none' ? 'app.view.no_parent' : 'app.view.not_available')} />
                   {/if}
                 {/snippet}

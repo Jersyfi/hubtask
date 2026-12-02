@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { LadderLevel, Level } from '@hubtask/sync-engine';
 
-import { boardColumnsBy, boardReadLevel, childRungsOf, columnsOf, outlineLevelsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, portfolioLevelOf, showChoices, showLine, shownLevel } from './viewshow.ts';
+import { boardColumnsBy, boardReadLevel, childRungsOf, columnsOf, hasLevelAbove, outlineLevelsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, portfolioLevelOf, showChoices, showLine, shownLevel } from './viewshow.ts';
 
 const t = (code: string, params?: Record<string, string>) => `${code}${params ? JSON.stringify(params) : ''}`;
 const rung = (key: string, shape: LadderLevel['shape'], extra: Partial<LadderLevel> = {}): LadderLevel => ({ key, shape, ...extra });
@@ -162,4 +162,14 @@ test('the outline numbers the levels from a nesting rung down, never a level bes
   ];
   assert.deepEqual([...outlineLevelsOf(ladder)].sort(), ['activity', 'task', 'work_package']);
   assert.equal(outlineLevelsOf([rung('task', 'TASK', { children: [] })]).size, 0, 'a ladder that nests nowhere numbers nothing');
+});
+
+// S13's finding 30, rest: a plain list's cards carry no *No parent*, its top level has none above.
+test('a level has one above where a rung holds it or it nests; a level unknown to the ladder is left to the answer', () => {
+  const plain = [rung('task', 'TASK', { children: ['work_package', 'activity'] }), rung('work_package', 'WORK_PACKAGE', { children: ['activity'] }), rung('activity', 'ACTIVITY', { children: [] })];
+  assert.equal(hasLevelAbove(plain, 'task'), false, 'the top level of a plain list');
+  assert.equal(hasLevelAbove(plain, 'activity'), true);
+  assert.equal(hasLevelAbove([rung('task', 'TASK', { nests: 2, children: [] })], 'task'), true, 'a level that nests stands under its own');
+  assert.equal(hasLevelAbove(plain, 'gone'), true);
+  assert.equal(hasLevelAbove(plain, undefined), true);
 });

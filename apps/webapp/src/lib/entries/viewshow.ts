@@ -133,6 +133,15 @@ export function childRungsOf(ladder: readonly LadderLevel[], level: string | nul
 }
 
 /**
+ * Whether an entry of this level may stand under another here: some rung of the ladder holds it.
+ * A card of a top level says nothing of a parent it cannot have (#s10c, S13's finding 30).
+ */
+export function hasLevelAbove(ladder: readonly LadderLevel[], level: string | null | undefined): boolean {
+  if (!level || !ladder.some((rung) => rung.key === level)) return true;
+  return ladder.some((rung) => (rung.children ?? []).includes(level) || (rung.key === level && (rung.nests ?? 0) > 0));
+}
+
+/**
  * The levels the outline numbers (#s9): those of a rung that nests and every level below it on the
  * ladder. A level beside the chain - the classic project's RAID log - stands unnumbered.
  */
