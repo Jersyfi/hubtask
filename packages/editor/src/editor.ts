@@ -458,6 +458,31 @@ export function blockInEmptyLine(state: EditorState, ref: ReferenceAttrs): Trans
   return state.tr.replaceWith(at.before(), at.after(), schema.nodes['referenceBlock'].create({ ...ref })).scrollIntoView();
 }
 
+/**
+ * The link library takes a scheme only before it first reads words, and its reset - which every
+ * link mark ran when its editor was destroyed - forgets every scheme of every editor. So each editor
+ * names the same schemes, the first one created registers them once, and none resets: `hubtask:`
+ * addresses pasted inside words stay links on every page (`specification-client.md` §12.5).
+ */
+const LINK_PROTOCOLS = [{ scheme: 'hubtask', optionalSlashes: true }];
+let areSchemesRegistered = false;
+const Kit = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) => {
+      if (extension.name !== 'link') return extension;
+      const register = extension.config.onCreate as ((this: unknown) => void) | undefined;
+      return extension.extend({
+        onCreate() {
+          if (areSchemesRegistered) return;
+          areSchemesRegistered = true;
+          register?.call(this);
+        },
+        onDestroy() {},
+      });
+    });
+  },
+});
+
 /** Builds the editor. The caller destroys it with the screen. */
 /** Before every keymap: a key acts on the selection the browser holds (`selection.ts`). */
 const SelectionFirst = Extension.create({
@@ -476,12 +501,12 @@ export function createPageEditor(options: PageEditorOptions): Editor {
   const fallback = options.fallback ?? '…';
   const extensions = [
     SelectionFirst,
-    StarterKit.configure({
+    Kit.configure({
       // The live document keeps its own history; a second one would undo another writer's typing.
       undoRedo: options.live ? false : {},
       // Markdown has no underline; a page that drew one would lose it on the next save.
       underline: false,
-      link: { openOnClick: false, autolink: true, protocols: ['hubtask'] },
+      link: { openOnClick: false, autolink: true, protocols: LINK_PROTOCOLS },
     }),
     TaskList,
     TaskItem.configure({ nested: true }),
@@ -843,7 +868,7 @@ export function createTextEditor(options: TextEditorOptions): Editor {
   const own: Record<string, () => boolean> = Object.fromEntries(Object.entries(options.keys ?? {}).map(([key, act]) => [key, () => !composing() && act()]));
   const extensions = [
     SelectionFirst,
-    StarterKit.configure({
+    Kit.configure({
       heading: false,
       codeBlock: false,
       blockquote: false,
@@ -852,7 +877,7 @@ export function createTextEditor(options: TextEditorOptions): Editor {
       underline: false,
       // A board's words end where they end: no empty line added after a list.
       trailingNode: false,
-      link: { openOnClick: false, autolink: false, protocols: [] },
+      link: { openOnClick: false, autolink: false, protocols: LINK_PROTOCOLS },
       listItem: false,
       ...(options.hasLists === false ? { bulletList: false, orderedList: false } : {}),
     }),

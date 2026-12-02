@@ -157,6 +157,28 @@ test('chromium: a board\'s address pasted on an empty line becomes the live boar
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a board\'s hubtask: address pasted inside words is a link, and no page warns that the link library ignores the scheme (L-10)', async (t) => {
+  const warnings = [];
+  const { page, failures, close, text } = await opened(await sharedChromium(t));
+  t.after(close);
+  page.on('console', (message) => { if (/linkify/iu.test(message.text())) warnings.push(message.text()); });
+  // A second page in the same tab: the scheme survives the first editor's teardown.
+  await page.goto(new URL(`/pages/${HANDBOOK.id}`, page.url()).href);
+  await page.getByText('Welcome to the team.').first().waitFor({ timeout: 10_000 });
+  const address = `hubtask:whiteboard/${RETRO.id}`;
+  await text.getByText('Welcome to the team.').click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('See ');
+  const linked = saveWhere(page, (body) => body.includes(`](${address})`));
+  await pasteText(page, address);
+  await linked;
+  await text.locator(`a[href="${address}"]`).waitFor({ timeout: 5_000 });
+  assert.equal(await embed(page).count(), 0, 'inside words the address stays a link');
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a reader of the page sees the embedded board with its picture (UC-CNV-03 check 6)', async (t) => {
   const body = `Welcome to the team.\n\n![](hubtask:whiteboard/${RETRO.id})\n`;
   const { page, failures, close } = await opened(await sharedChromium(t), { owner: false, body });
