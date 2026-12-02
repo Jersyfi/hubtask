@@ -603,6 +603,27 @@ test('chromium: an export goes on while its pane is closed; opened again, the pa
   assert.deepEqual(failures.filter((f) => !/Failed to fetch|net::/u.test(f)), []);
 });
 
+test('chromium: where the clipboard refuses, the toast saves a PNG as the pane\'s export does, busy meanwhile, and the device keeps no format', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, release } = await open(browser, { held: [RED] });
+  const pane = await openPane(page);
+  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await page.evaluate(() => Object.defineProperty(navigator.clipboard, 'write', { value: () => Promise.reject(new DOMException('refused', 'NotAllowedError')) }));
+  await pane.getByRole('button', { name: 'Copy as picture' }).click();
+  const toast = page.locator('.toast').filter({ hasText: 'The picture could not be copied to the clipboard.' });
+  await toast.waitFor();
+  const downloading = page.waitForEvent('download', { timeout: 20_000 });
+  await toast.getByRole('button', { name: 'Save as PNG' }).click();
+  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') !== null);
+  assert.equal(await exportButton(pane).getAttribute('aria-busy'), 'true', 'the pane\'s export is busy with it');
+  assert.equal(await pane.getByRole('button', { name: 'Copy as picture' }).getAttribute('aria-disabled'), 'true', 'and nothing else is made meanwhile');
+  release();
+  assert.equal((await downloading).suggestedFilename(), 'Retro.png');
+  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null);
+  assert.equal(await page.evaluate(() => localStorage.getItem('hubtask.board.export')), null, 'copying keeps no choice, its PNG neither');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: words holding a character XML does not allow still make an SVG and a PNG (UC-CNV-03 check 2)', async (t) => {
   const browser = await sharedChromium(t);
   const odd = { ...NOTE_A, text: 'Zeile\u000Bzwei' };

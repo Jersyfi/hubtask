@@ -341,9 +341,12 @@ async function csvOf(store: BoardStore, what: What): Promise<Blob> {
   return new Blob([notesCsv(head, rows)], { type: 'text/csv;charset=utf-8' });
 }
 
-/** Saves the part in the format chosen; answers what it could not carry, which it also says. */
-export async function exportBoard(store: BoardStore, choice: Choice): Promise<Left | undefined> {
-  keepChoice(choice);
+/**
+ * Saves the part in the format chosen; answers what it could not carry, which it also says. The
+ * choice is kept on the device unless `isKept` is false: a PNG saved for a refused copy keeps none.
+ */
+export async function exportBoard(store: BoardStore, choice: Choice, { isKept = true } = {}): Promise<Left | undefined> {
+  if (isKept) keepChoice(choice);
   const title = store.board.title;
   try {
     if (choice.format === 'package') {
@@ -372,9 +375,9 @@ export async function exportBoard(store: BoardStore, choice: Choice): Promise<Le
 /**
  * Puts the part on the clipboard as a PNG (§9.6). The clipboard is written inside the press with
  * the picture's promise, so the press still counts while the picture is drawn; where the browser
- * has no such clipboard or refuses, the toast offers the file instead.
+ * has no such clipboard or refuses, the toast offers the file instead, saved by `saveInstead`.
  */
-export function copyPicture(store: BoardStore, choice: Choice, onLeft: (left: Left | undefined) => void): void {
+export function copyPicture(store: BoardStore, choice: Choice, onLeft: (left: Left | undefined) => void, saveInstead: () => void): void {
   const part = partOf(store, choice.what);
   try {
     drawable([part], choice.scale);
@@ -387,7 +390,7 @@ export function copyPicture(store: BoardStore, choice: Choice, onLeft: (left: Le
   const png = drawn.then(({ blob }) => blob);
   const refused = () => toast.show({
     text: t('app.whiteboards.export_copy_failed'), tone: 'danger',
-    action: { label: t('app.whiteboards.export_save_png'), run: () => exportBoard(store, { ...choice, format: 'png' }).then(onLeft) },
+    action: { label: t('app.whiteboards.export_save_png'), run: saveInstead },
   });
   if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
     refused();

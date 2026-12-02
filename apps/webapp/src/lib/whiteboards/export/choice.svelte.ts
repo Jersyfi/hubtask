@@ -81,22 +81,28 @@ export class Exporting {
     return unavailable(this.#store)[choice.what] ? { ...choice, what: 'board' } : choice;
   }
 
-  async save(): Promise<void> {
+  save(): Promise<void> {
+    return this.#run(this.sure, true);
+  }
+
+  /** Copies the part as a PNG; where the clipboard refuses, its toast saves the same PNG as an export, keeping no choice (§9.6). */
+  copy(): void {
+    if (this.isBusy) return;
+    const choice: Choice = { ...this.sure, format: 'png' };
+    const exports = this.#exports;
+    const run = ++exports.runs;
+    copyPicture(this.#store, choice, (left) => (exports.said = { run, left }), () => void this.#run(choice, false));
+  }
+
+  async #run(choice: Choice, isKept: boolean): Promise<void> {
     const exports = this.#exports;
     if (exports.isBusy) return;
     exports.isBusy = true;
     const run = ++exports.runs;
     try {
-      exports.said = { run, left: await exportBoard(this.#store, this.sure) };
+      exports.said = { run, left: await exportBoard(this.#store, choice, { isKept }) };
     } finally {
       exports.isBusy = false;
     }
-  }
-
-  copy(): void {
-    if (this.isBusy) return;
-    const exports = this.#exports;
-    const run = ++exports.runs;
-    copyPicture(this.#store, { ...this.sure, format: 'png' }, (left) => (exports.said = { run, left }));
   }
 }
