@@ -1,6 +1,6 @@
 # ADR-0117 — Levels over three shapes, and products with options
 
-**Status:** proposed · **Date:** 2026-11-26 · **Decided:** 2026-11-26, by the owner's release of the levels concept · **Supersedes in part:** [ADR-0006](./ADR-0006-generalized-workitem.md), its fixed list of levels; [ADR-0100](./ADR-0100-a-hub-level-in-the-navigation-and-one-content-tree.md), its consequence that pages and boards cannot move to another hub · **Extends:** [ADR-0109](./ADR-0109-a-product-switched-on-at-the-workspace-is-offered-to-hubs.md)
+**Status:** accepted · **Date:** 2026-11-26 · **Decided:** 2026-11-26, by the owner's release of the levels concept · **Supersedes in part:** [ADR-0006](./ADR-0006-generalized-workitem.md), its fixed list of levels; [ADR-0100](./ADR-0100-a-hub-level-in-the-navigation-and-one-content-tree.md), its consequence that pages and boards cannot move to another hub · **Extends:** [ADR-0109](./ADR-0109-a-product-switched-on-at-the-workspace-is-offered-to-hubs.md)
 
 **Rule lives in:** [domain-model.md](../architecture/domain-model.md) §2, "The capability matrix"
 
