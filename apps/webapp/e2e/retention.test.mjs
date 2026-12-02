@@ -175,7 +175,7 @@ test('chromium: the rules and the form name each class of data in words', async 
     const text = await page.locator('main').innerText();
     await page.getByRole('button', { name: 'Write a rule' }).click();
     const options = await page.getByRole('dialog', { name: 'Write a rule' }).getByLabel('What it applies to').locator('option').allTextContents();
-    assert.ok(options.includes('Completed tasks, work packages and activities'), options.join(' | '));
+    assert.ok(options.includes('Completed entries'), options.join(' | '));
     assert.ok(options.includes('AI suggestions'), options.join(' | '));
     for (const key of ['AI_SUGGESTION', 'COMPLETED_ITEM']) assert.ok(!text.includes(key), `${key} is on the screen`);
     assert.deepEqual(failures, []);
