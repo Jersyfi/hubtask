@@ -12624,7 +12624,7 @@
   "app.whiteboards.export_picture_too_large_part": "The picture is too large to draw at {scale}×. Export a frame or the chosen objects, or save it as SVG.",
   "app.whiteboards.export_faces_left": "The whiteboard's own type could not be included.",
   "app.whiteboards.export_faces_left_why": "This page could not load it, as when it went offline before its first export; the picture is drawn in a type the device opening it has.",
-  "app.whiteboards.export_unsaved": "The latest changes could not be saved, and the export would leave them out. Nothing was exported; try again once the whiteboard is saved.",
+  "app.whiteboards.export_unsaved": "The latest changes could not be saved, and the export would leave them out. {why, select, known {{reason} } other {}}Nothing was exported; try again once the whiteboard is saved.",
   "app.whiteboards.export_picture_only": "Only a picture has a scale and a background: PNG, SVG or PDF.",
   "app.whiteboards.export_busy": "An export is under way.",
   "app.assets.title": "Inventory",

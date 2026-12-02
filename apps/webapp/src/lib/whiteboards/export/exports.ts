@@ -274,16 +274,24 @@ async function picturesOf(store: BoardStore, choice: Choice): Promise<{ blob: Bl
 }
 
 /** The saved scene is what the server answers: a writer's drawing not yet saved is saved first (§9.5). */
-class UnsavedError extends Error {}
+class UnsavedError extends Error {
+  /** The save's reason as the board's note says it; none where the server failed. */
+  readonly reason: string;
 
+  constructor(reason: string) {
+    super('unsaved');
+    this.reason = reason;
+  }
+}
+
+/**
+ * Saves as the board saves (`store.save()`), so a refusal leaves the board's save state and
+ * reason as any failed save does; the export then says that reason.
+ */
 async function savedFirst(store: BoardStore): Promise<void> {
   if (!store.writable || !store.isLive) return;
-  try {
-    // Bounded by the engine's deadline on the save's request (rule 7).
-    await store.keep();
-  } catch {
-    throw new UnsavedError('unsaved');
-  }
+  // Bounded by the engine's deadline on the save's request (rule 7).
+  if (!(await store.save())) throw new UnsavedError(store.saveFailedReason);
 }
 
 /** The native document the server answers for a part: the chosen frame's, else the board's (`specification.md` §4.5). */
@@ -363,7 +371,7 @@ export async function exportBoard(store: BoardStore, choice: Choice, { isKept = 
     return said(store, pictures, 'app.whiteboards.export_pictures_unread', isFaceless);
   } catch (error) {
     const text = error instanceof PictureTooLargeError ? tooLarge(error)
-      : error instanceof UnsavedError ? t('app.whiteboards.export_unsaved')
+      : error instanceof UnsavedError ? t('app.whiteboards.export_unsaved', { why: error.reason ? 'known' : 'unknown', reason: error.reason })
       : error instanceof ZipTooLargeError ? t('app.whiteboards.export_too_large', { limit: formatFileSize(ZIP_LIMIT, messages.locale, t) })
       : error instanceof Error && error.message === 'picture' ? t('app.whiteboards.export_failed')
       : renderProblem(error as never, messages).message;

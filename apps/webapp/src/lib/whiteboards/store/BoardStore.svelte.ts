@@ -643,17 +643,19 @@ export class BoardStore {
   /**
    * Saves the scene beside the live document where it differs from what the server holds; a
    * failure is said once, in the note below the title island, with the server's reason where it
-   * refused (scene states).
+   * refused (scene states). Answers whether the scene is saved.
    */
-  async save(): Promise<void> {
+  async save(): Promise<boolean> {
     try {
       await this.keep();
+      return true;
     } catch (error) {
       const rendered = renderProblem(error as never, messages);
       const reason = rendered.isServerFault ? '' : rendered.sentence ?? rendered.message;
       const refused = [...rendered.fields.keys()].map((path) => /elements\/(\d+)/u.exec(path)?.[1]).find((at) => at !== undefined);
       const object = refused === undefined ? undefined : this.model.scene()[Number(refused)];
       this.saveFailedReason = object && reason ? `${reason} ${t('app.whiteboards.save_failed_object', { name: this.nameOf(object) })}` : reason;
+      return false;
     }
   }
 

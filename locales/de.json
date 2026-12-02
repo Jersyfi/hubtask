@@ -12624,7 +12624,7 @@
   "app.whiteboards.export_picture_too_large_part": "Das Bild ist für {scale}× zu groß, um es zu zeichnen. Exportiere einen Rahmen oder die gewählten Objekte, oder speichere es als SVG.",
   "app.whiteboards.export_faces_left": "Die Schrift des Whiteboards konnte nicht mitgenommen werden.",
   "app.whiteboards.export_faces_left_why": "Diese Seite konnte sie nicht laden, etwa weil sie vor dem ersten Export offline ging; das Bild steht in einer Schrift, die das öffnende Gerät hat.",
-  "app.whiteboards.export_unsaved": "Die letzten Änderungen konnten nicht gespeichert werden, und der Export ließe sie aus. Nichts wurde exportiert; versuche es erneut, sobald das Whiteboard gespeichert ist.",
+  "app.whiteboards.export_unsaved": "Die letzten Änderungen konnten nicht gespeichert werden, und der Export ließe sie aus. {why, select, known {{reason} } other {}}Nichts wurde exportiert; versuche es erneut, sobald das Whiteboard gespeichert ist.",
   "app.whiteboards.export_picture_only": "Nur ein Bild hat Maßstab und Hintergrund: PNG, SVG oder PDF.",
   "app.whiteboards.export_busy": "Ein Export läuft gerade.",
   "app.assets.title": "Inventar",

@@ -87,11 +87,13 @@ const recordOf = (id, name, size, type = 'image/png') => ({
 /**
  * The board open in a writer's tab; `lost` names uploads whose bytes never arrive, as a storage
  * that refuses the page's read (a walk may delete from it); `held` holds an upload's bytes until
- * the walk calls `release`. The server's export answers the scene last saved.
+ * the walk calls `release`; after `refuseSaves` every save is refused as too large. The server's
+ * export answers the scene last saved.
  */
 async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900 } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   const asked = [];
+  let refusesSave = false;
   let saved = elements;
   let release;
   const holding = new Promise((resolve) => { release = resolve; });
@@ -116,6 +118,12 @@ async function open(browser, { elements = ELEMENTS, lost = [], held = [], width 
     }
     if (path === `/whiteboards/${BOARD_ID}` && method === 'PATCH') {
       asked.push(['save', request.postDataJSON().elements]);
+      if (refusesSave) {
+        return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({
+          type: 'about:blank', title: 'validation.failed', status: 422, code: 'validation.failed', detail_code: 'whiteboards.scene_too_large',
+          params: { maximum: '4194304', size: '4200311' }, field_errors: [{ path: '/elements', code: 'whiteboards.scene_too_large' }],
+        }) });
+      }
       saved = request.postDataJSON().elements ?? saved;
       return route.fulfill({ json: boardOf(saved) });
     }
@@ -140,7 +148,7 @@ async function open(browser, { elements = ELEMENTS, lost = [], held = [], width 
   const canvas = page.getByRole('application');
   await canvas.waitFor({ timeout: 20_000 });
   await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), undefined, { timeout: 10_000 });
-  return { page, context, failures, canvas, asked, release };
+  return { page, context, failures, canvas, asked, release, refuseSaves: () => { refusesSave = true; } };
 }
 
 /** The point on the screen of a point on the board. */
@@ -622,6 +630,32 @@ test('chromium: where the clipboard refuses, the toast saves a PNG as the pane\'
   await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null);
   assert.equal(await page.evaluate(() => localStorage.getItem('hubtask.board.export')), null, 'copying keeps no choice, its PNG neither');
   assert.deepEqual(failures, []);
+});
+
+test('chromium: where the save before the notes as values is refused, nothing is exported, and the toast and the board give the save\'s reason', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, asked, canvas, refuseSaves } = await open(browser);
+  refuseSaves();
+  const pane = await openPane(page);
+  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await pane.getByRole('radio', { name: 'Notes as CSV' }).check();
+  const downloads = [];
+  page.on('download', (download) => downloads.push(download));
+  await canvas.focus();
+  const inside = await screenOf(page, 60, 200);
+  await page.mouse.move(inside.x, inside.y);
+  await page.keyboard.press('n');
+  const before = asked.length;
+  await exportButton(pane).click();
+  const toast = page.locator('.toast[data-tone=danger]');
+  await toast.waitFor();
+  assert.match(await toast.textContent(), /could not be saved, and the export would leave them out\. A whiteboard's objects may take at most 4\.2 MB; these take 6 kB more\. Nothing was exported/u);
+  assert.ok(asked.slice(before).some(([kind]) => kind === 'save'), 'the save was asked');
+  assert.ok(!asked.slice(before).some(([kind]) => kind === 'export'), 'the server\'s export was not asked');
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.trim() === 'Not saved');
+  assert.match(await page.locator('[data-board-save-failed]').textContent(), /Saving failed\.\s*A whiteboard's objects may take at most 4\.2 MB; these take 6 kB more\./u, 'the board says the failed save as an ordinary one');
+  assert.equal(downloads.length, 0, 'nothing saved');
+  assert.deepEqual(failures.filter((f) => !/422/u.test(f)), []);
 });
 
 test('chromium: words holding a character XML does not allow still make an SVG and a PNG (UC-CNV-03 check 2)', async (t) => {
