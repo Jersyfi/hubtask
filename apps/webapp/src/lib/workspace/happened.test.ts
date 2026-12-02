@@ -42,7 +42,7 @@ test('a status a step set is named as its workflow names it, else by the client,
   const said = { collectionId: 'c1', entryType: 'task' };
   assert.equal(statusNameOf({ ...said, statusKey: 'checking' }, 'h1', list, t), 'Im Review');
   assert.equal(statusNameOf({ ...said, statusKey: 'in_progress' }, 'h1', undefined, t), 'In Arbeit');
-  assert.equal(statusNameOf({ ...said, statusKey: 'parked' }, 'h1', list, t), 'parked');
+  assert.equal(statusNameOf({ ...said, statusKey: 'parked' }, 'h1', list, t), 'Parked', 'a status nothing names reads humanised, never as its key');
 });
 
 test('a status a step set is named by the workflow the entry\'s own type runs, not by its shape', () => {

@@ -100,6 +100,7 @@
   import { engine } from '../lib/data/engine.ts';
   import { entryEditOf, entryShown, inlineWriteOf, type EntryDraft, type EntryEdit, type TextField } from '../lib/data/edits.ts';
   import { items } from '../lib/data/items.svelte.ts';
+  import { shapesFor, statusNamed, stepNamed, workflows } from '../lib/data/workflows.svelte.ts';
   import { labels } from '../lib/data/labels.svelte.ts';
   import { attachmentsPath, media } from '../lib/data/media.svelte.ts';
   import { coverImageIdOf } from '../lib/data/media.ts';
@@ -970,6 +971,18 @@
       : formatDateTime(value, messages.locale);
   }
 
+  // A status or a step the history keeps by its key is named as the entry's workflow names it.
+  $effect(() => untrack(() => workflows.open()));
+  const historyShapes = $derived(item ? shapesFor(workflows.list, item.collection_id, hubIdOfTrail, item.entry_type ?? 'task') : []);
+
+  /** A status or a step by its name, a comment as one: the reader never meets a key or an id. */
+  function workflowNamed(value: string | undefined, field: string): string | undefined {
+    if (value === undefined) return undefined;
+    if (field === 'status') return statusNamed(value, historyShapes, t);
+    if (field === 'step') return stepNamed(value, historyShapes, t);
+    return value;
+  }
+
   /** A level the history keeps by its key, by the reader's name for it (UC-WRK-47 check 7). */
   function levelNamed(value: string | undefined, field: string): string | undefined {
     if (value === undefined || field !== 'level') return value;
@@ -983,8 +996,10 @@
     // A field whose values the history does not keep says so and nothing else. A note is the
     // worked example, and looking for its text would be looking for what ADR-0017 kept out.
     if (change.isOpaque) return t('app.activity.changed');
-    const from = levelNamed(instantOf(fileOf(personOf(change.from, change.field), change.field), change.field, zone), change.field);
-    const to = levelNamed(instantOf(fileOf(personOf(change.to, change.field), change.field), change.field, zone), change.field);
+    // The sentence already says somebody commented; the comment's id answers nothing.
+    if (change.field === 'comment_id') return t(change.to !== undefined ? 'app.activity.comment_added' : 'app.activity.comment_removed');
+    const from = workflowNamed(levelNamed(instantOf(fileOf(personOf(change.from, change.field), change.field), change.field, zone), change.field), change.field);
+    const to = workflowNamed(levelNamed(instantOf(fileOf(personOf(change.to, change.field), change.field), change.field, zone), change.field), change.field);
     // Handing an entry from one person to another is one step with both sides, which is what the
     // model says a hand-over is (domain-model.md §3.5) rather than an unassignment and an
     // assignment that happen to be adjacent.
@@ -1006,6 +1021,18 @@
     return messages.has(fieldCode(field)) ? t(fieldCode(field)) : humanise(field);
   }
 
+  /** A step's sentence; a workflow step says where it moved the entry. */
+  function sentenceOf(step: ActivityEntry, who: string | undefined, name: string | undefined): string {
+    const isReader = who === 'app.activity.actor_you';
+    const actorWord = name ?? t(who ?? 'app.activity.actor_someone');
+    const status = (step.change_set as Record<string, { to?: unknown } | undefined> | undefined)?.status?.to;
+    if (step.code === 'activity.item_step_taken' && typeof status === 'string') {
+      const named = statusNamed(status, historyShapes, t);
+      return isReader ? t('app.activity.step_taken_to_you', { status: named }) : t('app.activity.step_taken_to', { actor: actorWord, status: named });
+    }
+    return isReader && messages.has(`${step.code}_you`) ? t(`${step.code}_you`) : t(step.code, { actor: actorWord });
+  }
+
   function stepOf(step: ActivityEntry): ActivityStep {
     // The first code the catalogue knows, which for an actor kind this client has never heard of
     // is the sentence true of every actor. The same shape `problem.ts` uses for a problem's codes.
@@ -1021,9 +1048,7 @@
       // renders as `humanise` makes of it — readable, never a key and never a blank.
       // The reader's own step in the second person ("Du hast …"): German conjugates the verb by
       // its subject, so "you" cannot be one more value of `{actor}`.
-      sentence: who === 'app.activity.actor_you' && messages.has(`${step.code}_you`)
-        ? t(`${step.code}_you`)
-        : t(step.code, { actor: name ?? t(who ?? 'app.activity.actor_someone') }),
+      sentence: sentenceOf(step, who, name),
       when: formatDateTime(step.occurred_at, messages.locale),
       at: step.occurred_at,
       changes: changesOf(step.change_set as Record<string, unknown>).map((change, _, all) => ({

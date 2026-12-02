@@ -9,6 +9,7 @@ import type { WorkflowList, WorkflowShape } from '@hubtask/sync-engine';
 import {
   addApprovalLevel, addStatus, addStep, changeApproval, changeStatus, changesBetween, moveStatusTo, changeApprovalLevel, checkMessage, completes, layout, moveStatus, removeApprovalLevel,
   chooseWho, notOffered, removeStatus, shippedCopy, standing, startingDraft, stepsFrom, toggleApproval, workflowChoices, workflowCopyKey, workflowFor, workflowsAtHub, boardShapeIn, workflowsIn, whoWhenEmpty,
+  shapesFor, statusNamed, stepNamed,
 } from './workflows.ts';
 
 const shape: WorkflowShape = {
@@ -242,4 +243,29 @@ test('a gone group unticked and ticked again stays a group, and a role stays a r
   });
   // A step that named no groups still names none when only a role changes.
   assert.deepEqual(chooseWho({ roles: ['ADMIN'] as never }, ['ADMIN', 'MEMBER'], { groups: ['g2'], opened: undefined, roles: ROLES }), { roles: ['ADMIN', 'MEMBER'] });
+});
+
+test('the history names a status and a step by the entry\'s own workflow, never by its key', () => {
+  const words: Record<string, string> = { 'workflows.status.in_progress': 'In Arbeit', 'workflows.status.todo': 'Zu erledigen' };
+  const t = (code: string) => words[code] ?? code;
+  const own: WorkflowShape = {
+    ...shape,
+    statuses: [{ key: 'backlog', name: 'Backlog', category: 'BACKLOG', color_token: 'slate' }, ...shape.statuses],
+    steps: [{ key: 'plan', name: 'Einplanen', from: ['backlog'], to: 'todo' }, { key: 'start', from: ['todo'], to: 'in_progress' }],
+  };
+  const other: WorkflowShape = { ...shape, statuses: [{ key: 'review', name: 'Im Review', category: 'IN_PROGRESS', color_token: 'blue' }] };
+  const list = {
+    data: [{ key: 'other', published: other }, { key: 'story', published: own }],
+    scheme: [{ container_id: 'col', entry_type: 'story', workflow: 'story' }],
+  } as unknown as WorkflowList;
+  const shapes = shapesFor(list, 'col', 'hub', 'story');
+  assert.equal(shapes[0], own, 'the entry\'s own workflow comes first');
+  assert.equal(statusNamed('backlog', shapes, t), 'Backlog');
+  assert.equal(statusNamed('in_progress', shapes, t), 'In Arbeit');
+  assert.equal(statusNamed('review', shapes, t), 'Im Review', 'another workflow names a status the own one lost');
+  assert.equal(statusNamed('todo', [], t), 'Zu erledigen', 'a shipped status by the client\'s word without any workflow');
+  assert.equal(statusNamed('on_hold', [], t), 'On hold', 'never the key itself');
+  assert.equal(stepNamed('plan', shapes, t), 'Einplanen');
+  assert.equal(stepNamed('start', shapes, t), 'In Arbeit', 'a step without a name by the status it leads to');
+  assert.equal(stepNamed('ship_it', shapes, t), 'Ship it');
 });

@@ -321,6 +321,40 @@ test('chromium: All mixes the history between the posts by time, the reader\'s o
   }
 });
 
+// The history names what a person reads: a status and a step by the workflow, a comment as one,
+// where the entry was moved to; never a key or an id.
+test('chromium: the history names statuses and steps by the workflow and never shows a key or an id', { timeout: 60_000 }, async () => {
+  const at = '2026-11-10T09:00:00Z';
+  const history = [
+    { id: '01a0e2e0-0000-7000-8000-00000000ac11', code: 'activity.item_commented', occurred_at: at, actor: { type: 'USER', id: OTHER.id }, change_set: { comment_id: { to: '01a237bd-bae1-7cc6-9248-76a806361725' } } },
+    { id: '01a0e2e0-0000-7000-8000-00000000ac12', code: 'activity.item_step_taken', occurred_at: at, actor: { type: 'USER', id: ACCOUNT.id }, change_set: { step: { to: 'start' }, status: { from: 'new', to: 'in_progress' } } },
+    { id: '01a0e2e0-0000-7000-8000-00000000ac13', code: 'activity.item_step_taken', occurred_at: at, actor: { type: 'USER', id: OTHER.id }, change_set: { step: { to: 'resolve' }, status: { from: 'in_progress', to: 'resolved' } } },
+  ];
+  const { page, close } = await open(1280, {
+    runs: true,
+    extra: (read, method) => {
+      if (method !== 'GET') return undefined;
+      if (read === `/items/${ENTRY.id}/activity`) return { data: history, page: { has_more: false, next_cursor: null } };
+      return undefined;
+    },
+  });
+  try {
+    const thread = page.locator('#entry-conversation');
+    await thread.waitFor({ timeout: 10_000 });
+    const tab = thread.getByRole('tab', { name: /^History/ });
+    if (await tab.count()) await tab.click();
+    await thread.getByText('You moved this entry to In progress').waitFor({ timeout: 10_000 });
+    const text = (await thread.innerText()).replace(/\s+/g, ' ');
+    assert.match(text, /New → In progress/, 'the status by the workflow\'s names');
+    assert.match(text, /set to Start work/, 'the step by its name');
+    assert.match(text, /moved this entry to Resolved .*set to Resolved/, 'a step without a name by the status it leads to');
+    assert.match(text, /Comment added/, 'a comment as one');
+    assert.doesNotMatch(text, /01a237bd|in_progress|set to start\b/, 'a key or an id reached the reader');
+  } finally {
+    await close();
+  }
+});
+
 test('chromium: without a workflow the default holds and the primary button is Done (UC-FLW-06/5)', { timeout: 60_000 }, async () => {
   const { page, close } = await open(1280, { runs: false });
   try {

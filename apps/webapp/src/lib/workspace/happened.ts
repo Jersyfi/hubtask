@@ -6,7 +6,7 @@
 
 import type { ActivityEntry, Page, Whiteboard, WorkflowList, WorkItem } from '@hubtask/sync-engine';
 
-import { statusLabel, workflowFor } from '../data/workflows.ts';
+import { shapesFor, statusNamed } from '../data/workflows.ts';
 
 export interface Happening {
   readonly kind: 'entry' | 'page' | 'board';
@@ -59,21 +59,13 @@ function statusSet(step: ActivityEntry | null | undefined): string | undefined {
 
 /**
  * A status's name as the entry's workflow names it, else as any workflow does, else the client's
- * word for a shipped status; the key itself only where nothing names it.
+ * word for a shipped status; the key humanised only where nothing names it.
  */
 export function statusNameOf(
   each: Pick<Happening, 'statusKey' | 'collectionId' | 'entryType'>, hubId: string, list: WorkflowList | undefined,
   t: (code: string) => string,
 ): string {
-  const key = each.statusKey ?? '';
-  const own = each.collectionId ? workflowFor(list, each.collectionId, hubId, each.entryType ?? 'task') : undefined;
-  const shapes = [own, ...(list?.data ?? [])].flatMap((workflow) => (workflow?.published ? [workflow.published] : []));
-  for (const shape of shapes) {
-    const status = shape.statuses.find((candidate) => candidate.key === key);
-    if (status) return statusLabel(status, t);
-  }
-  if (key === 'todo' || key === 'in_progress' || key === 'done') return t(`workflows.status.${key}`);
-  return key;
+  return statusNamed(each.statusKey ?? '', shapesFor(list, each.collectionId, hubId, each.entryType ?? 'task'), t);
 }
 
 /**
