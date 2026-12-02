@@ -288,7 +288,7 @@
   /* Following someone: a frame in their colour round the board (W-5). */
   .stage.following { box-shadow: inset 0 0 0 var(--bw-ring) var(--follow); }
 
-  .board :global(.file-hint) { inset-inline-start: var(--sp-200); inset-block-end: calc(var(--sp-1000) + var(--sp-200)); align-items: start; max-inline-size: calc(var(--sp-1600) * 5); padding: var(--sp-150); }
+  .board :global(.file-hint) { inset-inline-start: var(--sp-200); inset-block-end: calc(var(--sp-1000) + var(--sp-200)); align-items: start; max-inline-size: min(calc(var(--sp-1600) * 5), calc(100% - 2 * var(--sp-200))); box-sizing: border-box; padding: var(--sp-150); }
   .board :global(.file-hint p) { margin: var(--sp-050) 0 0; color: var(--text-secondary); font-size: var(--fs-090); }
   /* The islands and the phone's pager are CanvasIslands, placed by their corners; the bar and the
      hints are FloatingBars placed here. */

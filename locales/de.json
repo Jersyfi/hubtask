@@ -16804,6 +16804,7 @@
   "app.whiteboards.file_pages": "{count, plural, one {# Seite} other {# Seiten}}",
   "app.whiteboards.file_hint_title": "Datei ablegen",
   "app.whiteboards.file_hint": "Bilder (PNG, JPG, GIF, WebP, SVG) liegen als Bild auf der Fläche. PDF, Office, Markdown, Video und Archive werden zur Karte mit Vorschau der ersten Seite; Doppelklick öffnet die Dateiansicht.",
+  "app.whiteboards.file_hint_touch": "Bilder liegen als Bild auf der Fläche, andere Dateien als Karte. Zweimal auf eine Karte tippen öffnet sie.",
   "app.whiteboards.file_hint_close": "Hinweis schließen",
   "dependency.document_server_refused": "Der Dokumentenserver des Arbeitsbereichs hat nicht wie erwartet geantwortet. Versuche es erneut oder bitte eine Administration, den Server zu prüfen.",
   "media.agent_decides_document_server_not": "Ein Agent kann den Dokumentenserver nicht wählen; das tut eine Person mit STRUCTURE im Arbeitsbereich.",
