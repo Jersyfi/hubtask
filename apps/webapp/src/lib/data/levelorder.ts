@@ -101,7 +101,7 @@ export function namedParams(
 const SYSTEM_COLOURS: Readonly<Record<string, string>> = { TASK: 'blue', WORK_PACKAGE: 'teal', ACTIVITY: 'slate' };
 
 /**
- * The label colour a level is drawn in. A level carries no colour of its own (choice 461): it
+ * The label colour a level is drawn in. A level carries no colour of its own: it
  * wears the colour of the first type on it, as Story wears its type's green; else Hubtask's own
  * level its shape's colour, and any other the colour its key picks from the palette, so it is the
  * same on every screen.

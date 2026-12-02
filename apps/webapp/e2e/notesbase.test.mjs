@@ -397,7 +397,7 @@ test('the Wiki switched on and off on one note: its tools come and go, the note 
   assert.equal(await share.waitFor({ timeout: 10_000 }).then(() => true, () => false), true, 'with the Wiki the note does not gain its sharing where it stands');
   assert.equal(await page.locator('[data-page-cover-add]').count(), 1, 'with the Wiki the note does not gain its cover');
   assert.equal(await acts.count(), 0, 'with the Wiki the note keeps the base\'s row');
-  // With the Wiki the page draws #s12 *After*'s row (choice 741).
+  // With the Wiki the page draws #s12 *After*'s row.
   assert.deepEqual(
     (await page.locator('[data-page-acts]').getByRole('button').allTextContents()).map((each) => each.trim().replace(/ · .*/u, '')),
     ['History', 'Comments', 'Page below'],

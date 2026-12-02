@@ -209,7 +209,7 @@
     return [...served, without].filter((section) => section.entries.length > 0);
   });
   // The sprint's *Parent* column (#s6d): the chip a card carries, from one read of the heads of
-  // the board level's parents (choice 542); a sprint holds entries the backlog's groups do not.
+  // the board level's parents; a sprint holds entries the backlog's groups do not.
   $effect(() => {
     const id = collectionId;
     const key = isGrouped ? ladder[boardAt]?.key : undefined;
@@ -218,7 +218,7 @@
   });
   const parentHeads = $derived(isGrouped ? items.boardParents(collectionId) : undefined);
   // The sprint's *Status* column (#s6d): an entry's status by its workflow's name and category,
-  // else Open or Done, as a group's head says it (choice 503).
+  // else Open or Done, as a group's head says it.
   $effect(() => {
     if (!isGrouped) return;
     return untrack(() => workflows.open());
@@ -358,7 +358,7 @@
 {#snippet rowParts(entry: { item_id: string; title: string; estimate: Estimate | null | undefined }, withParent = false)}
   <!-- The row as scene backlog 4 draws it: the type's mark and the key, the title, then the type,
        the points chip and the person at its end; in a place with levels as #s6d draws it, without
-       the key (choice 550). -->
+       the key. -->
   {@const item = itemOf(entry.item_id)}
   {@const type = item ? typeOf(entryTypes.all, item.type, item.entry_type ?? undefined) : undefined}
   <span class="mark"><Icon name={type ? iconOf(type) : 'square-check'} size="sm" />{#if item && !isGrouped}<EntryKey collection={place} number={item.number} />{/if}</span>

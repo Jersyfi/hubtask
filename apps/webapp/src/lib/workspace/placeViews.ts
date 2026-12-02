@@ -137,7 +137,7 @@ export function freeName(word: string, taken: readonly string[], numbered: (n: n
 /**
  * The saved view the ＋ writes: the collection's whole content in the layout chosen, for the
  * reader (`PRIVATE`) or for everyone who reads the place (`SCOPE`). A board of a collection
- * without columns is grouped by open and done (premise 271), so a plain list gets no columns.
+ * without columns is grouped by open and done, so a plain list gets no columns.
  */
 export function newViewOf(input: {
   readonly collectionId: string;

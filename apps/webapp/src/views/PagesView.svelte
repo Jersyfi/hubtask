@@ -127,7 +127,7 @@
   let hubModules = $state<readonly string[] | undefined>(undefined);
   const isWiki = $derived(hubModules !== undefined && (modulesHere(manifest.value?.modules_on, hubModules) as readonly string[]).includes('KNOWLEDGE'));
   const spaceTitle = $derived(isWiki ? 'app.pages.title' : 'app.notes.notes');
-  /** A post keeps its own words; a page without the Wiki says note (UC-DOC-19 check 4, choice 720). */
+  /** A post keeps its own words; a page without the Wiki says note (UC-DOC-19 check 4). */
   const says = (page: string, note: string) => (isWiki || post ? page : note);
   let templateRows = $state<readonly Page[]>([]);
   let treeRefusal = $state<string | undefined>(undefined);
@@ -833,7 +833,7 @@
                   {#if current.writable}<Button size="sm" tone="secondary" disabledReason={offlineReason} onclick={copy}>{t('app.notes.copy')}</Button>{/if}
                 </div>
               {:else if isWiki && !post}
-                <!-- The page's acts in one row (#s12 *After*, choice 741); its other tools stay in its menu. -->
+                <!-- The page's acts in one row (#s12 *After*); its other tools stay in its menu. -->
                 <div class="note-acts" data-page-acts>
                   <Button size="sm" tone="secondary" icon="clock" aria-pressed={side === 'history'} onclick={() => toggleSide('history')}>{t('app.notes.history', { count: versionState.length })}</Button>
                   <Button

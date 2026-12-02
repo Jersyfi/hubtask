@@ -1435,7 +1435,7 @@
   /**
    * The view bar's ＋ (scene #s10c 1, UC-WRK-50 check 2): a layout chosen is written as a saved view
    * of the collection, named by the layout's word where no view of the bar carries it yet, and
-   * opened. A board of a collection without columns is grouped by open and done (premise 271).
+   * opened. A board of a collection without columns is grouped by open and done.
    */
   async function addView(layout: string, sharing: 'PRIVATE' | 'SCOPE') {
     if (container?.type !== 'COLLECTION') return;

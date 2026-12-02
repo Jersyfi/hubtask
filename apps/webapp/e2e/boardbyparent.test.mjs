@@ -190,7 +190,7 @@ const zone = (page, laneTitle, column) => page.locator('[data-lane]').filter({ h
 
 test('chromium: stories laned by their epic, each head the epic with its state and progress, Not available before Without Epic (UC-WRK-49 check 2)', async (t) => {
   const { page, reads, errors } = await board(t);
-  // Before the lanes, the cards' parents were read for their heads alone (choice 542 of S7).
+  // Before the lanes, the cards' parents were read for their heads alone.
   const asked = reads.find((body) => body.group_by?.field === 'parent' && body.group_by.limit_per_group !== 1);
   assert.ok(asked, 'the lanes are a read grouped by parent');
   assert.equal(asked.group_by.limit_per_group, 200);

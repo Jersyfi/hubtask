@@ -530,7 +530,7 @@
     return untrack(() => entryTypes.open());
   });
   // The parents' column (#s6c): a row carries its parent's id, not its title, so the list's filter
-  // is read once more grouped by `parent`, one row a group, for the heads alone (choice 542).
+  // is read once more grouped by `parent`, one row a group, for the heads alone.
   $effect(() => {
     const wanted = collectionId;
     const asked = query;

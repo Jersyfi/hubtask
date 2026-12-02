@@ -236,7 +236,7 @@
             <div class="tr" role="row" data-level={level.key} data-selected={selected === level.key ? '' : undefined}>
               {#if mayShape && !isWaiting && !isMine(level)}<span role="cell"></span>{/if}
               {#if isMine(level)}
-                <!-- The grip is the keyboard's way to what a drag would do (choice 458): its menu
+                <!-- The grip is the keyboard's way to what a drag would do: its menu
                      inserts beside the level and moves it within its shape. -->
                 <span role="cell" class="grip">
                   <Menu label={t('app.page.more_for', { name: labelOf(level) })} items={rowMenu(level)} onselect={(id) => onRowMenu(level, index, id)}>

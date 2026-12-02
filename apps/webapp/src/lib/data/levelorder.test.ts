@@ -59,7 +59,7 @@ test('a refusal names its levels by their names, never by their keys (UC-WRK-47 
 
 const PALETTE = ['slate', 'blue', 'teal', 'green', 'lime', 'amber', 'orange', 'red', 'magenta', 'violet'];
 
-test('a level wears the colour of the first type on it, else one its key always picks (choice 461)', () => {
+test('a level wears the colour of the first type on it, else one its key always picks', () => {
   assert.equal(levelColour(sys('work_package', 'WORK_PACKAGE'), [], PALETTE), 'teal', 'Hubtask\'s own levels keep the scene\'s colours');
   assert.equal(levelColour(sys('activity', 'ACTIVITY'), [], PALETTE), 'slate');
   assert.equal(levelColour(sys('task', 'TASK'), [{ color_token: 'violet', position: 0 }], PALETTE), 'violet', 'a type on it comes first');

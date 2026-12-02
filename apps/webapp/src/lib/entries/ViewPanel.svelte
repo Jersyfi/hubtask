@@ -164,7 +164,7 @@
   const shown = $derived(shownLevel(setup.line));
   const showsLevels = $derived(levelChoices.length > 1);
   const showLabel = $derived(levelChoices.find((each) => each.key === shown)?.label ?? t('app.view.show_tree'));
-  /** A level is the line's `level:` piece (choice 497); the tree is the line without one, opened (choice 498). */
+  /** A level is the line's `level:` piece; the tree is the line without one, opened. */
   function show(value: string) {
     const key = value === TREE ? undefined : value;
     if (key === shown) return;

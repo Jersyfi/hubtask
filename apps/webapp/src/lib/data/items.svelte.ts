@@ -406,7 +406,7 @@ class Items {
   /**
    * The parents of a board's cards where it has no lanes by parent (UC-WRK-49 check 4): a card
    * carries its parent's id, not its title, so the board's filter is read once more grouped by
-   * `parent`, one row a group, for the heads alone (choice 542 of S7).
+   * `parent`, one row a group, for the heads alone.
    */
   openParents(containerId: string, query: ItemsQuery = {}): () => void {
     const key = `parents:${containerId}`;

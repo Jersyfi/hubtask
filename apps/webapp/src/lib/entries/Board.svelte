@@ -244,7 +244,7 @@
       };
     });
   });
-  // The lanes by parent are a read of their own, of the same filter (choice 509 of S7).
+  // The lanes by parent are a read of their own, of the same filter.
   $effect(() => {
     const wanted = collectionId;
     const asked = query;
@@ -261,7 +261,7 @@
   });
 
   // Without lanes by parent, a card's parent is named from one read of the parents' heads, of
-  // the same filter (choice 542 of S7); laned by parent, from the lanes' own heads.
+  // the same filter; laned by parent, from the lanes' own heads.
   $effect(() => {
     const wanted = collectionId;
     const asked = query;

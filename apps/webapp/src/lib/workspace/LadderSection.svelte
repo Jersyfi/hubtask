@@ -4,7 +4,7 @@
   // A hub's or a collection's ladder in its settings (scene #s4; UC-WRK-47 checks 5, 9 and 13):
   // where it comes from, where it starts - a preset, a template, the workspace's levels -, and the
   // rungs in `LadderEditor`, each answer with its source. The ladder keeps the workspace's rank
-  // order (`levels.rank_order`), so the grip holds a rung's acts and nothing reorders (choice 467).
+  // order (`levels.rank_order`), so the grip holds a rung's acts and nothing reorders.
   // It changes the panel's one draft; the save bar saves it with the rest.
 
   import { tick, untrack, type Snippet } from 'svelte';

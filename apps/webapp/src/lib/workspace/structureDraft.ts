@@ -77,7 +77,7 @@ export function afterSave(answer: EffectiveStructure, before: EffectiveStructure
 
 /**
  * The draft once a save is answered by a job (`202`): the answer carries no structure, so the next
- * structure in force is the save's own and the draft starts again from it (premise 256).
+ * structure in force is the save's own and the draft starts again from it.
  */
 export function afterJob(draft: Draft): Draft {
   return { ...draft, answered: undefined, awaiting: true };

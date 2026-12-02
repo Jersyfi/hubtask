@@ -25,7 +25,7 @@ export const language = languageOf(wording);
 
 /**
  * The language of a line whose values a place names: a level is sent by its key and spoken by the
- * Show's word on its chip (choice 499), on the phone's strip as over the desktop's list.
+ * Show's word on its chip, on the phone's strip as over the desktop's list.
  */
 export function languageNaming(nameOf: (key: string, value: string) => string | undefined) {
   return languageOf(naming(wording, nameOf));

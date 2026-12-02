@@ -39,7 +39,7 @@ test('a view added is named by its layout\'s word, numbered where the name is ta
   assert.equal(freeName('Board', ['Board', 'Board 2'], numbered), 'Board 3');
 });
 
-test('a board added to a list without columns is grouped by open and done; with columns by them (premise 271)', () => {
+test('a board added to a list without columns is grouped by open and done; with columns by them', () => {
   const plain = newViewOf({ collectionId: 'c', layout: 'KANBAN', name: 'Board', sharing: 'PRIVATE', hasColumns: false });
   assert.deepEqual(plain, {
     scope_type: 'COLLECTION', scope_id: 'c', name: 'Board', layout: 'KANBAN', sharing: 'PRIVATE',
