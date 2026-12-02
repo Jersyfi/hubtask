@@ -534,8 +534,8 @@ func (h CreateEntryType) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Permission: service.PermissionStructure,
 		Name:       CreateEntryTypeName,
-		Summary: "Adds an entry type of the workspace's own on one level - task, work package or " +
-			"activity - with a key, a name, an icon and a colour token, and the behaviours of its " +
+		Summary: "Adds an entry type of the workspace's own over one shape - work, part or step - or " +
+			"on one level of it, with a key, a name, an icon and a colour token, and the behaviours of its " +
 			"entries. A record is never completable. The key is free in the workspace and is not one " +
 			"of the three system types' keys (task, work_package, activity).",
 		SideEffects: "Writes the type, records a change for offline clients, and writes an audit entry.",

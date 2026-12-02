@@ -19,7 +19,7 @@ const itemsPath = "/items"
 func itemGroup() group {
 	return group{
 		name:    "item",
-		summary: "the work itself - tasks, work packages and activities",
+		summary: "the work itself - entries on any level",
 		commands: []command{
 			{
 				name:    "ls",

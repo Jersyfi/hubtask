@@ -432,7 +432,7 @@ func (h SearchItems) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Name:       SearchItemsName,
 		Permission: service.PermissionRead,
-		Summary: "Searches the text of tasks, work packages and activities - their titles and " +
+		Summary: "Searches the text of entries on any level - their titles and " +
 			"their notes, their comments, their text fields and the names of the files attached " +
 			"to them - and answers them in the order they match, best first. The words are " +
 			"read in a language: an entry is indexed under the language it was written in, and " +

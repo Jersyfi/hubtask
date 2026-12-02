@@ -386,7 +386,7 @@ func (h QueryItems) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Name:       QueryItemsName,
 		Permission: service.PermissionRead,
-		Summary: "Searches tasks, work packages and activities inside one hub, collection or " +
+		Summary: "Searches entries on any level inside one hub, collection or " +
 			"entry: a filter of field, operator and value combined with AND, OR and NOT, an " +
 			"ordering, cursor paging, and an optional grouping into the columns a board draws. " +
 			"The fields and operators this installation serves are listed by /meta/capabilities " +

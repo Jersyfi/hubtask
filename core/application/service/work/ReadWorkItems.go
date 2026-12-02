@@ -28,7 +28,7 @@ const (
 	ItemReadAction audit.Action = "item.read"
 )
 
-// GetWorkItem reads one task, work package or activity.
+// GetWorkItem reads one entry on any level.
 type GetWorkItem struct {
 	Items repository.Items
 	// Parts answers the entry's parent in another place and its progress, for this reader; unwired,
@@ -182,7 +182,7 @@ func (h GetWorkItem) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Name:       GetWorkItemName,
 		Permission: service.PermissionRead,
-		Summary: "Reads one task, work package or activity by its identifier. An archived or " +
+		Summary: "Reads one entry on any level by its identifier. An archived or " +
 			"trashed item is returned as it is, with the timestamp saying so, rather than reported " +
 			"as missing.",
 		SideEffects: "None. Reads only.",
