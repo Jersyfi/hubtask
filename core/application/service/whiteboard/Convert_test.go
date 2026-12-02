@@ -14,6 +14,7 @@ import (
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
 	mediaservice "github.com/Jersyfi/hubtask/core/application/service/media"
+	quotaservice "github.com/Jersyfi/hubtask/core/application/service/quota"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -357,6 +358,43 @@ func TestTheConversionsInputIsReadAsSent(t *testing.T) {
 		"hub_id": hub.String(), "content": "a", "at": map[string]any{"x": 2e6, "y": 0.0},
 	}); detail(err) != "whiteboards.element_out_of_bounds" {
 		t.Fatalf("a point off the board: %v", err)
+	}
+}
+
+// quotaAt is a workspace's media quota with this much used of the limit.
+type quotaAt struct {
+	used, limit int64
+	asked       []int64
+}
+
+func (q *quotaAt) MediaBytes(_ context.Context, _ string, adding int64) error {
+	q.asked = append(q.asked, adding)
+	if q.used+adding > q.limit {
+		return quotaservice.Exceeded(quotaservice.MediaBytes, q.limit, q.used)
+	}
+	return nil
+}
+
+// The pictures a file carries are judged against the workspace's media quota, as an upload is,
+// by the sum of their bytes before any is stored: a workspace at its quota stores nothing, and a
+// dry run answers the same refusal.
+func TestAConversionPastTheMediaQuotaStoresNothing(t *testing.T) {
+	for _, dryRun := range []bool{false, true} {
+		h, _, sink, stored := converting(gate{}, &converter{converted: pictured()})
+		quota := &quotaAt{used: 100, limit: 105}
+		h.Quota = quota
+		_, err := h.Execute(t.Context(), actor(anna), ConvertCommand{HubID: hub, Content: inline("x"), DryRun: dryRun})
+		if detail(err) != "capacity."+quotaservice.MediaBytes {
+			t.Fatalf("dry run %v: %v", dryRun, err)
+		}
+		if len(stored.stored) != 0 || len(sink.entries) != 0 || !slices.Equal(quota.asked, []int64{int64(len("png") + len("virus"))}) {
+			t.Fatalf("dry run %v: stored %d, audited %d, asked %v", dryRun, len(stored.stored), len(sink.entries), quota.asked)
+		}
+	}
+	h, _, _, stored := converting(gate{}, &converter{converted: pictured()})
+	h.Quota = &quotaAt{used: 100, limit: 108}
+	if _, err := h.Execute(t.Context(), actor(anna), ConvertCommand{HubID: hub, Content: inline("x")}); err != nil || len(stored.stored) != 2 {
+		t.Fatalf("within the quota: %v, stored %d", err, len(stored.stored))
 	}
 }
 

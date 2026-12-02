@@ -23,7 +23,9 @@ import (
 	"testing"
 	"time"
 
+	quotarepo "github.com/Jersyfi/hubtask/core/application/repository/quota"
 	mediaservice "github.com/Jersyfi/hubtask/core/application/service/media"
+	quotaservice "github.com/Jersyfi/hubtask/core/application/service/quota"
 	whiteboardservice "github.com/Jersyfi/hubtask/core/application/service/whiteboard"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -66,6 +68,10 @@ func newConvertWorld(ctx context.Context, t *testing.T) convertWorld {
 	convert := whiteboardservice.ConvertWhiteboardFile{
 		Studio: studio, Converter: boardfile.New(), Store: store, MaxUploadBytes: convertUploadLimit,
 		Slots: whiteboardservice.NewConvertSlots(),
+		Quota: quotaservice.Guard{
+			Store: postgres.NewQuotaRepository(), Usage: postgres.NewQuotaRepository(), Meter: postgres.NewQuotaRepository(),
+			Tenancy: env.TenancyMulti,
+		},
 		Ingest: mediaservice.IngestMedia{
 			Objects: mediaRepo(), Store: store, Guard: storage.NewUploadGuard(),
 			UnitOfWork: postgres.NewUnitOfWork(appPool(ctx, t)), Clock: clockadapter.System{}, IDs: ids,
@@ -621,5 +627,55 @@ func TestAPackageOfFiveHundredPicturesConvertsInTime(t *testing.T) {
 	}
 	if took > 20*time.Second {
 		t.Errorf("the package took %s, want under 20 s", took)
+	}
+}
+
+// A conversion's pictures are judged against the workspace's media quota as an upload is: a
+// workspace at its quota is refused with the upload's code, and nothing is stored.
+func TestAConversionPastTheMediaQuotaStoresNothing(t *testing.T) {
+	ctx := context.Background()
+	world := newConvertWorld(ctx, t)
+	hub := hubIn(ctx, t, tenantA, authorA)
+	original := freshID(t)
+	file := packageOf(t, retro(original), map[string][]byte{original.String(): picturePNG(t, 16, 16, 30)})
+	source := world.upload(ctx, t, tenantA, authorA, "IMPORT", "application/zip", file)
+
+	quotas, tenants := postgres.NewQuotaRepository(), postgres.NewAdminTenantRepository()
+	uow := postgres.NewUnitOfWork(appPool(ctx, t))
+	setMediaBytes := func(limit *int64) quotarepo.Overrides {
+		var before quotarepo.Overrides
+		inTenant(t, uow, tenantA, func(ctx context.Context) error {
+			record, err := tenants.Find(ctx)
+			if err != nil {
+				return err
+			}
+			if before, err = quotas.Overrides(ctx); err != nil {
+				return err
+			}
+			overrides := before
+			overrides.MediaBytes = limit
+			written, err := quotas.SetOverrides(ctx, overrides, record.Version, time.Now().UTC())
+			if err == nil && !written {
+				t.Fatal("the quota was not written")
+			}
+			return err
+		})
+		return before
+	}
+	one := int64(1)
+	before := setMediaBytes(&one)
+	t.Cleanup(func() { setMediaBytes(before.MediaBytes) })
+	objects := func() int {
+		return countIn(ctx, t, `SELECT count(*) FROM media_object WHERE tenant_id = $1`, tenantA.String())
+	}
+	had := objects()
+
+	_, err := world.registry.Invoke(ctx, whiteboardservice.ConvertWhiteboardFileName, writer(tenantA, authorA),
+		usecase.Input{"hub_id": hub.String(), "media_id": source.String()})
+	if refusal := shared.AsError(err); refusal == nil || refusal.DetailCode != "capacity."+quotaservice.MediaBytes {
+		t.Fatalf("converting at the quota answered %v, want capacity.%s", err, quotaservice.MediaBytes)
+	}
+	if now := objects(); now != had {
+		t.Errorf("%d media objects after the refusal, want the %d before", now, had)
 	}
 }

@@ -2627,7 +2627,7 @@ func run() error {
 		whiteboardservice.ExportWhiteboard{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ConvertWhiteboardFile{
 			Studio: boardStudio, Converter: boardfile.New(), Store: mediaStore, MaxUploadBytes: cfg.Request.MaxUploadBytes,
-			Slots: whiteboardservice.NewConvertSlots(),
+			Slots: whiteboardservice.NewConvertSlots(), Quota: quotaGuard,
 			Ingest: mediaservice.IngestMedia{
 				Objects: mediaObjects, Store: mediaStore, Guard: mediaGuard, Jobs: jobs,
 				UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Config: cfg,

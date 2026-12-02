@@ -57,6 +57,9 @@ type ConvertWhiteboardFile struct {
 	MaxUploadBytes int64
 	// Slots holds the one conversion a process runs at a time; NewConvertSlots makes it.
 	Slots chan struct{}
+	// Quota is the workspace's media ceiling, judged for the pictures to be stored as for an
+	// upload. Nil judges none.
+	Quota mediaservice.StorageQuota
 }
 
 // NewConvertSlots answers the slots a process converts in: one.
@@ -147,6 +150,9 @@ func (h ConvertWhiteboardFile) Execute(ctx context.Context, actor appshared.Acto
 	}
 	if err := h.check(&result, cmd.DryRun); err != nil {
 		return Conversion{}, err
+	}
+	if err := h.judgeQuota(ctx, actor, pictures); err != nil {
+		return Conversion{}, h.timedOut(ctx, err)
 	}
 	if cmd.DryRun {
 		for _, each := range pictures {
@@ -412,6 +418,21 @@ func naming(scene domain.Scene, id shared.ID) []string {
 		}
 	}
 	return out
+}
+
+// judgeQuota judges the bytes of the pictures to be stored, all together, against the workspace's
+// media ceiling by the rule an upload is judged by (multi-tenancy.md §4), before any is stored.
+func (h ConvertWhiteboardFile) judgeQuota(ctx context.Context, actor appshared.ActorContext, pictures []picture) error {
+	if h.Quota == nil || len(pictures) == 0 {
+		return nil
+	}
+	var adding int64
+	for _, each := range pictures {
+		adding += int64(len(each.Bytes))
+	}
+	return h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		return h.Quota.MediaBytes(ctx, actor.TenantID.String(), adding)
+	})
 }
 
 // stored is what became of one carried picture.
