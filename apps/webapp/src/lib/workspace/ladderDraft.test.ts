@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import type { EffectiveStructure, LadderLevel, Level } from '@hubtask/sync-engine';
 
-import { addRung, belowOf, chooseBoard, ladderOfPreset, moveTargets, nameRung, removeRung, removedLevels, sourceOf, switchRung, withRemoved } from './ladderDraft.ts';
+import { addRung, belowOf, childrenOf, chooseBoard, ladderOfPreset, moveTargets, nameRung, removeRung, removedLevels, sourceOf, switchRung, withRemoved } from './ladderDraft.ts';
 import { changeOf, setValue, startDraft } from './structureDraft.ts';
 
 const level = (key: string, shape: string, extra: Partial<Level> = {}): Level =>
@@ -117,6 +117,19 @@ test('a removed level offers a move only to a level of its shape the new ladder 
   const after = before.filter((rung) => rung.key !== 'story');
   assert.deepEqual(moveTargets('story', before, after), ['epic', 'task']);
   assert.deepEqual(moveTargets('subtask', before, after.filter((rung) => rung.key !== 'subtask')), []);
+});
+
+test('a removed level whose entries hold entries offers a move only to a level that allows those below it', () => {
+  const before: LadderLevel[] = [
+    { key: 'epic', shape: 'TASK', children: ['story'] }, { key: 'story', shape: 'TASK', children: ['subtask'] },
+    { key: 'task', shape: 'TASK', children: ['subtask'] }, { key: 'subtask', shape: 'WORK_PACKAGE', children: [] },
+  ];
+  const after = removeRung(before, 'story');
+  assert.deepEqual(moveTargets('story', before, after, RANK, true), ['task'], 'Epic allows nothing below once Story is out');
+  assert.deepEqual(moveTargets('story', before, after, RANK, false), ['epic', 'task'], 'without entries below every level of its shape');
+  const fromRank = removeRung([...LADDER, { key: 'subtask', shape: 'WORK_PACKAGE' }], 'story');
+  assert.deepEqual(moveTargets('story', [...LADDER, { key: 'subtask', shape: 'WORK_PACKAGE' }], fromRank, RANK, true), [], 'the workspace\'s children where the rung names none');
+  assert.deepEqual(childrenOf('story', before, RANK), ['subtask']);
 });
 
 test('the change names each removed level, hidden or moved', () => {

@@ -102,9 +102,21 @@ export function removedLevels(before: readonly LadderLevel[], after: readonly La
  * The levels a removed level's entries may move to: those of its shape the new ladder keeps
  * (`StructureChange.removed_levels`); whether they allow the entries' children the server says.
  */
-export function moveTargets(removed: string, before: readonly LadderLevel[], after: readonly LadderLevel[]): string[] {
-  const shape = before.find((rung) => rung.key === removed)?.shape;
-  return after.filter((rung) => rung.shape === shape && rung.key !== removed).map((rung) => rung.key);
+export function moveTargets(removed: string, before: readonly LadderLevel[], after: readonly LadderLevel[], rank: readonly Level[] = [], hasChildren = false): string[] {
+  const from = before.find((rung) => rung.key === removed);
+  const kept = new Set(after.map((rung) => rung.key));
+  // Entries with entries below move only where those entries may stand below them (UC-WRK-47 check 6).
+  const below = hasChildren && from ? (from.children ?? ownChildren(from, before, rank)).filter((child) => kept.has(child)) : [];
+  return after
+    .filter((rung) => rung.shape === from?.shape && rung.key !== removed)
+    .filter((rung) => below.every((child) => (rung.children ?? ownChildren(rung, after, rank)).includes(child)))
+    .map((rung) => rung.key);
+}
+
+/** The levels a rung holds directly below it: its children here, else the workspace's. */
+export function childrenOf(key: string, ladder: readonly LadderLevel[], rank: readonly Level[]): string[] {
+  const rung = ladder.find((each) => each.key === key);
+  return rung ? (rung.children ?? ownChildren(rung, ladder, rank)) : [];
 }
 
 /** The change with what happens to each removed level's entries: `HIDE`, or the level they move to. */

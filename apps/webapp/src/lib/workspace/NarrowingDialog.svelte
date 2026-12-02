@@ -14,14 +14,18 @@
   import type { StructurePreview, StructureSettings } from '@hubtask/sync-engine';
 
   import { levelWords } from '../data/levels.ts';
-  import { t } from '../i18n/i18n.svelte.ts';
+  import { messages, t } from '../i18n/i18n.svelte.ts';
 
   /** What the dialog needs to offer a level's entries a place: names, targets, the check, the way back. */
   export interface Relevel {
     /** A level's name for this place, from its key. */
     nameOf: (key: string) => string;
-    /** The levels of the new ladder a removed level's entries may move to. */
-    targetsOf: (key: string) => readonly string[];
+    /** A level's plural for this place, from its key. */
+    pluralOf: (key: string) => string;
+    /** The plurals of the levels a removed level held below it. */
+    belowOf: (key: string) => readonly string[];
+    /** The levels of the new ladder a removed level's entries may move to, honouring the entries below them. */
+    targetsOf: (key: string, hasChildren: boolean) => readonly string[];
     isHub: boolean;
     /** Asks the server whether the choices hold; a refusal in words, or nothing. */
     check: (choices: Readonly<Record<string, string>>) => Promise<string | undefined>;
@@ -122,10 +126,11 @@
     <Stack gap="200">
       {#each removed as row (row.from)}
         {@const name = relevel?.nameOf(row.from) ?? row.from}
-        {@const targets = relevel?.targetsOf(row.from) ?? []}
+        {@const targets = relevel?.targetsOf(row.from, row.children > 0) ?? []}
+        {@const below = relevel?.belowOf(row.from) ?? []}
         <section class="relevel" data-relevel={row.from} aria-label={name}>
-          <Callout tone="neutral" icon="layers"><b>{t('app.structure.ladder.remove_reach', { count: row.entries, level: name })}</b>
-            {#if row.children > 0}{t('app.structure.ladder.remove_reach_children', { count: row.children })}{/if}
+          <Callout tone="neutral" icon="layers"><b>{t('app.structure.ladder.remove_reach', { count: row.entries, level: name, levels: relevel?.pluralOf(row.from) ?? name })}</b>
+            {#if row.children > 0}{t('app.structure.ladder.remove_reach_children', { count: row.children, below: below.length > 0 ? new Intl.ListFormat(messages.locale, { type: 'conjunction' }).format(below) : t('app.structure.ladder.entries_word') })}{/if}
             {t('app.structure.ladder.remove_choose')}</Callout>
           <div class="choices" role="radiogroup" aria-label={t('app.structure.ladder.remove_choice', { level: name })}>
             <label class="choice" data-on={choiceOf(row.from) === 'HIDE' ? '' : undefined}>

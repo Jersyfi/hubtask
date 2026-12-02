@@ -42,7 +42,8 @@
   import NarrowingDialog, { type Relevel } from './NarrowingDialog.svelte';
   import { levelLabel, namedParams } from '../data/levelorder.ts';
   import { levelRows } from '../data/levelrows.svelte.ts';
-  import { addRung, chooseBoard, moveTargets, withRemoved } from './ladderDraft.ts';
+  import { addRung, childrenOf, chooseBoard, moveTargets, withRemoved } from './ladderDraft.ts';
+  import { levelLooks } from '../entries/viewshow.ts';
   import { reachOf } from '../settings/reach.ts';
   import SavePresetDialog from './SavePresetDialog.svelte';
   import UnusedColumnsHint from './UnusedColumnsHint.svelte';
@@ -594,6 +595,12 @@
     return level ? levelLabel(level, messages.locale, t) : key;
   }
 
+  /** A level's plural for this place, as *Show* and a group head say it. */
+  function rungPlural(key: string): string {
+    const ladder = [...(values.ladder ?? []), ...(structure?.settings.ladder ?? [])];
+    return levelLooks(ladder.filter((rung, index) => ladder.findIndex((each) => each.key === rung.key) === index), levelRows.inUse, messages.locale, t, () => 'slate').get(key)?.plural ?? rungName(key);
+  }
+
   /** A refusal in words, each level key it carries said by the level's name (UC-WRK-47 check 7). */
   function problemOf(error: unknown) {
     const problem = error as TransportError;
@@ -608,7 +615,9 @@
     narrowing && structure?.settings.ladder && values.ladder
       ? {
           nameOf: rungName,
-          targetsOf: (key) => moveTargets(key, structure?.settings.ladder ?? [], values.ladder ?? []),
+          pluralOf: rungPlural,
+          belowOf: (key) => childrenOf(key, structure?.settings.ladder ?? [], levelRows.inUse).map(rungPlural),
+          targetsOf: (key, hasChildren) => moveTargets(key, structure?.settings.ladder ?? [], values.ladder ?? [], levelRows.inUse, hasChildren),
           isHub,
           check: (choices) => {
             const asked = narrowing?.change;

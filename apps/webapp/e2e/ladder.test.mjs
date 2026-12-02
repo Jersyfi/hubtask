@@ -28,8 +28,8 @@ const level = (key, shape, extra = {}) => ({
 });
 const system = (key, shape) => level(key, shape, { system: true, name: null, version: 0 });
 const LEVELS = [
-  level('epic', 'TASK', { standalone: true, children: ['story'] }), level('feature', 'TASK'), level('story', 'TASK', { standalone: true, children: ['sub_task'] }),
-  system('task', 'TASK'), system('work_package', 'WORK_PACKAGE'), level('sub_task', 'WORK_PACKAGE'), system('activity', 'ACTIVITY'),
+  level('epic', 'TASK', { standalone: true, children: ['story'] }), level('feature', 'TASK'), level('story', 'TASK', { standalone: true, children: ['sub_task'], plural_name: 'Stories' }),
+  system('task', 'TASK'), system('work_package', 'WORK_PACKAGE'), level('sub_task', 'WORK_PACKAGE', { plural_name: 'Sub-tasks' }), system('activity', 'ACTIVITY'),
 ].map((each, rank) => ({ ...each, rank }));
 const type = (key, levelKey, icon, color, position) => ({
   key, level: 'TASK', level_key: levelKey, system: false, name: key[0].toUpperCase() + key.slice(1), icon, color_token: color, completable: true, workflow: true,
@@ -211,7 +211,7 @@ test('chromium: a hub whose ladder came from a template names it as the ladder\'
   assert.deepEqual(errors(), []);
 });
 
-test('chromium: a level taken out says what it reaches, refuses a move its children do not allow, and hides them (UC-WRK-47 check 6)', async (t) => {
+test('chromium: a level taken out says what it reaches by its levels, offers no move its children do not allow, and hides them (UC-WRK-47 check 6)', async (t) => {
   const hub = { ...HUB, name: 'Mobile app' };
   const asked = [];
   const { page, ladderBox, written, errors } = await place(t, {
@@ -228,21 +228,20 @@ test('chromium: a level taken out says what it reaches, refuses a move its child
 
   const dialog = page.getByRole('dialog', { name: 'Take the level Story out of this hub?' });
   await dialog.waitFor({ timeout: 5_000 });
-  await dialog.getByText('42 entries on Story are reached.').waitFor();
-  await dialog.getByText('12 of them have entries below.').waitFor();
+  await dialog.getByText('42 Stories are reached.').waitFor();
+  await dialog.getByText('12 of them have Sub-tasks below.').waitFor();
   await dialog.getByText('Nothing is deleted.').waitFor();
   assert.equal(await dialog.getByRole('note').filter({ hasText: 'Nothing is deleted.' }).count(), 1, 'said as a message of its own, as the scene draws it');
   assert.equal(await dialog.getByRole('radio', { name: 'Hide' }).isChecked(), true, 'Hide is the default');
 
-  // Moving them to Epic is asked first, and refused: said, and the save held.
-  await dialog.getByRole('radio', { name: 'Move to …' }).check();
-  await dialog.getByRole('list', { name: 'Before saving' }).getByText('Epic does not allow the entries below them. Hide them instead, or choose another level.').waitFor({ timeout: 5_000 });
-  // The save bar's own preview, asked once the draft rests, may land after the move's: the move is
-  // found among the previews, not taken as the last.
-  assert.equal(asked.find((body) => body.removed_levels)?.removed_levels.story, 'epic', 'the move was asked of the server');
-  assert.equal(await dialog.getByRole('button', { name: 'Move and save' }).getAttribute('aria-disabled'), 'true');
+  // Epic allows nothing below once Story is out, so it is not offered to stories with entries below
+  // (UC-WRK-47 check 6): the move stands disabled with its reason, and Hide stays chosen.
+  const move = dialog.getByRole('radio', { name: 'Move to …' });
+  assert.equal(await move.getAttribute('aria-disabled'), 'true', 'a move the children do not allow is offered');
+  await move.click({ force: true });
+  assert.equal(await dialog.getByRole('radio', { name: 'Hide' }).isChecked(), true, 'a disabled move was chosen');
+  assert.equal(asked.some((body) => body.removed_levels && body.removed_levels.story !== 'HIDE'), false, 'a move nobody may choose was asked of the server');
 
-  await dialog.getByRole('button', { name: 'Hide them instead' }).click();
   await saved(page, () => dialog.getByRole('button', { name: 'Hide the level' }).click());
   await dialog.waitFor({ state: 'detached', timeout: 5_000 });
   const sent = patches(written, hub.id);
@@ -250,8 +249,7 @@ test('chromium: a level taken out says what it reaches, refuses a move its child
   assert.deepEqual(sent[0].body.removed_levels, { story: 'HIDE' });
   assert.deepEqual(sent[0].body.settings.ladder.map((rung) => rung.key), ['epic', 'sub_task']);
   assert.deepEqual(await rungNames(ladderBox), ['Epic', 'Sub-task']);
-  // The refused move's 409 is the walk's own answer; nothing else may fail.
-  assert.deepEqual(errors().filter((row) => !String(row.message).includes('Conflict')), []);
+  assert.deepEqual(errors(), []);
 });
 
 test('chromium: a level taken out moves its entries to a level of its shape, or is put back (UC-WRK-47 check 6)', async (t) => {
