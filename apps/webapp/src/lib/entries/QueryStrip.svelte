@@ -83,6 +83,7 @@
     addConditionLabel={t('app.viewcfg.add_condition')}
     addGroupLabel={t('app.viewcfg.add_group')}
     hint={t('app.viewcfg.chip_hint')}
+    notLabel={t('app.viewcfg.not')}
     {phone}
     bind:isSheetOpen
     hasPhoneButton={false}

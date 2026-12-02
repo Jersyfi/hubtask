@@ -264,6 +264,7 @@
           addConditionLabel={t('app.viewcfg.add_condition')}
           addGroupLabel={t('app.viewcfg.add_group')}
           hint={t('app.viewcfg.chip_hint')}
+    notLabel={t('app.viewcfg.not')}
         >
           {#snippet count()}{#if typeof total === 'number'}<span data-view-count>{t(isTopCount ? 'app.viewcfg.count_top' : 'app.viewcfg.count', { count: total })}</span>{/if}{/snippet}
         </QueryLine>

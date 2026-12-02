@@ -119,12 +119,13 @@ const withFigures = (answer, asked) => {
   return { json: { ...json, data: json.data.map((row) => rolled(row, asked)), groups: json.groups.map((each) => ({ ...each, head: each.head ? rolled(each.head, asked) : null, data: each.data.map((row) => rolled(row, asked)) })) } };
 };
 
-async function collection(t, { childrenOpen = false, width = 1440, height = 900, isMobile = false, points = false, views = [], modules = ['WORKFLOWS'], ladder, subtasks = SUBTASKS, types, workspace } = {}) {
+async function collection(t, { childrenOpen = false, width = 1440, height = 900, isMobile = false, points = false, views = [], modules = ['WORKFLOWS'], ladder, subtasks = SUBTASKS, types, workspace, locale } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
   const walk = await productWalk(browser, {
     modules, width, height, isMobile,
     answer: (method, path, query, body) => {
+      if (locale && path === '/accounts/me' && method === 'GET') return { json: { ...ACCOUNT, locale } };
       if (path === '/levels' && method === 'GET') return { json: { data: LEVELS, release_waiting: false } };
       if (workspace && path === '/tenant' && method === 'GET') return { json: workspace };
       if (path === '/views' && method === 'GET') return { json: views };
@@ -193,7 +194,7 @@ test('chromium: a view shows one chosen level, sent as the query\'s level, and t
   assert.equal(await page.getByRole('link', { name: 'Checkout redesign', exact: true }).count(), 0, 'an epic is not a story');
   // The chip over the list names the level, not its key.
   const chips = page.locator('[data-query-chips]');
-  assert.equal((await chips.locator('li > span').allTextContents()).join('|'), 'level: Stories');
+  assert.equal((await chips.locator('li > span').allTextContents()).join('|'), 'Level: Stories');
   assert.equal(await page.locator('[data-view-line]').textContent(), 'level: story', 'the line keeps the key the server compares');
 
   // Everything as a tree takes the level out and opens the list.
@@ -223,7 +224,7 @@ test('chromium: 390 × 844 — Show is a page of the sheet that names what is sh
   assert.ok(reads.some((body) => levelOf(body.filter) === 'sub_task'), 'the read asks for the sub-tasks');
   // The strip's chip over the list names the level as the Show does, not by its key.
   const strip = page.locator('[data-query-strip]');
-  await strip.getByText(/level/).first().waitFor({ timeout: 5_000 });
+  await strip.getByText('Level', { exact: true }).first().waitFor({ timeout: 5_000 });
   const chip = (await strip.textContent()).replace(/\s+/gu, ' ');
   assert.match(chip, /Sub-tasks/u, `the chip names the level: ${chip}`);
   assert.doesNotMatch(chip, /sub_task/u, `the chip shows no key: ${chip}`);
@@ -320,6 +321,53 @@ test('chromium: a saved view of the stories by the epic level groups them by the
   const asked = reads.filter((body) => body.group_by && body.group_by.limit_per_group !== 1).at(-1);
   assert.equal(asked?.group_by.field, 'parent', `the view's grouping by the epics was dropped: ${JSON.stringify(asked?.group_by)}`);
   assert.deepEqual((await heads.evaluateAll((all) => all.map((each) => each.querySelector('.title')?.textContent.trim()))).slice(0, 2), ['Checkout redesign', 'Offline mode']);
+  assert.deepEqual(errors(), []);
+});
+
+// The chips over a saved view say each field and value by its name, never a key (S13 findings 23,
+// 26 and 27): a type by its name, a stored NOT around a level and a parent that is not none, in
+// English and in German.
+test('chromium: a saved view\'s chips name the field and the value, a negated one with not, in the reader\'s language', async (t) => {
+  const kind = {
+    key: 'bug', level: 'TASK', level_key: 'story', system: false, name: 'Bug', description: '', icon: 'bug', color_token: 'red',
+    completable: true, workflow: false, record: false, schedulable: true, estimable: false, allowed_children: [], position: 1, archived: false, version: 1,
+  };
+  const view = {
+    id: '01a0e2e0-0000-7000-8000-0000000049a3', key: 'below_bugs', scope_type: 'COLLECTION', scope_id: APP.id, owner_id: ACCOUNT.id,
+    name: 'Below a bug', layout: 'LIST_COLLAPSED', query: { scope_container_id: APP.id, filter: { op: 'AND', nodes: [
+      { field: 'entry_type', op: 'EQ', value: 'bug' },
+      { op: 'NOT', nodes: [{ field: 'parent_id', op: 'IS_NULL' }] },
+      { op: 'NOT', nodes: [{ field: 'level', op: 'EQ', value: 'sub_task' }] },
+    ] } },
+    grouping: null, visible_fields: [], sharing: 'SCOPE', queue: false, queue_position: null, version: 1,
+  };
+  // The place's ladder holds no sub-task, so the workspace's level names it.
+  const ladder = SCRUM_APP.structure.settings.ladder.filter((rung) => rung.key !== 'sub_task').map((rung) => ({ ...rung, children: [] }));
+  const { page, errors } = await collection(t, { views: [view], ladder, types: [kind] });
+  await page.goto(`${served.origin}/collections/${APP.id}?view=${view.id}`);
+  const chips = page.locator('[data-query-chips] li > span');
+  await page.waitForFunction(() => document.querySelectorAll('[data-query-chips] li > span').length === 3 && !/_/u.test(document.querySelector('[data-query-chips]')?.textContent ?? '_'), null, { timeout: 10_000 });
+  assert.deepEqual(await chips.allTextContents(), ['Entry type: Bug', 'Parent: not none', 'Level: not Sub-tasks']);
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: in a German session the same chips are German', async (t) => {
+  const kind = {
+    key: 'bug', level: 'TASK', level_key: 'story', system: false, name: 'Bug', description: '', icon: 'bug', color_token: 'red',
+    completable: true, workflow: false, record: false, schedulable: true, estimable: false, allowed_children: [], position: 1, archived: false, version: 1,
+  };
+  const view = {
+    id: '01a0e2e0-0000-7000-8000-0000000049a4', key: 'not_parts', scope_type: 'COLLECTION', scope_id: APP.id, owner_id: ACCOUNT.id,
+    name: 'Ohne Teile', layout: 'LIST_COLLAPSED', query: { scope_container_id: APP.id, filter: { op: 'AND', nodes: [
+      { field: 'entry_type', op: 'EQ', value: 'bug' },
+      { op: 'NOT', nodes: [{ field: 'parent_id', op: 'IS_NULL' }] },
+    ] } },
+    grouping: null, visible_fields: [], sharing: 'SCOPE', queue: false, queue_position: null, version: 1,
+  };
+  const { page, errors } = await collection(t, { views: [view], types: [kind], locale: 'de' });
+  await page.goto(`${served.origin}/collections/${APP.id}?view=${view.id}`);
+  await page.waitForFunction(() => document.querySelectorAll('[data-query-chips] li > span').length === 2 && !/_/u.test(document.querySelector('[data-query-chips]')?.textContent ?? '_'), null, { timeout: 10_000 });
+  assert.deepEqual(await page.locator('[data-query-chips] li > span').allTextContents(), ['Eintragstyp: Bug', 'Übergeordnet: nicht keine']);
   assert.deepEqual(errors(), []);
 });
 

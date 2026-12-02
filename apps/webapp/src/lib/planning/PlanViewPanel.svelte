@@ -130,6 +130,7 @@
         onchange={lineChanged}
         addConditionLabel={t('app.viewcfg.add_condition')}
         addGroupLabel={t('app.viewcfg.add_group')}
+        notLabel={t('app.viewcfg.not')}
       />
       {@render chips(t('app.viewcfg.done'), [{ value: 'show', label: t('app.planview.done_show') }, { value: 'hide', label: t('app.planview.done_hide') }], setup.done, (value) => (setup = { ...setup, done: value as 'show' | 'hide' }), 'done')}
     </section>

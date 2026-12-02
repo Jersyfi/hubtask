@@ -563,7 +563,7 @@ test('chromium: 1280 px — the plan\'s query line says the release by name over
   t.after(close);
 
   const chips = page.locator('[data-plan-query] [data-query-chips]');
-  await chips.getByText('plan.release: Spring', { exact: true }).waitFor({ timeout: 5_000 });
+  await chips.getByText('Release: Spring', { exact: true }).waitFor({ timeout: 5_000 });
   assert.doesNotMatch(await page.locator('[data-plan-query]').textContent(), new RegExp(SPRING, 'u'), 'a chip shows the release\'s id');
   const asked = written.filter((each) => each.path === '/items:query').map((each) => JSON.stringify(each.body));
   assert.ok(asked.some((body) => body.includes(SPRING)), `the read did not send the release's id: ${asked.join(' | ')}`);
@@ -574,7 +574,7 @@ test('chromium: 1280 px — the plan\'s query line says the release by name over
   const panel = page.locator('[data-plan-view-panel]');
   assert.equal(await panel.locator('[data-plan-chip="group:release"]').getAttribute('aria-pressed'), 'true');
   // Taking the chip away takes the condition out of the line.
-  await chips.getByRole('button', { name: 'Remove plan.release: Spring' }).click();
+  await chips.getByRole('button', { name: 'Remove Release: Spring' }).click();
   assert.equal(await page.locator('[data-plan-query] [data-query-chips]').count(), 0);
 
   assert.deepEqual(failures, []);
