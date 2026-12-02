@@ -818,3 +818,27 @@ func TestTheLaddersParentsStandAsTheirPartsDo(t *testing.T) {
 		}
 	}
 }
+
+// The mockups' plans and lists say a due as a date (#s6, #s9): every due the showcase gives is a day,
+// save the person's own three, which Today names by the hour.
+func TestTheShowcasesDuesAreDays(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	days, timed := 0, []string{}
+	for _, w := range s.bodies {
+		at, ok := w.body["due_at"].(string)
+		if w.path != "/items" || !ok {
+			continue
+		}
+		if w.body["due_date_only"] == true && strings.HasSuffix(at, "T00:00:00Z") {
+			days++
+		} else if w.body["assignee_id"] != showcaseSelf {
+			timed = append(timed, str(w.body["title"]))
+		}
+	}
+	if days < 20 || len(timed) > 0 {
+		t.Errorf("%d dues are days, these keep a time: %q", days, timed)
+	}
+}

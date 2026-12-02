@@ -26,8 +26,11 @@ type entryOptions struct {
 	entryType, notes string
 	assignee         any
 	start, due       string
-	fields           map[string]any
-	labels           []any
+	// dueTimed keeps the due's time; any other due is a day (due_date_only), as the plans and
+	// lists the mockups draw say a date.
+	dueTimed bool
+	fields   map[string]any
+	labels   []any
 	// level and partOf place an entry on a ladder: its level, and its parent in another place.
 	level, partOf string
 }
@@ -208,6 +211,9 @@ func (d *demo) item(ctx context.Context, key string, body map[string]any, o entr
 	for field, value := range map[string]any{"entry_type": o.entryType, "notes": o.notes, "assignee_id": o.assignee,
 		"start_at": o.start, "due_at": o.due, "level": o.level, "part_of_id": o.partOf} {
 		body[field] = value
+	}
+	if o.due != "" && !o.dueTimed {
+		body["due_at"], body["due_date_only"] = o.due[:10]+"T00:00:00Z", true
 	}
 	if len(o.fields) > 0 {
 		body["custom_fields"] = o.fields
@@ -426,7 +432,7 @@ func (d *demo) yours(ctx context.Context, scrum, kanban, classic, desk demoHub) 
 		return nil
 	}
 	story, fresh := d.entry(ctx, "mine.story", scrum.coll["app"], "Passkey-Anmeldung: Wiederherstellung über ein zweites Gerät",
-		entryOptions{entryType: "story", assignee: d.self, due: d.day(0, 17)})
+		entryOptions{entryType: "story", assignee: d.self, due: d.day(0, 17), dueTimed: true})
 	if fresh {
 		d.write(ctx, "estimate", "PUT", "/items/"+story+"/estimate", map[string]any{"unit": "POINTS", "value": 3})
 		if sprint := d.runningSprint(ctx, scrum.coll["app"]); sprint != "" {
@@ -434,9 +440,9 @@ func (d *demo) yours(ctx context.Context, scrum, kanban, classic, desk demoHub) 
 		}
 	}
 	card, _ := d.entry(ctx, "mine.card", kanban.coll["board"], "Pressemitteilung zur Herbstmesse freigeben",
-		entryOptions{entryType: "card", assignee: d.self, due: d.day(-2, 12)})
+		entryOptions{entryType: "card", assignee: d.self, due: d.day(-2, 12), dueTimed: true})
 	phase, _ := d.entry(ctx, "mine.phase", classic.coll["plan"], "Lenkungskreis: Freigabe der Ausführungsplanung",
-		entryOptions{entryType: "deliverable", assignee: d.self, start: d.day(-3, 8), due: d.day(3, 12)})
+		entryOptions{entryType: "deliverable", assignee: d.self, start: d.day(-3, 8), due: d.day(3, 12), dueTimed: true})
 	incident, _ := d.entry(ctx, "mine.incident", desk.coll["desk"], "Geschäftsführung erreicht das Board-Portal nicht",
 		entryOptions{entryType: "incident", assignee: d.self, fields: map[string]any{"impact": "High", "urgency": "High", "priority": "P1"}})
 	return []string{story, card, phase, incident}
