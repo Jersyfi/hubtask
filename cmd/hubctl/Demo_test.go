@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -768,5 +769,52 @@ func TestTheDemoRefusesAContentItDoesNotKnow(t *testing.T) {
 	}
 	if len(s.creates) > 0 {
 		t.Errorf("an unknown content set made %v", s.creates)
+	}
+}
+
+// Premise 861, choice 885: an epic, a feature or an initiative stands in its workflow's status as
+// its parts do - running ones started, done ones finished -, and the roadmaps' epics carry dates.
+func TestTheLaddersParentsStandAsTheirPartsDo(t *testing.T) {
+	for _, c := range []struct {
+		content string
+		want    map[string]string
+		dated   []string
+	}{
+		{"scrum", map[string]string{
+			"Bezahlen ohne Kundenkonto": "start", "Anmelden mit Passkey statt Passwort": "start", "Barrierefreie App": "start",
+		}, []string{"Bezahlen ohne Kundenkonto", "Anmelden mit Passkey statt Passwort", "Barrierefreie App"}},
+		{"scaled", map[string]string{
+			"Geschäftskunden registrieren sich selbst": "start", "Sendungen in Echtzeit verfolgen": "start",
+			"Handelsregisterauszug hochladen": "analyse ready implement", "Live-Karte im Kundenportal": "analyse ready implement",
+			"Kolleginnen und Kollegen einladen": "analyse ready implement finish", "Benachrichtigung bei Verspätung": "",
+		}, nil},
+		{"portfolio", map[string]string{
+			"Smarte Zähler bis Ende 2027": "approve start", "Neues Kundenportal": "approve start", "Störungen in einer Stunde beheben": "approve start",
+			"Zähler-Gateways anbinden": "start", "Einbautermine planen": "", "Störungen aus dem Netz automatisch melden": "start finish",
+			"Anmelden und eigene Daten einsehen": "start", "Abschlag online ändern": "start finish", "Störung per App melden": "",
+		}, []string{"Zähler-Gateways anbinden", "Einbautermine planen", "Störungen aus dem Netz automatisch melden",
+			"Anmelden und eigene Daten einsehen", "Abschlag online ändern", "Störung per App melden"}},
+	} {
+		s := serveShowcase(t)
+		if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht", "--content", c.content); code != exitOK {
+			t.Fatalf("%s: exit %d: %s %s", c.content, code, out, errOut)
+		}
+		titles, steps := map[string]string{}, map[string][]string{}
+		for _, w := range s.bodies {
+			if w.path == "/items" {
+				titles[w.id] = str(w.body["title"])
+				if slices.Contains(c.dated, str(w.body["title"])) && (w.body["start_at"] == nil || w.body["due_at"] == nil) {
+					t.Errorf("%s: %q has no dates for the roadmap", c.content, w.body["title"])
+				}
+			}
+			if id, held := strings.CutSuffix(strings.TrimPrefix(w.path, "/items/"), ":step"); held {
+				steps[titles[id]] = append(steps[titles[id]], str(w.body["step"]))
+			}
+		}
+		for title, want := range c.want {
+			if got := strings.Join(steps[title], " "); got != want {
+				t.Errorf("%s: %q took %q, want %q", c.content, title, got, want)
+			}
+		}
 	}
 }

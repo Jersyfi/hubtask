@@ -235,8 +235,18 @@ var storyRunning = []string{"plan", "start"}
 // epicDone are the steps of the epic's workflow to done; scaled agile's story takes the same.
 var epicDone = []string{"start", "finish"}
 
+// epicRunning starts an epic whose parts run (premise 861); scaled agile's epic takes the same.
+var epicRunning = []string{"start"}
+
+// featureRunning and featureDone are scaled agile's feature, implementing and done.
+var featureRunning = []string{"analyse", "ready", "implement"}
+var featureDone = []string{"analyse", "ready", "implement", "finish"}
+
+// initiativeRunning is the portfolio's initiative in delivery.
+var initiativeRunning = []string{"approve", "start"}
+
 var demoAppBacklog = []demoWork{
-	{title: "Bezahlen ohne Kundenkonto", level: "epics", kind: "epic", who: "Amelia Hughes", parts: []demoWork{
+	{title: "Bezahlen ohne Kundenkonto", level: "epics", kind: "epic", who: "Amelia Hughes", steps: epicRunning, dated: true, from: -30, to: 20, parts: []demoWork{
 		{title: "Als Gast bezahle ich ohne Kundenkonto", kind: "story", who: "Amelia Hughes", points: 5, steps: storyDone, parts: []demoWork{
 			{title: "Gast-Checkout im Server freischalten", shape: "WORK_PACKAGE", done: true},
 			{title: "Formular für die Lieferadresse", shape: "WORK_PACKAGE", done: true}}},
@@ -245,7 +255,7 @@ var demoAppBacklog = []demoWork{
 			{title: "Einwilligungstext mit dem Datenschutz abstimmen", shape: "WORK_PACKAGE"}}},
 		{title: "Die Summe behält den alten Preis, nachdem ein Gutschein entfernt wurde", kind: "bug", who: "Mehmet Yılmaz", points: 2, steps: storyRunning},
 	}},
-	{title: "Anmelden mit Passkey statt Passwort", level: "epics", kind: "epic", who: "Mehmet Yılmaz", parts: []demoWork{
+	{title: "Anmelden mit Passkey statt Passwort", level: "epics", kind: "epic", who: "Mehmet Yılmaz", steps: epicRunning, dated: true, from: -10, to: 40, parts: []demoWork{
 		{title: "Passkey im Profil hinzufügen", kind: "story", who: "Mehmet Yılmaz", points: 8, steps: storyRunning, parts: []demoWork{
 			{title: "WebAuthn-Challenge vom Server holen", shape: "WORK_PACKAGE", done: true},
 			{title: "Systemdialog auf iOS anbinden", shape: "WORK_PACKAGE", who: "Mehmet Yılmaz"},
@@ -253,7 +263,7 @@ var demoAppBacklog = []demoWork{
 		{title: "Anmeldung mit Passkey", kind: "story", who: "Mehmet Yılmaz", points: 5},
 		{title: "Wiederherstellung über ein zweites Gerät", kind: "story", points: 3},
 	}},
-	{title: "Barrierefreie App", level: "epics", kind: "epic", who: "Sofia Rossi", parts: []demoWork{
+	{title: "Barrierefreie App", level: "epics", kind: "epic", who: "Sofia Rossi", steps: epicRunning, dated: true, from: -40, to: 10, parts: []demoWork{
 		{title: "Dunkelmodus folgt der Systemeinstellung", kind: "story", who: "Jonas Weber", points: 3, steps: storyDone},
 		{title: "Screenreader liest Preise mit Währung vor", kind: "story", who: "Sofia Rossi", points: 2, steps: storyDone},
 		{title: "Bezahlen-Knopf auf kleinen Bildschirmen von der Tastatur verdeckt", kind: "bug", who: "Jonas Weber", points: 1, steps: storyRunning},
@@ -347,21 +357,21 @@ func (d *demo) scrumNeighbours(ctx context.Context) {
 }
 
 var demoTrain = []demoWork{
-	{title: "Geschäftskunden registrieren sich selbst", level: "epics", kind: "epic", who: "Amelia Hughes", parts: []demoWork{
+	{title: "Geschäftskunden registrieren sich selbst", level: "epics", kind: "epic", who: "Amelia Hughes", steps: epicRunning, parts: []demoWork{
 		{title: "Verifizierte Firmenkonten", level: "capabilities", kind: "capability", who: "Amelia Hughes", parts: []demoWork{
-			{title: "Handelsregisterauszug hochladen", level: "features", kind: "feature", who: "Priya Natarajan", dated: true, from: -20, to: 12, parts: []demoWork{
+			{title: "Handelsregisterauszug hochladen", level: "features", kind: "feature", who: "Priya Natarajan", steps: featureRunning, dated: true, from: -20, to: 12, parts: []demoWork{
 				{title: "Als Konto-Admin lade ich den Auszug als PDF hoch", kind: "train_story", who: "Mehmet Yılmaz", points: 5, done: true, steps: epicDone},
 				{title: "Der Upload prüft Format und Größe", kind: "train_story", who: "Mehmet Yılmaz", points: 3, done: true, steps: epicDone},
 				{title: "Die Sachbearbeitung sieht offene Prüfungen", kind: "train_story", who: "Sofia Rossi", points: 5}}},
 			{title: "Umsatzsteuer-Identifikationsnummer prüfen", level: "features", kind: "feature", who: "Lukas Brandt", dated: true, from: 0, to: 30, parts: []demoWork{
 				{title: "Die Nummer gegen das Register prüfen", kind: "train_story", who: "Lukas Brandt", points: 8},
 				{title: "Das Ergebnis der Prüfung im Profil zeigen", kind: "train_story", points: 3}}}}},
-		{title: "Kolleginnen und Kollegen einladen", level: "features", kind: "feature", who: "Sofia Rossi", dated: true, from: -30, to: -2, parts: []demoWork{
+		{title: "Kolleginnen und Kollegen einladen", level: "features", kind: "feature", who: "Sofia Rossi", done: true, steps: featureDone, dated: true, from: -30, to: -2, parts: []demoWork{
 			{title: "Als Konto-Admin lade ich Kollegen per Mail ein", kind: "train_story", who: "Sofia Rossi", points: 3, done: true, steps: epicDone},
 			{title: "Beim Einladen eine Rolle wählen", kind: "train_story", who: "Sofia Rossi", points: 5, done: true, steps: epicDone}}},
 	}},
-	{title: "Sendungen in Echtzeit verfolgen", level: "epics", kind: "epic", who: "Lukas Brandt", parts: []demoWork{
-		{title: "Live-Karte im Kundenportal", level: "features", kind: "feature", who: "Mehmet Yılmaz", dated: true, from: -10, to: 25, parts: []demoWork{
+	{title: "Sendungen in Echtzeit verfolgen", level: "epics", kind: "epic", who: "Lukas Brandt", steps: epicRunning, parts: []demoWork{
+		{title: "Live-Karte im Kundenportal", level: "features", kind: "feature", who: "Mehmet Yılmaz", steps: featureRunning, dated: true, from: -10, to: 25, parts: []demoWork{
 			{title: "Die Position alle 60 Sekunden aktualisieren", kind: "train_story", who: "Mehmet Yılmaz", points: 5, done: true, steps: epicDone, parts: []demoWork{
 				{title: "Einen Kanal je Sendung öffnen", shape: "WORK_PACKAGE", done: true},
 				{title: "Kartenkacheln zwischenspeichern", shape: "WORK_PACKAGE", done: true}}},
@@ -445,31 +455,31 @@ var demoTeams = []struct {
 	products                            []string
 }{
 	{"netz", "Team Netz", "Messstellen, Gateways und Störungen aus dem Netz.", "zap", "orange", []demoWork{
-		{title: "Zähler-Gateways anbinden", level: "epics", kind: "epic", who: "Mehmet Yılmaz", parts: []demoWork{
+		{title: "Zähler-Gateways anbinden", level: "epics", kind: "epic", who: "Mehmet Yılmaz", steps: epicRunning, dated: true, from: -90, to: 60, parts: []demoWork{
 			{title: "Gateway meldet Messwerte alle 15 Minuten", kind: "story", who: "Mehmet Yılmaz", points: 5, steps: storyDone},
 			{title: "Zertifikate der Gateways erneuern", kind: "story", who: "Jonas Weber", points: 3, steps: storyDone},
 			{title: "Ausfall eines Gateways melden", kind: "story", points: 5, steps: storyRunning}}},
-		{title: "Einbautermine planen", level: "epics", kind: "epic", who: "Lukas Brandt", parts: []demoWork{
+		{title: "Einbautermine planen", level: "epics", kind: "epic", who: "Lukas Brandt", dated: true, from: 30, to: 200, parts: []demoWork{
 			{title: "Termine mit den Monteuren abstimmen", kind: "story", who: "Lukas Brandt", points: 8}}},
-		{title: "Störungen aus dem Netz automatisch melden", level: "epics", kind: "epic", who: "Mehmet Yılmaz", parts: []demoWork{
+		{title: "Störungen aus dem Netz automatisch melden", level: "epics", kind: "epic", who: "Mehmet Yılmaz", done: true, steps: epicDone, dated: true, from: -60, to: -10, parts: []demoWork{
 			{title: "Störung aus der Leitwarte übernehmen", kind: "story", points: 5, steps: storyDone}}},
 	}, []int{0, 0, 2}, []string{"WORKFLOWS", "PLANNING", "KNOWLEDGE"}},
 	{"kunden", "Team Kundenservice", "Das Kundenportal und die Wege zu uns.", "users", "green", []demoWork{
-		{title: "Anmelden und eigene Daten einsehen", level: "epics", kind: "epic", who: "Sofia Rossi", parts: []demoWork{
+		{title: "Anmelden und eigene Daten einsehen", level: "epics", kind: "epic", who: "Sofia Rossi", steps: epicRunning, dated: true, from: -45, to: 45, parts: []demoWork{
 			{title: "Anmeldung mit Kundennummer", kind: "story", who: "Sofia Rossi", points: 3, steps: storyDone},
 			{title: "Verbrauch der letzten zwölf Monate zeigen", kind: "story", who: "Amelia Hughes", points: 5, steps: storyRunning}}},
-		{title: "Abschlag online ändern", level: "epics", kind: "epic", who: "Amelia Hughes", done: true, steps: epicDone, parts: []demoWork{
+		{title: "Abschlag online ändern", level: "epics", kind: "epic", who: "Amelia Hughes", done: true, steps: epicDone, dated: true, from: -60, to: -15, parts: []demoWork{
 			{title: "Neuen Abschlag vorschlagen", kind: "story", who: "Amelia Hughes", points: 3, steps: storyDone},
 			{title: "Änderung schriftlich bestätigen", kind: "story", points: 2, steps: storyDone}}},
-		{title: "Störung per App melden", level: "epics", kind: "epic", who: "Sofia Rossi", parts: []demoWork{
+		{title: "Störung per App melden", level: "epics", kind: "epic", who: "Sofia Rossi", dated: true, from: 20, to: 120, parts: []demoWork{
 			{title: "Störung mit Foto und Standort melden", kind: "story", points: 8}}},
 	}, []int{1, 1, 2}, []string{"WORKFLOWS", "PLANNING", "WHITEBOARD"}},
 }
 
 var demoInitiatives = []demoWork{
-	{title: "Smarte Zähler bis Ende 2027", level: "initiatives", kind: "initiative", who: "Lukas Brandt", dated: true, from: -120, to: 390},
-	{title: "Neues Kundenportal", level: "initiatives", kind: "initiative", who: "Amelia Hughes", dated: true, from: -60, to: 150},
-	{title: "Störungen in einer Stunde beheben", level: "initiatives", kind: "initiative", who: "Priya Natarajan", dated: true, from: -30, to: 240},
+	{title: "Smarte Zähler bis Ende 2027", level: "initiatives", kind: "initiative", who: "Lukas Brandt", steps: initiativeRunning, dated: true, from: -120, to: 390},
+	{title: "Neues Kundenportal", level: "initiatives", kind: "initiative", who: "Amelia Hughes", steps: initiativeRunning, dated: true, from: -60, to: 150},
+	{title: "Störungen in einer Stunde beheben", level: "initiatives", kind: "initiative", who: "Priya Natarajan", steps: initiativeRunning, dated: true, from: -30, to: 240},
 }
 
 func (d *demo) portfolioWorkspace(ctx context.Context) {
