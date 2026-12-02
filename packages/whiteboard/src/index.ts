@@ -39,7 +39,7 @@ export { pdfOfPages } from './pdf.ts';
 export type { PdfPage } from './pdf.ts';
 export { ZIP_LIMIT, ZipTooLargeError, crc32, zipStore } from './zip.ts';
 export type { ZipEntry } from './zip.ts';
-export { notesCsv } from './csv.ts';
+export { notesCsv, notesOf } from './csv.ts';
 export type { NoteRow } from './csv.ts';
 export {
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, MAX_ZOOM, MIN_ZOOM, bounds, box, center, connectorPath, connectorPoints, corners, culled, pointsBox, ends, FIT_MARGIN, fit, hit, inside, labelPoint, localBox, outline, snap, toBoard,

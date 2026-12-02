@@ -11,7 +11,7 @@
 import { tokenLength } from '@hubtask/design-system/components';
 import { ICONS } from '@hubtask/design-system/icons';
 import {
-  ZIP_LIMIT, ZipTooLargeError, cellLayout, layoutOf, notesCsv, pdfOfPages, runsOf, toSvg, withinFrame, zipStore, type Element, type PdfPage,
+  ZIP_LIMIT, ZipTooLargeError, cellLayout, layoutOf, notesCsv, notesOf, pdfOfPages, runsOf, toSvg, withinFrame, zipStore, type Element, type PdfPage,
 } from '@hubtask/whiteboard';
 
 import { media } from '../../data/media.svelte.ts';
@@ -214,11 +214,18 @@ async function picturesOf(store: BoardStore, choice: Choice): Promise<{ blob: Bl
   return { blob: await pngOf(store, choice, pictures), name: boardFileName(title, 'png'), pictures };
 }
 
+/** The native document the server answers for a part: the chosen frame's, else the board's (`specification.md` §4.5). */
+const nativeAsked = (store: BoardStore, what: What) =>
+  whiteboards.exportNative(store.board.id, what === 'frame' && store.chosen?.kind === 'FRAME' ? store.chosen.id : undefined);
+
+/** The objects of a part the server does not narrow (the selection, every frame); none where it does. */
+const narrowed = (store: BoardStore, what: What) => (what === 'selection' || what === 'frames' ? new Set(partOf(store, what).map((e) => e.id)) : undefined);
+
 /** The native document the server answers, narrowed to the part: every door reads the same facts (`specification.md` §4.5). */
 async function nativeOf(store: BoardStore, what: What) {
-  const native = await whiteboards.exportNative(store.board.id, what === 'frame' && store.chosen?.kind === 'FRAME' ? store.chosen.id : undefined);
-  if (what === 'board' || what === 'frame') return native;
-  const ids = new Set(partOf(store, what).map((e) => e.id));
+  const native = await nativeAsked(store, what);
+  const ids = narrowed(store, what);
+  if (!ids) return native;
   const elements = native.elements.filter((e) => ids.has(e.id));
   const named = new Set(elements.flatMap((e) => (e.media_id ? [e.media_id] : [])));
   return { ...native, elements, ...(native.files ? { files: native.files.filter((f) => named.has(f.media_id)) } : {}) };
@@ -247,16 +254,15 @@ async function packageOf(store: BoardStore, what: What): Promise<{ blob: Blob; p
   return { blob: new Blob([zipStore([{ name: 'hubtask-board.json', bytes: document, modified }, ...entries]) as BlobPart], { type: 'application/zip' }), pictures };
 }
 
-/** The notes as values from the native document: words, colour in the reader's language, the first frame holding it (`boardInWords`'s rule). */
+/**
+ * The notes as values from the native document: words, colour in the reader's language, and the
+ * first frame holding it on the document the server answered - a chosen note keeps its frame
+ * though the frame is not chosen (`boardInWords`'s rule).
+ */
 async function csvOf(store: BoardStore, what: What): Promise<Blob> {
-  const native = await nativeOf(store, what);
-  const elements = native.elements as Element[];
-  const reading = (a: Element, b: Element) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id);
-  const frames = elements.filter((e) => e.kind === 'FRAME').sort(reading);
-  const holders = new Map<string, string>();
-  for (const frame of frames) for (const e of withinFrame(elements, frame)) if (!holders.has(e.id)) holders.set(e.id, frame.text ?? '');
+  const native = await nativeAsked(store, what);
   const colour = (token?: string | null) => (token && (BOARD_COLOURS as readonly string[]).includes(token) ? t(`app.colour.${token}`) : '');
-  const rows = elements.filter((e) => e.kind === 'STICKY').sort(reading).map((e) => ({ words: store.wordsOf(e), colour: colour(e.color_token), frame: holders.get(e.id) ?? '' }));
+  const rows = notesOf(native.elements as Element[], narrowed(store, what)).map(({ note, frame }) => ({ words: store.wordsOf(note), colour: colour(note.color_token), frame }));
   const head = { words: t('app.whiteboards.export_csv_words'), colour: t('app.whiteboards.export_csv_colour'), frame: t('app.whiteboards.export_csv_frame') };
   return new Blob([notesCsv(head, rows)], { type: 'text/csv;charset=utf-8' });
 }

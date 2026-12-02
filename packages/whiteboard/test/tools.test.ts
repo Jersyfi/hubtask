@@ -7,7 +7,7 @@ import test from 'node:test';
 import * as Y from 'yjs';
 
 import {
-  Board, Facilitation, MAX_STROKE_POINTS, TEMPLATES, TEMPLATE_WORDS, align, copy, fromMinimap, hit, minimap, notesCsv, paste, pdfOfPages, readCopied,
+  Board, Facilitation, MAX_STROKE_POINTS, TEMPLATES, TEMPLATE_WORDS, align, copy, fromMinimap, hit, minimap, notesCsv, notesOf, paste, pdfOfPages, readCopied,
   penWidth, strokePath, strokesOf, template, toSvg, touches, withGroups, zipStore, crc32, ZipTooLargeError, type Element,
 } from '../src/index.ts';
 
@@ -256,6 +256,17 @@ test('a field a spreadsheet would read as a formula is kept as words, an apostro
     { words: 'a=1', colour: '', frame: '=HYPERLINK("x")' },
   ]);
   assert.equal(csv.slice(1), 'Worte,Farbe,Rahmen\r\n\'=1+1,\'+Gelb,\'-Retro\r\n\'@SUM(A1),\'\tx,"\'\rx"\r\na=1,,"\'=HYPERLINK(""x"")"\r\n');
+});
+
+test('the notes of a part are named by the first frame holding them on the whole board, in reading order (UC-CNV-03 check 12)', () => {
+  const frame: Element = { id: 'f', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Retro' };
+  const later: Element = { id: 'g', kind: 'FRAME', x: 0, y: -10, width: 500, height: 400, text: 'Later' };
+  const low: Element = { id: 'b', kind: 'STICKY', x: 20, y: 200, width: 50, height: 50, text: 'low' };
+  const high: Element = { id: 'a', kind: 'STICKY', x: 20, y: 20, width: 50, height: 50, text: 'high' };
+  const out: Element = { id: 'o', kind: 'STICKY', x: 900, y: 0, width: 50, height: 50, text: 'out' };
+  const board = [later, frame, low, high, out];
+  assert.deepEqual(notesOf(board).map(({ note, frame: name }) => [note.id, name]), [['o', ''], ['a', 'Later'], ['b', 'Later']], 'the first frame in reading order holds it');
+  assert.deepEqual(notesOf(board, new Set(['b'])).map(({ note, frame: name }) => [note.id, name]), [['b', 'Later']], 'a chosen note keeps the frame it lies in, the frame not chosen');
 });
 
 test('a stroke and a web link are drawn in the picture', () => {
