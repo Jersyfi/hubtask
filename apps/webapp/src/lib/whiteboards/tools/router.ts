@@ -128,7 +128,7 @@ export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World)
       return { state: step.state === g ? s : { ...s, gesture: step.state }, effects: step.effects };
     }
     case 'resize':
-      return { state: s, effects: select.resized(g, at, world) };
+      return { state: s, effects: select.resized(g, at, world, pointer.shift) };
     case 'rotate':
       return { state: s, effects: select.rotated(g, at, pointer.shift) };
     case 'size':

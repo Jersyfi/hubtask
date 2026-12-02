@@ -264,3 +264,21 @@ test('a side drag stops at the kind\'s least box: a note 80 × 80, a shape 48 ×
     assert.equal(boxOf(resized(turnedSide, { x: -500, y: 0 }, world()))?.width, width, `${e.kind} turned width`);
   }
 });
+
+test('a picture resized by a corner keeps its proportion, by its side or with Shift it does not (§8.3)', () => {
+  const picture: Element = { id: 'p', kind: 'IMAGE', x: 0, y: 0, width: 300, height: 200, media_id: 'm' };
+  const g = resizeFrom('se', [picture]);
+  assert.ok(g && g.kind === 'resize');
+  const boxOfEffect = (effects: ReturnType<typeof resized>) => (commandOf(effects)?.args as { boxes: { width: number; height: number }[] }).boxes[0]!;
+  const kept = boxOfEffect(resized(g, { x: 600, y: 250 }, world()));
+  assert.equal(kept.width / kept.height, 1.5);
+  const free = boxOfEffect(resized(g, { x: 600, y: 250 }, world(), true));
+  assert.deepEqual([free.width, free.height], [600, 250]);
+  const side = resizeFrom('e', [picture]);
+  assert.ok(side && side.kind === 'resize');
+  assert.equal(boxOfEffect(resized(side, { x: 450, y: 0 }, world())).height, 200);
+  const turned = resizeFrom('se', [{ ...picture, rotation: 90 }]);
+  assert.ok(turned && turned.kind === 'resize');
+  const t = boxOfEffect(resized(turned, { x: 400, y: 400 }, world()));
+  assert.ok(Math.abs(t.width / t.height - 1.5) < 0.02, `${t.width} × ${t.height}`);
+});

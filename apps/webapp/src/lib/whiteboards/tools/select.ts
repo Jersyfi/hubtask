@@ -201,16 +201,18 @@ export function resizeFrom(grip: Grip, chosen: readonly Element[]): Gesture | un
   const [one] = sized;
   // One object stops at its kind's least box (§4.4); several scale together.
   const least = one && sized.length === 1 ? LEAST_BOX[one.kind] : undefined;
-  if (one && sized.length === 1 && turnOf(one) !== 0) return { kind: 'resize', grip, area: localBox(one), items, turn: turnOf(one), ...(least ? { least } : {}) };
+  // A picture alone keeps its proportion by a corner; Shift frees it (§8.3).
+  const ratio = one && sized.length === 1 && one.kind === 'IMAGE' ? { keepsRatio: true as const } : {};
+  if (one && sized.length === 1 && turnOf(one) !== 0) return { kind: 'resize', grip, area: localBox(one), items, turn: turnOf(one), ...(least ? { least } : {}), ...ratio };
   const area = bounds(sized);
-  return area ? { kind: 'resize', grip, area, items, ...(least ? { least } : {}) } : undefined;
+  return area ? { kind: 'resize', grip, area, items, ...(least ? { least } : {}), ...ratio } : undefined;
 }
 
 /**
  * A turned object sized by a grip (§5.1): the pointer is turned into the object's frame, the new
  * box there keeps the opposite side, and its centre is turned back onto the board.
  */
-function resizedTurned(g: Extract<Gesture, { kind: 'resize' }>, at: Point): readonly Effect[] {
+function resizedTurned(g: Extract<Gesture, { kind: 'resize' }>, at: Point, free: boolean): readonly Effect[] {
   const [e] = g.items;
   if (!e || g.turn === undefined) return [];
   const { area, grip } = g;
@@ -228,9 +230,11 @@ function resizedTurned(g: Extract<Gesture, { kind: 'resize' }>, at: Point): read
   if (grip.includes('n')) top = Math.min(bottom - leastH, p.y);
   // A corner scales the object and its words by one factor (§4.4), held where the size stops.
   const words = grip.length === 2 && e.text_size !== undefined ? scaledSize(e.text_size, Math.max((right - left) / (area.right - area.left), (bottom - top) / (area.bottom - area.top))) : undefined;
-  if (words) {
-    const w = (area.right - area.left) * words.factor;
-    const h = (area.bottom - area.top) * words.factor;
+  const even = grip.length === 2 && g.keepsRatio && !free ? Math.max((right - left) / (area.right - area.left), (bottom - top) / (area.bottom - area.top)) : undefined;
+  const factor = words?.factor ?? even;
+  if (factor !== undefined) {
+    const w = (area.right - area.left) * factor;
+    const h = (area.bottom - area.top) * factor;
     if (grip.includes('w')) left = right - w; else right = left + w;
     if (grip.includes('n')) top = bottom - h; else bottom = top + h;
   }
@@ -306,8 +310,8 @@ export function rotated(g: Extract<Gesture, { kind: 'rotate' }>, at: Point, shif
  * stays (§5.2): each box is scaled from it by the same factor, so several keep their places
  * within their common box. No side falls under a handle's side.
  */
-export function resized(g: Extract<Gesture, { kind: 'resize' }>, at: Point, world: World): readonly Effect[] {
-  if (g.turn !== undefined) return resizedTurned(g, at);
+export function resized(g: Extract<Gesture, { kind: 'resize' }>, at: Point, world: World, free = false): readonly Effect[] {
+  if (g.turn !== undefined) return resizedTurned(g, at, free);
   const { area, grip } = g;
   const step = (v: number) => (world.isGridOn ? snap(v, GRID) : v);
   const least = world.isGridOn ? Math.max(GRID, LEAST_SIDE) : LEAST_SIDE;
@@ -324,8 +328,8 @@ export function resized(g: Extract<Gesture, { kind: 'resize' }>, at: Point, worl
   // the two, held where its size stops; several by the smaller, each box from the common corner.
   const isCorner = grip.length === 2;
   const [only] = g.items;
-  if (isCorner && g.items.length === 1 && only?.text_size !== undefined) {
-    const { factor } = scaledSize(only.text_size, Math.max(sx, sy));
+  if (isCorner && g.items.length === 1 && (only?.text_size !== undefined || (g.keepsRatio && !free))) {
+    const factor = only?.text_size !== undefined ? scaledSize(only.text_size, Math.max(sx, sy)).factor : Math.max(sx, sy);
     sx = factor;
     sy = factor;
     const w = (area.right - area.left) * factor;
