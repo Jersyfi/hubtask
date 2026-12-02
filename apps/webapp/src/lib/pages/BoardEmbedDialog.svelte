@@ -29,7 +29,7 @@
   const WHOLE = '';
 
   // The hub's boards while the dialog is open, a page at a time: *More boards* reads the next, as
-  // every list of the app does (apps/webapp/AGENTS.md, no page numbers).
+  // every list of the app does (no page numbers).
   const list = resourceWhen<WhiteboardList>(() => (isOpen ? boardsPath(hubId) : undefined));
   const boards = $derived(list.state.status === 'ready' ? list.state.data.data.map((each) => ({ id: each.id, title: each.title })) : list.state.status === 'failed' ? [] : undefined);
   const hasMore = $derived(list.state.status === 'ready' && (list.state.data.page?.has_more ?? false));
