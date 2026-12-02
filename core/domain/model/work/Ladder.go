@@ -170,6 +170,10 @@ func (b StructureBound) validateLadder(rungs []Level, form text.Normalizer) ([]L
 		if err != nil {
 			return nil, err
 		}
+		pluralName, err := levelName(definition.Shape, rung.PluralName, form)
+		if err != nil {
+			return nil, err
+		}
 		doneName, err := levelName(definition.Shape, rung.DoneName, form)
 		if err != nil {
 			return nil, err
@@ -177,7 +181,7 @@ func (b StructureBound) validateLadder(rungs []Level, form text.Normalizer) ([]L
 		keys[key] = true
 		definitions = append(definitions, definition)
 		ladder = append(ladder, Level{
-			Type: definition.Shape, Key: key, Name: name, DoneName: doneName,
+			Type: definition.Shape, Key: key, Name: name, PluralName: pluralName, DoneName: doneName,
 			Children: rung.Children, Standalone: rung.Standalone, Nests: rung.Nests, Board: rung.Board,
 		})
 	}

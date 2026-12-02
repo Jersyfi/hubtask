@@ -330,6 +330,10 @@ func ladderFrom(value any) ([]domain.Level, map[domain.ItemType]domain.LevelFiel
 				if field != nil {
 					rung.Name, err = textFrom(field, ladderMember)
 				}
+			case "plural_name":
+				if field != nil {
+					rung.PluralName, err = textFrom(field, ladderMember)
+				}
 			case "done_name":
 				if field != nil {
 					rung.DoneName, err = textFrom(field, ladderMember)

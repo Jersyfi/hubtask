@@ -5,6 +5,7 @@ package work
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -74,6 +75,27 @@ func TestALadderHoldsTheLevelRules(t *testing.T) {
 				t.Errorf("refused %s, want %s", got, tc.want)
 			}
 		})
+	}
+}
+
+// A rung's own plural is held to the name's rule: trimmed, at most sixty code points, kept.
+func TestALadderKeepsARungsOwnPlural(t *testing.T) {
+	ladder := func(plural string) StructureValues {
+		return StructureValues{Levels: []Level{{Key: "task", Name: "Teilaufgabe", PluralName: plural, Board: true}}}
+	}
+	validated, err := agileBound(0).Validate(ladder("  Teilaufgaben "), nil)
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	if got := validated.Levels[0]; got.PluralName != "Teilaufgaben" || got.Name != "Teilaufgabe" {
+		t.Errorf("kept %+v", got)
+	}
+	long := strings.Repeat("s", 61)
+	if _, err := agileBound(0).Validate(ladder(long), nil); err == nil || detailOf(t, err) != "structure.level_name_invalid" {
+		t.Errorf("a plural of 61 code points: %v", err)
+	}
+	if one, other := (Level{Key: "task", PluralName: "Stories"}), (Level{Key: "task"}); one.Equal(other) {
+		t.Error("two rungs differing in their plural read as equal")
 	}
 }
 

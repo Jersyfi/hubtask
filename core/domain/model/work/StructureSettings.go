@@ -158,6 +158,9 @@ type Level struct {
 	Type ItemType
 	Key  string
 	Name string
+	// PluralName is the plural of the place's name - "Teilaufgaben" - where a person gave one; the
+	// same kind of content as Name, under the same rule.
+	PluralName string
 	// DoneName is what the level's done entries are shown under - "In the trolley" - where a
 	// person chose one (UC-WRK-25 check 3). The same kind of content as Name, under the same rule.
 	DoneName string
@@ -185,7 +188,8 @@ func (l Level) NestsUnder(times int) bool { return times <= l.Nests }
 
 // Equal reports whether two rungs say the same.
 func (l Level) Equal(other Level) bool {
-	return l.Type == other.Type && l.Key == other.Key && l.Name == other.Name && l.DoneName == other.DoneName &&
+	return l.Type == other.Type && l.Key == other.Key && l.Name == other.Name && l.PluralName == other.PluralName &&
+		l.DoneName == other.DoneName &&
 		slices.Equal(l.Children, other.Children) && l.Standalone == other.Standalone &&
 		l.Nests == other.Nests && l.Board == other.Board
 }

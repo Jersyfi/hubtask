@@ -49,6 +49,7 @@ type levelDocument struct {
 	Type       string   `json:"type"`
 	Key        string   `json:"key,omitempty"`
 	Name       string   `json:"name,omitempty"`
+	PluralName string   `json:"plural_name,omitempty"`
 	DoneName   string   `json:"done_name,omitempty"`
 	Children   []string `json:"children,omitempty"`
 	Standalone bool     `json:"standalone,omitempty"`
@@ -82,7 +83,7 @@ func valuesDocument(values work.StructureValues) *structureSettingsDocument {
 	}
 	for _, level := range values.Levels {
 		document.Levels = append(document.Levels, levelDocument{
-			Type: string(level.Type), Key: level.Key, Name: level.Name, DoneName: level.DoneName,
+			Type: string(level.Type), Key: level.Key, Name: level.Name, PluralName: level.PluralName, DoneName: level.DoneName,
 			Children: level.Children, Standalone: level.Standalone, Nests: level.Nests, Board: level.Board,
 		})
 	}
@@ -149,7 +150,7 @@ func valuesFrom(document *structureSettingsDocument) work.StructureValues {
 		values.Levels = make([]work.Level, 0, len(document.Levels))
 		for _, level := range document.Levels {
 			rung := work.Level{
-				Type: work.ItemType(level.Type), Key: level.Key, Name: level.Name, DoneName: level.DoneName,
+				Type: work.ItemType(level.Type), Key: level.Key, Name: level.Name, PluralName: level.PluralName, DoneName: level.DoneName,
 				Children: level.Children, Standalone: level.Standalone, Nests: level.Nests, Board: level.Board,
 			}
 			if rung.Key != "" && rung.Children == nil {

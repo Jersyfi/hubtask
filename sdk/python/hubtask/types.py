@@ -4052,6 +4052,7 @@ class LadderLevel(TypedDict, total=False):
     key: Required[str]
     shape: Required["ItemType"]
     name: str | None
+    plural_name: str | None
     done_name: str | None
     children: list[str]
     standalone: bool

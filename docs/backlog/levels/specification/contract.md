@@ -437,6 +437,7 @@ LadderLevel:
     key: { type: string, pattern: "^[a-z][a-z0-9_]{0,49}$" }
     shape: { $ref: "#/components/schemas/ItemType" }
     name: { type: [string, "null"], maxLength: 60, description: "The level's name for this place." }
+    plural_name: { type: [string, "null"], maxLength: 60, description: "The plural of that name." }
     done_name: { type: [string, "null"], maxLength: 60 }
     children: { type: array, maxItems: 8, items: { type: string } }
     standalone: { type: boolean }

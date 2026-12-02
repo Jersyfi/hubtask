@@ -62779,6 +62779,15 @@
             "maxLength": 60,
             "description": "The level's name for this place, counted in code points after trimming."
           },
+          "plural_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "The plural of the level's name for this place, under the same rule as the name. Without one, a client shows the name where the place renames the level, else the level's plural.\n"
+          },
           "done_name": {
             "type": [
               "string",

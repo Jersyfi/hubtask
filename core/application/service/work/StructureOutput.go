@@ -34,11 +34,14 @@ func ladderOutput(values domain.StructureValues) []any {
 			children = append(children, child)
 		}
 		entry := map[string]any{
-			"key": rung.Key, "shape": string(rung.Type), "name": nil, "done_name": nil,
+			"key": rung.Key, "shape": string(rung.Type), "name": nil, "plural_name": nil, "done_name": nil,
 			"children": children, "standalone": rung.Standalone, "nests": rung.Nests, "board": rung.Board,
 		}
 		if rung.Name != "" {
 			entry["name"] = rung.Name
+		}
+		if rung.PluralName != "" {
+			entry["plural_name"] = rung.PluralName
 		}
 		if rung.DoneName != "" {
 			entry["done_name"] = rung.DoneName

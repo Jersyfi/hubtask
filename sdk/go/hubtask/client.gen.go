@@ -21409,6 +21409,9 @@ type LadderLevel struct {
 	// Nests How many times an entry of it may stand under its own level.
 	Nests *int `json:"nests,omitempty"`
 
+	// PluralName The plural of the level's name for this place, under the same rule as the name. Without one, a client shows the name where the place renames the level, else the level's plural.
+	PluralName *string `json:"plural_name,omitempty"`
+
 	// Shape Extensible; /meta/capabilities returns the valid values.
 	Shape ItemType `json:"shape"`
 

@@ -6,6 +6,7 @@ package postgres
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -72,5 +73,27 @@ func TestALevelsFieldsAndTheBoardMarkSurviveTheDocument(t *testing.T) {
 	var without structureSettingsDocument
 	if err := json.Unmarshal(encoded, &without); err != nil || valuesFrom(&without).BoardPlacing {
 		t.Errorf("a layer without a ladder carries the board mark: %s", encoded)
+	}
+}
+
+// A rung's own plural is stored beside its name and read back; a rung without one stores no key.
+func TestARungsOwnPluralSurvivesTheDocument(t *testing.T) {
+	values := work.StructureValues{Levels: []work.Level{
+		{Type: work.ItemWorkPackage, Key: "work_package", Name: "Teilaufgabe", PluralName: "Teilaufgaben"},
+		{Type: work.ItemTask, Key: "task", Board: true},
+	}}
+	encoded, err := json.Marshal(valuesDocument(values))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(encoded), "plural_name") != 1 {
+		t.Errorf("stored %s", encoded)
+	}
+	var document structureSettingsDocument
+	if err := json.Unmarshal(encoded, &document); err != nil {
+		t.Fatal(err)
+	}
+	if read := valuesFrom(&document); read.Levels[0].PluralName != "Teilaufgaben" || read.Levels[1].PluralName != "" {
+		t.Fatalf("read back %+v from %s", read.Levels, encoded)
 	}
 }
