@@ -44,6 +44,7 @@ var handWritten = map[string]string{
 	"calendar fetch":                   "reads the feed's iCalendar document, not JSON",
 	"view export":                      "writes the export to a file",
 	"whiteboard import":                "reads a file, uploads it, converts it and makes the board of it",
+	"whiteboard export":                "with --package reads each file and writes the board as a .whiteboard.zip",
 	"audit export":                     "follows the job and writes the archive to a file",
 	"audit query":                      "takes a day for an instant and says how the page continues",
 	"audit verify":                     "a broken chain fails the command",

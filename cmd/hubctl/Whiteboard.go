@@ -28,6 +28,12 @@ func whiteboardGroup() group {
 				summary: "make a board of a file: upload it, convert it, make the board, print the report",
 				run:     whiteboardImport,
 			},
+			{
+				name:    "export",
+				usage:   "<whiteboard-id> [--frame <id>] [--package [--out <file>]]",
+				summary: "export a whiteboard: its native document, or with --package a .whiteboard.zip holding its files",
+				run:     whiteboardExport,
+			},
 		},
 	}
 }
