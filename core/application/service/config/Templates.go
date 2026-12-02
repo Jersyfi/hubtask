@@ -893,15 +893,13 @@ func moduleAddedOnly(change domain.BlockChange) (domain.Block, bool) {
 // stand (contract §10): each write's own structure preview, asked with the same input, so the
 // plan shows what the apply does - removed_levels as the template names it, every other level
 // hidden. A Move to the preview refuses (links.part_of_level, levels.move_refuses_children)
-// refuses the plan. A plan that also creates a level is not previewed: the write's ladder names a
-// level that exists only once the apply made it, and no entry stands on it yet.
+// refuses the plan. The levels the plan creates are previewed as made (decision 286).
 func (d Desk) relevelOf(ctx context.Context, actor appshared.ActorContext, p *plan) ([]usecase.Output, error) {
 	out := []usecase.Output{}
-	if len(p.Refusals) > 0 || slices.ContainsFunc(p.Changes, func(c domain.BlockChange) bool {
-		return c.Section == sectionLevels && c.Op == domain.OpAdd
-	}) {
+	if len(p.Refusals) > 0 {
 		return out, nil
 	}
+	planned := plannedLevels(p)
 	previews := map[string]string{
 		"SetContainerStructure": previewContainerStructure, "SetWorkspaceStructure": previewWorkspaceStructure,
 	}
@@ -912,7 +910,11 @@ func (d Desk) relevelOf(ctx context.Context, actor appshared.ActorContext, p *pl
 		if _, ladder := settings[structureLadder]; !ladder || previews[op.UseCase] == "" {
 			continue
 		}
-		answer, err := d.preview(ctx, previews[op.UseCase], actor, maps.Clone(op.Input))
+		in := maps.Clone(op.Input)
+		if len(planned) > 0 {
+			in["planned_levels"] = planned
+		}
+		answer, err := d.preview(ctx, previews[op.UseCase], actor, in)
 		if err != nil {
 			if withheld(err) {
 				continue

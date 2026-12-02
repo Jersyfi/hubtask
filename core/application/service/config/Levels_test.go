@@ -6,6 +6,7 @@ package config
 import (
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -261,36 +262,47 @@ func TestATemplatesHubPartCarriesALadderWithAnOwnLevel(t *testing.T) {
 	}
 }
 
-// Premise 116: a document that creates a level and names it in the ladder asks the structure
-// preview with that ladder, which refuses a level the workspace does not hold yet
-// (TestAStructurePreviewRefusesALevelTheWorkspaceDoesNotHoldYet); the plan carries the refusal and
-// no hash, so such a document is applied in two steps.
-func TestALadderNamingALevelTheSameDocumentCreatesIsRefusedInThePlan(t *testing.T) {
+// Decision 286 (premise 116): a document that creates a level and names it in the ladder asks
+// the structure preview with that ladder and the level as planned, so the plan answers a hash
+// and the document applies in one step. The new levels are run in the order of their position.
+func TestALadderNamingALevelTheSameDocumentCreatesIsPlannedInOneStep(t *testing.T) {
 	f := newFixture()
 	f.world.levels = systemLevelRows()
 	f.world.structure = map[string]any{"levels": []any{map[string]any{"type": "TASK", "name": nil, "done_name": nil}}}
-	f.world.structureRefusal = shared.ErrValidation.WithDetail("levels.unknown").
-		WithFields(shared.FieldError{Path: "/settings/ladder", Code: "levels.unknown", Params: map[string]string{"key": "story"}})
+	epicRung := map[string]any{"key": "epic", "shape": "TASK", "name": nil, "done_name": nil, "children": []any{"story"},
+		"standalone": true, "nests": 0, "board": false}
 	storyRung := map[string]any{"key": "story", "shape": "TASK", "name": nil, "done_name": nil, "children": []any{"task"},
 		"standalone": true, "nests": 0, "board": false}
 	taskRung := map[string]any{"key": "task", "shape": "TASK", "name": nil, "done_name": nil, "children": []any{},
 		"standalone": false, "nests": 0, "board": true}
 	desired := map[string]any{
-		"levels": map[string]any{"story": map[string]any{"shape": "TASK", "name": "Story", "icon": "flag", "position": 0,
-			"children": []any{"task"}, "standalone": true}},
-		"structure": map[string]any{"ladder": map[string]any{"value": []any{storyRung, taskRung}}},
+		"levels": map[string]any{
+			"story": map[string]any{"shape": "TASK", "name": "Story", "icon": "flag", "position": 1,
+				"children": []any{"task"}, "standalone": true},
+			"epic": map[string]any{"shape": "TASK", "name": "Epic", "icon": "flag", "position": 0,
+				"children": []any{"story"}, "standalone": true},
+		},
+		"structure": map[string]any{"ladder": map[string]any{"value": []any{epicRung, storyRung, taskRung}}},
 	}
 	plan := invoke(t, PlanConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired, "mode": "MERGE"})
 	asked := f.world.inputs["PreviewWorkspaceStructure"]
 	if len(asked) != 1 {
 		t.Fatalf("the preview was asked %v", asked)
 	}
-	ladder, _ := asked[0]["settings"].(map[string]any)["ladder"].([]any)
-	if len(ladder) != 2 || ladder[0].(map[string]any)["key"] != "story" {
-		t.Errorf("the preview was asked with the ladder %v, want the new level in it", ladder)
+	planned, _ := asked[0]["planned_levels"].([]any)
+	if len(planned) != 2 || planned[0].(map[string]any)["key"] != "epic" || planned[1].(map[string]any)["key"] != "story" {
+		t.Errorf("the preview was asked with the planned levels %v, want epic then story", planned)
 	}
-	refusals, _ := plan["refusals"].([]usecase.Output)
-	if len(refusals) != 1 || refusals[0]["code"] != "levels.unknown" || plan["plan_hash"] != nil {
-		t.Errorf("the plan answers %v (hash %v), want levels.unknown and no hash", refusals, plan["plan_hash"])
+	if refusals, _ := plan["refusals"].([]usecase.Output); len(refusals) != 0 || plan["plan_hash"] == nil {
+		t.Errorf("the plan answers %v (hash %v), want no refusal and a hash", refusals, plan["plan_hash"])
+	}
+	var created []string
+	for _, op := range plan["operations"].([]usecase.Output) {
+		if op["use_case"] == "CreateLevel" {
+			created = append(created, text(op["path"]))
+		}
+	}
+	if strings.Join(created, " ") != "levels.epic levels.story" {
+		t.Errorf("the levels are created as %v, want epic before story", created)
 	}
 }

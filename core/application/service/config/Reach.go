@@ -421,6 +421,9 @@ func (d Desk) structureReach(ctx context.Context, actor appshared.ActorContext, 
 	if len(reset) > 0 {
 		in["reset"] = reset
 	}
+	if planned := plannedLevels(p); len(planned) > 0 {
+		in["planned_levels"] = planned
+	}
 	answer, err := d.preview(ctx, asked, actor, in)
 	if err != nil {
 		if withheld(err) {

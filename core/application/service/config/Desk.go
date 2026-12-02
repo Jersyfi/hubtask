@@ -486,7 +486,7 @@ func (d Desk) planOf(now current, desired domain.Document, mode domain.Mode) pla
 			}
 		}
 	}
-	changes := domain.Diff(now.Document, p.Target)
+	changes := inPositionOrder(domain.Diff(now.Document, p.Target))
 	var removals []operation
 	var settingChanges []domain.BlockChange
 	for _, s := range append(now.sections(), section{name: sectionSettings}) {
@@ -944,4 +944,60 @@ func (d Desk) trail(ctx context.Context, actor appshared.ActorContext, action au
 		Context: audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
 		Changes: audit.Changes(changes...),
 	})
+}
+
+// inPositionOrder runs the new levels in the order of their position: each is inserted at its
+// position among the levels in use then, so a template's levels land where it places them, not
+// in the order of their keys.
+func inPositionOrder(changes []domain.BlockChange) []domain.BlockChange {
+	var slots []int
+	var added []domain.BlockChange
+	for i, change := range changes {
+		if change.Section == sectionLevels && change.Op == domain.OpAdd {
+			slots, added = append(slots, i), append(added, change)
+		}
+	}
+	slices.SortStableFunc(added, func(a, b domain.BlockChange) int {
+		return levelPosition(a) - levelPosition(b)
+	})
+	for i, slot := range slots {
+		changes[slot] = added[i]
+	}
+	return changes
+}
+
+// levelPosition is a new level's position; one that names none is inserted after those that do.
+func levelPosition(change domain.BlockChange) int {
+	if position, held := change.After["position"].(float64); held {
+		return int(position)
+	}
+	if position, held := change.After["position"].(int); held {
+		return position
+	}
+	return maxPlannedPosition
+}
+
+// maxPlannedPosition orders a new level without a position after every level that has one.
+const maxPlannedPosition = 1 << 20
+
+// plannedLevels are the levels the plan creates, as the structure previews take them
+// (decision 286): a ladder naming one of them is previewed before it exists.
+func plannedLevels(p *plan) []any {
+	var out []any
+	for _, change := range p.Changes {
+		if change.Section != sectionLevels || change.Op != domain.OpAdd {
+			continue
+		}
+		level := map[string]any{"key": change.Key}
+		for _, attribute := range []string{"shape", "position", "children", "standalone", "nests", "board"} {
+			if value, held := change.After[attribute]; held && value != nil {
+				level[attribute] = value
+			}
+		}
+		if !p.Hub.IsZero() {
+			level["hub_id"] = p.Hub.String()
+		}
+		out = append(out, level)
+	}
+	return out
 }
