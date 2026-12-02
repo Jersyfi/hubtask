@@ -89,7 +89,7 @@ test('a picture is drawn from its upload, a file as its name, and one out of rea
     unavailable: 'Not available',
     media: (id) => (id === 'm1' ? { href: 'data:image/png;base64,AAAA', name: 'site.png' } : id === 'm2' ? { name: 'plan.pdf' } : undefined),
   });
-  assert.match(svg, /<image href="data:image\/png;base64,AAAA" x="0" y="0" width="320" height="200"/);
+  assert.match(svg, /<image href="data:image\/png;base64,AAAA" data-hubtask-id="i" x="0" y="0" width="320" height="200"/);
   assert.match(svg, /The site/);
   assert.match(svg, /plan\.pdf/);
   assert.match(svg, /Not available/);
@@ -149,7 +149,7 @@ test('a shape\'s words stand centred inside its outline, on the screen and in th
   const svg = toSvg([ellipse], { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, title: 't', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined }, unavailable: '-', margin: 0, layout: (e) => layoutOf(e, counted) });
   const ellipseLaid = layoutOf(ellipse, counted);
   const first = ellipseLaid.lines[0]!;
-  assert.match(svg, new RegExp(`<text y="${Math.round((wordsTop(ellipse, ellipseLaid) + first.baseline) * 10) / 10}" font-size="14"[^>]*><tspan x="${Math.round((wordsBox(ellipse).left + first.x) * 10) / 10}">Kunde`), 'the export draws the layout\'s lines where the screen draws them');
+  assert.match(svg, new RegExp(`<text y="${Math.round((wordsTop(ellipse, ellipseLaid) + first.baseline) * 10) / 10}" font-size="14"[^>]*><tspan x="${Math.round((wordsBox(ellipse).left + first.x) * 10) / 10}"[^>]*>Kunde`), 'the export draws the layout\'s lines where the screen draws them');
 });
 
 // A click on a connector inside a frame chose the frame behind it: connectors were never hit.
@@ -221,4 +221,42 @@ test('a connector chosen alone has the box of the route it is drawn along, not i
   const c: Element = { id: 'c', kind: 'CONNECTOR', from: 'a', to: 'b', x: 0, y: 0, width: 0, height: 0 };
   const area = bounds([c], new Map([a, b, c].map((e) => [e.id, e])));
   assert.deepEqual(area, { left: 1160, top: 2050, right: 1600, bottom: 2050 });
+});
+
+test('the export holds what the screen draws (L-2): frames filled and solid under what they hold, the marker in the label\'s ink, makers, a PDF\'s first page, pictures by their object (UC-CNV-03 check 7)', () => {
+  const note: Element = { id: 'n', kind: 'STICKY', x: 20, y: 20, width: 160, height: 120, text: 'Idee' };
+  const frame: Element = { id: 'f', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Retro' };
+  const marker: Element = { id: 'h', kind: 'STROKE', x: 200, y: 200, width: 100, height: 40, points: [0, 0, 50, 40, 100, 0], pen: 'HIGHLIGHTER', color_token: 'amber' };
+  const file: Element = { id: 'p', kind: 'FILE', x: 500, y: 0, width: 240, height: 184, media_id: 'm2' };
+  const picture: Element = { id: 'i', kind: 'IMAGE', x: 500, y: 300, width: 100, height: 100, media_id: 'm1' };
+  const svg = toSvg([note, frame, marker, file, picture], {
+    title: 't', unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
+    colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', canvas: 'canvas', edge: 'edge', border: 'border', recess: 'recess', emphasis: 'emphasis', inverse: 'inverse', label: (token) => `${token}-bg`, labelInk: (token) => `${token}-fg` },
+    maker: (e) => (e.id === 'n' ? 'Jana' : ''),
+    media: (id) => (id === 'm1' ? { href: 'data:image/jpeg;base64,/9j/' } : { name: 'plan.pdf', page: 'data:image/png;base64,iVBO', mark: 'PDF', line: '3 pages · 1 MB' }),
+    glyph: { inner: '<rect x="3" y="3" width="18" height="18"/>', side: 14, air: 4, stroke: 2 },
+  });
+  assert.ok(svg.indexOf('fill="canvas"') < svg.indexOf('Idee'), 'a frame listed after what it holds is drawn under it, as on the screen');
+  assert.match(svg, /<path d="[^"]+" fill="canvas" fill-opacity="0.6" stroke="edge" stroke-width="1.5"\/>/u, 'a frame filled, its edge solid');
+  assert.match(svg, /<svg x="0" y="-19.7" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="line" stroke-width="2"[^>]*><rect/u, 'the frame\'s glyph before its name');
+  assert.match(svg, /<text x="18" y="-8" font-size="14" font-weight="600" fill="line" xml:space="preserve">Retro<\/text>/u);
+  assert.match(svg, /stroke="amber-fg" stroke-width="16"[^>]* stroke-opacity="0.4"\/>/u, 'the marker in the label\'s ink at its opacity');
+  assert.match(svg, /<text x="32" y="128" font-size="10.5" fill="line">Jana<\/text>/u, 'the maker at the note\'s foot');
+  assert.match(svg, /<image href="data:image\/png;base64,iVBO" data-hubtask-id="p" /u, 'a PDF\'s card with its first page');
+  assert.match(svg, />PDF<\/text>/u);
+  assert.match(svg, />3 pages · 1 MB<\/text>/u);
+  assert.match(svg, /<image href="data:image\/jpeg;base64,\/9j\/" data-hubtask-id="i" /u, 'a picture in its own encoding, named by its object');
+  assert.doesNotMatch(svg, /href="(?!data:)/u, 'no address outside the file');
+});
+
+test('the export carries its board, its faces, its scale and, on request, no paper (specification.md §2.9, UC-CNV-03 checks 8 and 11)', () => {
+  const note: Element = { id: 'n', kind: 'STICKY', x: 0, y: 0, width: 100, height: 50, text: '**fett** dünn' };
+  const options = { title: 't', unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => undefined } };
+  const svg = toSvg([note], { ...options, board: 'eyJmIjoxfQ==', fonts: '@font-face{font-family:"F";src:url(data:font/woff2;base64,d09GMg)}', scale: 2 });
+  assert.match(svg, /^<svg [^>]*width="200" height="100"[^>]*><metadata><hubtask-board xmlns="urn:hubtask:whiteboard" version="2">eyJmIjoxfQ==<\/hubtask-board><\/metadata>/u, 'the board first, the size scaled');
+  assert.match(svg, /viewBox="0 0 100 50"/u, 'the drawing itself unscaled');
+  assert.match(svg, /<defs><style>@font-face\{font-family:"F";src:url\(data:font\/woff2;base64,d09GMg\)\}<\/style>/u);
+  assert.match(svg, /<rect x="0" y="0" width="100" height="50" fill="paper"\/>/u);
+  assert.match(svg, /<tspan x="[\d.]+" textLength="[\d.]+" font-weight="600">fett<\/tspan>/u, 'a bold run held to its measured width');
+  assert.doesNotMatch(toSvg([note], { ...options, isPaperless: true }), /fill="paper"/u, 'no paper behind a transparent picture');
 });

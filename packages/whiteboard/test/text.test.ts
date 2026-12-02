@@ -290,12 +290,12 @@ test('the export draws the lines the screen draws: the same words on the same li
     assert.equal(exported[i]?.y, Math.round((60 + line.baseline) * 10) / 10);
     assert.deepEqual(exported[i]?.words, line.runs.map((run) => [Math.round((40 + run.x) * 10) / 10, run.text]));
   });
-  assert.match(svg, /<tspan x="[\d.]+" font-weight="600">Sprint 25/u, 'bold is drawn bold');
+  assert.match(svg, /<tspan x="[\d.]+"[^>]* font-weight="600">Sprint 25/u, 'bold is drawn bold');
   // The weights the layout measured at, and a link in the link colour the picture has.
   const linked: Element = { ...note, text: 'Plan [Retro](https://example.org) **fett**' };
   const weighed = toSvg([linked], { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, title: 't', unavailable: '-', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', link: 'L', label: () => undefined }, layout: (e) => layoutOf(e, fixed), weights: { text: '450', bold: '600' } });
   assert.match(weighed, /<text y="[\d.]+" font-size="18" font-weight="450" fill="i"/u, 'plain words at the measured weight');
-  assert.match(weighed, /<tspan x="[\d.]+" text-decoration="underline" fill="L">Retro/u, 'a link in the link colour');
+  assert.match(weighed, /<tspan x="[\d.]+"[^>]* text-decoration="underline" fill="L">Retro/u, 'a link in the link colour');
 });
 
 test('people\'s words are drawn as written: `_` is no mark, and a backslash escapes only what §2.4 lists', () => {

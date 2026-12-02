@@ -14,6 +14,7 @@ import { turnTransform } from './rotation.ts';
 import { outlinePath } from './shapes.ts';
 import { HEAD_SHAPES, HEAD_VIEW, headId, labelBox, pointAlong, routeOf } from './route.ts';
 import { isKnownKind, lineLook, type Element, type Head } from './scene.ts';
+import { drawingOrder } from './sceneindex.ts';
 import { TABLE_ROUND, cellLayout, hasHead, headPath, tableLayout } from './table.ts';
 import { CHIP_INSET, CHIP_ROUND, NOTE_PADDING, layoutOf, wordsBox, wordsTop, type Measurer, type TextLayout } from './text.ts';
 
@@ -35,7 +36,20 @@ export interface Colours {
   link?: string;
   /** A table's head row of no colour of its own (`bg.surface-sunken`); the surface where it is not given. */
   sunken?: string;
+  /** A frame's field, drawn at `FRAME_FILL_OPACITY` (`bg.canvas`); none where it is not given. */
+  canvas?: string;
+  /** A frame's edge of no colour of its own (`border.strong`); the line where it is not given. */
+  edge?: string;
+  /** A card's edge (`border.default`); the line where it is not given. */
+  border?: string;
+  /** A file card's field above its name (`bg.recess`), its kind's mark (`bg.emphasis`) and the mark's words (`text.inverse`). */
+  recess?: string;
+  emphasis?: string;
+  inverse?: string;
 }
+
+/** How much of the board shows through a frame's field, as the screen draws it. */
+export const FRAME_FILL_OPACITY = 0.6;
 
 /** The weights the words were measured at (`specification-client.md` §4.2), written so a picture draws them so. */
 export interface Weights { text: string; bold: string }
@@ -52,8 +66,26 @@ export interface PictureOptions {
   card?: (entryId: string) => CardWords | undefined;
   /** What a card shows of an entry out of reach. */
   unavailable: string;
-  /** A picture's or a file's upload as the reader has it: the picture's address and the file's name. */
-  media?: (mediaId: string) => { href?: string; name?: string } | undefined;
+  /**
+   * A picture's or a file's upload as the reader has it: the picture's address, the file's name,
+   * a PDF's first page, its kind's mark and its line (pages and size), as the screen draws a card.
+   */
+  media?: (mediaId: string) => { href?: string; name?: string; page?: string; mark?: string; line?: string } | undefined;
+  /** The first name of a note's maker, drawn at its foot as the screen draws it; none where it is not given. */
+  maker?: (e: Element) => string;
+  /** The frame's glyph before its name: the icon's elements in a 24 box, its side and air in board units, its stroke. */
+  glyph?: { inner: string; side: number; air: number; stroke: number };
+  /** No paper behind the board: a picture of a transparent background. */
+  isPaperless?: boolean;
+  /** The picture's size as a multiple of the board's units: its width and height, never its view box. */
+  scale?: number;
+  /** `@font-face` rules carried inside the picture, so it is drawn in the faces it was measured in wherever it is opened (§4.6). */
+  fonts?: string;
+  /**
+   * The native document the picture was drawn from, base64, carried in its `<metadata>` so an
+   * import reads the board back (`specification.md` §2.9).
+   */
+  board?: string;
   /** The words an object of a kind this client does not know is drawn with, in its place. */
   unknown?: string;
   /**
@@ -121,7 +153,11 @@ function laidOut(layout: TextLayout, left: number, top: number, ink: string, sun
         run.run.strike || run.run.href ? ` text-decoration="${run.run.strike ? 'line-through' : 'underline'}"` : '',
         run.run.href && !run.run.chip ? ` fill="${link}"` : '',
       ].join('');
-      return `<tspan x="${n1(left + run.x + (run.run.chip ? CHIP_INSET * size : 0))}"${marks}>${escape(run.text)}</tspan>`;
+      // Its measured width, so a face other than the measured one - a script the picture carries no
+      // face for - keeps a bold run off the next word (§4.6).
+      const inset = run.run.chip ? CHIP_INSET * size : 0;
+      const length = run.width - 2 * inset;
+      return `<tspan x="${n1(left + run.x + inset)}"${length > 0 && run.text.trim() ? ` textLength="${n1(length)}"` : ''}${marks}>${escape(run.text)}</tspan>`;
     }).join('');
     if (spans) out.push(`<text y="${n1(y)}" font-size="${size}"${weights ? ` font-weight="${escape(weights.text)}"` : ''} fill="${ink}" xml:space="preserve">${spans}</text>`);
   }
@@ -168,7 +204,8 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
     const laid = layout(e);
     parts.push(laidOut(laid, wordsBox(e).left, wordsTop(e, laid), ink, colours.surface, colours.link ?? ink, options.weights));
   };
-  for (const e of elements) {
+  // The screen's order (§3.3): frames under what they hold, the rest as they lie.
+  for (const e of drawingOrder(elements)) {
     const from = parts.length;
     drawn(e);
     // A turned object is drawn turned about its centre, as on the board (§5.1).
@@ -188,11 +225,16 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
     }
     const fill = (e.color_token && colours.label(e.color_token)) || colours.surface;
     switch (e.kind) {
-      case 'FRAME':
-        // A frame's colour is its edge's (`specification.md` §2.3), in the label's ink as on the board.
-        parts.push(`<path d="${outlinePath(e)}" fill="none" stroke="${(e.color_token && colours.labelInk?.(e.color_token)) || colours.line}"${lineOf(e)}/>`);
-        parts.push(words(e.text ?? '', e.x, e.y - 24, e.width, 14, colours.ink));
+      case 'FRAME': {
+        // As the screen draws it: its field, its edge in its colour (`specification.md` §2.3), its
+        // name above in the secondary tone after the frame's glyph.
+        parts.push(`<path d="${outlinePath(e)}" fill="${colours.canvas ?? 'none'}"${colours.canvas ? ` fill-opacity="${FRAME_FILL_OPACITY}"` : ''} stroke="${(e.color_token && colours.labelInk?.(e.color_token)) || colours.edge || colours.line}"${lineOf(e)}/>`);
+        if (!e.text) break;
+        const glyph = options.glyph;
+        if (glyph) parts.push(`<svg x="${n1(e.x)}" y="${n1(e.y - 8 - glyph.side / 3 - glyph.side / 2)}" width="${n1(glyph.side)}" height="${n1(glyph.side)}" viewBox="0 0 24 24" fill="none" stroke="${colours.line}" stroke-width="${n1(glyph.stroke)}" stroke-linecap="round" stroke-linejoin="round">${glyph.inner}</svg>`);
+        parts.push(`<text x="${n1(glyph ? e.x + glyph.side + glyph.air : e.x)}" y="${n1(e.y - 8)}" font-size="14"${options.weights ? ` font-weight="${escape(options.weights.bold)}"` : ' font-weight="600"'} fill="${colours.line}" xml:space="preserve">${escape(e.text)}</text>`);
         break;
+      }
       case 'CONNECTOR': {
         const colour = e.color_token ?? 'ink';
         const ink = (e.color_token && colours.labelInk?.(e.color_token)) || colours.line;
@@ -232,7 +274,8 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
       }
       case 'STROKE': {
         const pen = e.pen ?? 'PEN';
-        const ink = (e.color_token && colours.label(e.color_token)) || colours.ink;
+        // The label's ink, as the screen draws a pen and a marker (L-2).
+        const ink = (e.color_token && colours.labelInk?.(e.color_token)) || colours.ink;
         const opacity = pen === 'HIGHLIGHTER' ? ' stroke-opacity="0.4"' : '';
         const line = lineOf(e, strokeWidthOf(e));
         parts.push(`<path d="${strokePath(e)}" fill="none" stroke="${ink}"${line}${line.includes('stroke-linecap') ? '' : ' stroke-linecap="round"'} stroke-linejoin="round"${opacity}/>`);
@@ -247,7 +290,7 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
       case 'IMAGE': {
         const shown = e.media_id ? options.media?.(e.media_id) : undefined;
         if (shown?.href) {
-          parts.push(`<image href="${escape(shown.href)}" x="${e.x}" y="${e.y}" width="${e.width}" height="${e.height}" preserveAspectRatio="xMidYMid meet"/>`);
+          parts.push(`<image href="${escape(shown.href)}" data-hubtask-id="${escape(e.id)}" x="${e.x}" y="${e.y}" width="${e.width}" height="${e.height}" preserveAspectRatio="xMidYMid meet"/>`);
         } else {
           parts.push(`<path d="${outlinePath(e)}" fill="${colours.surface}" stroke="${colours.line}" stroke-dasharray="4 4"/>`);
           parts.push(words(shown?.name ?? options.unavailable, e.x + 12, e.y + 8, e.width - 24, 12, colours.line));
@@ -256,10 +299,20 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         break;
       }
       case 'FILE': {
+        // As the screen draws a file's card (`render/File.svelte`): the first page above, the
+        // kind's mark, the name and its line below.
         const shown = e.media_id ? options.media?.(e.media_id) : undefined;
-        parts.push(`<path d="${outlinePath(e)}" fill="${colours.surface}" stroke="${colours.line}"/>`);
-        parts.push(words(shown?.name ?? options.unavailable, e.x + 12, e.y + 4, e.width - 24, 14, colours.ink));
-        if (e.text) parts.push(words(e.text, e.x + 12, e.y + 26, e.width - 24, 11, colours.line));
+        const foot = Math.min(e.height * 0.4, 64);
+        parts.push(`<path d="${outlinePath(e)}" fill="${colours.surface}" stroke="${colours.border ?? colours.line}"/>`);
+        parts.push(`<rect x="${e.x + 1}" y="${e.y + 1}" width="${Math.max(e.width - 2, 0)}" height="${n1(Math.max(e.height - foot - 1, 0))}" fill="${colours.recess ?? colours.surface}"/>`);
+        if (shown?.page) parts.push(`<image href="${escape(shown.page)}" data-hubtask-id="${escape(e.id)}" x="${n1(e.x + e.width * 0.3)}" y="${e.y + 12}" width="${n1(e.width * 0.4)}" height="${n1(Math.max(e.height - foot - 18, 0))}" preserveAspectRatio="xMidYMin meet"/>`);
+        if (shown?.mark) {
+          parts.push(`<rect x="${e.x + 10}" y="${e.y + 10}" width="${shown.mark.length * 8 + 12}" height="18" rx="3" fill="${colours.emphasis ?? colours.ink}"/>`);
+          parts.push(`<text x="${e.x + 16}" y="${e.y + 23}" font-size="11" font-weight="700" fill="${colours.inverse ?? colours.paper}">${escape(shown.mark)}</text>`);
+        }
+        parts.push(`<text x="${e.x + 12}" y="${n1(e.y + e.height - foot + 24)}" font-size="14" fill="${colours.ink}">${escape(lines(shown?.name ?? options.unavailable, e.width - 48, 14)[0] ?? '')}</text>`);
+        const line = e.text ? (lines(e.text, e.width - 48, 11)[0] ?? '') : (shown?.line ?? '');
+        if (line) parts.push(`<text x="${e.x + 12}" y="${n1(e.y + e.height - foot + 46)}" font-size="11" fill="${colours.line}">${escape(line)}</text>`);
         break;
       }
       case 'TABLE': {
@@ -285,9 +338,13 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         ownWords(e, colours.ink);
         break;
       }
-      default:
+      default: {
         parts.push(`<path d="${outlinePath(e)}" fill="${fill}" stroke="none"/>`);
         ownWords(e, colours.ink);
+        // Who put a note there, at its foot as the screen draws it (L-2).
+        const by = e.kind === 'STICKY' ? options.maker?.(e) : undefined;
+        if (by) parts.push(`<text x="${e.x + 12}" y="${e.y + e.height - 12}" font-size="10.5" fill="${colours.line}">${escape(by)}</text>`);
+      }
     }
   }
   const markers = [...heads].map(([id, { head, ink }]) => {
@@ -296,9 +353,12 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
     const paint = drawn.isOpen ? `fill="none" stroke="${ink}" stroke-width="${n1(head === 'BAR' ? 2 * medium : medium)}" stroke-linecap="round"` : `fill="${ink}"`;
     return `<marker id="${id}" viewBox="${HEAD_VIEW.box}" refX="0" refY="0" markerWidth="${n1(HEAD_VIEW.size / medium)}" markerHeight="${n1(HEAD_VIEW.size / medium)}" markerUnits="strokeWidth" orient="auto-start-reverse"><path d="${drawn.d}" ${paint}/></marker>`;
   }).join('');
+  const scale = options.scale ?? 1;
+  // The board carried first (`specification.md` §2.9), in a namespace that names no address.
+  const carried = options.board ? `<metadata><hubtask-board xmlns="urn:hubtask:whiteboard" version="2">${options.board}</hubtask-board></metadata>` : '';
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${Math.ceil(width)}" height="${Math.ceil(height)}" font-family="${escape(options.fontFamily ?? 'sans-serif')}">` +
-    `<title>${escape(options.title)}</title><defs>${markers}</defs>` +
-    `<rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${colours.paper}"/>${parts.join('')}</svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${Math.ceil(width * scale)}" height="${Math.ceil(height * scale)}" font-family="${escape(options.fontFamily ?? 'sans-serif')}">` +
+    `${carried}<title>${escape(options.title)}</title><defs>${options.fonts ? `<style>${options.fonts}</style>` : ''}${markers}</defs>` +
+    `${options.isPaperless ? '' : `<rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${colours.paper}"/>`}${parts.join('')}</svg>`
   );
 }
