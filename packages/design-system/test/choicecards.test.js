@@ -49,6 +49,16 @@ test('nothing is chosen unless the caller chose it', () => {
   assert.doesNotMatch(markup, /\bchecked\b/, 'no card is checked by the component');
 });
 
+test('size sm draws rows: no edge until chosen or pointed at, chosen tinted with its edge and the dot filled', () => {
+  assert.match(source, /size = 'md'/, 'cards unless the caller asks for rows');
+  assert.match(markup, /data-size=\{size\}/);
+  assert.match(style, /\.choices\[data-size='sm'\] \.card \{[^}]*border-color: transparent;[^}]*background: transparent;/, 'a row has no edge and no surface');
+  assert.match(style, /\.choices\[data-size='sm'\] \.card:hover \{ border-color: var\(--border-subtle\); \}/, 'pointed at, it shows its edge');
+  assert.match(style, /\.choices\[data-size='sm'\] \.card:has\(\.native:checked\) \{ border-color: var\(--accent-primary\); background: var\(--accent-primary-subtle\); \}/, 'chosen, its edge and its tint outrank the clear row');
+  assert.match(style, /\.choices\[data-size='sm'\] \.native:checked \+ \.dot \{ box-shadow: inset/, 'the dot fills: a shape, not a hue');
+  assert.match(style, /\.choices\[data-size='sm'\] \.card \{[^}]*padding: calc\(var\(--sp-050\) - var\(--bw-hairline\)\)/, 'the edge inside the row\'s measure');
+});
+
 // --- the tiles of a gallery that is a choice -------------------------------------------------------
 
 test('a tick is an empty ring until chosen, then filled: a shape, not a hue', () => {

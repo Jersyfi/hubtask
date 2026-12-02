@@ -274,7 +274,10 @@ already asks the question, `isLabelHidden` keeps the legend as the group's name 
 nowhere. **A gallery that is a choice is
 `ChoiceCards`; a gallery whose card carries its own act** (*Take*, *Import*) **is `TemplateCard`.**
 Where the choices are told apart by drawings - a board's templates - a tile of the grid draws its
-`picture` at its top, as decoration beside its name and summary.
+`picture` at its top, as decoration beside its name and summary. `size="sm"` draws a stack as rows for
+a pane beside a canvas, where the whole question stands at once: close together, no edge until a
+row is chosen or pointed at, a small dot, the title in the body's small size and the line in the
+caption's; chosen, a row is tinted with its edge and its dot filled.
 
 `CodeField` is **one** native input drawn as its places — never one box per digit, which breaks
 pasting and `Backspace` and makes a screen reader announce six fields. Six places or eight, the group
