@@ -54,6 +54,7 @@ html:has(#mode-dark:checked) body[data-theme] {
   --text-brand: inherit;
   --border-subtle: inherit;
   --border-default: inherit;
+  --border-strong: inherit;
   --accent-primary: inherit;
   --accent-primary-hover: inherit;
   --accent-primary-subtle: inherit;
@@ -87,6 +88,10 @@ html:has(#mode-dark:checked) body[data-theme] {
   --label-red-fg: inherit;
   --label-violet-bg: inherit;
   --label-violet-fg: inherit;
+  --label-magenta-bg: inherit;
+  --label-magenta-fg: inherit;
+  --label-lime-bg: inherit;
+  --label-lime-fg: inherit;
   --text-danger: inherit;
   --bg-surface-pressed: inherit;
   --accent-primary-pressed: inherit;
@@ -127,6 +132,7 @@ html:has(#mode-dark:checked) body[data-theme] {
   --text-brand: inherit;
     --border-subtle: inherit;
     --border-default: inherit;
+    --border-strong: inherit;
     --accent-primary: inherit;
     --accent-primary-hover: inherit;
     --accent-primary-subtle: inherit;
@@ -160,6 +166,10 @@ html:has(#mode-dark:checked) body[data-theme] {
     --label-red-fg: inherit;
     --label-violet-bg: inherit;
     --label-violet-fg: inherit;
+    --label-magenta-bg: inherit;
+    --label-magenta-fg: inherit;
+    --label-lime-bg: inherit;
+    --label-lime-fg: inherit;
       --text-danger: inherit;
     --bg-surface-pressed: inherit;
     --accent-primary-pressed: inherit;
@@ -510,7 +520,7 @@ h1 {
   margin: 0 0 var(--sp-300);
   font-family: var(--font-display);
   font-size: clamp(var(--fs-500), 6vw, var(--fs-700));
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-bold);
   line-height: var(--lh-tight);
   letter-spacing: -0.02ch;
 }
@@ -534,7 +544,7 @@ h2 {
   margin: 0 0 var(--sp-300);
   font-family: var(--font-display);
   font-size: clamp(var(--fs-500), 4vw, var(--fs-600));
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-bold);
   line-height: var(--lh-tight);
   letter-spacing: -0.01ch;
 }
@@ -671,31 +681,56 @@ main {
 
 /* ── The ladders ──────────────────────────────────────────────────────────── */
 
+/* The home hero's head is centred, as the levels concept's scene 25 draws it; the ladders inside
+   it read from the start edge. */
+.hero-head {
+  text-align: center;
+}
+
+.hero-head h1 {
+  max-inline-size: 16ch;
+  margin-inline: auto;
+  text-wrap: balance;
+}
+
+.hero-head h1::after,
+.hero-head .lede,
+.hero-head .hero-fineprint {
+  margin-inline: auto;
+}
+
+.hero-head .cta-row {
+  justify-content: center;
+}
+
 .site-ladders {
-  margin: var(--sp-500) 0 0;
+  margin: var(--sp-500) auto 0;
+  max-inline-size: var(--bp-expanded);
   padding: 0;
   list-style: none;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(24ch, 100%), 1fr));
   gap: var(--sp-200);
+  text-align: start;
 }
 
 .site-ladder {
   background: var(--bg-surface);
   border: var(--bw-hairline) solid var(--border-subtle);
   border-radius: var(--r-lg);
-  padding: var(--sp-300);
+  padding: var(--sp-200);
   box-shadow: var(--shadow-raised);
 }
 
 .site-ladder-title {
   margin: 0;
-  font-weight: var(--fw-semibold);
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
 }
 
 .site-ladder-note {
-  margin: 0 0 var(--sp-200);
-  color: var(--text-secondary);
+  margin: 0 0 var(--sp-150);
+  color: var(--text-subtle);
   font-size: var(--fs-075);
 }
 
@@ -703,17 +738,36 @@ main {
   margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  gap: var(--sp-100);
+}
+
+/* A rung stands one step in from the rung above, joined to it by a bent line. */
+.site-ladder-rung {
+  --rung-indent: var(--sp-250);
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-block-size: calc(var(--sp-300) + var(--sp-150) - var(--sp-025));
+}
+
+.site-ladder-rung[data-depth='1'] { margin-inline-start: var(--rung-indent); }
+.site-ladder-rung[data-depth='2'] { margin-inline-start: calc(2 * var(--rung-indent)); }
+
+.site-ladder-rung:not([data-depth='0'])::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--sp-150));
+  inset-block-start: calc(-1 * var(--sp-100));
+  inline-size: var(--sp-100);
+  block-size: var(--sp-300);
+  border-inline-start: var(--bw-thick) solid var(--border-strong);
+  border-block-end: var(--bw-thick) solid var(--border-strong);
+  border-end-start-radius: var(--r-sm);
 }
 
 .site-ladders-line {
-  margin: var(--sp-300) 0 0;
+  margin: var(--sp-300) auto 0;
   color: var(--text-secondary);
 }
-
-.site-ladder-depth-1 { padding-inline-start: var(--sp-300); }
-.site-ladder-depth-2 { padding-inline-start: var(--sp-600); }
 
 .site-chip {
   font-family: var(--font-mono);
@@ -871,7 +925,7 @@ main {
 .site-figure dt {
   font-family: var(--font-display);
   font-size: var(--fs-600);
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-bold);
   line-height: var(--lh-tight);
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;

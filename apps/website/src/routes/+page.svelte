@@ -17,30 +17,32 @@
 
 <section class="hero">
   <div class="wrap">
-    <p class="kicker">Open source · Apache-2.0</p>
-    <h1>The work suite that is genuinely&nbsp;yours.</h1>
-    <p class="lede">
-      It starts as a list and a note. Add what you need, where you need it — boards, plans, a wiki,
-      a service desk — in one product, for one person, a household, a team, or a provider running
-      it for thousands.
-    </p>
+    <div class="hero-head">
+      <p class="kicker">Open source · Apache-2.0</p>
+      <h1>The work suite that is genuinely&nbsp;yours.</h1>
+      <p class="lede">
+        It starts as a list and a note. Add what you need, where you need it — boards, plans, a wiki,
+        a service desk — in one product, for one person, a household, a team, or a provider running
+        it for thousands.
+      </p>
 
-    <Levels />
+      <Levels />
 
-    <p class="site-ladders-line">
-      Hubs and collections hold your things. Inside them, work breaks down into as many levels as it
-      needs.
-    </p>
+      <p class="site-ladders-line">
+        Hubs and collections hold your things. Inside them, work breaks down into as many levels as it
+        needs.
+      </p>
 
-    <p class="cta-row">
-      <a class="cta" href="/self-hosting/">Run it yourself</a>
-      <a class="cta-quiet" href="/product/">See what it does</a>
-    </p>
-    <p class="hero-fineprint">
-      Open source under the Apache License 2.0 — free for any use, private, non-profit and
-      commercial alike, with every feature and no licence key.
-      <a href="/licence/">What that means</a>
-    </p>
+      <p class="cta-row">
+        <a class="cta" href="/self-hosting/">Run it yourself</a>
+        <a class="cta-quiet" href="/product/">See what it does</a>
+      </p>
+      <p class="hero-fineprint">
+        Open source under the Apache License 2.0 — free for any use, private, non-profit and
+        commercial alike, with every feature and no licence key.
+        <a href="/licence/">What that means</a>
+      </p>
+    </div>
 
     <dl class="site-figures">
       <div class="site-figure">
