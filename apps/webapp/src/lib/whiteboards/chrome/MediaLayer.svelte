@@ -86,6 +86,8 @@
   .upload.failed :global(svg) { flex: none; color: var(--status-danger-text); }
   .name.wraps { align-items: flex-start; white-space: normal; overflow-wrap: anywhere; }
   .acts { flex-wrap: wrap; }
+  /* On its way, the name stands quiet in the secondary tone and regular weight; failed, it leads (scene media). */
+  .upload:not(.failed) .name { color: var(--text-secondary); font-weight: var(--fw-regular); }
   .name { display: flex; align-items: center; gap: var(--sp-050); font-size: var(--fs-075); font-weight: var(--fw-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .acts { display: flex; align-items: center; gap: var(--sp-050); justify-content: flex-end; }
   /* How far, at the row's start, Cancel at its end (scene media). */
