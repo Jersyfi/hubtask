@@ -29,6 +29,24 @@ func newestBundled() ([]domain.Template, error) {
 	return out, nil
 }
 
+// preGateBundled is the set offered while the release gate is closed: per key the newest version
+// that needs no floor.
+func preGateBundled() ([]domain.Template, error) {
+	templates, err := bundledTemplates()
+	if err != nil {
+		return nil, err
+	}
+	offered := map[string]domain.Template{}
+	for _, t := range templates {
+		if held, seen := offered[t.Key]; t.RequiresFloor == 0 && (!seen || t.Version > held.Version) {
+			offered[t.Key] = t
+		}
+	}
+	out := slices.Collect(maps.Values(offered))
+	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+	return out, nil
+}
+
 // switchedOn answers the products a template switches on in any of its parts, with the options
 // each part sets.
 func switchedOn(template domain.Template) map[string]map[string]any {

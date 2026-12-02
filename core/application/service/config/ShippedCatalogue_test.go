@@ -39,11 +39,23 @@ var catalogueKeys = map[string][]string{
 // can take: each block one the use cases that apply it accept, the configuration check finding no
 // error in it (configuration.md §11), and a key two templates share meaning the same thing in both -
 // one workspace may take any two of them.
+//
+// It holds the set an installation offers before the release gate opens as well: each key's
+// previous version where the newest waits for the gate (data.md §7).
 func TestEveryShippedTemplateIsOneAWorkspaceCanTake(t *testing.T) {
-	templates, err := newestBundled()
+	newest, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}
+	preGate, err := preGateBundled()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Run("newest", func(t *testing.T) { catalogueTakeable(t, newest) })
+	t.Run("before the gate", func(t *testing.T) { catalogueTakeable(t, preGate) })
+}
+
+func catalogueTakeable(t *testing.T, templates []domain.Template) {
 	var want, got []string
 	for _, keys := range catalogueKeys {
 		want = append(want, keys...)
