@@ -1421,16 +1421,21 @@ where the comment tool was pressed.
 **As E.1 built it: where an act lands, and the view.** A drop never zooms: the board keeps the
 zoom the person chose, and the view moves only where the act cannot be seen where it lands
 (`media/place.ts`, `actLayout`, `panToShow`). Each box of an act takes a cell at least as large as
-a placeholder at the board's zoom (220 × 80 screen pixels, `layout.upload.least` and
-`least-block`), and the placeholder stands centred on its box, so no two placeholders stand on
+a placeholder at the board's zoom (240 × 124 screen pixels, `layout.upload.least` and
+`least-block`: a failed placeholder's name on one line, its reason on two at most and *Try again*
+beside *Remove* at a finger's size, the whole name and reason in their titles), and the placeholder stands centred on its box, so no two placeholders stand on
 each other however far out the board is. The grid keeps `ceil(√n)` columns where they show every
 placeholder in the room the islands leave; else the column count that shows the most of them once
 the view shows the act's start, and between equals the one that passes the room's width the least
 (one column on a phone). The act then steps aside from the board's objects and from the
 placeholders of acts still under way, inside the visible room first. Only then, where the act or
 its start is not in the room, the view is panned as little as shows it - its start where it is
-larger than the room - and once the act is put, the same pan shows what was put (a PDF's row: its
-first pages). Moving and zooming out to show an act whole lost the person's place: six files and then
+larger than the room. The act is put where its placeholders stood; while any of it is in the room
+the view pans to show what sticks out (a PDF's first page), and where the person panned away while
+it uploaded the view stays. Every other act that steps aside - a note by its key, the emoji, a
+template, notes from a text, a paste - steps aside from the placeholders of uploads under way too,
+and where the room has no free place it lands beside the room and the view pans, never zooms, as
+little as shows it (`store/placing.ts`, `landAside`). Moving and zooming out to show an act whole lost the person's place: six files and then
 twelve dropped at 100 % left the board at 20 %, the twelve placeholders on each other.
 
 ### 8.2 Drop, paste and choosing several
@@ -1493,7 +1498,10 @@ do not fit `max_board_files` less the board's `file_count`; the acts under way h
 two acts cannot both take it; (b) the files are uploaded; (c) they are placed one after the other
 only once the whole act is up and still fits, the cancel read before each; (d) the act is put. A
 page or file that fails stops its act with its own reason; the uploads still running are aborted
-and awaited. Leaving the board aborts every upload of it, and a file up whose act is cancelled or
+and awaited. A placing that fails keeps what is up: *Try again* places the file, or the pages not
+yet placed, under a placeholder at the same place, and uploads nothing again (`media/run.ts`,
+`Placing`). A refusal no try can pass - `whiteboards.media_full`, `whiteboards.media_not_found`,
+`media.usage_mismatch`, and the upload's own final refusals - offers *Remove* alone. Leaving the board aborts every upload of it, and a file up whose act is cancelled or
 refused is not placed. What the client cannot close, and stays possible:
 
 * A cancel pressed while a placing request is on its way leaves that one file placed (its request
@@ -1502,6 +1510,11 @@ refused is not placed. What the client cannot close, and stays possible:
   the act leaves the files placed so far counted in `file_count` with no object drawing them.
 * A put the live document refuses after the placings (another writer filled the board in the
   meantime), or a save the server refuses afterwards, leaves the act's files placed and not drawn.
+  The refusal is said, and the view stays where it was.
+* A picture or file pasted from another board is placed (`placeCarried`) without the client
+  counting it, since a placing answers alike whether the board held the file before or not. The
+  room asked before the next upload can then be larger than the server's: that act's placing is
+  refused with `whiteboards.media_full`, which its placeholder says with *Remove* alone.
 
 In each case the files hold the board's file slots for as long as the board lives. Closing them
 needs the server: a placing taken back (`DELETE` of a placement no object names), or the placings
@@ -1537,8 +1550,8 @@ frame (`core/application/service/work/Links.go:974-980`). No contract change is 
 the grid of one act and a PDF's row. The grid is centred on the point, each box centred in its cell
 (columns as wide as their widest box, rows as tall as their tallest). `media/uploads.svelte.ts`
 holds the uploads, their placeholders and the PDF's queue; `chrome/MediaLayer.svelte` draws the
-placeholders under the islands, as the objects are, at least 220 px wide so the name and *Cancel*
-fit far out, with the share from the file's size before the first byte leaves, and the PDF's small
+placeholders under the islands, as the objects are, at least 240 px wide so the name and *Cancel*
+fit far out, with an indeterminate bar until the transport tells a share, and the PDF's small
 menu; `chrome/DropOutline.svelte` draws the drop target over the islands. Decided in the build:
 
 * **One act, one step.** The files of one drop, paste or choice are put together once each of
