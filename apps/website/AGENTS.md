@@ -1,7 +1,7 @@
 # apps/website — the project website
 
 hubtask.eu: what Hubtask is, how it is licensed, and the way into the documentation. Information
-only — no task management, no account. It is never embedded into the binary; `make website` builds
+only — no work done there, no account. It is never embedded into the binary; `make website` builds
 it into `dist/`, and `.github/workflows/website.yml` publishes that on a push to `main`.
 
 ## What must not happen here
