@@ -217,6 +217,9 @@ export const DECLARED = {
     'list-checks': 'list-checks',
     'layout-grid': 'layout-grid',
     'file-spreadsheet': 'file-spreadsheet',
+    // A board's export formats (scene export): a picture's file and a document's plain page.
+    'file-image': 'file-image',
+    'file': 'file',
     'file-archive': 'file-archive',
     'list': 'list',
     'at-sign': 'at-sign',
