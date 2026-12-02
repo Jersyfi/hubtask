@@ -301,6 +301,9 @@ test('chromium: Backlog by epic shows each story\'s points in a Points column wh
   assert.ok(reads.some((body) => body.expand?.includes('estimate')), 'the list asks each entry\'s estimate');
   assert.equal((await cellOf(STORIES[0].id).innerText()).trim(), '5', 'points as a number');
   assert.equal((await cellOf(STORIES[1].id).innerText()).trim(), 'M', 'a size by its letter');
+  const headOf = (title) => page.locator('.parent-head').filter({ hasText: title }).locator('.cell[data-field="estimate"]');
+  assert.equal((await headOf('Checkout redesign').innerText()).trim(), '5 points', 'the epic\'s head adds up its stories\' points (S13 finding 5)');
+  assert.equal((await headOf('Offline mode').innerText()).trim(), '', 'a size adds up to nothing');
   assert.deepEqual(errors(), []);
 
   // Where the place leaves estimates out, the same view shows no Points and asks none.

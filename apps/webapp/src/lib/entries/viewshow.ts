@@ -133,6 +133,17 @@ export function childRungsOf(ladder: readonly LadderLevel[], level: string | nul
 }
 
 /**
+ * What a group's estimates add up to (#s6: *34 points*): the points, or the hours, of the entries
+ * that carry one, where all of them count in that one unit; sizes add up to nothing.
+ */
+export function estimateSum(entries: readonly { readonly estimate?: { readonly unit: string; readonly value: number } | null }[]): { readonly unit: 'POINTS' | 'HOURS'; readonly value: number } | undefined {
+  const set = entries.flatMap((entry) => (entry.estimate ? [entry.estimate] : []));
+  const unit = set[0]?.unit;
+  if ((unit !== 'POINTS' && unit !== 'HOURS') || set.some((each) => each.unit !== unit)) return undefined;
+  return { unit, value: set.reduce((total, each) => total + each.value, 0) };
+}
+
+/**
  * Whether an entry of this level may stand under another here: some rung of the ladder holds it.
  * A card of a top level says nothing of a parent it cannot have (#s10c, S13's finding 30).
  */

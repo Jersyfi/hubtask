@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { LadderLevel, Level } from '@hubtask/sync-engine';
 
-import { boardColumnsBy, boardReadLevel, childRungsOf, columnsOf, hasLevelAbove, outlineLevelsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, portfolioLevelOf, showChoices, showLine, shownLevel } from './viewshow.ts';
+import { boardColumnsBy, boardReadLevel, childRungsOf, columnsOf, estimateSum, hasLevelAbove, outlineLevelsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, portfolioLevelOf, showChoices, showLine, shownLevel } from './viewshow.ts';
 
 const t = (code: string, params?: Record<string, string>) => `${code}${params ? JSON.stringify(params) : ''}`;
 const rung = (key: string, shape: LadderLevel['shape'], extra: Partial<LadderLevel> = {}): LadderLevel => ({ key, shape, ...extra });
@@ -172,4 +172,14 @@ test('a level has one above where a rung holds it or it nests; a level unknown t
   assert.equal(hasLevelAbove([rung('task', 'TASK', { nests: 2, children: [] })], 'task'), true, 'a level that nests stands under its own');
   assert.equal(hasLevelAbove(plain, 'gone'), true);
   assert.equal(hasLevelAbove(plain, undefined), true);
+});
+
+// S13's finding 5, rest: the group head's sum of points (#s6).
+test('a group\'s estimates add up in their one unit, and sizes or mixed units add up to nothing', () => {
+  const points = (value: number) => ({ estimate: { unit: 'POINTS', value } });
+  assert.deepEqual(estimateSum([points(5), points(8), { estimate: null }, {}]), { unit: 'POINTS', value: 13 });
+  assert.deepEqual(estimateSum([{ estimate: { unit: 'HOURS', value: 1.5 } }, { estimate: { unit: 'HOURS', value: 2 } }]), { unit: 'HOURS', value: 3.5 });
+  assert.equal(estimateSum([{ estimate: { unit: 'SIZE', value: 3 } }]), undefined, 'a size has no sum');
+  assert.equal(estimateSum([points(5), { estimate: { unit: 'HOURS', value: 2 } }]), undefined, 'points and hours do not add up');
+  assert.equal(estimateSum([{}, { estimate: null }]), undefined, 'nothing estimated');
 });

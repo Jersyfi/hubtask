@@ -11397,6 +11397,8 @@
   "app.list.col_type": "Type",
   "app.list.col_amount": "Amount",
   "app.list.col_estimate": "Points",
+  "app.list.estimate_sum": "{value} {unit}",
+  "app.list.estimate_sum_shown": "{value} {unit} of those shown",
   "app.list.col_column": "Column",
   "app.list.col_due": "Due",
   "app.list.col_people": "People",

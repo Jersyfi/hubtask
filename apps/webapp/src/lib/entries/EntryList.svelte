@@ -52,7 +52,7 @@
 
   import { partition, type Sections } from './simplelist.ts';
   import { DUE_BANDS, dueBandOf, groupRows, isParentGrouping, isServerGrouping, type ListArrangement, type ListField } from './listview.ts';
-  import { childRungsOf, outlineLevelsOf, shapeIcon, type LevelLook } from './viewshow.ts';
+  import { childRungsOf, estimateSum, outlineLevelsOf, shapeIcon, type LevelLook } from './viewshow.ts';
   import { nounInPhrase } from '../i18n/text.ts';
   import { cardParentOf } from './cardparent.ts';
   import { buckets } from '../data/buckets.svelte.ts';
@@ -1950,7 +1950,9 @@
           {#if truncated}<span class="rolled-cut">{t('app.view.rollup_truncated')}</span>{/if}
         {/if}
         {#if columned.length > 0}
-          <span class="cells">{#each columned as field (field)}{@const sum = figures?.sums.find((each) => sumColumn(each.key) === field)}<span class="cell" data-field={field}>{#if sum}{@render headSum(sum)}{:else if figures && field === spanColumn}{@render headSpan(figures)}{/if}</span>{/each}</span>
+          <!-- The points add up from the rows shown (#s6 *34 points*); a group with more to load says so. -->
+          {@const points = columned.includes('estimate') ? estimateSum(held.map((row) => row.item)) : undefined}
+          <span class="cells">{#each columned as field (field)}{@const sum = figures?.sums.find((each) => sumColumn(each.key) === field)}<span class="cell" data-field={field}>{#if sum}{@render headSum(sum)}{:else if figures && field === spanColumn}{@render headSpan(figures)}{:else if field === 'estimate' && points}<span class="estimate-sum">{t(served?.page?.has_more ? 'app.list.estimate_sum_shown' : 'app.list.estimate_sum', { value: new Intl.NumberFormat(messages.locale).format(points.value), unit: t(points.unit === 'HOURS' ? 'app.sprints.unit_short_HOURS' : 'app.sprints.unit_POINTS') })}</span>{/if}</span>{/each}</span>
         {/if}
       {/snippet}
     </GroupHead>

@@ -11397,6 +11397,8 @@
   "app.list.col_type": "Typ",
   "app.list.col_amount": "Menge",
   "app.list.col_estimate": "Punkte",
+  "app.list.estimate_sum": "{value} {unit}",
+  "app.list.estimate_sum_shown": "{value} {unit} der gezeigten",
   "app.list.col_column": "Spalte",
   "app.list.col_due": "Fällig",
   "app.list.col_people": "Wer",
