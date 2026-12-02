@@ -458,11 +458,11 @@ test('chromium: the sprint backlog offers the stories grouped by their epic, Not
   assert.equal(await checkout.getByRole('link', { name: 'Checkout redesign', exact: true }).getAttribute('href'), `/items/${CHECKOUT.id}`, 'the head opens the epic');
   assert.equal(await checkout.getByRole('progressbar').count(), 1, 'its progress as a bar');
   assert.match(await checkout.textContent(), /5 of 8/, 'and in words');
-  assert.match(await checkout.textContent(), /1 Story · 8 pt/, 'what the group holds, by the board level\'s name, and its estimate');
-  assert.match(await heads.filter({ hasText: 'Offline mode' }).textContent(), /2 Stories · 10 pt/);
+  assert.match(await checkout.textContent(), /1 story · 8 points/, 'what the group holds, by the board level\'s name in the phrase, and its estimate in words');
+  assert.match(await heads.filter({ hasText: 'Offline mode' }).textContent(), /2 stories · 10 points/);
   const unavailable = heads.filter({ hasText: 'Not available' });
   assert.equal(await unavailable.getByRole('link').count(), 0, 'a parent the reader may not read opens nothing (P-05)');
-  assert.match(await heads.filter({ hasText: 'Without Epic' }).textContent(), /2 Stories · 4 pt/);
+  assert.match(await heads.filter({ hasText: 'Without Epic' }).textContent(), /2 stories · 4 points/);
 
   const order = await backlog.getByRole('link').evaluateAll((links) => links.map((link) => link.textContent.trim()));
   const at = (title) => order.indexOf(title);

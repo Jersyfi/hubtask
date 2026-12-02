@@ -39,6 +39,7 @@
   import PeopleMarks from '../lib/people/PeopleMarks.svelte';
   import PointsChip from '../lib/planning/PointsChip.svelte';
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
+  import { nounInPhrase } from '../lib/i18n/text.ts';
   import { todayIn } from '../lib/i18n/zone.ts';
   import { viewport } from '../lib/frame/viewport.svelte.ts';
   import { renderProblem } from '../lib/problem.ts';
@@ -231,11 +232,11 @@
   }
   let folded = $state<readonly (string | null)[]>([]);
   const toggleFold = (key: string | null) => (folded = folded.includes(key) ? folded.filter((each) => each !== key) : [...folded, key]);
-  /** *1 Story · 8 pt*: the group's count by the board level's name, its estimate strong. */
+  /** *1 story · 8 points*: the group's count by the board level's name in the phrase, its estimate strong. */
   function groupFigure(entries: readonly { estimate: Estimate | null | undefined }[]): readonly [string, string, string] {
-    const name = (entries.length === 1 ? boardLook?.name : boardLook?.plural) ?? '';
+    const name = nounInPhrase((entries.length === 1 ? boardLook?.name : boardLook?.plural) ?? '', messages.locale);
     const marker = '\u0001';
-    const [before = '', after = ''] = t('app.sprints.group_figure', { count: String(entries.length), name, value: marker, unit: unitShortLabel }).split(marker);
+    const [before = '', after = ''] = t('app.sprints.group_figure', { count: String(entries.length), name, value: marker, unit: t(`app.sprints.unit_${unit}`) }).split(marker);
     return [before, String(valueOf(entries, unit)), after];
   }
 
@@ -526,6 +527,7 @@
                 <Button tone="subtle" icon="pencil" onclick={() => openPlan(target)}>{t('app.sprints.change')}</Button>
                 {#if target.state === 'PLANNED'}
                   <Button tone="primary" icon="play" disabledReason={running ? t('sprints.another_running') : undefined} onclick={() => startSprint(target)}>{t('app.sprints.start')}</Button>
+                  {#if running}<span class="quiet" data-start-reason>{t('sprints.another_running')}</span>{/if}
                 {/if}
               {/if}
             </div>

@@ -221,6 +221,7 @@ test('chromium: 1280 px — the backlog tab: the running sprint folded, the plan
   const start = planned.getByRole('button', { name: 'Start sprint' });
   assert.equal(await start.count(), 1);
   assert.equal(await start.getAttribute('aria-disabled'), 'true', 'a second sprint starts beside the running one');
+  assert.equal(await planned.getByText('Another sprint of this collection is running. Close it first.').filter({ visible: true }).count(), 1, 'the reason stands beside Start sprint as text, not only in its bubble');
 
   // UC-PLN-07: the backlog as a ranking with its sum, no per-person capacity anywhere (E-22).
   const backlog = page.locator('[data-backlog]');
