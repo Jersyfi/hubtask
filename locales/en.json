@@ -13570,7 +13570,7 @@
   "app.object.history_field.merged_into": "Merged into",
   "app.object.history_field.merged_from": "Merged from",
   "app.object.history_field.verdict": "Answer",
-  "app.object.history_field.state": "Asset state",
+  "app.object.history_field.state": "Register state",
   "app.object.history_field.media_id": "File",
   "app.object.history_field.name": "Name",
   "app.object.history_field.class": "Object type",
