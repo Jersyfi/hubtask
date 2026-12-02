@@ -285,7 +285,9 @@ for (const level of ['COLUMNS', 'WORKFLOW']) {
     assert.ok(Math.abs(c.height - m.height) < 1, `the chip is ${c.height} px beside a ${m.height} px mark`);
   });
 
-  test(`chromium: ${tier} - at 390 px a row holds mark, chip and title on one line; the chip opens the sheet`, async (t) => {
+  // #s6 and #s9 at 390 (S13 finding 46): the title takes the row's width beside the mark, the chip
+  // stands under it on the meta line beside the key (UC-WRK-45 check 9).
+  test(`chromium: ${tier} - at 390 px a row holds mark and title on one line, the chip under the title; the chip opens the sheet`, async (t) => {
     const browser = await sharedChromium(t);
     const { page, context } = await at(browser, level, { width: 390 });
     t.after(() => context.close());
@@ -295,13 +297,9 @@ for (const level of ['COLUMNS', 'WORKFLOW']) {
     const chip = row.locator('[data-state-chip]');
     const title = row.getByRole('link', { name: ITEMS[0].title });
     const [m, c, ti] = await Promise.all([mark.boundingBox(), chip.boundingBox(), title.boundingBox()]);
-    assert.ok(c.x > m.x && c.x - (m.x + m.width) <= 12, `the chip is ${Math.round(c.x - (m.x + m.width))} px from the mark`);
-    assert.ok(Math.abs((m.y + m.height / 2) - (c.y + c.height / 2)) < 3, 'mark and chip are not on one line');
-    assert.ok(ti.x > c.x + c.width - 1, 'the title does not follow the chip');
-    // The title's first line: the top of its words and half a line.
-    const line = await title.evaluate((node) => { const words = node.querySelector('.title') ?? node; return words.getBoundingClientRect().y + parseFloat(getComputedStyle(words).lineHeight) / 2; });
-    assert.ok(Math.abs((c.y + c.height / 2) - line) < 4, 'the chip is not on the title\'s first line');
-    assert.ok(ti.x > 0);
+    assert.ok(ti.x > m.x + m.width - 1 && ti.x - (m.x + m.width) <= 16, `the title does not follow the mark: ${JSON.stringify({ m, ti })}`);
+    assert.equal(await row.locator('.phone-meta [data-state-chip]').count(), 1, 'the chip is not on the meta line');
+    assert.ok(c.y >= ti.y + ti.height - 1, `the chip is not under the title: ${JSON.stringify({ c, ti })}`);
     await chip.click();
     const sheet = page.getByRole('dialog');
     await sheet.waitFor({ timeout: 5_000 });

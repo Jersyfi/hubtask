@@ -2211,9 +2211,11 @@
         {@const type = typeOf(entryTypes.all, row.item.type, row.item.entry_type)}
         {@const priority = priorityOf(row.item, [])}
         {@const rest = cellFields.filter((field) => !['key', 'type', 'priority', 'sla', 'people', 'requester'].includes(field))}
+        {@const phoneChip = rowChipOf(row)}
         <span class="phone-person">{#if fields.includes('people')}<PeopleMarks assigneeId={row.item.assignee_id} memberIds={[]} />{/if}</span>
         <span class="phone-meta">
           <span class="phone-key">{#if type && (isKeyFirst || showsTypes || fields.includes('type'))}<span class="type-mark" data-entry-type={type.key} title={typeName(type.key)}><Icon name={iconOf(type)} size="sm" /></span>{/if}<EntryKey collection={keyedCollection} number={row.item.number} /></span>
+          {#if phoneChip}<StateChip bind:this={chips[row.item.id]} item={row.item} chip={phoneChip} disabledReason={frozenReason(row)} onfailure={(message) => (writeFailure = { message } as never)} />{/if}
           {#if priority}<PriorityMark level={priorityLevel(priority)} label={priority} />{/if}
           {#each rest as field (field)}<span class="meta-field" data-field={field}>{@render fieldValue(row, field)}</span>{/each}
         </span>
@@ -2227,11 +2229,10 @@
       {#snippet markCell()}
         <EntryMark item={row.item} mark={markFor(row.item)} stateLabel={rowChipOf(row)?.label ?? ''} isPaused={rowChipOf(row)?.pausedReason !== undefined} onopenstate={() => chips[row.item.id]?.open() ?? false} disabledReason={frozenReason(row)} onfailure={(message) => (writeFailure = { message } as never)} />
       {/snippet}
-      <!-- A phone row's state as the approved design draws it: the mark and its chip on the title's
-           line, before the title - never the chip apart on the meta line. -->
+      <!-- A phone row's mark stands before the title and its chip on the meta line under it, beside
+           the key (UC-WRK-45 check 9): the title takes the row's width (#s6, #s9 at 390). -->
       {#snippet phoneState()}
-        {@const rowChip = rowChipOf(row)}
-        {#if rowChip}<span class="phone-state">{@render markCell()}<StateChip bind:this={chips[row.item.id]} item={row.item} chip={rowChip} disabledReason={frozenReason(row)} onfailure={(message) => (writeFailure = { message } as never)} /></span>{/if}
+        {#if rowChipOf(row)}<span class="phone-state">{@render markCell()}</span>{/if}
       {/snippet}
       {#snippet chipCell()}
         {@const rowChip = rowChipOf(row)}

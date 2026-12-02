@@ -226,6 +226,40 @@ test('chromium: 390 × 844 — Show is a page of the sheet that names what is sh
   assert.doesNotMatch(chip, /sub_task/u, `the chip shows no key: ${chip}`);
 });
 
+// #s6 and #s9 at 390: the title takes the row's width, the state chip stands on the meta line under
+// it beside the key (UC-WRK-45 check 9), and neither the tree nor the stories scroll sideways.
+test('chromium: 390 × 844 — a row\'s title takes the row\'s width, its state under it, and nothing scrolls sideways (#s6, #s9)', async (t) => {
+  const { page, errors } = await collection(t, { width: 390, height: 844, isMobile: true });
+  const measure = () => page.evaluate(() => ({
+    wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    rows: [...document.querySelectorAll('[data-row][data-phone]')].map((row) => ({
+      title: row.querySelector('.title')?.textContent.trim(),
+      share: row.querySelector('.title').getBoundingClientRect().width / row.getBoundingClientRect().width,
+      chips: row.querySelectorAll('[data-state-chip]').length,
+      chipsOnMeta: row.querySelectorAll('.phone-meta [data-state-chip]').length,
+    })),
+  }));
+  for (const shown of ['tree', 'Stories']) {
+    if (shown !== 'tree') {
+      await page.locator('[data-opener="filter"]').click();
+      await page.locator('[data-opener="view"]:visible').click();
+      await page.locator('[data-view-page="show"]').click();
+      await page.getByRole('radio', { name: shown }).check();
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await page.getByRole('link', { name: 'Update the store screenshots', exact: true }).waitFor({ timeout: 5_000 });
+    }
+    const { wide, rows } = await measure();
+    assert.equal(wide, 0, `${shown}: the page scrolls sideways by ${wide} px`);
+    assert.ok(rows.length > 0, `${shown}: no phone row`);
+    for (const row of rows) {
+      assert.ok(row.share >= 0.5, `${shown}: ${row.title} takes ${Math.round(row.share * 100)} % of its row`);
+      assert.equal(row.chipsOnMeta, row.chips, `${shown}: ${row.title}'s state stands beside the title, not under it`);
+    }
+  }
+  assert.deepEqual(errors(), []);
+});
+
 /** The answers of a radio group, by their labels, in their order. */
 const answers = (group) => group.getByRole('radio').evaluateAll((inputs) => inputs.map((input) => input.labels?.[0]?.textContent.trim()));
 
