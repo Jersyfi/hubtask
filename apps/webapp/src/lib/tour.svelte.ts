@@ -214,7 +214,7 @@ class TourStore {
    * which is before the copy has been synchronised, and the engine answers from the copy anyway
    * where the server is away.
    */
-  async #workspace(): Promise<{ collectionId?: string; itemId?: string; hasLevels?: boolean }> {
+  async #workspace(): Promise<{ collectionId?: string; itemId?: string; hasLevels?: boolean; levelsItemId?: string }> {
     try {
       // A collection is listed under its hub, so the hubs come first and the first hub with one
       // wins - the starter's before the workspace's default, which every workspace holds.
@@ -230,10 +230,28 @@ class TourStore {
       const items = await engine.refresh<{ data?: readonly Document[] }>({ path: `/items?collection_id=${collection.id}&page_size=1` });
       const item = items.status === 'ready' ? items.data.data?.[0] : undefined;
       const hasLevels = hasLevelsBelow(collection.structure as Parameters<typeof hasLevelsBelow>[0]);
-      return { collectionId: collection.id, hasLevels, ...(typeof item?.id === 'string' ? { itemId: item.id } : {}) };
+      const levelsItemId = hasLevels && typeof item?.id === 'string' ? undefined : await this.#entryWithLevels(listed);
+      return { collectionId: collection.id, hasLevels, ...(typeof item?.id === 'string' ? { itemId: item.id } : {}), ...(levelsItemId ? { levelsItemId } : {}) };
     } catch {
       return {};
     }
+  }
+
+  /**
+   * The first entry of a collection with a level below its top, hub by hub as listed: what the
+   * levels step opens where the tour's first collection has no levels or no entry (concept §7.8).
+   */
+  async #entryWithLevels(hubs: readonly string[]): Promise<string | undefined> {
+    for (const hub of hubs) {
+      const collections = await engine.refresh<{ data?: readonly Document[] }>({ path: `/containers?parent_id=${hub}&page_size=50` });
+      for (const each of collections.status === 'ready' ? (collections.data.data ?? []) : []) {
+        if (typeof each.id !== 'string' || !hasLevelsBelow(each.structure as Parameters<typeof hasLevelsBelow>[0])) continue;
+        const items = await engine.refresh<{ data?: readonly Document[] }>({ path: `/items?collection_id=${each.id}&page_size=1` });
+        const item = items.status === 'ready' ? items.data.data?.[0] : undefined;
+        if (typeof item?.id === 'string') return item.id;
+      }
+    }
+    return undefined;
   }
 }
 

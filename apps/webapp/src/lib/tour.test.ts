@@ -70,6 +70,18 @@ test('the tour looks for its collection in the hub the starter made first, then 
   assert.deepEqual(hubsInTourOrder(['general'], 'gone'), ['general'], 'a hub no longer listed is not walked');
 });
 
+// Concept §7.8 and S13 finding 19: in a workspace full of levels the levels step opens an entry of
+// a collection with levels, never the first list's empty *Show what is inside*.
+test('the levels step opens an entry of a collection with levels where the first collection has none or no entry', () => {
+  const empty = stepsFor({ collectionId: 'first', hasJumble: false, hasLevels: true, levelsItemId: 'epic' });
+  assert.deepEqual(empty.map((s) => s.id), ['hubs', 'capture', 'palette', 'layouts', 'levels', 'search', 'profile', 'make']);
+  assert.equal(empty.find((s) => s.id === 'levels')?.route, '/items/epic');
+  assert.equal(empty.find((s) => s.id === 'levels')?.selector, '[data-tour="levels"]');
+  const plain = stepsFor({ collectionId: 'list', itemId: 'task', hasJumble: false, levelsItemId: 'epic' });
+  assert.equal(plain.find((s) => s.id === 'entry')?.route, '/items/task');
+  assert.equal(plain.find((s) => s.id === 'levels')?.route, '/items/epic');
+});
+
 // Concept §7.8: the tour tells the levels only where the collection it walks has any below its top.
 test('a plain list, one level, is toured without the levels step', () => {
   assert.ok(!stepsFor({ collectionId: 'c', itemId: 'i', hasJumble: false }).some((s) => s.id === 'levels'));
