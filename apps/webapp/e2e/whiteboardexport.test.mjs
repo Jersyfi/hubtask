@@ -368,7 +368,7 @@ test('chromium: the part, the scale and the background change what is saved, and
   assert.deepEqual(failures, []);
 });
 
-test('chromium: the package holds the native document and each file\'s bytes under its hash, what UC-CNV-03 check 10 reads back', async (t) => {
+test('chromium: the package holds the native document and each file\'s bytes under its hash, as specification.md §2.9 lays the package out', async (t) => {
   const browser = await sharedChromium(t);
   const { page, failures, asked } = await open(browser);
   const pane = await openPane(page);

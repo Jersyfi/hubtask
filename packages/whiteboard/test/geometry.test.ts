@@ -261,7 +261,7 @@ test('words with characters XML 1.0 does not allow are drawn without them, so th
   assert.match(toSvg([{ ...note, text: 'Gr\u00FC\u00DFe \uD83D\uDE00\tTab' }], { title: 't', unavailable: '-', widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined } }), /Grüße 😀/u, 'what XML allows is kept');
 });
 
-test('the export carries its board, its faces, its scale and, on request, no paper (specification.md §2.9, UC-CNV-03 checks 8 and 11)', () => {
+test('the export carries its board, its faces, its scale and, on request, no paper (specification.md §2.9, UC-CNV-03 check 8)', () => {
   const note: Element = { id: 'n', kind: 'STICKY', x: 0, y: 0, width: 100, height: 50, text: '**fett** dünn' };
   const options = { title: 't', unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => undefined } };
   const svg = toSvg([note], { ...options, board: 'eyJmIjoxfQ==', fonts: '@font-face{font-family:"F";src:url(data:font/woff2;base64,d09GMg)}', scale: 2 });
