@@ -20,6 +20,7 @@ import { drawPage, openPdf } from '../../files/pdf.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { renderProblem } from '../../problem.ts';
 import { naturalSize } from './natural.ts';
+import { placeAll, uploadPages } from './run.ts';
 import { PDF_PAGES_MOST, PDF_PAGE_WIDTH, PICTURE_TYPES, gridOf, kindOfFile, pageFileName, pagesRow, pictureBox } from './place.ts';
 
 /** One file on its way: where it stands on the board, how far it is, and why it failed. */
@@ -58,9 +59,6 @@ interface Waiting {
   readonly client: Point;
 }
 
-/** Pages are uploaded at most two at a time while the next is drawn (§8.4). */
-const PAGE_UPLOADS = 2;
-
 /** A file up, its object made, and the placeholder that stands for it until the object is put. */
 interface Up {
   readonly element: Element;
@@ -85,6 +83,12 @@ class Act {
     this.#open -= 1;
     if (this.#open === 0 && this.#up.length > 0) this.#put(this.#up);
   }
+}
+
+/** A failure's reason on its placeholder: the sentence without the reference a support thread needs. */
+function reasonOf(error: unknown): string {
+  const rendered = renderProblem(error as never, messages);
+  return rendered.sentence ?? rendered.message;
 }
 
 export class Uploads {
@@ -227,7 +231,7 @@ export class Uploads {
       });
     } catch (error) {
       if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
-      placeholder.problem = renderProblem(error as never, messages).message;
+      placeholder.problem = reasonOf(error);
       end();
     }
   }
@@ -252,8 +256,9 @@ export class Uploads {
 
   /**
    * A PDF's pages, one after the other on one canvas at 1,200 pixels and a ratio of 1, each a JPEG
-   * uploaded while the next is drawn (two at most at once); every page put in one step once all are
-   * up, each in a frame in a row from the PDF's place (§8.4).
+   * uploaded while the next is drawn (two at most at once, `uploadPages`); every page placed and put
+   * in one step once all are up, each in a frame in a row from the PDF's place (§8.4). A page that
+   * fails stops the act with its own reason; *Try again* runs the whole act again.
    */
   async #putPages(waiting: Waiting): Promise<void> {
     const { file, doc } = waiting;
@@ -262,40 +267,54 @@ export class Uploads {
     placeholder.total = count;
     const controller = new AbortController();
     this.#aborts.set(placeholder.id, controller);
-    const pages: { mediaId: string; width: number; height: number }[] = [];
-    const running = new Set<Promise<void>>();
     const canvas = document.createElement('canvas');
-    try {
-      for (let n = 1; n <= count; n += 1) {
-        if (controller.signal.aborted) return;
-        await drawPage(doc, n, canvas, PDF_PAGE_WIDTH, { ratio: 1, isFreed: true });
-        const size = { width: canvas.width, height: canvas.height };
-        const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
-        if (!blob) throw new Error('whiteboard: a page could not be drawn');
-        while (running.size >= PAGE_UPLOADS) await Promise.race(running);
-        if (controller.signal.aborted) return;
-        const page = new File([blob], pageFileName(file.name, n), { type: 'image/jpeg' });
-        const at = n - 1;
-        const up: Promise<void> = media.upload(page, 'ATTACHMENT', { idempotencyKey: crypto.randomUUID(), signal: controller.signal, invalidates: [] })
-          .then((object) => { pages[at] = { mediaId: object.id, ...size }; placeholder.sent += 1; })
-          .finally(() => running.delete(up));
-        running.add(up);
-      }
-      await Promise.all(running);
-      if (controller.signal.aborted) return;
-      for (const page of pages) await whiteboards.placeMedia(this.#host.boardId, page.mediaId);
+    const failed = (error: unknown) => {
       if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
+      this.#retries.set(placeholder.id, () => void this.#pagesAgain(file, waiting));
+      placeholder.problem = reasonOf(error);
+    };
+    try {
+      const drawn = await uploadPages(
+        count,
+        async (n) => {
+          await drawPage(doc, n, canvas, PDF_PAGE_WIDTH, { ratio: 1, isFreed: true });
+          const size = { width: canvas.width, height: canvas.height };
+          const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
+          if (!blob) throw new Error('whiteboard: a page could not be drawn');
+          return { ...size, file: new File([blob], pageFileName(file.name, n), { type: 'image/jpeg' }) };
+        },
+        (page, _n, signal) => media.upload(page.file, 'ATTACHMENT', { idempotencyKey: crypto.randomUUID(), signal, invalidates: [] }).then((object) => object.id),
+        controller.signal,
+        () => { placeholder.sent += 1; },
+      );
+      if ('cancelled' in drawn) return;
+      if ('failed' in drawn) { failed(drawn.failed); return; }
+      const pages = drawn.done;
+      const placed = await placeAll(pages.map((page) => page.mediaId), (id) => whiteboards.placeMedia(this.#host.boardId, id), controller.signal);
+      if ('cancelled' in placed) return;
+      if ('failed' in placed) { failed(placed.failed); return; }
+      if (!this.#aborts.has(placeholder.id)) return;
       this.#forget(placeholder.id);
       const topLeft = { x: placeholder.x, y: placeholder.y };
       this.#host.put(pagesRow(pages, topLeft, (n) => t('app.whiteboards.pdf_page', { n: String(n) }), () => elementId()), t('app.whiteboards.pdf_pages_put', { count: String(pages.length) }));
     } catch (error) {
-      if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
-      this.#retries.set(placeholder.id, () => void this.#askPdf(file, waiting.centre, waiting.client));
-      placeholder.problem = renderProblem(error as never, messages).message;
+      failed(error);
     } finally {
       canvas.width = 0;
       canvas.height = 0;
       void doc.destroy();
     }
+  }
+
+  /** A PDF's pages tried again: read once more and run as pages, without asking again. */
+  async #pagesAgain(file: File, waiting: Waiting): Promise<void> {
+    let doc: PDFDocumentProxy;
+    try {
+      doc = await openPdf(await file.arrayBuffer());
+    } catch {
+      void this.#upload(file, waiting.centre, { ...DEFAULT_SIZE.FILE });
+      return;
+    }
+    await this.#putPages({ ...waiting, doc });
   }
 }

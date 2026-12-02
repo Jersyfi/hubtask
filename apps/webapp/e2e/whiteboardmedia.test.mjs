@@ -68,6 +68,7 @@ function mediaStore() {
   const sent = [];
   const held = new Map();
   const refused = new Set();
+  const cut = new Set();
   const placing = { gate: undefined };
   let next = 0;
   const later = new Date(Date.now() + 10 * 60_000).toISOString();
@@ -79,6 +80,8 @@ function mediaStore() {
     sent, objects, placing,
     hold(name) { let release; const gate = new Promise((resolve) => (release = resolve)); held.set(name, gate); return release; },
     refuse(name) { refused.add(name); },
+    /** The connection drops whenever a file's bytes go, until the answer heals it. */
+    cut(name) { cut.add(name); return () => cut.delete(name); },
     async answer(route, path, method) {
       const request = route.request();
       if (path === '/media' && method === 'POST') {
@@ -94,6 +97,7 @@ function mediaStore() {
         const o = objects.get(bytes[1]);
         const gate = held.get(o.name);
         if (gate) await gate;
+        if (cut.has(o.name)) { sent.push(['cut', o.name]); return route.abort('internetdisconnected'); }
         o.bytes = request.postDataBuffer() ?? Buffer.alloc(0);
         sent.push(['bytes', o.name]);
         return route.fulfill({ status: 204 });
@@ -380,6 +384,29 @@ test('chromium: a PDF asks how it lands; as its pages each page is a picture in 
   await long.getByRole('menuitem', { name: /As its card/ }).click();
   const file = media((await card).postDataJSON().elements).find((e) => e.kind === 'FILE');
   assert.equal(store.objects.get(file.media_id)?.name, 'Long.pdf');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a PDF\'s page whose upload fails stops the act with its reason, places nothing and throws nothing; Try again puts every page as one step (§8.4)', async (t) => {
+  const { page, context, failures, saved, canvas, media: store } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  await canvas.focus();
+  const heal = store.cut('Plan – 2.jpg');
+  await dropFiles(page, [{ name: 'Plan.pdf', type: 'application/pdf', b64: pdfOf(4) }], { x: 600, y: 300 });
+  const menu = page.getByRole('menu', { name: 'Plan.pdf · 4 pages' });
+  await menu.waitFor({ timeout: 10_000 });
+  await menu.getByRole('menuitem', { name: /As its pages/ }).click();
+  const failed = page.getByRole('group', { name: 'Plan.pdf' });
+  await failed.getByText('Not uploaded: Hubtask cannot reach the server.', { exact: false }).waitFor({ timeout: 10_000 });
+  assert.equal(store.sent.filter(([what]) => what === 'place').length, 0, 'a page was placed though nothing was put');
+  assert.equal(await page.getByText('Something went wrong', { exact: false }).count(), 0, 'a crash was said');
+  assert.deepEqual(saved, []);
+  heal();
+  const all = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'FRAME').length === 4);
+  await failed.getByRole('button', { name: /^Try again/ }).click();
+  const elements = (await all).postDataJSON().elements;
+  assert.equal(elements.filter((e) => e.kind === 'IMAGE').length, 4);
+  assert.equal(store.sent.filter(([what]) => what === 'place').length, 4);
   assert.deepEqual(failures, []);
 });
 
