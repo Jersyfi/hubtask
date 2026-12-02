@@ -48,6 +48,9 @@ export interface Colours {
   inverse?: string;
 }
 
+/** The air around the objects of a picture, in the board's units, where no other is asked. */
+export const PICTURE_MARGIN = 32;
+
 /** How much of the board shows through a frame's field, as the screen draws it. */
 export const FRAME_FILL_OPACITY = 0.6;
 
@@ -181,7 +184,7 @@ export function linkHost(address: string): string {
 /** A whole SVG document of the objects given, cropped to them with a margin. */
 export function toSvg(elements: readonly Element[], options: PictureOptions): string {
   const { colours } = options;
-  const margin = options.margin ?? 32;
+  const margin = options.margin ?? PICTURE_MARGIN;
   const area = bounds(elements) ?? { left: 0, top: 0, right: 1, bottom: 1 };
   const left = area.left - margin;
   const top = area.top - margin;
