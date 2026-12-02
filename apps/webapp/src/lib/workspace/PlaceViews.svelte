@@ -43,12 +43,17 @@
 
   const place = $derived(containers.find(placeId));
   let placeModules = $state<readonly string[] | undefined>(undefined);
+  // Whether the place uses sprints: their read is refused where the option is off, so not asked.
+  let usesSprints = $state(false);
   $effect(() => {
     const at = placeId;
     placeModules = undefined;
+    usesSprints = false;
     if (!at) return;
     return untrack(() => modules.here(at, (next) => {
-      if (next.status === 'ready') placeModules = next.data.modules_on;
+      if (next.status !== 'ready') return;
+      placeModules = next.data.modules_on;
+      usesSprints = (next.data.options_on ?? []).includes('planning.sprints');
     }));
   });
 
@@ -62,7 +67,7 @@
   const isDesk = $derived(
     place?.type === 'COLLECTION' && actsAsDesk(entryTypes.all, entryTypesOffered(place.structure?.settings, 'TASK'), place.parent_id),
   );
-  const sprintsAt = $derived(isCollection && modulesOn.includes('PLANNING') ? placeId : undefined);
+  const sprintsAt = $derived(isCollection && modulesOn.includes('PLANNING') && usesSprints ? placeId : undefined);
   let sprintsRun = $state(false);
   let sprintName = $state<string | undefined>(undefined);
   $effect(() => {
@@ -78,7 +83,7 @@
     return untrack(() => savedViews.open(at));
   });
   // A hub's *Plan* shows *Sprints* only where one of its collections runs sprints (§6.3).
-  const hubCollections = $derived(tool === 'plan' && !isCollection && modulesOn.includes('PLANNING') ? containers.collectionsOf(placeId).map((each) => each.id) : []);
+  const hubCollections = $derived(tool === 'plan' && !isCollection && modulesOn.includes('PLANNING') && usesSprints ? containers.collectionsOf(placeId).map((each) => each.id) : []);
   let sprintRunners = $state<readonly string[]>([]);
   $effect(() => {
     const ids = hubCollections;

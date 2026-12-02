@@ -14,7 +14,7 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { COLLECTION, MANIFEST, ITEMS, signedIn, stub } from './fixture.mjs';
+import { COLLECTION, ITEMS, MANIFEST, modulesAt, signedIn, stub } from './fixture.mjs';
 import { describedBy } from './several.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -57,20 +57,24 @@ const SCHEDULE = {
 const BASELINE = { id: '01a0e2e0-0000-7000-8000-0000000f1b01', plan_id: COLLECTION.id, name: 'Agreed 1 Oct', taken_at: '2026-10-01T09:00:00Z', taken_by: null, entry_count: 3 };
 
 /** The collection's plan, with every write recorded and answered with what it makes. */
-async function plan(browser, width = 1280, schedule = SCHEDULE, { extra = () => undefined, at = `/collections/${COLLECTION.id}/plan` } = {}) {
+async function plan(browser, width = 1280, schedule = SCHEDULE, { extra = () => undefined, at = `/collections/${COLLECTION.id}/plan`, optionsOn } = {}) {
   const written = [];
+  const read = [];
   const { page, failures, context, unstubbed } = await signedIn(browser, width, 900, { timezoneId: 'UTC' });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
     // The collection's Timeline draws the plan's schedule where its planning module is on (§6.3).
-    if (path === `/containers/${COLLECTION.id}/modules`) return route.fulfill({ json: { modules_on: ['PLANNING'] } });
+    if (path === `/containers/${COLLECTION.id}/modules`) {
+      return route.fulfill({ json: optionsOn ? { modules_on: ['PLANNING'], options_on: optionsOn } : modulesAt(['PLANNING']) });
+    }
     if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: ['PLANNING'] } });
     if (path === `/collections/${COLLECTION.id}/sprints`) return route.fulfill({ json: { data: [], runs_sprints: false } });
     const method = request.method();
     const body = request.postDataJSON();
     if (method !== 'GET') written.push({ method, path, body });
+    else read.push(path);
     const answer = extra(path, method);
     if (answer !== undefined) return route.fulfill({ json: answer });
     if (path === `/plans/${COLLECTION.id}/schedule`) return route.fulfill({ json: schedule });
@@ -108,7 +112,7 @@ async function plan(browser, width = 1280, schedule = SCHEDULE, { extra = () => 
   await page.locator('.timeline .scroller').waitFor({ timeout: 15_000 });
   await page.getByRole('group', { name: 'Zoom' }).getByRole('button', { name: 'Days' }).click();
   await page.waitForTimeout(200);
-  return { page, failures, written, close: () => context.close(), unstubbed };
+  return { page, failures, written, read, close: () => context.close(), unstubbed };
 }
 
 /** A pointer press carried from one point to another, in steps, as a hand would. */
@@ -446,6 +450,15 @@ test('chromium: 1280 px — the plan fits, names its critical chain, trays the u
 
 // §7.5 on a phone, the chart first: each title stands above its bar as wide as the screen and
 // stays in view while the chart scrolls within itself; the bars start at the screen's start.
+test('chromium: 1280 px — a plan whose place uses no baselines, sprints or releases asks for none of them', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, read, close } = await plan(browser, 1280, SCHEDULE, { optionsOn: ['planning.estimates'] });
+  t.after(close);
+  await rowOf(page, FIRST).waitFor({ timeout: 5_000 });
+  assert.deepEqual(read.filter((path) => /\/(baselines|tolerance|sprints|releases)$/.test(path)), [], 'an option that is off is asked and refused');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: 375 px — the chart takes the width and its titles stand above the bars', async (t) => {
   const browser = await sharedChromium(t);
   const { page, close } = await plan(browser, 375);

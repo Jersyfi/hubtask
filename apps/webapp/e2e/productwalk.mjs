@@ -7,7 +7,7 @@
 // failed request and every answer of 400 or more - so a broken route, a refused list call or a
 // dialog that never closes fails the walk instead of passing every gate.
 
-import { ACCOUNT, INVITED, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, INVITED, MANIFEST, OTHER, modulesAt, signedIn, stub } from './fixture.mjs';
 import { fold, record } from './scalewalk-errors.mjs';
 
 /**
@@ -39,7 +39,7 @@ export async function productWalk(browser, { modules, answer, width = 1280, heig
       return route.fulfill({ json: { data: [ACCOUNT, OTHER, INVITED].filter((each) => asked.has(each.id)) } });
     }
     // A place's modules are the workspace's, unless the walk keeps its own.
-    if (/^\/containers\/[^/]+\/modules$/.test(path) && method === 'GET') return route.fulfill({ json: { modules_on: placeModules() } });
+    if (/^\/containers\/[^/]+\/modules$/.test(path) && method === 'GET') return route.fulfill({ json: modulesAt(placeModules()) });
     let body;
     try { body = request.postDataJSON(); } catch { body = undefined; }
     if (method !== 'GET') written.push({ method, path, body });

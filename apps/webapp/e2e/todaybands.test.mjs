@@ -14,7 +14,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 
-import { PERMISSIONS, fallback } from './fixture.mjs';
+import { PERMISSIONS, fallback, modulesAt } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -73,8 +73,8 @@ function stubFor({ modulesOn, asked, decided, twoHubs = false }) {
     }
     if (path.endsWith(`/api/v1/items/${DESK_ENTRY.id}/sla`)) return route.fulfill({ json: { data: [SLA_GOAL] } });
     if (path.endsWith(`/api/v1/items/${SOONER.id}/sla`)) return route.fulfill({ json: { data: [SOONER_GOAL] } });
-    if (path.endsWith(`/api/v1/containers/${HUB_2.id}/modules`)) return route.fulfill({ json: { modules_on: modulesOn } });
-    if (path.endsWith(`/api/v1/containers/${HUB.id}/modules`)) return route.fulfill({ json: { modules_on: modulesOn } });
+    if (path.endsWith(`/api/v1/containers/${HUB_2.id}/modules`)) return route.fulfill({ json: modulesAt(modulesOn) });
+    if (path.endsWith(`/api/v1/containers/${HUB.id}/modules`)) return route.fulfill({ json: modulesAt(modulesOn) });
     if (path.endsWith(`/api/v1/hubs/${HUB.id}/pages`)) {
       asked.push('pages');
       return route.fulfill({ json: { data: [REVIEW] } });

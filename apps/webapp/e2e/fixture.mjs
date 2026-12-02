@@ -155,6 +155,16 @@ export const CHILDREN = {
  * walks that count the hub's collections are not disturbed. Its done entries are relative to now:
  * two ticked minutes ago (*In the trolley*), two days ago and earlier (*Recently*, by use).
  */
+/**
+ * What `GET /containers/{id}/modules` answers for a place with `modulesOn`: Planning's options in
+ * use with it, as a hub of a workspace that switched none of them off answers. The web app asks a
+ * sprint, a release or a baseline only where its option is in `options_on`.
+ */
+export const modulesAt = (modulesOn) => ({
+  modules_on: modulesOn,
+  options_on: modulesOn.includes('PLANNING') ? ['planning.estimates', 'planning.sprints', 'planning.releases', 'planning.baselines'] : [],
+});
+
 export const GROCERY_LABELS = [
   { id: '01a0e2e0-0000-7000-8000-000000000081', name: 'Produce', color_token: 'label.green' },
   { id: '01a0e2e0-0000-7000-8000-000000000082', name: 'Dairy', color_token: 'label.blue' },
@@ -1087,7 +1097,7 @@ export function stub(route) {
   if (/\/api\/v1\/hubs\/[^/]+\/sample-entries$/.test(path) && request.method() === 'GET') return route.fulfill({ json: { samples: [] } });
   // A place's modules are the workspace's: a walk of the fixture switches none off below it.
   if (/\/api\/v1\/containers\/[^/]+\/modules$/.test(path) && request.method() === 'GET') {
-    return route.fulfill({ json: { modules_on: MANIFEST.modules_on ?? [] } });
+    return route.fulfill({ json: modulesAt(MANIFEST.modules_on ?? []) });
   }
   // The stream, **accepted and empty**: the connection is what the mark in the bar reads,
   // so a walk that refused it would draw *Reconnecting…* on every screenshot of every

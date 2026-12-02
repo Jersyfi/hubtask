@@ -252,12 +252,17 @@
 
   // The hub's own modules: the workspace's narrowed by the hub (UC-INS-21 check 11).
   let hubModules = $state<readonly string[] | undefined>(undefined);
+  // The options in use at the hub: a read of an option that is off is refused, so it is not asked.
+  let hubOptions = $state<readonly string[]>([]);
   $effect(() => {
     const at = hubId;
     hubModules = undefined;
+    hubOptions = [];
     if (!at) return;
     return untrack(() => modules.here(at, (next) => {
-      if (next.status === 'ready') hubModules = next.data.modules_on;
+      if (next.status !== 'ready') return;
+      hubModules = next.data.modules_on;
+      hubOptions = next.data.options_on ?? [];
     }));
   });
   const hereOn = $derived(hubModules === undefined ? [] : modulesHere(workspaceOn, hubModules));
@@ -273,11 +278,11 @@
   const hasDesk = $derived(collections.some(isDesk));
   const hubToolRows = $derived<readonly HubTool[]>(hubTools({ modulesOn: hereOn, hasDesk }));
 
-  // Which collections run sprints and their running sprint: one read each, only where planning is
-  // on at the hub. The same read answers the sprint mark, the collection's days and *Plan*'s figure.
+  // Which collections run sprints and their running sprint: one read each, only where the hub uses
+  // sprints. The same read answers the sprint mark, the collection's days and *Plan*'s figure.
   let sprinting = $state<Record<string, boolean>>({});
   let sprintsAt = $state<Record<string, SprintList['data']>>({});
-  const sprintIds = $derived(isOn('PLANNING') ? collections.map((each) => each.id).join(',') : '');
+  const sprintIds = $derived(isOn('PLANNING') && hubOptions.includes('planning.sprints') ? collections.map((each) => each.id).join(',') : '');
   $effect(() => {
     const ids = sprintIds === '' ? [] : sprintIds.split(',');
     return untrack(() => {
@@ -295,7 +300,7 @@
   // *Plan*'s figure (§2.4): the running sprint that ends first, else the next release.
   let releases = $state<ReleaseList['data']>([]);
   $effect(() => {
-    const at = isOn('PLANNING') ? hubId : undefined;
+    const at = isOn('PLANNING') && hubOptions.includes('planning.releases') ? hubId : undefined;
     releases = [];
     if (!at) return;
     return untrack(() => engine.subscribe<ReleaseList>({ path: releasesPath(at) }, (next) => {

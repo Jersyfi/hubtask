@@ -84,6 +84,7 @@
   import { items } from '../lib/data/items.svelte.ts';
   import { entryTypes } from '../lib/data/entrytypes.svelte.ts';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
+  import { modules } from '../lib/data/modules.svelte.ts';
   import { levelColour } from '../lib/data/levelorder.ts';
   import { levelLooks } from '../lib/entries/viewshow.ts';
   import { labelTokens } from '@hubtask/design-system';
@@ -139,9 +140,19 @@
   /** The baselines deleted behind an *Undo* not yet run out: off the screen, still on the server. */
   let leaving = $state<string[]>([]);
   const kept = $derived(baselines.filter((each) => !leaving.includes(each.id)));
+  // Whether the place uses baselines, which the baselines and the tolerance belong to: a read of an
+  // option that is off is refused, so neither is asked before the place's options say so.
+  let baselining = $state(false);
+  $effect(() => {
+    const at = planId;
+    baselining = false;
+    return untrack(() => modules.here(at, (next) => {
+      if (next.status === 'ready') baselining = (next.data.options_on ?? []).includes('planning.baselines');
+    }));
+  });
   $effect(() => {
     const path = schedulePath(planId, zone);
-    const listed = baselinesPath(planId);
+    const listed = baselining ? baselinesPath(planId) : undefined;
     if (isEntriesOnly) return;
     return untrack(() => {
       const stops = [
@@ -153,9 +164,9 @@
           }
           if (next.status === 'failed') refusal = renderProblem(next.error, messages).message;
         }),
-        engine.subscribe<PlanBaselineList>({ path: listed }, (next) => {
+        ...(listed ? [engine.subscribe<PlanBaselineList>({ path: listed }, (next) => {
           if (next.status === 'ready') baselines = next.data.data;
-        }),
+        })] : []),
       ];
       return () => stops.forEach((stop) => stop());
     });
@@ -166,7 +177,7 @@
   let tolerance = $state<PlanTolerance | undefined>(undefined);
   $effect(() => {
     const path = tolerancePath(planId, zone);
-    if (isEntriesOnly) return;
+    if (isEntriesOnly || !baselining) return;
     return untrack(() => engine.subscribe<PlanTolerance>({ path }, (next) => { if (next.status === 'ready') tolerance = next.data; }));
   });
   const mayShape = $derived(holds((rolePath && people.roleOf(rolePath, actor.account?.id, roleOrder())) ?? undefined, 'STRUCTURE').status === 'permitted');

@@ -255,12 +255,17 @@
   // The modules on where this place is (UC-INS-21 check 3): a hub narrows the workspace's, so its
   // screens are drawn for its own set, read beside the place; the workspace's until it answers.
   let placeModules = $state<readonly string[] | undefined>(undefined);
+  // The options in use here: a read of an option that is off is refused, so it is not asked.
+  let placeOptions = $state<readonly string[]>([]);
   $effect(() => {
     const at = id;
     placeModules = undefined;
+    placeOptions = [];
     if (!at) return;
     return untrack(() => modules.here(at, (next) => {
-      if (next.status === 'ready') placeModules = next.data.modules_on;
+      if (next.status !== 'ready') return;
+      placeModules = next.data.modules_on;
+      placeOptions = next.data.options_on ?? [];
     }));
   });
   const modulesOn = $derived(modulesHere(manifest.value?.modules_on, placeModules));
@@ -970,7 +975,7 @@
     container?.type === 'COLLECTION'
       && actsAsDesk(entryTypes.all, entryTypesOffered(container.structure?.settings, 'TASK'), container.parent_id),
   );
-  const sprintsAt = $derived(container?.type === 'COLLECTION' && modulesOn.includes('PLANNING') ? container.id : undefined);
+  const sprintsAt = $derived(container?.type === 'COLLECTION' && modulesOn.includes('PLANNING') && placeOptions.includes('planning.sprints') ? container.id : undefined);
   let sprintsRun = $state(false);
   let sprintName = $state<string | undefined>(undefined);
   $effect(() => {
@@ -1738,7 +1743,7 @@
 
     {#if container.type === 'HUB'}
       <!-- One line per product on here (user-experience.md §7.9), above the collections it is about. -->
-      <HubProductLines hubId={container.id} {modulesOn} collectionIds={collections.map((each) => each.id)} />
+      <HubProductLines hubId={container.id} {modulesOn} optionsOn={placeOptions} collectionIds={collections.map((each) => each.id)} />
       {#if collections.length === 0}
         <!-- §4.1: say what this place is for, and offer the one action. An archived hub keeps it in
              its place with the page's reason as a bubble, as the head's own actions do
@@ -1768,7 +1773,7 @@
         <!-- The collections as cards with what counts in each (ux-inventory.md §E4), the way to a
              new one the last card, where they are. -->
         <!-- No card to create one: *New ▾* in the head and ＋ on *Collections* make it (the mockup). -->
-        <CollectionCards {collections} planning={modulesOn.includes('PLANNING')} />
+        <CollectionCards {collections} planning={modulesOn.includes('PLANNING') && placeOptions.includes('planning.sprints')} />
       {/if}
       <!-- What changed last in the hub's collections (user-experience.md §7.9). -->
       <HubActivity hubId={container.id} {modulesOn} />

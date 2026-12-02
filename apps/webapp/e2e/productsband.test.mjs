@@ -13,7 +13,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 
-import { MANIFEST, PERMISSIONS, ROLES, fallback } from './fixture.mjs';
+import { MANIFEST, PERMISSIONS, ROLES, fallback, modulesAt } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -131,7 +131,7 @@ function stubFor({ modulesOn, hubModules, deskless = false, role, deskFlow = fal
     if (path.endsWith('/api/v1/meta/capabilities')) {
       return route.fulfill({ json: { product_version: '0.9.0', api_version: 'v1', tenancy_mode: 'single', item_types: deskFlow ? MANIFEST.item_types : [], supported_locales: [{ locale: 'en', direction: 'ltr' }, { locale: 'de', direction: 'ltr' }], workspace_permissions: PERMISSIONS.OWNER, modules_on: modulesOn, ...(role ? { roles: ROLES } : {}) } });
     }
-    if (path.endsWith(`/api/v1/containers/${HUB.id}/modules`)) return route.fulfill({ json: { modules_on: hubModules ?? modulesOn } });
+    if (path.endsWith(`/api/v1/containers/${HUB.id}/modules`)) return route.fulfill({ json: modulesAt(hubModules ?? modulesOn) });
     if (path.endsWith('/api/v1/agents')) return route.fulfill({ json: { data: AGENTS } });
     if (path.endsWith('/api/v1/agent-requests')) return route.fulfill({ json: { data: [HELD] } });
     if (path.endsWith(`/api/v1/agents/${AGENTS[1].id}/jobs`)) return route.fulfill({ json: { data: JOBS } });

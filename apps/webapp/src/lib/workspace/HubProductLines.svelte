@@ -41,12 +41,16 @@
     hubId: string;
     /** The modules on at this hub: the workspace's, narrowed by the hub. */
     modulesOn: readonly string[];
+    /** The options in use at this hub: a read of one that is off is refused, so it is not asked. */
+    optionsOn: readonly string[];
     collectionIds: readonly string[];
   }
 
-  const { hubId, modulesOn, collectionIds }: Props = $props();
+  const { hubId, modulesOn, optionsOn, collectionIds }: Props = $props();
 
   const planning = $derived(modulesOn.includes('PLANNING'));
+  const releasing = $derived(planning && optionsOn.includes('planning.releases'));
+  const sprinting = $derived(planning && optionsOn.includes('planning.sprints'));
   const knowledge = $derived(modulesOn.includes('KNOWLEDGE'));
   const assets = $derived(modulesOn.includes('ASSETS'));
   const boarding = $derived(modulesOn.includes('WHITEBOARD'));
@@ -71,10 +75,10 @@
   let health = $state<CmdbHealth | undefined>(undefined);
   follow<CmdbHealth>(() => (assets ? healthPath(hubId) : undefined), (data) => (health = data));
   let releases = $state<ReleaseList['data'] | undefined>(undefined);
-  follow<ReleaseList>(() => (planning ? releasesPath(hubId) : undefined), (data) => (releases = data.data));
+  follow<ReleaseList>(() => (releasing ? releasesPath(hubId) : undefined), (data) => (releases = data.data));
 
   let sprintsAt = $state<Record<string, SprintList['data']>>({});
-  const sprintKey = $derived(planning ? collectionIds.join(',') : '');
+  const sprintKey = $derived(sprinting ? collectionIds.join(',') : '');
   $effect(() => {
     const ids = sprintKey === '' ? [] : sprintKey.split(',');
     return untrack(() => {
@@ -87,7 +91,7 @@
     });
   });
   // The plan has answered once every collection's sprints and the releases are read.
-  const planRead = $derived(releases !== undefined && collectionIds.every((id) => sprintsAt[id] !== undefined));
+  const planRead = $derived((!releasing || releases !== undefined) && (!sprinting || collectionIds.every((id) => sprintsAt[id] !== undefined)));
 
   const today = $derived(todayIn(actor.zone));
   const weekFrom = $derived(weekOf(today, firstWeekdayOf(actor.weekStart, messages.locale, manifest.supportedLocales, workspace.weekStartAbove)).from);
