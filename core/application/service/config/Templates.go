@@ -664,6 +664,11 @@ func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hu
 				base = took
 			}
 			base = withoutGoalSets(withoutTemplatePages(withoutSamples(base)))
+			if !hub.IsZero() {
+				if base, err = d.withGivenOptions(ctx, actor, base, now.Document, document); err != nil {
+					return err
+				}
+			}
 			changes := domain.ThreeWay(base, now.Document, document)
 			for _, change := range changes {
 				upgrades = append(upgrades, usecase.Output{
@@ -946,6 +951,73 @@ func (d Desk) relevelOf(ctx context.Context, actor appshared.ActorContext, p *pl
 	}
 	for i := range out {
 		out[i]["entries"] = entries[i]
+	}
+	return out, nil
+}
+
+// withGivenOptions counts a hub's option as the base's where the base names none and the hub holds
+// it at the standard set's value, or the newer version switches it on. Switching a product on at a
+// hub stores each option's value there (levels application.md §3.2): the set the hub was given, not
+// a change of its own; and an option switched on hides nothing, as a bundle adds a product it
+// switches on (configuration.md §8). Otherwise a newer version's options were a conflict, left out
+// by default, and its ladder refused for want of Own levels.
+func (d Desk) withGivenOptions(
+	ctx context.Context, actor appshared.ActorContext, base, ours, theirs domain.Document,
+) (domain.Document, error) {
+	listed, err := d.Catalogue.Invoke(ctx, "ListModules", actor, usecase.Input{})
+	if err != nil {
+		return nil, err
+	}
+	plain, err := normalise(listed)
+	if err != nil {
+		return nil, err
+	}
+	answer, _ := plain.(map[string]any)
+	standard := map[string]string{}
+	rows, _ := answer["modules"].([]any)
+	for _, raw := range rows {
+		row, _ := raw.(map[string]any)
+		options, _ := row[optionsAttribute].([]any)
+		for _, each := range options {
+			option, _ := each.(map[string]any)
+			value := module.ValueOff
+			if text(option["value"]) == module.ValueOn {
+				value = module.ValueOn
+			}
+			standard[strings.ToLower(text(row["module"]))+"."+text(option["option"])] = value
+		}
+	}
+	out, cloned := base, false
+	for key, block := range ours[sectionModules] {
+		held, _ := block[optionsAttribute].(map[string]any)
+		before, _ := base[sectionModules][key][optionsAttribute].(map[string]any)
+		wanted, _ := theirs[sectionModules][key][optionsAttribute].(map[string]any)
+		given := maps.Clone(before)
+		for option, value := range held {
+			_, named := before[option]
+			if !named && (standard[key+"."+option] == text(value) || text(wanted[option]) == module.ValueOn) {
+				if given == nil {
+					given = map[string]any{}
+				}
+				given[option] = value
+			}
+		}
+		if len(given) == len(before) {
+			continue
+		}
+		if !cloned {
+			out, cloned = maps.Clone(base), true
+			out[sectionModules] = maps.Clone(base[sectionModules])
+			if out[sectionModules] == nil {
+				out[sectionModules] = domain.Section{}
+			}
+		}
+		with := maps.Clone(out[sectionModules][key])
+		if with == nil {
+			with = domain.Block{}
+		}
+		with[optionsAttribute] = given
+		out[sectionModules][key] = with
 	}
 	return out, nil
 }

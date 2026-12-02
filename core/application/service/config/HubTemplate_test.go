@@ -4,6 +4,7 @@
 package config
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -117,4 +118,60 @@ func listedAt(t *testing.T, f fixture, hub string) map[string]usecase.Output {
 		byKey[row["key"].(string)] = row
 	}
 	return byKey
+}
+
+// A hub's options that hold the standard set, or that the newer version switches on, are no change
+// of its own: switching a product on at a hub stores each option there, and an upgrade that switches
+// one of them on took it as a conflict and left it, so the newer ladder was refused for want of Own
+// levels. An option the hub left out of the standard set itself stays a conflict.
+func TestAnUpgradeTakesAnOptionTheHubWasGiven(t *testing.T) {
+	f := hubFixture()
+	f.world.moduleOptions = []any{
+		map[string]any{"option": "own_levels", "value": "AVAILABLE", "source": "WORKSPACE"},
+		map[string]any{"option": "approvals", "value": "ON", "source": "WORKSPACE"},
+	}
+	invoke(t, PublishConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{
+		"key": "team", "name": "Team", "document": map[string]any{},
+		"hub_document": map[string]any{"modules": map[string]any{"workflows": map[string]any{"switch": "ON"}}},
+	})
+	for _, hub := range []string{"", supportHub} {
+		in := usecase.Input{"key": "team"}
+		if hub != "" {
+			in["hub_id"] = hub
+		}
+		take := invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, in)
+		invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{
+			"document": take["document"], "plan_hash": take["plan_hash"], "template": take["template"],
+			"mode": take["mode"], "hub_id": take["hub_id"], "acknowledge": true,
+		})
+	}
+	invoke(t, PublishConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{
+		"key": "team", "name": "Team", "document": map[string]any{},
+		"hub_document": map[string]any{"modules": map[string]any{"workflows": map[string]any{"switch": "ON", "options": map[string]any{"own_levels": "ON"}}}},
+	})
+	for _, each := range []struct {
+		name, ownLevels, state string
+	}{{"held at the standard set", "OFF", "TAKE"}, {"switched on by the newer version", "OFF", "TAKE"}, {"approvals left out by the hub", "OFF", "CONFLICT"}} {
+		f.world.hubModuleOptions = []any{
+			map[string]any{"option": "own_levels", "value": each.ownLevels, "source": "HUB"},
+			map[string]any{"option": "approvals", "value": "ON", "source": "HUB"},
+		}
+		if each.name == "switched on by the newer version" {
+			// The workspace's set holds Own levels now, which the hub was not given.
+			f.world.moduleOptions[0] = map[string]any{"option": "own_levels", "value": "ON", "source": "WORKSPACE"}
+		}
+		if each.state == "CONFLICT" {
+			f.world.hubModuleOptions[1] = map[string]any{"option": "approvals", "value": "OFF", "source": "HUB"}
+		}
+		plan := invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": "team", "hub_id": supportHub})
+		var states []any
+		for _, change := range plan["upgrade"].([]usecase.Output) {
+			if change["path"] == "modules.workflows.options" {
+				states = append(states, change["state"])
+			}
+		}
+		if !slices.Equal(states, []any{each.state}) {
+			t.Errorf("%s: the options are %v, want %s", each.name, states, each.state)
+		}
+	}
 }
