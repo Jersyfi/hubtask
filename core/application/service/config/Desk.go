@@ -486,7 +486,7 @@ func (d Desk) planOf(now current, desired domain.Document, mode domain.Mode) pla
 			}
 		}
 	}
-	changes := inPositionOrder(domain.Diff(now.Document, p.Target))
+	changes := calculatedLast(inPositionOrder(domain.Diff(now.Document, p.Target)))
 	var removals []operation
 	var settingChanges []domain.BlockChange
 	for _, s := range append(now.sections(), section{name: sectionSettings}) {
@@ -964,6 +964,34 @@ func inPositionOrder(changes []domain.BlockChange) []domain.BlockChange {
 		changes[slot] = added[i]
 	}
 	return changes
+}
+
+// calculatedLast defines a section's new CALCULATED fields after its other new fields: a formula
+// is compiled against the fields that exist when it is defined, and it reads the document's own.
+func calculatedLast(changes []domain.BlockChange) []domain.BlockChange {
+	for _, section := range []string{sectionFields, sectionCollectionFields} {
+		var slots []int
+		var added []domain.BlockChange
+		for i, change := range changes {
+			if change.Section == section && change.Op == domain.OpAdd {
+				slots, added = append(slots, i), append(added, change)
+			}
+		}
+		slices.SortStableFunc(added, func(a, b domain.BlockChange) int {
+			return calculated(a.After) - calculated(b.After)
+		})
+		for i, slot := range slots {
+			changes[slot] = added[i]
+		}
+	}
+	return changes
+}
+
+func calculated(block domain.Block) int {
+	if block["kind"] == "CALCULATED" {
+		return 1
+	}
+	return 0
 }
 
 // levelPosition is a new level's position; one that names none is inserted after those that do.

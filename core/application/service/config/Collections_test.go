@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"slices"
 	"testing"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
@@ -360,5 +361,36 @@ func TestAFieldsNameTravelsAndIsChangedInPlace(t *testing.T) {
 	changed := f.world.inputs["UpdateCustomField"]
 	if len(changed) != 1 || changed[0]["name"] != "How bad" {
 		t.Errorf("the field was changed with %v, defined with %v", changed, f.world.inputs["DefineCustomField"])
+	}
+}
+
+// A CALCULATED field is defined after the fields of the same document, which its formula may read:
+// DefineCustomField compiles the formula against the fields that exist, and in the order of their
+// keys scaled agile's cost of delay came before two of its inputs (fields.formula_invalid).
+func TestACalculatedFieldIsDefinedAfterTheFieldsItReads(t *testing.T) {
+	f := newFixture()
+	f.world.fields = map[string]map[string]any{}
+	document := map[string]any{"fields": map[string]any{
+		"feature_business_value":   map[string]any{"name": "Business value", "kind": "NUMBER"},
+		"feature_cost_of_delay":    map[string]any{"name": "Cost of delay", "kind": "CALCULATED", "formula": "entry.custom_fields.feature_business_value + entry.custom_fields.feature_risk_reduction"},
+		"feature_risk_reduction":   map[string]any{"name": "Risk reduction", "kind": "NUMBER"},
+		"feature_time_criticality": map[string]any{"name": "Time criticality", "kind": "NUMBER"},
+	}}
+	in := usecase.Input{"document": document, "mode": "MERGE"}
+	plan := invoke(t, PlanConfig{f.desk}.Descriptor(), person, in)
+	if plan["plan_hash"] == nil {
+		t.Fatalf("plan %v", plan)
+	}
+	in["plan_hash"], in["acknowledge"] = plan["plan_hash"], true
+	if applied := invoke(t, ApplyConfig{f.desk}.Descriptor(), person, in); applied["state"] != "APPLIED" {
+		t.Fatalf("not applied: %v", applied)
+	}
+	var keys []any
+	for _, defined := range f.world.inputs["DefineCustomField"] {
+		keys = append(keys, defined["key"])
+	}
+	want := []any{"feature_business_value", "feature_risk_reduction", "feature_time_criticality", "feature_cost_of_delay"}
+	if !slices.Equal(keys, want) {
+		t.Errorf("the fields were defined in the order %v, want %v", keys, want)
 	}
 }
