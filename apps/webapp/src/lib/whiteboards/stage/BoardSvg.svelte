@@ -132,8 +132,8 @@
     .dot { fill: var(--border-default); }
     .grid { pointer-events: none; opacity: 0.6; }
     .grid.on { opacity: 1; }
-    /* A frame is a lighter field the dots still show through, its edge one hairline. */
-    .frame > path { fill: var(--bg-canvas); fill-opacity: 0.6; stroke: var(--border-strong); }
+    /* A frame is a lighter field the dots still show through (`FRAME_FILL_OPACITY`, the export's too), its edge one hairline. */
+    .frame > path { fill: var(--bg-canvas); stroke: var(--border-strong); }
     .frame-name { fill: var(--text-secondary); font-size: var(--fs-100); font-weight: var(--fw-semibold); }
     /* Chosen, the selection's outline is the frame's one line and its name stands in the accent (scene select). */
     .frame.chosen > path { stroke: none; }

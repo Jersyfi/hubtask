@@ -6,7 +6,7 @@
   // so it stays legible at any size and is hidden from a screen reader as decoration.
 
   import { tokens } from '@hubtask/design-system';
-  import { bounds, connectorPath, drawingOrder, hasHead, outlinePath, strokePath, tableShape, turnTransform, widthsOf, type Element } from '@hubtask/whiteboard';
+  import { FRAME_FILL_OPACITY, bounds, connectorPath, drawingOrder, hasHead, outlinePath, strokePath, tableShape, turnTransform, widthsOf, type Element } from '@hubtask/whiteboard';
 
   import { BOARD_COLOURS } from '../data/whiteboards.svelte.ts';
 
@@ -29,7 +29,7 @@
 <svg class="thumb" {viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   {#each drawn as e (e.id)}
     {#if e.kind === 'FRAME'}
-      <path class="frame" d={outlinePath(e)} style:stroke={colour(e, 'fg')} vector-effect="non-scaling-stroke" />
+      <path class="frame" d={outlinePath(e)} fill-opacity={FRAME_FILL_OPACITY} style:stroke={colour(e, 'fg')} vector-effect="non-scaling-stroke" />
     {:else if e.kind === 'CONNECTOR'}
       <path class="line" d={connectorPath(e, byId)} vector-effect="non-scaling-stroke" />
     {:else if e.kind === 'STROKE'}
@@ -50,7 +50,7 @@
 
 <style>
   .thumb { display: block; inline-size: 100%; block-size: 100%; }
-  .frame { fill: var(--bg-canvas); fill-opacity: 0.6; stroke: var(--border-strong); stroke-width: 1.5; }
+  .frame { fill: var(--bg-canvas); stroke: var(--border-strong); stroke-width: 1.5; }
   .line { fill: none; stroke: var(--text-subtle); stroke-width: 1.5; }
   .object { fill: var(--bg-raised); stroke: var(--border-default); stroke-width: 1; }
   .object.sticky { stroke: none; }
