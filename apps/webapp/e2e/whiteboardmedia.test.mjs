@@ -1,0 +1,530 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// Pictures, files and a PDF's pages on a board (specification-client.md §8.1-§8.4, §15.2):
+// UC-CNV-08 checks 5, 6 and 7. Files dropped (a DataTransfer built in the page), pasted and chosen
+// several at once land in a grid at the drop point, a picture in its own proportion and a HEIC as
+// a file card, as one step; a placeholder with its share and Cancel, a failed upload with its reason,
+// Try again and Remove; a PDF as its card or as its pages, each page a picture in a frame of its own
+// in a row, and a longer one saying how many pages it has; a picture's corner keeping its proportion;
+// plain text pasted as one note per line, and past the board's room said; the emoji from Insert at
+// size 48; a second page seeing a dropped picture only once the board holds its file; a reader
+// dropping nothing; a board of pictures, pages and cards left alone writing nothing. Mouse and
+// keyboard; Chromium.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join, dirname } from 'node:path';
+
+import { Board, Doc } from '@hubtask/whiteboard';
+
+import { sharedChromium } from './browser.mjs';
+import { serve } from './serve.mjs';
+import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+
+const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const served = await serve(DIST);
+test.after(() => served.close());
+
+const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000d0e1';
+const NOTE = { id: 'n1', kind: 'STICKY', x: -600, y: -400, width: 160, height: 120, text: 'Loose', color_token: 'amber' };
+const boardOf = (elements, writable = true) => ({
+  id: BOARD_ID, hub_id: HUB.id, title: 'Media', element_count: elements.length, elements, writable, trashed_at: null,
+  scene_bytes: JSON.stringify(elements).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z',
+  updated_by: OTHER.id, updated_at: '2026-12-02T09:00:00Z', version: 1, scene_version: 2,
+});
+
+/** A minimal PDF of n pages, each with its number in large type. */
+function pdfOf(n) {
+  const objects = ['', '<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const kids = [];
+  for (let i = 0; i < n; i += 1) {
+    const at = 4 + i * 2;
+    const stream = `BT /F1 96 Tf 150 450 Td (Page ${i + 1}) Tj ET`;
+    kids.push(`${at} 0 R`);
+    objects[at] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${at + 1} 0 R >>`;
+    objects[at + 1] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+  }
+  objects[2] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`;
+  let out = '%PDF-1.4\n';
+  const offsets = [];
+  for (let k = 1; k < objects.length; k += 1) { offsets[k] = out.length; out += `${k} 0 obj\n${objects[k]}\nendobj\n`; }
+  const xref = out.length;
+  out += `xref\n0 ${objects.length}\n0000000000 65535 f \n${offsets.slice(1).map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1').toString('base64');
+}
+
+/**
+ * The media of this walk's workspace: staging, the bytes, the confirmation that judges the type,
+ * the record and its download, and the board's placing. `hold` keeps a file's bytes until the walk
+ * lets them go; `refuse` answers a file's confirmation as the server does for a type it does not
+ * see in the bytes, once.
+ */
+function mediaStore() {
+  const objects = new Map();
+  const sent = [];
+  const held = new Map();
+  const refused = new Set();
+  const placing = { gate: undefined };
+  let next = 0;
+  const later = new Date(Date.now() + 10 * 60_000).toISOString();
+  const recordOf = (id) => {
+    const o = objects.get(id);
+    return { id, usage: 'ATTACHMENT', status: o.ready ? 'READY' : 'PENDING', file_name: o.name, content_type: o.type, size: o.size, ref_count: o.placed ? 1 : 0, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z' };
+  };
+  return {
+    sent, objects, placing,
+    hold(name) { let release; const gate = new Promise((resolve) => (release = resolve)); held.set(name, gate); return release; },
+    refuse(name) { refused.add(name); },
+    async answer(route, path, method) {
+      const request = route.request();
+      if (path === '/media' && method === 'POST') {
+        const body = request.postDataJSON();
+        next += 1;
+        const id = `01a0e2e0-0000-7000-8000-${String(next).padStart(12, '0')}`;
+        objects.set(id, { name: body.file_name, type: body.content_type ?? 'application/octet-stream', size: body.size, bytes: Buffer.alloc(0) });
+        sent.push(['stage', body.file_name]);
+        return route.fulfill({ status: 201, json: { ...recordOf(id), upload: { url: `${served.origin}/api/v1/media/${id}:content?token=up`, method: 'PUT', expires_at: later } } });
+      }
+      const bytes = /^\/media\/([^/:]+):content$/.exec(path);
+      if (bytes && method === 'PUT') {
+        const o = objects.get(bytes[1]);
+        const gate = held.get(o.name);
+        if (gate) await gate;
+        o.bytes = request.postDataBuffer() ?? Buffer.alloc(0);
+        sent.push(['bytes', o.name]);
+        return route.fulfill({ status: 204 });
+      }
+      if (bytes) {
+        const o = objects.get(bytes[1]);
+        return route.fulfill({ status: 200, contentType: o?.type ?? 'application/octet-stream', body: o?.bytes ?? Buffer.alloc(0) });
+      }
+      const confirm = /^\/media\/([^/:]+):confirm$/.exec(path);
+      if (confirm) {
+        const o = objects.get(confirm[1]);
+        if (refused.delete(o.name)) {
+          sent.push(['refused', o.name]);
+          return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({ status: 422, code: 'media.type_mismatch', params: { claimed: o.type } }) });
+        }
+        o.ready = true;
+        sent.push(['confirm', o.name]);
+        return route.fulfill({ json: recordOf(confirm[1]) });
+      }
+      const one = /^\/media\/([^/:]+)$/.exec(path);
+      if (one && objects.has(one[1])) {
+        return route.fulfill({ json: { ...recordOf(one[1]), download: { url: `${served.origin}/api/v1/media/${one[1]}:content?token=down`, method: 'GET', expires_at: later } } });
+      }
+      const place = new RegExp(`/whiteboards/${BOARD_ID}/media$`).exec(path);
+      if (place && method === 'POST') {
+        const { media_id: id } = request.postDataJSON();
+        if (placing.gate) await placing.gate;
+        const o = objects.get(id);
+        if (o) o.placed = true;
+        sent.push(['place', o?.name]);
+        return route.fulfill({ json: { media_id: id } });
+      }
+      return false;
+    },
+  };
+}
+
+async function open(browser, { elements = [NOTE], writable = true, clock = false, live, media = mediaStore(), width = 1440, height = 900 } = {}) {
+  const { page, context, failures } = await signedIn(browser, width, height);
+  if (clock) await page.clock.install();
+  const saved = [];
+  const reads = [];
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    if (live) { live.connect(ws); return; }
+    ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
+  });
+  await context.unroute('**/api/v1/**');
+  await context.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const method = request.method();
+    const path = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
+    if (path === `/whiteboards/${BOARD_ID}` && method === 'PATCH') {
+      const body = request.postDataJSON();
+      saved.push(body);
+      return route.fulfill({ json: boardOf(body.elements ?? elements) });
+    }
+    if (path === `/whiteboards/${BOARD_ID}`) { reads.push(path); return route.fulfill({ json: boardOf(elements, writable) }); }
+    if (path === `/whiteboards/${BOARD_ID}/comments`) return route.fulfill({ json: { data: [] } });
+    if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    if (/\/containers\/[^/]+\/modules$/.test(path)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    if ((await media.answer(route, path, method)) === false) return stub(route);
+    return undefined;
+  });
+  await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  const canvas = page.getByRole('application');
+  await canvas.waitFor({ timeout: 20_000 });
+  await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), writable ? 'Saved' : 'Read only', { timeout: 10_000 });
+  return { page, context, failures, saved, reads, canvas, media };
+}
+
+/** The window point of a board point. */
+async function screenOf(page, x, y) {
+  return page.getByRole('application').evaluate((svg, [bx, by]) => {
+    const [vx, vy, vw] = svg.getAttribute('viewBox').split(/\s+/u).map(Number);
+    const rect = svg.getBoundingClientRect();
+    const zoom = rect.width / vw;
+    return { x: rect.x + (bx - vx) * zoom, y: rect.y + (by - vy) * zoom };
+  }, [x, y]);
+}
+
+/** The board point at a window point. */
+async function boardOfPoint(page, x, y) {
+  return page.getByRole('application').evaluate((svg, [cx, cy]) => {
+    const [vx, vy, vw] = svg.getAttribute('viewBox').split(/\s+/u).map(Number);
+    const rect = svg.getBoundingClientRect();
+    const zoom = rect.width / vw;
+    return { x: vx + (cx - rect.x) / zoom, y: vy + (cy - rect.y) / zoom };
+  }, [x, y]);
+}
+
+/**
+ * Files built in the page - a picture drawn on a canvas at its size, a PDF's or any file's bytes -
+ * dragged over the element at a window point and let go there, as the browser hands a drop to the
+ * page. Answers the drop outline's words while the files were over the board, and whether the
+ * board took the drop (so the browser does not open the file).
+ */
+function dropFiles(page, specs, at, { isDropped = true } = {}) {
+  return page.evaluate(async ({ specs, at, isDropped }) => {
+    const files = [];
+    for (const s of specs) {
+      if (s.b64) {
+        const raw = atob(s.b64);
+        files.push(new File([Uint8Array.from(raw, (c) => c.charCodeAt(0))], s.name, { type: s.type }));
+      } else if (s.width) {
+        const canvas = document.createElement('canvas');
+        canvas.width = s.width;
+        canvas.height = s.height;
+        canvas.getContext('2d').fillRect(0, 0, s.width, s.height);
+        files.push(new File([await new Promise((done) => canvas.toBlob(done, s.type))], s.name, { type: s.type }));
+      } else files.push(new File([new Uint8Array(s.size ?? 64)], s.name, { type: s.type }));
+    }
+    const transfer = new DataTransfer();
+    for (const file of files) transfer.items.add(file);
+    const target = document.elementFromPoint(at.x, at.y);
+    const event = (type) => new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer, clientX: at.x, clientY: at.y });
+    target.dispatchEvent(event('dragenter'));
+    const over = event('dragover');
+    target.dispatchEvent(over);
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const said = document.querySelector('[data-board-drop]')?.textContent.replace(/\s+/gu, ' ').trim() ?? null;
+    if (!isDropped) return { said, isTaken: over.defaultPrevented };
+    const drop = event('drop');
+    document.elementFromPoint(at.x, at.y).dispatchEvent(drop);
+    return { said, isTaken: drop.defaultPrevented };
+  }, { specs, at, isDropped });
+}
+
+/** Pastes clipboard data on the focused board: files, or strings by their type. */
+const paste = (page, { files = [], data = {} }) => page.evaluate(async ({ files, data }) => {
+  const transfer = new DataTransfer();
+  for (const s of files) {
+    const canvas = document.createElement('canvas');
+    canvas.width = s.width;
+    canvas.height = s.height;
+    canvas.getContext('2d').fillRect(0, 0, s.width, s.height);
+    transfer.items.add(new File([await new Promise((done) => canvas.toBlob(done, s.type))], s.name, { type: s.type }));
+  }
+  for (const [type, value] of Object.entries(data)) transfer.setData(type, value);
+  window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+}, { files, data });
+
+/** Waits for a save whose scene the test accepts, registered before the act that causes it. */
+function saveWhere(page, accepts) {
+  return page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID) && accepts(request.postDataJSON().elements ?? []), { timeout: 20_000 });
+}
+const media = (elements) => elements.filter((e) => e.kind === 'IMAGE' || e.kind === 'FILE');
+const centreOf = (e) => ({ x: e.x + e.width / 2, y: e.y + e.height / 2 });
+
+test('chromium: two pictures and a HEIC dropped land in a grid at the drop point, each picture in its own proportion, as one step (UC-CNV-08 checks 5 and 6)', async (t) => {
+  // An empty board: nothing at the drop point for the grid to step aside from.
+  const { page, context, failures, reads, canvas, media: store } = await open(await sharedChromium(t), { elements: [] });
+  t.after(() => context.close());
+  await canvas.focus();
+  const readsBefore = reads.length;
+  // The middle of the board, clear of its islands.
+  const stage = await canvas.boundingBox();
+  const at = { x: Math.round(stage.x + stage.width / 2), y: Math.round(stage.y + stage.height / 2) };
+  const point = await boardOfPoint(page, at.x, at.y);
+  const saving = saveWhere(page, (elements) => media(elements).length === 3);
+  const { said, isTaken } = await dropFiles(page, [
+    { name: 'Workshop.png', type: 'image/png', width: 600, height: 400 },
+    { name: 'Wireframe.jpg', type: 'image/jpeg', width: 300, height: 400 },
+    { name: 'Team.heic', type: 'image/heic', size: 2048 },
+  ], at);
+  // While over the board it says what lands and where; a browser names no file before the drop.
+  assert.equal(said, 'Let go to put 3 files here 2 pictures and 1 file · side by side, where you let go');
+  assert.ok(isTaken, 'the board took the drop');
+  const elements = (await saving).postDataJSON().elements;
+  const [workshop, wireframe, team] = media(elements);
+  // The order given; a picture as itself in its proportion, its longer side at most 480; a HEIC a card.
+  assert.deepEqual([workshop.kind, workshop.width, workshop.height], ['IMAGE', 480, 320]);
+  assert.deepEqual([wireframe.kind, wireframe.width, wireframe.height], ['IMAGE', 300, 400]);
+  assert.equal(team.kind, 'FILE');
+  // A grid of two columns at the drop point: the second beside the first, the third below them.
+  assert.ok(Math.abs(centreOf(workshop).y - centreOf(wireframe).y) < 1 && centreOf(wireframe).x > centreOf(workshop).x + workshop.width / 2, 'the second picture stands beside the first');
+  assert.ok(team.y >= Math.max(workshop.y + workshop.height, wireframe.y + wireframe.height), 'the card stands below the pictures');
+  const all = [workshop, wireframe, team];
+  const left = Math.min(...all.map((e) => e.x));
+  const right = Math.max(...all.map((e) => e.x + e.width));
+  const top = Math.min(...all.map((e) => e.y));
+  const bottom = Math.max(...all.map((e) => e.y + e.height));
+  assert.ok(Math.abs((left + right) / 2 - point.x) < 40 && Math.abs((top + bottom) / 2 - point.y) < 40, `the grid ${JSON.stringify([left, top, right, bottom])} is centred at the drop point ${JSON.stringify(point)}`);
+  // Each file the board holds before its object is written; the board itself is not read again.
+  assert.deepEqual(store.sent.filter(([what]) => what === 'place').map(([, name]) => name).sort(), ['Team.heic', 'Wireframe.jpg', 'Workshop.png']);
+  assert.equal(reads.length, readsBefore, 'a drop read the board again');
+  await canvas.locator('image').first().waitFor({ timeout: 5_000 });
+  // One undo takes the whole drop back, one redo brings it again.
+  const undone = saveWhere(page, (all2) => media(all2).length === 0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await undone;
+  const redone = saveWhere(page, (all2) => media(all2).length === 3);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await redone;
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a placeholder says how far its file is and Cancel puts nothing; a failed upload says why, Try again puts it, Remove takes it away (UC-CNV-08 check 5)', async (t) => {
+  const { page, context, failures, saved, canvas, media: store } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  await canvas.focus();
+  const release = store.hold('Review.mov');
+  await dropFiles(page, [{ name: 'Review.mov', type: 'video/quicktime', size: 4096 }], { x: 700, y: 400 });
+  const placeholder = page.getByRole('group', { name: 'Review.mov' });
+  await placeholder.waitFor({ timeout: 5_000 });
+  assert.equal(await placeholder.getByRole('progressbar', { name: 'Uploading Review.mov' }).getAttribute('value'), '0');
+  assert.match(await placeholder.textContent(), /0\s?%/u);
+  await placeholder.getByRole('button', { name: 'Cancel' }).click();
+  await placeholder.waitFor({ state: 'detached', timeout: 5_000 });
+  release();
+  // Two more: one the server refuses, one that lands; the cancelled file is in no save.
+  store.refuse('Clip.mp4');
+  store.refuse('Other.mp4');
+  const landing = saveWhere(page, (elements) => media(elements).length === 1);
+  await dropFiles(page, [{ name: 'Clip.mp4', type: 'video/mp4', size: 2048 }, { name: 'Other.mp4', type: 'video/mp4', size: 2048 }, { name: 'Brief.txt', type: 'text/plain', size: 32 }], { x: 700, y: 400 });
+  await landing;
+  const failed = page.getByRole('group', { name: 'Clip.mp4' });
+  await failed.getByText('Not uploaded: The file does not look like video/mp4.', { exact: false }).waitFor({ timeout: 5_000 });
+  assert.ok(saved.every((body) => (body.elements ?? []).every((e) => e.kind !== 'FILE' || store.objects.get(e.media_id)?.name === 'Brief.txt')), 'only the file that came up is on the board');
+  const again = saveWhere(page, (elements) => media(elements).length === 2);
+  await failed.getByRole('button', { name: 'Try again' }).click();
+  await again;
+  await failed.waitFor({ state: 'detached', timeout: 5_000 });
+  const other = page.getByRole('group', { name: 'Other.mp4' });
+  await other.getByRole('button', { name: 'Remove' }).click();
+  await other.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(store.sent.filter(([what, name]) => what === 'place' && name === 'Review.mov').length, 0, 'the cancelled file was placed');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a PDF asks how it lands; as its pages each page is a picture in a frame of its own, in a row, as one step; a longer one says how many it has (UC-CNV-08 check 7)', async (t) => {
+  const { page, context, failures, canvas, media: store } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  await canvas.focus();
+  await dropFiles(page, [{ name: 'Brief.pdf', type: 'application/pdf', b64: pdfOf(3) }], { x: 600, y: 300 });
+  const menu = page.getByRole('menu', { name: 'Brief.pdf · 3 pages' });
+  await menu.waitFor({ timeout: 10_000 });
+  await menu.getByRole('menuitem', { name: /As its card/ }).waitFor();
+  const saving = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'FRAME').length === 3);
+  await menu.getByRole('menuitem', { name: /As its pages/ }).click();
+  const elements = (await saving).postDataJSON().elements;
+  const frames = elements.filter((e) => e.kind === 'FRAME');
+  const pictures = elements.filter((e) => e.kind === 'IMAGE');
+  assert.deepEqual(frames.map((f) => f.text), ['Page 1', 'Page 2', 'Page 3']);
+  assert.equal(pictures.length, 3);
+  frames.forEach((frame, i) => {
+    const picture = pictures[i];
+    // The picture stands in its frame, 24 from every side; a page keeps its proportion (A4).
+    assert.deepEqual([picture.x - frame.x, picture.y - frame.y, frame.width - picture.width, frame.height - picture.height], [24, 24, 48, 48]);
+    assert.ok(Math.abs(picture.width / picture.height - 595 / 842) < 0.01, `page ${i + 1} keeps its proportion`);
+    if (i > 0) assert.deepEqual([frame.y, frame.x - (frames[i - 1].x + frames[i - 1].width)], [frames[0].y, 40], 'the frames stand in a row, 40 apart');
+  });
+  // Each page uploaded as a picture named after the PDF.
+  assert.deepEqual(store.sent.filter(([what]) => what === 'stage').map(([, name]) => name), ['Brief – 1.jpg', 'Brief – 2.jpg', 'Brief – 3.jpg']);
+  // One undo takes every page and frame back.
+  const undone = saveWhere(page, (all) => all.every((e) => e.kind !== 'FRAME' && e.kind !== 'IMAGE'));
+  await page.keyboard.press('ControlOrMeta+z');
+  await undone;
+  const redone = saveWhere(page, (all) => all.filter((e) => e.kind === 'FRAME').length === 3 && all.filter((e) => e.kind === 'IMAGE').length === 3);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await redone;
+  // A PDF of 60 pages says so, offers its first 50, and lands as its card when asked.
+  await dropFiles(page, [{ name: 'Long.pdf', type: 'application/pdf', b64: pdfOf(60) }], { x: 600, y: 600 });
+  const long = page.getByRole('menu', { name: 'Long.pdf · 60 pages' });
+  await long.waitFor({ timeout: 10_000 });
+  await long.getByRole('menuitem', { name: /The first 50 pages/ }).getByText('This file has 60 pages; the first 50 can be put as pages').waitFor();
+  const card = saveWhere(page, (all) => all.some((e) => e.kind === 'FILE'));
+  await long.getByRole('menuitem', { name: /As its card/ }).click();
+  const file = media((await card).postDataJSON().elements).find((e) => e.kind === 'FILE');
+  assert.equal(store.objects.get(file.media_id)?.name, 'Long.pdf');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a picture pasted lands where things land; plain text pasted is one note per line; past the board\'s room it says so and puts nothing (UC-CNV-08 check 5, §8.2)', async (t) => {
+  const { page, context, failures, canvas } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  await canvas.focus();
+  const picture = saveWhere(page, (elements) => elements.some((e) => e.kind === 'IMAGE'));
+  await paste(page, { files: [{ name: 'image.png', type: 'image/png', width: 300, height: 200 }] });
+  const image = (await picture).postDataJSON().elements.find((e) => e.kind === 'IMAGE');
+  assert.deepEqual([image.width, image.height], [300, 200]);
+  const notes = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'STICKY').length === 4);
+  await paste(page, { data: { 'text/plain': 'First line\nSecond line\n\nThird line' } });
+  const pasted = (await notes).postDataJSON().elements.filter((e) => e.kind === 'STICKY' && e.id !== 'n1').map((e) => e.text);
+  assert.deepEqual(pasted, ['First line', 'Second line', 'Third line']);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: plain text pasted on a board with room for two objects says so and puts nothing (§8.2, W-8)', async (t) => {
+  const full = Array.from({ length: 4998 }, (_, i) => ({ id: `s${i}`, kind: 'STICKY', x: (i % 100) * 200, y: Math.floor(i / 100) * 160, width: 160, height: 120, text: '' }));
+  const { page, context, failures, saved, canvas } = await open(await sharedChromium(t), { elements: full });
+  t.after(() => context.close());
+  await canvas.focus();
+  await paste(page, { data: { 'text/plain': 'One\nTwo\nThree' } });
+  await page.getByText('One note per line would pass the board\'s limit: it has room for 2 more objects.').first().waitFor({ timeout: 5_000 });
+  assert.deepEqual(saved, []);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a picture resized by its corner keeps its proportion (UC-CNV-08 check 6)', async (t) => {
+  const picture = { id: 'p1', kind: 'IMAGE', x: 0, y: 0, width: 300, height: 200 };
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), { elements: [picture] });
+  t.after(() => context.close());
+  const middle = await screenOf(page, 150, 100);
+  await page.mouse.click(middle.x, middle.y);
+  const corner = await screenOf(page, 300, 200);
+  const saving = saveWhere(page, (elements) => elements.find((e) => e.id === 'p1')?.width > 300);
+  await page.mouse.move(corner.x, corner.y);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + 60, corner.y + 10, { steps: 4 });
+  await page.mouse.move(corner.x + 150, corner.y + 20, { steps: 4 });
+  await page.mouse.up();
+  const resized = (await saving).postDataJSON().elements.find((e) => e.id === 'p1');
+  assert.ok(Math.abs(resized.width / resized.height - 1.5) < 0.02, `3:2 kept: ${resized.width} × ${resized.height}`);
+  assert.ok(await canvas.isVisible());
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: Insert names its groups as scene dock does, chooses several files at once, and puts the emoji alone at size 48', async (t) => {
+  const { page, context, failures, canvas } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  await page.locator('[data-board-insert]').click();
+  const menu = page.getByRole('menu');
+  assert.deepEqual(await menu.getByRole('menuitem').evaluateAll((items) => items.map((i) => i.querySelector('.label')?.textContent)),
+    ['Table', 'Picture or file', 'Web link', 'Entry', 'Emoji', 'Template']);
+  await menu.getByText('From Hubtask', { exact: true }).waitFor();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), menu.getByRole('menuitem', { name: /Picture or file/ }).click()]);
+  assert.ok(chooser.isMultiple(), 'the chooser takes several files');
+  const chosen = saveWhere(page, (elements) => media(elements).length === 2);
+  await chooser.setFiles([{ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('a') }, { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b') }]);
+  assert.deepEqual(media((await chosen).postDataJSON().elements).map((e) => e.kind), ['FILE', 'FILE']);
+  await page.locator('[data-board-insert]').click();
+  await menu.getByRole('menuitem', { name: 'Emoji' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Put an emoji on the board' });
+  const emoji = dialog.getByRole('list', { name: 'Emoji' }).getByRole('button').first();
+  await emoji.waitFor({ timeout: 10_000 });
+  const character = await emoji.textContent();
+  const putting = saveWhere(page, (elements) => elements.some((e) => e.kind === 'TEXT'));
+  await emoji.click();
+  const text = (await putting).postDataJSON().elements.find((e) => e.kind === 'TEXT');
+  assert.deepEqual([text.text, text.text_size, text.width, text.height], [character, 48, 80, 80]);
+  // The chosen emoji's bar names its buttons.
+  await page.getByRole('toolbar').getByRole('button', { name: 'Bold' }).waitFor({ timeout: 5_000 });
+  assert.ok(await canvas.isVisible());
+  assert.deepEqual(failures, []);
+});
+
+// The Yjs the board package draws with, as its own module: a second copy would not read its documents.
+const Y = await import(pathToFileURL(createRequire(import.meta.resolve('@hubtask/whiteboard')).resolve('yjs').replace(/\.cjs$/, '.mjs')).href);
+
+function varUint(n) {
+  const out = [];
+  while (n > 0x7f) { out.push(0x80 | (n & 0x7f)); n = Math.floor(n / 128); }
+  out.push(n);
+  return out;
+}
+const syncOf = (kind, bytes) => Buffer.from([0, kind, ...varUint(bytes.length), ...bytes]);
+
+/** The realtime server two pages meet on: one live document, every update a page sends handed to the other. */
+function relay(elements) {
+  const doc = new Doc();
+  new Board(doc).seed(elements);
+  const sockets = [];
+  return {
+    connect(ws) {
+      sockets.push(ws);
+      ws.onMessage((message) => {
+        const bytes = typeof message === 'string' ? Buffer.from(message) : message;
+        if (bytes[0] !== 0 || (bytes[1] !== 1 && bytes[1] !== 2)) return;
+        let at = 2;
+        let length = 0;
+        for (let shift = 1; ; shift *= 128) { const b = bytes[at++]; length += (b & 0x7f) * shift; if (b < 0x80) break; }
+        const update = new Uint8Array(bytes.subarray(at, at + length));
+        Y.applyUpdate(doc, update);
+        for (const other of sockets) if (other !== ws) other.send(syncOf(2, update));
+      });
+      ws.send(syncOf(1, Y.encodeStateAsUpdate(doc)));
+      ws.send(syncOf(0, Y.encodeStateVector(doc)));
+    },
+  };
+}
+
+test('chromium: a second page on the board sees a dropped picture only once the board holds its file (UC-CNV-08 check 5, §8.3)', async (t) => {
+  const live = relay([NOTE]);
+  const store = mediaStore();
+  const browser = await sharedChromium(t);
+  const anna = await open(browser, { live, media: store });
+  t.after(() => anna.context.close());
+  const bert = await open(browser, { live, media: store });
+  t.after(() => bert.context.close());
+  let place;
+  store.placing.gate = new Promise((resolve) => (place = resolve));
+  await anna.canvas.focus();
+  await dropFiles(anna.page, [{ name: 'Photo.png', type: 'image/png', width: 300, height: 200 }], { x: 700, y: 400 });
+  // The bytes are up and the board is asked to hold the file: no one else sees an object yet.
+  await anna.page.waitForRequest((request) => request.url().endsWith(`/whiteboards/${BOARD_ID}/media`), { timeout: 10_000 });
+  assert.equal(await bert.page.getByRole('application').locator('image').count(), 0);
+  assert.equal(await anna.page.getByRole('group', { name: 'Photo.png' }).count(), 1, 'the placeholder stands while the board takes the file');
+  place();
+  await bert.page.getByRole('application').locator('image').waitFor({ timeout: 10_000 });
+  assert.deepEqual(anna.failures, []);
+  assert.deepEqual(bert.failures, []);
+});
+
+test('chromium: a reader drops nothing, and the file does not open in the tab (UC-CNV-08 check 2)', async (t) => {
+  const { page, context, failures, saved, media: store } = await open(await sharedChromium(t), { writable: false });
+  t.after(() => context.close());
+  const { said, isTaken } = await dropFiles(page, [{ name: 'Photo.png', type: 'image/png', width: 300, height: 200 }], { x: 700, y: 400 });
+  assert.equal(said, null, 'a reader sees no drop target');
+  assert.ok(isTaken, 'the board took the drop, so the browser does not open the file');
+  assert.deepEqual([store.sent, saved], [[], []]);
+  assert.equal(await page.locator('[data-board-upload]').count(), 0);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a board of pictures, a PDF\'s pages and file cards opened and left alone writes nothing for 15 seconds (§3.5)', async (t) => {
+  // In the order the board saves them: frames under everything else.
+  const elements = [
+    { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 260, height: 360, text: 'Page 1' },
+    NOTE,
+    { id: 'i1', kind: 'IMAGE', x: 24, y: 24, width: 212, height: 300, media_id: '01a0e2e0-0000-7000-8000-0000000000a1' },
+    { id: 'i2', kind: 'IMAGE', x: 400, y: 0, width: 300, height: 200, media_id: '01a0e2e0-0000-7000-8000-0000000000a2' },
+    { id: 'c1', kind: 'FILE', x: 400, y: 260, width: 240, height: 184, media_id: '01a0e2e0-0000-7000-8000-0000000000a3' },
+  ];
+  const { page, context, failures, saved } = await open(await sharedChromium(t), { elements, clock: true });
+  t.after(() => context.close());
+  const patches = [];
+  page.on('request', (request) => { if (request.method() === 'PATCH' || request.url().endsWith('/media')) patches.push(request.url()); });
+  await page.clock.runFor(15_000);
+  await page.reload();
+  await page.getByRole('application').waitFor({ timeout: 20_000 });
+  await page.clock.runFor(15_000);
+  assert.deepEqual([saved.length, patches.length], [0, 0], 'opening a board of pictures and files wrote it');
+  assert.deepEqual(failures, []);
+});
