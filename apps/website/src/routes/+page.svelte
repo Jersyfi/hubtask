@@ -135,8 +135,8 @@
         <div>
           <p>
             What a level may carry. <em>Work</em> carries everything — a column, a cover, a series;
-            <em>Part</em> the same without those; <em>Step</em> is the smallest tick, done with a
-            date, a reminder and one person, so a checklist stays a checklist.
+            <em>Part</em> the same without those; <em>Step</em> is the smallest tick: done or not,
+            a date, a reminder and one person, so a checklist stays a checklist.
           </p>
         </div>
       </div>
