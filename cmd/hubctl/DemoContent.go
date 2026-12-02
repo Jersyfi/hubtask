@@ -41,11 +41,6 @@ func (d *demo) run(ctx context.Context) {
 			d.take(ctx, key, "", false)
 		}
 	}
-	// After the templates: a template that names a product's options leaves the workspace's
-	// others to Hubtask's standard set.
-	for _, option := range demoOptions {
-		d.write(ctx, "option "+option[1], "PUT", "/tenant/modules/"+option[0]+"/options/"+option[1], map[string]any{"value": "ON"})
-	}
 	scrum := d.scrum(ctx)
 	kanban := d.kanban(ctx)
 	classic := d.classic(ctx)
@@ -108,6 +103,9 @@ func (d *demo) constellations(ctx context.Context) {
 func (d *demo) modulesOn(ctx context.Context) {
 	for _, module := range demoModules {
 		d.write(ctx, "module "+module, "PUT", "/tenant/modules/"+module, map[string]any{"switch": "ON"})
+	}
+	for _, option := range demoOptions {
+		d.write(ctx, "option "+option[1], "PUT", "/tenant/modules/"+option[0]+"/options/"+option[1], map[string]any{"value": "ON"})
 	}
 }
 
