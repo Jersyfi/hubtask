@@ -3392,6 +3392,7 @@ class ModuleOption(TypedDict, total=False):
     setting: Required[str]
     kind: Required[Literal["CHOICE", "FLAG"]]
     collection: Required[bool]
+    hub_alone: bool
     standard: Required[bool]
     needs: Required[list[str]]
     value: Required["ModuleOptionValue" | bool]

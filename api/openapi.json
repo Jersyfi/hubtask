@@ -59440,6 +59440,10 @@
             "type": "boolean",
             "description": "Whether a collection may leave it out; otherwise each hub chooses it."
           },
+          "hub_alone": {
+            "type": "boolean",
+            "description": "Whether each hub decides it alone: the workspace neither allows nor locks it, and a hub holds it off until it switches it on.\n"
+          },
           "standard": {
             "type": "boolean",
             "description": "Hubtask's own default - in the standard set where nothing is stored."

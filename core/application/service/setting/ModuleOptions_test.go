@@ -522,3 +522,23 @@ func TestAnOptionWriteIsNotRefusedForANeedThatStoodBefore(t *testing.T) {
 		t.Errorf("estimates off under sprints = %v, want module.needed", err)
 	}
 }
+
+// UC-WRK-50 check 17: a flag each hub decides alone - the Wiki's Drafts - says so in its row, so a
+// hub's switch is never greyed for a workspace's decision nobody took; an option the workspace
+// decides does not.
+func TestAnOptionEachHubDecidesAloneSaysSo(t *testing.T) {
+	drafts, found := module.LookupOption(module.Drafts)
+	if !found {
+		t.Fatal("the Wiki's drafts are not in the catalogue")
+	}
+	sprints, found := module.LookupOption(module.OptionRef{Module: module.Planning, Option: "sprints"})
+	if !found {
+		t.Fatal("Planning's sprints are not in the catalogue")
+	}
+	if out := settingservice.OptionOutput(settingservice.OptionRow{Option: drafts}); out["hub_alone"] != true {
+		t.Errorf("drafts answered hub_alone %v", out["hub_alone"])
+	}
+	if out := settingservice.OptionOutput(settingservice.OptionRow{Option: sprints}); out["hub_alone"] != false {
+		t.Errorf("sprints answered hub_alone %v", out["hub_alone"])
+	}
+}

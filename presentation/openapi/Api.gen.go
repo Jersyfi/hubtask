@@ -22397,6 +22397,9 @@ type ModuleOption struct {
 	// Collection Whether a collection may leave it out; otherwise each hub chooses it.
 	Collection bool `json:"collection"`
 
+	// HubAlone Whether each hub decides it alone: the workspace neither allows nor locks it, and a hub holds it off until it switches it on.
+	HubAlone *bool `json:"hub_alone,omitempty"`
+
 	// Kind FLAG for an option that is an existing flag, true or false.
 	Kind ModuleOptionKind `json:"kind"`
 

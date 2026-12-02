@@ -597,7 +597,7 @@ func OptionOutput(row OptionRow) usecase.Output {
 	}
 	out := usecase.Output{
 		"module": string(row.Option.Module), "option": row.Option.Key, "setting": string(row.Option.SettingKey()),
-		"kind": kind, "collection": row.Option.Collection, "standard": row.Option.Standard, "needs": needs,
+		"kind": kind, "collection": row.Option.Collection, "hub_alone": row.Option.HubAlone, "standard": row.Option.Standard, "needs": needs,
 		"value": row.Resolution.Effective, "on": row.InUse, "source": string(row.Resolution.Source),
 	}
 	if row.Resolution.Locked() {
