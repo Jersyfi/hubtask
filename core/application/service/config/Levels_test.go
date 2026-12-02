@@ -399,6 +399,7 @@ func TestATemplatesLevelsArePlacedByItsLadder(t *testing.T) {
 		{"portfolio", "scrum_team"}, {"scrum_team", "portfolio"}, {"portfolio"}, {"scrum_team"},
 		{"scaled_agile"}, {"portfolio", "scaled_agile"}, {"scaled_agile", "portfolio"}, {"scrum_team", "scaled_agile"},
 		{"portfolio", "scrum_team", "scaled_agile"},
+		{"classic_project"}, {"scrum_team", "classic_project"}, {"classic_project", "scrum_team"}, {"portfolio", "scrum_team", "classic_project"},
 	} {
 		t.Run(strings.Join(order, "+"), func(t *testing.T) {
 			f := newFixture()
@@ -433,7 +434,7 @@ func TestATemplatesLevelsArePlacedByItsLadder(t *testing.T) {
 				}
 			}
 			want := []string{}
-			for _, key := range []string{"initiatives", "epics", "capabilities", "features", "task", "work_package", "activity"} {
+			for _, key := range []string{"initiatives", "epics", "capabilities", "features", "task", "log_entry", "work_package", "activity"} {
 				if slices.Contains(keys, key) {
 					want = append(want, key)
 				}

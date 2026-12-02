@@ -165,8 +165,9 @@ func ladderInput(change domain.BlockChange) usecase.Input {
 // placedByLadder places the levels a template's workspace part brings: a level the
 // workspace already has is reused as it stands - an archived one brought back -; a new
 // one goes directly below the lowest level whose rung in the template's ladders names it as a
-// child, else directly above the highest level its own rung names as a child, among the levels in
-// use and those placed before it. One the ladders anchor nowhere keeps the template's position.
+// child, else directly above the highest level its own rung names as a child, else directly below
+// the rung before its own, which a ladder ranks above it, among the levels in use and those placed
+// before it. One the ladders anchor nowhere keeps the template's position.
 // Each new level's position counts every level in use, hubs' own included, as CreateLevel's does,
 // so the plan, which runs them by position, inserts each where it was placed.
 func placedByLadder(document domain.Document, now current, ladders ...domain.Document) domain.Document {
@@ -190,11 +191,14 @@ func placedByLadder(document domain.Document, now current, ladders ...domain.Doc
 		}
 	}
 	slices.SortStableFunc(order, func(a, b string) int { return placedAt(a) - placedAt(b) })
-	parents, children := map[string][]string{}, map[string][]string{}
+	parents, children, before := map[string][]string{}, map[string][]string{}, map[string][]string{}
 	for _, ladder := range ladders {
 		rungs, _ := ladder[sectionStructure][structureLadder][settingValueField].([]any)
-		for _, raw := range rungs {
+		for i, raw := range rungs {
 			rung, _ := raw.(map[string]any)
+			if previous, _ := rungs[max(i-1, 0)].(map[string]any); i > 0 {
+				before[text(rung["key"])] = append(before[text(rung["key"])], text(previous["key"]))
+			}
 			named, _ := rung["children"].([]any)
 			for _, child := range named {
 				children[text(rung["key"])] = append(children[text(rung["key"])], text(child))
@@ -214,7 +218,11 @@ func placedByLadder(document domain.Document, now current, ladders ...domain.Doc
 			if slices.Contains(order, key) {
 				continue
 			}
-			if at := anchoredAt(order, parents[key], children[key]); at >= 0 {
+			at := anchoredAt(order, parents[key], children[key])
+			if at < 0 {
+				at = anchoredAt(order, before[key], nil)
+			}
+			if at >= 0 {
 				order, placed = slices.Insert(order, at, key), true
 			}
 		}
