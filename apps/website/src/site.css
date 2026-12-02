@@ -13,7 +13,7 @@
                       a hero, the mono kicker above a section, and a short rule under a title. It
                       is never a surface, because `ambient.*` are washes and `accent.signature`
                       is one accent, not a palette.
-     3. The levels    the five levels always in the same five label tokens, in the same order.
+     3. The ladders   three ladders of levels, each level always in its own label token.
      4. The proof     an ember-rimmed mono chip beside a claim, linking to the document or the CI
                       gate that proves it.
 
@@ -510,7 +510,7 @@ h1 {
   margin: 0 0 var(--sp-300);
   font-family: var(--font-display);
   font-size: clamp(var(--fs-500), 6vw, var(--fs-700));
-  font-weight: var(--fw-bold);
+  font-weight: var(--fw-semibold);
   line-height: var(--lh-tight);
   letter-spacing: -0.02ch;
 }
@@ -534,7 +534,7 @@ h2 {
   margin: 0 0 var(--sp-300);
   font-family: var(--font-display);
   font-size: clamp(var(--fs-500), 4vw, var(--fs-600));
-  font-weight: var(--fw-bold);
+  font-weight: var(--fw-semibold);
   line-height: var(--lh-tight);
   letter-spacing: -0.01ch;
 }
@@ -669,15 +669,51 @@ main {
   font-size: clamp(var(--fs-500), 6vw, var(--fs-700));
 }
 
-/* ── The five levels ──────────────────────────────────────────────────────── */
+/* ── The ladders ──────────────────────────────────────────────────────────── */
 
-.levels {
+.site-ladders {
   margin: var(--sp-500) 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24ch, 100%), 1fr));
+  gap: var(--sp-200);
+}
+
+.site-ladder {
+  background: var(--bg-surface);
+  border: var(--bw-hairline) solid var(--border-subtle);
+  border-radius: var(--r-lg);
+  padding: var(--sp-300);
+  box-shadow: var(--shadow-raised);
+}
+
+.site-ladder-title {
+  margin: 0;
+  font-weight: var(--fw-semibold);
+}
+
+.site-ladder-note {
+  margin: 0 0 var(--sp-200);
+  color: var(--text-secondary);
+  font-size: var(--fs-075);
+}
+
+.site-ladder-levels {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
   gap: var(--sp-100);
 }
+
+.site-ladders-line {
+  margin: var(--sp-300) 0 0;
+  color: var(--text-secondary);
+}
+
+.site-ladder-depth-1 { padding-inline-start: var(--sp-300); }
+.site-ladder-depth-2 { padding-inline-start: var(--sp-600); }
 
 .site-chip {
   font-family: var(--font-mono);
@@ -695,12 +731,6 @@ main {
 .site-chip-orange { background: var(--label-orange-bg); color: var(--label-orange-fg); }
 .site-chip-red { background: var(--label-red-bg); color: var(--label-red-fg); }
 .site-chip-violet { background: var(--label-violet-bg); color: var(--label-violet-fg); }
-
-.sep {
-  color: var(--text-subtle);
-  font-family: var(--font-mono);
-  font-size: var(--fs-075);
-}
 
 /* ── The proof chip ───────────────────────────────────────────────────────── */
 
@@ -841,7 +871,7 @@ main {
 .site-figure dt {
   font-family: var(--font-display);
   font-size: var(--fs-600);
-  font-weight: var(--fw-bold);
+  font-weight: var(--fw-semibold);
   line-height: var(--lh-tight);
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
@@ -994,6 +1024,12 @@ td .no {
 
 td .site-part {
   color: var(--text-warning);
+}
+
+th .shape-levels {
+  display: block;
+  color: var(--text-secondary);
+  font-weight: var(--fw-text);
 }
 
 /* ── Code ─────────────────────────────────────────────────────────────────── */
