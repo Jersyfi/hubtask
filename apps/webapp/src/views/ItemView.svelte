@@ -70,6 +70,7 @@
     accountsNamedBy,
     actorCodes,
     changesOf,
+    fieldCode,
     mediaNamedBy,
     namesInstant,
     namesMedia,
@@ -174,6 +175,7 @@
   import { live } from '../lib/data/live.svelte.ts';
   import { withLevelNames } from '../lib/data/levels.ts';
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
+  import { humanise } from '../lib/i18n/messages.ts';
   import { languageName } from '../lib/i18n/locale.ts';
   import { renderProblem, type RenderedProblem } from '../lib/problem.ts';
   import { actionsOfHead } from '../lib/palette/actions.ts';
@@ -1010,7 +1012,7 @@
       when: formatDateTime(step.occurred_at, messages.locale),
       at: step.occurred_at,
       changes: changesOf(step.change_set as Record<string, unknown>).map((change, _, all) => ({
-        field: change.field,
+        field: messages.has(fieldCode(change.field)) ? t(fieldCode(change.field)) : humanise(change.field),
         // The zone the step itself recorded, where it recorded one. A due date that moved from
         // Berlin to São Paulo says so on both sides, because both sides are in this one step.
         detail: detailOf(change, all.find((each) => each.field === 'due_time_zone')?.to),

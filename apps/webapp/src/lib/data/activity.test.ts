@@ -4,6 +4,7 @@
 // The history, as arithmetic: what the change set carries, what it deliberately does not,
 // and who a step is attributed to when the contract gives the client no way to find out a name.
 
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -13,6 +14,8 @@ import {
   accountsNamedBy,
   actorCodes,
   changesOf,
+  fieldCode,
+  HISTORY_FIELDS,
   mediaNamedBy,
   namesInstant,
   namesMedia,
@@ -204,4 +207,14 @@ test('the last change of a field is the newest step whose change set names it', 
   assert.deepEqual(lastChangeOf(page, 'amount'), { actorId: undefined, at: '2026-11-22T10:00:00Z' });
   assert.equal(lastChangeOf(page, 'bucket_id'), undefined);
   assert.equal(lastChangeOf([], 'notes'), undefined);
+});
+
+test('every field an entry’s history names has a word in each catalogue, never its key', () => {
+  for (const name of ['en.json', 'de.json']) {
+    const catalogue = JSON.parse(readFileSync(new URL(`../../../../../locales/${name}`, import.meta.url), 'utf8')) as Record<string, string>;
+    for (const field of HISTORY_FIELDS) {
+      const word = catalogue[fieldCode(field)];
+      assert.ok(word && word !== field, `${name}: ${field}`);
+    }
+  }
 });

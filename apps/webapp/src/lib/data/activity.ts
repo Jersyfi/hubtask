@@ -34,6 +34,21 @@ export interface Change {
   readonly isOpaque: boolean;
 }
 
+/**
+ * The fields an entry's history names, each with its word (`app.activity.field.<field>`): the
+ * server keeps a change by the field's key, a person reads what the field is called.
+ */
+export const HISTORY_FIELDS = [
+  'title', 'notes', 'amount', 'status', 'completion', 'completion_count', 'level', 'part_of_id',
+  'parent_id', 'collection_id', 'bucket_id', 'entry_type', 'assignee_id', 'cover', 'start_at',
+  'due_at', 'due_date_only', 'due_time_zone', 'custom_fields', 'content_language', 'calendar_uid',
+] as const;
+
+/** The code of a field's word in the history; a field without one is humanised by the caller. */
+export function fieldCode(field: string): string {
+  return `app.activity.field.${field}`;
+}
+
 /** How a value is written when it is shown at all. Never an object, never JSON at a reader. */
 function textOf(value: unknown): string | undefined {
   if (value === null || value === undefined) return undefined;
