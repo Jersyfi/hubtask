@@ -72,7 +72,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S8 Family: parents across places | closed (checkpoint green, review fixed) | in the record | Parents across places, scenes #s7 and #s8, cut into P1-P9; the record is [`stages/s8.md`](./stages/s8.md). |
 | S9 Family: products and options | closed (checkpoint green, review fixed) | in the record | Products and options, scenes #s10e (the ＋ Add sheet), #s10f, #s10g, #s10h, #s10i and #s10j, cut into P1-P11; the record is [`stages/s9.md`](./stages/s9.md). S9 draws *Drafts* and *Verification* as two options, by decision #251, where the mockups still show one switch. |
 | S10 Family: the base and the start | closed (checkpoint green, review fixed) | in the record | The base and the start, scenes #s10, #s10e (Posts without the Wiki) and #s12, cut into P1-P12; the record is [`stages/s10.md`](./stages/s10.md). |
-| S11 Templates | open | | |
+| S11 Templates | open | in the record | The shipped templates as bundles, scene #s13 and decision 286, cut into P1-P11; the record is [`stages/s11.md`](./stages/s11.md). |
 | S12 Words | open | | |
 | S13 Coherence pass | open | | |
 | S14 Presentation | open | | |
@@ -155,6 +155,7 @@ writes premises and choices there, numbered on from the highest number in any st
 - [S8 Family: parents across places](./stages/s8.md)
 - [S9 Family: products and options](./stages/s9.md)
 - [S10 Family: the base and the start](./stages/s10.md)
+- [S11 Templates](./stages/s11.md)
 
 ## Reviews
 
