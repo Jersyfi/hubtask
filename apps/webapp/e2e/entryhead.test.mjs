@@ -16,7 +16,7 @@ import { join, dirname } from 'node:path';
 
 import { chromium } from 'playwright';
 
-import { ACCOUNT, COLLECTION, ITEMS, LABELS, MANIFEST, OTHER, PERMISSIONS, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, COLLECTION, ITEMS, LABELS, MANIFEST, OTHER, PAGE, PERMISSIONS, signedIn, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -58,7 +58,7 @@ async function open(width, { runs, asks = false, requires = false, path = `/item
     // otherwise), so a board whose steps it answers is such a place.
     if (board === true && !runs && read === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WORKFLOWS'] } });
     if (board === true && !runs && /\/containers\/[^/]+\/modules$/.test(read)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WORKFLOWS'] } });
-    const answered = extra?.(read, request.method());
+    const answered = extra?.(read, request.method(), new URL(request.url()));
     if (answered) return route.fulfill({ json: answered });
     if (title && read === `/items/${ENTRY.id}`) return route.fulfill({ json: { ...ENTRY, title } });
     if (runs && /\/containers\/[^/]+\/modules$/.test(read)) return route.fulfill({ json: { modules_on: ['WORKFLOWS'] } });
@@ -663,9 +663,15 @@ test('chromium: a collection\'s head names its workflows with a spaced dot betwe
   const { page, close } = await open(1280, {
     runs: true,
     path: `/collections/${ENTRY.collection_id}`,
-    extra: (read) => read === '/workflows'
-      ? { data: [WORKFLOW, bug], scheme: [{ container_id: ENTRY.collection_id, entry_type: null, workflow: 'incident' }, { container_id: ENTRY.collection_id, entry_type: 'bug', workflow: 'bug' }] }
-      : undefined,
+    // The head's figure carries the line: the hub's collections read with what they count.
+    extra: (read, method, url) => {
+      if (read === '/workflows') {
+        return { data: [WORKFLOW, bug], scheme: [{ container_id: ENTRY.collection_id, entry_type: null, workflow: 'incident' }, { container_id: ENTRY.collection_id, entry_type: 'bug', workflow: 'bug' }] };
+      }
+      const figured = { ...COLLECTION, figure: { kind: 'OPEN', today: new Date().toISOString().slice(0, 10), open: 3 } };
+      if (read === '/containers' && url.searchParams.get('parent_id') === COLLECTION.parent_id) return { ...PAGE, data: [figured] };
+      return read === `/containers/${COLLECTION.id}` ? figured : undefined;
+    },
   });
   try {
     const line = page.locator('[data-collection-workflows]');
