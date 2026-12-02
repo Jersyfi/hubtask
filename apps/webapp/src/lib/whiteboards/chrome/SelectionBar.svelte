@@ -167,7 +167,8 @@
     return [...out, ...acts];
   }
   const LABELS: Record<string, string> = {
-    colour: 'app.whiteboards.colour', 'shape.fill': 'app.whiteboards.colour', 'text.size': 'app.whiteboards.size', 'shape.outline': 'app.whiteboards.shape',
+    colour: 'app.whiteboards.colour', 'shape.fill': 'app.whiteboards.colour', 'text.size': 'app.whiteboards.size',
+    'text.bold': 'app.whiteboards.text_bold', 'text.italic': 'app.whiteboards.text_italic', 'text.list': 'app.whiteboards.text_list', 'shape.outline': 'app.whiteboards.shape',
     'connector.route': 'app.whiteboards.route', 'line.style': 'app.whiteboards.line', 'connector.head.start': 'app.whiteboards.connector_head_start',
     'connector.head.end': 'app.whiteboards.connector_head_end', 'connector.label': 'app.whiteboards.connector_label_edit', 'task.make': 'app.whiteboards.make_entry', 'file.open': 'app.whiteboards.file_open_button',
     'link.address': 'app.whiteboards.link_address', 'card.open': 'app.whiteboards.card_open_entry', 'arrange.align': 'app.whiteboards.align',
