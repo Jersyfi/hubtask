@@ -1859,6 +1859,15 @@ In `infrastructure/boardfile/`, each converter with:
 
 The test names are in §10.3.
 
+**As F-1 built it.** The readers are in `infrastructure/boardfile/` as §6.1 lists them, with
+`Outline.go` (a tree's objects and the extra connectors of a mind map) beside them; `Html.go`
+writes an OPML text's or a FreeMind node's HTML as §2.4's words and is the one F-2 extends. The
+diagram formats are recognised by §6.2 and refused `convert_format_unsupported` until F-2 reads
+them. A text format named in the request (`MARKDOWN`, `CSV`, `TSV`, `PLAIN_TEXT`) is refused
+`convert_file_malformed` when its bytes are not UTF-8, which the fuzz tests found. A colour that is
+no hex, `transparent` or `none` is the kind's own and counted `colour_nearest`. The departures from
+this section are in `build-plan.md` §10.
+
 ---
 
 ## 7. Templates and administration
