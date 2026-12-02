@@ -490,7 +490,12 @@
         },
         "grouping": {
           "field": "ancestor.epics"
-        }
+        },
+        "visible_fields": [
+          "estimate",
+          "due",
+          "people"
+        ]
       },
       "epics_roadmap": {
         "name": "Epics as a roadmap",
