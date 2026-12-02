@@ -77,7 +77,7 @@ export function segments(text: string): { pieces: string[]; rest: string } {
       if (t.kind === 'symbol' && t.text === ')') depth -= 1;
       const next = tokens[j + 1];
       const continues = depth > 0 || (startsGroup && j === i) || next?.text === ',' || t.text === ',' ||
-        (j === i && /^-?[A-Za-z][\w.]*:$/u.test(t.text)) || next?.text === '+' || t.text === '+';
+        ((j === i || (j === i + 1 && start.text === 'NOT')) && /^-?[A-Za-z][\w.]*:$/u.test(t.text)) || next?.text === '+' || t.text === '+';
       if (!continues) break;
     }
     const last = tokens[Math.min(j, tokens.length - 1)];
@@ -99,9 +99,11 @@ export function createLanguage(wording: Wording) {
         const id = `q${counter}`;
         const parsed = parseQuery(piece);
         const problem = parsed.ok ? undefined : problemOf(parsed.error, wording);
-        const term = TERM.exec(piece);
+        // A stored NOT around one term (`NOT level: x`) is that term negated, as `-level: x` is.
+        const spelledNot = /^NOT\s+(?!-)/u.test(piece);
+        const term = TERM.exec(spelledNot ? piece.replace(/^NOT\s+/u, '') : piece);
         if (!term || piece.includes('(')) return { kind: 'text', id, text: piece, problem };
-        const negated = term[1] === '-';
+        const negated = spelledNot || term[1] === '-';
         const key = term[2] ?? '';
         const raw = (term[3] ?? '').trim();
         const sign = /^(<=|>=|<|>|=|~)/u.exec(raw)?.[1];
