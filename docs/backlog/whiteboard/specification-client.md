@@ -1689,9 +1689,11 @@ pane's choice for its body (`chrome/panes/ExportPane.svelte`) and its foot (`Can
   tell that refusal from a network that failed on the way, and the sentence names both. A picture's
   type is its upload's `content_type` where the record has one, not the type the storage answered.
   A PDF card's first page that the screen would draw (up to `PREVIEWED_PDF`) and the export cannot
-  read is in `unread` too; `firstPageOf` keeps a failure for the screen, which does not ask again,
-  and the export asks again (`isRetry`). With `withFiles` (the package) the first pages are not
-  read: the package draws none.
+  read is in `pagesUnread`, and so is a file card whose record cannot be read; `firstPageOf` keeps a
+  failure for the screen, which does not ask again, and the export asks again (`isRetry`). The
+  message names a picture as drawn as its place and name, and such a file as read without its
+  first page, its card standing. With `withFiles` (the package) the first pages are not read: the
+  package draws none.
 * **The faces** are the board family's Latin and Latin Extended faces, upright and italic, written
   into a module the export loads on its first use (about 215 KB); the italic ones go into a picture
   only where a run is italic. Words of another script fall back to a face the opener has, so every
@@ -1699,7 +1701,10 @@ pane's choice for its body (`chrome/panes/ExportPane.svelte`) and its foot (`Can
   next word starts. Where the module cannot be loaded - a page that went offline before its first
   export - the picture is saved without the faces and the pane says so
   (`app.whiteboards.export_faces_left`).
-* **The options.** One `Exporting` (`export/choice.svelte.ts`) lives as long as the pane is open.
+* **The options.** One `Exporting` (`export/choice.svelte.ts`) holds the choice as long as the pane
+  is open. Whether an export runs and what the latest one could not carry are the board's: a pane
+  closed during an export and opened again before it ends is busy with it and says what it could not
+  carry (no toast then, the pane being open).
   *What* starts at the chosen frame, the selection of several or the board, and follows the choice
   on the board; a part picked in the pane holds until the board's choice changes. A part is offered
   only where there is one, its reason written in the list's option. *Every frame* is the frames and
@@ -1708,14 +1713,19 @@ pane's choice for its body (`chrome/panes/ExportPane.svelte`) and its foot (`Can
   (`hubtask.board.export`) by an export, not by a copy, and stand while the board's choice changes.
   While an export runs, its button is busy (the design system's busy `Button`: the spinner, its
   label kept, *Exporting …* read) and *Copy as picture* waits with its reason; a second press starts
-  nothing. A PDF on no background is white; on dark, the dark paper. The formats are `ChoiceCards`
+  nothing. *Save as PNG* in the toast of a refused copy runs as the pane's export does, busy
+  meanwhile, and keeps no choice. A PDF on no background is white; on dark, the dark paper. The formats are `ChoiceCards`
   of `size="sm"`, rows as the scene draws them.
 * **How large a picture can be drawn.** A PNG, a PDF's page and the clipboard's picture are drawn on
   a canvas; Chromium's holds a side of at most 65,535 pixels and 16,384 × 16,384 pixels in all
   (measured on Chromium 159 headless, the only engine installed here; Firefox and WebKit were not
   measured). `export/size.ts` checks every picture's size before anything is read or drawn; past
-  it, a sentence names the largest smaller scale that fits, or a frame or the chosen objects, and the
-  SVG, which is not drawn on a canvas, is saved at any scale.
+  it, a sentence names the largest smaller scale that fits, or else a frame or the chosen objects for
+  the board and every frame and fewer objects for a frame or a selection, and, for an export, the
+  SVG, which is not drawn on a canvas and is saved at any scale; a copy is offered no SVG. With the
+  check taken out, Chromium past its bound draws nothing and `toBlob` answers no file, so the export
+  says it could not make the picture and saves nothing; whether Firefox and WebKit refuse alike or
+  answer an empty picture is not known.
 * **The SVG's board** is the drawn part of the live document's saved scene (`model.scene()`), not
   a second call to `exportWhiteboard`: the picture and the board it carries are one state, offline
   too. A PDF card's first page carries no `data-hubtask-id`: that names an IMAGE, whose bytes an
@@ -1724,9 +1734,12 @@ pane's choice for its body (`chrome/panes/ExportPane.svelte`) and its foot (`Can
 * **The package** writes `hubtask-board.json` stored, like the files (`specification.md` §2.9 asks
   DEFLATE for it; `archive/zip` reads either). A file whose bytes could not be read is named in the message and left out of `files`,
   so an import draws its place.
-* **The package and the notes ask the server**, so a writer's drawing not yet saved is saved first
-  (`store.keep()`, bounded by the engine's request deadline); where that save fails, nothing is
-  exported and a sentence says why (`app.whiteboards.export_unsaved`).
+* **The package and the notes ask the server**, so a writer's drawing not yet saved is saved first,
+  through the board's own save (`store.save()`, bounded by the engine's request deadline): a refused
+  save leaves the board's save state, its note and its reason as any failed save does, and counts
+  as one. Nothing is exported then, and the sentence carries the save's reason
+  (`app.whiteboards.export_unsaved`). A reader, a board not live and a board with nothing unsaved
+  ask no save.
 * **The notes as values** are the STICKY objects of the native export in reading order, their
   words as the board reads them (`plainOf` with the chips' names), the colour's word and the first
   frame that holds them in reading order on the whole document the server answered, so a chosen
