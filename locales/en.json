@@ -5678,7 +5678,7 @@
   "app.templates.creates.template_pages": "Pages",
   "app.templates.creates.samples": "Sample entries",
   "app.templates.creates.ci_classes": "Object types",
-  "app.templates.summary.SHOPPING": "What to buy, in the cart and bought.",
+  "app.templates.summary.SHOPPING": "What to buy, ticked off once it is bought.",
   "app.templates.summary.TRAVEL": "Travel bookings, from planned to booked.",
   "app.templates.summary.VENDOR_CONTRACTS": "Vendors and their contracts, with a note before a notice date.",
   "app.templates.summary.TEAM_WIKI": "A team's knowledge space with guide pages for how it writes, meets and decides.",

@@ -4618,7 +4618,7 @@
   "app.templates.creates.template_pages": "Seiten",
   "app.templates.creates.samples": "Beispieleinträge",
   "app.templates.creates.ci_classes": "Objekttypen",
-  "app.templates.summary.SHOPPING": "Was zu kaufen ist, im Wagen liegt und gekauft wurde.",
+  "app.templates.summary.SHOPPING": "Was zu kaufen ist, abgehakt, sobald es gekauft ist.",
   "app.templates.summary.TRAVEL": "Reisebuchungen, von geplant bis gebucht.",
   "app.templates.summary.VENDOR_CONTRACTS": "Lieferanten und ihre Verträge, mit einem Hinweis vor einer Kündigungsfrist.",
   "app.templates.summary.TEAM_WIKI": "Ein Wissensbereich des Teams mit Leitseiten dazu, wie es schreibt, sich trifft und entscheidet.",
