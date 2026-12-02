@@ -196,8 +196,13 @@ const sizeOf = (part: readonly Element[]): Size => {
 
 /** A picture larger than a canvas holds at the chosen scale (`size.ts`), with the smaller scale at which it fits. */
 class PictureTooLargeError extends Error {
-  constructor(readonly scale: number, readonly smaller: number | undefined) {
+  readonly scale: number;
+  readonly smaller: number | undefined;
+
+  constructor(scale: number, smaller: number | undefined) {
     super('picture too large');
+    this.scale = scale;
+    this.smaller = smaller;
   }
 }
 
