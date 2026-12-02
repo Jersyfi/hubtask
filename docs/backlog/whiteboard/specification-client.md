@@ -310,7 +310,7 @@ export function pauseFor(sceneBytes: number): number;   // ms: 1,200 up to 1 MiB
 
 // zip.ts, csv.ts, pdf.ts — §9
 export function zipStore(files: readonly { name: string; bytes: Uint8Array; modified: Date }[]): Uint8Array;
-export function notesCsv(rows: readonly NoteRow[]): string;
+export function notesCsv(head: NoteRow, rows: readonly NoteRow[]): string;
 export function pdfOfPages(pages: readonly PdfPage[], title: string): Uint8Array;
 ```
 
@@ -927,8 +927,7 @@ the store is handed the measurer when it is made (`BoardCanvas`), since `store/`
 `stage/`, and grows an object to its lines on each commit, size change and grip (`commitEdit`,
 `sizeWords`, `placeBoxes`). `render/Words.svelte` draws a layout; the read-only view draws it too
 (`BoardView`), and the export takes the same layout through `toSvg`'s `layout` (the font faces in
-the SVG, §4.6's last sentence, come with the export's stage E.2: the picture is drawn in the page's
-font family meanwhile, and every run stands at its measured place, so the lines are the same). The
+the SVG, §4.6's last sentence, are §9's, "As E.2 built it"). The
 format bar stands before the field in the page's order, so Tab leaves a text's field and Shift+Tab
 reaches the bar; beside the list it holds the numbered list, which §11.4 binds a key to. Tab in a
 note's or a shape's field puts today's neighbour; the connected child is §5.6's, stage C's. A
@@ -1616,7 +1615,7 @@ them; its answer for a picture or a PDF serves the doors without a screen.
 `export/pictures.ts`:
 
 ```ts
-export async function pictureBytes(ids: readonly string[]): Promise<{ hrefs: Map<string, string>; unread: string[] }>;
+export async function pictureBytes(elements: readonly Element[], options?: { withFiles?: boolean }): Promise<Pictures>;
 ```
 
 For each picture and each file card with a first page: `media.downloadUrl(id, Date.now())`, then
@@ -1671,6 +1670,37 @@ page as today.
 `navigator.clipboard.write([new ClipboardItem({ 'image/png': pngPromise })])` inside the person's
 press (the promise form keeps the press's activation while the PNG is drawn). Where the API is
 missing or refuses, a toast says it could not copy and offers *Save as PNG*.
+
+**As E.2 built it.** `export/exports.ts` makes every file, `export/choice.svelte.ts` holds the
+pane's choice for its body (`chrome/panes/ExportPane.svelte`) and its foot (`CanvasPane`'s `foot`),
+`export/pictures.ts` reads the bytes and `export/faces.ts` holds the faces.
+
+* **The bytes** are read by `pictureBytes(elements, { withFiles })`, which answers the pictures'
+  `data:` addresses, each PDF card's first page (`FirstPage` keeps its `Blob` beside its `blob:`
+  address), the files' `Blob`s for the package, the uploads it could not read and whether the
+  storage refused: a read that reached no answer while the device is online. A page cannot tell
+  that refusal from a network that failed on the way; both are said as the storage's.
+* **The faces** are the board family's Latin and Latin Extended faces, upright and italic, written
+  into a module the export loads on its first use (about 215 KB); the italic ones go into a picture
+  only where a run is italic. Words of another script fall back to a face the opener has, so every
+  run is drawn to its measured width (`textLength`): a bold run in such a face still ends where its
+  next word starts.
+* **The options.** *What* starts at the chosen frame, the selection of several or the board, and
+  offers a part only where there is one (its reason beside it). *Every frame* is the frames and what
+  they hold, as one picture for PNG, SVG and the clipboard, a page each for PDF, and narrowed to
+  those objects for the package and the notes. The format, the scale and the background are kept
+  (`hubtask.board.export`); the part follows the choice on the board. A PDF on no background is
+  white; on dark, the dark paper.
+* **The SVG's board** is the drawn part of the live document's saved scene (`model.scene()`), not
+  a second call to `exportWhiteboard`: the picture and the board it carries are one state, offline
+  too.
+* **The package** writes `hubtask-board.json` stored, like the files (`specification.md` §2.9 asks
+  DEFLATE for it; `archive/zip` reads either). A file whose bytes could not be read is named in the
+  message and left out of `files`, so an import draws its place.
+* **The notes as values** are the STICKY objects of the native export in reading order, their
+  words as the board reads them (`plainOf` with the chips' names), the colour's word and the first
+  frame that holds them in reading order. `notesCsv` takes the head row in the reader's language.
+* The export pane is not offered on a phone, as before (scene export).
 
 ---
 
