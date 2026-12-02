@@ -316,7 +316,9 @@ from.
   **three-way comparison**: what the template changed between the two versions, against what the
   place changed itself. Each change is taken or left one by one; a change the place made itself is
   never overwritten without being shown. Taking changes is a plan and an apply like any other
-  (§2).
+  (§2). A hub's product option the older version did not name is no change of the hub's own where
+  the hub holds it at the workspace's standard set - switching a product on stores every option at
+  the hub - or where the newer version switches it on, which hides nothing.
 * **A bundle on an existing hub.** Taking a template into a hub that has things of its own may add
   only what the hub lacks (`add_only`): a change to a value the hub has, or a removal, is left out
   of the plan and answered `KEPT`, and a product the template switches on counts as lacking and is
@@ -370,7 +372,10 @@ is a new version with `requires_floor` 451; the version before stays shipped und
 `shipped/previous/` and is offered with `update_waiting` until the release gate opens. A test lints
 every file: no product or option switched on that it does not use, every ladder valid over the
 system levels and the template's own, every view's level on the hub's ladder, a previous version
-beside every file with `requires_floor`.
+beside every file with `requires_floor`, no level keyed as a type any shipped version brings (the
+own levels are `epics`, `capabilities`, `features`, `initiatives`), and no sample of a type its
+form or level refuses without more than a title. An integration test takes every file through the
+real use cases on a fresh workspace, and each reworked one over its previous version.
 
 ## 10. Tolerances
 
