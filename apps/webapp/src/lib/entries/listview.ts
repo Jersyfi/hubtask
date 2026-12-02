@@ -25,9 +25,9 @@ import type { LayoutStore } from './layoutmemory.ts';
  * a level further up (#s6c). `sum.<key>`, `earliest` and `latest` are figures of what lies below a
  * row (UC-WRK-49 check 7): the sum of a number field, the earliest and the latest due.
  */
-export type ListField = 'key' | 'type' | 'requester' | 'priority' | 'sla' | 'amount' | 'column' | 'due' | 'people' | 'labels' | 'progress' | 'parent' | `cf.${string}` | RolledField;
+export type ListField = 'key' | 'type' | 'requester' | 'priority' | 'sla' | 'amount' | 'column' | 'estimate' | 'due' | 'people' | 'labels' | 'progress' | 'parent' | `cf.${string}` | RolledField;
 export type RolledField = `sum.${string}` | 'earliest' | 'latest';
-export const LIST_FIELDS: readonly ListField[] = ['key', 'type', 'requester', 'priority', 'sla', 'amount', 'column', 'due', 'people', 'labels', 'progress'];
+export const LIST_FIELDS: readonly ListField[] = ['key', 'type', 'requester', 'priority', 'sla', 'amount', 'column', 'estimate', 'due', 'people', 'labels', 'progress'];
 
 /**
  * How the top level is grouped: nothing, by one value each entry has, or - grouped by the server,
@@ -76,6 +76,8 @@ export interface ListOffer {
   readonly runsWorkflow?: boolean;
   /** The custom fields in force, offered as `cf.<key>` columns after the collection's own (E-21). */
   readonly customKeys?: readonly string[];
+  /** The place uses Planning's option *Estimates*: each entry's estimate is a column (#s6). */
+  readonly offersEstimate?: boolean;
   /** Goals are on where the list stands: its entries can serve a goal, a way to group them. */
   readonly offersGoals?: boolean;
   /** The levels above the one the view shows, nearest first: its parent's, then each further up. */
@@ -100,6 +102,8 @@ export function offeredFields(offer: ListOffer): readonly ListField[] {
         return offer.offersAmount;
       case 'column':
         return offer.hasColumns && !offer.isSimple;
+      case 'estimate':
+        return offer.offersEstimate === true;
       case 'due':
         return offer.carriesDue;
       case 'people':

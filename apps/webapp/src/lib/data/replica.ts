@@ -379,6 +379,20 @@ async function level(storage: Storage, scope: { container_id?: string; item_id?:
   return own.sort(byOrderKey);
 }
 
+/**
+ * The rows with their estimates where the read asked `estimate`, from the copy's own estimates; the
+ * client asks only where the place uses Estimates, as the server answers only there (#s6).
+ */
+async function withEstimates(storage: Storage, rows: Document[], body: unknown): Promise<Document[]> {
+  const expand = (body as { expand?: unknown } | null)?.expand;
+  if (!Array.isArray(expand) || !expand.includes('estimate')) return rows;
+  const held = new Map((await documents(storage, 'entry_estimates')).map((each) => [each.item_id, each]));
+  return rows.map((row) => {
+    const estimate = held.get(row.id);
+    return estimate ? { ...row, estimate: { unit: estimate.unit, value: estimate.value, size: estimate.size ?? null } } : row;
+  });
+}
+
 /** An entry the server would count in a progress: neither trashed nor archived. */
 const isCounted = (item: Document): boolean => !item.deleted_at && !item.trashed_at && !item.archived_at;
 
@@ -572,7 +586,7 @@ export async function storeFor(request: ResourceRequest, storage: Storage): Prom
     // not a container with nothing in it.
     if (scope.container_id && !(await storage.get('containers', scope.container_id))) return undefined;
     if (scope.group) return scope.container_id ? board(storage, scope.container_id) : undefined;
-    const rows = await level(storage, scope);
+    const rows = await withEstimates(storage, await level(storage, scope), request.body);
     return { data: rows, groups: [], page: { next_cursor: null, has_more: false }, total: rows.length };
   }
 

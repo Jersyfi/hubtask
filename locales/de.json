@@ -11396,6 +11396,7 @@
   "app.list.col_title": "Titel",
   "app.list.col_type": "Typ",
   "app.list.col_amount": "Menge",
+  "app.list.col_estimate": "Punkte",
   "app.list.col_column": "Spalte",
   "app.list.col_due": "Fällig",
   "app.list.col_people": "Wer",

@@ -42,6 +42,10 @@ const SUBTASKS = [
 ];
 /** A story whose epic lies where this reader may not look. */
 const HIDDEN_PARENT = entry('14', 'Wording of the store page', 'story', { parent_id: '01a0e2e0-0000-7000-8000-000000004999', depth: 1 });
+const ESTIMATES = {
+  [STORIES[0].id]: { unit: 'POINTS', value: 5, size: null },
+  [STORIES[1].id]: { unit: 'SIZE', value: 3, size: 'M' },
+};
 const page = (data) => ({ json: { data, groups: [], page: { next_cursor: null, has_more: false }, total: data.length } });
 const head = (parent, done, total) => ({
   id: parent.id, available: true, title: parent.title, collection_id: APP.id, type: parent.type, level: parent.level,
@@ -115,11 +119,11 @@ const withFigures = (answer, asked) => {
   return { json: { ...json, data: json.data.map((row) => rolled(row, asked)), groups: json.groups.map((each) => ({ ...each, head: each.head ? rolled(each.head, asked) : null, data: each.data.map((row) => rolled(row, asked)) })) } };
 };
 
-async function collection(t, { width = 1440, height = 900, isMobile = false, points = false, views = [] } = {}) {
+async function collection(t, { width = 1440, height = 900, isMobile = false, points = false, views = [], modules = ['WORKFLOWS'] } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
   const walk = await productWalk(browser, {
-    modules: ['WORKFLOWS'], width, height, isMobile,
+    modules, width, height, isMobile,
     answer: (method, path, query, body) => {
       if (path === '/levels' && method === 'GET') return { json: { data: LEVELS, release_waiting: false } };
       if (path === '/views' && method === 'GET') return { json: views };
@@ -136,7 +140,9 @@ async function collection(t, { width = 1440, height = 900, isMobile = false, poi
       if (path === '/items:query' && body?.scope?.container_id === APP.id) {
         reads.push(body);
         const chosen = levelOf(body.filter);
-        const rows = chosen === 'story' ? [...STORIES, HIDDEN_PARENT] : chosen === 'sub_task' ? SUBTASKS : undefined;
+        // As the server answers `expand=estimate`: each entry's estimate where one is set.
+        const estimated = (list) => (body.expand?.includes('estimate') ? list.map((row) => (ESTIMATES[row.id] ? { ...row, estimate: ESTIMATES[row.id] } : row)) : list);
+        const rows = chosen === 'story' ? estimated([...STORIES, HIDDEN_PARENT]) : chosen === 'sub_task' ? SUBTASKS : undefined;
         if (rows && body.group_by) return grouped(body.group_by.field === 'parent' ? 'parent' : body.group_by.field, rows);
         if (body.with_ancestors) return page(TREE);
         if (chosen === 'story') return page(STORIES);
@@ -275,6 +281,33 @@ test('chromium: a saved view of the stories by the epic level groups them by the
   assert.equal(asked?.group_by.field, 'parent', `the view's grouping by the epics was dropped: ${JSON.stringify(asked?.group_by)}`);
   assert.deepEqual((await heads.evaluateAll((all) => all.map((each) => each.querySelector('.title')?.textContent.trim()))).slice(0, 2), ['Checkout redesign', 'Offline mode']);
   assert.deepEqual(errors(), []);
+});
+
+test('chromium: Backlog by epic shows each story\'s points in a Points column where the place uses estimates, and asks none elsewhere (#s6)', async (t) => {
+  const view = {
+    id: '01a0e2e0-0000-7000-8000-0000000049a2', key: 'backlog_by_epic', scope_type: 'COLLECTION', scope_id: APP.id, owner_id: ACCOUNT.id,
+    name: 'Backlog by epic', layout: 'LIST_COLLAPSED', query: { scope_container_id: APP.id, filter: { field: 'level', op: 'EQ', value: 'story' } },
+    grouping: { field: 'ancestor.epic' }, visible_fields: ['estimate', 'due', 'people'], sharing: 'SCOPE', queue: false, queue_position: null, version: 1,
+  };
+  const { page, reads, errors } = await collection(t, { views: [view], modules: ['WORKFLOWS', 'PLANNING'] });
+  await page.goto(`${served.origin}/collections/${APP.id}?view=${view.id}`);
+  const cellOf = (id) => page.locator(`[data-row="${id}"] .cell[data-field="estimate"]`).first();
+  await cellOf(STORIES[0].id).waitFor({ timeout: 10_000 }).catch(() => {});
+  const heads = await page.locator('.fields-head .col-head.cell').allInnerTexts();
+  const named = heads.map((each) => each.trim().toLowerCase());
+  assert.ok(named.includes('points') && (!named.includes('due') || named.indexOf('points') < named.indexOf('due')), `the columns are ${JSON.stringify(heads)}`);
+  assert.ok(reads.some((body) => body.expand?.includes('estimate')), 'the list asks each entry\'s estimate');
+  assert.equal((await cellOf(STORIES[0].id).innerText()).trim(), '5', 'points as a number');
+  assert.equal((await cellOf(STORIES[1].id).innerText()).trim(), 'M', 'a size by its letter');
+  assert.deepEqual(errors(), []);
+
+  // Where the place leaves estimates out, the same view shows no Points and asks none.
+  const quiet = await collection(t, { views: [view] });
+  await quiet.page.goto(`${served.origin}/collections/${APP.id}?view=${view.id}`);
+  await quiet.page.locator(`[data-row="${STORIES[0].id}"]`).first().waitFor({ timeout: 10_000 });
+  const quietHeads = await quiet.page.locator('.fields-head .col-head.cell').allInnerTexts();
+  assert.equal(quietHeads.some((each) => /points/i.test(each)), false, `no Points where estimates are off: ${JSON.stringify(quietHeads)}`);
+  assert.equal(quiet.reads.some((body) => body.expand?.includes('estimate')), false, 'no estimate is asked where the option is off');
 });
 
 test('chromium: a collection with levels asks nothing of Workflows\' options, which only the level editor needs and a member is refused (P-05)', async (t) => {

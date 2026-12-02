@@ -55,6 +55,8 @@ export interface ItemsQuery {
   readonly withAncestors?: boolean;
   /** A board's cards with their children's progress and their parent in another place (UC-WRK-49 check 4). */
   readonly withParents?: boolean;
+  /** Each entry's estimate, where the place uses Estimates (#s6); the server leaves it out elsewhere. */
+  readonly withEstimate?: boolean;
   /** The figures of what lies below each entry and each group's head, at most four (UC-WRK-49 check 7). */
   readonly rollup?: readonly { readonly function: 'SUM' | 'MIN' | 'MAX'; readonly field: string }[];
 }
@@ -99,7 +101,7 @@ function level(
       ...(isParentGroup(query.group?.field) ? { group_by: query.group } : {}),
       ...(query.withAncestors ? { with_ancestors: true } : {}),
       ...(query.rollup && query.rollup.length > 0 ? { rollup: query.rollup } : {}),
-      expand: isParentGroup(query.group?.field) ? ['labels', 'counts', 'progress', 'part_of'] : ['labels', 'counts'],
+      expand: [...(isParentGroup(query.group?.field) ? ['labels', 'counts', 'progress', 'part_of'] : ['labels', 'counts']), ...(query.withEstimate ? ['estimate'] : [])],
       page: { size: 200 },
     },
   };

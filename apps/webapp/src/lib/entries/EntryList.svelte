@@ -1989,6 +1989,9 @@
     {#if value !== undefined && value !== null && value !== ''}<span class="custom">{String(value)}</span>{/if}
   {:else if field === 'amount' && row.item.amount}
     <span class="amount">{row.item.amount}</span>
+  {:else if field === 'estimate' && row.item.estimate}
+    {@const estimate = row.item.estimate}
+    <span class="estimate">{estimate.unit === 'SIZE' ? (estimate.size ?? '') : estimate.unit === 'HOURS' ? t('app.sprints.column_value', { value: new Intl.NumberFormat(messages.locale).format(estimate.value), unit: t('app.sprints.unit_short_HOURS') }) : new Intl.NumberFormat(messages.locale).format(estimate.value)}</span>
   {:else if field === 'column' && row.item.bucket_id}
     {@const column = buckets.of(collectionId).find((bucket) => bucket.id === row.item.bucket_id)}
     {#if column}<span class="column-chip">{column.name}</span>{/if}
@@ -2483,6 +2486,7 @@
     :is(.fields-head, .level[data-columns]) .cell[data-field='type'] { inline-size: calc(var(--sp-1000) * 2); }
     :is(.fields-head, .level[data-columns]) .cell[data-field='amount'] { inline-size: var(--sp-1000); }
     :is(.fields-head, .level[data-columns]) .cell[data-field='column'] { inline-size: calc(var(--sp-1000) * 1.5); }
+    :is(.fields-head, .level[data-columns]) .cell[data-field='estimate'] { inline-size: var(--sp-1000); }
     :is(.fields-head, .level[data-columns]) .cell[data-field='due'] { inline-size: calc(var(--sp-1000) * 2.5); }
     :is(.fields-head, .level[data-columns]) .cell[data-field='people'] { inline-size: var(--sp-1000); }
     :is(.fields-head, .level[data-columns]) .cell[data-field='labels'] { inline-size: calc(var(--sp-1000) * 2.25); }

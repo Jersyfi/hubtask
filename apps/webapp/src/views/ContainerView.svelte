@@ -569,6 +569,7 @@
       runsWorkflow: stateMode === 'WORKFLOW' || workflowsHere.length > 0,
       customKeys: customFieldFilters.map((field) => field.field.slice('custom_fields.'.length)),
       offersGoals: modulesOn.includes('GOALS'),
+      offersEstimate: modulesOn.includes('PLANNING') && placeOptions.includes('planning.estimates'),
       levelsAbove: aboveShown,
       rollupKeys,
     };
@@ -1240,9 +1241,11 @@
   const lineRead = $derived(readQuery(line, names, sortField ? { field: sortField, dir: sortDir } : undefined));
   // The figures of what lies below, as a string so that the same figures do not read the list again.
   const listRollup = $derived(isListLayout(layout) && arrangement ? JSON.stringify(rollupsAsked(arrangement.fields, arrangement.grouping, rollupKeys)) : '[]');
+  const listEstimate = $derived(isListLayout(layout) && (arrangement?.fields.includes('estimate') ?? false));
   // The read follows the line once it can be read; a line still being fixed leaves the list as it was.
   $effect(() => {
     const read = lineRead;
+    const withEstimate = listEstimate;
     const byParent = listGroupedBy;
     const grouped = layout === 'KANBAN' ? groupOf(manifest.value, boardColumns.field, customFieldFilters) : byParent ? { field: byParent, limit_per_group: 200 } : undefined;
     const boardLevel = boardReadLevel(container?.structure?.settings.ladder ?? [], shownKey, layout);
@@ -1254,7 +1257,7 @@
       const filter = bothOf(bothOf(held, read.query.filter), boardLevel ? ({ field: 'level', op: 'EQ', value: boardLevel } as NonNullable<ItemsQuery['filter']>) : undefined);
       // Everything as a tree with a filter keeps what the matches hang under (UC-WRK-49 check 3).
       const withAncestors = asTree && read.query.filter !== undefined;
-      query = { ...(filter ? { filter } : {}), ...(read.query.sort ? { sort: read.query.sort } : {}), ...(grouped ? { group: grouped } : {}), ...(withAncestors ? { withAncestors } : {}), ...(rollup.length > 0 ? { rollup } : {}) };
+      query = { ...(filter ? { filter } : {}), ...(read.query.sort ? { sort: read.query.sort } : {}), ...(grouped ? { group: grouped } : {}), ...(withAncestors ? { withAncestors } : {}), ...(rollup.length > 0 ? { rollup } : {}), ...(withEstimate ? { withEstimate } : {}) };
     });
   });
   /** The line's top-level pieces, drawn as chips over the list. */

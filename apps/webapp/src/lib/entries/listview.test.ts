@@ -40,6 +40,12 @@ test('only what the collection carries is offered, as a field and as a grouping'
   assert.deepEqual(offeredGroupings(project), ['none', 'category', 'column', 'assignee', 'due']);
 });
 
+// #s6: Story · Status · Points · Due - the estimate where the place uses Estimates, and only there.
+test('the estimate is a column before the due date where the place uses estimates, and nowhere else', () => {
+  assert.deepEqual(offeredFields({ ...project, offersEstimate: true }).slice(0, 4), ['key', 'column', 'estimate', 'due']);
+  assert.equal(offeredFields(project).includes('estimate'), false);
+});
+
 test('a view of one level groups by its parent and by each level further up; the tree and the top level by neither', () => {
   assert.deepEqual(offeredGroupings({ ...project, levelsAbove: ['story', 'epic'] }).slice(-2), ['parent', 'ancestor.epic'], 'a sub-task: its story, then the epic above');
   assert.deepEqual(offeredGroupings({ ...project, levelsAbove: ['epic'] }).slice(-1), ['parent']);

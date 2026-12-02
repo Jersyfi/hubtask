@@ -11396,6 +11396,7 @@
   "app.list.col_title": "Title",
   "app.list.col_type": "Type",
   "app.list.col_amount": "Amount",
+  "app.list.col_estimate": "Points",
   "app.list.col_column": "Column",
   "app.list.col_due": "Due",
   "app.list.col_people": "People",

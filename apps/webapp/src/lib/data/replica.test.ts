@@ -88,6 +88,20 @@ test('a level: the plain question the list asks, in the manual order, labels and
   }, storage), undefined);
 });
 
+// #s6, offline: a level read that asks the estimate gets it from the copy's own estimates.
+test('a level that asks the estimate carries each entry\'s from the copy, and none unasked', async () => {
+  const storage = await workspace();
+  await storage.put('entry_estimates', 'i-2', record({ id: 'i-2', item_id: 'i-2', collection_id: COLLECTION, unit: 'SIZE', value: 3, size: 'M' }));
+  const asked = (expand: string[]) => storeFor({
+    path: '/items:query',
+    body: { scope: { container_id: COLLECTION, include_descendants: false }, include_archived: true, sort: [{ field: 'order_key', dir: 'ASC' }], expand, page: { size: 200 } },
+  }, storage) as Promise<{ data: Record<string, unknown>[] }>;
+  const level = await asked(['labels', 'estimate']);
+  assert.deepEqual(level.data[1]?.estimate, { unit: 'SIZE', value: 3, size: 'M' });
+  assert.equal('estimate' in (level.data[0] ?? {}), false, 'an entry without one carries none');
+  assert.equal('estimate' in ((await asked(['labels'])).data[1] ?? {}), false, 'unasked, no estimate');
+});
+
 // A copy narrowed to the hubs opened lately (offline-sync.md §1) holds no collection of another
 // hub: its list is not answered as empty, which would read as a collection with nothing in it.
 test('a collection the copy does not hold is not answered as an empty one', async () => {
