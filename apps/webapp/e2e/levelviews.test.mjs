@@ -14,7 +14,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
-import { ACCOUNT, SCRUM_APP, SCRUM_LEVELS } from './fixture.mjs';
+import { ACCOUNT, SCRUM_APP, SCRUM_LEVELS, WORKSPACE } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -119,13 +119,14 @@ const withFigures = (answer, asked) => {
   return { json: { ...json, data: json.data.map((row) => rolled(row, asked)), groups: json.groups.map((each) => ({ ...each, head: each.head ? rolled(each.head, asked) : null, data: each.data.map((row) => rolled(row, asked)) })) } };
 };
 
-async function collection(t, { childrenOpen = false, width = 1440, height = 900, isMobile = false, points = false, views = [], modules = ['WORKFLOWS'], ladder, subtasks = SUBTASKS, types } = {}) {
+async function collection(t, { childrenOpen = false, width = 1440, height = 900, isMobile = false, points = false, views = [], modules = ['WORKFLOWS'], ladder, subtasks = SUBTASKS, types, workspace } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
   const walk = await productWalk(browser, {
     modules, width, height, isMobile,
     answer: (method, path, query, body) => {
       if (path === '/levels' && method === 'GET') return { json: { data: LEVELS, release_waiting: false } };
+      if (workspace && path === '/tenant' && method === 'GET') return { json: workspace };
       if (path === '/views' && method === 'GET') return { json: views };
       if (types && path === '/entry-types' && method === 'GET') return { json: { data: types } };
       const base = points ? DATED_APP : APP;
@@ -436,6 +437,24 @@ test('chromium: 390 × 844 — a numbered row drops its indent, which its number
     assert.equal(row.hyphens, 'auto', `${row.number}'s title hyphenates`);
   }
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390), 'nothing scrolls sideways');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: 390 × 844 — a title takes the language it is written in, the workspace\'s where the entry states none, so it hyphenates by that language in an English session (#s9, S13 finding 51)', async (t) => {
+  const french = STORIES[0].id;
+  const was = STORIES[0].content_language;
+  STORIES[0].content_language = 'fr';
+  t.after(() => { STORIES[0].content_language = was; });
+  const { page, errors } = await collection(t, { childrenOpen: true, width: 390, height: 844, isMobile: true, workspace: { ...WORKSPACE, default_locale: 'de' } });
+  const checkout = page.locator('.task-row').filter({ has: page.getByRole('link', { name: 'Checkout redesign', exact: true }) });
+  await checkout.waitFor({ timeout: 5_000 });
+  const twist = checkout.getByRole('button', { name: /Show what is inside/ });
+  if (await twist.count() > 0) await twist.first().click();
+  await page.getByRole('link', { name: 'Pay with a saved card', exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'en', 'the reader\'s session is English');
+  assert.equal(await checkout.locator('.title').getAttribute('lang'), 'de', 'an entry that states none is in the workspace\'s language');
+  const stated = page.locator(`[data-row="${french}"] .title`);
+  assert.equal(await stated.getAttribute('lang'), 'fr', 'an entry that states its language keeps it');
   assert.deepEqual(errors(), []);
 });
 

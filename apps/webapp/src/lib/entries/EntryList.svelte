@@ -68,6 +68,7 @@
 
   import type { Archival } from '../data/containers.ts';
   import { containers } from '../data/containers.svelte.ts';
+  import { workspace } from '../data/workspace.svelte.ts';
 
   import type { ItemsQuery } from '../data/items.svelte.ts';
 
@@ -403,6 +404,8 @@
   const isPhoneRow = $derived(viewport.isCompact && !root);
   /** An entry's parts on a phone (#s7): one line each - the check, the tile, the title, due and person. */
   const isChecklistRow = $derived(viewport.isCompact && root !== undefined);
+  /** The language titles are written in where an entry states none: the workspace's, which templates arrive in. */
+  const contentLanguage = $derived(workspace.workspace?.default_locale);
   const statusNameOf = (key: string) => {
     const status = workflow?.statuses.find((each) => each.key === key);
     return status ? statusLabel(status, t) : key;
@@ -2264,6 +2267,7 @@
         colorToken={lookOf?.(row.item.level ?? '')?.colorToken}
         icon={lookOf?.(row.item.level ?? '')?.icon}
         hasTwist={!isSimple}
+        titleLang={row.item.content_language ?? contentLanguage}
         href={`/items/${row.item.id}`}
         onOpen={onopen ? () => onopen(row.item.id) : undefined}
         isCurrent={currentId === row.item.id}
