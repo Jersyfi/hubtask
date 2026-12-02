@@ -487,24 +487,41 @@ test('chromium: a PDF\'s pages cancelled while the last page goes up place nothi
   assert.deepEqual(failures, []);
 });
 
-test('chromium: at 390 and 820 every placeholder of a drop of six stands in view with its Cancel under no island; a drop on a note steps aside from it (§8.1)', async (t) => {
+test('chromium: at 390 and 820 a drop of six keeps the zoom, its placeholders stand on none of each other, the first in view with its Cancel under no island, and a second drop stands on none of them; a drop on a note steps aside from it (§8.1)', async (t) => {
   for (const [width, height] of [[390, 844], [820, 1180]]) {
     const { page, context, failures, canvas, media: store } = await open(await sharedChromium(t), { width, height });
     t.after(() => context.close());
     await canvas.focus();
+    const zoom = async () => page.getByRole('application').evaluate((svg) => svg.getBoundingClientRect().width / Number(svg.getAttribute('viewBox').split(/\s+/u)[2]));
+    const before = await zoom();
     const names = Array.from({ length: 6 }, (_, i) => `Photo ${i + 1}.png`);
     const releases = names.map((name) => store.hold(name));
     await dropFiles(page, names.map((name) => ({ name, type: 'image/png', width: 1200, height: 800 })), { x: Math.round(width / 2), y: Math.round(height / 2) });
     await page.locator('[data-board-upload]').nth(5).waitFor({ timeout: 10_000 });
-    const covered = await page.evaluate(() => [...document.querySelectorAll('[data-board-upload] button')].map((button) => {
-      const r = button.getBoundingClientRect();
-      const x = r.left + r.width / 2;
-      const y = r.top + r.height / 2;
-      const inView = r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
-      return inView && button.contains(document.elementFromPoint(x, y)) ? null : `${button.closest('[data-board-upload]').getAttribute('aria-label')} at ${Math.round(x)},${Math.round(y)}`;
-    }).filter(Boolean));
-    assert.deepEqual(covered, [], `${width}: Cancel out of view or under an island`);
-    const putting = saveWhere(page, (elements) => media(elements).length === 6);
+    assert.ok(Math.abs((await zoom()) - before) < 1e-6, `${width}: the drop changed the zoom`);
+    const seen = () => page.evaluate(() => {
+      const boxes = [...document.querySelectorAll('[data-board-upload]')].map((each) => ({ name: each.getAttribute('aria-label'), r: each.getBoundingClientRect(), button: each.querySelector('button') }));
+      const overlapping = [];
+      boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => { if (a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1) overlapping.push(`${a.name} on ${b.name}`); }));
+      const covered = boxes.map(({ name, button }) => {
+        const r = button.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        const inView = r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+        return { name, isReached: inView && button.contains(document.elementFromPoint(x, y)) };
+      });
+      return { overlapping, first: covered[0], reached: covered.filter((each) => each.isReached).length };
+    });
+    const six = await seen();
+    assert.deepEqual(six.overlapping, [], `${width}: placeholders on each other`);
+    assert.ok(six.first?.isReached, `${width}: the first placeholder's Cancel is out of view or under an island`);
+    // A second drop where the first stands: its placeholder stands on none of the first act's.
+    const release7 = store.hold('Photo 7.png');
+    await dropFiles(page, [{ name: 'Photo 7.png', type: 'image/png', width: 1200, height: 800 }], { x: Math.round(width / 2), y: Math.round(height / 2) });
+    await page.locator('[data-board-upload]').nth(6).waitFor({ timeout: 10_000 });
+    assert.deepEqual((await seen()).overlapping, [], `${width}: the second drop's placeholder stands on the first's`);
+    release7();
+    const putting = saveWhere(page, (elements) => media(elements).length >= 6);
     for (const release of releases) release();
     await putting;
     assert.deepEqual(failures, []);
