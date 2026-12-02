@@ -144,7 +144,7 @@ func TestASwitchRecordReachesThePeopleItConcerns(t *testing.T) {
 	}
 }
 
-// Choice 299's proposal: the walk hands a collection's record, filed under the collection, only
+// The walk hands a collection's record, filed under the collection, only
 // where the collection stores an option of its own, in the containers' order and once whatever the
 // page size; a collection the reader may not read keeps its record.
 func TestTheWalkCarriesTheRecordOfACollectionStoringAnOption(t *testing.T) {

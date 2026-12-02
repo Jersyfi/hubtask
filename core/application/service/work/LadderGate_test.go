@@ -305,7 +305,7 @@ func TestTheOldMembersNameShapesOnly(t *testing.T) {
 	ladderRefused(t, err, "levels.unknown")
 }
 
-// Decision 286: a ladder naming a level the same document creates is previewed in one step - the
+// A ladder naming a level the same document creates is previewed in one step - the
 // previews take planned_levels as made, placed and checked as CreateLevel would, and refuse the
 // ladder without them as before.
 func TestAPreviewTakesTheLevelsADocumentCreatesAsMade(t *testing.T) {

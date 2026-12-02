@@ -861,7 +861,7 @@ func addedOnly(changes []domain.BlockChange, document domain.Document) (domain.D
 	return out, kept
 }
 
-// moduleAddedOnly is a module's block that adds what the place lacks (choice 276): a switch ON
+// moduleAddedOnly is a module's block that adds what the place lacks: a switch ON
 // stays, another switch goes back to the place's own, and the options are the place's with only
 // those it lacks added. It reports whether the template set anything the place has differently.
 func moduleAddedOnly(change domain.BlockChange) (domain.Block, bool) {
@@ -896,7 +896,7 @@ func moduleAddedOnly(change domain.BlockChange) (domain.Block, bool) {
 // stand (contract §10): each write's own structure preview, asked with the same input, so the
 // plan shows what the apply does - removed_levels as the template names it, every other level
 // hidden. A Move to the preview refuses (links.part_of_level, levels.move_refuses_children)
-// refuses the plan. The levels the plan creates are previewed as made (decision 286).
+// refuses the plan. The levels the plan creates are previewed as made.
 func (d Desk) relevelOf(ctx context.Context, actor appshared.ActorContext, p *plan) ([]usecase.Output, error) {
 	out := []usecase.Output{}
 	if len(p.Refusals) > 0 {

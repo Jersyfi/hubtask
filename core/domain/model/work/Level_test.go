@@ -287,7 +287,7 @@ func TestALevelsNameInALanguage(t *testing.T) {
 	}
 }
 
-// Decision 286: a level not yet made is placed as its create places it, checked as its create
+// A level not yet made is placed as its create places it, checked as its create
 // checks its key, its shape and the bounds, so a ladder naming it reads it; nothing is stored.
 func TestAPlannedLevelIsPlacedAsItsCreateWouldPlaceIt(t *testing.T) {
 	order := NewRankOrder(nil)

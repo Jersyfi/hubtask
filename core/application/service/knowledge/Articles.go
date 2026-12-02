@@ -270,7 +270,7 @@ func (h SuggestArticles) Execute(ctx context.Context, actor appshared.ActorConte
 }
 
 // untranslated answers each suggestion a variant answered in its source's place where the
-// source's hub leaves Translations out (premise 87): as the plain search finds the source, or
+// source's hub leaves Translations out: as the plain search finds the source, or
 // not at all, since the variant's words found it.
 func (s Space) untranslated(ctx context.Context, tenant, collectionID shared.ID, text string, hits []repository.ArticleHit) ([]repository.ArticleHit, error) {
 	asked := map[shared.ID]bool{}

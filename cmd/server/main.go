@@ -2153,7 +2153,7 @@ func run() error {
 		Variants: postgres.PageLanguageVariantRepository{},
 		// A template's page keeps its mark where it moves (configuration.md §6).
 		Marks: postgres.TemplatePageRepository{},
-		// A portal reads a variant only where the page's hub uses Translations (premise 86).
+		// A portal reads a variant only where the page's hub uses Translations.
 		Options: modules,
 		// A page's pictures and files (UC-DOC-14).
 		Media: mediaObjects,
@@ -2290,7 +2290,7 @@ func run() error {
 	queryCritical := planningservice.CriticalEntries{Planner: planner}
 	queryLevels := postgres.NewLevelRepository()
 	queryGoalPlaces := postgres.NewGoalRepository()
-	// due_bucket's week ends by the hub's SLA calendar, else the workspace's (choice 130).
+	// due_bucket's week ends by the hub's SLA calendar, else the workspace's.
 	queryWeeks := servicedeskservice.WeekCalendars{
 		Policies: serviceDeskStore.Policies(), Calendars: serviceDeskStore.Calendars(),
 		HubCalendars: serviceDeskStore.HubCalendars(),
@@ -6369,7 +6369,7 @@ func (m mailboxAddresses) MailboxAddress(ctx context.Context, id shared.ID) (str
 
 // portfolioBudgets is Time's ReadBudget as a portfolio runs it for the reader, past the registry:
 // through the module gate, so a budget where the plan's hub leaves Rates and budgets out is never
-// answered (choice 232).
+// answered.
 func portfolioBudgets(gate settingservice.ModuleGate, budget usecase.Descriptor) usecase.Handler {
 	return gate.Wrap(nil)(budget, budget.Handler)
 }

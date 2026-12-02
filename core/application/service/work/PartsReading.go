@@ -366,7 +366,7 @@ func (r PartsReading) Heads(ctx context.Context, actor appshared.ActorContext, i
 }
 
 // Permitted answers which of ids the reader may read as S1 asks it, per entry, so that a share of
-// the entry alone counts (choice 122): one batched read and one Reader.Permitted batch.
+// the entry alone counts: one batched read and one Reader.Permitted batch.
 func (r PartsReading) Permitted(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) ([]shared.ID, error) {
 	seen, _, err := r.permitted(ctx, actor, ids)
 	if err != nil {
@@ -389,7 +389,7 @@ func Expanded(in usecase.Input) Expansion {
 }
 
 // Page gives the rows of a page their parent in another place and their progress, as decorate
-// gives one entry its own (choice 50): one batched read of the parents, one Reader.Permitted batch
+// gives one entry its own: one batched read of the parents, one Reader.Permitted batch
 // for them, and the progress of the whole page together (data.md §8.4). Unwired, the rows stay as
 // they are.
 func (r PartsReading) Page(

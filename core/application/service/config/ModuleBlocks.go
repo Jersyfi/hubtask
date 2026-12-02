@@ -76,7 +76,7 @@ func moduleOps(change domain.BlockChange, hub string) ([]operation, error) {
 }
 
 // leavesOptionOut reports whether a module's block takes an option out of use: OFF where it was
-// not, which hides what the option holds (choice 288's rule for a collection's options).
+// not, which hides what the option holds.
 func leavesOptionOut(change domain.BlockChange) bool {
 	before, _ := change.Before[optionsAttribute].(map[string]any)
 	after, _ := change.After[optionsAttribute].(map[string]any)

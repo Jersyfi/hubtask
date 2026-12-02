@@ -351,7 +351,7 @@ func TestEveryOptionGatesTheOperationsOfItsRow(t *testing.T) {
 
 // A flag option is read under its flag's own key, outside the module area, and a hub only narrows
 // it: the workspace off and the hub on is refused, the workspace on and the hub storing nothing
-// admitted, the hub's false refused (choice 213).
+// admitted, the hub's false refused.
 func TestTheGateReadsAFlagOptionByItsFlagAndAHubOnlyNarrowsIt(t *testing.T) {
 	descriptor := usecase.Descriptor{
 		Name: "MakeAForm", Summary: "test", Option: module.PublicForms,
@@ -439,7 +439,7 @@ func TestTheWikisInputsOfANoteAreRefusedWhereTheWikiIsOff(t *testing.T) {
 
 // An option needing a product is out of use where that product is off, whatever the option's own
 // value: help articles in use at the workspace with the desk off are refused module.off with the
-// desk's name, and admitted once the desk is on (choice 255).
+// desk's name, and admitted once the desk is on.
 func TestAnOptionNeedingAProductIsRefusedWhereThatProductIsOff(t *testing.T) {
 	descriptor := usecase.Descriptor{Name: "ReadAnArticle", Summary: "test", Module: module.Knowledge, Option: module.HelpArticles}
 	for _, desk := range []bool{false, true} {

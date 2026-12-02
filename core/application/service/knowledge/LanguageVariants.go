@@ -32,7 +32,7 @@ type OptionsInUse interface {
 }
 
 // inUse answers whether a hub uses the Wiki or an option of it, asked as the system: a portal's
-// reader need not read the hub (premise 86). A refusal is no failure; without the port, nothing is
+// reader need not read the hub. A refusal is no failure; without the port, nothing is
 // in use.
 func (s Space) inUse(ctx context.Context, tenant, hubID shared.ID, ref module.OptionRef) (bool, error) {
 	return optionInUse(ctx, s.Options, tenant, hubID, ref)

@@ -18,9 +18,9 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
-// A portfolio reads a project's budget through Time's ReadBudget as the reader (premise 82), past
+// A portfolio reads a project's budget through Time's ReadBudget as the reader, past
 // the registry: the handler the steward gets is the module gate's, so a budget where the plan's hub
-// leaves Rates and budgets out is never answered (choice 232). A gate that finds nothing in use
+// leaves Rates and budgets out is never answered. A gate that finds nothing in use
 // refuses it before the handler runs.
 func TestAPortfoliosBudgetIsReadThroughTheModuleGate(t *testing.T) {
 	ran := false

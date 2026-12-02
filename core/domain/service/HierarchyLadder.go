@@ -65,7 +65,7 @@ func (h Hierarchy) DefaultLevel(parent *work.WorkItem, shape work.ItemType) (str
 }
 
 // DefaultLevelWhere is DefaultLevel among the rungs accept takes, nil taking every one: an entry
-// of a named type lands on the first level that offers its type (choice 790).
+// of a named type lands on the first level that offers its type.
 func (h Hierarchy) DefaultLevelWhere(parent *work.WorkItem, shape work.ItemType, accept func(work.Level) bool) (string, error) {
 	for _, rung := range h.ladder {
 		if rung.Type != shape || accept != nil && !accept(rung) {

@@ -222,7 +222,7 @@ func (d *discoveryAt) RequireOption(_ context.Context, _ appshared.ActorContext,
 	return nil
 }
 
-// Choice 225: a scheduled pull and a pushed inventory are Discovery's, asked at the connector's
+// A scheduled pull and a pushed inventory are Discovery's, asked at the connector's
 // hub. Out of use there, a pull is skipped and owed again a period later, and a post is refused as
 // any intake refusal is; nothing is written either way.
 func TestAScheduledPullAndAPushedInventoryAskDiscoveryAtTheConnectorsHub(t *testing.T) {

@@ -37,7 +37,7 @@ func (plans) Invoke(_ context.Context, _ appshared.ActorContext, in usecase.Inpu
 // entryX stands outside Launch's plan, named by a dependency.
 var entryX = shared.MustParseID("0192f000-0000-7000-8000-0000000000e9")
 
-// UC-GOL-03 check 11 (S0 choice 6): on a chosen level the bars are the plan's entries on that
+// UC-GOL-03 check 11: on a chosen level the bars are the plan's entries on that
 // level, whatever their parent; an entry outside the plan is none. Without one, the top level.
 func TestARoadmapDrawsTheEntriesOfAChosenLevel(t *testing.T) {
 	s, _, _, _ := newSteward(t)

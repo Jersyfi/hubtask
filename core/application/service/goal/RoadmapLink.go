@@ -420,7 +420,7 @@ func (h ReadPublicRoadmap) Execute(ctx context.Context, token integration.Roadma
 		return nil, err
 	}
 	if s.Public.Modules != nil {
-		// Public roadmaps needs Portfolios (premise 83); its refusal is the unknown token's answer.
+		// Public roadmaps needs Portfolios; its refusal is the unknown token's answer.
 		if err := s.Public.Modules.RequireOption(ctx, maker, "", "", module.Portfolios); err != nil {
 			if errors.Is(err, shared.ErrForbidden) {
 				return nil, roadmapLinkGone()

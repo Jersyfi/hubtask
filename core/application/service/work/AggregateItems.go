@@ -184,7 +184,7 @@ func (h AggregateItems) Execute(
 		search := repository.ItemSearch{Anchor: anchor, Spec: shaped, Language: actor.Locale}
 		if summary.GroupBy.Name == view.FieldParent && q.Parts.Reads() {
 			// A parent out of reach that is shared with the reader counts as its own group, as
-			// the query heads it (choice 122); past MaxGroups such parents stay UNAVAILABLE.
+			// the query heads it; past MaxGroups such parents stay UNAVAILABLE.
 			parents, err := h.Aggregates.UnavailableParents(ctx, search, summary.Readable, view.MaxGroups)
 			if err != nil {
 				return err

@@ -980,8 +980,8 @@ func levelPosition(block domain.Block) int {
 // maxPlannedPosition orders a new level without a position after every level that has one.
 const maxPlannedPosition = 1 << 20
 
-// plannedLevels are the levels the plan creates, as the structure previews take them
-// (decision 286): a ladder naming one of them is previewed before it exists.
+// plannedLevels are the levels the plan creates, as the structure previews take them:
+// a ladder naming one of them is previewed before it exists.
 func plannedLevels(p *plan) []any {
 	var out []any
 	for _, change := range p.Changes {

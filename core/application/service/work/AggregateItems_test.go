@@ -401,7 +401,7 @@ func TestASummaryByTheNewGroupableFieldsIsAnswered(t *testing.T) {
 	}
 }
 
-// Choice 122 in a summary: a parent out of the readable collections that the reader may read by a
+// In a summary: a parent out of the readable collections that the reader may read by a
 // share of its own is bound, so its parts count under it, as the query heads its group; the
 // parents are asked in one batch, at most MaxGroups.
 func TestASummaryByParentCountsASharedParentAsItsGroup(t *testing.T) {

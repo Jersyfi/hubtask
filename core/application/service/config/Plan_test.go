@@ -60,7 +60,7 @@ func TestABundleNamesTheTemplateThatSwitchedAProductOnHere(t *testing.T) {
 	}
 }
 
-// Choice 275, contract §10: a later use that switches a product OFF or leaves it to the level above
+// Contract §10: a later use that switches a product OFF or leaves it to the level above
 // ends the bundle of the template that switched it on; a use switching it on again names itself.
 func TestABundleEndsWhereALaterUseSwitchesTheProductOff(t *testing.T) {
 	hub := shared.ID("0190a8f0-0000-7000-8000-0000000000b1")
@@ -201,7 +201,7 @@ func TestABundleAddedOnlySwitchesOnTheProductsThePlaceLacks(t *testing.T) {
 	}
 }
 
-// Concept §7.8, choice 276: with add_only a module's block whose switch stays ON keeps every option
+// Concept §7.8: with add_only a module's block whose switch stays ON keeps every option
 // the place stores and adds only the options it lacks; an option the template sets differently is
 // KEPT, as a switch is.
 func TestABundleAddedOnlyKeepsThePlacesOwnOptions(t *testing.T) {

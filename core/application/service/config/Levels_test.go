@@ -101,7 +101,7 @@ func levelsAnswer(w *world, name string, in usecase.Input) (usecase.Output, erro
 }
 
 // ladderOverWorld validates a structure preview's ladder over the world's levels in use and the
-// levels the preview plans, placed as the server's preview places them (decision 286).
+// levels the preview plans, placed as the server's preview places them.
 func ladderOverWorld(w *world, in usecase.Input) error {
 	settings, _ := in["settings"].(map[string]any)
 	ladder, held := settings[structureLadder]
@@ -282,7 +282,7 @@ func refusedAt(out usecase.Output, want string) bool {
 	return false
 }
 
-// An entry type names the level it sits on by level_key, set when it is made (choice 57).
+// An entry type names the level it sits on by level_key, set when it is made.
 func TestAnEntryTypesLevelKeyTravelsAndStaysFixed(t *testing.T) {
 	f := newFixture()
 	f.world.types["story"] = map[string]any{"key": "story", "system": false, "level": "TASK", "name": "Story", "level_key": "epic"}
@@ -341,7 +341,7 @@ func TestATemplatesHubPartCarriesALadderWithAnOwnLevel(t *testing.T) {
 	}
 }
 
-// Decision 286 (premise 116): a document that creates a level and names it in the ladder asks
+// A document that creates a level and names it in the ladder asks
 // the structure preview with that ladder and the level as planned, so the plan answers a hash
 // and the document applies in one step. The new levels are run in the order of their position.
 func TestALadderNamingALevelTheSameDocumentCreatesIsPlannedInOneStep(t *testing.T) {
@@ -389,7 +389,7 @@ func TestALadderNamingALevelTheSameDocumentCreatesIsPlannedInOneStep(t *testing.
 // UC-WRK-49 check 8: a workspace that takes the portfolio and Scrum in either order, or one alone,
 // applies each template's workspace part in one step, and an epic can be part of an initiative: a
 // level the workspace already has is reused where it stands, a new one placed by the template's
-// ladder (choice 781).
+// ladder.
 func TestATemplatesLevelsArePlacedByItsLadder(t *testing.T) {
 	templates, err := newestBundled()
 	if err != nil {
@@ -514,7 +514,7 @@ func levelKeys(f fixture) []string {
 	return keys
 }
 
-// Choice 781 with a hub's own level ranked above the workspace's: the new epic still goes directly
+// A hub's own level ranked above the workspace's: the new epic still goes directly
 // below the kept initiative, because its position counts the hub's level as CreateLevel does.
 func TestATemplatesLevelIsPlacedPastAHubsOwnLevel(t *testing.T) {
 	f := newFixture()
@@ -530,7 +530,7 @@ func TestATemplatesLevelIsPlacedPastAHubsOwnLevel(t *testing.T) {
 	}
 }
 
-// A level of the template's key the workspace holds is reused as it stands (choice 788): its own
+// A level of the template's key the workspace holds is reused as it stands: its own
 // names, icon and placement kept, an archived one brought back; one a hub's own level holds is
 // refused by a code naming the hub (levels.key_taken_in_hub, held in the level and domain tests).
 func TestATemplatesLevelReusesTheWorkspacesOwn(t *testing.T) {

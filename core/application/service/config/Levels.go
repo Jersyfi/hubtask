@@ -162,13 +162,13 @@ func ladderInput(change domain.BlockChange) usecase.Input {
 	return usecase.Input{"settings": map[string]any{structureLadder: change.After[settingValueField]}}
 }
 
-// placedByLadder places the levels a template's workspace part brings (choice 781): a level the
-// workspace already has is reused as it stands (choice 788) - an archived one brought back -; a new
+// placedByLadder places the levels a template's workspace part brings: a level the
+// workspace already has is reused as it stands - an archived one brought back -; a new
 // one goes directly below the lowest level whose rung in the template's ladders names it as a
 // child, else directly above the highest level its own rung names as a child, among the levels in
 // use and those placed before it. One the ladders anchor nowhere keeps the template's position.
-// Each new level's position counts every level in use, hubs' own included, as CreateLevel's does
-// (premise 787), so the plan, which runs them by position, inserts each where it was placed.
+// Each new level's position counts every level in use, hubs' own included, as CreateLevel's does,
+// so the plan, which runs them by position, inserts each where it was placed.
 func placedByLadder(document domain.Document, now current, ladders ...domain.Document) domain.Document {
 	levels := document[sectionLevels]
 	if len(levels) == 0 {

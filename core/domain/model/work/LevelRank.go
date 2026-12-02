@@ -130,7 +130,7 @@ func (r RankOrder) KeyTaken(key string, hub shared.ID) error {
 
 // Planned answers the order with a level not yet made placed as Insert places it, its key and
 // shape checked as its create checks them: a configuration document that creates a level and names
-// it in a ladder is previewed in one step (decision 286). Nothing is stored; r is unchanged.
+// it in a ladder is previewed in one step. Nothing is stored; r is unchanged.
 func (r RankOrder) Planned(level LevelDefinition, at, bound int, between KeyBetween) (RankOrder, error) {
 	if !levelKeyPattern.MatchString(level.Key) {
 		return RankOrder{}, levelInvalid("/key", "levels.key_malformed")

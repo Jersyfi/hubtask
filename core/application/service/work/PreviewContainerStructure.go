@@ -330,7 +330,7 @@ func structurePreviewOutput(preview StructurePreview) usecase.Output {
 	}
 }
 
-// plannedLevelsField is the previews' planned_levels (decision 286).
+// plannedLevelsField is the previews' planned_levels.
 func plannedLevelsField() usecase.Field {
 	return usecase.Field{
 		Name: "planned_levels", Kind: usecase.KindList,

@@ -22,7 +22,7 @@ func parentAnyInput() usecase.Input {
 	}
 }
 
-// UC-WRK-48, choice 122: a parent leaf is answered with the parents it names that the reader may
+// UC-WRK-48: a parent leaf is answered with the parents it names that the reader may
 // read, asked per entry in one batch as S1 asks it - not with the readable collections.
 func TestAParentLeafIsAnsweredWithTheParentsTheReaderMayRead(t *testing.T) {
 	store, containerStore, uow := queryFixture()
@@ -82,7 +82,7 @@ func TestAGroupByParentAnswersANullHeadWhereThePartsReadingIsUnwired(t *testing.
 	}
 }
 
-// Choice 121: the unavailable group's parts whose parent the reader may read after all form that
+// The unavailable group's parts whose parent the reader may read after all form that
 // parent's group before it; the rest stay unavailable, and a split of a group with more says so.
 func TestSharedParentsMovesThePermittedPartsOutOfTheUnavailableGroup(t *testing.T) {
 	shared1 := shared.MustParseID("0192f000-0000-7000-8000-000000000321")

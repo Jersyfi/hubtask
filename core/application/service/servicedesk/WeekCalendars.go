@@ -12,7 +12,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
-// WeekCalendars answers the calendars `due_bucket`'s week ends by (D-15, build-state choice 130):
+// WeekCalendars answers the calendars `due_bucket`'s week ends by (D-15):
 // the hub's own calendar under the key of the first enabled requester policy that measures the
 // hub, and the workspace's calendar of the first key. Nothing names a hub's working week or the
 // workspace's working hours, so the SLA's calendar stands for both.

@@ -12,7 +12,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
-// Choice 130: the week ends by the hub's own calendar under the key the first enabled requester
+// The week ends by the hub's own calendar under the key the first enabled requester
 // policy measuring the hub names, and the workspace's calendar of the first key beside it.
 func TestTheWeekCountsOnTheHubsCalendarUnderItsPolicysKey(t *testing.T) {
 	hub, other := shared.MustParseID("0192f000-0000-7000-8000-00000000c001"),

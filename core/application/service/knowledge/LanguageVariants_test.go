@@ -205,7 +205,7 @@ func TestAnArticleIsReadInTheRequestersLanguage(t *testing.T) {
 	}
 }
 
-// Premise 86: a reader of a portal reads a page's language variant only where the page's hub uses
+// A reader of a portal reads a page's language variant only where the page's hub uses
 // the Wiki's Translations; elsewhere, and without the port to ask, the source itself, in the
 // reading and in the suggestions alike.
 func TestAnArticleIsReadInItsOwnLanguageWhereItsHubLeavesTranslationsOut(t *testing.T) {

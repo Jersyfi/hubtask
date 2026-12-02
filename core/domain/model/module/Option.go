@@ -45,7 +45,7 @@ type Option struct {
 	// is never in a standard set, and its catalogue entry is the flag's own.
 	FlagKey setting.Key
 	// HubAlone marks a flag each hub decides alone, as it did before it became an option: its
-	// entry is setting.HubFlag, so a value a hub stored before stays in force (premise 92).
+	// entry is setting.HubFlag, so a value a hub stored before stays in force.
 	HubAlone bool
 }
 

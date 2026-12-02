@@ -99,7 +99,7 @@ func assertExpanded(t *testing.T, rows map[string]usecase.Output) {
 	}
 }
 
-// Contract §5, choice 50: `expand: [progress, part_of]` on a query answers each row's progress and
+// Contract §5: `expand: [progress, part_of]` on a query answers each row's progress and
 // parent in another place as S1 answers them on one entry, read for the page at once.
 func TestAQueryExpandsProgressAndThePartOfPerReader(t *testing.T) {
 	h, page, finds, asks := progressPage()

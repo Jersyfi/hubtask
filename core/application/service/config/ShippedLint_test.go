@@ -375,7 +375,7 @@ func TestAHubFromAMethodTemplateBringsItsLadderAndViews(t *testing.T) {
 	}
 }
 
-// Choice 790 over the shipped samples: a sample names its type and no level, so it lands on its
+// Over the shipped samples: a sample names its type and no level, so it lands on its
 // type's own level, else on the first standalone rung that offers its type - in a hub from Scrum
 // the epic on Epic, the stories and the bug on Story, never a story on Epic. Every method
 // template's samples find their level so; the create's half is TestACreateOfANamedTypeLandsOnItsLevel.

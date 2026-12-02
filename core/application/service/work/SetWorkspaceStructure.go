@@ -73,7 +73,7 @@ type SetWorkspaceStructureCommand struct {
 	// RemovedLevels is, per level the new ladder leaves out, HIDE or the level its entries move to;
 	// a level not named is hidden (L-8).
 	RemovedLevels map[string]string
-	// Planned are levels a preview takes as made; the change itself takes none (decision 286).
+	// Planned are levels a preview takes as made; the change itself takes none.
 	Planned []PlannedLevel
 }
 

@@ -7,7 +7,7 @@ import "time"
 
 // WeekEnd answers the last working day of the week that holds today, the week starting on
 // weekStart: by the first of the calendars that was built - the hub's own, then the workspace's -
-// else Monday to Friday (D-15, build-state choice 130). The day may lie before today, on a
+// else Monday to Friday (D-15). The day may lie before today, on a
 // weekend; a week without a working day has none.
 func WeekEnd(today Date, weekStart time.Weekday, calendars ...BusinessCalendar) (Date, bool) {
 	works := func(day time.Time) bool { return day.Weekday() != time.Saturday && day.Weekday() != time.Sunday }

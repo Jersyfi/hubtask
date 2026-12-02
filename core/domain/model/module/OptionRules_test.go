@@ -55,7 +55,7 @@ func TestAFlagOptionResolvesByItsFlag(t *testing.T) {
 	}
 }
 
-// A hub only narrows a flag option: it never opens what a level above keeps closed (choice 213), for
+// A hub only narrows a flag option: it never opens what a level above keeps closed, for
 // each of the three flags that open something to the world.
 func TestAHubOnlyNarrowsAFlagOption(t *testing.T) {
 	flags := []module.Option{
@@ -168,8 +168,8 @@ func TestUnmetOptionNamesWhatAnOptionNeeds(t *testing.T) {
 	}
 }
 
-// Drafts is the hub's own switch as it stood before it became an option
-// (premise 92, choice 248): its definition is knowledge.DraftsDefinition, so a hub that stores
+// Drafts is the hub's own switch as it stood before it became an option:
+// its definition is knowledge.DraftsDefinition, so a hub that stores
 // true keeps drafts whatever the workspace stores, and a hub storing nothing has none.
 func TestDraftsStayTheHubsOwnSwitch(t *testing.T) {
 	drafts, known := module.LookupOption(module.Drafts)

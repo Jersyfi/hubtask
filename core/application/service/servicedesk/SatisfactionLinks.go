@@ -241,7 +241,7 @@ type AnswerSatisfactionLink struct {
 	UnitOfWork persistence.UnitOfWork
 }
 
-// satisfactionAsked refuses where the entry's hub leaves Satisfaction out (choice 211): the
+// satisfactionAsked refuses where the entry's hub leaves Satisfaction out: the
 // question by mail and its link are the option's, as RateMyRequest is. Without the question
 // asked it refuses as well.
 func satisfactionAsked(ctx context.Context, containers workrepo.Containers, options OptionsInUse, tenantID shared.ID, item workdomain.WorkItem) error {

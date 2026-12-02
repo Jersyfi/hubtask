@@ -52,7 +52,7 @@ type layerReading struct {
 	workspace *domain.WorkspaceStructure
 	version   int
 	hubs      map[shared.ID]domain.Container
-	// planned are levels not yet made that a preview reads as made (decision 286).
+	// planned are levels not yet made that a preview reads as made.
 	planned []PlannedLevel
 }
 

@@ -283,7 +283,7 @@ func TestAChangedLevelStillRanksBelowItsParentInAnotherPlace(t *testing.T) {
 
 // Contract §3.3: an entry keeps its type on a change of level where the type sits on every level of
 // its shape or on the target; a type sitting on another level is refused entry_types.not_offered
-// and nothing is written, so the caller changes the type first (premise 25).
+// and nothing is written, so the caller changes the type first.
 func TestAChangeOfLevelKeepsOnlyATypeThatSitsOnTheTarget(t *testing.T) {
 	for _, tc := range []struct {
 		name, levelKey, code string

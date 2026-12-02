@@ -11,7 +11,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/port/clock"
 )
 
-// Choice 790: a create that names a type and no level lands on the type's own level where it has
+// A create that names a type and no level lands on the type's own level where it has
 // one, else on the first level the ladder allows that offers the type - a template's sample story
 // on the Story level, not on the Epic level above it. Without a type, the ladder's default stands.
 func TestACreateOfANamedTypeLandsOnItsLevel(t *testing.T) {

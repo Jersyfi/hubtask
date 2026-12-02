@@ -579,7 +579,7 @@ func (h QueryItems) rollupAsked(ctx context.Context, rollups []view.Rollup, scop
 
 // headsOf reads the heads of a grouping by parent, every group of the page at once, and the
 // parents of the unavailable group's parts beside them, so that one Reader.Permitted batch asks
-// them all (choice 121).
+// them all.
 func (h QueryItems) headsOf(
 	ctx context.Context, actor appshared.ActorContext, spec view.Spec, result repository.ItemQueryResult,
 ) (map[shared.ID]usecase.Output, error) {
@@ -603,7 +603,7 @@ func (h QueryItems) headsOf(
 
 // sharedParents moves the unavailable group's parts whose parent the reader may read after all -
 // a share of the parent itself, in a collection they cannot read - into a group of that parent
-// before it, as S1 shows the parent (choice 121). Such a group holds the parts of this page; with
+// before it, as S1 shows the parent. Such a group holds the parts of this page; with
 // more parts unavailable it says has_more and carries no cursor: `parent.any:` reads it whole.
 func sharedParents(result repository.ItemQueryResult, heads map[shared.ID]usecase.Output) repository.ItemQueryResult {
 	at := -1

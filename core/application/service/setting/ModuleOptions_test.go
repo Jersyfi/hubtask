@@ -340,7 +340,7 @@ func (g permissionGate) Authorize(_ context.Context, _ appshared.ActorContext, r
 
 // A flag option opens something to the world: at the workspace setModuleOption asks the flag's own
 // writer (MANAGE_MEMBERS) beside STRUCTURE, an agent never switches it, and a hub's true where the
-// workspace keeps it closed is refused (choice 213).
+// workspace keeps it closed is refused.
 func TestAFlagOptionIsSwitchedByWhoMayOpenIt(t *testing.T) {
 	ctx := context.Background()
 	desk := func() (settingservice.Modules, *memorySettings) {

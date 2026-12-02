@@ -247,7 +247,7 @@ type ListWorkItems struct {
 }
 
 // expandProgressField and expandPartOfField are the two expansions S1's members ride on a list
-// (contract §5, choice 50); expandPartsInField names the hubs of an entry's parts (#s8).
+// (contract §5); expandPartsInField names the hubs of an entry's parts (#s8).
 var (
 	expandProgressField = usecase.Field{
 		Name: "expand_progress", Kind: usecase.KindBool,

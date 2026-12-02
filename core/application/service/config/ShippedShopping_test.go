@@ -6,7 +6,7 @@ package config
 import "testing"
 
 // Concept §6 and §7.9: the household and the shopping list stay one level and switch on no
-// product - neither runs a workflow (premise 761) - and a hub made from either still starts with
+// product - neither runs a workflow - and a hub made from either still starts with
 // sample entries of its own.
 func TestTheHouseholdAndTheShoppingListSwitchOnNoProduct(t *testing.T) {
 	templates, err := newestBundled()

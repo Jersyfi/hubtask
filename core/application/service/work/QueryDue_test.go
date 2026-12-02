@@ -28,7 +28,7 @@ func (w *weekCalendars) Week(_ context.Context, hub shared.ID) (calendar.Busines
 
 // due_bucket's moments come from the Clock in the reader's zone, and the week ends on the last
 // working day of the hub's own calendar - here Thursday, Friday 27 November being a holiday;
-// unwired, Monday to Friday (choice 130).
+// unwired, Monday to Friday.
 func TestADueBucketIsAnsweredWithTheReadersMoments(t *testing.T) {
 	berlin, err := time.LoadLocation("Europe/Berlin")
 	if err != nil {

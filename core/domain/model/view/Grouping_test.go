@@ -91,8 +91,8 @@ func TestTheParentAcrossPlacesIsAField(t *testing.T) {
 	}
 }
 
-// A parent in another place reaches a reader only where they may read its collection (UC-WRK-48,
-// choices 55 and 66), so a parent leaf asks the use case for the collections the reader reads.
+// A parent in another place reaches a reader only where they may read its collection (UC-WRK-48),
+// so a parent leaf asks the use case for the collections the reader reads.
 func TestTheParentAcrossPlacesAsksForTheReadableCollections(t *testing.T) {
 	leaf := parsed(t, map[string]any{"field": "parent", "op": "EQ", "value": "11111111-1111-4111-8111-111111111111"})
 	other := parsed(t, map[string]any{"field": "parent_id", "op": "IS_NULL"})

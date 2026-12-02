@@ -22,7 +22,7 @@ type catalogueRow struct {
 	collection bool
 	needs      []module.OptionRef
 	flag       setting.Key
-	// hubAlone marks a flag each hub decides alone, as before it became an option (choice 248).
+	// hubAlone marks a flag each hub decides alone, as before it became an option.
 	hubAlone bool
 	// joins is the package the row joins the catalogue with; empty for a row in it now.
 	joins string
@@ -70,8 +70,8 @@ func (r catalogueRow) option() module.Option {
 }
 
 // The catalogue is application §3.1: every row in it now as the table states it, in the table's
-// order, and a row that joins later absent until its package adds it, and then held here too
-// (choice 172). A flag option is never in the standard set.
+// order, and a row that joins later absent until its package adds it, and then held here too.
+// A flag option is never in the standard set.
 func TestTheCatalogueIsTheSpecificationsTable(t *testing.T) {
 	var want []module.Option
 	for _, row := range catalogueRows {

@@ -52,7 +52,7 @@ func collectionOptionsOnly(t *testing.T, payload map[string]any) {
 	}
 }
 
-// Premise 123, contract §16: an option's write records the place it wrote - a workspace's also each
+// Contract §16: an option's write records the place it wrote - a workspace's also each
 // hub it gave its value as its own - so every device holding the place reads its modules again; a
 // collection's record is filed under the collection, naming its hub, with its collection-marked
 // options alone.
@@ -108,7 +108,7 @@ func TestAnOptionsWriteIsRecordedWhereItWasWritten(t *testing.T) {
 	}
 }
 
-// Premise 123: a standard set's save records the workspace and each hub it kept as it was.
+// A standard set's save records the workspace and each hub it kept as it was.
 func TestAStandardSetIsRecordedForTheOtherDevices(t *testing.T) {
 	ctx := context.Background()
 	modules, store, _ := fixture()
@@ -128,7 +128,7 @@ func TestAStandardSetIsRecordedForTheOtherDevices(t *testing.T) {
 	}
 }
 
-// Choice 299's proposal: a device starting from nothing is handed a collection's record only where
+// A device starting from nothing is handed a collection's record only where
 // the collection stores an option of its own; the rest answer as their hub.
 func TestOnlyACollectionStoringAnOptionHasARecord(t *testing.T) {
 	ctx := context.Background()

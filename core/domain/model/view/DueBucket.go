@@ -24,7 +24,7 @@ func DueBuckets() []string {
 }
 
 // DueMoments are the reader's midnights the buckets are cut at (data.md §8.3): each bucket is a
-// due_at range, and completion plays no part (build-state choice 130).
+// due_at range, and completion plays no part.
 type DueMoments struct {
 	Today    time.Time
 	Tomorrow time.Time

@@ -211,7 +211,7 @@ type Aggregation struct {
 	Due      DueMoments
 	Options  []string
 	// Shared are the parents outside Readable that the reader may read by a share of their own,
-	// asked by the use case: grouped by parent, their parts count under them (choice 122).
+	// asked by the use case: grouped by parent, their parts count under them.
 	Shared []shared.ID
 }
 
@@ -413,7 +413,7 @@ func (a Aggregation) Shaped(shapes map[string]CustomShape) (Aggregation, error) 
 	if _, custom := CustomField(a.GroupBy.Name); custom {
 		a.GroupBy = shape(a.GroupBy)
 		// Of the sets, only the options of several choices group a summary: an entry counts in
-		// the row of each option it holds (choice 134).
+		// the row of each option it holds.
 		if !a.GroupBy.Custom.groups() || a.GroupBy.Custom.Set && !a.Grouping().Listed() {
 			return Aggregation{}, fieldError("/aggregate/group_by", "query.field_not_groupable",
 				map[string]string{"field": a.GroupBy.Name})

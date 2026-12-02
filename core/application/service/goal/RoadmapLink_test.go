@@ -200,7 +200,7 @@ func TestARoadmapsPublicLinkOpensItReadOnlyWhileTheWorkspaceAllowsIt(t *testing.
 	gone("the goals module is off")
 	modules.off = false
 
-	// Premise 83: Public roadmaps needs Portfolios, so a link made before answers nothing once the
+	// Public roadmaps needs Portfolios, so a link made before answers nothing once the
 	// workspace leaves Portfolios out.
 	modules.portfoliosOff = true
 	gone("Portfolios is out of use at the workspace")

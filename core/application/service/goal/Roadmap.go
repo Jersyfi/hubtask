@@ -140,7 +140,7 @@ func (s Steward) roadmap(ctx context.Context, actor appshared.ActorContext, id s
 	}, nil
 }
 
-// bars reads a project's plan as the reader and keeps its entries on the level asked (S0 choice 6),
+// bars reads a project's plan as the reader and keeps its entries on the level asked,
 // else its top-level entries: the epics of a hub, the tasks of a collection. An entry outside the
 // plan is never a bar. A project whose plan cannot be read - planning switched off there, or
 // more entries than a plan holds - is a lane row without bars, not a failed roadmap.

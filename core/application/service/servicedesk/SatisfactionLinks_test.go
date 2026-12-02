@@ -262,7 +262,7 @@ func TestASatisfactionLinkRatesTheRequestOnce(t *testing.T) {
 	}
 }
 
-// Choice 211: the question by mail and its link are Satisfaction's, asked at the entry's hub. Where
+// The question by mail and its link are Satisfaction's, asked at the entry's hub. Where
 // the hub leaves it out nothing is mailed, and a link mailed before records no score and stays
 // unspent; without the question asked nothing is mailed either.
 func TestTheQuestionByMailAndItsLinkAskSatisfactionAtTheEntrysHub(t *testing.T) {

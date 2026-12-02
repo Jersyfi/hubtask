@@ -17,7 +17,7 @@ import (
 // An option a collection may leave out is judged at the collection an operation's input names; an
 // operation that declares such an input and names none is refused, never answered by the hub
 // (specification "levels", application §3.2). One that declares none - an act above the
-// collections - is judged at the hub or the workspace it names (choice 196's proposal).
+// collections - is judged at the hub or the workspace it names.
 func TestAnOptionOfACollectionNeedsTheCollection(t *testing.T) {
 	on := module.Set{module.Workflows}
 	hubID := shared.MustParseID("018f0000-0000-7000-8000-000000000002")

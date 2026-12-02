@@ -15,7 +15,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/port/persistence"
 )
 
-// WeekCalendars answers the calendars a week ends by (D-15, build-state choice 130): the hub's own
+// WeekCalendars answers the calendars a week ends by (D-15): the hub's own
 // calendar under the key its SLA policy names, and the workspace's calendar of the first key; each
 // zero where there is none. It runs inside a read transaction.
 type WeekCalendars interface {

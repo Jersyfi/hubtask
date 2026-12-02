@@ -204,7 +204,7 @@ func TestADashboardSharedWithGroupsReachesTheirMembersDevices(t *testing.T) {
 	}
 }
 
-// Premise 80, offline-sync.md §8: every module but Goals narrows nothing in the copy, so Assets' and
+// offline-sync.md §8: every module but Goals narrows nothing in the copy, so Assets' and
 // Time's records reach a device by the stream whatever the switches - the client hides them - and
 // no switch is asked for them.
 func TestAssetsAndTimeRecordsStayInTheCopyWhateverTheSwitches(t *testing.T) {

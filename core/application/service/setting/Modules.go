@@ -779,7 +779,7 @@ func (m Modules) announcePlace(ctx context.Context, actor appshared.ActorContext
 
 // CollectionRecords answers the record of each collection named that stores an option of its own,
 // keyed by the collection, inside the caller's transaction: what a device starting from nothing is
-// handed beside its hub's (choice 299's proposal). One read decides which store one; a collection
+// handed beside its hub's. One read decides which store one; a collection
 // storing none answers as its hub, so it has no record.
 func (m Modules) CollectionRecords(
 	ctx context.Context, actor appshared.ActorContext, collections []work.Container,
@@ -1361,7 +1361,7 @@ func optionAt(ref module.OptionRef, on module.Set, layers []domain.Layer, where 
 // optionIn is optionAt for an option already looked up. An option a collection may leave out is
 // judged at the collection the input names; where the operation declares such an input and the
 // call names none it is refused, never answered by the hub. An operation that declares none acts
-// above the collections and is judged at its hub or the workspace (choice 196's proposal).
+// above the collections and is judged at its hub or the workspace.
 func optionIn(option module.Option, on module.Set, layers []domain.Layer, where GatePlace, found, closed bool) error {
 	if !found || (option.Collection && closed && where.Collection.IsZero()) {
 		return module.OptionRefusal(option.Ref(), module.OptionOffCode)
@@ -1370,7 +1370,7 @@ func optionIn(option module.Option, on module.Set, layers []domain.Layer, where 
 		return err
 	}
 	// A product it needs may be switched off after the option was chosen; no switch refuses that,
-	// so the gate does (choice 255).
+	// so the gate does.
 	for _, need := range option.Needs {
 		if need.Option == "" {
 			if err := on.Require(need.Module); err != nil {

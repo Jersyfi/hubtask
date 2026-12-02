@@ -93,7 +93,7 @@ type Connectors struct {
 	// switched itself off after its failures. Optional: nil tells nobody, and the run alert stays.
 	SwitchedOff SwitchedOffNotice
 	// Options answers whether the connector's hub uses Discovery, for the work nobody's call
-	// passes through the gate with (choice 225); nil runs none of it.
+	// passes through the gate with; nil runs none of it.
 	Options OptionsInUse
 }
 
@@ -753,7 +753,7 @@ func (s Connectors) RunScheduled(ctx context.Context, tenantID, id shared.ID) (t
 	return time.Time{}, nil
 }
 
-// discoveryAt refuses where the connector's hub leaves Discovery out (choice 225): a scheduled
+// discoveryAt refuses where the connector's hub leaves Discovery out: a scheduled
 // pull and a pushed inventory are the option's, though no gated call carries them.
 func (s Connectors) discoveryAt(ctx context.Context, actor appshared.ActorContext, c domain.Connector) error {
 	if s.Options == nil {
