@@ -104,8 +104,7 @@ func (r RankOrder) Position(key string, readable func(LevelDefinition) bool) int
 // MaxHubLevels of a hub's own.
 func (r RankOrder) Insert(level LevelDefinition, at, bound int, between KeyBetween) (LevelDefinition, error) {
 	if _, taken := r.Find(level.Key); taken {
-		return LevelDefinition{}, shared.ErrConflict.WithDetail("levels.key_taken").
-			WithParams(map[string]string{"key": level.Key})
+		return LevelDefinition{}, r.KeyTaken(level.Key, level.HubID)
 	}
 	inUse := r.InUse()
 	if err := checkLevelBounds(inUse, level.HubID, bound); err != nil {
@@ -116,6 +115,17 @@ func (r RankOrder) Insert(level LevelDefinition, at, bound int, between KeyBetwe
 		return LevelDefinition{}, err
 	}
 	return placed, nil
+}
+
+// KeyTaken is the refusal of a new level whose key is held: levels.key_taken_in_hub where another
+// hub's own level holds it, so a person learns why a key the workspace's list does not show is
+// taken; levels.key_taken otherwise.
+func (r RankOrder) KeyTaken(key string, hub shared.ID) error {
+	code := "levels.key_taken"
+	if held, found := r.Find(key); found && !held.HubID.IsZero() && held.HubID != hub {
+		code = "levels.key_taken_in_hub"
+	}
+	return shared.ErrConflict.WithDetail(code).WithParams(map[string]string{"key": key})
 }
 
 // Planned answers the order with a level not yet made placed as Insert places it, its key and
@@ -131,7 +141,12 @@ func (r RankOrder) Planned(level LevelDefinition, at, bound int, between KeyBetw
 	if !level.Shape.Valid() {
 		return RankOrder{}, levelInvalid("/shape", "levels.shape_order")
 	}
-	placed, err := r.Insert(level, at, bound, between)
+	children, standalone, nests, board := level.Children, level.Standalone, level.Nests, level.Board
+	checked, err := level.with(LevelChange{Children: &children, Standalone: &standalone, Nests: &nests, Board: &board}, nil)
+	if err != nil {
+		return RankOrder{}, err
+	}
+	placed, err := r.Insert(checked, at, bound, between)
 	if err != nil {
 		return RankOrder{}, err
 	}

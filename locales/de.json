@@ -17338,6 +17338,7 @@
   "levels.key_malformed": "Ein Schlüssel beginnt mit einem Kleinbuchstaben und enthält nur Kleinbuchstaben, Ziffern und Unterstriche, höchstens 50.",
   "levels.key_reserved": "Dieser Schlüssel gehört zu einer der Ebenen, die Hubtask mitbringt.",
   "levels.key_taken": "Eine Ebene oder ein Typ mit dem Schlüssel {key} gibt es in diesem Arbeitsbereich schon.",
+  "levels.key_taken_in_hub": "Eine eigene Ebene eines Hubs hat den Schlüssel {key} schon; eine neue Ebene braucht einen anderen.",
   "level.system.task": "Aufgabe",
   "level.system.work_package": "Arbeitspaket",
   "level.system.activity": "Aktivität",

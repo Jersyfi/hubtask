@@ -27498,7 +27498,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "level create",
         "summary": "Add a level of the workspace's own, or of a hub's own",
-        "description": "Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's. A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module, and needs its option *Own levels* in use at the hub named, or allowed at the workspace (`module.option_off`). The installation or a plan may allow fewer levels in use (`structure.max_levels`, `levels.bound`). Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.\n",
+        "description": "Adds a level of one shape at a position of the workspace's one rank order: above, between or below the levels in use. The key is free among the workspace's levels and entry types and is not a system level's (`levels.key_taken`; `levels.key_taken_in_hub` where another hub's own level holds it). A level below carries no more than the one above (`levels.shape_order`), and its children rank below it (`levels.rank_order`). At most 30 levels in use per workspace (`levels.workspace_full`; archived ones do not count) and 10 of a hub's own (`levels.hub_full`). The workspace's first level of its own also writes the three system levels. Part of the workflows module, and needs its option *Own levels* in use at the hub named, or allowed at the workspace (`module.option_off`). The installation or a plan may allow fewer levels in use (`structure.max_levels`, `levels.bound`). Answers `levels.release_incomplete` until every server of the installation runs this release. Needs STRUCTURE at the workspace; with `hub_id`, at that hub.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -63223,7 +63223,7 @@
       "PlannedLevels": {
         "type": "array",
         "maxItems": 30,
-        "description": "Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound` - and none is stored.\n",
+        "description": "Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, one another hub's own level holds `levels.key_taken_in_hub`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound`, children, nesting or a board its shape cannot carry as on a create - and none is stored.\n",
         "items": {
           "type": "object",
           "required": [

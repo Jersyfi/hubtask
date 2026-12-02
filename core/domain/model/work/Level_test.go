@@ -299,6 +299,10 @@ func TestAPlannedLevelIsPlacedAsItsCreateWouldPlaceIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	withHub, err := planned.Planned(LevelDefinition{Key: "squad", Shape: ItemTask, HubID: shared.MustParseID("0190a8f0-0000-7000-8000-0000000000aa")}, 0, 0, between)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var keys []string
 	for _, l := range planned.InUse() {
 		keys = append(keys, l.Key)
@@ -313,12 +317,17 @@ func TestAPlannedLevelIsPlacedAsItsCreateWouldPlaceIt(t *testing.T) {
 		level LevelDefinition
 		code  string
 	}{
-		"a key the workspace holds": {LevelDefinition{Key: "epic", Shape: ItemTask}, "levels.key_taken"},
-		"a system level's key":      {LevelDefinition{Key: "task", Shape: ItemTask}, "levels.key_reserved"},
-		"a malformed key":           {LevelDefinition{Key: "Epic", Shape: ItemTask}, "levels.key_malformed"},
-		"no shape":                  {LevelDefinition{Key: "phase"}, "levels.shape_order"},
+		"a key the workspace holds":       {LevelDefinition{Key: "epic", Shape: ItemTask}, "levels.key_taken"},
+		"a system level's key":            {LevelDefinition{Key: "task", Shape: ItemTask}, "levels.key_reserved"},
+		"a malformed key":                 {LevelDefinition{Key: "Epic", Shape: ItemTask}, "levels.key_malformed"},
+		"no shape":                        {LevelDefinition{Key: "phase"}, "levels.shape_order"},
+		"nesting past the bound":          {LevelDefinition{Key: "phase", Shape: ItemTask, Nests: MaxLevelNests + 1}, "levels.bound"},
+		"more children than bound":        {LevelDefinition{Key: "phase", Shape: ItemTask, Children: make([]string, MaxLevelChildren+1)}, "levels.bound"},
+		"an activity with children":       {LevelDefinition{Key: "step", Shape: ItemActivity, Children: []string{"task"}}, "levels.shape_order"},
+		"a board below the task shape":    {LevelDefinition{Key: "part", Shape: ItemWorkPackage, Board: true}, "structure.board_level_invalid"},
+		"a key another hub's level holds": {LevelDefinition{Key: "squad", Shape: ItemTask}, "levels.key_taken_in_hub"},
 	} {
-		if _, err := planned.Planned(tc.level, 0, 0, between); levelCode(err) != tc.code {
+		if _, err := withHub.Planned(tc.level, 0, 0, between); levelCode(err) != tc.code {
 			t.Errorf("%s: answered %v, want %s", name, err, tc.code)
 		}
 	}

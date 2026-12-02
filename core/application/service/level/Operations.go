@@ -328,12 +328,12 @@ func (h CreateLevel) Execute(ctx context.Context, actor appshared.ActorContext, 
 		if err != nil {
 			return err
 		}
-		if taken {
-			return shared.ErrConflict.WithDetail("levels.key_taken").WithParams(map[string]string{"key": made.Key})
-		}
 		order, stored, err := h.Registry.order(ctx)
 		if err != nil {
 			return err
+		}
+		if taken {
+			return order.KeyTaken(made.Key, made.HubID)
 		}
 		bound, err := h.Registry.bound(ctx)
 		if err != nil {

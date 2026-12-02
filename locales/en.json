@@ -17338,6 +17338,7 @@
   "levels.key_malformed": "A key starts with a small letter and holds only small letters, digits and underscores, at most 50.",
   "levels.key_reserved": "That key belongs to one of the levels Hubtask ships.",
   "levels.key_taken": "A level or a type with the key {key} already exists in this workspace.",
+  "levels.key_taken_in_hub": "A level of its own in a hub already has the key {key}; a new level takes another key.",
   "level.system.task": "Task",
   "level.system.work_package": "Work package",
   "level.system.activity": "Activity",

@@ -24324,7 +24324,7 @@ type PlanTolerance struct {
 	TimeToleranceDays *int `json:"time_tolerance_days"`
 }
 
-// PlannedLevels Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound` - and none is stored.
+// PlannedLevels Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, one another hub's own level holds `levels.key_taken_in_hub`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound`, children, nesting or a board its shape cannot carry as on a create - and none is stored.
 type PlannedLevels = []struct {
 	Board    *bool     `json:"board,omitempty"`
 	Children *[]string `json:"children,omitempty"`
@@ -27581,7 +27581,7 @@ type StructurePreviewChange struct {
 	// Narrowing What happens to the entries the change hides by their level; absent is `HIDE`. `HIDE` keeps them where they are, stored and marked hidden, and switching back shows them again. `FLATTEN` moves each of them, deepest first, to the top level of its collection as an entry of the top level's type, puts a label named after its former parent's title on it (a label of the collection, created where none has that name), and records the move in its history; switching back does not undo it. For a hub, it applies to every collection that follows it.
 	Narrowing *StructurePreviewChangeNarrowing `json:"narrowing,omitempty"`
 
-	// PlannedLevels Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound` - and none is stored.
+	// PlannedLevels Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, one another hub's own level holds `levels.key_taken_in_hub`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound`, children, nesting or a board its shape cannot carry as on a create - and none is stored.
 	PlannedLevels *PlannedLevels                `json:"planned_levels,omitempty"`
 	Preset        *StructurePreviewChangePreset `json:"preset,omitempty"`
 
@@ -30063,7 +30063,7 @@ type WorkspaceStructurePreviewChange struct {
 	// Locks The whole set of locks after the change. Omitted leaves them as they are; an empty list removes them all. A lock kept keeps who set it.
 	Locks *[]string `json:"locks,omitempty"`
 
-	// PlannedLevels Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound` - and none is stored.
+	// PlannedLevels Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, one another hub's own level holds `levels.key_taken_in_hub`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound`, children, nesting or a board its shape cannot carry as on a create - and none is stored.
 	PlannedLevels *PlannedLevels                         `json:"planned_levels,omitempty"`
 	Preset        *WorkspaceStructurePreviewChangePreset `json:"preset,omitempty"`
 
