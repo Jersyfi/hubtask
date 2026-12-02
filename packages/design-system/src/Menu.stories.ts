@@ -34,7 +34,7 @@ export const pick: Story = {
 export const groups: Story = {
   name: 'Groups under their names',
   about:
-    'A divider parts two groups, and a group can carry its name above its first item: small, spaced capitals in the subtle tone. The name is no item: the arrows pass it, and each item keeps its own name. On a phone the sheet draws the same name above the same row.',
+    'A divider parts two groups, and a group can carry its name above its first item: small, spaced capitals in the subtle tone. The name is no item: the arrows pass it, and each item keeps its own name. A named group is a `group` labelled by its name, so a screen reader says “From elsewhere” on entering it; the context menu does the same. On a phone the sheet draws the same name above the same row, as the same group.',
   args: { mode: 'groups' },
 };
 

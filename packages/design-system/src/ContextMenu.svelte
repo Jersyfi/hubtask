@@ -15,7 +15,7 @@
   import { holdBlockSize, pointWithin, rectAnchor } from './anchor.ts';
   import { focusReturn, rovingIndex, typeAheadIndex } from './focus.ts';
   import { closeName, isCompactWidth } from './media.ts';
-  import { openOverlay, type MenuItem } from './overlay.ts';
+  import { menuRuns, openOverlay, type MenuItem } from './overlay.ts';
 
   interface Props {
     /** What the menu is called: whose acts these are. */
@@ -125,9 +125,7 @@
   <div class="surface" bind:this={surface} data-context-menu>
     {#if isLabelShown}<p class="head" aria-hidden="true">{label}</p>{/if}
     <div {id} class="menu" role="menu" aria-label={label} tabindex="-1" bind:this={list} onkeydown={onKeydown}>
-      {#each items as item, index (item.id)}
-        {#if item.hasSeparatorBefore && index > 0}<hr class="separator" />{/if}
-        {#if item.groupHeading}<p class="head" aria-hidden="true">{item.groupHeading}</p>{/if}
+      {#snippet row(item: MenuItem, index: number)}
         <button
           type="button"
           class="item"
@@ -150,12 +148,27 @@
           {#if item.description}<span id={`${id}-${item.id}-description`} class="description">{item.description}</span>{/if}
           {#if item.disabledReason !== undefined}<span id={`${id}-${item.id}-reason`} class="reason">{item.disabledReason}</span>{/if}
         </button>
+      {/snippet}
+      <!-- A named run is a group labelled by its heading (Menu does the same). -->
+      {#each menuRuns(items) as run (run.items[0]?.item.id)}
+        {#if run.hasSeparatorBefore}<hr class="separator" />{/if}
+        {#if run.heading}
+          {@const headId = `${id}-${run.items[0]?.item.id}-group`}
+          <div class="group" role="group" aria-labelledby={headId}>
+            <p class="head" id={headId} aria-hidden="true">{run.heading}</p>
+            {#each run.items as each (each.item.id)}{@render row(each.item, each.index)}{/each}
+          </div>
+        {:else}
+          {#each run.items as each (each.item.id)}{@render row(each.item, each.index)}{/each}
+        {/if}
       {/each}
     </div>
   </div>
 {/if}
 
 <style>
+  /* A named run stands in the list as its items do: the group is for a screen reader alone. */
+  .group { display: contents; }
   /* The viewport as the point's frame: fixed, so a point in viewport pixels is a point in it. */
   .host { position: fixed; inset: 0; pointer-events: none; }
 

@@ -22,7 +22,7 @@
   import Sheet from './Sheet.svelte';
   import { isCompactWidth, closeName } from './media.ts';
   import { focusReturn, rovingIndex, typeAheadIndex } from './focus.ts';
-  import { openOverlay, type MenuItem } from './overlay.ts';
+  import { menuRuns, openOverlay, type MenuItem } from './overlay.ts';
   import { scrollEdges } from './scrollEdges.ts';
   import type { Placement } from './anchor.ts';
 
@@ -200,11 +200,7 @@
     onkeydown={onKeydown}
     {@attach scrollEdges}
   >
-    {#each items as item, index (item.id)}
-      {#if item.hasSeparatorBefore && index > 0}
-        <hr class="separator" />
-      {/if}
-      {#if item.groupHeading}<p class="group-heading" aria-hidden="true">{item.groupHeading}</p>{/if}
+    {#snippet row(item: MenuItem, index: number)}
       {@const locked = item.disabledReason !== undefined}
       <button
         type="button"
@@ -230,6 +226,22 @@
         {/if}
         {#if item.description}<span id={`${id}-${item.id}-description`} class="description">{item.description}</span>{/if}
       </button>
+    {/snippet}
+    <!-- A named run is a group labelled by its heading, so a screen reader says the name the eye
+         reads; the items stay in one list for the arrows and type-ahead. -->
+    {#each menuRuns(items) as run (run.items[0]?.item.id)}
+      {#if run.hasSeparatorBefore}
+        <hr class="separator" />
+      {/if}
+      {#if run.heading}
+        {@const headId = `${id}-${run.items[0]?.item.id}-group`}
+        <div class="group" role="group" aria-labelledby={headId}>
+          <p class="group-heading" id={headId} aria-hidden="true">{run.heading}</p>
+          {#each run.items as each (each.item.id)}{@render row(each.item, each.index)}{/each}
+        </div>
+      {:else}
+        {#each run.items as each (each.item.id)}{@render row(each.item, each.index)}{/each}
+      {/if}
     {/each}
     </div>
     </div>
@@ -400,6 +412,9 @@
     font-size: var(--fs-075);
     overflow-wrap: anywhere;
   }
+
+  /* A named run stands in the list as its items do: the group is for a screen reader alone. */
+  .group { display: contents; }
 
   /* A group's name, set as a section's head: small, spaced capitals in the subtle tone. */
   .group-heading {

@@ -93,3 +93,24 @@ export interface MenuItem {
    */
   readonly isChecked?: boolean;
 }
+
+/** A run of a menu's items between dividers and headings: a named run is a group (`role="group"`) labelled by its heading. */
+export interface MenuRun {
+  readonly heading: string | undefined;
+  readonly hasSeparatorBefore: boolean;
+  readonly items: readonly { readonly item: MenuItem; readonly index: number }[];
+}
+
+/**
+ * The runs a menu's items stand in: a new run at each divider and each heading. A heading names its
+ * run for a screen reader as a group; the items keep their order and their index, so the arrows and
+ * type-ahead walk the one list as before.
+ */
+export function menuRuns(items: readonly MenuItem[]): MenuRun[] {
+  const runs: { heading: string | undefined; hasSeparatorBefore: boolean; items: { item: MenuItem; index: number }[] }[] = [];
+  items.forEach((item, index) => {
+    if (runs.length === 0 || item.hasSeparatorBefore || item.groupHeading) runs.push({ heading: item.groupHeading, hasSeparatorBefore: index > 0 && !!item.hasSeparatorBefore, items: [] });
+    runs[runs.length - 1]!.items.push({ item, index });
+  });
+  return runs;
+}

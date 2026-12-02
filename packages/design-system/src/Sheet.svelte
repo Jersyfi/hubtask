@@ -21,7 +21,7 @@
   import { escapeHandler, focusReturn } from './focus.ts';
   import { layers, type DismissibleLayer } from './layers.ts';
   import { closeName } from './media.ts';
-  import type { MenuItem } from './overlay.ts';
+  import { menuRuns, type MenuItem } from './overlay.ts';
   import { scrollEdges } from './scrollEdges.ts';
 
   interface Props {
@@ -201,9 +201,8 @@
              arrows move between them as in the anchored menu (WAI-ARIA menu pattern). -->
         <div class="frame items-frame">
         <ul class="items" role="menu" aria-labelledby={titleId} onkeydown={moveAmongItems} {@attach scrollEdges}>
-          {#each items as item (item.id)}
+          {#snippet row(item: MenuItem)}
             {@const locked = item.disabledReason !== undefined}
-            {#if item.groupHeading}<li role="none"><span class="group-heading" data-separated={item.hasSeparatorBefore ? '' : undefined} aria-hidden="true">{item.groupHeading}</span></li>{/if}
             <li role="none">
               <button
                 type="button"
@@ -226,6 +225,20 @@
                 {:else if item.isChecked}<span class="mark tick" aria-hidden="true"><Icon name="check" size="sm" /></span>{/if}
               </button>
             </li>
+          {/snippet}
+          <!-- A named run is a group labelled by its heading, as in the anchored menu. -->
+          {#each menuRuns(items) as run (run.items[0]?.item.id)}
+            {#if run.heading}
+              {@const headId = `${titleId}-${run.items[0]?.item.id}-group`}
+              <li role="none" class="group">
+                <ul role="group" class="group" aria-labelledby={headId}>
+                  <li role="none"><span class="group-heading" id={headId} data-separated={run.hasSeparatorBefore ? '' : undefined} aria-hidden="true">{run.heading}</span></li>
+                  {#each run.items as each (each.item.id)}{@render row(each.item)}{/each}
+                </ul>
+              </li>
+            {:else}
+              {#each run.items as each (each.item.id)}{@render row(each.item)}{/each}
+            {/if}
           {/each}
         </ul>
         <!-- A locked row's reason is a bubble above it on a tap or on focus (design-system.md §4,
@@ -398,6 +411,8 @@
   }
 
   .item[data-separated] { border-block-start-color: var(--border-default); }
+  /* A named run stands in the list as its rows do: the group is for a screen reader alone. */
+  .group { display: contents; }
   /* A group's name above its first row, set as a section's head: small, spaced capitals. */
   /* The group's divider stands above its name, not between the name and its first row. */
   .group-heading[data-separated] { border-block-start: var(--bw-hairline) solid var(--border-default); }
