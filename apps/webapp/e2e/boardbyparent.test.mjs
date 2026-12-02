@@ -407,15 +407,15 @@ test('chromium: not laned, the parents\' read continues past its first page, so 
   assert.deepEqual(errors(), []);
 });
 
-test('chromium: a board of epics shows each epic\'s parent in another place, or No parent (UC-WRK-49 check 4, scene #s6e)', async (t) => {
+// The epic tops the ladder: one without a parent elsewhere draws no chip (S13 choice 898).
+test('chromium: a board of epics shows each epic\'s parent in another place, and no chip where it has none (UC-WRK-49 check 4, scene #s6e)', async (t) => {
   CHECKOUT.part_of = { id: '01a0e2e0-0000-7000-8000-0000000059a1', available: true, title: 'Faster checkout everywhere', collection_id: '01a0e2e0-0000-7000-8000-0000000059a2', type: 'TASK', level: 'initiative' };
   CHECKOUT.progress = { done: 5, total: 8 };
   t.after(() => { delete CHECKOUT.part_of; delete CHECKOUT.progress; });
   const { page, errors } = await board(t, { show: 'Epics', lanes: false });
   await cardOf(page, 'Checkout redesign').waitFor({ timeout: 5_000 });
-  await cardOf(page, 'Offline mode').locator('.parent-chip').waitFor({ timeout: 5_000 }).catch(() => undefined);
   assert.deepEqual(await chipOf(page, 'Checkout redesign'), ['Faster checkout everywhere', '/items/01a0e2e0-0000-7000-8000-0000000059a1'], 'the parent in another place, by its title');
-  assert.deepEqual(await chipOf(page, 'Offline mode'), ['No parent', null]);
+  assert.deepEqual(await chipOf(page, 'Offline mode'), ['0 chips', null], 'a top level names no parent it cannot have');
   assert.match(await cardOf(page, 'Checkout redesign').textContent(), /5 of 8/);
   assert.deepEqual(errors(), []);
 });
