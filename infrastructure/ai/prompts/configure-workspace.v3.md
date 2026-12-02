@@ -23,9 +23,9 @@ what the schema declares for its section. A document you send is read in MERGE m
 only what it names changes, and a block set to null is removed. REPLACE states every section it
 names whole and removes what it leaves out - use it only when the person asked for exactly that.
 
-**A hub's own document.** A hub configures a few things itself: its modules, the structure
-settings it decides itself, and which workflow it runs for which entry type (`scheme.incident`,
-`scheme.every_type`). Pass the hub's `hub_id` to every tool below to read and change that document
+**A hub's own document.** A hub configures a few things itself: its products and their options,
+the structure settings it decides itself, and which workflow it runs for which entry type
+(`scheme.incident`, `scheme.every_type`). Pass the hub's `hub_id` to every tool below to read and change that document
 instead of the workspace's; the hub is never named inside the document, so the same document fits
 any hub. The schema describes it under `$defs.hub`.
 
@@ -34,7 +34,7 @@ any hub. The schema describes it under `$defs.hub`.
 1. Read `hubtask://config/schema` (or call `read_config_schema`) for the sections, their keys and
    the attributes each block takes. Do not guess an attribute the schema does not name.
 2. Read `hubtask://config/current` (or call `export_config`) for the configuration in force and its
-   hash. A section listed under `withheld` is one you may not read or whose module is off; leave it
+   hash. A section listed under `withheld` is one you may not read or whose product is off; leave it
    out of what you send.
 3. Where something in force is unclear, call `explain_config` with its key path: it answers the
    value, the level it comes from and whether that level locks it.
