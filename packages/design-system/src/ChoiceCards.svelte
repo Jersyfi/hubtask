@@ -449,7 +449,7 @@
   }
   .choices[data-size='sm'] .card[data-icon] { grid-template-columns: var(--sp-200) auto minmax(0, 1fr); }
   .choices[data-size='sm'] .card:hover { border-color: var(--border-subtle); }
-  .choices[data-size='sm'] .card:has(.native:checked) { border-color: var(--accent-primary); }
+  .choices[data-size='sm'] .card:has(.native:checked) { border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
   .choices[data-size='sm'] .card:has(.native:disabled):hover { border-color: transparent; }
   .choices[data-size='sm'] .words { gap: 0; }
   .choices[data-size='sm'] .title { font-size: var(--fs-090); font-weight: var(--fw-medium); }
