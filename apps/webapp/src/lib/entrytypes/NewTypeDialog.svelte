@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // *New type* as a Dialog M (page-system §5.1, §9.1): the level, the name, its icon and colour,
+  // *New type* as a Dialog M (page-system §5.1, §9.1): the level, one of the workspace's in rank
+  // order by its name (scene #s3), the name, its icon and colour,
   // the key under *Advanced*. What the type does - a record, dates, a workflow, what may sit
   // underneath, its words in other languages - is set on its own page afterwards, with the starting
   // values a type of work has.
@@ -9,9 +10,12 @@
   // **The key is made from the name** (UX-5); *Advanced* opens by itself where the name yields none.
   import { labelTokens } from '@hubtask/design-system';
   import { Button, Dialog, Disclosure, Icon, Inline, Input, LabelChip, Select, Stack } from '@hubtask/design-system/components';
-  import type { EntryType } from '@hubtask/sync-engine';
+  import type { Level } from '@hubtask/sync-engine';
+  import { untrack } from 'svelte';
 
-  import { TYPE_ICONS, TYPE_LEVELS, entryTypes, iconOf, keyFrom, levelTypes } from '../data/entrytypes.svelte.ts';
+  import { TYPE_ICONS, entryTypes, iconOf, keyFrom, levelTypes } from '../data/entrytypes.svelte.ts';
+  import { SHIPPED_LEVELS, levelLabel, typeLevel, typeLevels } from '../data/levelorder.ts';
+  import { levelRows } from '../data/levelrows.svelte.ts';
   import FailureNote from '../frame/FailureNote.svelte';
   import { toast } from '../frame/toasts.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
@@ -26,7 +30,12 @@
 
   const { isOpen, onClose }: Props = $props();
 
-  let level = $state<string>(TYPE_LEVELS[0]);
+  $effect(() => untrack(() => levelRows.open()));
+
+  const levels = $derived(typeLevels(levelRows.inUse));
+  /** The level chosen, by key; the first in rank order until one is. */
+  let levelKey = $state<string | undefined>(undefined);
+  const level = $derived(levels.find((each) => each.key === levelKey) ?? levels[0] ?? SHIPPED_LEVELS[0]);
   let name = $state('');
   let key = $state('');
   let isKeyTouched = $state(false);
@@ -41,7 +50,7 @@
   });
 
   function reset() {
-    level = TYPE_LEVELS[0];
+    levelKey = undefined;
     name = '';
     key = '';
     isKeyTouched = false;
@@ -67,9 +76,10 @@
     isSaving = true;
     refusal = undefined;
     try {
-      const position = levelTypes(entryTypes.all, level).filter((each) => !each.system).length + 1;
+      const on = typeLevel(level);
+      const position = levelTypes(entryTypes.all, on.level).filter((each) => !each.system).length + 1;
       await entryTypes.create({
-        key, level: level as EntryType['level'], name: name.trim(), icon, color_token: color, position,
+        key, ...on, name: name.trim(), icon, color_token: color, position,
         completable: true, workflow: false, record: false, schedulable: true, estimable: false,
         allowed_children: [], description: '', translations: {},
       });
@@ -82,7 +92,8 @@
     }
   }
 
-  const levelOptions = $derived(TYPE_LEVELS.map((each) => ({ value: each, label: t('app.entry_types.level', { level: each }) })));
+  const labelOf = (each: Level) => levelLabel(each, messages.locale, t);
+  const levelOptions = $derived(levels.map((each) => ({ value: each.key, label: labelOf(each) })));
   const iconOptions = TYPE_ICONS.map((each) => ({ value: each, label: each }));
   const colourOptions = $derived(labelTokens.map((token) => ({ value: token, label: t(`app.colour.${token}`) })));
 </script>
@@ -98,14 +109,14 @@
 >
   <Stack gap="200">
     {#if refusal}<FailureNote problem={refusal} />{/if}
-    <Select label={t('app.entry_types.level_label')} options={levelOptions} bind:value={level} />
+    <Select label={t('app.entry_types.level_label')} options={levelOptions} bind:value={() => level.key, (next) => (levelKey = next)} />
     <Input label={t('app.entry_types.name')} value={name} isRequired oninput={(event) => rename((event.currentTarget as HTMLInputElement).value)} />
     <Inline gap="200" align="start">
       <Select label={t('app.entry_types.icon')} options={iconOptions} bind:value={icon} />
       <Select label={t('app.entry_types.colour')} options={colourOptions} bind:value={color} />
       <span class="preview" aria-hidden="true">
         <Icon name={iconOf({ icon })} size="sm" />
-        <LabelChip name={name || t('app.entry_types.level', { level })} colorToken={color} />
+        <LabelChip name={name || labelOf(level)} colorToken={color} />
       </span>
     </Inline>
     <Disclosure label={t('app.entry_types.advanced')} tone="quiet" bind:isOpen={isKeyOpen}>

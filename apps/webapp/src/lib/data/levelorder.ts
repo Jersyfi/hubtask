@@ -17,6 +17,32 @@ export const SHAPES = ['TASK', 'WORK_PACKAGE', 'ACTIVITY'] as const;
 
 const rankOf = (shape: string): number => SHAPES.indexOf(shape as (typeof SHAPES)[number]);
 
+const shipped = (key: string, shape: Level['shape'], icon: string): Level => ({
+  key, shape, icon, system: true, name: null, plural_name: null, translations: {}, children: [], standalone: false,
+  nests: 0, board: false, hub_id: null, archived: false, version: 0,
+});
+
+/** The three levels Hubtask ships, by key, shape and icon: what a list not yet read stands on. */
+export const SHIPPED_LEVELS: readonly [Level, Level, Level] = [shipped('task', 'TASK', 'task'), shipped('work_package', 'WORK_PACKAGE', 'work-package'), shipped('activity', 'ACTIVITY', 'activity')];
+
+/**
+ * The levels a type of the whole workspace may sit on, in rank order: the workspace's levels in
+ * use, a hub's own left out; the shipped three until the list is read.
+ */
+export function typeLevels(levels: readonly Level[]): readonly Level[] {
+  const workspace = levels.filter((level) => level.hub_id === null && !level.archived);
+  return workspace.length > 0 ? workspace : SHIPPED_LEVELS;
+}
+
+/**
+ * What creating a type on the level sends: the level's shape, and its key where the level is the
+ * workspace's own. A system level has no row until it is changed, so its key would be refused;
+ * a type naming no level is the one its shape's system level lists (the level editor's rule).
+ */
+export function typeLevel(level: Pick<Level, 'key' | 'shape' | 'system'>): { level: Level['shape']; level_key?: string } {
+  return level.system ? { level: level.shape } : { level: level.shape, level_key: level.key };
+}
+
 /** The level's name for this reader: their language's, the name given, or the system word. */
 export function levelLabel(level: Level, language: string, t: Translate): string {
   const translated = level.translations?.[language]?.name?.trim();

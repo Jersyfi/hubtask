@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Level } from '@hubtask/sync-engine';
 
-import { canSwap, childChoices, levelColour, levelLabel, namedParams, shapesAt } from './levelorder.ts';
+import { SHIPPED_LEVELS, canSwap, childChoices, levelColour, levelLabel, namedParams, shapesAt, typeLevel, typeLevels } from './levelorder.ts';
 
 const level = (key: string, shape: Level['shape'], extra: Partial<Level> = {}): Level => ({
   key, shape, system: false, name: key[0]?.toUpperCase() + key.slice(1), plural_name: null, translations: {}, icon: 'tag',
@@ -69,4 +69,18 @@ test('a level wears the colour of the first type on it, else one its key always 
   assert.ok(PALETTE.includes(picked));
   assert.equal(levelColour(level('feature', 'TASK'), [], PALETTE), picked, 'the same key, the same colour');
   assert.notEqual(new Set(['initiative', 'epic', 'feature', 'phase', 'capability'].map((key) => levelColour(level(key, 'TASK'), [], PALETTE))).size, 1, 'every level the same colour');
+});
+
+test('a new type is offered the workspace\'s levels in rank order, the shipped three until they are read', () => {
+  const hubs = level('stream', 'TASK', { hub_id: '01a0e2e0-0000-7000-8000-000000000001' });
+  const gone = level('phase', 'TASK', { archived: true });
+  assert.deepEqual(typeLevels([...ranked.slice(0, 2), hubs, gone, ...ranked.slice(2)]).map((each) => each.key), ranked.map((each) => each.key));
+  assert.deepEqual(typeLevels([]).map((each) => each.key), ['task', 'work_package', 'activity']);
+  assert.equal(SHIPPED_LEVELS.every((each) => each.system && each.hub_id === null), true);
+});
+
+test('a type on a level of the workspace\'s own names it; on a system level only its shape', () => {
+  assert.deepEqual(typeLevel(level('epic', 'TASK')), { level: 'TASK', level_key: 'epic' });
+  assert.deepEqual(typeLevel(level('sub_task', 'WORK_PACKAGE')), { level: 'WORK_PACKAGE', level_key: 'sub_task' });
+  assert.deepEqual(typeLevel(sys('task', 'TASK')), { level: 'TASK' });
 });

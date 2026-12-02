@@ -6,7 +6,8 @@
 // the refusals name their levels by name, never by key; a system level moves only within its
 // shape; under the release gate the page says why at its top and Add level is disabled with its
 // reason as text; where Own levels is not in use the editor is not offered; a person without the
-// right to shape reads the levels and is offered no control (P-05).
+// right to shape reads the levels and is offered no control (P-05). *New type* picks one of the
+// workspace's levels by its name, in rank order, and sends that level.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -267,4 +268,47 @@ test('chromium: the palette finds Levels before the administration was opened (U
   await page.keyboard.type('Levels');
   const found = await page.getByRole('option').filter({ hasText: 'Levels' }).filter({ hasText: 'Administration' }).first().waitFor({ timeout: 5_000 }).then(() => true, () => false);
   assert.equal(found, true, 'the palette offers Levels');
+});
+
+test('chromium: New type picks one of the workspace\'s levels by its name, in rank order, and sends it (scene #s3)', async (t) => {
+  const { page, written, errors } = await editor(t, {
+    path: '/administration/types',
+    answer: (method, path, body) => (path === '/entry-types' && method === 'POST'
+      ? { status: 201, json: { system: false, completable: true, workflow: false, record: false, schedulable: true, estimable: false, allowed_children: [], position: 1, archived: false, version: 1, translations: {}, ...body } }
+      : undefined),
+  });
+  await page.getByRole('main').getByRole('button', { name: 'New type', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'New type' });
+  const level = dialog.getByRole('combobox', { name: 'Level' });
+  await level.locator('option', { hasText: 'Epic' }).waitFor({ state: 'attached', timeout: 10_000 });
+  assert.deepEqual(await level.locator('option').allInnerTexts(), ['Epic', 'Task', 'Work package', 'Activity'], 'the levels by name, in rank order');
+
+  await level.selectOption({ label: 'Epic' });
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Theme');
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+  const sent = written.find((each) => each.method === 'POST' && each.path === '/entry-types');
+  assert.equal(sent?.body.level, 'TASK', 'the type is not of the level\'s shape');
+  assert.equal(sent?.body.level_key, 'epic', 'the type does not sit on the level chosen');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: New type on a system level sends its shape alone (scene #s3)', async (t) => {
+  const { page, written } = await editor(t, {
+    path: '/administration/types',
+    answer: (method, path, body) => (path === '/entry-types' && method === 'POST'
+      ? { status: 201, json: { system: false, completable: true, workflow: false, record: false, schedulable: true, estimable: false, allowed_children: [], position: 1, archived: false, version: 1, translations: {}, ...body } }
+      : undefined),
+  });
+  await page.getByRole('main').getByRole('button', { name: 'New type', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'New type' });
+  const level = dialog.getByRole('combobox', { name: 'Level' });
+  await level.locator('option', { hasText: 'Epic' }).waitFor({ state: 'attached', timeout: 10_000 });
+  await level.selectOption({ label: 'Work package' });
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Checklist');
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+  const sent = written.find((each) => each.method === 'POST' && each.path === '/entry-types');
+  assert.equal(sent?.body.level, 'WORK_PACKAGE');
+  assert.equal('level_key' in (sent?.body ?? {}), false, 'a system level was named by its key');
 });
