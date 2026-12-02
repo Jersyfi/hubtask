@@ -9,7 +9,7 @@
     name: string;
     /** `TASK`, `WORK_PACKAGE` or `ACTIVITY`: the shape the level stands on. */
     shape: string;
-    /** One of the ten label tokens, the caller's (premise 227). */
+    /** One of the ten label tokens, the caller's. */
     colorToken?: string;
     /** The entry types the level offers, as tiles beside it (scene #s4's Story); absent, none are drawn. */
     types?: readonly { key: string; name: string; icon: IconName; colorToken?: string }[];

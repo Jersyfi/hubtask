@@ -5,7 +5,7 @@
 
   const { mode = 'on' }: { mode?: 'on' | 'off' | 'lockedOn' | 'lockedOff' | 'notAllowed' | 'table' } = $props();
 
-  // The Wiki's options of scene #s10f, *Drafts* and *Verification* as two options (decision 251).
+  // The Wiki's options of scene #s10f, *Drafts* and *Verification* as two options.
   let drafts = $state(true);
   let verification = $state(true);
   let draftsOff = $state(false);

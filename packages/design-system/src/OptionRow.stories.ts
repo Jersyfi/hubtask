@@ -14,7 +14,7 @@ export default {
 export const on: Story = {
   name: 'On',
   about:
-    'The Wiki’s *Drafts* and *Verification* as two options (decision 251), each a row of its own: the name, one line under it - here *Changed: on here*, where the hub differs from its standard set (scene #s10f), in the line’s own colour: a state is drawn on its surface or not coloured at all (design-system.md §6 rule 3) - and the switch at the end.',
+    'The Wiki’s *Drafts* and *Verification* as two options, each a row of its own: the name, one line under it - here *Changed: on here*, where the hub differs from its standard set (scene #s10f), in the line’s own colour: a state is drawn on its surface or not coloured at all (design-system.md §6 rule 3) - and the switch at the end.',
 };
 
 export const off: Story = {
