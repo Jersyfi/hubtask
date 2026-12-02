@@ -369,7 +369,7 @@ before, every new member absent. The server's conversion reads both (§6.4).
 |---|---|
 | File name | `<title>.whiteboard.zip`, the title as `boardFileName` makes it today (`apps/webapp/src/lib/data/whiteboards.ts:34-37`) |
 | Container | a ZIP (PKWARE APPNOTE), written by the client with platform means (`specification-client.md` §8) and by `hubctl` with `archive/zip`; read by the server with `archive/zip` |
-| `hubtask-board.json` | the native document, version 2, whose `files` entries carry `"path":"files/<sha256-hex>"` and `"sha256":"<hex>"` besides the members above; stored DEFLATE |
+| `hubtask-board.json` | the native document, version 2, whose `files` entries carry `"path":"files/<sha256-hex>"` and `"sha256":"<hex>"` besides the members above; stored without compression, like the files (`archive/zip` reads either) |
 | `files/<sha256-hex>` | one entry per file, its bytes, stored without compression (pictures are compressed already) |
 | Nothing else | any other entry is ignored and reported `package_entry_left_out` |
 | Bounds when read | ≤ 501 entries; `hubtask-board.json` ≤ 16 MiB yielded; each file ≤ `HUBTASK_MAX_UPLOAD_BYTES` yielded; all entries ≤ 128 MiB yielded; a file whose bytes do not hash to its name is left out `file_damaged` |

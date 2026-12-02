@@ -1621,10 +1621,11 @@ export async function pictureBytes(elements: readonly Element[], options?: { wit
 For each picture and each file card with a first page: `media.downloadUrl(id, Date.now())`, then
 `engine.receive({ url, timeoutMs: transferTimeoutFor(size) })`, then `FileReader.readAsDataURL`
 — the bytes in their own encoding (a JPEG stays a JPEG). Four at a time. Any failure puts the id in
-`unread`. The export then draws each unread picture as its place and name **and** says so in a
-toast and in the export pane: "2 pictures could not be included: photo.jpg, plan.png"
-(`app.whiteboards.export_pictures_unread`), with the reason where it is the storage's
-("the storage did not allow this page to read them").
+`unread`. The export then draws each unread picture as its place and name **and** says so in the
+export pane, and in a toast where the pane was closed meanwhile (the open pane already says it, and
+a toast would cover its foot): "2 pictures could not be included: photo.jpg, plan.png"
+(`app.whiteboards.export_pictures_unread`), with the reason where it may be the storage's
+("the storage did not release them, or the connection failed").
 
 **L-2, as acceptance:** an export holds the pictures, the first page of a PDF's card, the makers'
 names at the foot of the notes, the marker in the colour the screen draws (the label's `fg`, at the
@@ -1637,7 +1638,8 @@ The export pane offers: *What* — the whole board, the chosen frame, the select
 *Scale* — 1, 2, 4; *Background* — light, dark, none. Dark draws with `values.dark`
 (`apps/webapp/AGENTS.md`: values for what a custom property cannot reach), none leaves out the
 paper (a PNG then has a transparent background; a PDF, which holds a JPEG, is white). The choices
-are kept on the device (`localStorage`, `hubtask.board.export`).
+are kept on the device (`localStorage`, `hubtask.board.export`). A package and the notes hold no
+picture: for them the scale and the background are offered with that reason and choose nothing.
 
 ### 9.4 PDF with a page per frame
 
@@ -1657,7 +1659,9 @@ page as today.
   umlauts), three columns: words (plain, the Markdown's marks removed), colour (its word in the
   reader's language), frame (the first frame holding it, `boardInWords`'s rule,
   `apps/webapp/src/lib/data/whiteboards.ts:91-112`). No author: the saved scene stores none
-  (`PKG/scene.ts:80-85`).
+  (`PKG/scene.ts:80-85`). A field that starts with `=`, `+`, `-`, `@`, a tab or a carriage return
+  gets an apostrophe before it, the usual guard against formula injection: a spreadsheet shows the
+  words and computes nothing.
 * **The native package** (`zipStore`): a zip written by hand — local file headers, the central
   directory and its end record, **stored** (no compression; pictures are compressed already), CRC-32
   by the table method, UTF-8 names (general purpose flag bit 11), no ZIP64: a package past 4 GiB is
@@ -1669,7 +1673,8 @@ page as today.
 
 `navigator.clipboard.write([new ClipboardItem({ 'image/png': pngPromise })])` inside the person's
 press (the promise form keeps the press's activation while the PNG is drawn). Where the API is
-missing or refuses, a toast says it could not copy and offers *Save as PNG*.
+missing or refuses, a toast says it could not copy and offers *Save as PNG*. Copying keeps no
+choice: the format the device kept stays.
 
 **As E.2 built it.** `export/exports.ts` makes every file, `export/choice.svelte.ts` holds the
 pane's choice for its body (`chrome/panes/ExportPane.svelte`) and its foot (`CanvasPane`'s `foot`),
@@ -1678,28 +1683,55 @@ pane's choice for its body (`chrome/panes/ExportPane.svelte`) and its foot (`Can
 * **The bytes** are read by `pictureBytes(elements, { withFiles })`, which answers the pictures'
   `data:` addresses, each PDF card's first page (`FirstPage` keeps its `Blob` beside its `blob:`
   address), the files' `Blob`s for the package, the uploads it could not read and whether the
-  storage refused: a read that reached no answer while the device is online. A page cannot tell
-  that refusal from a network that failed on the way; both are said as the storage's.
+  storage may have refused: a read that reached no answer while the device is online. A page cannot
+  tell that refusal from a network that failed on the way, and the sentence names both. A picture's
+  type is its upload's `content_type` where the record has one, not the type the storage answered.
+  A PDF card's first page that the screen would draw (up to `PREVIEWED_PDF`) and the export cannot
+  read is in `unread` too; `firstPageOf` keeps a failure for the screen, which does not ask again,
+  and the export asks again (`isRetry`). With `withFiles` (the package) the first pages are not
+  read: the package draws none.
 * **The faces** are the board family's Latin and Latin Extended faces, upright and italic, written
   into a module the export loads on its first use (about 215 KB); the italic ones go into a picture
   only where a run is italic. Words of another script fall back to a face the opener has, so every
   run is drawn to its measured width (`textLength`): a bold run in such a face still ends where its
-  next word starts.
-* **The options.** *What* starts at the chosen frame, the selection of several or the board, and
-  offers a part only where there is one (its reason beside it). *Every frame* is the frames and what
-  they hold, as one picture for PNG, SVG and the clipboard, a page each for PDF, and narrowed to
+  next word starts. Where the module cannot be loaded - a page that went offline before its first
+  export - the picture is saved without the faces and the pane says so
+  (`app.whiteboards.export_faces_left`).
+* **The options.** One `Exporting` (`export/choice.svelte.ts`) lives as long as the pane is open.
+  *What* starts at the chosen frame, the selection of several or the board, and follows the choice
+  on the board; a part picked in the pane holds until the board's choice changes. A part is offered
+  only where there is one, its reason written in the list's option. *Every frame* is the frames and
+  what they hold, as one picture for PNG, SVG and the clipboard, a page each for PDF, and narrowed to
   those objects for the package and the notes. The format, the scale and the background are kept
-  (`hubtask.board.export`); the part follows the choice on the board. A PDF on no background is
-  white; on dark, the dark paper.
+  (`hubtask.board.export`) by an export, not by a copy, and stand while the board's choice changes.
+  While an export runs, its button is busy (the design system's busy `Button`: the spinner, its
+  label kept, *Exporting …* read) and *Copy as picture* waits with its reason; a second press starts
+  nothing. A PDF on no background is white; on dark, the dark paper. The formats are `ChoiceCards`
+  of `size="sm"`, rows as the scene draws them.
+* **How large a picture can be drawn.** A PNG, a PDF's page and the clipboard's picture are drawn on
+  a canvas; Chromium's holds a side of at most 65,535 pixels and 16,384 × 16,384 pixels in all
+  (measured on Chromium 159 headless, the only engine installed here; Firefox and WebKit were not
+  measured). `export/size.ts` checks every picture's size before anything is read or drawn; past
+  it, a sentence names the largest smaller scale that fits, or a frame or the chosen objects, and the
+  SVG, which is not drawn on a canvas, is saved at any scale.
 * **The SVG's board** is the drawn part of the live document's saved scene (`model.scene()`), not
   a second call to `exportWhiteboard`: the picture and the board it carries are one state, offline
-  too.
-* **The package** writes `hubtask-board.json` stored, like the files (`specification.md` §2.9 asks
-  DEFLATE for it; `archive/zip` reads either). A file whose bytes could not be read is named in the
-  message and left out of `files`, so an import draws its place.
+  too. A PDF card's first page carries no `data-hubtask-id`: that names an IMAGE, whose bytes an
+  import takes (`specification.md` §2.9). Every text and attribute leaves out what XML 1.0 does not
+  allow (control characters, U+FFFE, U+FFFF, a lone surrogate), so the picture stays a document.
+* **The package** writes `hubtask-board.json` stored, like the files, as `specification.md` §2.9
+  sets it. A file whose bytes could not be read is named in the message and left out of `files`,
+  so an import draws its place.
+* **The package and the notes ask the server**, so a writer's drawing not yet saved is saved first
+  (`store.keep()`, bounded by the engine's request deadline); where that save fails, nothing is
+  exported and a sentence says why (`app.whiteboards.export_unsaved`).
 * **The notes as values** are the STICKY objects of the native export in reading order, their
   words as the board reads them (`plainOf` with the chips' names), the colour's word and the first
-  frame that holds them in reading order. `notesCsv` takes the head row in the reader's language.
+  frame that holds them in reading order on the whole document the server answered, so a chosen
+  note keeps its frame (`notesOf`). `notesCsv` takes the head row in the reader's language.
+* A note's link is drawn as the screen draws it - underlined in the link's colour - and is no link
+  in the SVG or the PDF; the notes as values carry its words, not its address. §9.2 and §9.5 ask
+  for neither.
 * The export pane is not offered on a phone, as before (scene export).
 
 ---
