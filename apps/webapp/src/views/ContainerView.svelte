@@ -1883,8 +1883,10 @@
               {customNames}
               groupLook={arrangement && isParentGrouping(arrangement.grouping) ? looks.get(groupingLevel(arrangement.grouping, aboveShown) ?? '') : undefined}
               shownLook={shownKey ? looks.get(shownKey) : undefined}
+              shownLevel={shownKey}
               lookOf={(key) => looks.get(key)}
               parentLook={arrangement?.grouping.startsWith('ancestor.') ? looks.get(aboveShown[0] ?? '') : undefined}
+              parentLevel={arrangement?.grouping.startsWith('ancestor.') ? aboveShown[0] : undefined}
               isNumbered={!shownKey && (container.structure?.settings.ladder ?? []).some((rung) => (rung.nests ?? 0) > 0)}
             />
             </div>

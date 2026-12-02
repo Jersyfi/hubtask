@@ -26,6 +26,8 @@ export interface Door {
   readonly parentTitle?: string;
   /** The levels the control may add, in the manifest's order; the first is chosen. */
   readonly types?: readonly string[];
+  /** The entry type chosen first, where the control adds one level's: a view of features adds a feature. */
+  readonly kind?: string;
   /** The board column it lands in. */
   readonly bucketId?: string;
   /** The mode the dialog opens in. */

@@ -36,3 +36,12 @@ export function cardParentOf(
   if (other?.available && other.id && other.title !== undefined) return { variant: 'parent', id: other.id, title: other.title, level: other.level, type: other.type };
   return other ? { variant: 'not-available' } : { variant: 'none' };
 }
+
+/**
+ * The parent as a column named by a level shows it (#s6c): one of another level - an epic where the
+ * capability between was skipped - is not that column's, and the cell stays empty.
+ */
+export function parentOnLevel(named: CardParent | undefined, level: string | undefined): CardParent | undefined {
+  if (named?.variant !== 'parent' || level === undefined || named.level === undefined) return named;
+  return named.level === level ? named : undefined;
+}

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cardParentOf } from './cardparent.ts';
+import { cardParentOf, parentOnLevel } from './cardparent.ts';
 
 const EPIC = 'e1';
 const heads = [
@@ -31,4 +31,15 @@ test('without a tree parent the parent in another place, else none', () => {
     { variant: 'parent', id: 'i1', title: 'Faster checkout', level: 'initiative', type: 'TASK' });
   assert.deepEqual(cardParentOf({ parent_id: null, part_of: { available: false } }, [], false), { variant: 'not-available' });
   assert.deepEqual(cardParentOf({ parent_id: null }, [], false), { variant: 'none' });
+});
+
+// Finding 38 of S13's coherence review: a column named by a level shows a parent of that level; a
+// feature whose capability was skipped names no epic under CAPABILITY.
+test('a parent of another level than the column\'s is not shown in it', () => {
+  const epic = cardParentOf({ parent_id: EPIC }, heads, false);
+  assert.equal(parentOnLevel(epic, 'capabilities'), undefined);
+  assert.deepEqual(parentOnLevel(epic, 'epic'), epic);
+  assert.deepEqual(parentOnLevel(epic, undefined), epic, 'a column without a level shows any parent');
+  assert.deepEqual(parentOnLevel({ variant: 'none' }, 'capabilities'), { variant: 'none' });
+  assert.deepEqual(parentOnLevel({ variant: 'not-available' }, 'capabilities'), { variant: 'not-available' });
 });

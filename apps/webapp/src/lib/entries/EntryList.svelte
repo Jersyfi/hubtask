@@ -54,7 +54,7 @@
   import { DUE_BANDS, dueBandOf, groupRows, isParentGrouping, isServerGrouping, type ListArrangement, type ListField } from './listview.ts';
   import { childRungsOf, estimateSum, outlineLevelsOf, shapeIcon, type LevelLook } from './viewshow.ts';
   import { nounInPhrase } from '../i18n/text.ts';
-  import { cardParentOf } from './cardparent.ts';
+  import { cardParentOf, parentOnLevel } from './cardparent.ts';
   import { buckets } from '../data/buckets.svelte.ts';
   import { statusLabel } from '../data/workflows.ts';
   import StateChip from './StateChip.svelte';
@@ -236,6 +236,8 @@
      */
     groupLook?: LevelLook;
     shownLook?: LevelLook;
+    /** The key of the level the list shows, where the view shows one: what the foot's add adds. */
+    shownLevel?: string;
     /** A level's look by its key: a group head's symbol and colour. */
     lookOf?: (key: string) => LevelLook | undefined;
     /**
@@ -243,6 +245,8 @@
      * column of its own, named by the level.
      */
     parentLook?: LevelLook;
+    /** The key of `parentLook`'s level: a parent of another level is not that column's. */
+    parentLevel?: string;
     /**
      * The tree is numbered (scene #s9): each row its outline number by its place among its
      * siblings, where the caller's ladder has a level that nests and the list shows no one level.
@@ -288,8 +292,10 @@
     customNames,
     groupLook,
     shownLook,
+    shownLevel,
     lookOf,
     parentLook,
+    parentLevel,
     isNumbered = false,
   }: Props = $props();
 
@@ -1033,11 +1039,11 @@
    * collection, the entry it goes under, the levels that may go there - so the list, a row's ＋ and
    * the entry page's subtree add the way the bar's *Capture* does, through one field.
    */
-  function startAdding(under: string, type?: string) {
+  function startAdding(under: string, type?: string, kind?: string) {
     const row = under === 'root' ? undefined : rows.find((each) => each.item.id === under)?.item;
     const parentId = under === 'root' ? root?.id : row?.id;
     const types = type ? [type] : under === 'root' ? topTypes() : row ? childTypesOf(row) : [];
-    captureField.open({ collectionId, parentId, parentTitle: row?.title, types, keepsOpen: isSimple && under === 'root' });
+    captureField.open({ collectionId, parentId, parentTitle: row?.title, types, ...(kind ? { kind } : {}), keepsOpen: isSimple && under === 'root' });
   }
 
   /**
@@ -1045,9 +1051,26 @@
    * one per type the entry may hold - "Add a work package" and "Add an activity" under a task - so
    * that the reader names the level by the control rather than by a chooser in the form.
    */
+  /**
+   * A view of one level (#s6: features by epic) adds that level at its foot, by its first type, and
+   * says so; where no type names it, the foot says *Entry*, never a level the view does not show.
+   */
+  const shownRung = $derived(shownLevel && !root ? ladder.find((rung) => rung.key === shownLevel) : undefined);
+  const footKind = $derived.by(() => {
+    const key = showsTypes ? shownRung?.entry_types?.[0] : undefined;
+    return key && entryTypes.all.some((type) => type.key === key && !type.archived) ? key : undefined;
+  });
+
+  /** The foot's add: in a view of one level, that level by its type; else what the top holds. */
+  function startFootAdding(type?: string) {
+    if (root || !footKind) startAdding('root', type);
+    else startAdding('root', shownRung?.shape, footKind);
+  }
+
   /** The foot's add in a collection: the level's own name where a person gave it one (UC-WRK-23 check 6). */
   const footAddLabel = $derived.by(() => {
     const group = keyedCollection?.name ?? '';
+    if (shownRung) return footKind && shownLook ? t('app.entries.add_named_in', { name: shownLook.name, group }) : t('app.entries.add_in', { group });
     const name = topTypes().length === 1 ? offer.level(topTypes()[0] ?? '').name : undefined;
     return name !== undefined ? t('app.entries.add_named_in', { name, group }) : t('app.entries.add_in', { group });
   });
@@ -1684,7 +1707,7 @@
             <div class="empty-ways">
               {#if isTemplateFirst}<Button tone="primary" icon="copy" onclick={ontemplate}>{t('app.templates.from')}</Button>{/if}
               {#each addControls as control (control.label)}
-                <Button tone={isTemplateFirst ? 'secondary' : 'primary'} icon="plus" data-opener="add-entry" onclick={() => startAdding('root', control.type)}>{root ? control.label : footAddLabel}</Button>
+                <Button tone={isTemplateFirst ? 'secondary' : 'primary'} icon="plus" data-opener="add-entry" onclick={() => startFootAdding(control.type)}>{root ? control.label : footAddLabel}</Button>
               {/each}
               {#if !isTemplateFirst && onimport}<Button tone="secondary" icon="cloud-upload" onclick={onimport}>{t('app.import.open')}</Button>{/if}
             </div>
@@ -1887,7 +1910,7 @@
           <Inline gap="100">
             {#each addControls as control (control.label)}
               <!-- "+ <kind> in „<group>“" as every group's add says it (§8): the collection is the group. -->
-              <AddRow label={root ? control.label : footAddLabel} onclick={() => startAdding('root', control.type)} />
+              <AddRow label={root ? control.label : footAddLabel} onclick={() => startFootAdding(control.type)} />
             {/each}
           </Inline>
         {/if}
@@ -1982,7 +2005,7 @@
 {#snippet fieldValue(row: Row, field: ListField)}
   {#if field === 'parent'}
     <!-- The row's parent as a card names it (#s6c, UC-WRK-49 check 4): Not available has no link. -->
-    {@const named = parentHeads ? cardParentOf(row.item, parentHeads.groups, parentHeads.isComplete) : undefined}
+    {@const named = parentHeads ? parentOnLevel(cardParentOf(row.item, parentHeads.groups, parentHeads.isComplete), parentLevel) : undefined}
     {#if named?.variant === 'parent'}
       {@const look = named.level ? lookOf?.(named.level) : undefined}
       <ParentChip title={named.title} icon={look?.icon ?? shapeIcon(named.type)} colorToken={look?.colorToken} href={`/items/${named.id}`} onOpen={onnavigate ? () => onnavigate(`/items/${named.id}`) : undefined} />

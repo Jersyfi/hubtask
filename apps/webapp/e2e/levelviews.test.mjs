@@ -119,7 +119,7 @@ const withFigures = (answer, asked) => {
   return { json: { ...json, data: json.data.map((row) => rolled(row, asked)), groups: json.groups.map((each) => ({ ...each, head: each.head ? rolled(each.head, asked) : null, data: each.data.map((row) => rolled(row, asked)) })) } };
 };
 
-async function collection(t, { width = 1440, height = 900, isMobile = false, points = false, views = [], modules = ['WORKFLOWS'], ladder } = {}) {
+async function collection(t, { width = 1440, height = 900, isMobile = false, points = false, views = [], modules = ['WORKFLOWS'], ladder, subtasks = SUBTASKS, types } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
   const walk = await productWalk(browser, {
@@ -127,6 +127,7 @@ async function collection(t, { width = 1440, height = 900, isMobile = false, poi
     answer: (method, path, query, body) => {
       if (path === '/levels' && method === 'GET') return { json: { data: LEVELS, release_waiting: false } };
       if (path === '/views' && method === 'GET') return { json: views };
+      if (types && path === '/entry-types' && method === 'GET') return { json: { data: types } };
       const base = points ? DATED_APP : APP;
       const shown = ladder ? { ...base, structure: { ...base.structure, settings: { ...base.structure.settings, ladder } } } : base;
       if (path === `/containers/${APP.id}` && method === 'GET') return { json: shown };
@@ -144,11 +145,11 @@ async function collection(t, { width = 1440, height = 900, isMobile = false, poi
         const chosen = levelOf(body.filter);
         // As the server answers `expand=estimate`: each entry's estimate where one is set.
         const estimated = (list) => (body.expand?.includes('estimate') ? list.map((row) => (ESTIMATES[row.id] ? { ...row, estimate: ESTIMATES[row.id] } : row)) : list);
-        const rows = chosen === 'story' ? estimated([...STORIES, HIDDEN_PARENT]) : chosen === 'sub_task' ? SUBTASKS : undefined;
+        const rows = chosen === 'story' ? estimated([...STORIES, HIDDEN_PARENT]) : chosen === 'sub_task' ? subtasks : undefined;
         if (rows && body.group_by) return grouped(body.group_by.field === 'parent' ? 'parent' : body.group_by.field, rows);
         if (body.with_ancestors) return page(TREE);
         if (chosen === 'story') return page(STORIES);
-        if (chosen === 'sub_task') return page(SUBTASKS);
+        if (chosen === 'sub_task') return page(subtasks);
         return page([CHECKOUT, OFFLINE, STORIES[2]]);
       }
       return undefined;
@@ -626,6 +627,46 @@ test('chromium: sub-tasks grouped by their epic name each one\'s story in a Stor
   const asked = reads.find((body) => body.group_by?.field === 'parent' && body.group_by.limit_per_group === 1);
   assert.ok(asked, 'one read of the parents\' heads');
   assert.deepEqual(asked.filter, { field: 'level', op: 'EQ', value: 'sub_task' }, 'of the list\'s filter');
+  assert.deepEqual(errors(), []);
+});
+
+// S13 finding 38: where the ladder lets an epic hold a sub-task directly, the story between is
+// skipped; the Story column names no epic for that sub-task.
+test('chromium: a sub-task whose story was skipped names no parent in the Story column (UC-WRK-49 check 4, scene #s6c)', async (t) => {
+  const ladder = [{ ...SCRUM_APP.structure.settings.ladder[0], children: ['story', 'sub_task'] }, ...SCRUM_APP.structure.settings.ladder.slice(1)];
+  const skipped = entry('24', 'Settle the payment provider', 'sub_task', { parent_id: CHECKOUT.id, depth: 1 });
+  const { page, errors } = await collection(t, { ladder, subtasks: [...SUBTASKS, skipped] });
+  await showLevel(page, 'Sub-tasks');
+  const groupings = page.getByRole('group', { name: 'Group by', exact: true });
+  await groupings.getByRole('radio', { name: 'Epic', exact: true }).focus();
+  await page.keyboard.press('Space');
+  await page.locator('[data-row] .parent-chip').first().waitFor({ timeout: 5_000 });
+  const chips = await page.locator('[data-row]').evaluateAll((rows) => rows.map((row) => [row.querySelector('a')?.textContent.trim(), row.querySelector('.parent-chip')?.textContent.trim() ?? null]));
+  assert.deepEqual(chips.find(([title]) => title === 'Settle the payment provider'), ['Settle the payment provider', null], 'no epic under Story');
+  assert.deepEqual(chips.find(([title]) => title === 'Card picker sheet'), ['Card picker sheet', 'Pay with a saved card'], 'a sub-task under a story names it');
+  assert.deepEqual(errors(), []);
+});
+
+// S13 finding 38: a view of one level adds that level at its foot, by its first type, and names it,
+// never the level of the collection's top.
+test('chromium: the foot of a view of sub-tasks adds a sub-task and says so; without a type it says Entry (#s6)', async (t) => {
+  const kind = {
+    key: 'sub_task_kind', level: 'WORK_PACKAGE', level_key: 'sub_task', system: false, name: 'Sub-task', description: '', icon: 'check', color_token: 'teal',
+    completable: true, workflow: false, record: false, schedulable: true, estimable: false, allowed_children: [], position: 1, archived: false, version: 1,
+  };
+  const ladder = SCRUM_APP.structure.settings.ladder.map((rung) => (rung.key === 'sub_task' ? { ...rung, entry_types: ['sub_task_kind'] } : rung));
+  // A chore stands first on the shape; the foot's add still chooses the sub-task, as the view shows.
+  const chore = { ...kind, key: 'chore', level_key: null, name: 'Chore', position: 0 };
+  const { page, errors } = await collection(t, { ladder, types: [chore, kind] });
+  await showLevel(page, 'Sub-tasks');
+  const add = page.getByRole('button', { name: 'Sub-task in “App development”' });
+  await add.waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByRole('button', { name: 'Story in “App development”' }).count(), 0, 'not the level of the collection\'s top');
+  await add.click();
+  const capture = page.getByRole('dialog');
+  await capture.waitFor({ timeout: 5_000 });
+  await capture.getByRole('button').filter({ hasText: 'Sub-task' }).waitFor({ timeout: 5_000 });
+  assert.equal(await capture.getByRole('button').filter({ hasText: 'Chore' }).count(), 0, 'the sub-task chosen, not the shape\'s first type');
   assert.deepEqual(errors(), []);
 });
 
