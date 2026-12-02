@@ -7,7 +7,7 @@ import test from 'node:test';
 import * as Y from 'yjs';
 
 import {
-  Board, Facilitation, MAX_STROKE_POINTS, TEMPLATES, TEMPLATE_WORDS, align, copy, fromMinimap, hit, minimap, paste, pdfOfPages, readCopied,
+  Board, Facilitation, MAX_STROKE_POINTS, TEMPLATES, TEMPLATE_WORDS, align, copy, fromMinimap, hit, minimap, notesCsv, paste, pdfOfPages, readCopied,
   penWidth, strokePath, strokesOf, template, toSvg, touches, withGroups, zipStore, crc32, ZipTooLargeError, type Element,
 } from '../src/index.ts';
 
@@ -240,6 +240,14 @@ test('a package past what a ZIP without ZIP64 holds is refused', () => {
   assert.throws(() => zipStore([big]), ZipTooLargeError);
 });
 
+test('the notes as values: RFC 4180 with a byte-order mark, CRLF, quoted where a field needs it (UC-CNV-03 check 12)', () => {
+  const csv = notesCsv({ words: 'Worte', colour: 'Farbe', frame: 'Rahmen' }, [
+    { words: 'Grüße, "alle"', colour: 'Gelb', frame: 'Retro' },
+    { words: 'two\nlines', colour: '', frame: '' },
+  ]);
+  assert.ok(csv.startsWith('\uFEFF'), 'a spreadsheet reads the umlauts');
+  assert.equal(csv.slice(1), 'Worte,Farbe,Rahmen\r\n"Grüße, ""alle""",Gelb,Retro\r\n"two\nlines",,\r\n');
+});
 
 test('a stroke and a web link are drawn in the picture', () => {
   const svg = toSvg(
