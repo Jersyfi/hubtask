@@ -36,7 +36,7 @@ administrator sees the lock and who set it.
    from its shipped default, without a configuration step.
 3. A product the workspace has on is on in every hub made afterwards; each hub decides for itself
    from then on and switches it off or on in its own settings. A hub never switches on what the
-   workspace has off: its switch is locked there and says why.
+   workspace has off: its settings do not offer it (UC-WRK-50 check 9).
 4. Switching a product off asks first, says that its data is kept and hidden, and after confirming
    the product's screens, fields and actions are gone for everyone; switching it on again shows the
    data unchanged.
