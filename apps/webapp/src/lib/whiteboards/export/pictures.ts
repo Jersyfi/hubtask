@@ -14,7 +14,7 @@ import type { Element } from '@hubtask/whiteboard';
 import { engine } from '../../data/engine.ts';
 import { media } from '../../data/media.svelte.ts';
 import { transferTimeoutFor } from '../../data/media.ts';
-import { firstPageOf } from '../../files/firstPage.ts';
+import { PREVIEWED_PDF, firstPageOf } from '../../files/firstPage.ts';
 import { viewOf } from '../../files/viewing.ts';
 
 export interface Pictures {
@@ -22,7 +22,7 @@ export interface Pictures {
   hrefs: ReadonlyMap<string, string>;
   /** A PDF card's first page by its upload. */
   pages: ReadonlyMap<string, string>;
-  /** The bytes themselves, for a file that carries them (the package). */
+  /** The bytes themselves, for a file that carries them (the package), typed as their upload says. */
   blobs: ReadonlyMap<string, Blob>;
   /** The pictures that could not be read, by upload. */
   unread: readonly string[];
@@ -49,7 +49,10 @@ async function eachAtOnce<T>(items: readonly T[], each: (item: T) => Promise<voi
   }));
 }
 
-/** Reads the bytes of the pictures the objects draw and of each PDF card's first page; `withFiles` reads every file's bytes too. */
+/**
+ * Reads the bytes of the pictures the objects draw and of each PDF card's first page; `withFiles`
+ * reads every file's bytes instead of the first pages, which the package does not draw.
+ */
 export async function pictureBytes(elements: readonly Element[], { withFiles = false } = {}): Promise<Pictures> {
   const hrefs = new Map<string, string>();
   const pages = new Map<string, string>();
@@ -63,7 +66,10 @@ export async function pictureBytes(elements: readonly Element[], { withFiles = f
     try {
       const url = await media.downloadUrl(id, Date.now());
       if (!url) throw new Error('unavailable');
-      const blob = await engine.receive({ url, timeoutMs: transferTimeoutFor(media.recordOf(id)?.size ?? 0) });
+      const received = await engine.receive({ url, timeoutMs: transferTimeoutFor(media.recordOf(id)?.size ?? 0) });
+      // The upload's own type: a storage may answer a generic one, and a `data:` address carries the type.
+      const type = media.recordOf(id)?.content_type;
+      const blob = type && type !== received.type ? new Blob([received], { type }) : received;
       blobs.set(id, blob);
       if (pictures.has(id)) hrefs.set(id, await dataUrlOf(blob));
     } catch (error) {
@@ -74,11 +80,14 @@ export async function pictureBytes(elements: readonly Element[], { withFiles = f
     }
   };
   await eachAtOnce([...pictures, ...(withFiles ? [...files].filter((id) => !pictures.has(id)) : [])], read);
+  if (withFiles) return { hrefs, pages, blobs, unread, isRefusedByStorage };
   await eachAtOnce([...files], async (id) => {
     const record = media.recordOf(id) ?? (await media.downloadOf(id, Date.now()).then(() => media.recordOf(id)).catch(() => undefined));
-    if (!record || viewOf(record) !== 'pdf') return;
-    const page = await firstPageOf(record.id, record.size);
+    if (!record || viewOf(record) !== 'pdf' || record.size > PREVIEWED_PDF) return;
+    const page = await firstPageOf(record.id, record.size, undefined, true);
+    // A page the screen would draw and the export cannot is named, as a picture is (§9.2).
     if (page) pages.set(id, await dataUrlOf(page.picture));
+    else unread.push(id);
   });
   return { hrefs, pages, blobs, unread, isRefusedByStorage };
 }
