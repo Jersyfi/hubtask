@@ -64,16 +64,15 @@ func (d *demo) level(ctx context.Context, key, shape, name, plural, icon, hub st
 	d.writeAgain(ctx, "level "+key, "levels", "levels.key_taken", "POST", "/levels", body)
 }
 
-// products leaves the hub exactly the products named: the others off first, the desk before the
-// Workflows it needs, then the named on.
+// products leaves the hub exactly the products named, the others switched off, the desk before
+// the Workflows it needs. A new hub starts with every product the workspace has on, and one it
+// keeps that way keeps the standard set of its options; a product switched on at the hub would
+// write each option there as the hub's own.
 func (d *demo) products(ctx context.Context, hub string, on ...string) {
 	for _, module := range slices.Backward(demoModules) {
 		if !slices.Contains(on, module) {
 			d.write(ctx, "module off "+module, "PUT", "/tenant/modules/"+module, map[string]any{"switch": "OFF", "hub_id": hub})
 		}
-	}
-	for _, module := range on {
-		d.write(ctx, "module "+module, "PUT", "/tenant/modules/"+module, map[string]any{"switch": "ON", "hub_id": hub})
 	}
 }
 
