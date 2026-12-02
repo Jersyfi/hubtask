@@ -21,10 +21,6 @@ var demoModules = []string{"WORKFLOWS", "PLANNING", "KNOWLEDGE", "POSTS", "WHITE
 var demoOptions = [][2]string{{"WORKFLOWS", "approvals"}, {"PLANNING", "estimates"}, {"PLANNING", "sprints"}, {"PLANNING", "releases"},
 	{"PLANNING", "baselines"}, {"KNOWLEDGE", "help_articles"}, {"ASSETS", "register"}, {"TIME", "timesheets"}, {"TIME", "rates_budgets"}}
 
-// demoTemplateVersions pins a template to the version the content is written for. Scrum's newest
-// names a type with its level's key, which a fresh installation refuses (entry_types.key_taken).
-var demoTemplateVersions = map[string]int{"scrum_team": 3}
-
 // entryOptions are the optional fields of an entry.
 type entryOptions struct {
 	entryType, notes string
@@ -38,15 +34,17 @@ type entryOptions struct {
 
 func (d *demo) run(ctx context.Context) {
 	d.modulesOn(ctx)
-	for _, option := range demoOptions {
-		d.write(ctx, "option "+option[1], "PUT", "/tenant/modules/"+option[0]+"/options/"+option[1], map[string]any{"value": "ON"})
-	}
 	if _, held := d.held["hub.scrum"]; !held {
 		// The workspace takes each template first, as the gallery does; a second run finds the
 		// hubs marked and leaves the configuration as the first left it.
 		for _, key := range []string{"scrum_team", "kanban_team", "classic_project", "itil_service_desk"} {
 			d.take(ctx, key, "", false)
 		}
+	}
+	// After the templates: a template that names a product's options leaves the workspace's
+	// others to Hubtask's standard set.
+	for _, option := range demoOptions {
+		d.write(ctx, "option "+option[1], "PUT", "/tenant/modules/"+option[0]+"/options/"+option[1], map[string]any{"value": "ON"})
 	}
 	scrum := d.scrum(ctx)
 	kanban := d.kanban(ctx)
@@ -138,9 +136,6 @@ func (d *demo) take(ctx context.Context, key, hub string, samples bool) {
 	}
 	if samples {
 		body["samples"] = true
-	}
-	if version, pinned := demoTemplateVersions[key]; pinned {
-		body["version"] = version
 	}
 	plan := d.write(ctx, "template "+key, "POST", "/config/templates/"+key+":plan", body)
 	if plan == nil {
@@ -277,6 +272,12 @@ func (d *demo) scrum(ctx context.Context) demoHub {
 	}
 	if fresh {
 		d.take(ctx, "scrum_team", h, false)
+		// The team breaks its sub-tasks into activities: a rung the template's ladder leaves out.
+		d.ladder(ctx, h, false,
+			demoRung{key: "epics", shape: "TASK", name: "Epic", children: []string{"task"}, standalone: true, types: []string{"epic"}},
+			demoRung{key: "task", shape: "TASK", name: "Story", children: []string{"work_package"}, standalone: true, board: true, types: []string{"story", "bug"}},
+			demoRung{key: "work_package", shape: "WORK_PACKAGE", name: "Sub-task", children: []string{"activity"}},
+			demoRung{key: "activity", shape: "ACTIVITY", name: "Aktivität"})
 		if jonas := d.who("Jonas Weber"); jonas != nil {
 			d.write(ctx, "membership Jonas", "POST", "/memberships", map[string]any{"account_id": jonas, "scope_type": "HUB", "scope_id": h, "role": "MEMBER"})
 		}

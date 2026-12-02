@@ -625,9 +625,8 @@ func TestTheShowcaseSwitchesOnInsightForItsDashboards(t *testing.T) {
 }
 
 // On a fresh installation the showcase's content needs options outside the standard set in the
-// workspace's set, and Scrum's version the content is written for: the newest names a type with
-// its level's key, which such an installation refuses.
-func TestTheShowcaseAddsTheOptionsItUsesAndPinsScrumsVersion(t *testing.T) {
+// workspace's set; it takes every template at its newest version, as the gallery does.
+func TestTheShowcaseAddsTheOptionsItUsesAndTakesTheNewestTemplates(t *testing.T) {
 	s := serveShowcase(t)
 	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code != exitOK {
 		t.Fatalf("exit %d: %s %s", code, out, errOut)
@@ -644,8 +643,8 @@ func TestTheShowcaseAddsTheOptionsItUsesAndPinsScrumsVersion(t *testing.T) {
 		}
 	}
 	for _, plan := range s.plans {
-		if strings.Contains(plan.path, "/scrum_team:") && plan.body["version"] != float64(3) {
-			t.Errorf("Scrum was planned at %v, want version 3", plan.body["version"])
+		if plan.body["version"] != nil {
+			t.Errorf("%s was planned at version %v, want the newest", plan.path, plan.body["version"])
 		}
 	}
 }
