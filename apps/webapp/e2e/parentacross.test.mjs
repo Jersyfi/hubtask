@@ -563,6 +563,15 @@ test('chromium: the roadmap by initiative draws each initiative\'s parts below i
   const order = await chart.locator('[data-row]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-row')));
   assert.deepEqual(order.filter((id) => [INITIATIVE_ID, CHECKOUT.id, QUIET.id, quietPart.id].includes(id)), [INITIATIVE_ID, CHECKOUT.id, QUIET.id, quietPart.id], 'each part stands below its initiative');
   assert.equal(await partRow.getByText(HUB.name, { exact: true }).count(), 1, 'the part names its hub');
+  // The hub as its small tile after the part's full title, never a chip cut to a few letters (S13 finding 9).
+  assert.equal(await partRow.locator('.place').getAttribute('title'), HUB.name, 'the part\'s hub is no tile');
+  assert.equal(await partRow.locator('.tag').count(), 0, 'the hub stands as a cut chip');
+  // *Bars: Initiatives*: the roadmap draws the level a person picks (S13 finding 10).
+  const bars = page.getByRole('button', { name: 'Bars: Initiatives', exact: true });
+  assert.equal(await bars.count(), 1, 'no Bars control names the level drawn');
+  await bars.click();
+  assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Everything as a tree', 'Initiatives']);
+  await page.keyboard.press('Escape');
   const quiet = chart.locator(`[data-row="${QUIET.id}"]`);
   assert.match(await quiet.innerText(), /from its parts/, 'an initiative without dates spans its parts, and says so');
   assert.equal(await chart.getByText('1 without dates', { exact: true }).count(), 1, 'a part without dates waits in the tray, counted');

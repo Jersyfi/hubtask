@@ -14148,6 +14148,8 @@
   "app.planview.sort_finish": "End",
   "app.planview.sort_manual": "Own order",
   "app.planview.bars": "Bars",
+  "app.planview.bars_named": "Bars: {level}",
+  "app.planview.bars_pick": "The level the bars draw",
   "app.planview.colour_by": "Colour by",
   "app.planview.colour_status": "Status",
   "app.planview.colour_collection": "Collection",

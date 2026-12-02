@@ -14148,6 +14148,8 @@
   "app.planview.sort_finish": "Ende",
   "app.planview.sort_manual": "Eigene Reihenfolge",
   "app.planview.bars": "Balken",
+  "app.planview.bars_named": "Balken: {level}",
+  "app.planview.bars_pick": "Die Ebene, die die Balken zeigen",
   "app.planview.colour_by": "Farbe nach",
   "app.planview.colour_status": "Status",
   "app.planview.colour_collection": "Sammlung",

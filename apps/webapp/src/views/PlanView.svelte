@@ -32,8 +32,8 @@
 
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import {
-    Banner, Button, Checkbox, DataTable, DetailPane, Dialog, Icon, IconButton, StateLozenge, Inline, Input, Popover, Select, Sheet, Skeleton, Stack, Timeline, VisuallyHidden, WorkPage,
-    type DataColumn, type DataRowMenu, type PageAction, type TimelineCarry, type TimelineColumn, type TimelineDependency, type TimelineLink, type TimelineRow,
+    Banner, Button, Checkbox, DataTable, DetailPane, Dialog, Icon, IconButton, Menu, StateLozenge, Inline, Input, Popover, Select, Sheet, Skeleton, Stack, Timeline, VisuallyHidden, WorkPage,
+    type DataColumn, type DataRowMenu, type IconName, type PageAction, type TimelineCarry, type TimelineColumn, type TimelineDependency, type TimelineLink, type TimelineRow,
   } from '@hubtask/design-system/components';
   import type { QueryKey } from '@hubtask/query';
   import type { BaselineComparison, PlanBaselineList, PlanSchedule, PlanTolerance, WorkItem } from '@hubtask/sync-engine';
@@ -82,11 +82,12 @@
   import PlanViewPanel from '../lib/planning/PlanViewPanel.svelte';
   import { accounts } from '../lib/data/accounts.svelte.ts';
   import { items } from '../lib/data/items.svelte.ts';
-  import { entryTypes } from '../lib/data/entrytypes.svelte.ts';
+  import { entryTypes, rowMarkOf } from '../lib/data/entrytypes.svelte.ts';
+  import { chosenColour, markOf } from '../lib/workspace/look.ts';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
   import { modules } from '../lib/data/modules.svelte.ts';
   import { levelColour } from '../lib/data/levelorder.ts';
-  import { levelLooks, portfolioLevelOf } from '../lib/entries/viewshow.ts';
+  import { levelLooks, portfolioLevelOf, showChoices, showLine, shownLevel } from '../lib/entries/viewshow.ts';
   import { partsOfEach } from '../lib/data/entryparts.svelte.ts';
   import { partDays, spanOfParts } from '../lib/planning/partbars.ts';
   import { labelTokens } from '@hubtask/design-system';
@@ -377,6 +378,11 @@
     ladder, levelRows.inUse, messages.locale, t,
     (level) => levelColour(level, entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key)), labelTokens),
   ));
+  /** Every level of the workspace's look, for a part that stands on a rung of another place (#s8's epics). */
+  const workspaceLooks = $derived(levelLooks(
+    levelRows.inUse.map((level) => ({ key: level.key, shape: level.shape })), levelRows.inUse, messages.locale, t,
+    (level) => levelColour(level, entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key)), labelTokens),
+  ));
   const levelOf = $derived(new Map(items.onTimeline(planId).map((each) => [each.id, each.level])));
   const isNumbered = $derived(setup.groupBy === 'outline' && ladder.some((rung) => (rung.nests ?? 0) > 0));
   const numbers = $derived(isNumbered ? outlineNumbers(shownRows) : new Map<string, string>());
@@ -405,7 +411,19 @@
   }
   /** Whether a light timeline draws a parent spanning what is below, which the legend then names. */
   const hasSpans = $derived(isEntriesOnly && ladder.length > 0 && shownRows.some((row) => row.entry.summary));
-  const lookOf = (id: string) => (ladder.length > 0 ? looks.get(levelOf.get(id) ?? '') : undefined);
+  /** A row's tile where the place has levels: its type's own where the type has one (#s8's flag), else its level's. */
+  const lookOf = (id: string) => {
+    const look = ladder.length > 0 ? looks.get(levelOf.get(id) ?? '') : undefined;
+    const item = look ? itemOn.get(id) : undefined;
+    return (item ? rowMarkOf(entryTypes.all, item.type, item.entry_type ?? undefined) : undefined) ?? look;
+  };
+  const itemOn = $derived(new Map(items.onTimeline(planId).map((each) => [each.id, each])));
+  const pick = (look: { readonly icon: IconName; readonly colorToken: string } | undefined) => (look ? { icon: look.icon, colorToken: look.colorToken } : {});
+  /** #s8's *Bars: Initiatives*: the level the roadmap draws, picked among the place's rungs. */
+  const barChoices = $derived(place?.type === 'COLLECTION' && ladder.length > 0 ? showChoices(ladder, levelRows.inUse, messages.locale, t) : []);
+  // A place of one rung draws that rung, whatever the line says of levels.
+  const barLevel = $derived(shownLevel(setup.line) ?? (ladder.length === 1 ? ladder[0]?.key : undefined));
+  const barItems = $derived([{ key: '', label: t('app.view.show_tree') }, ...barChoices].map((each) => ({ id: each.key, label: each.label, icon: (each.key || undefined) === barLevel ? ('check' as const) : undefined })));
   const toneOf = (row: (typeof rows)[number]) =>
     setup.colourBy === 'collection' ? tones.get(row.entry.collection_id) : setup.colourBy === 'assignee' ? tones.get(assigneeOf.get(row.id) ?? '') : undefined;
   const shortDay = (day: string | undefined, month: 'numeric' | 'short' = 'numeric') =>
@@ -476,10 +494,11 @@
     const closers = untrack(() => key.split(' ').filter(Boolean).map((id) => containers.openSingle(id)));
     return () => closers.forEach((close) => close());
   }
-  /** The hub a part stands in, as the scene marks it after the title; its collection where the hub is unknown. */
-  function placeOfPart(part: WorkItem): string | undefined {
+  /** The hub a part stands in, as #s8 marks it after the full title: its small tile; its collection where the hub is unknown. */
+  function placeOfPart(part: WorkItem): TimelineRow['place'] {
     const collection = containers.find(part.collection_id);
-    return (collection?.parent_id ? containers.find(collection.parent_id)?.name : undefined) ?? collection?.name;
+    const at = (collection?.parent_id ? containers.find(collection.parent_id) : undefined) ?? collection;
+    return at ? { name: at.name, icon: markOf(at), colorToken: chosenColour(at) } : undefined;
   }
   const partRowsOf = (id: string) => (hasPartsBelow(id) && !folded.includes(id)
     ? partsShownOf(id).map((part) => ({
@@ -489,7 +508,9 @@
         depth: 1,
         isLocked: true,
         isDone: setup.bars.progress && (part.completion?.is_completed ?? false),
-        tag: placeOfPart(part),
+        place: placeOfPart(part),
+        // A part wears its type's tile, its bar solid in that colour (#s8: the epic's).
+        ...(rowMarkOf(entryTypes.all, part.type, part.entry_type ?? undefined) ?? pick(workspaceLooks.get(part.level ?? ''))),
       }))
     : []);
   const foldOf = (id: string, title: string) => ({ isOpen: !folded.includes(id), foldLabel: t('app.planview.fold_parts', { title }) });
@@ -1185,6 +1206,13 @@
         {:else}
           <!-- The light look's line, as scene plan draws it: grouping, what is seen, the hint, the tray at the end. -->
           <Button size="sm" tone="subtle" icon="layout-grid" data-plan-group-open onclick={() => (isPanelOpen = true)}>{t('app.planning.group_named', { name: t(`app.planview.group_${setup.groupBy}`) })}</Button>
+          {#if barChoices.length > 0}
+            <Menu label={t('app.planview.bars_pick')} items={barItems} onselect={(id) => (setup = { ...setup, line: showLine(setup.line, id || undefined) })}>
+              {#snippet trigger(props)}
+                <Button size="sm" tone="subtle" icon="layers" data-plan-bars {...props}>{t('app.planview.bars_named', { level: barItems.find((each) => (each.id || undefined) === barLevel)?.label ?? t('app.view.show_tree') })}</Button>
+              {/snippet}
+            </Menu>
+          {/if}
           {@render queryLine()}
           <span class="quiet">{t('app.planning.legend_timeline')}</span>
           {#if undated.length > 0}
