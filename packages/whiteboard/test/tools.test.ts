@@ -7,7 +7,7 @@ import test from 'node:test';
 import * as Y from 'yjs';
 
 import {
-  Board, Facilitation, MAX_STROKE_POINTS, TEMPLATES, TEMPLATE_WORDS, align, copy, fromMinimap, hit, minimap, paste, pdfOfJpeg, readCopied,
+  Board, Facilitation, MAX_STROKE_POINTS, TEMPLATES, TEMPLATE_WORDS, align, copy, fromMinimap, hit, minimap, paste, pdfOfPages, readCopied,
   penWidth, strokePath, strokesOf, template, toSvg, touches, withGroups, type Element,
 } from '../src/index.ts';
 
@@ -163,19 +163,33 @@ test('the timer everyone sees runs, pauses and resumes by each device\'s clock (
 
 test('the board exports as a PDF of one page holding its picture (UC-CNV-03 check 5)', () => {
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
-  const pdf = pdfOfJpeg(jpeg, 800, 600, 'Retro – März');
+  const pdf = pdfOfPages([{ jpeg, width: 800, height: 600 }], 'Retro – März');
   const text = new TextDecoder('latin1').decode(pdf);
   assert.ok(text.startsWith('%PDF-1.4'));
   assert.match(text, /\/MediaBox \[0 0 600 450\]/);
   assert.match(text, /\/Filter \/DCTDecode \/Length 4/);
-  const xref = Number(/startxref\n(\d+)/.exec(text)?.[1]);
-  assert.equal(text.slice(xref, xref + 4), 'xref', 'the cross-reference table is where the trailer says');
-  const offsets = [...text.matchAll(/(\d{10}) 00000 n/g)].map((m) => Number(m[1]));
-  offsets.forEach((offset, i) => assert.equal(text.slice(offset, offset + `${i + 1} 0 obj`.length), `${i + 1} 0 obj`));
-  const sharp = new TextDecoder('latin1').decode(pdfOfJpeg(jpeg, 1600, 1200, 'x', { width: 800, height: 600 }));
+  assert.match(text, /\/Count 1 /);
+  const sharp = new TextDecoder('latin1').decode(pdfOfPages([{ jpeg, width: 1600, height: 1200, page: { width: 800, height: 600 } }], 'x'));
   assert.match(sharp, /\/MediaBox \[0 0 600 450\]/, 'a picture drawn at twice the scale keeps its page');
   assert.match(sharp, /\/Width 1600 \/Height 1200/);
 });
+
+test('a PDF of every frame has a page per frame in their order, its cross-reference table where it says (UC-CNV-03 check 9)', () => {
+  const jpeg = (n: number) => new Uint8Array([0xff, 0xd8, n, 0xff, 0xd9]);
+  const pdf = pdfOfPages([{ jpeg: jpeg(1), width: 400, height: 300 }, { jpeg: jpeg(2), width: 200, height: 100 }, { jpeg: jpeg(3), width: 100, height: 400 }], 'Retro');
+  const text = new TextDecoder('latin1').decode(pdf);
+  assert.match(text, /\/Type \/Pages \/Kids \[3 0 R 6 0 R 9 0 R\] \/Count 3/);
+  assert.deepEqual([...text.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map((m) => [Number(m[1]), Number(m[2])]), [[300, 225], [150, 75], [75, 300]], 'each page its picture\'s size, in order');
+  const xref = Number(/startxref\n(\d+)/.exec(text)?.[1]);
+  assert.equal(text.slice(xref, xref + 4), 'xref', 'the cross-reference table is where the trailer says');
+  assert.match(text, /xref\n0 13\n/, '3 + 3n objects and the title');
+  assert.match(text, /\/Size 13 \/Root 1 0 R \/Info 12 0 R/);
+  const offsets = [...text.matchAll(/(\d{10}) 00000 n/g)].map((m) => Number(m[1]));
+  assert.equal(offsets.length, 12);
+  offsets.forEach((offset, i) => assert.equal(text.slice(offset, offset + `${i + 1} 0 obj`.length), `${i + 1} 0 obj`));
+  assert.match(text, /\/Title <FEFF0052006500740072006F>/, 'the title stays UTF-16BE');
+});
+
 
 test('a stroke and a web link are drawn in the picture', () => {
   const svg = toSvg(

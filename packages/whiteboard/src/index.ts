@@ -35,7 +35,8 @@ export { TEMPLATES, TEMPLATE_WORDS, template } from './templates.ts';
 export type { TemplateInput, TemplateName } from './templates.ts';
 export { Facilitation, MAX_TIMER, MAX_VOTES_PER_PERSON } from './facilitation.ts';
 export type { Timer, Voting } from './facilitation.ts';
-export { pdfOfJpeg } from './pdf.ts';
+export { pdfOfPages } from './pdf.ts';
+export type { PdfPage } from './pdf.ts';
 export {
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, MAX_ZOOM, MIN_ZOOM, bounds, box, center, connectorPath, connectorPoints, corners, culled, pointsBox, ends, FIT_MARGIN, fit, hit, inside, labelPoint, localBox, outline, snap, toBoard,
   visibleBox, withinFrame, zoomAt,

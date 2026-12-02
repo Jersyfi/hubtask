@@ -7,7 +7,7 @@
  */
 
 import { tokenLength } from '@hubtask/design-system/components';
-import { cellLayout, layoutOf, pdfOfJpeg, toSvg, withinFrame, type Element } from '@hubtask/whiteboard';
+import { cellLayout, layoutOf, pdfOfPages, toSvg, withinFrame, type Element } from '@hubtask/whiteboard';
 
 import { media } from '../../data/media.svelte.ts';
 import { boardFileName, pictureColours, whiteboards } from '../../data/whiteboards.svelte.ts';
@@ -128,7 +128,7 @@ export async function savePdf(store: BoardStore, part: Which): Promise<void> {
     const { canvas, width, height } = await rendered(store, part);
     const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
     if (!jpeg) throw new Error('picture');
-    const bytes = pdfOfJpeg(new Uint8Array(await jpeg.arrayBuffer()), canvas.width, canvas.height, store.board.title, { width, height });
+    const bytes = pdfOfPages([{ jpeg: new Uint8Array(await jpeg.arrayBuffer()), width: canvas.width, height: canvas.height, page: { width, height } }], store.board.title);
     platform.saveFile(new Blob([bytes as BlobPart], { type: 'application/pdf' }), boardFileName(store.board.title, 'pdf'));
   } catch {
     toast.show({ text: t('app.whiteboards.export_failed'), tone: 'danger' });
