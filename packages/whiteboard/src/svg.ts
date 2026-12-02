@@ -269,7 +269,12 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         parts.push(`<path d="${outlinePath(e)}" fill="${colours.surface}" stroke="${colours.line}"/>`);
         const head = shown ? [shown.key, shown.completed ? '✓' : ''].filter(Boolean).join(' ') : '';
         if (head) parts.push(words(head, e.x + 12, e.y + 4, e.width - 24, 12, colours.line));
-        parts.push(words(shown?.title ?? options.unavailable, e.x + 12, e.y + (head ? 22 : 8), e.width - 24, 14, colours.ink));
+        // Only the lines the card holds, the last cut with an ellipsis: no word drawn outside its card.
+        const top = head ? 22 : 8;
+        const most = Math.max(1, Math.floor((e.height - top - 8) / (14 * 1.25)));
+        const rows = lines(shown?.title ?? options.unavailable, e.width - 24, 14);
+        const kept = rows.length > most ? [...rows.slice(0, most - 1), `${rows[most - 1]}…`] : rows;
+        parts.push(words(kept.join('\n'), e.x + 12, e.y + top, e.width - 24, 14, colours.ink));
         break;
       }
       case 'STROKE': {

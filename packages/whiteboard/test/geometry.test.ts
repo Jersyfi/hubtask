@@ -260,3 +260,15 @@ test('the export carries its board, its faces, its scale and, on request, no pap
   assert.match(svg, /<tspan x="[\d.]+" textLength="[\d.]+" font-weight="600">fett<\/tspan>/u, 'a bold run held to its measured width');
   assert.doesNotMatch(toSvg([note], { ...options, isPaperless: true }), /fill="paper"/u, 'no paper behind a transparent picture');
 });
+
+test('a card\'s words in the export stay inside the card, the last line cut with an ellipsis', () => {
+  const card: Element = { id: 'c', kind: 'CARD', x: 0, y: 0, width: 240, height: 80, target: { kind: 'ENTRY', id: 'e1' } };
+  const svg = toSvg([card], {
+    title: 't', unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
+    colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined },
+    card: () => ({ title: 'Als Kundin möchte ich mich mit Passkey anmelden, damit ich mir kein Passwort mehr merken muss', key: 'TAMA-1' }),
+  });
+  const baselines = [...svg.matchAll(/<text x="12" y="([\d.]+)" font-size="14"/gu)].map((m) => Number(m[1]));
+  assert.ok(baselines.length >= 1 && baselines.every((y) => y <= 80), `every line inside the card: ${baselines}`);
+  assert.match(svg, /…<\/text>/u);
+});
