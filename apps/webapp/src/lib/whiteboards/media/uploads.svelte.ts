@@ -21,6 +21,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 import { media } from '../../data/media.svelte.ts';
 import { drawPage, openPdf } from '../../files/pdf.ts';
+import { formatFileSize } from '../../i18n/bytes.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { renderProblem } from '../../problem.ts';
 import { naturalSize } from './natural.ts';
@@ -40,6 +41,8 @@ export interface Placeholder {
   /** A PDF put as its pages: how many of them are up. */
   readonly isPages: boolean;
   problem: string | undefined;
+  /** Whether trying again can succeed: not for a file too large, empty or of a type refused. */
+  canRetry: boolean;
 }
 
 /** A PDF waiting for its small menu: as its card or as its pages (§8.4). */
@@ -55,6 +58,8 @@ export interface UploadHost {
   put(elements: Element[], said: string): void;
   /** Lays out one act's boxes where it lands, stepped aside, and shows them; answers their centres (§8.1). */
   lay(sizes: readonly { width: number; height: number }[], at: Point): Point[];
+  /** The largest file the installation takes, where it says. */
+  fileLimit(): number | undefined;
   /** What the board has room for now, and its limits. */
   room(): Room;
   /** Says that an act does not fit, in the board's own words. */
@@ -98,10 +103,27 @@ class Act {
   }
 }
 
-/** A failure's reason on its placeholder: the sentence without the reference a support thread needs. */
-function reasonOf(error: unknown): string {
+/** Refusals that the same file meets again however often it is tried. */
+const FINAL = new Set(['media.too_large', 'media.size_required', 'media.content_required', 'media.type_mismatch', 'media.file_name_too_long', 'media.file_name_invalid', 'media.infected', 'media.too_large_to_scan']);
+
+/** Refusals whose server sentence speaks to a developer: the placeholder's own words instead. */
+const OWN_WORDS: Readonly<Record<string, string>> = {
+  'media.size_required': 'app.whiteboards.upload_empty',
+  'media.content_required': 'app.whiteboards.upload_empty',
+  'media.type_mismatch': 'app.whiteboards.upload_type_mismatch',
+  'media.size_mismatch': 'app.whiteboards.upload_changed',
+};
+
+/** A failure's reason on its placeholder, without the reference a support thread needs, and whether it can pass. */
+function reasonOf(error: unknown): { text: string; isFinal: boolean } {
+  const named = error as { detailCode?: string; code?: string } | undefined;
+  // The specific code, or the category where it already names one (`media.…`).
+  const code = named?.detailCode ?? (named?.code?.includes('.') ? named.code : undefined);
+  const own = code ? OWN_WORDS[code] : undefined;
+  const isFinal = !!code && FINAL.has(code);
+  if (own) return { text: t(own, (error as { params?: Record<string, string> }).params ?? {}), isFinal };
   const rendered = renderProblem(error as never, messages);
-  return rendered.sentence ?? rendered.message;
+  return { text: rendered.sentence ?? rendered.message, isFinal };
 }
 
 export class Uploads {
@@ -129,10 +151,13 @@ export class Uploads {
    * (§8.1). `client` is where a PDF's small menu opens. An act the board has no room for stages nothing.
    */
   async putFiles(files: readonly File[], at: Point, client: Point): Promise<void> {
-    if (files.length === 0 || !this.#admits(files.length, files.length)) return;
-    const others = files.filter((file) => kindOfFile(file.type) !== 'pdf').length;
+    const limit = this.#host.fileLimit();
+    const refusal = (file: File) => (file.size === 0 ? t('app.whiteboards.upload_empty') : limit !== undefined && file.size > limit ? t('app.media.too_large', { limit_bytes: formatFileSize(limit, messages.locale, (code, params) => messages.t(code, params)) }) : undefined);
+    const going = files.filter((file) => !refusal(file)).length;
+    if (files.length === 0 || !this.#admits(going, going)) return;
+    const others = files.filter((file) => kindOfFile(file.type) !== 'pdf' && !refusal(file)).length;
     const held = this.#hold(others, others);
-    const sizes = await Promise.all(files.map(async (file) => (kindOfFile(file.type) === 'picture' ? pictureBox(await naturalSize(file)) : { ...DEFAULT_SIZE.FILE })));
+    const sizes = await Promise.all(files.map(async (file) => (kindOfFile(file.type) === 'picture' && !refusal(file) ? pictureBox(await naturalSize(file)) : { ...DEFAULT_SIZE.FILE })));
     if (this.#isGone) return;
     const centres = this.#host.lay(sizes, at);
     const pdfs: Promise<void>[] = [];
@@ -141,7 +166,9 @@ export class Uploads {
     files.forEach((file, i) => {
       const centre = centres[i]!;
       const size = sizes[i]!;
-      if (kindOfFile(file.type) === 'pdf') pdfs.push(this.#askPdf(file, centre, client));
+      const refused = refusal(file);
+      if (refused) this.#refused(file, centre, size, refused);
+      else if (kindOfFile(file.type) === 'pdf') pdfs.push(this.#askPdf(file, centre, client));
       else void this.#upload(file, centre, size, act);
     });
     await Promise.all(pdfs);
@@ -213,6 +240,22 @@ export class Uploads {
     };
   }
 
+  /** A placeholder says why its file failed, and offers *Try again* only where trying again can pass. */
+  #failed(placeholder: Placeholder, error: unknown, again: () => void): void {
+    const reason = reasonOf(error);
+    placeholder.problem = reason.text;
+    placeholder.canRetry = !reason.isFinal;
+    if (reason.isFinal) this.#retries.delete(placeholder.id);
+    else this.#retries.set(placeholder.id, again);
+  }
+
+  /** A file refused before a byte leaves: its placeholder says why, with *Remove* alone. */
+  #refused(file: File, centre: Point, size: { width: number; height: number }, reason: string): void {
+    const placeholder = this.#placeholder(file.name, centre, size);
+    placeholder.problem = reason;
+    placeholder.canRetry = false;
+  }
+
   #forget(id: string): void {
     this.#aborts.delete(id);
     this.#retries.delete(id);
@@ -227,7 +270,7 @@ export class Uploads {
   #placeholder(name: string, centre: Point, size: { width: number; height: number }, isPages = false): Placeholder {
     const placeholder: Placeholder = {
       id: elementId(), name, x: Math.round(centre.x - size.width / 2), y: Math.round(centre.y - size.height / 2), width: size.width, height: size.height,
-      sent: 0, total: 0, isPages, problem: undefined,
+      sent: 0, total: 0, isPages, problem: undefined, canRetry: true,
     };
     this.placeholders = [...this.placeholders, placeholder];
     // The state's own proxy, so progress written to it is drawn.
@@ -256,10 +299,7 @@ export class Uploads {
           await this.#host.place(each.element.media_id);
         } catch (error) {
           const placeholder = this.placeholders.find((p) => p.id === each.placeholderId);
-          if (placeholder) {
-            placeholder.problem = reasonOf(error);
-            this.#retries.set(each.placeholderId, each.again);
-          }
+          if (placeholder) this.#failed(placeholder, error, each.again);
           continue;
         }
         // Cancelled while it was placed: the placement stands, the object is not put.
@@ -321,7 +361,7 @@ export class Uploads {
       });
     } catch (error) {
       if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
-      placeholder.problem = reasonOf(error);
+      this.#failed(placeholder, error, again);
       end();
     }
   }
@@ -363,8 +403,7 @@ export class Uploads {
     const canvas = document.createElement('canvas');
     const failed = (error: unknown) => {
       if (controller.signal.aborted || !this.#stands(placeholder.id)) return;
-      this.#retries.set(placeholder.id, () => void this.#pagesAgain(file, waiting));
-      placeholder.problem = reasonOf(error);
+      this.#failed(placeholder, error, () => void this.#pagesAgain(file, waiting));
     };
     try {
       const drawn = await uploadPages(

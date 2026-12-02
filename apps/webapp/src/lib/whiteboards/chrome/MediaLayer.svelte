@@ -40,7 +40,9 @@
       <span class="name wraps"><Icon name="circle-alert" size="sm" />{each.name}</span>
       <span class="sub">{t('app.whiteboards.upload_failed', { reason: each.problem })}</span>
       <span class="acts">
-        <Button size="sm" tone="secondary" onclick={() => store.uploads.retry(each.id)}>{t('app.whiteboards.upload_retry')}</Button>
+        {#if each.canRetry}
+          <Button size="sm" tone="secondary" onclick={() => store.uploads.retry(each.id)}>{t('app.whiteboards.upload_retry')}</Button>
+        {/if}
         <Button size="sm" tone="subtle" onclick={() => store.uploads.remove(each.id)}>{t('app.whiteboards.upload_remove')}</Button>
       </span>
     {:else}

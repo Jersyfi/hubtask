@@ -64,6 +64,7 @@ import type { Gesture, Tool } from '../tools/types.ts';
 import { boardRoom, clearOf, landingPoint, placed } from './placing.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
+import { uploadLimitOf } from '../../data/media.ts';
 import { actLayout } from '../media/place.ts';
 import { Uploads } from '../media/uploads.svelte.ts';
 import { linesOf } from '../media/place.ts';
@@ -367,6 +368,7 @@ export class BoardStore {
         if (view) this.view = view;
         return centres;
       },
+      fileLimit: () => uploadLimitOf(manifest.value),
       room: () => {
         const limits = limitsOf(manifest.value?.limits as Record<string, unknown> | undefined);
         const mostObjects = limits.elements ?? MAX_ELEMENTS;
@@ -1721,7 +1723,10 @@ export class BoardStore {
       toast.show({ text: t('app.whiteboards.paste_lines_full', { maximum: formatCount(room, messages.locale) }), tone: 'warning' });
       return;
     }
-    if (!valuesFit(lines.map((line) => [line]))) { this.refuseLength(); return; }
+    if (!valuesFit(lines.map((line) => [line]))) {
+      toast.show({ text: t('app.whiteboards.paste_line_too_long', { maximum: formatCount(MAX_TEXT_RUNES, messages.locale) }), tone: 'warning' });
+      return;
+    }
     const notes = valuesAs('NOTE_PER_ROW', lines.map((line) => [line]), this.landing(), () => elementId());
     this.putAll(notes, t('app.whiteboards.pasted', { count: String(notes.length) }), true);
   }

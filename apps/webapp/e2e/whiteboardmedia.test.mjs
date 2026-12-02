@@ -304,25 +304,42 @@ test('chromium: a placeholder says how far its file is and Cancel puts nothing; 
   await placeholder.waitFor({ timeout: 5_000 });
   assert.equal(await placeholder.getByRole('progressbar', { name: 'Uploading Review.mov' }).getAttribute('value'), '0');
   assert.match(await placeholder.textContent(), /0\s?%/u);
-  await placeholder.getByRole('button', { name: 'Cancel' }).click();
+  await placeholder.getByRole('button', { name: /^Cancel/ }).click();
   await placeholder.waitFor({ state: 'detached', timeout: 5_000 });
   release();
-  // Two more: one the server refuses, one that lands; the cancelled file is in no save.
-  store.refuse('Clip.mp4');
+  // Three more: one whose connection drops, one the server refuses for its type, one that lands; and
+  // an empty one refused before a byte leaves. The cancelled file is in no save.
+  const heal = store.cut('Clip.mp4');
   store.refuse('Other.mp4');
   const landing = saveWhere(page, (elements) => media(elements).length === 1);
-  await dropFiles(page, [{ name: 'Clip.mp4', type: 'video/mp4', size: 2048 }, { name: 'Other.mp4', type: 'video/mp4', size: 2048 }, { name: 'Brief.txt', type: 'text/plain', size: 32 }], { x: 700, y: 400 });
+  await dropFiles(page, [{ name: 'Clip.mp4', type: 'video/mp4', size: 2048 }, { name: 'Other.mp4', type: 'video/mp4', size: 2048 }, { name: 'Brief.txt', type: 'text/plain', size: 32 }, { name: 'Empty.txt', type: 'text/plain', size: 0 }], { x: 700, y: 400 });
   await landing;
   const failed = page.getByRole('group', { name: 'Clip.mp4' });
-  await failed.getByText('Not uploaded: The file does not look like video/mp4.', { exact: false }).waitFor({ timeout: 5_000 });
+  await failed.getByText('Not uploaded: Hubtask cannot reach the server.', { exact: false }).waitFor({ timeout: 5_000 });
   assert.ok(saved.every((body) => (body.elements ?? []).every((e) => e.kind !== 'FILE' || store.objects.get(e.media_id)?.name === 'Brief.txt')), 'only the file that came up is on the board');
+  // A refusal no try can pass offers Remove alone, in the placeholder's own words.
+  const other = page.getByRole('group', { name: 'Other.mp4' });
+  await other.getByText('Not uploaded: Its content does not match the type video/mp4.').waitFor({ timeout: 5_000 });
+  assert.equal(await other.getByRole('button', { name: /Try again/ }).count(), 0);
+  const empty = page.getByRole('group', { name: 'Empty.txt' });
+  await empty.getByText('Not uploaded: The file is empty.').waitFor({ timeout: 5_000 });
+  assert.equal(await empty.getByRole('button', { name: /Try again/ }).count(), 0);
+  assert.equal(store.sent.filter(([, name]) => name === 'Empty.txt').length, 0, 'the empty file was staged');
+  // Every failed placeholder keeps its words inside its box.
+  const spill = await page.evaluate(() => [...document.querySelectorAll('[data-board-upload]')].flatMap((box) => {
+    const outer = box.getBoundingClientRect();
+    return [...box.querySelectorAll('span')].filter((s) => { const r = s.getBoundingClientRect(); return r.right > outer.right + 0.5 || r.bottom > outer.bottom + 0.5; }).map((s) => s.textContent);
+  }));
+  assert.deepEqual(spill, []);
+  heal();
   const again = saveWhere(page, (elements) => media(elements).length === 2);
-  await failed.getByRole('button', { name: 'Try again' }).click();
+  await failed.getByRole('button', { name: /^Try again/ }).click();
   await again;
   await failed.waitFor({ state: 'detached', timeout: 5_000 });
-  const other = page.getByRole('group', { name: 'Other.mp4' });
-  await other.getByRole('button', { name: 'Remove' }).click();
-  await other.waitFor({ state: 'detached', timeout: 5_000 });
+  for (const gone of [other, empty]) {
+    await gone.getByRole('button', { name: /^Remove/ }).click();
+    await gone.waitFor({ state: 'detached', timeout: 5_000 });
+  }
   assert.equal(store.sent.filter(([what, name]) => what === 'place' && name === 'Review.mov').length, 0, 'the cancelled file was placed');
   assert.deepEqual(failures, []);
 });
@@ -517,6 +534,9 @@ test('chromium: a picture pasted lands where things land; plain text pasted is o
   await paste(page, { data: { 'text/plain': 'First line\nSecond line\n\nThird line' } });
   const pasted = (await notes).postDataJSON().elements.filter((e) => e.kind === 'STICKY' && e.id !== 'n1').map((e) => e.text);
   assert.deepEqual(pasted, ['First line', 'Second line', 'Third line']);
+  // One line past a note's words is said as a paste, not as typing.
+  await paste(page, { data: { 'text/plain': 'x'.repeat(3000) } });
+  await page.getByText('A pasted line holds more than 2,000 characters, more than a note takes; nothing was put.').first().waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 
