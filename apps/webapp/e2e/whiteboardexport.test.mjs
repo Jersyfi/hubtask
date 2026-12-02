@@ -579,6 +579,30 @@ test('chromium: where the save before the notes as values is refused, nothing is
   assert.deepEqual(failures.filter((f) => !/422/u.test(f)), []);
 });
 
+test('chromium: an export goes on while its pane is closed; opened again, the pane is busy with it and says what it could not carry', async (t) => {
+  const browser = await sharedChromium(t);
+  const gone = { ...PICTURE, id: 'p2', x: 300, media_id: LOST };
+  const { page, failures, release } = await open(browser, { elements: [...ELEMENTS, gone], held: [RED], lost: [LOST] });
+  let pane = await openPane(page);
+  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await pane.getByRole('radio', { name: 'SVG' }).check();
+  await exportButton(pane).click();
+  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') !== null);
+  await pane.getByRole('button', { name: 'Close' }).click();
+  await pane.waitFor({ state: 'hidden' });
+  pane = await openPane(page);
+  assert.equal(await exportButton(pane).getAttribute('aria-busy'), 'true', 'the pane opens on the export under way');
+  assert.equal(await pane.getByRole('button', { name: 'Copy as picture' }).getAttribute('aria-disabled'), 'true', 'and nothing else is made meanwhile');
+  const downloading = page.waitForEvent('download', { timeout: 20_000 });
+  release();
+  const saved = await downloading;
+  assert.equal(saved.suggestedFilename(), 'Retro.svg');
+  await pane.getByText('1 picture could not be included:').waitFor();
+  assert.ok(await pane.getByText(/included: verloren\.png\./u).isVisible(), 'the picture is named in the pane opened again');
+  assert.equal(await page.locator('.toast').filter({ hasText: 'could not be included' }).count(), 0, 'no toast over the open pane');
+  assert.deepEqual(failures.filter((f) => !/Failed to fetch|net::/u.test(f)), []);
+});
+
 test('chromium: words holding a character XML does not allow still make an SVG and a PNG (UC-CNV-03 check 2)', async (t) => {
   const browser = await sharedChromium(t);
   const odd = { ...NOTE_A, text: 'Zeile\u000Bzwei' };

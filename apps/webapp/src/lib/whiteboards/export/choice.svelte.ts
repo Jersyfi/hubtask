@@ -3,8 +3,9 @@
 
 /**
  * The export pane's state (`specification-client.md` §9.3): the choice its body makes and its
- * foot acts on, whether an export is under way, and what the last export could not carry. One
- * lives as long as the pane is open: the part follows the board's choice, the rest is kept.
+ * foot acts on, whether an export is under way, and what the last export could not carry. The
+ * choice lives as long as the pane is open: the part follows the board's choice, the rest is kept.
+ * The export under way and what it said are the board's, so a pane opened again finds them.
  */
 
 import type { BoardStore } from '../store/BoardStore.svelte.ts';
@@ -13,21 +14,51 @@ import { copyPicture, exportBoard, keptChoice, unavailable, whatOf, type Backgro
 /** What is chosen on the board, so a part picked in the pane holds until the board's choice changes. */
 const boardChoice = (store: BoardStore) => `${store.chosen?.id ?? ''}|${store.selected.join(',')}`;
 
+/** A board's exports: whether one runs, and what the latest said, by the number it was started under. */
+class Exports {
+  isBusy = $state(false);
+  said = $state<{ run: number; left: Left | undefined } | undefined>();
+  runs = 0;
+}
+
+const byBoard = new WeakMap<BoardStore, Exports>();
+
+const exportsOf = (store: BoardStore) => {
+  const known = byBoard.get(store);
+  if (known) return known;
+  const made = new Exports();
+  byBoard.set(store, made);
+  return made;
+};
+
 export class Exporting {
   format = $state<Format>('pdf');
   scale = $state<Scale>(2);
   background = $state<Background>('light');
-  isBusy = $state(false);
-  left = $state<Left | undefined>();
   #picked = $state<{ what: What; on: string } | undefined>();
   readonly #store: BoardStore;
+  readonly #exports: Exports;
+  /** The first export whose word this opening shows: the one under way, else the next. */
+  readonly #from: number;
 
   constructor(store: BoardStore) {
     this.#store = store;
+    this.#exports = exportsOf(store);
+    this.#from = this.#exports.isBusy ? this.#exports.runs : this.#exports.runs + 1;
     const kept = keptChoice();
     this.format = kept.format;
     this.scale = kept.scale;
     this.background = kept.background;
+  }
+
+  get isBusy(): boolean {
+    return this.#exports.isBusy;
+  }
+
+  /** What the last export since this opening could not carry. */
+  get left(): Left | undefined {
+    const said = this.#exports.said;
+    return said && said.run >= this.#from ? said.left : undefined;
   }
 
   /** The part: the one picked in the pane while the board's choice stands, else the one the board's choice gives. */
@@ -51,17 +82,21 @@ export class Exporting {
   }
 
   async save(): Promise<void> {
-    if (this.isBusy) return;
-    this.isBusy = true;
+    const exports = this.#exports;
+    if (exports.isBusy) return;
+    exports.isBusy = true;
+    const run = ++exports.runs;
     try {
-      this.left = await exportBoard(this.#store, this.sure);
+      exports.said = { run, left: await exportBoard(this.#store, this.sure) };
     } finally {
-      this.isBusy = false;
+      exports.isBusy = false;
     }
   }
 
   copy(): void {
     if (this.isBusy) return;
-    copyPicture(this.#store, { ...this.sure, format: 'png' }, (left) => (this.left = left));
+    const exports = this.#exports;
+    const run = ++exports.runs;
+    copyPicture(this.#store, { ...this.sure, format: 'png' }, (left) => (exports.said = { run, left }));
   }
 }
