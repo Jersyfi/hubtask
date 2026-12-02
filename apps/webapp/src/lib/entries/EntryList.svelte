@@ -2500,7 +2500,8 @@
     .columns[data-subtree] .title-head { flex-basis: calc(var(--layout-list-title) * 0.625); }
     .columns[data-subtree] :is(.fields-head, .level[data-columns]) .cell[data-field='type'] { inline-size: calc(var(--sp-1000) + var(--sp-400)); }
     .columns[data-subtree] :is(.fields-head, .level[data-columns]) .cell[data-field='due'] { inline-size: calc(var(--sp-1000) + var(--sp-400)); }
-    .columns[data-subtree] :is(.fields-head, .level[data-columns]) .cell[data-field='people'] { inline-size: var(--sp-400); }
+    /* Room for its head's word and the sort mark beside it, not only for the avatars below. */
+    .columns[data-subtree] :is(.fields-head, .level[data-columns]) .cell[data-field='people'] { inline-size: var(--sp-800); }
     .columns[data-subtree] :is(.fields-head, .level[data-columns]) .cell[data-field='progress'] { inline-size: calc(var(--sp-1000) + var(--sp-100)); }
 
     /* The title's at the start, the fields' over their cells; the rows' own start and end padding,
