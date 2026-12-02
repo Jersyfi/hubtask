@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
-	"strings"
 	"unicode/utf8"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
@@ -145,7 +144,7 @@ func detect(ctx context.Context, data []byte) (domain.Format, error) {
 	if !utf8.Valid(data) {
 		return "", domain.ConvertUnknown()
 	}
-	return detectText(string(data)), nil
+	return detectText(data), nil
 }
 
 func detectZip(data []byte) (domain.Format, error) {
@@ -272,23 +271,20 @@ func detectXML(ctx context.Context, data []byte) (domain.Format, bool, error) {
 	return "", false, nil
 }
 
-var (
-	numbered = regexp.MustCompile(`^\d+\. `)
-	csvShape = regexp.MustCompile(`\S`)
-)
+var numbered = regexp.MustCompile(`^\d+\. `)
 
-// detectText tells values, a Markdown outline and plain text apart.
-func detectText(text string) domain.Format {
-	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
-	if isTSV(lines) {
+// detectText tells values, a Markdown outline and plain text apart, reading the lines where they
+// stand and keeping no record.
+func detectText(data []byte) domain.Format {
+	if isTSV(data) {
 		return domain.FormatTSV
 	}
-	if records, err := csvRecords(text); err == nil && len(records) >= 2 && len(records[0]) >= 2 {
+	if isCSV(data) {
 		return domain.FormatCSV
 	}
-	for _, line := range lines {
-		if strings.HasPrefix(line, "#") || strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "* ") ||
-			strings.HasPrefix(line, "+ ") || numbered.MatchString(line) {
+	for line := range bytes.Lines(data) {
+		if bytes.HasPrefix(line, []byte("#")) || bytes.HasPrefix(line, []byte("- ")) || bytes.HasPrefix(line, []byte("* ")) ||
+			bytes.HasPrefix(line, []byte("+ ")) || numbered.Match(line) {
 			return domain.FormatMarkdown
 		}
 	}
@@ -296,20 +292,53 @@ func detectText(text string) domain.Format {
 }
 
 // isTSV: at least two lines, every non-empty one with the same number, at least one, of tabs.
-func isTSV(lines []string) bool {
+func isTSV(data []byte) bool {
 	tabs, filled := -1, 0
-	for _, line := range lines {
-		if !csvShape.MatchString(line) {
+	for line := range bytes.Lines(data) {
+		if !filledLine(line) {
 			continue
 		}
 		filled++
-		count := strings.Count(line, "\t")
+		count := bytes.Count(line, []byte("\t"))
 		if count == 0 || (tabs >= 0 && count != tabs) {
 			return false
 		}
 		tabs = count
 	}
 	return filled >= 2
+}
+
+// filledLine reports whether a line holds a character other than a space, a tab or a line's end.
+func filledLine(line []byte) bool {
+	for _, c := range line {
+		switch c {
+		case ' ', '\t', '\n', '\f', '\r':
+		default:
+			return true
+		}
+	}
+	return false
+}
+
+// isCSV: values by RFC 4180 throughout, at least two records of at least two fields; read record
+// by record, none kept. Text without a comma, or of one line, is none, and is not parsed.
+func isCSV(data []byte) bool {
+	if !bytes.ContainsRune(data, ',') || !bytes.ContainsRune(bytes.TrimRight(data, "\r\n"), '\n') {
+		return false
+	}
+	reader := csvReader(bytes.NewReader(data))
+	reader.ReuseRecord = true
+	count := 0
+	for {
+		record, err := reader.Read()
+		if errors.Is(err, io.EOF) {
+			return count >= 2
+		}
+		if err != nil || (count == 0 && len(record) < 2) {
+			return false
+		}
+		count++
+	}
 }
 
 // ids gives each object an identifier: the source's own where it is shaped as one and not taken,

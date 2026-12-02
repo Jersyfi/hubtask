@@ -62,8 +62,10 @@ func (r *reading) markdown(data []byte) error {
 		open = append(open, node)
 	}
 	nodes := 0
-	for i, line := range strings.Split(domain.CleanWords(string(data)), "\n") {
-		if i%tick == 0 {
+	i := 0
+	for line := range strings.Lines(domain.CleanWords(string(data))) {
+		line = strings.TrimSuffix(line, "\n")
+		if i++; i%tick == 0 {
 			if err := r.ctx.Err(); err != nil {
 				return err
 			}

@@ -192,9 +192,7 @@ func (r *Report) AddMany(code ReportCode, count int, elementIDs ...string) {
 func (r *Report) AddSource(code ReportCode, source string) {
 	row := r.row(code)
 	row.Count++
-	if utf8.RuneCountInString(source) > maxSourceRunes {
-		source = string([]rune(source)[:maxSourceRunes])
-	}
+	source = FirstCharacters(source, maxSourceRunes)
 	if source != "" && len(row.Sources) < maxRowSources && !slices.Contains(row.Sources, source) {
 		row.Sources = append(row.Sources, source)
 	}
@@ -254,25 +252,64 @@ func (r *Report) row(code ReportCode) *ReportRow {
 }
 
 // CleanWords is a file's words as a board holds them: NUL removed, CR LF and a lone CR written LF.
+// Words that need neither are answered as they are, others are written once.
 func CleanWords(words string) string {
-	words = strings.ReplaceAll(words, "\x00", "")
-	words = strings.ReplaceAll(words, "\r\n", "\n")
-	return strings.ReplaceAll(words, "\r", "\n")
+	if strings.IndexByte(words, 0) < 0 && strings.IndexByte(words, '\r') < 0 {
+		return words
+	}
+	var out strings.Builder
+	out.Grow(len(words))
+	for i := 0; i < len(words); i++ {
+		switch c := words[i]; {
+		case c == 0:
+		case c == '\r':
+			out.WriteByte('\n')
+			next := i + 1
+			for next < len(words) && words[next] == 0 {
+				next++
+			}
+			if next < len(words) && words[next] == '\n' {
+				i = next
+			}
+		default:
+			out.WriteByte(c)
+		}
+	}
+	return out.String()
 }
 
 // ShortenText bounds words to MaxTextLength characters: cut at the last space within the last 100
 // characters before the bound, or at the bound. It answers whether it shortened them.
 func ShortenText(words string) (string, bool) {
-	if utf8.RuneCountInString(words) <= MaxTextLength {
+	head := FirstCharacters(words, MaxTextLength)
+	if len(head) == len(words) {
 		return words, false
 	}
-	runes := []rune(words)[:MaxTextLength]
-	for i := len(runes) - 1; i >= MaxTextLength-100; i-- {
-		if runes[i] == ' ' {
-			return string(runes[:i]), true
+	back := head
+	for range 100 {
+		last, size := utf8.DecodeLastRuneInString(back)
+		if size == 0 {
+			break
 		}
+		if last == ' ' {
+			return back[:len(back)-size], true
+		}
+		back = back[:len(back)-size]
 	}
-	return string(runes), true
+	return head, true
+}
+
+// FirstCharacters answers at most the first n characters of words, cut on a character's boundary
+// and copied, so that a long source is not held by the few words kept of it.
+func FirstCharacters(words string, n int) string {
+	count := 0
+	for i := range words {
+		if count == n {
+			return strings.Clone(words[:i])
+		}
+		count++
+	}
+	return words
 }
 
 // Bounds answers the box every object of the scene lies in; ok is false for an empty scene.

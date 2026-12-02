@@ -6,6 +6,7 @@ package boardfile
 import (
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -207,15 +208,8 @@ func (r *reading) nativeElement(raw nativeElement) (domain.Element, bool) {
 
 // firstLine is a title as a board holds it: its first line, at most 200 characters.
 func firstLine(title string) string {
-	for i, c := range title {
-		if c == '\n' || c == '\r' {
-			title = title[:i]
-			break
-		}
+	if end := strings.IndexAny(title, "\r\n"); end >= 0 {
+		title = title[:end]
 	}
-	runes := []rune(domain.CleanWords(title))
-	if len(runes) > domain.MaxTitleLength {
-		runes = runes[:domain.MaxTitleLength]
-	}
-	return string(runes)
+	return domain.FirstCharacters(domain.CleanWords(title), domain.MaxTitleLength)
 }

@@ -24,6 +24,7 @@ func TestLongWordsAreShortenedAtASpaceNearTheBound(t *testing.T) {
 		{"a space within the last hundred", strings.Repeat("a", 1950) + " " + strings.Repeat("b", 200), 1950, true},
 		{"no space near the bound", strings.Repeat("a", 1800) + " " + strings.Repeat("b", 400), 2000, true},
 		{"characters, not bytes", strings.Repeat("ä", 2001), 2000, true},
+		{"a space of the last hundred, after wide characters", strings.Repeat("ä", 1990) + " " + strings.Repeat("ö", 20), 1990, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -36,7 +37,7 @@ func TestLongWordsAreShortenedAtASpaceNearTheBound(t *testing.T) {
 }
 
 func TestAFilesWordsLoseNulAndCarriageReturns(t *testing.T) {
-	if got := whiteboard.CleanWords("a\x00b\r\nc\rd"); got != "ab\nc\nd" {
+	if got := whiteboard.CleanWords("a\x00b\r\nc\rd\r\x00\ne"); got != "ab\nc\nd\ne" {
 		t.Fatalf("got %q", got)
 	}
 }

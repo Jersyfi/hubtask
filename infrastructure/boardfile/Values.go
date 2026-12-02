@@ -4,7 +4,11 @@
 package boardfile
 
 import (
+	"bytes"
 	"encoding/csv"
+	"errors"
+	"io"
+	"slices"
 	"strings"
 
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
@@ -19,82 +23,140 @@ const (
 	noteColumns = 10
 )
 
-// csvRecords reads RFC 4180 values strictly: quotes as the standard says them, every record as
-// wide as the first.
-func csvRecords(text string) ([][]string, error) {
-	reader := csv.NewReader(strings.NewReader(text))
+// csvReader reads RFC 4180 values strictly: quotes as the standard says them, every record as wide
+// as the first.
+func csvReader(source io.Reader) *csv.Reader {
+	reader := csv.NewReader(source)
 	reader.LazyQuotes = false
 	reader.FieldsPerRecord = 0
-	return reader.ReadAll()
+	return reader
 }
 
-// tsvRecords reads tab-separated values: no quoting, a record per non-empty line.
-func tsvRecords(text string) [][]string {
-	var out [][]string
-	for _, line := range strings.Split(domain.CleanWords(text), "\n") {
+// eachRecord hands each record of the values to use, in order; a record is valid only during the
+// call. It answers how many there were.
+func (r *reading) eachRecord(data []byte, use func(record []string)) (int, error) {
+	count := 0
+	if r.format == domain.FormatCSV {
+		reader := csvReader(bytes.NewReader(data))
+		reader.ReuseRecord = true
+		for ; ; count++ {
+			record, err := reader.Read()
+			if errors.Is(err, io.EOF) {
+				return count, nil
+			}
+			if err != nil {
+				return 0, domain.ConvertMalformed(domain.FormatCSV)
+			}
+			if err := r.tick(count); err != nil {
+				return 0, err
+			}
+			use(record)
+		}
+	}
+	var fields []string
+	for line := range strings.Lines(domain.CleanWords(string(data))) {
+		line = strings.TrimSuffix(line, "\n")
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		out = append(out, strings.Split(line, "\t"))
+		if err := r.tick(count); err != nil {
+			return 0, err
+		}
+		fields = fields[:0]
+		for field := range strings.SplitSeq(line, "\t") {
+			fields = append(fields, field)
+		}
+		use(fields)
+		count++
 	}
-	return out
+	return count, nil
+}
+
+// tick asks every so many records or lines whether the deadline passed.
+func (r *reading) tick(n int) error {
+	if n%tick == 0 {
+		return r.ctx.Err()
+	}
+	return nil
 }
 
 // values reads CSV or TSV - a spreadsheet's clipboard is TSV - as a table, a note per row or a note
-// per cell (§6.4.8). The head row is a table's head, and no note.
+// per cell (§6.4.8). The head row is a table's head, and no note. Only what a board can hold is
+// kept of the records; the rest is counted for the refusal.
 func (r *reading) values(data []byte) error {
-	var records [][]string
-	if r.format == domain.FormatCSV {
-		var err error
-		if records, err = csvRecords(string(data)); err != nil || len(records) == 0 {
-			return domain.ConvertMalformed(domain.FormatCSV)
-		}
-	} else if records = tsvRecords(string(data)); len(records) == 0 {
-		return domain.ConvertMalformed(domain.FormatTSV)
-	}
 	switch r.source.ValuesAs {
-	case domain.ValuesAsNotePerRow:
-		return r.notesPerRow(records)
-	case domain.ValuesAsNotePerCell:
-		return r.notesPerCell(records)
+	case domain.ValuesAsNotePerRow, domain.ValuesAsNotePerCell:
+		return r.notes(data, r.source.ValuesAs == domain.ValuesAsNotePerCell)
 	}
-	return r.table(records)
+	return r.table(data)
 }
 
-func (r *reading) table(records [][]string) error {
+func (r *reading) table(data []byte) error {
+	var kept [][]string
 	cols := 0
-	for _, record := range records {
+	rows, err := r.eachRecord(data, func(record []string) {
 		cols = max(cols, len(record))
+		if len(kept) < domain.MaxTableRows {
+			kept = append(kept, slices.Clone(record))
+		}
+	})
+	if err != nil {
+		return err
 	}
-	if len(records) > domain.MaxTableRows || cols > domain.MaxTableCols {
-		return domain.ConvertTableTooLarge(len(records), cols)
+	if rows == 0 {
+		return domain.ConvertMalformed(r.format)
+	}
+	if rows > domain.MaxTableRows || cols > domain.MaxTableCols {
+		return domain.ConvertTableTooLarge(rows, cols)
 	}
 	id := r.ids.mint()
-	cells := make([][]string, len(records))
-	for i, record := range records {
+	cells := make([][]string, len(kept))
+	for i, record := range kept {
 		cells[i] = make([]string, cols)
 		for c, value := range record {
 			cells[i][c] = r.words(value, id)
 		}
 	}
 	r.elements = []domain.Element{{
-		ID: id, Kind: domain.KindTable, Rows: len(records), Cols: cols, Cells: cells, NoHead: !r.source.HeadRow,
-		Width: float64(columnWidth * cols), Height: float64(rowHeight * len(records)),
+		ID: id, Kind: domain.KindTable, Rows: rows, Cols: cols, Cells: cells, NoHead: !r.source.HeadRow,
+		Width: float64(columnWidth * cols), Height: float64(rowHeight * rows),
 	}}
 	return nil
 }
 
-// body is the records a note is made of: without the head row where there is one.
-func (r *reading) body(records [][]string) [][]string {
-	if r.source.HeadRow && len(records) > 0 {
-		return records[1:]
-	}
-	return records
+// placed is a note's words and where in the grid it stands.
+type placed struct {
+	words    string
+	row, col int
 }
 
-func (r *reading) notesPerRow(records [][]string) error {
-	var notes []string
-	for _, record := range r.body(records) {
+// notes makes a sticky note per row, or per cell, of the records after the head row where there is
+// one; an empty row or cell makes none.
+func (r *reading) notes(data []byte, perCell bool) error {
+	var kept []placed
+	found, index := 0, 0
+	records, err := r.eachRecord(data, func(record []string) {
+		row := index
+		index++
+		if r.source.HeadRow {
+			if row == 0 {
+				return
+			}
+			row--
+		}
+		keep := func(words string, col int) {
+			if found++; found <= domain.MaxElements {
+				kept = append(kept, placed{words: words, row: row, col: col})
+			}
+		}
+		if perCell {
+			for col, value := range record {
+				if strings.TrimSpace(value) != "" {
+					keep(value, col)
+				}
+			}
+			return
+		}
 		var lines []string
 		for _, value := range record {
 			if strings.TrimSpace(value) != "" {
@@ -102,31 +164,23 @@ func (r *reading) notesPerRow(records [][]string) error {
 			}
 		}
 		if len(lines) > 0 {
-			notes = append(notes, strings.Join(lines, "\n"))
+			keep(strings.Join(lines, "\n"), 0)
 		}
+	})
+	if err != nil {
+		return err
 	}
-	return r.notesInAGrid(notes)
-}
-
-func (r *reading) notesPerCell(records [][]string) error {
-	body := r.body(records)
-	count := 0
-	for _, record := range body {
-		for _, value := range record {
-			if strings.TrimSpace(value) != "" {
-				count++
-			}
-		}
+	if records == 0 {
+		return domain.ConvertMalformed(r.format)
 	}
-	if count > domain.MaxElements {
-		return tooMany(count)
+	if found > domain.MaxElements {
+		return tooMany(found)
 	}
-	for row, record := range body {
-		for col, value := range record {
-			if strings.TrimSpace(value) == "" {
-				continue
-			}
-			r.sticky(value, float64(col*noteStep), float64(row*noteStep))
+	for i, note := range kept {
+		if perCell {
+			r.sticky(note.words, float64(note.col*noteStep), float64(note.row*noteStep))
+		} else {
+			r.sticky(note.words, float64(i%noteColumns*noteStep), float64(i/noteColumns*noteStep))
 		}
 	}
 	return nil
@@ -158,13 +212,24 @@ func (r *reading) sticky(words string, x, y float64) {
 // plainText reads text as one sticky note per non-empty line (§6.4.8).
 func (r *reading) plainText(data []byte) error {
 	var notes []string
-	for _, line := range strings.Split(domain.CleanWords(string(data)), "\n") {
-		if strings.TrimSpace(line) != "" {
-			notes = append(notes, strings.TrimSpace(line))
+	found := 0
+	for line := range strings.Lines(domain.CleanWords(string(data))) {
+		words := strings.TrimSpace(line)
+		if words == "" {
+			continue
+		}
+		if err := r.tick(found); err != nil {
+			return err
+		}
+		if found++; found <= domain.MaxElements {
+			notes = append(notes, words)
 		}
 	}
-	if len(notes) == 0 {
+	if found == 0 {
 		return domain.ConvertMalformed(domain.FormatPlainText)
+	}
+	if found > domain.MaxElements {
+		return tooMany(found)
 	}
 	return r.notesInAGrid(notes)
 }
