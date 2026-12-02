@@ -1422,6 +1422,8 @@ export function fallback(route, request, path) {
   if (/^\/items\/[^/]+\/steps$/u.test(read) && request.method() === 'GET') {
     return route.fulfill({ json: { workflow: null, status: null, steps: [] } });
   }
+  // Nothing waits for the reader's yes: read wherever Workflows is on (`listMyApprovals`).
+  if (read === '/approvals' && request.method() === 'GET') return route.fulfill({ json: { data: [], page: { next_cursor: null, has_more: false } } });
   // No entry names one of these as its parent in another place (`listEntryParts`, UC-WRK-48).
   if (/^\/items\/[^/]+\/parts$/u.test(read) && request.method() === 'GET') {
     return route.fulfill({ json: { data: [], page: { next_cursor: null, has_more: false } } });

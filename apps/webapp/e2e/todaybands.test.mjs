@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Today's product bands (user-experience.md §3.3, UC-WRK-34 check 8): *Needs your answer* and
-// *Waiting for your yes* where the service desk is on - the latter with page reviews where pages
-// are on -, *Time today* where time is on, *Sprint* where planning is on, each fed by its
-// product's own read, and none - nor its read - where the module is off. Walked at desk and phone
-// width, light and dark.
+// Today's product bands (user-experience.md §3.3, UC-WRK-34 check 8): *Needs your answer* where
+// the service desk is on, *Waiting for your yes* with its approvals where Workflows is on, with or
+// without the desk (UC-WRK-50 check 15) - and with page reviews where pages are on -, *Time today*
+// where time is on, *Sprint* where planning is on, each fed by its product's own read, and none -
+// nor its read - where the module is off. Walked at desk and phone width, light and dark.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -192,6 +192,18 @@ for (const [width, scheme] of [[1280, 'light'], [375, 'dark']]) {
     assert.deepEqual(failures, []);
   });
 }
+
+// Approvals are Workflows': without the desk the approval waits on Today and the row counts it.
+test('chromium 1280 px: with Workflows on and the desk off, the approval waits on Today (UC-WRK-50 check 15)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, asked, close } = await open(browser, { width: 1280, modulesOn: ['WORKFLOWS'] });
+  t.after(close);
+  const yes = page.getByRole('region', { name: 'Needs you' });
+  await yes.getByText('#42 New laptop for the design team').waitFor({ timeout: 10_000 });
+  await waitingRowOf(page).filter({ has: page.locator('.figure', { hasText: /^1$/u }) }).waitFor({ timeout: 10_000 });
+  assert.equal(asked.includes('desk'), false, 'the desk was asked while it is off');
+  assert.deepEqual(failures, []);
+});
 
 test('chromium 1280 px: with the products off, Today draws no product band and asks no product read', async (t) => {
   const browser = await sharedChromium(t);
