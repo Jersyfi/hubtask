@@ -111,6 +111,19 @@ export function collectionViews(input: CollectionInput): readonly CollectionView
 }
 
 /**
+ * The saved views of a collection's bar: those scoped to the collection, to its hub or to the
+ * workspace. `GET /views` answers the reader's own views wherever they live beside what is shared
+ * along the path, so an own view of another place is left out here, not shown in every bar.
+ */
+export function viewsOfPlace<T extends { readonly scope_type: string; readonly scope_id?: string | null }>(
+  views: readonly T[],
+  collectionId: string,
+  hubId: string | null | undefined,
+): readonly T[] {
+  return views.filter((view) => view.scope_type === 'TENANT' || (view.scope_type !== 'ACCOUNT' && (view.scope_id === collectionId || (!!hubId && view.scope_id === hubId))));
+}
+
+/**
  * The layouts the view bar's ＋ adds on every collection, in the order scene #s10c draws them
  * (UC-WRK-50 check 2): the tree is the expanded list, named as the scene names it.
  */

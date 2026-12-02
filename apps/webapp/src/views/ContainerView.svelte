@@ -110,7 +110,7 @@
   import { collectionViews } from '../lib/workspace/placeViews.ts';
   import CollectionHead from '../lib/workspace/CollectionHead.svelte';
   import AddViewMenu from '../lib/workspace/AddViewMenu.svelte';
-  import { freeName, isOwnPage, layoutOfView, newViewOf, viewOfLayout } from '../lib/workspace/placeViews.ts';
+  import { freeName, isOwnPage, layoutOfView, newViewOf, viewOfLayout, viewsOfPlace } from '../lib/workspace/placeViews.ts';
   import CollectionCards from '../lib/workspace/CollectionCards.svelte';
   import HubProductLines from '../lib/workspace/HubProductLines.svelte';
   import HubActivity from '../lib/workspace/HubActivity.svelte';
@@ -1006,7 +1006,7 @@
    * row, then saving what is on screen, changing a view, exporting the list as it is filtered and
    * the calendar subscriptions.
    */
-  const heldViews = $derived(container?.type === 'COLLECTION' ? savedViews.of(container.id) : []);
+  const heldViews = $derived(container?.type === 'COLLECTION' ? viewsOfPlace(savedViews.of(container.id), container.id, container.parent_id) : []);
   const viewsMenu = $derived<MenuItem[]>(container?.type !== 'COLLECTION' ? [] : [
     ...heldViews.map((view) => ({ id: `open:${view.id}`, label: t('app.views.open_named', { name: view.name }), icon: 'saved-view' as const })),
     { id: 'save', label: t('app.views.menu_save'), icon: 'star' as const, hasSeparatorBefore: heldViews.length > 0 },

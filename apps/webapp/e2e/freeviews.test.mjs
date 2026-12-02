@@ -98,10 +98,10 @@ function columnsServer(mode, failing) {
 }
 
 /** The grocery list, a list without columns, its saved views kept by the walk; `role` the reader's. */
-async function plainList(t, { role = 'OWNER', width = 1440, columns } = {}) {
+async function plainList(t, { role = 'OWNER', width = 1440, columns, held = [] } = {}) {
   resetGroceries();
   const browser = await sharedChromium(t);
-  const saved = [];
+  const saved = [...held];
   const walk = await productWalk(browser, {
     modules: [], width, height: 900,
     // The server declares done groupable (`view/Field.go`); the shared manifest leaves it out.
@@ -136,6 +136,24 @@ async function plainList(t, { role = 'OWNER', width = 1440, columns } = {}) {
   await bar.getByRole('link', { name: 'List' }).waitFor({ timeout: 10_000 });
   return { ...walk, bar, saved };
 }
+
+const heldView = (n, name, scopeType, scopeId) => ({
+  id: `01a0e2e0-0000-7000-8000-0000000019b${n}`, key: `held_${n}`, scope_type: scopeType, scope_id: scopeId, owner_id: ACCOUNT.id,
+  name, layout: 'KANBAN', query: { scope_container_id: scopeId }, grouping: {}, visible_fields: [], sharing: 'PRIVATE',
+  queue: false, queue_position: null, version: 1,
+});
+
+test('chromium: the bar of a plain list holds its own and its hub\'s views, never the reader\'s views of other places (#s10c)', async (t) => {
+  // `GET /views` answers the reader's own views wherever they live; the bar keeps this place's.
+  const { bar } = await plainList(t, { held: [
+    heldView(1, 'Shop by aisle', 'HUB', GROCERIES.parent_id),
+    heldView(2, 'Board by epic', 'HUB', '01a0e2e0-0000-7000-8000-0000000019ff'),
+    heldView(3, 'Sprint board', 'COLLECTION', '01a0e2e0-0000-7000-8000-0000000019fe'),
+  ] });
+  await bar.getByRole('link', { name: 'Shop by aisle' }).waitFor({ timeout: 10_000 });
+  assert.equal(await bar.getByRole('link', { name: 'Board by epic' }).count(), 0, 'an own view of another hub is not in this bar');
+  assert.equal(await bar.getByRole('link', { name: 'Sprint board' }).count(), 0, 'an own view of another list is not in this bar');
+});
 
 /** The ＋ opened: its menu, or a failed assertion where the bar draws no menu at the ＋. */
 async function openAdd(page, bar) {

@@ -21,7 +21,7 @@
   import { runsSprints } from '../data/sprints.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
-  import { collectionViews, toolViews } from './placeViews.ts';
+  import { collectionViews, toolViews, viewsOfPlace } from './placeViews.ts';
 
   interface Props {
     placeId: string;
@@ -101,7 +101,7 @@
         ? collectionViews({
             id: placeId, modulesOn, isDesk, layouts: layouts.length > 0 ? layouts : undefined,
             runsSprints: sprintsRun || current === 'sprint' || current === 'backlog', sprintName,
-            saved: savedViews.of(placeId).map((view) => ({ id: view.id, name: view.name, layout: view.layout })),
+            saved: viewsOfPlace(savedViews.of(placeId), placeId, place.parent_id).map((view) => ({ id: view.id, name: view.name, layout: view.layout })),
           })
         : toolViews(placeId, tool ?? '', { mayCost, runsSprints: hubRunsSprints || current === 'sprints' }),
   );

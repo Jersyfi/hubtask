@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ADDABLE_LAYOUTS, collectionViews, freeName, hubPlaceOf, hubPlaces, layoutOfView, newViewOf, toolViews, viewOfLayout } from './placeViews.ts';
+import { ADDABLE_LAYOUTS, collectionViews, freeName, viewsOfPlace, hubPlaceOf, hubPlaces, layoutOfView, newViewOf, toolViews, viewOfLayout } from './placeViews.ts';
 import { placeMenu } from './placeMenu.ts';
 import { HUB_TOOLS } from '../navigation.ts';
 
@@ -93,4 +93,17 @@ test('no product appears in the place menu: it holds only verbs on the place', (
   const menu = placeMenu({ type: 'HUB', mayShape: true, mayDelete: true, archival: 'active', privacy: 'make_private' }, (code) => code);
   assert.deepEqual(menu.map((item) => item.id), ['settings', 'import', 'position', 'archive', 'privacy', 'trash']);
   assert.ok(menu.every((item) => !products.has(item.label)));
+});
+
+test('a collection\'s bar holds the views of the collection, its hub and the workspace, not the reader\'s own views of other places', () => {
+  const views = [
+    { id: 'here', scope_type: 'COLLECTION', scope_id: 'c' },
+    { id: 'hub', scope_type: 'HUB', scope_id: 'h' },
+    { id: 'workspace', scope_type: 'TENANT', scope_id: null },
+    { id: 'other-hub', scope_type: 'HUB', scope_id: 'h2' },
+    { id: 'other-list', scope_type: 'COLLECTION', scope_id: 'c2' },
+    { id: 'mine', scope_type: 'ACCOUNT', scope_id: 'a' },
+  ];
+  assert.deepEqual(ids(viewsOfPlace(views, 'c', 'h')), ['here', 'hub', 'workspace']);
+  assert.deepEqual(ids(viewsOfPlace(views, 'c', null)), ['here', 'workspace']);
 });
