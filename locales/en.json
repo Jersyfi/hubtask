@@ -2932,7 +2932,7 @@
   "app.changes.draft_unpublished": "edited, not published",
   "app.changes.file": "Configuration file",
   "app.changes.file_explain": "The configuration in force as one document, each block by its key. hubctl config export answers the same.",
-  "app.entry_types.title": "Types",
+  "app.entry_types.title": "Entry types",
   "app.entry_types.intro": "The kinds of work this workspace does — a bug, a feature, a purchase.",
   "app.entry_types.intro_more": "Each sits on one level, with its own icon and colour, and is offered when an entry of that level is created.",
   "app.entry_types.reading": "Reading the types…",

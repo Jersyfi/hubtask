@@ -2930,7 +2930,7 @@
   "app.changes.draft_unpublished": "bearbeitet, nicht veröffentlicht",
   "app.changes.file": "Konfigurationsdatei",
   "app.changes.file_explain": "Die geltende Konfiguration als ein Dokument, jeder Baustein unter seinem Schlüssel. hubctl config export antwortet dasselbe.",
-  "app.entry_types.title": "Typen",
+  "app.entry_types.title": "Eintragstypen",
   "app.entry_types.intro": "Die Arten von Arbeit in diesem Arbeitsbereich – ein Fehler, ein Feature, ein Einkauf.",
   "app.entry_types.intro_more": "Jeder Typ sitzt auf einer Ebene, mit eigenem Symbol und eigener Farbe, und wird angeboten, wenn ein Eintrag dieser Ebene entsteht.",
   "app.entry_types.reading": "Typen werden gelesen…",
