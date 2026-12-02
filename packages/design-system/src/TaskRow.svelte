@@ -242,9 +242,10 @@
   }
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a container query cannot read a custom property. */
   @container (inline-size < 600px) {
+    /* The number says the level, so a narrow numbered row drops the indent (scene #s9 at 390). */
     .task-row[data-numbered] > :global(.row) {
       grid-template-columns: auto minmax(0, 1fr);
-      margin-inline-start: calc(min(var(--depth), 3) * var(--sp-200));
+      margin-inline-start: 0;
     }
     .task-row[data-numbered] > :global(.row) > :global(.trailing) { grid-column: 2; justify-self: start; margin-inline-start: 0; }
   }
@@ -336,6 +337,8 @@
     line-clamp: 3;
     overflow: hidden;
     overflow-wrap: anywhere;
+    /* A compound word breaks at a syllable, by the page's language, before anywhere. */
+    hyphens: auto;
   }
 
   .task-row[data-strong] .title { font-weight: var(--fw-bold); }

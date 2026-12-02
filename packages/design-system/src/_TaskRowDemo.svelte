@@ -9,7 +9,7 @@
   import TaskRow from './TaskRow.svelte';
   import { outlineNumber } from './structure.ts';
 
-  const { mode = 'levels' }: { mode?: 'levels' | 'collapsed' | 'unknown' | 'long' | 'phone' | 'subtree' | 'beside' | 'table' | 'anywhere' | 'twelve' | 'numbered' | 'scrum' } = $props();
+  const { mode = 'levels' }: { mode?: 'levels' | 'collapsed' | 'unknown' | 'long' | 'phone' | 'subtree' | 'beside' | 'table' | 'anywhere' | 'twelve' | 'numbered' | 'numberedphone' | 'scrum' } = $props();
 
   // The three levels of domain-model.md §3.4, at the depths they sit at.
   const levels = [
@@ -76,6 +76,13 @@
     { id: 'n7', type: 'WORK_PACKAGE', title: 'Order the furniture', depth: 1, expansion: 'collapsed' as const, number: [1, 2] },
     { id: 'n8', type: 'TASK', title: 'The move', depth: 0, expansion: 'collapsed' as const, number: [2] },
   ];
+  // Scene #s9 at a phone's width, in German: compound words longer than a narrow title's line.
+  const numberedphone = [
+    { id: 'p1', type: 'TASK', title: 'Projektvorbereitung', depth: 0, expansion: 'expanded' as const, number: [1] },
+    { id: 'p2', type: 'TASK', title: 'Bedarfsplanung mit der Wehrführung', depth: 1, expansion: 'expanded' as const, number: [1, 1] },
+    { id: 'p3', type: 'WORK_PACKAGE', title: 'Genehmigungsplanung', depth: 2, expansion: 'expanded' as const, number: [1, 1, 1] },
+    { id: 'p4', type: 'ACTIVITY', title: 'Vollständigkeit vom Bauamt bestätigt', depth: 3, expansion: 'leaf' as const, number: [1, 1, 1, 1] },
+  ];
 
   // A Scrum list of scene #s6c: an epic, its stories and a story's sub-tasks, each level its own
   // symbol and colour as the caller hands them; the epic and the story share a shape.
@@ -87,7 +94,7 @@
   ];
 
   const rows: { id: string; type: string; title: string; depth: number; expansion: 'expanded' | 'collapsed' | 'leaf'; number?: number[]; icon?: IconName; colour?: string }[] = $derived(
-    mode === 'twelve' ? twelve : mode === 'numbered' ? numbered : mode === 'scrum' ? scrum :
+    mode === 'twelve' ? twelve : mode === 'numbered' ? numbered : mode === 'numberedphone' ? numberedphone : mode === 'scrum' ? scrum :
     mode === 'collapsed' ? collapsed : mode === 'unknown' ? unknown : mode === 'long' ? long : mode === 'phone' ? phone : mode === 'subtree' ? subtree : levels,
   );
 
@@ -96,6 +103,7 @@
   const openId = $derived(mode === 'beside' ? (chosenId ?? 'b') : undefined);
 
   let done = $state<string[]>(['d']);
+  const isNumbered = $derived(mode === 'numbered' || mode === 'numberedphone');
 </script>
 
 {#if mode === 'table'}
@@ -132,18 +140,18 @@
       hasTwist={mode !== 'anywhere'}
       entryKey={mode === 'anywhere' ? `SA-${row.id.charCodeAt(0) - 90}` : undefined}
       outlineNumber={row.number ? outlineNumber(row.number) : undefined}
-      colorToken={mode === 'numbered' || mode === 'twelve' ? LEVEL_COLOURS[row.type] : row.colour}
+      colorToken={isNumbered || mode === 'twelve' ? LEVEL_COLOURS[row.type] : row.colour}
       icon={row.icon}
-      isRuled={mode === 'numbered'}
-      hasStrongTitle={mode === 'numbered' && row.type === 'TASK'}
+      isRuled={isNumbered}
+      hasStrongTitle={isNumbered && row.type === 'TASK'}
       onToggleComplete={() =>
         (done = done.includes(row.id) ? done.filter((id) => id !== row.id) : [...done, row.id])}
-      trailing={mode === 'numbered' ? undefined : rowTrailing}
+      trailing={isNumbered ? undefined : rowTrailing}
     />
   {/each}
 {/snippet}
-<div class="tree" data-pane={mode === 'subtree' ? '' : undefined} data-table={mode === 'numbered' ? '' : undefined}>
-  {#if mode === 'numbered'}{@render rowList()}{:else}<Stack gap="050">{@render rowList()}</Stack>{/if}
+<div class="tree" lang={mode === 'numberedphone' ? 'de' : undefined} data-phone={mode === 'numberedphone' ? '' : undefined} data-pane={mode === 'subtree' ? '' : undefined} data-table={isNumbered ? '' : undefined}>
+  {#if isNumbered}{@render rowList()}{:else}<Stack gap="050">{@render rowList()}</Stack>{/if}
 </div>
 {/if}
 
@@ -151,6 +159,8 @@
   .tree { container-type: inline-size; }
 
   .tree[data-pane] { max-inline-size: var(--layout-pane-width); }
+  /* A phone's list: 390 points less the page's two gutters. */
+  .tree[data-phone] { max-inline-size: calc(var(--layout-pane-width) - var(--sp-500)); }
 
   /* Scene #s9's table: one region, its rows ruled apart. */
   .tree[data-table] {

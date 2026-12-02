@@ -119,7 +119,7 @@ const withFigures = (answer, asked) => {
   return { json: { ...json, data: json.data.map((row) => rolled(row, asked)), groups: json.groups.map((each) => ({ ...each, head: each.head ? rolled(each.head, asked) : null, data: each.data.map((row) => rolled(row, asked)) })) } };
 };
 
-async function collection(t, { width = 1440, height = 900, isMobile = false, points = false, views = [], modules = ['WORKFLOWS'], ladder, subtasks = SUBTASKS, types } = {}) {
+async function collection(t, { childrenOpen = false, width = 1440, height = 900, isMobile = false, points = false, views = [], modules = ['WORKFLOWS'], ladder, subtasks = SUBTASKS, types } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
   const walk = await productWalk(browser, {
@@ -140,6 +140,8 @@ async function collection(t, { width = 1440, height = 900, isMobile = false, poi
         const rows = (chosen === 'story' ? [...STORIES, HIDDEN_PARENT] : [CHECKOUT, OFFLINE, STORIES[2]]).map(own);
         return withFigures(body.group_by ? grouped(body.group_by.field, rows) : page(rows), body.rollup);
       }
+      // An entry opened in the tree: its children, as the server answers one level below it.
+      if (childrenOpen && path === '/items:query' && body?.scope?.item_id) return page([...STORIES, ...subtasks].filter((row) => row.parent_id === body.scope.item_id));
       if (path === '/items:query' && body?.scope?.container_id === APP.id) {
         reads.push(body);
         const chosen = levelOf(body.filter);
@@ -407,6 +409,33 @@ test('chromium: the tree numbers the outline from the level that nests, and a le
   assert.equal(await numberOf('Checkout redesign').innerText(), '1');
   assert.equal(await numberOf('Offline mode').innerText(), '2');
   assert.equal(await numberOf('Update the store screenshots').count(), 0, 'the level beside the outline takes no number');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: 390 × 844 — a numbered row drops its indent, which its number says, and a long word breaks at a syllable (#s9, S13 finding 51)', async (t) => {
+  const ladder = [
+    { key: 'epic', shape: 'TASK', name: null, children: ['story'], standalone: true, nests: 1, board: false },
+    { key: 'story', shape: 'TASK', name: null, children: ['sub_task'], standalone: true, nests: 0, board: true },
+    { key: 'sub_task', shape: 'WORK_PACKAGE', name: null, children: [], standalone: false, nests: 0, board: false },
+  ];
+  const { page, errors } = await collection(t, { ladder, childrenOpen: true, width: 390, height: 844, isMobile: true });
+  const checkout = page.locator('.task-row').filter({ has: page.getByRole('link', { name: 'Checkout redesign', exact: true }) });
+  await checkout.waitFor({ timeout: 5_000 });
+  const twist = checkout.getByRole('button', { name: /Show what is inside/ });
+  if (await twist.count() > 0) await twist.first().click();
+  await page.getByRole('link', { name: 'Pay with a saved card', exact: true }).waitFor({ timeout: 5_000 });
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.task-row[data-numbered]')].map((row) => ({
+    number: row.querySelector('.number')?.textContent.trim(),
+    start: row.querySelector('.row').getBoundingClientRect().left,
+    hyphens: getComputedStyle(row.querySelector('.title') ?? row).hyphens,
+  })));
+  const deep = rows.filter((row) => row.number?.includes('.'));
+  assert.ok(deep.length > 0, 'a numbered row below the top');
+  for (const row of rows) {
+    assert.equal(row.start, rows[0].start, `${row.number} starts where 1 starts`);
+    assert.equal(row.hyphens, 'auto', `${row.number}'s title hyphenates`);
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390), 'nothing scrolls sideways');
   assert.deepEqual(errors(), []);
 });
 
