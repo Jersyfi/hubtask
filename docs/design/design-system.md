@@ -443,7 +443,8 @@ stays with the node. The tree names the position; the caller writes it and annou
 in the rail. A collection's row is indented under its hub; a hub with nothing in it has no twist, and
 a row's *⋯* overhangs the row's padding rather than making the row taller.
 
-**`Drawer` at `block-end` keeps its head while its body scrolls.** With `isResizable` a handle above
+**`Drawer` at `block-end` keeps its head while its body scrolls.** The head stays on the drawer's
+own surface, above the body, so nothing scrolled under it shows through its title. With `isResizable` a handle above
 the head sizes it — by pointer, or by arrows, `Home` and `End` — between a third and nine tenths of
 the screen; a drag let go below the floor closes it. `size` is bindable: where a size is remembered
 is the caller's decision.

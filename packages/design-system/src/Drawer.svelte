@@ -347,8 +347,10 @@
 
   .frame { position: relative; display: flex; flex-direction: column; min-block-size: 0; }
 
-  /* The head stays, whatever the body does under it. */
-  .drawer.sized .head { position: sticky; inset-block-start: 0; }
+  /* The head stays, whatever the body does under it, on a surface of its own above the body: a
+     positioned control scrolled under it (a radio's dot) is drawn later and would paint over a
+     head without one. */
+  .drawer.sized .head { position: sticky; inset-block-start: 0; z-index: var(--z-sticky); background: var(--bg-raised); }
 
   .head {
     display: flex;
