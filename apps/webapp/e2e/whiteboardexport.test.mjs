@@ -498,12 +498,85 @@ test('chromium: the pane keeps its choices while the board\'s choice changes, an
   assert.equal(await button.getAttribute('aria-busy'), 'true', 'the button stays busy while the board\'s choice changes');
   assert.equal(await pane.getByRole('button', { name: 'Copy as picture' }).getAttribute('aria-disabled'), 'true', 'nothing else is made meanwhile');
   await button.click();
-  assert.equal(asked.slice(before).filter(([kind, id]) => kind === 'bytes' && id === RED).length, 1, 'a second press starts no second export');
   release();
   await page.waitForEvent('download', { timeout: 20_000 });
   await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null);
-  assert.equal(downloads.length, 1, 'one file');
+  // One export more: a second export the busy press had started saves its file and reads its picture before this one ends.
+  await save(page, pane);
+  assert.equal(downloads.length, 2, 'the busy press saved no file of its own');
+  assert.equal(asked.slice(before).filter(([kind, id]) => kind === 'bytes' && id === RED).length, 2, 'the busy press read no picture of its own');
   assert.deepEqual(failures, []);
+});
+
+test('chromium: an export goes on while its pane is closed; opened again, the pane is busy with it and says what it could not carry', async (t) => {
+  const browser = await sharedChromium(t);
+  const gone = { ...PICTURE, id: 'p2', x: 300, media_id: LOST };
+  const { page, failures, release } = await open(browser, { elements: [...ELEMENTS, gone], held: [RED], lost: [LOST] });
+  let pane = await openPane(page);
+  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await pane.getByRole('radio', { name: 'SVG' }).check();
+  await exportButton(pane).click();
+  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') !== null);
+  await pane.getByRole('button', { name: 'Close' }).click();
+  await pane.waitFor({ state: 'hidden' });
+  pane = await openPane(page);
+  assert.equal(await exportButton(pane).getAttribute('aria-busy'), 'true', 'the pane opens on the export under way');
+  assert.equal(await pane.getByRole('button', { name: 'Copy as picture' }).getAttribute('aria-disabled'), 'true', 'and nothing else is made meanwhile');
+  const downloading = page.waitForEvent('download', { timeout: 20_000 });
+  release();
+  const saved = await downloading;
+  assert.equal(saved.suggestedFilename(), 'Retro.svg');
+  await pane.getByText('1 picture could not be included:').waitFor();
+  assert.ok(await pane.getByText(/included: verloren\.png\./u).isVisible(), 'the picture is named in the pane opened again');
+  assert.equal(await page.locator('.toast').filter({ hasText: 'could not be included' }).count(), 0, 'no toast over the open pane');
+  assert.deepEqual(failures.filter((f) => !/Failed to fetch|net::/u.test(f)), []);
+});
+
+test('chromium: where the clipboard refuses, the toast saves a PNG as the pane\'s export does, busy meanwhile, and the device keeps no format', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, release } = await open(browser, { held: [RED] });
+  const pane = await openPane(page);
+  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await page.evaluate(() => Object.defineProperty(navigator.clipboard, 'write', { value: () => Promise.reject(new DOMException('refused', 'NotAllowedError')) }));
+  await pane.getByRole('button', { name: 'Copy as picture' }).click();
+  const toast = page.locator('.toast').filter({ hasText: 'The picture could not be copied to the clipboard.' });
+  await toast.waitFor();
+  const downloading = page.waitForEvent('download', { timeout: 20_000 });
+  await toast.getByRole('button', { name: 'Save as PNG' }).click();
+  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') !== null);
+  assert.equal(await exportButton(pane).getAttribute('aria-busy'), 'true', 'the pane\'s export is busy with it');
+  assert.equal(await pane.getByRole('button', { name: 'Copy as picture' }).getAttribute('aria-disabled'), 'true', 'and nothing else is made meanwhile');
+  release();
+  assert.equal((await downloading).suggestedFilename(), 'Retro.png');
+  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null);
+  assert.equal(await page.evaluate(() => localStorage.getItem('hubtask.board.export')), null, 'copying keeps no choice, its PNG neither');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: where the save before the notes as values is refused, nothing is exported, and the toast and the board give the save\'s reason', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, asked, canvas, refuseSaves } = await open(browser);
+  refuseSaves();
+  const pane = await openPane(page);
+  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await pane.getByRole('radio', { name: 'Notes as CSV' }).check();
+  const downloads = [];
+  page.on('download', (download) => downloads.push(download));
+  await canvas.focus();
+  const inside = await screenOf(page, 60, 200);
+  await page.mouse.move(inside.x, inside.y);
+  await page.keyboard.press('n');
+  const before = asked.length;
+  await exportButton(pane).click();
+  const toast = page.locator('.toast[data-tone=danger]');
+  await toast.waitFor();
+  assert.match(await toast.textContent(), /could not be saved, and the export would leave them out\. A whiteboard's objects may take at most 4\.2 MB; these take 6 kB more\. Nothing was exported/u);
+  assert.ok(asked.slice(before).some(([kind]) => kind === 'save'), 'the save was asked');
+  assert.ok(!asked.slice(before).some(([kind]) => kind === 'export'), 'the server\'s export was not asked');
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.trim() === 'Not saved');
+  assert.match(await page.locator('[data-board-save-failed]').textContent(), /Saving failed\.\s*A whiteboard's objects may take at most 4\.2 MB; these take 6 kB more\./u, 'the board says the failed save as an ordinary one');
+  assert.equal(downloads.length, 0, 'nothing saved');
+  assert.deepEqual(failures.filter((f) => !/422/u.test(f)), []);
 });
 
 test('chromium: words holding a character XML does not allow still make an SVG and a PNG (UC-CNV-03 check 2)', async (t) => {
