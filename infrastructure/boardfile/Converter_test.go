@@ -55,7 +55,9 @@ func convert(t *testing.T, s repository.ConvertSource) repository.Converted {
 }
 
 // hasRefs: a scene naming a picture's ref is checked by the use case once the ref is an id.
-func hasRefs(c repository.Converted) bool { return len(c.Pictures) > 0 || c.Format == domain.FormatPicture || c.Format == domain.FormatPDF }
+func hasRefs(c repository.Converted) bool {
+	return len(c.Pictures) > 0 || c.Format == domain.FormatPicture || c.Format == domain.FormatPDF
+}
 
 func refusal(t *testing.T, s repository.ConvertSource) *shared.Error {
 	t.Helper()
