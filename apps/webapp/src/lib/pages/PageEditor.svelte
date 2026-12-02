@@ -25,8 +25,7 @@
     replaceFromMarkdown, revealBlock, seedFromMarkdown, setPassages, taskLineOf, type Editor, type LiveSocket, type LiveStatus, type Passage,
     type ReferenceAttrs, type ReferenceDrawing, type SelectedBlock, type TaskLine, type WikiBlock,
   } from '@hubtask/editor';
-  import type { PageRead, ReferenceTarget, WhiteboardList, WhiteboardRead } from '@hubtask/sync-engine';
-  import type { Element as BoardElement } from '@hubtask/whiteboard';
+  import type { PageRead, ReferenceTarget } from '@hubtask/sync-engine';
 
   import { actor } from '../data/account.svelte.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
@@ -45,8 +44,7 @@
   import MentionDialog from '../entries/MentionDialog.svelte';
   import LiveEmbed from './LiveEmbed.svelte';
   import { boardOfPaste } from './boardpaste.ts';
-  import { boardPath, boardsPath } from '../data/whiteboards.svelte.ts';
-  import { frameOrder } from '../whiteboards/list.ts';
+  import BoardEmbedDialog from './BoardEmbedDialog.svelte';
   import PagePicture from './PagePicture.svelte';
   import EmojiPicker from './EmojiPicker.svelte';
   import { pictureColours } from '../data/whiteboards.ts';
@@ -101,10 +99,8 @@
   let isMentioning = $state(false);
   let isLinkingPage = $state(false);
   let isEmbedding = $state(false);
-  /** "/" › *Whiteboard*: the hub's boards, then the chosen board's frames, *Whole board* first (§12.5 of the whiteboard concept). */
+  /** "/" › *Whiteboard*'s dialog: the hub's boards, then the chosen board's frames (§12.5 of the whiteboard concept). */
   let isEmbeddingBoard = $state(false);
-  let hubBoards = $state<readonly { id: string; title: string }[] | undefined>(undefined);
-  let boardChosen = $state<{ id: string; title: string; frames: readonly { id: string; name: string }[] } | undefined>(undefined);
   /** The whiteboard module is on: "/" offers a board (P-17). */
   const offersBoards = $derived((manifest.value?.modules_on ?? []).includes('WHITEBOARD'));
   let isAddingBlock = $state(false);
@@ -367,7 +363,7 @@
     element.addEventListener('keydown', slash, true);
     return () => element.removeEventListener('keydown', slash, true);
   });
-  const hasPanel = $derived(isAddingBlock || isLinkingPage || isEmbedding || isEmbeddingBoard || isPickingEmoji || isMakingTask);
+  const hasPanel = $derived(isAddingBlock || isLinkingPage || isEmbedding || isPickingEmoji || isMakingTask);
 
   // --- The tools at the text (S-1): a bar above selected words, "+" and the handle at a line ------
   // A phone keeps the one bar above the keyboard (§7); from a tablet on the tools stand at the text.
@@ -567,10 +563,14 @@
   function choose(id: string) {
     dropSlash();
     const at = line?.box;
-    if (id === 'view' || id === 'page' || id === 'emoji' || id === 'whiteboard') {
+    if (id === 'whiteboard') {
       closeInsert();
-      if (id === 'whiteboard') void openBoards();
-      else if (id === 'view') isEmbedding = true;
+      isEmbeddingBoard = true;
+      return;
+    }
+    if (id === 'view' || id === 'page' || id === 'emoji') {
+      closeInsert();
+      if (id === 'view') isEmbedding = true;
       else if (id === 'page') isLinkingPage = true;
       else isPickingEmoji = true;
       insertBox = at;
@@ -845,24 +845,7 @@
     changed(markdownOf(editor));
   }
 
-  async function openBoards() {
-    isEmbeddingBoard = true;
-    boardChosen = undefined;
-    hubBoards = undefined;
-    const state = await engine.refresh<WhiteboardList>({ path: boardsPath(page.hub_id) });
-    hubBoards = state.status === 'ready' ? state.data.data.map((each) => ({ id: each.id, title: each.title })) : [];
-  }
-
-  /** A board chosen: its frames, read from its saved scene, in their order. */
-  async function chooseBoard(board: { id: string; title: string }) {
-    const state = await engine.refresh<WhiteboardRead>({ path: boardPath(board.id) });
-    const frames = state.status === 'ready' ? frameOrder(((state.data.elements ?? []) as BoardElement[]).filter((e) => e.kind === 'FRAME')) : [];
-    boardChosen = { ...board, frames: frames.map((e) => ({ id: e.id, name: e.text || t('app.pages.board_frame_unnamed') })) };
-  }
-
   function embedBoard(id: string, frame: string | null) {
-    isEmbeddingBoard = false;
-    boardChosen = undefined;
     if (!editor) return;
     insertReference(editor, { kind: 'whiteboard', id, anchor: frame }, true);
     changed(markdownOf(editor));
@@ -965,25 +948,6 @@
     {/each}
   </ul>
 {/if}
-{#if isEmbeddingBoard}
-  {#if boardChosen}
-    {@const chosen = boardChosen}
-    <ul class="choices" aria-label={t('app.pages.board_frames', { title: chosen.title })}>
-      <li><button type="button" class="choice" onclick={() => embedBoard(chosen.id, null)}>{t('app.pages.board_whole')}</button></li>
-      {#each chosen.frames as each (each.id)}
-        <li><button type="button" class="choice" onclick={() => embedBoard(chosen.id, each.id)}>{each.name}</button></li>
-      {/each}
-    </ul>
-  {:else}
-    <ul class="choices" aria-label={t('app.pages.tool_whiteboard')}>
-      {#each hubBoards ?? [] as each (each.id)}
-        <li><button type="button" class="choice" onclick={() => void chooseBoard(each)}>{each.title}</button></li>
-      {:else}
-        <li class="quiet">{hubBoards ? t('app.pages.no_boards') : t('app.pages.reference_loading')}</li>
-      {/each}
-    </ul>
-  {/if}
-{/if}
 {#if isEmbedding}
   <ul class="choices" aria-label={t('app.pages.tool_view')}>
     {#each views as each (each.id)}
@@ -1035,7 +999,7 @@
     label={t('app.pages.insert')}
     container={zone}
     box={hasPanel ? (insertBox ?? line?.box) : undefined}
-    onclose={() => { closeInsert(); isLinkingPage = false; isEmbedding = false; isEmbeddingBoard = false; isPickingEmoji = false; isMakingTask = false; }}
+    onclose={() => { closeInsert(); isLinkingPage = false; isEmbedding = false; isPickingEmoji = false; isMakingTask = false; }}
   >
     {@render panelsHere()}
   </BoxPopover>
@@ -1052,6 +1016,7 @@
 </div>
 
 <MentionDialog bind:isOpen={isMentioning} selfId="" oninsert={insertAddressText} />
+{#if offersBoards}<BoardEmbedDialog bind:isOpen={isEmbeddingBoard} hubId={page.hub_id} oninsert={embedBoard} />{/if}
 
 <style>
   /* One track no wider than the column: a long unbroken line in a block never widens a phone's page. */
