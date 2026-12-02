@@ -48,18 +48,18 @@ const subTasks = () => [
   entry('22', 'Retry queue on reconnect', 'sub_task', { type: 'WORK_PACKAGE', parent_id: stories()[2].id, depth: 2 }),
   entry('23', 'New screenshot sizes', 'sub_task', { type: 'WORK_PACKAGE', parent_id: stories()[4].id, depth: 1 }),
 ];
-const head = (parent, done, total) => ({
+const head = (parent, done, total, status = null) => ({
   id: parent.id, available: true, title: parent.title, collection_id: APP.id, type: parent.type, level: parent.level,
-  status: null, is_completed: false, progress: { done, total },
+  status, is_completed: false, progress: { done, total },
 });
 const done = { next_cursor: null, has_more: false };
 const group = (key, rows, parentHead = null) => ({ key, head: parentHead, count: rows.length, data: rows, page: done });
 /** The server's lanes: the epics in its order, then Not available, then Without Epic. */
-function lanes(rows) {
+function lanes(rows, status = null) {
   const groups = [];
   for (const [epic, progress] of [[CHECKOUT, [5, 8]], [OFFLINE, [2, 6]]]) {
     const held = rows.filter((row) => row.parent_id === epic.id);
-    if (held.length > 0) groups.push(group(epic.id, held, head(epic, ...progress)));
+    if (held.length > 0) groups.push(group(epic.id, held, head(epic, ...progress, status)));
   }
   const hidden = rows.filter((row) => row.parent_id === HIDDEN);
   if (hidden.length > 0) groups.push(group('UNAVAILABLE', hidden));
@@ -95,7 +95,7 @@ const levelOf = (filter) => {
 };
 
 /** The collection's board, its stories laned by their epic through the view panel. */
-async function board(t, { width = 1440, height = 900, isMobile = false, refuse, empty = false, show = 'Stories', lanes: laned = true, pagedParents = false } = {}) {
+async function board(t, { width = 1440, height = 900, isMobile = false, refuse, empty = false, show = 'Stories', lanes: laned = true, pagedParents = false, place = APP, workflows, epicStatus = null } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
   const rows = empty ? [] : stories();
@@ -106,8 +106,9 @@ async function board(t, { width = 1440, height = 900, isMobile = false, refuse, 
     manifest: { query_fields: [...MANIFEST.query_fields, { field: 'is_completed', operators: ['EQ'], sortable: false, groupable: true, nullable: false }, { field: 'status', operators: ['EQ', 'IN'], sortable: false, groupable: true, nullable: true }] },
     answer: (method, path, query, body) => {
       if (path === '/levels' && method === 'GET') return { json: { data: SCRUM_LEVELS, release_waiting: false } };
-      if (path === `/containers/${APP.id}` && method === 'GET') return { json: APP };
-      if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [APP], items: [], page: done } };
+      if (path === `/containers/${APP.id}` && method === 'GET') return { json: place };
+      if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [place], items: [], page: done } };
+      if (path === '/workflows' && method === 'GET' && workflows) return { json: workflows };
       if (path === '/items:query' && body?.scope?.container_id === APP.id) {
         reads.push(body);
         const level = levelOf(body.filter);
@@ -120,7 +121,7 @@ async function board(t, { width = 1440, height = 900, isMobile = false, refuse, 
           const next = at + 1 < all.length ? String(at + 1) : null;
           return { json: { data: [], groups: all.slice(at, at + 1), groups_page: { next_cursor: next, has_more: next !== null }, page: done, total: null } };
         }
-        if (body.group_by?.field === 'parent') return lanes(shown);
+        if (body.group_by?.field === 'parent') return lanes(shown, epicStatus);
         if (body.group_by?.field === 'ancestor.epic') return epicLanes(shown);
         if (body.group_by?.field === 'bucket_id') return columns(shown);
         return page(shown);
@@ -212,6 +213,26 @@ test('chromium: stories laned by their epic, each head the epic with its state a
   assert.equal(await laneOfCard(page, 'Split payment between two cards'), 'Checkout redesign', 'in its own column of the lane');
   assert.equal(await laneOfCard(page, 'Wording of the store page'), 'Not available');
   assert.equal(await laneOfCard(page, 'Update the store screenshots'), 'Without Epic');
+  assert.deepEqual(errors(), []);
+});
+
+// Scaled agile's programme board: the stories' columns are their own workflow's, and a lane's head
+// is a feature running another (S13's second live check). Its status is named by that workflow.
+test('chromium: a lane\'s head names its epic\'s status by the workflow its own type runs, not the cards\' (#s5)', async (t) => {
+  const shape = (statuses) => ({ statuses: statuses.map(([key, name, category]) => ({ key, name, category, color_token: 'label-blue' })), steps: [] });
+  const flow = (key, name, statuses) => ({ key, system: false, name, published: shape(statuses), draft: null, published_at: null, version: 1 });
+  const typed = { ...APP, structure: { ...APP.structure, settings: { ...APP.structure.settings, ladder: APP.structure.settings.ladder.map((rung) => ({ ...rung, entry_types: [rung.key] })) } } };
+  const workflows = {
+    data: [
+      flow('epic_flow', 'Epic flow', [['analysing', 'Analysing', 'TODO'], ['implementing', 'Implementing', 'IN_PROGRESS'], ['done', 'Done', 'DONE']]),
+      flow('story_flow', 'Story flow', [['todo', 'To do', 'TODO'], ['doing', 'Doing', 'IN_PROGRESS'], ['done', 'Done', 'DONE']]),
+    ],
+    scheme: [{ container_id: APP.id, entry_type: 'epic', workflow: 'epic_flow' }, { container_id: APP.id, entry_type: 'story', workflow: 'story_flow' }],
+  };
+  const { page, errors } = await board(t, { place: typed, workflows, epicStatus: 'implementing' });
+  const checkout = page.getByRole('heading').filter({ hasText: 'Checkout redesign' });
+  assert.match(await checkout.textContent(), /Implementing/, 'the epic\'s status by its own workflow\'s name');
+  assert.doesNotMatch(await checkout.textContent(), /implementing/, 'never its key');
   assert.deepEqual(errors(), []);
 });
 

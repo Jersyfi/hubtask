@@ -1830,6 +1830,7 @@
               level={stateMode}
               isWorkflowPaused={isWorkflowPaused}
               workflow={levelShape}
+              placeWorkflow={boardShape}
               {levelOfType}
               showsKey={arrangement?.fields.includes('key') ?? false}
               lanesBy={isLaneByLevel && !laneLevel ? undefined : lanesBy || undefined}

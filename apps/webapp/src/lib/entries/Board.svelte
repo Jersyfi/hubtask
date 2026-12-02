@@ -175,6 +175,8 @@
     levelOfType?: (entryType: string) => { readonly mode: StateMode | undefined; readonly workflow: WorkflowShape | undefined } | undefined;
     /** The workflow the collection runs, where it runs one: the statuses' names. */
     workflow?: WorkflowShape;
+    /** Every workflow a type runs here: a lane's parent runs its own type's, not the cards'. */
+    placeWorkflow?: WorkflowShape;
   }
 
   const {
@@ -194,6 +196,7 @@
     isWorkflowPaused = false,
     levelOfType,
     workflow,
+    placeWorkflow,
     showsKey = false,
     lanesBy,
     laneName,
@@ -348,6 +351,11 @@
   function statusName(key: string): string {
     const status = workflow?.statuses.find((each) => each.key === key);
     return status ? statusLabel(status, t) : key;
+  }
+  /** A lane's parent's status: the cards' workflow first, else the one its own type runs here. */
+  function headStatus(key: string): { readonly name: string; readonly category: string | undefined } {
+    const status = workflow?.statuses.find((each) => each.key === key) ?? placeWorkflow?.statuses.find((each) => each.key === key);
+    return { name: status ? statusLabel(status, t) : key, category: status?.category };
   }
   /** How the card's state chip names a column, a status and a step - the list row's words. */
   const chipNames = $derived({
@@ -1646,11 +1654,11 @@
     >
       {#snippet status()}
         {#if parent}
-          {@const category = parent.status ? workflow?.statuses.find((each) => each.key === parent.status)?.category : undefined}
+          {@const named = parent.status ? headStatus(parent.status) : undefined}
           <StateLozenge
             shape="round"
-            label={parent.status ? statusName(parent.status) : t(parent.is_completed ? 'app.view.done' : 'app.view.open')}
-            tone={parent.status ? (groupTone(category) ?? 'neutral') : parent.is_completed ? 'success' : 'info'}
+            label={named ? named.name : t(parent.is_completed ? 'app.view.done' : 'app.view.open')}
+            tone={named ? (groupTone(named.category) ?? 'neutral') : parent.is_completed ? 'success' : 'info'}
           />
         {/if}
       {/snippet}
