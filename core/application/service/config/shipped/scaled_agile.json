@@ -478,6 +478,7 @@
             "key": "epics",
             "shape": "TASK",
             "name": "Epic",
+            "plural_name": "Epics",
             "done_name": null,
             "children": [
               "capabilities",
@@ -494,6 +495,7 @@
             "key": "capabilities",
             "shape": "TASK",
             "name": "Capability",
+            "plural_name": "Capabilities",
             "done_name": null,
             "children": [
               "features"
@@ -509,6 +511,7 @@
             "key": "features",
             "shape": "TASK",
             "name": "Feature",
+            "plural_name": "Features",
             "done_name": null,
             "children": [
               "task"
@@ -525,6 +528,7 @@
             "key": "task",
             "shape": "TASK",
             "name": "Story",
+            "plural_name": "Stories",
             "done_name": null,
             "children": [
               "work_package"
@@ -540,6 +544,7 @@
             "key": "work_package",
             "shape": "WORK_PACKAGE",
             "name": "Sub-task",
+            "plural_name": "Sub-tasks",
             "done_name": null,
             "children": [],
             "standalone": false,

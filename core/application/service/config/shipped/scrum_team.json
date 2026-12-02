@@ -412,6 +412,7 @@
             "key": "epics",
             "shape": "TASK",
             "name": "Epic",
+            "plural_name": "Epics",
             "done_name": null,
             "children": [
               "task"
@@ -427,6 +428,7 @@
             "key": "task",
             "shape": "TASK",
             "name": "Story",
+            "plural_name": "Stories",
             "done_name": null,
             "children": [
               "work_package"
@@ -443,6 +445,7 @@
             "key": "work_package",
             "shape": "WORK_PACKAGE",
             "name": "Sub-task",
+            "plural_name": "Sub-tasks",
             "done_name": null,
             "children": [],
             "standalone": false,

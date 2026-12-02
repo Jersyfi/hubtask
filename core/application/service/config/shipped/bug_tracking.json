@@ -243,6 +243,7 @@
             "key": "work_package",
             "shape": "WORK_PACKAGE",
             "name": "Sub-task",
+            "plural_name": "Sub-tasks",
             "done_name": null,
             "children": [],
             "standalone": false,

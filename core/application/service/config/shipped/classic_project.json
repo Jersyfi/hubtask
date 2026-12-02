@@ -571,6 +571,7 @@
             "key": "task",
             "shape": "TASK",
             "name": "Phase",
+            "plural_name": "Phases",
             "done_name": null,
             "children": [
               "work_package"
@@ -587,6 +588,7 @@
             "key": "log_entry",
             "shape": "TASK",
             "name": "Log entry",
+            "plural_name": "Log entries",
             "done_name": null,
             "children": [],
             "standalone": true,
@@ -603,6 +605,7 @@
             "key": "work_package",
             "shape": "WORK_PACKAGE",
             "name": "Work package",
+            "plural_name": "Work packages",
             "done_name": null,
             "children": [
               "activity"
@@ -618,6 +621,7 @@
             "key": "activity",
             "shape": "ACTIVITY",
             "name": "Activity",
+            "plural_name": "Activities",
             "done_name": null,
             "children": [],
             "standalone": false,

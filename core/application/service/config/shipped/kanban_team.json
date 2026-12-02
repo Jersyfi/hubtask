@@ -197,6 +197,7 @@
             "key": "task",
             "shape": "TASK",
             "name": "Card",
+            "plural_name": "Cards",
             "done_name": null,
             "children": [],
             "standalone": true,

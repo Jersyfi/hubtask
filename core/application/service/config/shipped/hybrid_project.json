@@ -375,6 +375,7 @@
             "key": "work_package",
             "shape": "WORK_PACKAGE",
             "name": "Work package",
+            "plural_name": "Work packages",
             "done_name": null,
             "children": [
               "activity"
@@ -390,6 +391,7 @@
             "key": "activity",
             "shape": "ACTIVITY",
             "name": "Activity",
+            "plural_name": "Activities",
             "done_name": null,
             "children": [],
             "standalone": false,

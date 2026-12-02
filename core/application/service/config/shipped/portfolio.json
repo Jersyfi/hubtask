@@ -208,6 +208,7 @@
             "key": "initiatives",
             "shape": "TASK",
             "name": "Initiative",
+            "plural_name": "Initiatives",
             "done_name": null,
             "children": [],
             "standalone": true,
