@@ -235,6 +235,18 @@ test('chromium: with the right to shape, For everyone adds a timeline the place 
   assert.deepEqual(errors(), []);
 });
 
+test('chromium: a saved timeline opened is the bar\'s current view, not the Timeline (#s8)', async (t) => {
+  const view = { ...heldView(5, 'Shopping roadmap', 'COLLECTION', GROCERIES.id), layout: 'TIMELINE' };
+  const { page, bar, errors } = await plainList(t, { held: [view] });
+  await page.goto(`${served.origin}/collections/${GROCERIES.id}?view=${view.id}`);
+  await page.waitForURL(/\/timeline\?view=/, { timeout: 10_000 });
+  const tab = bar.getByRole('link', { name: 'Shopping roadmap' });
+  await tab.waitFor({ timeout: 10_000 });
+  assert.equal(await tab.getAttribute('aria-current'), 'page', 'the view opened is not the current tab');
+  assert.deepEqual(await bar.locator('[aria-current="page"]').allInnerTexts().then((all) => all.map((each) => each.trim())), ['Shopping roadmap'], 'one tab is current, the view');
+  assert.deepEqual(errors(), []);
+});
+
 test('chromium: a reader who may not shape the place sees no For everyone and adds for themselves (UC-WRK-50 checks 2 and 11)', async (t) => {
   const { page, bar, written, errors } = await plainList(t, { role: 'MEMBER' });
   const menu = await openAdd(page, bar);

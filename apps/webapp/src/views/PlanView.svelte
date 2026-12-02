@@ -891,7 +891,7 @@
   {#snippet top()}
   {#if place?.type === 'COLLECTION'}
     <!-- A collection's *Timeline* is one of its views: its head is the collection's (CollectionHead). -->
-    <CollectionHead collectionId={planId} current="timeline" {onnavigate} figure={head.length > 0 ? headFigure : undefined} secondary={headSecondary} menu={headMenu} />
+    <CollectionHead collectionId={planId} current={viewAsked ? `view:${viewAsked}` : 'timeline'} {onnavigate} figure={head.length > 0 ? headFigure : undefined} secondary={headSecondary} menu={headMenu} />
   {:else if place}
     <ToolHead hubId={planId} tool="plan" current={part} {onnavigate} figure={head.length > 0 ? headFigure : undefined} secondary={headSecondary} menu={headMenu} />
   {/if}
