@@ -227,13 +227,13 @@ which an administrator answers.
 ### P-17: Depth is switched on, and starts from a default that works
 
 **Rule.** Every hub has Lists and Notes, the base. Every capability beyond them — workflows and
-types, planning, the wiki, whiteboards, forms and the service desk, assets, time, goals, insight,
-governed agents — is a product allowed per workspace and used per hub, with options a hub, and
-where an option says so a collection, may leave out. A product or an option that is off is
-invisible — no menu entry, no field, no word of its vocabulary. A product that is added works
-immediately from a shipped default and the workspace's standard set of its options (a
-three-status workflow, a blank page tree, a two-week sprint length) and is configured only by
-whoever may shape the workspace.
+types, planning, the wiki, posts, whiteboards, forms and the service desk, assets, time, goals,
+insight, governed agents — is a product allowed per workspace and used per hub, with options a
+hub, and where an option says so a collection, may leave out. A product or an option that is off
+is invisible — no menu entry, no field, no word of its vocabulary. A product that is added works
+immediately from a shipped default (a three-status workflow, a blank page tree, a two-week sprint
+length) and the workspace's standard set of its options, and is configured only by whoever may
+shape the workspace.
 
 **Why.** The owner wants the full breadth of the market's suites; P-10 says the smallest deployment
 comes first. Both hold only if breadth is opt-in. The lesson of the market's last five years is that
