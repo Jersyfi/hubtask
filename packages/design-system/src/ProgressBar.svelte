@@ -81,6 +81,9 @@
     background: var(--accent-primary-subtle);
     animation: breathe var(--motion-pending-duration) var(--motion-pending-easing) infinite alternate;
   }
+  /* The engine draws the track of an indeterminate bar too: in the breathing tone, or the bar is
+     unseen on a sunken surface. */
+  .bar[data-state='indeterminate']::-webkit-progress-bar { background: var(--accent-primary-subtle); }
 
   .value { color: var(--text-secondary); font-size: var(--fs-075); }
 

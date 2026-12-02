@@ -16,6 +16,9 @@
   const view = $derived(store.view);
   const percent = $derived(new Intl.NumberFormat(messages.locale, { style: 'percent', maximumFractionDigits: 0 }));
   const shareOf = (each: { sent: number; total: number }) => (each.total > 0 ? Math.min(1, each.sent / each.total) : 0);
+  // A transport that cannot stream the bytes says how far only at the end: until a share is told,
+  // the bar is indeterminate and no share is written, never "0 %".
+  const isKnown = (each: { sent: number; isPages: boolean }) => each.isPages || each.sent > 0;
   const asked = $derived(store.uploads.asking);
   const pdfItems = $derived<MenuItem[]>(asked ? [
     { id: 'card', label: t('app.whiteboards.pdf_as_card'), icon: 'file-text', description: t('app.whiteboards.pdf_as_card_hint') },
@@ -41,16 +44,16 @@
       <span class="sub">{t('app.whiteboards.upload_failed', { reason: each.problem })}</span>
       <span class="acts">
         {#if each.canRetry}
-          <Button size="sm" tone="secondary" onclick={() => store.uploads.retry(each.id)}>{t('app.whiteboards.upload_retry')}</Button>
+          <Button size="sm" tone="secondary" aria-label={t('app.whiteboards.upload_retry_named', { name: each.name })} onclick={() => store.uploads.retry(each.id)}>{t('app.whiteboards.upload_retry')}</Button>
         {/if}
-        <Button size="sm" tone="subtle" onclick={() => store.uploads.remove(each.id)}>{t('app.whiteboards.upload_remove')}</Button>
+        <Button size="sm" tone="subtle" aria-label={t('app.whiteboards.upload_remove_named', { name: each.name })} onclick={() => store.uploads.remove(each.id)}>{t('app.whiteboards.upload_remove')}</Button>
       </span>
     {:else}
       <span class="name sub">{each.name}</span>
-      <ProgressBar label={each.isPages ? t('app.whiteboards.pdf_pages_up', { name: each.name }) : t('app.whiteboards.upload_of', { name: each.name })} value={Math.round(100 * shareOf(each))} size="sm" />
+      <ProgressBar label={each.isPages ? t('app.whiteboards.pdf_pages_up', { name: each.name }) : t('app.whiteboards.upload_of', { name: each.name })} value={isKnown(each) ? Math.round(100 * shareOf(each)) : undefined} size="sm" />
       <span class="acts">
-        <span class="share" aria-hidden="true">{each.isPages ? t('app.whiteboards.pdf_pages_count', { done: String(each.sent), count: String(each.total) }) : percent.format(shareOf(each))}</span>
-        <Button size="sm" tone="subtle" onclick={() => store.uploads.cancel(each.id)}>{t('app.whiteboards.upload_cancel')}</Button>
+        <span class="share" aria-hidden="true">{each.isPages ? t('app.whiteboards.pdf_pages_count', { done: String(each.sent), count: String(each.total) }) : isKnown(each) ? percent.format(shareOf(each)) : ''}</span>
+        <Button size="sm" tone="subtle" aria-label={t('app.whiteboards.upload_cancel_named', { name: each.name })} onclick={() => store.uploads.cancel(each.id)}>{t('app.whiteboards.upload_cancel')}</Button>
       </span>
     {/if}
   </div>

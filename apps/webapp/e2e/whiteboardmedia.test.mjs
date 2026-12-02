@@ -302,9 +302,10 @@ test('chromium: a placeholder says how far its file is and Cancel puts nothing; 
   await dropFiles(page, [{ name: 'Review.mov', type: 'video/quicktime', size: 4096 }], { x: 700, y: 400 });
   const placeholder = page.getByRole('group', { name: 'Review.mov' });
   await placeholder.waitFor({ timeout: 5_000 });
-  assert.equal(await placeholder.getByRole('progressbar', { name: 'Uploading Review.mov' }).getAttribute('value'), '0');
-  assert.match(await placeholder.textContent(), /0\s?%/u);
-  await placeholder.getByRole('button', { name: /^Cancel/ }).click();
+  // Before the transport tells a share the bar is indeterminate, and no share is claimed.
+  assert.equal(await placeholder.getByRole('progressbar', { name: 'Uploading Review.mov' }).getAttribute('value'), null);
+  assert.doesNotMatch(await placeholder.textContent(), /%/u);
+  await placeholder.getByRole('button', { name: 'Cancel Review.mov' }).click();
   await placeholder.waitFor({ state: 'detached', timeout: 5_000 });
   release();
   // Three more: one whose connection drops, one the server refuses for its type, one that lands; and
@@ -532,8 +533,11 @@ test('chromium: a picture pasted lands where things land; plain text pasted is o
   assert.deepEqual([image.width, image.height], [300, 200]);
   const notes = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'STICKY').length === 4);
   await paste(page, { data: { 'text/plain': 'First line\nSecond line\n\nThird line' } });
-  const pasted = (await notes).postDataJSON().elements.filter((e) => e.kind === 'STICKY' && e.id !== 'n1').map((e) => e.text);
-  assert.deepEqual(pasted, ['First line', 'Second line', 'Third line']);
+  const pastedNotes = (await notes).postDataJSON().elements.filter((e) => e.kind === 'STICKY' && e.id !== 'n1');
+  assert.deepEqual(pastedNotes.map((e) => e.text), ['First line', 'Second line', 'Third line']);
+  // Three notes of one act: a grid of two columns, the third below the first (§8.1).
+  const [first, second, third] = pastedNotes;
+  assert.ok(first.y === second.y && second.x > first.x && third.y > first.y && third.x === first.x, `not a grid: ${JSON.stringify(pastedNotes.map((e) => [e.x, e.y]))}`);
   // One line past a note's words is said as a paste, not as typing.
   await paste(page, { data: { 'text/plain': 'x'.repeat(3000) } });
   await page.getByText('A pasted line holds more than 2,000 characters, more than a note takes; nothing was put.').first().waitFor({ timeout: 5_000 });
