@@ -70,7 +70,7 @@
     { id: 'frames', label: t('app.whiteboards.frames'), icon: 'frame' },
     { id: 'links', label: t('app.whiteboards.backlinks'), icon: 'link' },
     // No export on a phone (§7 Whiteboard).
-    ...(viewport.isCompact ? [] : [{ id: 'export', label: t('app.whiteboards.export'), icon: 'external-link' as const }]),
+    ...(viewport.isCompact ? [] : [{ id: 'export', label: t('app.whiteboards.export_menu'), icon: 'download' as const }]),
     // Surface or list is a row here at every width (the concept's §6.1). A phone draws neither the
     // history nor the moderation buttons: they are rows too, so the history, a vote and the timer
     // stay reachable (§7, WCAG 2.5.7).

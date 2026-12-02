@@ -2,97 +2,153 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 /**
- * A board saved as a file (UC-CNV-03): SVG, PNG, PDF and the native file, of the whole board, the
- * chosen frame or the selection.
+ * A board saved as a file (UC-CNV-03, `specification-client.md` §9.2-§9.6): PNG, SVG and PDF
+ * pictures with their pictures inside, a PDF of a page per frame, the native package with its
+ * files, the notes as values, and a picture on the clipboard - of the whole board, the chosen
+ * frame, the selection or every frame, at a scale and on a background kept on the device.
  */
 
 import { tokenLength } from '@hubtask/design-system/components';
-import { cellLayout, layoutOf, pdfOfPages, toSvg, withinFrame, type Element } from '@hubtask/whiteboard';
+import { ICONS } from '@hubtask/design-system/icons';
+import {
+  ZIP_LIMIT, ZipTooLargeError, cellLayout, layoutOf, notesCsv, pdfOfPages, runsOf, toSvg, withinFrame, zipStore, type Element, type PdfPage,
+} from '@hubtask/whiteboard';
 
 import { media } from '../../data/media.svelte.ts';
-import { boardFileName, pictureColours, whiteboards } from '../../data/whiteboards.svelte.ts';
+import { BOARD_COLOURS, boardFileName, pictureColours, whiteboards } from '../../data/whiteboards.svelte.ts';
+import { markOf } from '../../files/viewing.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
+import { formatFileSize } from '../../i18n/bytes.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { platform } from '../../platform/index.ts';
 import { renderProblem } from '../../problem.ts';
 import { faceWeights, measurer } from '../stage/measure.ts';
 import type { BoardStore } from '../store/BoardStore.svelte.ts';
+import { pictureBytes, type Pictures } from './pictures.ts';
 
-export type Which = 'board' | 'frame' | 'selection';
+export type What = 'board' | 'frame' | 'selection' | 'frames';
+export type Format = 'png' | 'svg' | 'pdf' | 'package' | 'csv';
+export type Background = 'light' | 'dark' | 'none';
+export type Scale = 1 | 2 | 4;
 
-/** What an export takes: the chosen frame, the selection of several, or the board. */
-export function whichOf(store: BoardStore): Which {
+export interface Choice { what: What; format: Format; scale: Scale; background: Background }
+
+/** What an export said it could not carry, for the pane to keep in view (W-8). */
+export interface Left { text: string }
+
+const KEPT = 'hubtask.board.export';
+const FORMATS: readonly Format[] = ['png', 'svg', 'pdf', 'package', 'csv'];
+
+/** The choices this device made last time; what is exported follows what is chosen now. */
+export function keptChoice(store: BoardStore): Choice {
+  const fallback: Choice = { what: whatOf(store), format: 'pdf', scale: 2, background: 'light' };
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEPT) ?? '{}') as Partial<Choice>;
+    return {
+      ...fallback,
+      ...(FORMATS.includes(kept.format as Format) ? { format: kept.format as Format } : {}),
+      ...([1, 2, 4].includes(kept.scale as number) ? { scale: kept.scale as Scale } : {}),
+      ...(['light', 'dark', 'none'].includes(kept.background as string) ? { background: kept.background as Background } : {}),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function keepChoice(choice: Choice): void {
+  try {
+    localStorage.setItem(KEPT, JSON.stringify({ format: choice.format, scale: choice.scale, background: choice.background }));
+  } catch {
+    // A device that keeps nothing asks again next time.
+  }
+}
+
+/** What an export takes when the pane opens: the chosen frame, the selection of several, or the board. */
+export function whatOf(store: BoardStore): What {
   return store.chosen?.kind === 'FRAME' ? 'frame' : store.selected.length > 1 ? 'selection' : 'board';
 }
 
-function picture(store: BoardStore, part: Which): readonly Element[] {
+/** Why a part cannot be exported now, by part; none where it can. */
+export function unavailable(store: BoardStore): Record<What, string | undefined> {
+  return {
+    board: undefined,
+    frame: store.chosen?.kind === 'FRAME' ? undefined : t('app.whiteboards.export_what_frame_none'),
+    selection: store.selected.length > 0 ? undefined : t('app.whiteboards.export_what_selection_none'),
+    frames: store.frames.length > 0 ? undefined : t('app.whiteboards.export_what_frames_none'),
+  };
+}
+
+/** A part's objects with the connectors that join two of them. */
+function joined(elements: readonly Element[], ids: ReadonlySet<string>): Element[] {
+  return elements.filter((e) => ids.has(e.id) || (e.kind === 'CONNECTOR' && ids.has(e.from ?? '') && ids.has(e.to ?? '')));
+}
+
+/** The objects a part holds, in the board's order. */
+export function partOf(store: BoardStore, what: What): Element[] {
   const { chosen, elements, selected } = store;
-  if (part === 'frame' && chosen?.kind === 'FRAME') return withinFrame(elements, chosen);
-  if (part === 'selection' && selected.length > 0) {
-    const ids = new Set(selected);
-    return elements.filter((e) => ids.has(e.id) || (e.kind === 'CONNECTOR' && ids.has(e.from ?? '') && ids.has(e.to ?? '')));
-  }
-  return elements;
+  if (what === 'frame' && chosen?.kind === 'FRAME') return withinFrame(elements, chosen);
+  if (what === 'selection' && selected.length > 0) return joined(elements, new Set(selected));
+  if (what === 'frames') return joined(elements, new Set(store.frames.flatMap((frame) => withinFrame(elements, frame).map((e) => e.id))));
+  return [...elements];
 }
 
-/**
- * The pictures of an export as their own bytes (`data:`), so the file stands on its own and the
- * canvas a PNG or PDF is drawn on is not tainted. A picture the browser may not read back - a
- * storage of another origin that does not allow it - is left out and drawn as its place and name.
- */
-async function inlined(part: readonly Element[]): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  const ids = [...new Set(part.flatMap((e) => (e.kind === 'IMAGE' && e.media_id ? [e.media_id] : [])))];
-  await Promise.all(ids.map(async (id) => {
-    try {
-      const url = await media.downloadUrl(id, Date.now());
-      if (!url) return;
-      const image = new Image();
-      image.crossOrigin = 'anonymous';
-      await new Promise<void>((resolve, reject) => {
-        image.onload = () => resolve();
-        image.onerror = () => reject(new Error('picture'));
-        image.src = url;
-      });
-      const canvas = document.createElement('canvas');
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      canvas.getContext('2d')?.drawImage(image, 0, 0);
-      out.set(id, canvas.toDataURL('image/png'));
-    } catch {
-      // Unreadable here: the export draws its place and name.
-    }
-  }));
-  return out;
+/** The frame's glyph as the screen draws it before a frame's name (`render/Frame.svelte`). */
+function glyph() {
+  const attribute = (value: unknown) => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+  const inner = (ICONS.frame ?? []).map(([tag, attributes]) => `<${tag} ${Object.entries(attributes).map(([k, v]) => `${k}="${attribute(v)}"`).join(' ')}/>`).join('');
+  return { inner, side: tokenLength('--fs-100'), air: tokenLength('--sp-050'), stroke: tokenLength('--bw-ring') };
 }
 
-async function svgOf(store: BoardStore, part: Which): Promise<string> {
-  const shown = picture(store, part);
-  const pictures = await inlined(shown);
+const base64 = (text: string) => {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+};
+
+/** The picture of a part, its pictures inside; with `carries`, the board it was drawn from in its metadata. */
+async function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pictures: Pictures, carries = false): Promise<string> {
+  const { facesFor } = await import('./faces.ts');
   const weights = faceWeights();
-  return toSvg(shown, {
-    title: store.board.title, colours: pictureColours(), ...(weights ? { weights } : {}), unavailable: t('app.whiteboards.card_unavailable'), unknown: t('app.whiteboards.kind_unknown'),
-    media: (id) => ({ href: pictures.get(id), name: media.fileNameOf(id) }),
+  const chip = (ref: Parameters<BoardStore['chipName']>[0]) => store.chipName(ref);
+  const ids = new Set(part.map((e) => e.id));
+  // The native document of the drawn part, version 2 and without files (`specification.md` §2.9).
+  const board = carries ? base64(JSON.stringify({ format: 'hubtask.whiteboard', version: 2, title: store.board.title, exported_at: new Date().toISOString(), elements: store.model.scene().filter((e) => ids.has(e.id)) })) : undefined;
+  return toSvg(part, {
+    title: store.board.title,
+    colours: pictureColours(choice.background === 'dark' ? 'dark' : 'light'),
+    isPaperless: choice.background === 'none',
+    scale: choice.scale,
+    ...(weights ? { weights } : {}),
+    unavailable: t('app.whiteboards.card_unavailable'),
+    unknown: t('app.whiteboards.kind_unknown'),
+    media: (id) => {
+      const record = media.recordOf(id);
+      return {
+        href: pictures.hrefs.get(id), name: media.fileNameOf(id), page: pictures.pages.get(id),
+        mark: record ? markOf(record) : undefined, line: store.fileLineOf(id),
+      };
+    },
+    maker: (e) => store.makerName(e),
+    glyph: glyph(),
     // The screen's lines (`specification-client.md` §4.6): laid out by the measurer the board draws with.
-    layout: (e) => layoutOf(e, measurer, (ref) => store.chipName(ref)),
+    layout: (e) => layoutOf(e, measurer, chip),
     cellLayout: (e, text, width, isHead) => cellLayout(e, text, width, isHead, measurer),
     fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim() || 'sans-serif',
+    fonts: facesFor({ isItalic: part.some((e) => !!e.text && runsOf(e.text).some((p) => p.runs.some((run) => run.italic))) }),
     // The lines' widths the board draws (`layout.line.*`), read from the page's tokens.
     widths: { THIN: tokenLength('--layout-line-thin'), MEDIUM: tokenLength('--layout-line-medium'), THICK: tokenLength('--layout-line-thick') },
     card: (id) => {
       const target = store.cards.get(id.toLowerCase());
       return target?.available ? { title: target.title ?? '', key: target.key ?? null, completed: target.completed ?? false } : undefined;
     },
+    ...(board ? { board } : {}),
   });
 }
 
-export async function saveSvg(store: BoardStore, part: Which): Promise<void> {
-  platform.saveFile(new Blob([await svgOf(store, part)], { type: 'image/svg+xml' }), boardFileName(store.board.title, 'svg'));
-}
-
-/** The picture drawn on a canvas at twice its size, for PNG and PDF. */
-async function rendered(store: BoardStore, part: Which): Promise<{ canvas: HTMLCanvasElement; width: number; height: number }> {
-  const url = URL.createObjectURL(new Blob([await svgOf(store, part)], { type: 'image/svg+xml' }));
+/** A picture drawn on a canvas at its size; a JPEG has no transparency, so `isOpaque` lays white under it. */
+async function canvasOf(svg: string, isOpaque: boolean): Promise<HTMLCanvasElement> {
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try {
     const image = new Image();
     await new Promise<void>((resolve, reject) => {
@@ -101,46 +157,155 @@ async function rendered(store: BoardStore, part: Which): Promise<{ canvas: HTMLC
       image.src = url;
     });
     const canvas = document.createElement('canvas');
-    const scale = 2;
-    canvas.width = image.width * scale;
-    canvas.height = image.height * scale;
+    canvas.width = image.width;
+    canvas.height = image.height;
     const context = canvas.getContext('2d');
-    context?.scale(scale, scale);
-    context?.drawImage(image, 0, 0);
-    return { canvas, width: image.width, height: image.height };
+    if (!context) throw new Error('picture');
+    if (isOpaque) {
+      context.fillStyle = pictureColours('light').paper;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    context.drawImage(image, 0, 0);
+    return canvas;
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
-export async function savePng(store: BoardStore, part: Which): Promise<void> {
-  try {
-    const { canvas } = await rendered(store, part);
-    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (png) platform.saveFile(png, boardFileName(store.board.title, 'png'));
-  } catch {
-    toast.show({ text: t('app.whiteboards.export_failed'), tone: 'danger' });
-  }
+const blobOf = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
+  new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('picture'))), type, quality));
+
+/** The part as a PNG at the chosen scale and background. */
+export async function pngOf(store: BoardStore, choice: Choice, pictures?: Pictures): Promise<Blob> {
+  const part = partOf(store, choice.what);
+  return blobOf(await canvasOf(await svgOf(store, part, choice, pictures ?? (await pictureBytes(part))), false), 'image/png');
 }
 
-export async function savePdf(store: BoardStore, part: Which): Promise<void> {
-  try {
-    const { canvas, width, height } = await rendered(store, part);
-    const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
-    if (!jpeg) throw new Error('picture');
-    const bytes = pdfOfPages([{ jpeg: new Uint8Array(await jpeg.arrayBuffer()), width: canvas.width, height: canvas.height, page: { width, height } }], store.board.title);
-    platform.saveFile(new Blob([bytes as BlobPart], { type: 'application/pdf' }), boardFileName(store.board.title, 'pdf'));
-  } catch {
-    toast.show({ text: t('app.whiteboards.export_failed'), tone: 'danger' });
-  }
+/** Says what an export could not carry, in a toast and for the pane; nothing where it carried all. */
+function said(pictures: Pictures, code: 'app.whiteboards.export_pictures_unread' | 'app.whiteboards.export_files_unread'): Left | undefined {
+  if (pictures.unread.length === 0) return undefined;
+  const names = pictures.unread.map((id) => media.fileNameOf(id) ?? t('app.whiteboards.card_unavailable'));
+  const text = [
+    t(code, { count: String(names.length), names: names.join(', ') }),
+    ...(pictures.isRefusedByStorage ? [t('app.whiteboards.export_pictures_storage')] : []),
+  ].join(' ');
+  toast.show({ text, tone: 'warning' });
+  return { text };
 }
 
-export async function saveNative(store: BoardStore): Promise<void> {
+async function picturesOf(store: BoardStore, choice: Choice): Promise<{ blob: Blob; name: string; pictures: Pictures }> {
+  const title = store.board.title;
+  if (choice.format === 'pdf') {
+    const parts = choice.what === 'frames' ? store.frames.map((frame) => withinFrame(store.elements, frame)) : [partOf(store, choice.what)];
+    const pictures = await pictureBytes(parts.flat());
+    const pages: PdfPage[] = [];
+    // One page per frame in the frames pane's order (§9.4), each at the chosen scale.
+    for (const part of parts) {
+      const svg = await svgOf(store, part, choice, pictures);
+      const canvas = await canvasOf(svg, true);
+      pages.push({ jpeg: new Uint8Array(await (await blobOf(canvas, 'image/jpeg', 0.92)).arrayBuffer()), width: canvas.width, height: canvas.height, page: { width: canvas.width / choice.scale, height: canvas.height / choice.scale } });
+    }
+    return { blob: new Blob([pdfOfPages(pages, title) as BlobPart], { type: 'application/pdf' }), name: boardFileName(title, 'pdf'), pictures };
+  }
+  const part = partOf(store, choice.what);
+  const pictures = await pictureBytes(part);
+  if (choice.format === 'svg') return { blob: new Blob([await svgOf(store, part, choice, pictures, true)], { type: 'image/svg+xml' }), name: boardFileName(title, 'svg'), pictures };
+  return { blob: await pngOf(store, choice, pictures), name: boardFileName(title, 'png'), pictures };
+}
+
+/** The native document the server answers, narrowed to the part: every door reads the same facts (`specification.md` §4.5). */
+async function nativeOf(store: BoardStore, what: What) {
+  const native = await whiteboards.exportNative(store.board.id, what === 'frame' && store.chosen?.kind === 'FRAME' ? store.chosen.id : undefined);
+  if (what === 'board' || what === 'frame') return native;
+  const ids = new Set(partOf(store, what).map((e) => e.id));
+  const elements = native.elements.filter((e) => ids.has(e.id));
+  const named = new Set(elements.flatMap((e) => (e.media_id ? [e.media_id] : [])));
+  return { ...native, elements, ...(native.files ? { files: native.files.filter((f) => named.has(f.media_id)) } : {}) };
+}
+
+const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/** The package (`specification.md` §2.9): the document with each file's path and hash, and the files' bytes under `files/`. */
+async function packageOf(store: BoardStore, what: What): Promise<{ blob: Blob; pictures: Pictures }> {
+  const native = await nativeOf(store, what);
+  const pictures = await pictureBytes(native.elements as Element[], { withFiles: true });
+  const modified = new Date();
+  const entries: { name: string; bytes: Uint8Array; modified: Date }[] = [];
+  const files = [];
+  for (const file of native.files ?? []) {
+    const blob = pictures.blobs.get(file.media_id);
+    // A file whose bytes could not be read is named in the message and left out of the list, so
+    // an import draws its place rather than reading a file the package does not hold.
+    if (!blob) continue;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const sha256 = hex(await crypto.subtle.digest('SHA-256', bytes));
+    if (!entries.some((e) => e.name === `files/${sha256}`)) entries.push({ name: `files/${sha256}`, bytes, modified });
+    files.push({ ...file, path: `files/${sha256}`, sha256 });
+  }
+  const document = new TextEncoder().encode(JSON.stringify({ ...native, files }, null, 2));
+  return { blob: new Blob([zipStore([{ name: 'hubtask-board.json', bytes: document, modified }, ...entries]) as BlobPart], { type: 'application/zip' }), pictures };
+}
+
+/** The notes as values from the native document: words, colour in the reader's language, the first frame holding it (`boardInWords`'s rule). */
+async function csvOf(store: BoardStore, what: What): Promise<Blob> {
+  const native = await nativeOf(store, what);
+  const elements = native.elements as Element[];
+  const reading = (a: Element, b: Element) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id);
+  const frames = elements.filter((e) => e.kind === 'FRAME').sort(reading);
+  const holders = new Map<string, string>();
+  for (const frame of frames) for (const e of withinFrame(elements, frame)) if (!holders.has(e.id)) holders.set(e.id, frame.text ?? '');
+  const colour = (token?: string | null) => (token && (BOARD_COLOURS as readonly string[]).includes(token) ? t(`app.colour.${token}`) : '');
+  const rows = elements.filter((e) => e.kind === 'STICKY').sort(reading).map((e) => ({ words: store.wordsOf(e), colour: colour(e.color_token), frame: holders.get(e.id) ?? '' }));
+  const head = { words: t('app.whiteboards.export_csv_words'), colour: t('app.whiteboards.export_csv_colour'), frame: t('app.whiteboards.export_csv_frame') };
+  return new Blob([notesCsv(head, rows)], { type: 'text/csv;charset=utf-8' });
+}
+
+/** Saves the part in the format chosen; answers what it could not carry, which it also says. */
+export async function exportBoard(store: BoardStore, choice: Choice): Promise<Left | undefined> {
+  keepChoice(choice);
+  const title = store.board.title;
   try {
-    const chosen = store.chosen;
-    const native = await whiteboards.exportNative(store.board.id, chosen?.kind === 'FRAME' ? chosen.id : undefined);
-    platform.saveFile(new Blob([JSON.stringify(native, null, 2)], { type: 'application/json' }), boardFileName(store.board.title, 'json'));
+    if (choice.format === 'package') {
+      const { blob, pictures } = await packageOf(store, choice.what);
+      platform.saveFile(blob, boardFileName(title, 'whiteboard.zip'));
+      return said(pictures, 'app.whiteboards.export_files_unread');
+    }
+    if (choice.format === 'csv') {
+      platform.saveFile(await csvOf(store, choice.what), boardFileName(title, 'csv'));
+      return undefined;
+    }
+    const { blob, name, pictures } = await picturesOf(store, choice);
+    platform.saveFile(blob, name);
+    return said(pictures, 'app.whiteboards.export_pictures_unread');
   } catch (error) {
-    toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+    const text = error instanceof ZipTooLargeError ? t('app.whiteboards.export_too_large', { limit: formatFileSize(ZIP_LIMIT, messages.locale, t) })
+      : error instanceof Error && error.message === 'picture' ? t('app.whiteboards.export_failed')
+      : renderProblem(error as never, messages).message;
+    toast.show({ text, tone: 'danger' });
+    return undefined;
   }
+}
+
+/**
+ * Puts the part on the clipboard as a PNG (§9.6). The clipboard is written inside the press with
+ * the picture's promise, so the press still counts while the picture is drawn; where the browser
+ * has no such clipboard or refuses, the toast offers the file instead.
+ */
+export function copyPicture(store: BoardStore, choice: Choice, onLeft: (left: Left | undefined) => void): void {
+  keepChoice(choice);
+  const part = partOf(store, choice.what);
+  const read = pictureBytes(part);
+  const png = read.then((pictures) => pngOf(store, choice, pictures));
+  const refused = () => toast.show({
+    text: t('app.whiteboards.export_copy_failed'), tone: 'danger',
+    action: { label: t('app.whiteboards.export_save_png'), run: () => exportBoard(store, { ...choice, format: 'png' }).then(onLeft) },
+  });
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+    refused();
+    return;
+  }
+  navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(async () => {
+    toast.show({ text: t('app.whiteboards.export_copied') });
+    onLeft(said(await read, 'app.whiteboards.export_pictures_unread'));
+  }, refused);
 }

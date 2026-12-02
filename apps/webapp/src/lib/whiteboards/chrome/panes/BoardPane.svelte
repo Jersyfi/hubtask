@@ -4,11 +4,12 @@
   // The pane beside the board: the design system's `CanvasPane`, one part open at a time, below the
   // top-right island, so opening it never moves the board; on a phone a sheet from the foot.
   // Escape closes it, and the focus goes back to what opened it, or to the board.
-  import { CanvasPane } from '@hubtask/design-system/components';
+  import { Button, CanvasPane } from '@hubtask/design-system/components';
   import type { IconName } from '@hubtask/design-system/icons';
 
   import { t } from '../../../i18n/i18n.svelte.ts';
   import BoardComments from '../../BoardComments.svelte';
+  import { Exporting } from '../../export/choice.svelte.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
   import type { Presence } from '../../store/presence.svelte.ts';
   import type { SessionState } from '../../store/sessionstate.svelte.ts';
@@ -20,6 +21,8 @@
 
   const { store, sessionState, presence }: { store: BoardStore; sessionState: SessionState; presence: Presence } = $props();
   const chosen = $derived(store.chosen);
+  // The export's choice lives while its part is open, so its body and its foot act on one.
+  const exporting = $derived(store.pane === 'export' ? new Exporting(store) : undefined);
   // The glyph each pane's scene draws before its heading, the one its opening control carries;
   // *Pointing here* has none in scene board.
   const GLYPHS: Partial<Record<NonNullable<BoardStore['pane']>, IconName>> = {
@@ -27,7 +30,15 @@
   };
 </script>
 
+{#snippet exportFoot()}
+  {#if exporting}
+    <Button size="sm" icon="copy" onclick={() => exporting.copy()}>{t('app.whiteboards.export_copy')}</Button>
+    <Button size="sm" tone="primary" icon="download" isBusy={exporting.isBusy} busyLabel={t('app.whiteboards.export_saving')} onclick={() => void exporting.save()}>{t('app.whiteboards.export_save', { format: exporting.choice.format })}</Button>
+  {/if}
+{/snippet}
+
 <CanvasPane
+  foot={exporting ? exportFoot : undefined}
   title={store.pane === 'frames' ? t('app.whiteboards.frames_count', { count: String(store.frames.length) }) : store.pane ? t(`app.whiteboards.sheet_${store.pane}`) : ''}
   icon={store.pane ? GLYPHS[store.pane] : undefined}
   closeLabel={t('app.whiteboards.sheet_close')}
@@ -57,7 +68,7 @@
     {:else if store.pane === 'frames'}
       <FramesPane {store} />
     {:else if store.pane === 'export'}
-      <ExportPane {store} />
+      {#if exporting}<ExportPane {store} {exporting} />{/if}
     {/if}
   </div>
 </CanvasPane>
