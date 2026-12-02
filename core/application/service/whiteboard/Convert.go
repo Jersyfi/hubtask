@@ -341,8 +341,9 @@ func names(scene domain.Scene, media shared.ID) bool {
 }
 
 // judgeKept judges each file a native file names that did not come with it (§6.4.1): one the
-// caller may place - their own, or one a board they may read holds - is answered among the files;
-// any other is reported, and its object keeps it and draws as its place.
+// caller may place - their own, or one a board they may read holds - is answered among the files,
+// held and reported where the scanner still holds it; any other is reported, and its object keeps
+// it and draws as its place.
 func (h ConvertWhiteboardFile) judgeKept(ctx context.Context, actor appshared.ActorContext, result *Conversion, minted map[shared.ID]bool) error {
 	var kept []shared.ID
 	for _, id := range result.Scene.Media() {
@@ -359,17 +360,18 @@ func (h ConvertWhiteboardFile) judgeKept(ctx context.Context, actor appshared.Ac
 	if len(kept) == 0 {
 		return nil
 	}
-	var mayPlace map[shared.ID]bool
+	var mayPlace, held map[shared.ID]bool
 	err := h.Studio.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		objects, err := h.Studio.Media.FindMany(ctx, kept)
 		if err != nil {
 			return err
 		}
-		mayPlace = map[shared.ID]bool{}
+		mayPlace, held = map[shared.ID]bool{}, map[shared.ID]bool{}
 		for _, object := range objects {
 			if object.Attachable(media.UsageAttachment) != nil {
 				continue
 			}
+			held[object.ID] = object.Status == media.StatusPendingScan
 			if object.CreatedBy == actor.AccountID {
 				mayPlace[object.ID] = true
 				continue
@@ -394,7 +396,11 @@ func (h ConvertWhiteboardFile) judgeKept(ctx context.Context, actor appshared.Ac
 	}
 	for _, id := range kept {
 		if mayPlace[id] {
-			result.Files = append(result.Files, ConvertedFile{MediaID: id, ElementIDs: naming(result.Scene, id)})
+			file := ConvertedFile{MediaID: id, ElementIDs: naming(result.Scene, id), Held: held[id]}
+			if file.Held {
+				result.Report.Add(domain.ReportPictureHeldForScan, file.ElementIDs...)
+			}
+			result.Files = append(result.Files, file)
 		} else {
 			result.Report.Add(domain.ReportFileNotCarried, naming(result.Scene, id)...)
 		}
@@ -553,8 +559,8 @@ func (h ConvertWhiteboardFile) check(result *Conversion, dryRun bool) error {
 	return nil
 }
 
-// finish places the stored pictures on the board named, recounting its files under its lock, and
-// records the conversion - both in one transaction.
+// finish places the stored READY pictures on the board named, recounting its files under its lock,
+// and records the conversion - both in one transaction.
 func (h ConvertWhiteboardFile) finish(ctx context.Context, actor appshared.ActorContext, cmd ConvertCommand, result *Conversion) error {
 	return h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		targetType, targetID := "hub", cmd.HubID
@@ -571,7 +577,8 @@ func (h ConvertWhiteboardFile) finish(ctx context.Context, actor appshared.Actor
 					return err
 				}
 				result.Files[i].Placed = held
-				if !held {
+				// Only a READY file is placed, as AttachWhiteboardMedia places (§6.6 step 9).
+				if !held && !file.Held {
 					placing = append(placing, i)
 				}
 			}

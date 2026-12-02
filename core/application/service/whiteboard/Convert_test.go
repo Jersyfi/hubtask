@@ -26,10 +26,11 @@ var (
 	annasImport = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c301")
 	bertsImport = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c302")
 	annasPhoto  = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c303")
+	annasHeld   = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c304")
 )
 
-// convertUploads holds Anna's import and her photo staged as an attachment, Bert's import, and
-// what uploads holds besides.
+// convertUploads holds Anna's import, her photo staged as an attachment and a picture of hers the
+// scanner holds, Bert's import, and what uploads holds besides.
 type convertUploads struct{ uploads }
 
 func (u convertUploads) Find(ctx context.Context, id shared.ID) (media.Object, error) {
@@ -40,6 +41,8 @@ func (u convertUploads) Find(ctx context.Context, id shared.ID) (media.Object, e
 		return media.Object{ID: id, Status: media.StatusReady, Usage: media.UsageImport, CreatedBy: bert, StorageKey: "k/bert"}, nil
 	case annasPhoto:
 		return media.Object{ID: id, Status: media.StatusReady, Usage: media.UsageAttachment, CreatedBy: anna, StorageKey: "k/photo"}, nil
+	case annasHeld:
+		return media.Object{ID: id, Status: media.StatusPendingScan, Usage: media.UsageAttachment, CreatedBy: anna}, nil
 	}
 	return u.uploads.Find(ctx, id)
 }
@@ -407,5 +410,40 @@ func TestAResultTheSceneRefusesStoresNothing(t *testing.T) {
 	_, err := h.Execute(t.Context(), actor(anna), ConvertCommand{HubID: hub, Content: inline("x")})
 	if detail(err) != "whiteboards.convert_defect" || len(stored.stored) != 0 || len(sink.entries) != 0 {
 		t.Fatalf("err %v, stored %d, audited %d", err, len(stored.stored), len(sink.entries))
+	}
+}
+
+// §6.4.1, §6.6 step 8: a file the native file names that the scanner still holds is answered as
+// held and reported, never placed; a carried picture the scanner holds is not placed either.
+func TestAHeldFileIsReportedAndNotPlaced(t *testing.T) {
+	converted := pictured()
+	converted.Scene.Elements = append(converted.Scene.Elements, domain.Element{ID: "h", Kind: domain.KindImage, X: 40, Width: 4, Height: 3, Media: annasHeld})
+	h, boards, _, stored := converting(gate{}, &converter{converted: converted})
+	stored.held = map[string]bool{"week.png": true}
+	board := domain.Board{ID: shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c321"), TenantID: tenant, HubID: hub}
+	boards.boards[board.ID] = board
+	result, err := h.Execute(t.Context(), actor(anna), ConvertCommand{HubID: hub, Content: inline("x"), WhiteboardID: board.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	states := map[string]any{}
+	for _, file := range ConversionOutput(result, false)["files"].([]usecase.Output) {
+		states[file["element_ids"].([]string)[0]] = file["state"]
+		if file["state"] == "PENDING_SCAN" && file["placed"] != false {
+			t.Fatalf("a held file was placed: %v", file)
+		}
+	}
+	if states["h"] != "PENDING_SCAN" || states["a"] != "PENDING_SCAN" || states["d"] != "READY" {
+		t.Fatalf("states %v", states)
+	}
+	at := map[string]domain.Element{}
+	for _, e := range result.Scene.Elements {
+		at[e.ID] = e
+	}
+	if placed := boards.media[board.ID]; slices.Contains(placed, annasHeld) || slices.Contains(placed, at["a"].Media) || len(placed) != 3 {
+		t.Fatalf("placed %v", boards.media[board.ID])
+	}
+	if result.Report.Count(domain.ReportPictureHeldForScan) != 2 {
+		t.Fatalf("report %+v", result.Report.Approximated())
 	}
 }
