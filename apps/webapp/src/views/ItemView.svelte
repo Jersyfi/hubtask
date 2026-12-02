@@ -70,6 +70,7 @@
     accountsNamedBy,
     actorCodes,
     changesOf,
+    customFieldKeyOf,
     fieldCode,
     mediaNamedBy,
     namesInstant,
@@ -991,6 +992,16 @@
     return t('app.activity.no_detail');
   }
 
+  // A custom field is named by its definition, as its panel names it; any other field by its word.
+  function fieldWord(field: string): string {
+    const key = customFieldKeyOf(field);
+    if (key !== undefined) {
+      const all = item ? customFields.of(item.collection_id) : [];
+      return fieldName(all.find((definition) => definition.key === key), key);
+    }
+    return messages.has(fieldCode(field)) ? t(fieldCode(field)) : humanise(field);
+  }
+
   function stepOf(step: ActivityEntry): ActivityStep {
     // The first code the catalogue knows, which for an actor kind this client has never heard of
     // is the sentence true of every actor. The same shape `problem.ts` uses for a problem's codes.
@@ -1012,7 +1023,7 @@
       when: formatDateTime(step.occurred_at, messages.locale),
       at: step.occurred_at,
       changes: changesOf(step.change_set as Record<string, unknown>).map((change, _, all) => ({
-        field: messages.has(fieldCode(change.field)) ? t(fieldCode(change.field)) : humanise(change.field),
+        field: fieldWord(change.field),
         // The zone the step itself recorded, where it recorded one. A due date that moved from
         // Berlin to São Paulo says so on both sides, because both sides are in this one step.
         detail: detailOf(change, all.find((each) => each.field === 'due_time_zone')?.to),

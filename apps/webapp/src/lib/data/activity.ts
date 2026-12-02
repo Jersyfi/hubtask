@@ -36,17 +36,31 @@ export interface Change {
 
 /**
  * The fields an entry's history names, each with its word (`app.activity.field.<field>`): the
- * server keeps a change by the field's key, a person reads what the field is called.
+ * server keeps a change by the field's key, a person reads what the field is called. A test holds
+ * every field the server records to this list, so a new one cannot reach a reader as its key.
  */
 export const HISTORY_FIELDS = [
   'title', 'notes', 'amount', 'status', 'completion', 'completion_count', 'level', 'part_of_id',
   'parent_id', 'collection_id', 'bucket_id', 'entry_type', 'assignee_id', 'cover', 'start_at',
   'due_at', 'due_date_only', 'due_time_zone', 'custom_fields', 'content_language', 'calendar_uid',
+  'label_id', 'account_id', 'media_id', 'link_type', 'step', 'cause', 'comment_id',
 ] as const;
 
 /** The code of a field's word in the history; a field without one is humanised by the caller. */
 export function fieldCode(field: string): string {
   return `app.activity.field.${field}`;
+}
+
+const CUSTOM_FIELD = 'custom_fields.';
+
+/**
+ * The key of the custom field a history field names (`custom_fields.<key>`), which is read by its
+ * definition's name; undefined for every other field.
+ */
+export function customFieldKeyOf(field: string): string | undefined {
+  return field.startsWith(CUSTOM_FIELD) && field.length > CUSTOM_FIELD.length
+    ? field.slice(CUSTOM_FIELD.length)
+    : undefined;
 }
 
 /** How a value is written when it is shown at all. Never an object, never JSON at a reader. */
@@ -93,7 +107,7 @@ export function changesOf(changeSet: Record<string, unknown> | undefined): reado
  * A list rather than a guess at "anything ending in `_id`": a `bucket_id` is not a person, and a
  * client that resolved every identifier as an account would ask for accounts that do not exist.
  */
-const PEOPLE_FIELDS = new Set(['assignee_id', 'member_id', 'owner_id', 'actor_id']);
+const PEOPLE_FIELDS = new Set(['assignee_id', 'account_id', 'member_id', 'owner_id', 'actor_id']);
 
 export function namesPeople(field: string): boolean {
   return PEOPLE_FIELDS.has(field);
