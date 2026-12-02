@@ -66,6 +66,7 @@ func TestEveryShippedTemplatePassesTheTemplateLint(t *testing.T) {
 		ladder := lintLadder(t, template)
 		lintViews(t, template, ladder)
 		lintTypesOnLevels(t, template)
+		lintSamples(t, template)
 		if (template.Hub[sectionStructure][structureLadder] != nil || len(template.Document[sectionLevels]) > 0) && template.RequiresFloor == 0 {
 			t.Errorf("%s brings a ladder or levels and does not wait for the release gate", template.Key)
 		}
@@ -93,6 +94,23 @@ func lintLevelKeys(t *testing.T) {
 		for key := range template.Document[sectionLevels] {
 			if holder, held := types[key]; held {
 				t.Errorf("%s@%d: the level %s has the key of a type of %s", template.Key, template.Version, key, holder)
+			}
+		}
+	}
+}
+
+// lintSamples holds a sample to a type whose form asks for nothing but the title: a sample carries
+// a title and a type alone, and a form's required field refuses it (fields.value_required).
+func lintSamples(t *testing.T, template domain.Template) {
+	t.Helper()
+	for key, sample := range template.Hub[sectionSamples] {
+		declared := template.Document[sectionTypes][text(sample["entry_type"])]
+		form, _ := declared["form"].(map[string]any)
+		fields, _ := form["fields"].([]any)
+		for _, raw := range fields {
+			field, _ := raw.(map[string]any)
+			if required, _ := field["required"].(bool); required && text(field["key"]) != "title" {
+				t.Errorf("%s: the sample %s is of %v, whose form requires %v", template.Key, key, sample["entry_type"], field["key"])
 			}
 		}
 	}
@@ -424,6 +442,10 @@ func TestAMethodTemplatesSamplesStandOnTheirLevels(t *testing.T) {
 				offered, _ := rung["entry_types"].([]any)
 				if level == "" && rung["standalone"] == true && (entryType == "" || slices.Contains(offered, any(entryType))) {
 					level = text(rung["key"])
+				}
+				// A sample has no parent, so its type's own level must stand alone.
+				if level == text(rung["key"]) && rung["standalone"] != true {
+					t.Errorf("%s: the sample %s stands on %s, which needs a parent", template.Key, key, level)
 				}
 			}
 			if level == "" {

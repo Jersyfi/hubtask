@@ -385,10 +385,6 @@
       "kickoff_workshop": {
         "title": "Kick-off workshop with the client's team",
         "entry_type": "client_deliverable"
-      },
-      "slow_approvals": {
-        "title": "Risk: approvals take longer than a week",
-        "entry_type": "raid_item"
       }
     },
     "template_pages": {

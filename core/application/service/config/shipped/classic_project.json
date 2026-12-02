@@ -692,10 +692,6 @@
       "supplier_late": {
         "title": "The supplier may miss the delivery date",
         "entry_type": "risk"
-      },
-      "server_room": {
-        "title": "Assumption: the server room is ready in May",
-        "entry_type": "raid_item"
       }
     },
     "template_pages": {

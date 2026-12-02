@@ -427,10 +427,6 @@
       "download_invoices": {
         "title": "As a customer I download my invoices",
         "entry_type": "hybrid_story"
-      },
-      "payment_sandbox": {
-        "title": "Dependency: the payment provider's test access",
-        "entry_type": "raid_item"
       }
     },
     "template_pages": {

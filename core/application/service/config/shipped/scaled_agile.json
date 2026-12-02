@@ -601,10 +601,6 @@
         "title": "Business customers onboard themselves",
         "entry_type": "epic"
       },
-      "company_accounts": {
-        "title": "Verified company accounts",
-        "entry_type": "capability"
-      },
       "trade_register": {
         "title": "Upload a trade register extract",
         "entry_type": "feature"
