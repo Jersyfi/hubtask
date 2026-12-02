@@ -14,7 +14,9 @@ export function clipboardValues(html: string, plain: string): string[][] | undef
     const table = new DOMParser().parseFromString(html, 'text/html').querySelector('table');
     if (table) {
       // The table's own rows and cells: a table nested in a cell is that cell's words, not rows of this one.
-      const rows: SpannedCell[][] = [...table.rows].slice(0, READ_ROWS + 1).map((tr) => [...tr.cells].slice(0, READ_COLS + 1).map((cell) => ({
+      // Only the bounded count is taken from the live collections; a copy of all would come first.
+      const first = <T>(all: { length: number; item(index: number): T | null }, most: number) => Array.from({ length: Math.min(all.length, most) }, (_, i) => all.item(i) as T);
+      const rows: SpannedCell[][] = first(table.rows, READ_ROWS + 1).map((tr) => first(tr.cells, READ_COLS + 1).map((cell) => ({
         text: wordsOf(cell),
         colspan: Number(cell.getAttribute('colspan') ?? 1),
         rowspan: Number(cell.getAttribute('rowspan') ?? 1),
