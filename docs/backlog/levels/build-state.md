@@ -77,7 +77,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | open | | Carries OKR's view by goal (S11 choice 783), after its own design brief. |
 | S14 Presentation | open | | |
 
-**Next step (S11):** the checkpoint by the steering session; the record and its gates stand in
+**Next step (S11):** the review fixer's remaining gates (`make verify`, `gate-integration`, `gate-data`, `gate-upgrade`, the whole `make e2e RECORD=1` and `gate-walks`), then the checkpoint by the steering session; the record and its gates stand in
 [`stages/s11.md`](./stages/s11.md).
 
 ## Decisions
