@@ -55,7 +55,7 @@
   import { changedParts, groupingOf, lineOf, personNamed, readQuery, type Names, type ViewSetup } from '../lib/data/viewquery.ts';
   import { labels as labelStore } from '../lib/data/labels.svelte.ts';
   import { engine } from '../lib/data/engine.ts';
-  import { READER_KEYS, segments, valuesRequest, type CountedValue, type QueryKey } from '@hubtask/query';
+  import { READER_KEYS, formatQuery, segments, valuesRequest, type CountedValue, type QueryKey } from '@hubtask/query';
   import { VIEW_SCOPES, queryDocumentOf, scopeIdOf, type ViewScope } from '../lib/data/views.ts';
   import PlacePeople from '../lib/workspace/PlacePeople.svelte';
   import EmergencyNotice from '../lib/workspace/EmergencyNotice.svelte';
@@ -1232,6 +1232,8 @@
 
   /** #s8's list: the place's one level whose entries keep their work in other places. */
   const portfolioLevel = $derived(portfolioLevelOf(container?.structure?.settings.ladder ?? [], levelRows.inUse, line));
+  /** A view of the place already shows #s8's level by its own name (a template's): the list keeps its own, one tab per name. */
+  const portfolioViewHeld = $derived(portfolioLevel !== undefined && heldViews.some((view) => view.query?.filter !== undefined && shownLevel(formatQuery({ filter: view.query.filter as never }) ?? '') === portfolioLevel));
   /** #s8's list is drawn: it selects nothing and takes neither density nor the *View* panel, so neither is offered. */
   const isPortfolioList = $derived(portfolioLevel !== undefined && layout !== 'CALENDAR' && layout !== 'KANBAN');
   /** A list of a place with levels that shows none: everything, as a tree. */
@@ -1680,7 +1682,7 @@
     <CollectionHead
       collectionId={container.id}
       current={barCurrent}
-      listName={portfolioLevel ? t('app.level.portfolio_view', { levels: looks.get(portfolioLevel)?.plural ?? '' }) : undefined}
+      listName={portfolioLevel && !portfolioViewHeld ? t('app.level.portfolio_view', { levels: looks.get(portfolioLevel)?.plural ?? '' }) : undefined}
       changed={viewChanged > 0 ? t('app.viewcfg.tab_changed', { count: String(viewChanged) }) : undefined}
       onnavigate={(path) => onnavigate(keepingOpen(path))}
       figure={container.figure || hasAi || hasMilestone ? collectionFigure : undefined}

@@ -154,6 +154,8 @@ test('a ladder of one level that tops the rank or names children is #s8\'s level
   assert.equal(portfolioLevelOf(ladder, [level('epic', 'TASK'), level('initiative', 'TASK')], ''), undefined, 'a level below another, without children');
   assert.equal(portfolioLevelOf(ladder, [level('epic', 'TASK'), level('initiative', 'TASK', { children: ['epic'] })], ''), 'initiative', 'a level with children');
   assert.equal(portfolioLevelOf([rung('task', 'TASK')], [level('task', 'TASK')], ''), undefined, 'a list of tasks alone');
+  const own = { system: true, children: ['work_package'] };
+  assert.equal(portfolioLevelOf([rung('task', 'TASK', { name: 'Card' })], [level('task', 'TASK', own), level('work_package', 'WORK_PACKAGE', { system: true })], ''), undefined, 'Kanban\'s one rung of cards (S13 finding 25)');
   assert.equal(portfolioLevelOf([...ladder, rung('epic', 'TASK')], ranked, ''), undefined, 'a ladder of two');
 });
 

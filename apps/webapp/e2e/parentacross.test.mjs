@@ -508,6 +508,8 @@ test('chromium: the portfolio\'s saved view of its one level, whose parts stand 
   assert.equal(await main.getByText('Progress, from its parts').count(), 1, 'the view naming the one level is #s8\'s list');
   assert.ok(asked.some((expand) => expand.split(',').includes('parts_in')), 'the list asks the parts\' places');
   assert.equal(await main.getByRole('progressbar', { name: '0 of 3' }).count(), 1, 'its progress for this reader');
+  // One tab per name: the place's own list keeps its name beside the saved view of the same level (S13 finding 28).
+  assert.equal(await main.getByRole('link', { name: 'Initiatives with progress' }).count(), 1, 'two tabs carry the view\'s name');
   assert.deepEqual(errors(), []);
 });
 

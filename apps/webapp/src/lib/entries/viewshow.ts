@@ -46,11 +46,14 @@ export function namesOnlyLevel(line: string, key: string): boolean {
  * its own and the line names no more than it, the level whose entries keep their work as parts
  * in other places. A level holds levels by its children, or as the top of the rank with levels
  * below: the portfolio's initiatives name no children, their parts are the teams' epics elsewhere.
+ * Never one of Hubtask's own levels.
  */
 export function portfolioLevelOf(ladder: readonly LadderLevel[], levels: readonly Level[], line: string): string | undefined {
   const key = ladder[0]?.key ?? '';
   if (ladder.length !== 1 || !namesOnlyLevel(line, key)) return undefined;
   const rank = levels.findIndex((each) => each.key === key);
+  // Hubtask's own levels are a list's tasks, whatever they hold: Kanban's one rung of cards is no portfolio.
+  if (levels[rank]?.system) return undefined;
   const holds = (levels[rank]?.children?.length ?? 0) > 0 || (rank === 0 && levels.length > 1);
   return holds ? key : undefined;
 }
