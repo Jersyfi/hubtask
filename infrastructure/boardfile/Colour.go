@@ -17,10 +17,11 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
-// labelHue is a label colour's name and its hue in OKLCH degrees (LabelHues.gen.go).
+// labelHue is a label colour's name, its hue in OKLCH degrees and its chroma (LabelHues.gen.go).
 type labelHue struct {
-	name string
-	hue  float64
+	name   string
+	hue    float64
+	chroma float64
 }
 
 // greyChroma is the chroma below which a colour is a grey: the paper for a fill, the ink for a
@@ -57,14 +58,52 @@ func colourOf(value string, fill bool) colour {
 	if chroma < greyChroma {
 		return colour{}
 	}
-	return colour{token: nearestLabel(hue), approximated: true}
+	return colour{token: labelOf(chroma, hue), approximated: true}
 }
 
-// nearestLabel is the label colour of the nearest hue by circular distance; a tie goes to the first
-// in the design system's order.
-func nearestLabel(hue float64) shared.LabelToken {
+// labelOf is the label colour a colour of this chroma and hue looks like. The muted label colour
+// (slate, the least chroma of the ten inks) stands for muted colours only: a colour at least as
+// saturated as the least saturated of the other nine takes the nearest hue among those nine, so
+// that a saturated blue is blue though slate's hue is nearer; a muted colour takes the nearest of
+// all ten, and the muted one where that is it or its neighbour by hue (blue), so that a blue-grey
+// is slate.
+func labelOf(chroma, hue float64) shared.LabelToken {
+	muted, saturated := mutedLabel()
+	if chroma >= saturated {
+		return nearestLabel(hue, muted.name)
+	}
+	nearest := nearestLabel(hue, "")
+	if string(nearest) == muted.name || nearest == nearestLabel(muted.hue, muted.name) {
+		return shared.LabelToken(muted.name)
+	}
+	return nearest
+}
+
+// mutedLabel answers the label colour of the least chroma, and the least chroma of the others.
+func mutedLabel() (labelHue, float64) {
+	muted := labelHues[0]
+	for _, label := range labelHues {
+		if label.chroma < muted.chroma {
+			muted = label
+		}
+	}
+	saturated := math.Inf(1)
+	for _, label := range labelHues {
+		if label.name != muted.name {
+			saturated = math.Min(saturated, label.chroma)
+		}
+	}
+	return muted, saturated
+}
+
+// nearestLabel is the label colour of the nearest hue by circular distance, but the one named
+// except; a tie goes to the first in the design system's order.
+func nearestLabel(hue float64, except string) shared.LabelToken {
 	best, distance := "", math.Inf(1)
 	for _, label := range labelHues {
+		if label.name == except {
+			continue
+		}
 		d := math.Abs(label.hue - hue)
 		if d > 180 {
 			d = 360 - d

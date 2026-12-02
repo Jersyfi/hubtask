@@ -27,11 +27,11 @@ test('the Go artefact carries no colour value', () => {
   assert.equal(go.match(/\brgba?\(/g), null, 'an rgb() value reached the core');
 });
 
-test('the label hues carry a hue per label colour and no colour value', () => {
+test('the label hues carry a hue and a chroma per label colour and no colour value', () => {
   const hues = read(repositoryRoot, 'infrastructure', 'boardfile', 'LabelHues.gen.go');
   assert.equal(hues.match(/#[0-9a-fA-F]{3,8}\b/g), null, 'a hex value reached the server');
   assert.match(hues, /^\/\/ Code generated .* DO NOT EDIT\.$/m);
-  const named = [...hues.matchAll(/\{"([a-z]+)", ([0-9.]+)\}/g)].map((m) => m[1]);
+  const named = [...hues.matchAll(/\{"([a-z]+)", ([0-9.]+), ([0-9.]+)\}/g)].map((m) => m[1]);
   assert.deepEqual(named, Object.keys(source.semantic.light.label));
 });
 
