@@ -657,6 +657,25 @@ test('chromium: a collection\'s Workflow settings name the workflow in force', {
   }
 });
 
+// #s5: the collection's head names the workflows its types run, a spaced dot between two names.
+test('chromium: a collection\'s head names its workflows with a spaced dot between them (#s5)', { timeout: 60_000 }, async () => {
+  const bug = { ...WORKFLOW, key: 'bug', name: 'Bug' };
+  const { page, close } = await open(1280, {
+    runs: true,
+    path: `/collections/${ENTRY.collection_id}`,
+    extra: (read) => read === '/workflows'
+      ? { data: [WORKFLOW, bug], scheme: [{ container_id: ENTRY.collection_id, entry_type: null, workflow: 'incident' }, { container_id: ENTRY.collection_id, entry_type: 'bug', workflow: 'bug' }] }
+      : undefined,
+  });
+  try {
+    const line = page.locator('[data-collection-workflows]');
+    await line.waitFor({ timeout: 15_000 });
+    assert.equal((await line.innerText()).trim(), 'Workflow: Incident · Bug');
+  } finally {
+    await close();
+  }
+});
+
 // §5.6 on a phone: the key stands on its own line above the title, so a long title takes the
 // head's width rather than a column between the checkbox and the key, one word a line.
 test('chromium 375: a long title takes the head\'s width beside its key', { timeout: 60_000 }, async () => {

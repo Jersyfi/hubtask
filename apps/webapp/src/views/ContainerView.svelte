@@ -1571,7 +1571,7 @@
       <p class="workflow-line" data-collection-workflows={workflowsHere.map((each) => each.key).join(' ')}>
         {t('app.workflows.runs_here')}
         {#each workflowsHere as each, index (each.key)}
-          {#if index > 0}<span aria-hidden="true">·</span>{/if}
+          {#if index > 0}{' '}<span aria-hidden="true">·</span>{' '}{/if}
           <a href="/administration/workflows" data-collection-workflow={each.key} onclick={(event) => { event.preventDefault(); onnavigate('/administration/workflows'); }}>
             {each.name ?? t('workflows.default_name')}
           </a>
