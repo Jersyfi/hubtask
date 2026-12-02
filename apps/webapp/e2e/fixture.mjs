@@ -177,7 +177,8 @@ export const LIST_STRUCTURE = {
   settings: {
     levels: [{ type: 'TASK', name: null, done_name: 'In the trolley' }],
     fields: listFields(GROCERY_LABELS.map((label) => label.id)),
-    views: { offered: ['LIST_COLLAPSED'], default: 'LIST_COLLAPSED' },
+    // Every layout, as the server's List preset offers (`work.everyLayout`).
+    views: { offered: ['LIST_COLLAPSED', 'LIST_EXPANDED', 'KANBAN', 'TIMELINE', 'CALENDAR'], default: 'LIST_COLLAPSED' },
     counts: { figure: 'OPEN', field_key: null },
     completion: 'MANUAL',
     capture: ['LINES', 'AMOUNT'],

@@ -199,14 +199,14 @@ test('chromium: the ＋ of a plain list offers every layout and adds a board gro
   assert.ok(created, `no view was written: ${JSON.stringify(written)}`);
   assert.equal(created.body.scope_type, 'COLLECTION');
   assert.equal(created.body.scope_id, GROCERIES.id);
-  assert.equal(created.body.name, 'Board');
+  assert.equal(created.body.name, 'Board 2', 'the list\'s own Board keeps its name, so the one added is numbered');
   assert.equal(created.body.layout, 'KANBAN');
   assert.equal(created.body.sharing, 'PRIVATE');
   assert.equal(created.body.grouping?.field, 'is_completed', 'a board on a list without columns is grouped by open and done');
   assert.equal(created.body.query?.scope_container_id, GROCERIES.id);
 
   // The board stands in the bar beside the list, opened, with Open and Done; the list keeps no columns.
-  const board = bar.getByRole('link', { name: 'Board' });
+  const board = bar.getByRole('link', { name: 'Board 2', exact: true });
   await board.waitFor({ timeout: 5_000 });
   assert.equal(await board.getAttribute('aria-current'), 'page', 'the added board is the view shown');
   assert.equal(await bar.getByRole('link', { name: 'List' }).count(), 1, 'the list stays in the bar');
@@ -230,7 +230,7 @@ test('chromium: with the right to shape, For everyone adds a timeline the place 
   await page.waitForURL(/\/timeline/, { timeout: 5_000 }).catch(() => {});
   const created = written.find((each) => each.method === 'POST' && each.path === '/views');
   assert.ok(created, `no view was written: ${JSON.stringify(written)}`);
-  assert.deepEqual([created.body.name, created.body.layout, created.body.sharing], ['Timeline', 'TIMELINE', 'SCOPE']);
+  assert.deepEqual([created.body.name, created.body.layout, created.body.sharing], ['Timeline 2', 'TIMELINE', 'SCOPE'], 'the list\'s own Timeline keeps its name');
   assert.match(page.url(), new RegExp(`/collections/${GROCERIES.id}/timeline\\?view=`), 'the timeline opens');
   assert.deepEqual(errors(), []);
 });
@@ -261,13 +261,29 @@ test('chromium: a reader who may not shape the place sees no For everyone and ad
   assert.deepEqual(errors(), []);
 });
 
-/** A board added beside the list from the ＋, and the view panel opened over it. */
+/** The list's own Board, as the demo's list draws it (#s10c 2), and the view panel opened over it. */
 async function boardPanel(page, bar) {
-  const menu = await openAdd(page, bar);
-  await menu.getByRole('button', { name: 'Board' }).click();
-  await bar.getByRole('link', { name: 'Board' }).waitFor({ timeout: 5_000 });
+  const board = bar.getByRole('link', { name: 'Board', exact: true });
+  await board.click({ timeout: 5_000 });
+  await page.waitForURL(/layout=board/, { timeout: 5_000 });
   await page.locator('[data-opener="view"]:visible').click();
 }
+
+test('chromium: a plain list\'s own Board is grouped by Open and Done and says the list has no columns of its own (#s10c 2)', async (t) => {
+  const columns = columnsServer('NONE');
+  const { page, bar, written, errors } = await plainList(t, { columns });
+  const board = bar.getByRole('link', { name: 'Board', exact: true });
+  await board.click({ timeout: 5_000 });
+  for (const name of ['Open', 'Done']) await page.getByRole('region', { name, exact: true }).waitFor({ timeout: 5_000 });
+  await page.getByRole('note').filter({ hasText: 'This list has no columns of its own. The board shows whether an entry is done.' }).waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByText('Without column').count(), 0, 'no column of the list is drawn');
+  assert.equal(await page.getByRole('button', { name: /Create column/ }).count(), 0, 'no column is offered on the board');
+  assert.ok(written.some((each) => each.path === '/items:query' && each.body?.group_by?.field === 'is_completed'), 'the board asks for its entries by done');
+  assert.equal(await board.getAttribute('aria-current'), 'page');
+  assert.equal((await page.locator('[data-opener="view"]:visible').innerText()).trim(), 'View', 'the tab counts no change');
+  assert.equal(written.filter((each) => each.method !== 'GET' && /\/(views|buckets|columns)/.test(each.path)).length, 0, 'no view and no column is written');
+  assert.deepEqual(errors(), []);
+});
 
 const writesOf = (written, part) => written.filter((each) => each.method !== 'GET' && each.path.includes(part));
 
@@ -318,7 +334,7 @@ test('chromium: the board\'s panel gives a plain list columns of its own stages,
   const doneZone = page.locator(`[data-column-zone="${closed.id}"]`);
   assert.equal(await doneZone.getByText('means done', { exact: true }).count(), 1, 'Done carries means done');
   assert.equal(await bar.getByRole('link', { name: 'List' }).count(), 1, 'the list stays in the bar');
-  assert.equal(written.filter((each) => each.path.startsWith('/views') && each.method !== 'GET').length, 1, 'no view is written but the board the ＋ added');
+  assert.equal(written.filter((each) => each.path.startsWith('/views') && each.method !== 'GET').length, 0, 'no view is written');
   assert.deepEqual(errors(), []);
 });
 
@@ -364,6 +380,6 @@ test('chromium: the board\'s panel takes a list\'s columns away, previewed first
   await page.getByRole('note').filter({ hasText: 'This list has no columns of its own.' }).waitFor({ timeout: 5_000 });
   for (const name of ['Open', 'Done']) await page.getByRole('region', { name, exact: true }).first().waitFor({ timeout: 5_000 });
   assert.equal(await bar.getByRole('link', { name: 'List' }).count(), 1, 'the list stays in the bar');
-  assert.equal(written.filter((each) => each.path.startsWith('/views') && each.method !== 'GET').length, 1, 'no view is written but the board the ＋ added');
+  assert.equal(written.filter((each) => each.path.startsWith('/views') && each.method !== 'GET').length, 0, 'no view is written');
   assert.deepEqual(errors(), []);
 });

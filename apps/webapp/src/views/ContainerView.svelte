@@ -152,7 +152,7 @@
   import BoardPlacing from '../lib/levels/BoardPlacing.svelte';
   import InitiativeList from '../lib/entries/InitiativeList.svelte';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
-  import { boardColumnsBy, boardReadLevel, groupingLevel, levelLooks, levelsAbove, namesOnlyLevel, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
+  import { boardColumnsBy, boardReadLevel, columnsOf, groupingLevel, levelLooks, levelsAbove, namesOnlyLevel, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
   import { levelColour } from '../lib/data/levelorder.ts';
   import { labelTokens } from '@hubtask/design-system';
 
@@ -1187,7 +1187,7 @@
   const shownKey = $derived(shownLevel(line));
   const aboveShown = $derived(levelsAbove(container?.structure?.settings.ladder ?? [], shownKey));
   /** A board of a level other than the board's has no columns of its own (scene #s6e). */
-  const boardColumns = $derived(boardColumnsBy(container?.structure?.settings.ladder ?? [], shownKey, columnsBy, stateMode === 'WORKFLOW' && boardShape !== undefined));
+  const boardColumns = $derived(boardColumnsBy(container?.structure?.settings.ladder ?? [], shownKey, columnsOf(columnsBy, stateMode), stateMode === 'WORKFLOW' && boardShape !== undefined));
   /** The board's status columns: the workflows of the level it shows, else of every type here. */
   const boardTypes = $derived.by(() => {
     const ladder = container?.structure?.settings.ladder ?? [];
@@ -1281,7 +1281,7 @@
     grouping: arrangement?.grouping ?? 'none',
     done: arrangement?.done ?? 'inline',
     fields: arrangement?.fields ?? [],
-    columnsBy,
+    columnsBy: columnsOf(columnsBy, stateMode),
     lanesBy,
     dateField,
     limits: showsLimits,
@@ -1324,7 +1324,9 @@
       line = handed;
     });
   });
-  const viewChanged = $derived(baseSetup ? changedParts(setup, baseSetup) : 0);
+  // The level arrives after the tab's view is taken: a list's board is by done either way.
+  const baseShown = $derived(baseSetup ? { ...baseSetup, columnsBy: columnsOf(baseSetup.columnsBy, stateMode) } : undefined);
+  const viewChanged = $derived(baseShown ? changedParts(setup, baseShown) : 0);
   const currentView = $derived(viewAsked ? heldViews.find((each) => each.id === viewAsked) : undefined);
   const baseName = $derived(currentView?.name ?? t(`app.view.${baseSetup?.layout ?? layout}`));
   const mayOverwrite = $derived(currentView !== undefined && (currentView.owner_id === actor.account?.id || holds(structureRole ?? undefined, 'STRUCTURE').status === 'permitted'));
@@ -1928,7 +1930,7 @@
     <ViewPanel
       bind:isOpen={isFilterOpen}
       bind:setup={() => setup, applySetup}
-      base={baseSetup ?? setup}
+      base={baseShown ?? setup}
       baseName={baseName}
       changed={viewChanged}
       layouts={panelLayouts}

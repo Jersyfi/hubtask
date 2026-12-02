@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { LadderLevel, Level } from '@hubtask/sync-engine';
 
-import { boardColumnsBy, boardReadLevel, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, showChoices, showLine, shownLevel } from './viewshow.ts';
+import { boardColumnsBy, boardReadLevel, columnsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, showChoices, showLine, shownLevel } from './viewshow.ts';
 
 const t = (code: string, params?: Record<string, string>) => `${code}${params ? JSON.stringify(params) : ''}`;
 const rung = (key: string, shape: LadderLevel['shape'], extra: Partial<LadderLevel> = {}): LadderLevel => ({ key, shape, ...extra });
@@ -97,6 +97,15 @@ test('a board of a level other than the board\'s groups by status, or by done wi
   assert.deepEqual(boardColumnsBy(ladder, 'story', 'bucket_id', true), { field: 'bucket_id', ownsColumns: true }, 'the board\'s level keeps its columns');
   assert.deepEqual(boardColumnsBy(ladder, undefined, 'bucket_id', true), { field: 'bucket_id', ownsColumns: true }, 'everything keeps the columns');
   assert.deepEqual(boardColumnsBy([rung('task', 'TASK')], 'task', 'bucket_id', false), { field: 'bucket_id', ownsColumns: true }, 'a ladder without a board level keeps them');
+});
+
+// #s10c 2: a list's own board, like the one the ＋ adds, groups by open and done.
+test('a board of a place without columns groups by done; with columns, a workflow or a chosen grouping it stays', () => {
+  assert.equal(columnsOf('bucket_id', 'NONE'), 'is_completed');
+  assert.equal(columnsOf('bucket_id', 'COLUMNS'), 'bucket_id');
+  assert.equal(columnsOf('bucket_id', 'WORKFLOW'), 'bucket_id');
+  assert.equal(columnsOf('bucket_id', undefined), 'bucket_id', 'unknown until the level is read');
+  assert.equal(columnsOf('assignee_id', 'NONE'), 'assignee_id');
 });
 
 test('a board that shows no level reads the ladder\'s board level; a list, a chosen level and a ladder of one read as they are', () => {

@@ -112,6 +112,13 @@ export function groupingLevel(grouping: string, above: readonly string[]): strin
 }
 
 /**
+ * What a board is grouped by where the place has no columns at all (#s10c 2, B-1): a list keeps
+ * none, so its board groups by open and done until it is given columns. Any other grouping stays.
+ */
+export const columnsOf = (columnsBy: string, stateMode: string | undefined): string =>
+  columnsBy === 'bucket_id' && stateMode === 'NONE' ? 'is_completed' : columnsBy;
+
+/**
  * What a board's columns are (scene #s6e, L-6): the collection's columns carry the board's level
  * alone, so a board showing another level has none of its own and groups by status where the
  * place runs a workflow, else by done. A grouping the reader chose other than the columns stays.
