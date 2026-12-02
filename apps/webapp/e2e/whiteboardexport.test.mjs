@@ -413,7 +413,7 @@ test('chromium: a package the installation could not read back is refused in the
     const said = pane.getByRole('alert').filter({ hasText: 'The package is not saved.' });
     await said.waitFor();
     const text = await said.textContent();
-    assert.match(text, limits.max_package_entries ? /at most 1 files, and this part holds 2\./ : /up to 100 B, and this part's files come to /);
+    assert.match(text, limits.max_package_entries ? /at most 1 files, and this part holds 2\./ : /up to 100 B, and this part comes to /);
     assert.match(text, /Export a frame or the chosen objects, each as a package of its own\./);
     await page.waitForTimeout(500);
     assert.equal(saved, false, 'nothing is saved');

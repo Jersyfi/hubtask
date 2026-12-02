@@ -12597,7 +12597,7 @@
   "app.whiteboards.export_svg_about": "Carries the board and can be imported again",
   "app.whiteboards.export_package": "Hubtask package · .whiteboard.zip",
   "app.whiteboards.export_package_about": "With every picture, for another workspace",
-  "app.whiteboards.export_package_bytes": "A package is read back up to {limit}, and this part's files come to {found}. {part, select, part {Choose fewer objects.} other {Export a frame or the chosen objects, each as a package of its own.}}",
+  "app.whiteboards.export_package_bytes": "A package is read back up to {limit}, and this part comes to {found}. {part, select, part {Choose fewer objects.} other {Export a frame or the chosen objects, each as a package of its own.}}",
   "app.whiteboards.export_package_entries": "A package is read back with at most {limit} files, and this part holds {found}. {part, select, part {Choose fewer objects.} other {Export a frame or the chosen objects, each as a package of its own.}}",
   "app.whiteboards.export_package_refused": "The package is not saved.",
   "app.whiteboards.export_csv": "Notes as CSV",
