@@ -11,7 +11,7 @@
 
   import { Icon, IconButton, Input, LadderEditor, Menu, Select, SourceChip, Button, type IconName, type MenuItem, type Rung, type RungColumn } from '@hubtask/design-system/components';
   import { labelTokens } from '@hubtask/design-system';
-  import type { Container, EffectiveStructure, LadderLevel, Level, Preset } from '@hubtask/sync-engine';
+  import type { ConfigTemplate, ConfigTemplateList, Container, EffectiveStructure, LadderLevel, Level, Preset } from '@hubtask/sync-engine';
 
   import { announcer } from '../announce.svelte.ts';
   import { entryTypes } from '../data/entrytypes.svelte.ts';
@@ -19,9 +19,12 @@
   import { levelRows } from '../data/levelrows.svelte.ts';
   import { presetName, presets, presetValue } from '../data/presets.svelte.ts';
   import { containers } from '../data/containers.svelte.ts';
+  import { config } from '../data/config.svelte.ts';
+  import { optionWord, templateWordCode } from '../data/customfields.ts';
   import { workspaceLook } from '../data/workspacelook.svelte.ts';
-  import { messages, t } from '../i18n/i18n.svelte.ts';
+  import { messages, naming as namingWords, t } from '../i18n/i18n.svelte.ts';
   import ContainerMark from './ContainerMark.svelte';
+  import { holdsTemplateLadder } from './templateLadder.ts';
   import { addRung, belowOf, chooseBoard, LADDER_MAX, ladderOfPreset, nameRung, removeRung, sourceOf, switchRung } from './ladderDraft.ts';
 
   interface Props {
@@ -102,8 +105,38 @@
   const hub = $derived(!isHub && container.parent_id ? containers.find(container.parent_id) : undefined);
   const workspace = $derived(workspaceLook.name);
   const isLocked = $derived(lockReason !== undefined);
+
+  // The template the hub took (#s10f's *Started from*, the hub's applied-template record) whose
+  // ladder the hub still holds as it came: #s4's *From a template: Scrum team*.
+  let hubTemplates = $state<readonly ConfigTemplate[]>([]);
+  $effect(() => {
+    const at = isHub ? container.id : undefined;
+    if (!at) return;
+    return untrack(() => config.templates((next: { status: string; data?: ConfigTemplateList }) => {
+      if (next.status === 'ready' && Array.isArray(next.data?.data)) hubTemplates = next.data.data;
+    }, at));
+  });
+  /** A template's word as the reader reads it, and as names are stored (`naming`: the account's or the workspace's language). */
+  const templateWords = (template: ConfigTemplate, text: string): string[] => {
+    if (template.origin !== 'HUBTASK') return [text];
+    const code = templateWordCode(text);
+    const stored = namingWords.t(code);
+    return [optionWord(text, { has: (each) => messages.has(each), t: (each) => t(each) }), ...(stored !== code ? [stored] : [])];
+  };
+  const templateName = (template: ConfigTemplate): string =>
+    template.origin === 'HUBTASK' ? t(`app.structure.preset.${template.key.toUpperCase()}`) : template.name;
+  const ladderTemplate = $derived(
+    isHub && source === 'HUB'
+      ? hubTemplates.find((template) => template.taken_version !== null && template.taken_version !== undefined &&
+          holdsTemplateLadder(template, structure.settings?.ladder ?? [], (text) => templateWords(template, text)))
+      : undefined,
+  );
+  const TEMPLATE_START = 'template:';
+
   const provenance = $derived(
-    isChosenHere
+    ladderTemplate
+      ? t('app.structure.ladder.from_template_hub', { template: templateName(ladderTemplate) })
+      : isChosenHere
       ? t(isHub ? 'app.structure.ladder.chosen_hub' : 'app.structure.ladder.chosen_collection')
       : source === 'HUB' && hub
         ? t('app.structure.ladder.inherited_hub', { name: hub.name })
@@ -116,6 +149,19 @@
   let start = $state<Start>(untrack(() => (structure.preset_id ? 'template' : structure.preset ? 'preset' : 'levels')));
   let startedFrom = $state<string | undefined>(untrack(() => structure.preset ?? structure.preset_id ?? undefined));
   const startName = $props.id();
+  // The template's start, once the record is read, unless the reader chose another start already.
+  let hasChosenStart = false;
+  $effect(() => {
+    const taken = ladderTemplate;
+    if (!taken || untrack(() => hasChosenStart)) return;
+    start = 'template';
+    startedFrom = `${TEMPLATE_START}${taken.key}`;
+  });
+  /** The saved templates, and the template whose ladder the hub holds. */
+  const templateOptions = $derived([
+    ...(ladderTemplate ? [{ value: `${TEMPLATE_START}${ladderTemplate.key}`, label: templateName(ladderTemplate) }] : []),
+    ...templates.map((preset) => ({ value: presetValue(preset), label: presetName(preset) })),
+  ]);
 
   /** The chosen preset's levels in this workspace's words, said under its chips (UC-WRK-47 check 5). */
   const chosenPreset = $derived(start === 'preset' ? presets.find(startedFrom) : undefined);
@@ -130,9 +176,24 @@
 
   function startFrom(preset: Preset) {
     if (isLocked) return;
+    hasChosenStart = true;
     startedFrom = presetValue(preset);
     start = preset.key ? 'preset' : 'template';
     onchange(ladderOfPreset(preset.settings));
+  }
+
+  /** A saved template's ladder, or the taken template's again: the ladder the hub saved from it. */
+  function chooseTemplate(value: string) {
+    if (isLocked) return;
+    if (ladderTemplate && value === `${TEMPLATE_START}${ladderTemplate.key}`) {
+      hasChosenStart = true;
+      start = 'template';
+      startedFrom = value;
+      onchange([...(structure.settings?.ladder ?? [])]);
+      return;
+    }
+    const preset = presets.find(value);
+    if (preset) startFrom(preset);
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -145,6 +206,7 @@
   function add(key: string) {
     const level = levelOf(key);
     if (!level || isLocked) return;
+    hasChosenStart = true;
     start = 'levels';
     onchange(addRung(ladder, level, rank));
   }
@@ -175,6 +237,7 @@
   function remove(key: string) {
     if (isLocked || ladder.length <= 1) return;
     if (naming === key) naming = undefined;
+    hasChosenStart = true;
     start = 'levels';
     onchange(removeRung(ladder, key));
   }
@@ -262,7 +325,7 @@
     <div class="cards">
       <div class="card" data-on={start === 'preset' ? '' : undefined}>
         <label class="head">
-          <input class="dot" type="radio" name={`${startName}-start`} value="preset" checked={start === 'preset'} aria-disabled={isLocked ? 'true' : undefined} onchange={() => (start = 'preset')} />
+          <input class="dot" type="radio" name={`${startName}-start`} value="preset" checked={start === 'preset'} aria-disabled={isLocked ? 'true' : undefined} onchange={() => { hasChosenStart = true; start = 'preset'; }} />
           <b>{t('app.structure.ladder.from_preset')}</b>
         </label>
         <span class="chips">
@@ -275,7 +338,7 @@
       </div>
       <div class="card" data-on={start === 'template' ? '' : undefined}>
         <label class="head">
-          <input class="dot" type="radio" name={`${startName}-start`} value="template" checked={start === 'template'} aria-disabled={isLocked ? 'true' : undefined} onchange={() => (start = 'template')} />
+          <input class="dot" type="radio" name={`${startName}-start`} value="template" checked={start === 'template'} aria-disabled={isLocked ? 'true' : undefined} onchange={() => { hasChosenStart = true; start = 'template'; }} />
           <b>{t('app.structure.ladder.from_template')}</b>
         </label>
         <span class="pick">
@@ -284,15 +347,15 @@
             isLabelHidden
             size="sm"
             placeholder={t('app.structure.ladder.template_choose')}
-            disabledReason={lockReason ?? (templates.length === 0 ? t('app.structure.ladder.template_none') : undefined)}
-            options={templates.map((preset) => ({ value: presetValue(preset), label: presetName(preset) }))}
-            bind:value={() => (start === 'template' ? (startedFrom ?? '') : ''), (value) => { const preset = presets.find(value); if (preset) startFrom(preset); }}
+            disabledReason={lockReason ?? (templateOptions.length === 0 ? t('app.structure.ladder.template_none') : undefined)}
+            options={templateOptions}
+            bind:value={() => (start === 'template' ? (startedFrom ?? '') : ''), (value) => chooseTemplate(value)}
           />
         </span>
       </div>
       <div class="card" data-on={start === 'levels' ? '' : undefined}>
         <label class="head">
-          <input class="dot" type="radio" name={`${startName}-start`} value="levels" checked={start === 'levels'} aria-disabled={isLocked ? 'true' : undefined} onchange={() => (start = 'levels')} />
+          <input class="dot" type="radio" name={`${startName}-start`} value="levels" checked={start === 'levels'} aria-disabled={isLocked ? 'true' : undefined} onchange={() => { hasChosenStart = true; start = 'levels'; }} />
           <b>{t('app.structure.ladder.from_levels')}</b>
         </label>
         <small>{t('app.structure.ladder.from_levels_about')}</small>

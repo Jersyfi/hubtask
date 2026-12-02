@@ -83,6 +83,45 @@ export function ladderOf(template: WithLadder, words: LadderWords): TemplateRung
   return [...chain.map((rung, at) => draw(rung, at, false)), ...apart.map((rung) => draw(rung, 0, true))];
 }
 
+/** What a place's ladder is compared by: a rung as the structure answers it. */
+export interface PlaceRung {
+  readonly key: string;
+  readonly name?: string | null;
+  readonly plural_name?: string | null;
+  readonly children?: readonly string[];
+  readonly standalone?: boolean;
+  readonly nests?: number;
+  readonly board?: boolean;
+}
+
+/**
+ * Whether a hub's ladder is still the one a template's hub part gave it (#s4 *From a template*):
+ * the same levels in the same order, each with the same children, switches and names - a name as
+ * the template writes it, or in any language it may have been taken in (`words`). A ladder changed
+ * since is the hub's own.
+ */
+export function holdsTemplateLadder(template: WithLadder, ladder: readonly PlaceRung[], words: (text: string) => readonly string[]): boolean {
+  const given = template.hub_document?.structure?.ladder?.value;
+  if (!Array.isArray(given) || given.length === 0 || given.length !== ladder.length) return false;
+  const sameName = (from: unknown, here: string | null | undefined) => {
+    const said = text(from);
+    const own = here ?? '';
+    return said === '' ? own === '' : own === said || words(said).includes(own);
+  };
+  return (given as readonly Block[]).every((rung, at) => {
+    const here = ladder[at];
+    const children = Array.isArray(rung.children) ? (rung.children as unknown[]).map(text) : [];
+    return (
+      here !== undefined && here.key === text(rung.key) &&
+      children.join(' ') === (here.children ?? []).join(' ') &&
+      (rung.standalone === true) === (here.standalone === true) &&
+      (typeof rung.nests === 'number' ? rung.nests : 0) === (here.nests ?? 0) &&
+      (rung.board === true) === (here.board === true) &&
+      sameName(rung.name, here.name) && sameName(rung.plural_name, here.plural_name)
+    );
+  });
+}
+
 /** The views a template's hub part ships, by name in the reader's language, in the file's order. */
 export function viewsOf(template: WithLadder, word: (text: string) => string): string[] {
   const views = template.hub_document?.views ?? {};

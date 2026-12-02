@@ -65,7 +65,7 @@ const structureOf = (ladder, source = 'HUB', locks = {}) => ({
  * A walk of one place's settings at *Types & forms*, its ladder kept by the walk: `preview` and
  * `save` answer the structure's preview and write, given what the client sent.
  */
-async function place(t, { container, ladder, locks, preview = () => undefined, save = () => undefined, width, height, isMobile, types = TYPES } = {}) {
+async function place(t, { container, ladder, locks, preview = () => undefined, save = () => undefined, width, height, isMobile, types = TYPES, templates } = {}) {
   const browser = await sharedChromium(t);
   let shown = { ...container, structure: structureOf(ladder, container.type === 'HUB' ? 'HUB' : 'COLLECTION', locks) };
   const base = `/containers/${container.id}`;
@@ -74,6 +74,7 @@ async function place(t, { container, ladder, locks, preview = () => undefined, s
     answer: (method, path, query, body) => {
       if (path === '/levels' && method === 'GET') return { json: { data: LEVELS, release_waiting: false } };
       if (path === '/entry-types' && method === 'GET') return { json: { data: types } };
+      if (templates && path === '/config/templates' && method === 'GET' && query.get('hub_id') === container.id) return { json: { data: templates } };
       if (path === '/tenant/modules/WORKFLOWS/options' && method === 'GET') return { json: { data: [option('own_levels', true)] } };
       if (path === base && method === 'GET') return { json: shown };
       if (path === '/containers' && query.get('type') === 'HUB' && container.type === 'HUB') return { json: { data: [shown], items: [], page: { next_cursor: null, has_more: false } } };
@@ -179,6 +180,35 @@ test('chromium: a collection starts its ladder from a preset, and names the task
   const sent = patches(written, COLLECTION.id);
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0].body.settings.ladder.map((rung) => rung.key), ['task', 'work_package', 'activity']);
+});
+
+// S13 finding 32: the hub's ladder came from the template it took (the record *Started from* reads),
+// so its source is that template, chosen; changed since, it is the hub's own.
+const TEMPLATE_LADDER = [
+  { key: 'epic', shape: 'TASK', name: null, done_name: null, children: ['story'], standalone: true, nests: 0, board: false },
+  { key: 'story', shape: 'TASK', name: null, done_name: null, children: ['sub_task'], standalone: true, nests: 0, board: true },
+  { key: 'sub_task', shape: 'WORK_PACKAGE', name: null, done_name: null, children: [], standalone: false, nests: 0, board: false },
+];
+const SCRUM_TEMPLATE = {
+  key: 'scrum_team', version: 4, name: 'scrum_team', origin: 'HUBTASK', provenance: 'scrum_team@4', document: {}, created_at: '2026-11-01T09:00:00Z',
+  taken_version: 4, update_available: false, hub_document: { structure: { ladder: { value: TEMPLATE_LADDER } } }, collection_document: null, questions: [],
+};
+
+test('chromium: a hub whose ladder came from a template names it as the ladder\'s source, chosen; changed since, the hub\'s own (#s4)', async (t) => {
+  const hub = { ...HUB, name: 'Mobile app' };
+  const { page, ladderBox, errors } = await place(t, { container: hub, ladder: TEMPLATE_LADDER, templates: [SCRUM_TEMPLATE] });
+  await ladderBox.getByText('This hub\'s ladder comes from the template Scrum team. Another hub\'s ladder does not change.').waitFor({ timeout: 5_000 });
+  assert.equal(await ladderBox.getByRole('radio', { name: 'From a template' }).isChecked(), true, 'the template\'s start is chosen');
+  assert.equal(await ladderBox.getByRole('combobox', { name: 'From a template' }).evaluate((select) => select.selectedOptions[0]?.textContent.trim()), 'Scrum team');
+  assert.equal(await ladderBox.getByText('This hub chose its own ladder.', { exact: false }).count(), 0);
+
+  // Story renamed and saved: the ladder is the hub's own now.
+  await ladderBox.getByRole('button', { name: 'More for Story' }).click();
+  await page.getByRole('menuitem', { name: 'Name it here' }).click();
+  await page.getByRole('textbox', { name: 'What Story is called here' }).fill('Ticket');
+  await saved(page, () => page.getByRole('button', { name: 'Save', exact: true }).click());
+  await ladderBox.getByText('This hub chose its own ladder. Another hub\'s ladder does not change.').waitFor({ timeout: 5_000 });
+  assert.deepEqual(errors(), []);
 });
 
 test('chromium: a level taken out says what it reaches, refuses a move its children do not allow, and hides them (UC-WRK-47 check 6)', async (t) => {

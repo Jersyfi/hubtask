@@ -9988,6 +9988,7 @@
   "app.structure.ladder.inherited_hub": "The levels are inherited from the hub {name}. Another collection's ladder does not change.",
   "app.structure.ladder.chosen_hub": "This hub chose its own ladder. Another hub's ladder does not change.",
   "app.structure.ladder.chosen_collection": "This collection chose its own ladder. Another collection's ladder does not change.",
+  "app.structure.ladder.from_template_hub": "This hub's ladder comes from the template {template}. Another hub's ladder does not change.",
   "app.structure.ladder.from_preset": "A preset",
   "app.structure.ladder.preset_chosen": "{preset}, chosen",
   "app.structure.ladder.preset_brings": "{preset} brings {levels}.",

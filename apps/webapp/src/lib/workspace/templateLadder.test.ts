@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { ladderOf, viewsOf, type LadderWords } from './templateLadder.ts';
+import { holdsTemplateLadder, ladderOf, viewsOf, type LadderWords } from './templateLadder.ts';
 
 const shipped = (key: string) => {
   const file = JSON.parse(readFileSync(new URL(`../../../../../core/application/service/config/shipped/${key}.json`, import.meta.url), 'utf8'));
@@ -48,4 +48,21 @@ test('the classic project’s phases nest, and its log stands apart from the cha
 test('a template without a ladder draws none, and an unnamed system level takes the reader’s word', () => {
   assert.deepEqual(ladderOf(shipped('household'), words), []);
   assert.equal(ladderOf(shipped('bug_tracking'), words)[0]?.name, '[TASK]');
+});
+
+// S13 finding 32: a hub's ladder reads *From a template: Scrum team* while it is the ladder Scrum's
+// hub part gave it - in the workspace's words or the template's - and the hub's own once changed.
+test('a hub holds a template\'s ladder while nothing in it changed since', () => {
+  const scrum = shipped('scrum_team');
+  const given = (scrum.hub_document.structure.ladder.value as Record<string, unknown>[]).map((rung) => ({ ...rung })) as unknown as { key: string; name?: string | null; plural_name?: string | null; children?: string[]; standalone?: boolean; nests?: number; board?: boolean }[];
+  const german: Record<string, string> = { 'Sub-task': 'Teilaufgabe', 'Sub-tasks': 'Teilaufgaben' };
+  const word = (text: string) => german[text] ?? text;
+  const words = (text: string) => [text, word(text)];
+  assert.equal(holdsTemplateLadder(scrum, given, words), true, 'as the template writes it');
+  const inGerman = given.map((rung) => ({ ...rung, name: rung.name ? word(rung.name) : rung.name, plural_name: rung.plural_name ? word(rung.plural_name) : rung.plural_name }));
+  assert.equal(holdsTemplateLadder(scrum, inGerman, words), true, 'in the words it was taken in');
+  assert.equal(holdsTemplateLadder(scrum, given.map((rung, at) => (at === 2 ? { ...rung, name: 'Step' } : rung)), words), false, 'a rung renamed since');
+  assert.equal(holdsTemplateLadder(scrum, given.slice(0, 2), words), false, 'a rung taken out');
+  assert.equal(holdsTemplateLadder(scrum, given.map((rung, at) => (at === 0 ? { ...rung, standalone: false } : rung)), words), false, 'a switch changed');
+  assert.equal(holdsTemplateLadder({ hub_document: null }, given, words), false, 'a template without a ladder');
 });
