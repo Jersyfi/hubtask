@@ -21,7 +21,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
-import { HUB, SCRUM_APP, SCRUM_LEVELS } from './fixture.mjs';
+import { ACCOUNT, HUB, SCRUM_APP, SCRUM_LEVELS } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -397,7 +397,7 @@ const QUIET = { ...INITIATIVE, id: '01a0e2e0-0000-7000-8000-000000004a21', title
  * #s8's collection opened. `onList` answers the list instead of `rows`; `before` runs before the
  * page opens; `from` opens another address first and leaves the walk to go on from there.
  */
-async function portfolio(t, rows, { onList, before, from } = {}) {
+async function portfolio(t, rows, { onList, before, from, levels = LEVELS, views = [] } = {}) {
   const asked = [];
   const walk = await productWalk(await sharedChromium(t), {
     modules: ['WORKFLOWS'],
@@ -409,7 +409,8 @@ async function portfolio(t, rows, { onList, before, from } = {}) {
       }
       if (path === `/items/${INITIATIVE_ID}`) return { json: OPENED_INITIATIVE };
       if (path === `/items/${INITIATIVE_ID}/parts`) return { json: { data: [PART], page: { next_cursor: null, has_more: false } } };
-      if (path === '/levels') return { json: { data: LEVELS, release_waiting: false } };
+      if (path === '/levels') return { json: { data: levels, release_waiting: false } };
+      if (path === '/views') return { json: views };
       if (path === `/containers/${INITIATIVES.id}`) return { json: PORTFOLIO_LIST };
       if (path === `/containers/${PORTFOLIO.id}`) return { json: PORTFOLIO };
       if (path === `/containers/${APP.id}`) return { json: APP };
@@ -437,6 +438,24 @@ test('chromium: a list of initiatives shows each one\'s progress from its parts 
   const row = main.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Faster checkout everywhere' }) });
   assert.match(await row.textContent(), /Mobile app.*Platform/, 'the hubs it may open are named');
   assert.equal(await row.getByText('and 1 hub you cannot open').count(), 1, 'a hub it may not open is counted, not named');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: the portfolio\'s saved view of its one level, whose parts stand elsewhere, is #s8\'s list with progress (UC-WRK-48 check 3, scene #s8)', async (t) => {
+  // As the portfolio template ships it: the initiatives name no children; the teams' epics below
+  // them are parts in other places, and the level is the top of the rank.
+  const levels = LEVELS.map((level) => (level.key === 'initiative' ? { ...level, children: [] } : level));
+  const view = {
+    id: '01a0e2e0-0000-7000-8000-000000004a91', key: 'initiatives_progress', scope_type: 'HUB', scope_id: PORTFOLIO.id, owner_id: ACCOUNT.id,
+    name: 'Initiatives with progress', layout: 'LIST_EXPANDED', query: { scope_container_id: PORTFOLIO.id, filter: { field: 'level', op: 'EQ', value: 'initiative' } },
+    grouping: {}, visible_fields: [], sharing: 'SCOPE', queue: false, queue_position: null, version: 1,
+  };
+  const { page, errors, asked } = await portfolio(t, [ROW, QUIET], { levels, views: [view], from: `/collections/${INITIATIVES.id}?view=${view.id}` });
+  const main = page.getByRole('main');
+  await main.getByText('Progress, from its parts').waitFor({ timeout: 10_000 }).catch(() => {});
+  assert.equal(await main.getByText('Progress, from its parts').count(), 1, 'the view naming the one level is #s8\'s list');
+  assert.ok(asked.some((expand) => expand.split(',').includes('parts_in')), 'the list asks the parts\' places');
+  assert.equal(await main.getByRole('progressbar', { name: '0 of 3' }).count(), 1, 'its progress for this reader');
   assert.deepEqual(errors(), []);
 });
 

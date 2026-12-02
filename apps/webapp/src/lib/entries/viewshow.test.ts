@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { LadderLevel, Level } from '@hubtask/sync-engine';
 
-import { boardColumnsBy, boardReadLevel, groupingLevel, holdsLevel, levelLooks, levelsAbove, showChoices, showLine, shownLevel } from './viewshow.ts';
+import { boardColumnsBy, boardReadLevel, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, showChoices, showLine, shownLevel } from './viewshow.ts';
 
 const t = (code: string, params?: Record<string, string>) => `${code}${params ? JSON.stringify(params) : ''}`;
 const rung = (key: string, shape: LadderLevel['shape'], extra: Partial<LadderLevel> = {}): LadderLevel => ({ key, shape, ...extra });
@@ -25,6 +25,14 @@ test('the line shows the level of its one level piece, and none without one', ()
   // Two levels typed by hand are neither one level nor the tree.
   assert.equal(holdsLevel('level: epic, story'), true);
   assert.equal(holdsLevel('is: open -level: epic'), false);
+});
+
+test('a line names only a level where it holds the one level piece and nothing else', () => {
+  assert.equal(namesOnlyLevel('', 'initiatives'), true);
+  assert.equal(namesOnlyLevel('level:initiatives', 'initiatives'), true);
+  assert.equal(namesOnlyLevel('level:initiatives status:open', 'initiatives'), false);
+  assert.equal(namesOnlyLevel('level:epics', 'initiatives'), false);
+  assert.equal(namesOnlyLevel('status:open', 'initiatives'), false);
 });
 
 test('choosing a level replaces the level piece and keeps the rest; the tree removes it', () => {

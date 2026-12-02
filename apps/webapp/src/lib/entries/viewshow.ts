@@ -31,6 +31,16 @@ export function shownLevel(line: string): string | undefined {
   return filter?.['field'] === 'level' && filter['op'] === 'EQ' && typeof filter['value'] === 'string' ? filter['value'] : undefined;
 }
 
+/**
+ * Whether the line says no more than that it shows the level `key`: on a collection of that one
+ * level it narrows nothing, so the collection's own list stands (#s8's *Initiatives with progress*).
+ */
+export function namesOnlyLevel(line: string, key: string): boolean {
+  if (line.trim() === '') return true;
+  const pieces = segments(`${line} `).pieces.filter((piece) => piece.trim() !== '');
+  return pieces.length === 1 && shownLevel(line) === key;
+}
+
 /** Whether the line chooses levels at all, one or several. */
 export function holdsLevel(line: string): boolean {
   return segments(`${line} `).pieces.some((piece) => LEVEL_PIECE.test(piece));
