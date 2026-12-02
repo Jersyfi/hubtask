@@ -124,7 +124,7 @@ test('chromium: #s3 at 390×844 - the insert row\'s name, shape, Add here and Ca
 // #s4 - a hub's ladder at Types & forms (ladder.test.mjs).
 const LADDER_LEVELS = [
   level('epic', 'TASK', { standalone: true, children: ['story'] }), level('feature', 'TASK'), level('story', 'TASK', { standalone: true, children: ['sub_task'] }),
-  system('task', 'TASK'), system('work_package', 'WORK_PACKAGE'), level('sub_task', 'WORK_PACKAGE'), system('activity', 'ACTIVITY'),
+  system('task', 'TASK', 'task'), system('work_package', 'WORK_PACKAGE', 'work-package'), level('sub_task', 'WORK_PACKAGE'), system('activity', 'ACTIVITY', 'activity'),
 ].map((each, rank) => ({ ...each, rank }));
 const HUB_LADDER = [
   { key: 'epic', shape: 'TASK', name: null, standalone: true, nests: 0, board: false },
