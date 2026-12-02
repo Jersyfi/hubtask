@@ -31,11 +31,13 @@
     headingId?: string;
     /** Buttons beside the close control in the head. */
     actions?: Snippet;
+    /** The pane's acts at its foot, outside its scrolling body, the primary one last. */
+    foot?: Snippet;
     children: Snippet;
   }
 
   const instanceId = $props.id();
-  const { title, icon, closeLabel, isOpen, onClose, headingId = `canvas-pane-${instanceId}`, actions, children, ...rest }: Props = $props();
+  const { title, icon, closeLabel, isOpen, onClose, headingId = `canvas-pane-${instanceId}`, actions, foot, children, ...rest }: Props = $props();
 
   let heading = $state<HTMLElement | null>(null);
 
@@ -62,6 +64,7 @@
       <IconButton size="sm" icon="x" label={closeLabel} onclick={onClose} />
     </div>
     <div class="body" {@attach scrollEdges}>{@render children()}</div>
+    {#if foot}<div class="foot">{@render foot()}</div>{/if}
   </aside>
 {/if}
 
@@ -89,6 +92,7 @@
   .title { flex: 1 1 auto; margin: 0; font-size: var(--fs-200); font-weight: var(--fw-semibold); }
   .title:focus { outline: none; }
   .title:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-100); padding: var(--sp-150) var(--sp-200) var(--sp-200); border-block-start: var(--bw-hairline) solid var(--border-subtle); }
   .body { display: grid; align-content: start; gap: var(--sp-150); min-block-size: 0; padding: 0 var(--sp-200) var(--sp-200); overflow-y: auto; overscroll-behavior: contain; }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */

@@ -6,7 +6,7 @@
   import CanvasPane from './CanvasPane.svelte';
   import type { IconName } from './icons/index.ts';
 
-  const { isShut = false, icon }: { isShut?: boolean; icon?: IconName } = $props();
+  const { isShut = false, icon, hasFoot = false }: { isShut?: boolean; icon?: IconName; hasFoot?: boolean } = $props();
   let isOpen = $state(untrack(() => !isShut));
   let opener = $state<HTMLElement | null>(null);
 </script>
@@ -17,6 +17,9 @@
     {#each ['Flaky tests cost half a day', 'Who books the room?', 'Move the review to Tuesday'] as thread (thread)}
       <p class="thread">{thread}</p>
     {/each}
+    {#snippet foot()}
+      {#if hasFoot}<Button size="sm" icon="copy">Copy as picture</Button><Button size="sm" tone="primary" icon="download">Export PDF</Button>{/if}
+    {/snippet}
   </CanvasPane>
 </div>
 

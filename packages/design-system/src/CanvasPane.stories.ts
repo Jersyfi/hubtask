@@ -21,3 +21,9 @@ export const withGlyph: Story = {
   about: 'The glyph the control that opens the pane carries stands before the heading, in the secondary tone. It is decoration: the heading alone names the pane.',
   args: { icon: 'message-circle' },
 };
+
+export const withFoot: Story = {
+  name: 'With its acts at the foot',
+  about: 'A pane whose part ends in acts - an export\'s copy and its primary save - holds them at its foot under a hairline, outside the scrolling body, so they stay in reach however long the body grows; the primary act last.',
+  args: { icon: 'download', hasFoot: true },
+};
