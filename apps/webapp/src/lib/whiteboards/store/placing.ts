@@ -68,10 +68,13 @@ function* steps(): Generator<[number, number]> {
  * its own size and the gap, the nearest place first, at most fifty tries. With a `room` (board
  * units, the visible room) it is first moved inside it and only tries places inside it, so a thing
  * put by an act never lands out of view (§8.1); where none is free it stays inside, where it was put.
+ * A box larger than the room (a PDF's row of pages) ignores it.
  */
-export function clearOf(placing: Box, others: readonly Box[], room?: Box): { dx: number; dy: number } {
+export function clearOf(placing: Box, others: readonly Box[], within?: Box): { dx: number; dy: number } {
   const width = placing.right - placing.left;
   const height = placing.bottom - placing.top;
+  // What the room cannot hold steps aside on the whole board, so it never stays on what it would stand on.
+  const room = within && width <= within.right - within.left && height <= within.bottom - within.top ? within : undefined;
   const into = (start: number, size: number, from: number, to: number) => (size > to - from || start < from ? from - start : start + size > to ? to - start - size : 0);
   const x0 = room ? into(placing.left, width, room.left, room.right) : 0;
   const y0 = room ? into(placing.top, height, room.top, room.bottom) : 0;

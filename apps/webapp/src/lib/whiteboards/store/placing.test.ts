@@ -54,3 +54,12 @@ test('a placed box stays in the visible room: it steps below or to the left wher
   const last = clearOf({ left: 380, top: 0, right: 480, bottom: 100 }, full, room);
   assert.deepEqual(last, { dx: -80, dy: 0 });
 });
+
+test('a placed box larger than the visible room steps aside as if there were none: it never stays on what it would stand on (§8.1)', () => {
+  const room = { left: 0, top: 0, right: 400, bottom: 400 };
+  // A PDF's row of pages, wider than the view, put over a picture.
+  const row = { left: 0, top: 0, right: 2000, bottom: 300 };
+  const moved = clearOf(row, [{ left: 100, top: 100, right: 300, bottom: 250 }], room);
+  assert.deepEqual(moved, clearOf(row, [{ left: 100, top: 100, right: 300, bottom: 250 }]));
+  assert.notDeepEqual(moved, { dx: 0, dy: 0 });
+});
