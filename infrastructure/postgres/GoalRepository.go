@@ -586,6 +586,31 @@ func (GoalRepository) LinkedEntries(ctx context.Context, goals []shared.ID) (map
 	return out, nil
 }
 
+// GoalPlaces answers the hubs that hold a live goal, and whether the workspace holds one.
+func (GoalRepository) GoalPlaces(ctx context.Context) ([]shared.ID, bool, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	rows, err := queries.ListGoalPlaces(ctx)
+	if err != nil {
+		return nil, false, goalError(err, "reading the places of the goals")
+	}
+	hubs, workspace := []shared.ID{}, false
+	for _, row := range rows {
+		if !row.Valid {
+			workspace = true
+			continue
+		}
+		hub, err := ids(row)
+		if err != nil {
+			return nil, false, err
+		}
+		hubs = append(hubs, hub...)
+	}
+	return hubs, workspace, nil
+}
+
 // GoalsOfEntry answers the goals an entry is linked to.
 func (GoalRepository) GoalsOfEntry(ctx context.Context, entry shared.ID, limit int) ([]shared.ID, error) {
 	queries, err := queriesFrom(ctx)

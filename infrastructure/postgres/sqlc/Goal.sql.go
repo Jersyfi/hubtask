@@ -906,6 +906,35 @@ func (q *Queries) ListGoalPeriods(ctx context.Context, max int32) ([]ListGoalPer
 	return items, nil
 }
 
+const listGoalPlaces = `-- name: ListGoalPlaces :many
+SELECT DISTINCT hub_id
+FROM goal
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
+ORDER BY hub_id NULLS FIRST
+`
+
+// The places that hold a live goal, the workspace as null: what a grouping by goals asks the
+// reader's reading of.
+func (q *Queries) ListGoalPlaces(ctx context.Context) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listGoalPlaces)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var hub_id pgtype.UUID
+		if err := rows.Scan(&hub_id); err != nil {
+			return nil, err
+		}
+		items = append(items, hub_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listGoals = `-- name: ListGoals :many
 SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence,
        key_results, grade, version

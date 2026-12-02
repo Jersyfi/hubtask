@@ -219,7 +219,8 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 	groupField := search.Spec.GroupBy.Field
 	_, byAncestor := view.AncestorField(groupField.Name)
 	byLabels := groupField.Name == view.FieldLabels
-	if groupField.Name != view.FieldParentID && groupField.Name != view.FieldParent && !byAncestor && !byLabels {
+	byGoals := groupField.Name == view.FieldGoals
+	if groupField.Name != view.FieldParentID && groupField.Name != view.FieldParent && !byAncestor && !byLabels && !byGoals {
 		return Statement{}, errFieldNotCompilable(groupField)
 	}
 	// Grouped by the parent across places, a parent in another place heads a group only in a
@@ -239,6 +240,9 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 		headTable, headPosition, cursorPosition = `label`, `h.collection_id, h.name COLLATE hubtask_name, h.id`,
 			`c.collection_id, c.name COLLATE hubtask_name, c.id`
 	}
+	if byGoals {
+		headTable, headPosition, cursorPosition = `goal`, `h.created_at, h.id`, `c.created_at, c.id`
+	}
 	if !byAncestor {
 		b.write(`WITH k AS MATERIALIZED (SELECT h.id AS g, row_number() OVER (ORDER BY `, headPosition,
 			`) AS pos FROM `, headTable, ` h WHERE h.tenant_id = current_tenant_id() AND `)
@@ -249,6 +253,12 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 			`ON wi.tenant_id = il.tenant_id AND wi.id = il.item_id WHERE il.tenant_id = current_tenant_id() AND `)
 		b.predicates(search)
 		b.write(`)`)
+	case byGoals:
+		b.write(`h.id IN (SELECT gl.goal_id FROM `)
+		b.goalLinks(search.Spec.Goals)
+		b.write(` gl WHERE gl.entry_id IN (SELECT wi.id FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(`))`)
 	case byAncestor:
 	case across:
 		// One set of heads read by key, not an OR of two semi-joins: the OR was planned as a scan
@@ -294,6 +304,10 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 	case byLabels:
 		b.write(` AND wi.id IN (SELECT il.item_id FROM item_label il WHERE il.tenant_id = current_tenant_id() `,
 			`AND il.label_id = k.g)`)
+	case byGoals:
+		b.write(` AND wi.id IN (SELECT gl.entry_id FROM `)
+		b.goalLinks(search.Spec.Goals)
+		b.write(` gl WHERE gl.goal_id = k.g)`)
 	case byAncestor:
 	case across:
 		b.write(` AND (wi.parent_id = k.g OR (wi.parent_id IS NULL AND wi.part_of_id = k.g))`)
@@ -326,6 +340,10 @@ func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Stat
 		b.write(`NOT EXISTS (SELECT 1 FROM item_label il JOIN label l ON l.tenant_id = il.tenant_id `,
 			`AND l.id = il.label_id WHERE il.tenant_id = current_tenant_id() AND il.item_id = wi.id `,
 			`AND l.deleted_at IS NULL)`)
+	case byGoals:
+		b.write(`wi.id NOT IN (SELECT gl.entry_id FROM `)
+		b.goalLinks(search.Spec.Goals)
+		b.write(` gl)`)
 	case byAncestor:
 		b.withoutAncestor(ref, known, readable)
 	case across:
@@ -1133,6 +1151,9 @@ func (b *builder) leaf(node view.Node) {
 	case view.FieldLabels:
 		b.labels(node)
 		return
+	case view.FieldGoals:
+		b.goals(node)
+		return
 	case view.FieldMembers:
 		b.members(node)
 		return
@@ -1707,6 +1728,41 @@ func (b *builder) labels(node view.Node) {
 	default:
 		b.fail(errOperatorNotCompilable(node.Op))
 	}
+}
+
+// goals keeps the entries that serve one of the goals named, among the goals the reader reads
+// (goalLinks).
+func (b *builder) goals(node view.Node) {
+	if node.Op != view.OpContains {
+		b.fail(errOperatorNotCompilable(node.Op))
+		return
+	}
+	b.write(`wi.id IN (SELECT gl.entry_id FROM `)
+	b.goalLinks(b.goalPlaces)
+	b.write(` gl WHERE gl.goal_id = ANY(`)
+	b.array(node.Field, node.Values)
+	b.write(`))`)
+}
+
+// goalLinks writes the pairs (goal_id, entry_id) of the live goals in the places the reader reads
+// goals in: an entry linked to the goal, and the entry a milestone key result waits for. UNION ALL,
+// so that a goal's own condition reaches into both branches; a pair twice is harmless where it is
+// only asked for membership.
+func (b *builder) goalLinks(places view.GoalPlaces) {
+	readable := func() {
+		b.write(`g.deleted_at IS NULL AND (g.hub_id = ANY(`)
+		b.param(identifiers(places.Hubs))
+		b.write(`::uuid[]) OR (g.hub_id IS NULL AND `)
+		b.param(places.Workspace)
+		b.write(`::boolean))`)
+	}
+	b.write(`(SELECT ge.goal_id, ge.entry_id FROM goal_entry ge JOIN goal g ON g.tenant_id = ge.tenant_id `,
+		`AND g.id = ge.goal_id WHERE ge.tenant_id = current_tenant_id() AND `)
+	readable()
+	b.write(` UNION ALL SELECT g.id, (r.result->>'entry_id')::uuid FROM goal g CROSS JOIN LATERAL `,
+		`jsonb_array_elements(g.key_results) AS r(result) WHERE g.tenant_id = current_tenant_id() AND `)
+	readable()
+	b.write(` AND r.result->>'kind' = 'MILESTONE' AND r.result->>'entry_id' <> '')`)
 }
 
 // members is the second relation a filter reaches into: the accounts an entry carries.

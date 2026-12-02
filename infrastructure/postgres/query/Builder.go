@@ -32,11 +32,13 @@ type builder struct {
 	// model is the embedding model a search's query vector came from, for the two places the
 	// statement reaches into item_embedding. On the builder for language's reason.
 	model string
+	// goals are the places a goals leaf reads goals in (view.Spec.Goals), for language's reason.
+	goalPlaces view.GoalPlaces
 }
 
 // newBuilder starts a statement for one query.
 func newBuilder(search repository.ItemSearch) *builder {
-	return &builder{language: search.Language}
+	return &builder{language: search.Language, goalPlaces: search.Spec.Goals}
 }
 
 // write appends constant text. Every argument is a literal of this package or a value returned by

@@ -121,6 +121,14 @@ FROM goal_entry
 WHERE tenant_id = current_tenant_id() AND goal_id = ANY (sqlc.arg('goal_ids')::uuid[])
 ORDER BY goal_id, created_at, entry_id;
 
+-- name: ListGoalPlaces :many
+-- The places that hold a live goal, the workspace as null: what a grouping by goals asks the
+-- reader's reading of.
+SELECT DISTINCT hub_id
+FROM goal
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
+ORDER BY hub_id NULLS FIRST;
+
 -- name: ListGoalsOfEntry :many
 SELECT goal_id
 FROM goal_entry

@@ -305,3 +305,67 @@ func TestAnExactCountBesideAGroupingWithoutOneKeyCountsTheTotal(t *testing.T) {
 		t.Errorf("parent_id counted as %v\n  %s", err, statement.SQL)
 	}
 }
+
+// Grouped by goals (UC-WRK-49 check 8, OKR's view by goal), the groups are the live
+// goals in the places the reader reads goals in that a kept entry serves, linked or as a milestone's
+// entry, in the goals' order; an entry stands in each of its goals' groups, and the entries that
+// serve none of them come once, on the last page. The places are bound, never in the text.
+func TestAGroupingByGoalsPagesTheGoalsTheReaderReads(t *testing.T) {
+	group, err := view.ParseGroupBy(map[string]any{"field": "goals"}, "/group_by")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub := shared.MustParseID("22222222-2222-4222-8222-222222222222")
+	spec := view.Spec{GroupBy: group}.AnswerGoals(view.GoalPlaces{Hubs: []shared.ID{hub}, Workspace: true})
+	after := shared.MustParseID("11111111-1111-4111-8111-111111111111")
+	statement, err := PagedGroups(searchOf(t, nil, spec), after, 51)
+	if err != nil {
+		t.Fatalf("compilation failed: %v", err)
+	}
+	links := `(SELECT ge.goal_id, ge.entry_id FROM goal_entry ge JOIN goal g ON g.tenant_id = ge.tenant_id AND g.id = ge.goal_id WHERE ge.tenant_id = current_tenant_id() AND g.deleted_at IS NULL AND (g.hub_id = ANY($`
+	for _, want := range []string{
+		`WITH k AS MATERIALIZED (SELECT h.id AS g, row_number() OVER (ORDER BY h.created_at, h.id) AS pos FROM goal h WHERE h.tenant_id = current_tenant_id() AND h.id IN (SELECT gl.goal_id FROM ` + links,
+		` UNION ALL SELECT g.id, (r.result->>'entry_id')::uuid FROM goal g CROSS JOIN LATERAL jsonb_array_elements(g.key_results) AS r(result) WHERE g.tenant_id = current_tenant_id() AND g.deleted_at IS NULL AND (g.hub_id = ANY($`,
+		`AND r.result->>'kind' = 'MILESTONE' AND r.result->>'entry_id' <> '') gl WHERE gl.entry_id IN (SELECT wi.id FROM work_item wi WHERE `,
+		` AND (h.created_at, h.id) > (SELECT c.created_at, c.id FROM goal c WHERE c.tenant_id = current_tenant_id() AND c.id = $`,
+		` AND wi.id IN (SELECT gl.entry_id FROM ` + links,
+		` gl WHERE gl.goal_id = k.g) ORDER BY `,
+		` AND wi.id NOT IN (SELECT gl.entry_id FROM ` + links,
+	} {
+		if !strings.Contains(statement.SQL, want) {
+			t.Errorf("compiled to\n  %s\nand should contain\n  %s", statement.SQL, want)
+		}
+	}
+	if strings.Contains(statement.SQL, hub.String()) || strings.Contains(statement.SQL, "u.id") {
+		t.Errorf("a place in the text, or an unavailable group:\n  %s", statement.SQL)
+	}
+	var hubs, workspace bool
+	for _, arg := range statement.Args {
+		if list, ok := arg.([]string); ok && len(list) == 1 && list[0] == hub.String() {
+			hubs = true
+		}
+		if flag, ok := arg.(bool); ok && flag {
+			workspace = true
+		}
+	}
+	if !hubs || !workspace {
+		t.Errorf("the places are not bound: %v", statement.Args)
+	}
+	if group.CountsGroups() {
+		t.Error("an exact count counts each goal's group, where an entry stands in several")
+	}
+}
+
+// A goals leaf keeps the entries serving one of the goals named, among the goals the reader reads;
+// it takes CONTAINS alone, the key a group's next page is asked by.
+func TestAGoalsLeafAsksTheGoalsLinks(t *testing.T) {
+	goal := "33333333-3333-4333-8333-333333333333"
+	statement := compile(t, map[string]any{"field": "goals", "op": "CONTAINS", "value": goal}, view.Spec{}.AnswerGoals(view.GoalPlaces{}))
+	if !strings.Contains(statement.SQL, `wi.id IN (SELECT gl.entry_id FROM (SELECT ge.goal_id, ge.entry_id FROM goal_entry ge`) ||
+		!strings.Contains(statement.SQL, ` gl WHERE gl.goal_id = ANY($`) || strings.Contains(statement.SQL, goal) {
+		t.Errorf("compiled to\n  %s", statement.SQL)
+	}
+	if _, err := view.ParseFilter(map[string]any{"field": "goals", "op": "CONTAINS_ALL", "value": []any{goal}}, "/filter"); err == nil {
+		t.Error("a goals leaf took CONTAINS_ALL")
+	}
+}
