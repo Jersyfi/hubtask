@@ -4865,7 +4865,7 @@
   "app.bundles.views": "{count, plural, one {# view} other {# views}}",
   "app.bundles.relevel": "{count, plural, one {# existing entry on {from} becomes: {to}} other {# existing entries on {from} become: {to}}}",
   "app.bundles.relevel_hidden": "{count, plural, one {# existing entry on {from} is hidden} other {# existing entries on {from} are hidden}}",
-  "app.bundles.renamed": "Existing {level} become: {name}",
+  "app.bundles.renamed": "Existing entries on {level} become: {name}",
   "app.bundles.pages": "{count, plural, one {# page} other {# pages}}",
   "app.bundles.already_here": "Already here",
   "app.bundles.overwrites_nothing": "Overwrites nothing.",

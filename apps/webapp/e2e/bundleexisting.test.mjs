@@ -168,7 +168,7 @@ test('chromium: the bundle names what it adds in words: Types and forms, the tem
   const text = (await adds.innerText()).replace(/\s+/g, ' ');
   assert.match(text, /Workflows Types and forms and Own levels/, 'Workflows does not name Types and forms');
   assert.equal(await adds.getByRole('listitem').filter({ hasText: /^\s*Levels/u }).innerText().then((each) => each.replace(/\s+/g, ' ').trim()), 'Levels Epic Story Sub-task');
-  assert.match(text, /Existing Tasks become: Story/, 'what the hub\'s tasks become is not said');
+  assert.match(text, /Existing entries on Task become: Story/, 'what the hub\'s tasks become is not said');
   assert.match(text, /1 page How this team works in sprints/);
   assert.doesNotMatch(text, /"|counts|how_we_work|assignment/, 'a block is listed by its key');
   assert.equal(await walk.dialog.locator('[data-template-samples]').count(), 0, 'a bundle on a hub in use offers sample entries');

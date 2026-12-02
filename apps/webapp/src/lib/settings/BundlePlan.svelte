@@ -42,12 +42,6 @@
     return level ? levelLabel(level, messages.locale, t) : key;
   };
   const shapeOf = (key: string): string => levels.find((each) => each.key === key)?.shape ?? 'TASK';
-  /** The workspace's plural of a level, for what this hub's entries on it become. */
-  const pluralOf = (key: string): string => {
-    const level = levels.find((each) => each.key === key);
-    const own = level?.translations?.[messages.locale]?.plural_name?.trim() || level?.plural_name?.trim();
-    return own || t('app.view.show_plural', { shape: shapeOf(key) });
-  };
   /** The rungs the template names other than the workspace does: the hub's entries on them take that name. */
   const renamed = $derived(sheet.ladder.filter((rung) => rung.name !== undefined && rung.name !== levelOf(rung.key)
     && !sheet.relevel.some((moved) => moved.from === rung.key) && levels.some((each) => each.key === rung.key)));
@@ -97,7 +91,7 @@
             </span>
           </li>
           {#each renamed as rung (rung.key)}
-            <li class="row sub" data-bundle-renamed={rung.key}>{t('app.bundles.renamed', { level: pluralOf(rung.key), name: rung.name ?? '' })}</li>
+            <li class="row sub" data-bundle-renamed={rung.key}>{t('app.bundles.renamed', { level: levelOf(rung.key), name: rung.name ?? '' })}</li>
           {/each}
           {#each sheet.relevel as moved (moved.from)}
             <li class="row sub" data-bundle-relevel={moved.from}>
