@@ -32,8 +32,9 @@
 {/if}
 
 <style>
-  /* The whole board is the drop target (scene media): a dashed line a space step inside its edge. */
-  .drop { position: absolute; inset: var(--sp-200); display: grid; place-items: center; border: var(--bw-ring) dashed var(--accent-primary); border-radius: var(--r-xl); }
+  /* The whole board is the drop target (scene media): a dashed line a space step inside its edge,
+     over the islands - raised as they are and after them, so it lies on top. */
+  .drop { position: absolute; z-index: var(--z-raised); inset: var(--sp-200); display: grid; place-items: center; border: var(--bw-ring) dashed var(--accent-primary); border-radius: var(--r-xl); }
   .tint { position: absolute; inset: 0; border-radius: inherit; background: var(--accent-primary-subtle); opacity: 0.8; pointer-events: none; }
   .say { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--sp-150); text-align: center; padding: var(--sp-300) var(--sp-400); border-radius: var(--r-xl); background: var(--bg-raised); box-shadow: var(--shadow-overlay); pointer-events: none; }
   .say strong { font-size: var(--fs-300); font-weight: var(--fw-semibold); }
