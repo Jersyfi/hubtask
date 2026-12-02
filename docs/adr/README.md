@@ -52,7 +52,7 @@ Status: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded`
 | [0003](./ADR-0003-postgresql-as-single-datastore.md) | PostgreSQL as the only mandatory datastore | accepted | Persistence, operations |
 | [0004](./ADR-0004-api-first-openapi.md) | API first with OpenAPI 3.1 and code generation | accepted | Interfaces |
 | [0005](./ADR-0005-authn-authz.md) | OIDC, local accounts, tokens, and RBAC | accepted | Security |
-| [0006](./ADR-0006-generalized-workitem.md) | A generalised WorkItem with capability profiles | accepted | Domain model |
+| [0006](./ADR-0006-generalized-workitem.md) | A generalised WorkItem with capability profiles | accepted (superseded in part by 0117) | Domain model |
 | [0007](./ADR-0007-events-outbox-cloudevents.md) | Transactional outbox and CloudEvents | accepted | Integration |
 | [0008](./ADR-0008-jobs-and-scheduling.md) | Jobs, scheduling, and leader election in PostgreSQL | accepted | Operations |
 | [0009](./ADR-0009-automation-rules-cel.md) | Automation rules with CEL instead of scripting | accepted | Automation |
@@ -146,7 +146,7 @@ Status: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded`
 | [0097](./ADR-0097-android-stays-current-by-a-notice.md) | Android stays current by a notice | accepted | Clients, release |
 | [0098](./ADR-0098-the-suite-and-its-foundation.md) | The suite and its foundation | accepted | Product, domain, process |
 | [0099](./ADR-0099-saml-and-ldap-behind-one-adapter-each.md) | SAML and LDAP behind one adapter each | accepted | Identity, dependencies |
-| [0100](./ADR-0100-a-hub-level-in-the-navigation-and-one-content-tree.md) | A hub level in the navigation, and one content tree | accepted | Design, navigation |
+| [0100](./ADR-0100-a-hub-level-in-the-navigation-and-one-content-tree.md) | A hub level in the navigation, and one content tree | accepted (superseded in part by 0117) | Design, navigation |
 | [0101](./ADR-0101-one-page-system.md) | One page system: page kinds, two levels, the dialog ladder | accepted | Design system, clients, API |
 | [0102](./ADR-0102-one-query-language.md) | One query language: the Hubtask query, two spellings onto the filter tree | accepted | Domain, API, clients |
 | [0103](./ADR-0103-a-board-keeps-one-source-of-done.md) | A board maps its columns to statuses and keeps one source of done | accepted | Domain, application, clients |
