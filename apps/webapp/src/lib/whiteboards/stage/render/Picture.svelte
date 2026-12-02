@@ -10,11 +10,14 @@
 
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
   const href = $derived(ctx.cover(e.media_id));
+  // A picture that leaves the view while it loads frees its place among those loading.
+  $effect(() => () => ctx.coverLoaded(e.media_id, 'left'));
 </script>
 
 <g class="card" class:chosen={ctx.chosen.has(e.id)} transform={turnTransform(e)}>
   {#if href}
-    <image {href} x={e.x} y={e.y} width={e.width} height={e.height} preserveAspectRatio="xMidYMid meet">
+    <image {href} x={e.x} y={e.y} width={e.width} height={e.height} preserveAspectRatio="xMidYMid meet"
+      onload={() => ctx.coverLoaded(e.media_id, 'loaded')} onerror={() => ctx.coverLoaded(e.media_id, 'failed')}>
       <title>{ctx.wordsOf(e)}</title>
     </image>
   {:else}

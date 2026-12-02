@@ -45,6 +45,8 @@ export interface RenderContext {
   card(e: Element): ReferenceTarget | undefined;
   personName(account: string): string;
   cover(mediaId: string | undefined): string | undefined;
+  /** A picture drawn from `cover` loaded, failed to, or left before it did. */
+  coverLoaded(mediaId: string | undefined, outcome: 'loaded' | 'failed' | 'left'): void;
   record(mediaId: string | undefined): MediaObject | undefined;
   fileName(mediaId: string | undefined): string | undefined;
   firstPage(recordId: string): FirstPage | undefined;

@@ -23,6 +23,8 @@
 
 import type { CiAttachments, CoverInput, ItemAttachments, MediaObject, MediaPage, TransportError, WorkItem } from '@hubtask/sync-engine';
 
+import { fewAtATime } from '../whiteboards/media/natural.ts';
+
 import { engine } from './engine.ts';
 import { etagFor } from './etag.ts';
 import { downloadUrlOf, transferTimeoutFor } from './media.ts';
@@ -59,13 +61,44 @@ export interface UploadOptions {
   readonly invalidates?: readonly string[];
 }
 
+/**
+ * How many records are read at once. A board may hold five hundred pictures, and five hundred
+ * reads at once spend the reader's whole request budget: the rest, and the page's other reads
+ * with them, were refused 429.
+ */
+export const READS_AT_ONCE = 4;
+
+/** How long reads rest after a 429 that names no time, or less than this. */
+const REFUSED_REST_MS = 1000;
+
+/** How many pictures of a board load at once: each is a request the browser makes. */
+export const LOADS_AT_ONCE = 4;
+
+/**
+ * How often a picture that did not load is tried again. A picture element tells only that it
+ * failed, not why, so a refusal of too many at once is waited out by rests that double.
+ */
+const LOAD_ATTEMPTS = 6;
+
 class Media {
   /** Records already read, by identifier. A record is not something a screen watches change. */
   #records = $state<Record<string, MediaObject>>({});
-  /** Being read, so two rows asking for one object make one request. */
+  /** Being read or waiting to be, so two rows asking for one object make one request. */
   #asking = new Set<string>();
   /** Refused or gone: asked once, never again. */
   #unknown = new Set<string>();
+  /** Waiting to be read: what is drawn now first, what a screen only names after it. */
+  #soon = new Set<string>();
+  #later = new Set<string>();
+  #reading = false;
+  /** Until when reads rest, after the server answered 429. */
+  #restUntil = 0;
+  /** Board pictures loading, drawn, and how often each failed; a turn draws them again. */
+  #loading = new Set<string>();
+  #drawn = new Set<string>();
+  #failed = new Map<string, number>();
+  #loadRestUntil = 0;
+  #turn = $state(0);
 
   /** The record, when it has been read. `undefined` means "not yet" or "not for this reader". */
   recordOf(mediaId: string | null | undefined): MediaObject | undefined {
@@ -87,7 +120,7 @@ class Media {
   resolve(ids: readonly (string | null | undefined)[]): void {
     for (const id of ids) {
       if (!id || id in this.#records || this.#asking.has(id) || this.#unknown.has(id)) continue;
-      void this.#read(id);
+      this.#ask(id, this.#later);
     }
   }
 
@@ -102,8 +135,42 @@ class Media {
     if (!mediaId) return undefined;
     const url = downloadUrlOf(this.#records[mediaId], now);
     if (url) return url;
-    if (!this.#unknown.has(mediaId) && !this.#asking.has(mediaId)) void this.#read(mediaId);
+    // A cover asked for is drawn now: it goes before what a screen only named.
+    if (this.#later.delete(mediaId)) this.#soon.add(mediaId);
+    else if (!this.#unknown.has(mediaId) && !this.#asking.has(mediaId)) this.#ask(mediaId, this.#soon);
     return undefined;
+  }
+
+  /**
+   * Where to draw a board's picture from, once it may load: at most LOADS_AT_ONCE load at a time,
+   * and a picture that failed waits its rest and loads again. The board draws only what is in
+   * view, so what is in view loads first. Undefined is the picture's place, drawn meanwhile.
+   */
+  pictureUrl(mediaId: string | null | undefined, now: number): string | undefined {
+    void this.#turn;
+    const url = this.coverUrl(mediaId, now);
+    if (!url || !mediaId) return undefined;
+    if (this.#drawn.has(mediaId) || this.#loading.has(mediaId)) return url;
+    if (this.#loading.size >= LOADS_AT_ONCE || now < this.#loadRestUntil || (this.#failed.get(mediaId) ?? 0) >= LOAD_ATTEMPTS) return undefined;
+    this.#loading.add(mediaId);
+    return url;
+  }
+
+  /**
+   * A board's picture loaded, failed to, or left the view before it did; each frees its place
+   * for the next.
+   */
+  pictureLoaded(mediaId: string | null | undefined, outcome: 'loaded' | 'failed' | 'left'): void {
+    if (!mediaId || !this.#loading.delete(mediaId)) return;
+    if (outcome === 'loaded') this.#drawn.add(mediaId);
+    else if (outcome === 'failed') {
+      const failures = (this.#failed.get(mediaId) ?? 0) + 1;
+      this.#failed.set(mediaId, failures);
+      const rest = REFUSED_REST_MS * 2 ** (failures - 1);
+      this.#loadRestUntil = Math.max(this.#loadRestUntil, Date.now() + rest);
+      setTimeout(() => { this.#turn += 1; }, rest);
+    }
+    this.#turn += 1;
   }
 
   /**
@@ -251,12 +318,43 @@ class Media {
     return engine.mutate<CiAttachments>('DELETE', `${ciFilesPath(ciId)}/${mediaId}`, undefined, { invalidates: [ciFilesPath(ciId), `/cis/${ciId}/history`] });
   }
 
-  async #read(mediaId: string): Promise<void> {
+  #ask(mediaId: string, queue: Set<string>): void {
     this.#asking.add(mediaId);
+    queue.add(mediaId);
+    if (!this.#reading) void this.#readQueued();
+  }
+
+  /** Reads what waits, READS_AT_ONCE at a time, what is drawn now first. */
+  async #readQueued(): Promise<void> {
+    this.#reading = true;
     try {
-      const state = await engine.refresh<MediaObject>({ path: mediaPath(mediaId) });
-      if (state.status === 'ready') this.#records = { ...this.#records, [mediaId]: state.data };
-      else this.#unknown.add(mediaId);
+      for (;;) {
+        const queue = this.#soon.size > 0 ? this.#soon : this.#later;
+        const next = [...queue].slice(0, READS_AT_ONCE);
+        if (next.length === 0) return;
+        for (const id of next) queue.delete(id);
+        await fewAtATime(next, READS_AT_ONCE, (id) => this.#read(id));
+      }
+    } finally {
+      this.#reading = false;
+    }
+  }
+
+  async #read(mediaId: string): Promise<void> {
+    try {
+      for (;;) {
+        const rest = this.#restUntil - Date.now();
+        if (rest > 0) await new Promise((done) => setTimeout(done, rest));
+        const state = await engine.refresh<MediaObject>({ path: mediaPath(mediaId) });
+        if (state.status === 'ready') this.#records = { ...this.#records, [mediaId]: state.data };
+        else if (state.status === 'failed' && state.error.status === 429) {
+          // Too many at once is no answer about the object: every read rests as long as the server
+          // asked, and this one is asked again.
+          this.#restUntil = Date.now() + Math.max(state.error.retryAfterMs ?? 0, REFUSED_REST_MS);
+          continue;
+        } else this.#unknown.add(mediaId);
+        return;
+      }
     } catch {
       // A refusal is an answer: this reader may not have the object, and a card without a cover is
       // what that looks like. Rethrowing would put a sentence about media on a screen about work.

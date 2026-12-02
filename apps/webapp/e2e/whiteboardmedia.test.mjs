@@ -9,8 +9,9 @@
 // in a row, and a longer one saying how many pages it has; a picture's corner keeping its proportion;
 // plain text pasted as one note per line, and past the board's room said; the emoji from Insert at
 // size 48; a second page seeing a dropped picture only once the board holds its file; a reader
-// dropping nothing; a board of pictures, pages and cards left alone writing nothing. Mouse and
-// keyboard; Chromium.
+// dropping nothing; a board of pictures, pages and cards left alone writing nothing; a board of
+// forty pictures read a few at a time, a picture refused 429 asked again. Mouse and keyboard;
+// Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,6 +30,8 @@ const served = await serve(DIST);
 test.after(() => served.close());
 
 const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000d0e1';
+/** A picture of one pixel: what a picture's download answers where the walk received no bytes. */
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const NOTE = { id: 'n1', kind: 'STICKY', x: -600, y: -400, width: 160, height: 120, text: 'Loose', color_token: 'amber' };
 const boardOf = (elements, writable = true) => ({
   id: BOARD_ID, hub_id: HUB.id, title: 'Media', element_count: elements.length, elements, writable, trashed_at: null,
@@ -109,7 +112,10 @@ function mediaStore() {
       }
       if (bytes) {
         const o = objects.get(bytes[1]);
-        return route.fulfill({ status: 200, contentType: o?.type ?? 'application/octet-stream', body: o?.bytes ?? Buffer.alloc(0) });
+        // The bytes of an upload the browser sent as a file stream do not reach the walk; a picture
+        // answers a picture all the same, for a picture that does not load is drawn as its place.
+        const body = o?.bytes?.length ? o.bytes : o?.type?.startsWith('image/') ? PNG : Buffer.alloc(0);
+        return route.fulfill({ status: 200, contentType: o?.type ?? 'application/octet-stream', body });
       }
       const confirm = /^\/media\/([^/:]+):confirm$/.exec(path);
       if (confirm) {
@@ -877,5 +883,56 @@ test('chromium: a board of pictures, a PDF\'s pages and file cards opened and le
   await page.getByRole('application').waitFor({ timeout: 20_000 });
   await page.clock.runFor(15_000);
   assert.deepEqual([saved.length, patches.length], [0, 0], 'opening a board of pictures and files wrote it');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a board of many pictures reads them a few at a time, and a picture refused 429 is asked again and drawn', async (t) => {
+  const store = mediaStore();
+  const ids = Array.from({ length: 40 }, (_, i) => `01a0e2e0-0000-7000-8000-0000000c${String(i).padStart(4, '0')}`);
+  for (const [i, id] of ids.entries()) store.objects.set(id, { name: `p${i}.png`, type: 'image/png', size: PNG.length, bytes: PNG, ready: true, placed: true });
+  const elements = ids.map((id, i) => ({ id: `p${i}`, kind: 'IMAGE', x: (i % 8) * 120, y: Math.floor(i / 8) * 100, width: 100, height: 80, media_id: id }));
+  const [recordRefused, bytesRefused] = [ids[3], ids[17]];
+  const asked = { records: new Map(), bytes: new Map() };
+  // Every read of a picture's record or bytes is held until the reads that left with it have
+  // arrived - the browser's next frames - and then answered together, so that the most held at
+  // once is how many the board had in flight.
+  let round;
+  let most = 0;
+  const media = {
+    ...store,
+    async answer(route, path, method) {
+      const record = /^\/media\/([^/:]+)$/.exec(path);
+      const bytes = /^\/media\/([^/:]+):content$/.exec(path);
+      const id = (record ?? bytes)?.[1];
+      if (method !== 'GET' || !ids.includes(id)) return store.answer(route, path, method);
+      const counts = record ? asked.records : asked.bytes;
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+      if (counts.get(id) === 1 && id === (record ? recordRefused : bytesRefused)) {
+        return route.fulfill({
+          status: 429, headers: { 'Retry-After': '1' }, contentType: 'application/problem+json',
+          body: JSON.stringify({ status: 429, code: 'rate_limited', detail_code: 'access.rate_limit_exceeded', params: { level: 'token' } }),
+        });
+      }
+      if (!round) {
+        let open;
+        round = { size: 0, gate: new Promise((resolve) => (open = resolve)) };
+        const page = route.request().frame().page();
+        void (async () => {
+          for (let frame = 0; frame < 3; frame += 1) await page.evaluate(() => new Promise(requestAnimationFrame)).catch(() => {});
+          most = Math.max(most, round.size);
+          round = undefined;
+          open();
+        })();
+      }
+      round.size += 1;
+      await round.gate;
+      return store.answer(route, path, method);
+    },
+  };
+  const { page, context, failures } = await open(await sharedChromium(t), { elements, media });
+  t.after(() => context.close());
+  await page.waitForFunction((n) => document.querySelectorAll('svg image').length === n && !document.querySelector('svg g.card path.pending'), ids.length, { timeout: 30_000 });
+  assert.ok(most <= 8, `${most} picture requests were in flight at once; four records and four pictures at most`);
+  assert.deepEqual([asked.records.get(recordRefused), asked.bytes.get(bytesRefused)], [2, 2], 'a picture refused 429 is asked again once');
   assert.deepEqual(failures, []);
 });
