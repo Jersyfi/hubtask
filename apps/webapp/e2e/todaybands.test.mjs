@@ -155,11 +155,12 @@ async function open(browser, { width, scheme = 'light', modulesOn, twoHubs = fal
   return { page, failures, asked, decided, close: () => context.close() };
 }
 
-// The scheme changes no row or box asserted here: each width once, in one of them.
+// The scheme changes no row or box asserted here: each width once, in one of them. The desk is
+// never on without Workflows, which holds the approvals (`Key.Needs` in `module/Module.go`).
 for (const [width, scheme] of [[1280, 'light'], [375, 'dark']]) {
   test(`chromium ${width} px, ${scheme}: the desk's and time's bands stand on Today where they are on`, async (t) => {
     const browser = await sharedChromium(t);
-    const { page, failures, decided, close } = await open(browser, { width, scheme, modulesOn: ['SERVICE_DESK', 'TIME'] });
+    const { page, failures, decided, close } = await open(browser, { width, scheme, modulesOn: ['SERVICE_DESK', 'WORKFLOWS', 'TIME'] });
     t.after(close);
 
     // The approval waits in *Needs you*, one row and one act; the card counts it.
@@ -235,7 +236,7 @@ for (const [width, scheme] of [[1280, 'dark'], [375, 'light']]) {
 for (const [width, scheme] of [[1280, 'light'], [375, 'dark']]) {
   test(`chromium ${width} px, ${scheme}: Needs your answer, a page review and the Sprint stand on Today`, async (t) => {
     const browser = await sharedChromium(t);
-    const { page, failures, asked, close } = await open(browser, { width, scheme, modulesOn: ['SERVICE_DESK', 'KNOWLEDGE', 'PLANNING'] });
+    const { page, failures, asked, close } = await open(browser, { width, scheme, modulesOn: ['SERVICE_DESK', 'WORKFLOWS', 'KNOWLEDGE', 'PLANNING'] });
     t.after(close);
 
     const desk = page.getByRole('region', { name: 'Needs you' });
@@ -282,7 +283,7 @@ for (const [width, scheme] of [[1280, 'light'], [375, 'dark']]) {
 // above the first hub's, although the navigation draws the first hub first.
 test('chromium 1280 px: Needs your answer puts the entry due soonest first across hubs', async (t) => {
   const browser = await sharedChromium(t);
-  const { page, failures, close } = await open(browser, { width: 1280, modulesOn: ['SERVICE_DESK'], twoHubs: true });
+  const { page, failures, close } = await open(browser, { width: 1280, modulesOn: ['SERVICE_DESK', 'WORKFLOWS'], twoHubs: true });
   t.after(close);
   const desk = page.getByRole('region', { name: 'Needs you' });
   await desk.getByRole('link', { name: DESK_ENTRY.title }).waitFor({ timeout: 10_000 });
