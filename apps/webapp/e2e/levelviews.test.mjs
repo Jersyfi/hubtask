@@ -14,7 +14,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
-import { SCRUM_APP, SCRUM_LEVELS } from './fixture.mjs';
+import { ACCOUNT, SCRUM_APP, SCRUM_LEVELS } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -115,13 +115,14 @@ const withFigures = (answer, asked) => {
   return { json: { ...json, data: json.data.map((row) => rolled(row, asked)), groups: json.groups.map((each) => ({ ...each, head: each.head ? rolled(each.head, asked) : null, data: each.data.map((row) => rolled(row, asked)) })) } };
 };
 
-async function collection(t, { width = 1440, height = 900, isMobile = false, points = false } = {}) {
+async function collection(t, { width = 1440, height = 900, isMobile = false, points = false, views = [] } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
   const walk = await productWalk(browser, {
     modules: ['WORKFLOWS'], width, height, isMobile,
     answer: (method, path, query, body) => {
       if (path === '/levels' && method === 'GET') return { json: { data: LEVELS, release_waiting: false } };
+      if (path === '/views' && method === 'GET') return { json: views };
       if (path === `/containers/${APP.id}` && method === 'GET') return { json: points ? DATED_APP : APP };
       if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [points ? DATED_APP : APP], items: [], page: { next_cursor: null, has_more: false } } };
       if (points && path === '/custom-fields' && query.get('collection_id') === APP.id) return { json: [POINTS] };

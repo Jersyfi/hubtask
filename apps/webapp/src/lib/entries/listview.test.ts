@@ -11,6 +11,7 @@ import {
   isParentGrouping,
   isServerGrouping,
   offeredFields,
+  offeredGrouping,
   offeredGroupings,
   openingArrangement,
   rememberArrangement,
@@ -46,7 +47,12 @@ test('a view of one level groups by its parent and by each level further up; the
   const store = memory();
   rememberArrangement(store, 'anna', 'app', { fields: [], grouping: 'ancestor.epic', done: 'inline' });
   assert.equal(openingArrangement({ store, accountId: 'anna', collectionId: 'app', offer: { ...project, levelsAbove: ['story', 'epic'] } }).grouping, 'ancestor.epic');
-  assert.equal(openingArrangement({ store, accountId: 'anna', collectionId: 'app', offer: { ...project, levelsAbove: ['epic'] } }).grouping, 'none', 'kept for sub-tasks, not offered for stories');
+  assert.equal(openingArrangement({ store, accountId: 'anna', collectionId: 'app', offer: { ...project, levelsAbove: ['epic'] } }).grouping, 'parent', 'the epic is the stories\' parent, so by parent');
+  assert.equal(openingArrangement({ store, accountId: 'anna', collectionId: 'app', offer: { ...project, levelsAbove: ['feature', 'capability'] } }).grouping, 'none', 'a level not above the shown one is not a grouping');
+  assert.equal(offeredGrouping({ ...project, levelsAbove: ['epic'] }, 'ancestor.epic'), 'parent', 'a view by the parent level groups by parent (#s6)');
+  assert.equal(offeredGrouping({ ...project, levelsAbove: ['story', 'epic'] }, 'ancestor.epic'), 'ancestor.epic');
+  assert.equal(offeredGrouping({ ...project, levelsAbove: [] }, 'ancestor.epic'), undefined);
+  assert.equal(offeredGrouping(project, 42), undefined);
   assert.equal(isParentGrouping('ancestor.epic'), true);
   assert.equal(isParentGrouping('assignee'), false);
 });

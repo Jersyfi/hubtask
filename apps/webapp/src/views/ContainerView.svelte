@@ -66,6 +66,7 @@
     isServerGrouping,
     offeredFields,
     rollupsAsked,
+    offeredGrouping,
     offeredGroupings,
     openingArrangement,
     rememberArrangement,
@@ -1072,7 +1073,7 @@
       const done = grouping?.['done'];
       arrange({
         ...arrangement,
-        ...(typeof list === 'string' && offeredGroupings(listOffer).includes(list as ListGrouping) ? { grouping: list as ListGrouping } : {}),
+        ...(offeredGrouping(listOffer, list) ? { grouping: offeredGrouping(listOffer, list) as ListGrouping } : {}),
         ...(done === 'inline' || done === 'bottom' || done === 'hidden' ? { done } : {}),
       });
     }

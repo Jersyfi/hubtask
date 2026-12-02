@@ -147,6 +147,19 @@ export function offeredGroupings(offer: ListOffer): readonly ListGrouping[] {
 }
 
 /**
+ * A grouping a view or a kept arrangement names, as this list offers it: `ancestor.<level>` where
+ * that level is the shown level's parent groups by *Parent*, which the list offers in its place
+ * (#s6: Scrum's *Backlog by epic* over stories whose parents are the epics). Undefined where the
+ * list does not offer it.
+ */
+export function offeredGrouping(offer: ListOffer, asked: unknown): ListGrouping | undefined {
+  if (typeof asked !== 'string') return undefined;
+  const parentLevel = offer.levelsAbove?.[0];
+  const named = parentLevel !== undefined && asked === `ancestor.${parentLevel}` ? 'parent' : asked;
+  return offeredGroupings(offer).includes(named as ListGrouping) ? (named as ListGrouping) : undefined;
+}
+
+/**
  * What a template brings (L3): a list its amount, grouped by category with what is done gathered
  * at the end - the shopping list as it always was -; anything with levels its dates, people,
  * labels and the progress of its parts, where they stand.
@@ -204,11 +217,10 @@ export function openingArrangement(options: {
   if (typeof kept !== 'object' || kept === null) return fallback;
   const read = kept as Partial<Record<keyof ListArrangement, unknown>>;
   const offeredF = offeredFields(options.offer);
-  const offeredG = offeredGroupings(options.offer);
   const fields = Array.isArray(read.fields)
     ? offeredF.filter((field) => (read.fields as unknown[]).includes(field))
     : fallback.fields;
-  const grouping = offeredG.includes(read.grouping as ListGrouping) ? (read.grouping as ListGrouping) : fallback.grouping;
+  const grouping = offeredGrouping(options.offer, read.grouping) ?? fallback.grouping;
   const done = DONE_PLACEMENTS.includes(read.done as DonePlacement) ? (read.done as DonePlacement) : fallback.done;
   return { fields, grouping, done };
 }
