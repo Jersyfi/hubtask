@@ -65,7 +65,7 @@ const structureOf = (ladder, source = 'HUB', locks = {}) => ({
  * A walk of one place's settings at *Types & forms*, its ladder kept by the walk: `preview` and
  * `save` answer the structure's preview and write, given what the client sent.
  */
-async function place(t, { container, ladder, locks, preview = () => undefined, save = () => undefined, width, height, isMobile } = {}) {
+async function place(t, { container, ladder, locks, preview = () => undefined, save = () => undefined, width, height, isMobile, types = TYPES } = {}) {
   const browser = await sharedChromium(t);
   let shown = { ...container, structure: structureOf(ladder, container.type === 'HUB' ? 'HUB' : 'COLLECTION', locks) };
   const base = `/containers/${container.id}`;
@@ -73,7 +73,7 @@ async function place(t, { container, ladder, locks, preview = () => undefined, s
     modules: ['WORKFLOWS'], width, height, isMobile,
     answer: (method, path, query, body) => {
       if (path === '/levels' && method === 'GET') return { json: { data: LEVELS, release_waiting: false } };
-      if (path === '/entry-types' && method === 'GET') return { json: { data: TYPES } };
+      if (path === '/entry-types' && method === 'GET') return { json: { data: types } };
       if (path === '/tenant/modules/WORKFLOWS/options' && method === 'GET') return { json: { data: [option('own_levels', true)] } };
       if (path === base && method === 'GET') return { json: shown };
       if (path === '/containers' && query.get('type') === 'HUB' && container.type === 'HUB') return { json: { data: [shown], items: [], page: { next_cursor: null, has_more: false } } };
@@ -143,6 +143,19 @@ test('chromium: a hub adds a level of the workspace in its place and names one f
   assert.deepEqual(sent[0].body.settings.ladder.map((rung) => [rung.key, rung.name ?? null]), [['epic', null], ['feature', null], ['story', 'Ticket'], ['sub_task', null]]);
   assert.equal(sent[0].body.settings.levels, undefined, 'the old members are not sent beside the ladder');
   assert.equal(written.some((each) => each.method !== 'GET' && each.path.startsWith('/containers/') && !each.path.startsWith(`/containers/${hub.id}`)), false, 'another place is not written');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: the types table names each type\'s level as the ladder names it, and a level\'s own type by its shape\'s word, never twice (#s4, S13 finding 33)', async (t) => {
+  // As Scrum's hub: the system task level is called Story here, and the type Story stands on it.
+  const hub = { ...HUB, id: '01a0e2e0-0000-7000-8000-0000000048f1' };
+  const ladder = [{ key: 'epic', shape: 'TASK', name: null, standalone: true, nests: 0, board: false }, { key: 'task', shape: 'TASK', name: 'Story', standalone: true, nests: 0, board: true }];
+  const systemTask = { ...type('task', null, 'task', 'slate', 3), system: true, name: null };
+  const { page, errors } = await place(t, { container: hub, ladder, types: [...TYPES, systemTask] });
+  const rowOf = (key) => page.getByRole('row').filter({ has: page.locator(`[data-entry-type="${key}"]`) });
+  await rowOf('epic').waitFor({ timeout: 10_000 });
+  assert.match(await rowOf('epic').innerText(), /Epic\s+Epic/, 'the type Epic on the level Epic, as Administration → Levels puts it');
+  assert.match(await rowOf('task').innerText(), /^\s*Task\s+Story/, 'the level\'s own type by the shape\'s word, on the level the place calls Story');
   assert.deepEqual(errors(), []);
 });
 

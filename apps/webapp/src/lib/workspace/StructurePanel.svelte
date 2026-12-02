@@ -32,6 +32,7 @@
   import { customFields } from '../data/customfields.svelte.ts';
   import { fieldName, fieldsAtHub } from '../data/customfields.ts';
   import { copyKeyFor, entryTypes, offeredTypes as typesOfLevel, typesAtHub, typesShown } from '../data/entrytypes.svelte.ts';
+  import { systemKeyOf } from '../data/entrytypes.ts';
   import { countsChange, figureOffer, isComplete, type FigureKind } from '../data/figureOffer.ts';
   import { levelWords } from '../data/levels.ts';
   import { presetName, presetOrigin, presets, presetValue } from '../data/presets.svelte.ts';
@@ -674,8 +675,14 @@
       : offeredTypes.flatMap((level) => typesOfLevel(entryTypes.all, level, undefined, fileHub));
     return [...shown]
       .sort((a, b) => levelRank(a.level) - levelRank(b.level))
-      .map((type) => ({ type, name: type.name ?? levelName(type.level), level: levelName(type.level), source: typeSource(type) }));
+      .map((type) => ({ type, name: type.name ?? systemTypeName(type.level), level: levelOfType(type), source: typeSource(type) }));
   });
+  // On a ladder a type stands on its own level, or the system level of its shape, named as this
+  // place names that rung (#s4); a level's own type takes its shape's word, so it never doubles a
+  // type of the same name (S13 finding 33). Without a ladder the level's given name names both.
+  const hasLadder = $derived((values.ladder ?? structure?.settings.ladder ?? []).length > 0);
+  const levelOfType = (type: EntryType): string => (hasLadder ? rungName(type.level_key ?? systemKeyOf(type.level)) : levelName(type.level));
+  const systemTypeName = (shape: string): string => (hasLadder ? t('app.item.type_name', { type: shape }) : levelName(shape));
   const offeredKeys = (level: string): string[] => typesOfLevel(entryTypes.all, level, values.entry_types?.[level], fileHub).map((each) => each.key);
   function offerType(row: TypeRow, isOffered: boolean) {
     const keys = offeredKeys(row.type.level);
