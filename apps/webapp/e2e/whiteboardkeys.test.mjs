@@ -100,7 +100,7 @@ test('chromium: the dock is one stop, the arrows walk it, and each tool names it
   // Insert's menu, opened from the dock, keeps its arrows: the toolbar does not take them.
   await dock.getByRole('button', { name: /^Insert/ }).focus();
   await page.keyboard.press('Enter');
-  const insert = page.getByRole('menu', { name: 'Put on the board' });
+  const insert = page.getByRole('menu', { name: 'Insert' });
   await insert.waitFor({ timeout: 5_000 });
   const inMenu = () => page.evaluate(() => (document.activeElement?.closest('[role="menu"]') ? document.activeElement.textContent.trim() : undefined));
   const first = await inMenu();

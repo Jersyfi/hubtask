@@ -152,11 +152,11 @@ test('chromium 390 px: a phone\'s dock holds select, note, text, comment and ＋
   const writer = await open(browser, { width: 390, height: 844 });
   t.after(() => writer.context.close());
   assert.deepEqual(await docked(writer.page), ['select', 'STICKY', 'TEXT', 'COMMENT']);
-  assert.equal(await writer.page.getByRole('button', { name: 'Put on the board' }).count(), 1, 'the phone\'s dock has no ＋');
+  assert.equal(await writer.page.getByRole('button', { name: 'Insert' }).count(), 1, 'the phone\'s dock has no ＋');
   const reader = await open(browser, { width: 390, height: 844, writable: false });
   t.after(() => reader.context.close());
   assert.deepEqual(await docked(reader.page), ['select', 'HAND'], 'a reader\'s phone dock');
-  assert.equal(await reader.page.getByRole('button', { name: 'Put on the board' }).count(), 0, 'a reader is offered ＋');
+  assert.equal(await reader.page.getByRole('button', { name: 'Insert' }).count(), 0, 'a reader is offered ＋');
   assert.deepEqual([...writer.failures, ...reader.failures], []);
 });
 

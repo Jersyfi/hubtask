@@ -73,12 +73,12 @@
 </script>
 
 {#snippet insert()}
-  <Menu label={t('app.whiteboards.insert')} items={insertItems} onselect={insertChose} placement={{ side: 'block-start', align: 'center' }}>
+  <Menu label={t('app.whiteboards.insert_short')} items={insertItems} onselect={insertChose} placement={{ side: 'block-start', align: 'end' }}>
     {#snippet trigger(props)}
       {#if viewport.isCompact}
-        <IconButton icon="plus" label={t('app.whiteboards.insert')} data-board-insert {...props} />
+        <IconButton icon="plus" label={t('app.whiteboards.insert_short')} data-board-insert {...props} />
       {:else if isTablet}
-        <IconButton size="sm" icon="plus" label={t('app.whiteboards.insert')} data-board-insert {...props} />
+        <IconButton size="sm" icon="plus" label={t('app.whiteboards.insert_short')} data-board-insert {...props} />
       {:else}
         <Button size="sm" tone="subtle" icon="plus" data-board-insert {...props}>{t('app.whiteboards.insert_short')}</Button>
       {/if}
@@ -101,6 +101,12 @@
 {/if}
 
 <style>
+  /* Insert's menu open, its button looks pressed, as scene dock draws it: a toggle's selected look. */
+  .dock-at :global([data-board-insert][aria-expanded='true']) {
+    border-color: var(--accent-primary);
+    background: var(--accent-primary-subtle);
+    color: var(--text-brand);
+  }
   /* The dock at the foot's middle (W-2); the Dock draws itself and scrolls inside its bar. */
   .dock-at {
     position: absolute;
