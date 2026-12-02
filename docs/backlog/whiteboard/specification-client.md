@@ -1561,8 +1561,9 @@ menu; `chrome/DropOutline.svelte` draws the drop target over the islands. Decide
   and chosen. The boards come a page at a time, *More boards* reading the next (`LoadMore`). The
   frames are read from the chosen board's saved objects (`GET /whiteboards/{id}`): no lighter read
   names a board's frames - `references:resolve` echoes an anchor and looks none up. Tab passes once
-  out of the dialog after its last control, as in every `Dialog`: the native modal lets the focus
-  reach the browser's own controls there, and comes back to the dialog's first.
+  out of the dialog after its last control and the next Tab is back on its first, as in every
+  `Dialog` (the board's template dialog does the same): the native modal (`showModal`) lets the
+  focus leave the document there, and nothing of the page behind it takes the focus.
 
 ---
 
