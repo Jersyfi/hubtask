@@ -624,7 +624,8 @@ Every routed view renders exactly one page kind; the kinds take compositions in 
   `Sheet` on a phone), `DataTable` (a `Table` region: column priority 1–3 and `isHideable`, sort,
   the row as a link or a press, one quiet verb and a ⋯ menu, selection with `BulkBar`, rows
   grouped by day, the foot with the count, `LoadMore` and rows per page; list rows on a phone),
-  `ResourceGrid` and `ResourceCard` (items flat on the canvas), `SettingsSection` and `SettingRow`
+  `ResourceGrid` and `ResourceCard` (items flat on the canvas; a template's card draws its
+  ladder under the sentence as a `LadderLine`, as the gallery's tile does), `SettingsSection` and `SettingRow`
   (one region of rows, the control at its `layout.field.*` width; the only section of a page keeps
   its heading for assistive technology alone, `isTitleHidden`, so the page's title is not said
   twice; a section of cards that carry their own hairline, `content="cards"`, sets them on the
