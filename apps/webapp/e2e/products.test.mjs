@@ -195,6 +195,7 @@ function hubBackend() {
     at('KNOWLEDGE', 'comments', 'OFF', { source: 'HUB', standard: true }),
     at('KNOWLEDGE', 'verification', 'ON', { source: 'HUB' }),
     at('KNOWLEDGE', 'public_links', false, { kind: 'FLAG', source: 'DEFAULT' }),
+    at('KNOWLEDGE', 'drafts', false, { kind: 'FLAG', source: 'DEFAULT', hub_alone: true }),
     at('KNOWLEDGE', 'help_articles', 'AVAILABLE', { needs: ['SERVICE_DESK'] }),
   ];
   const options = { PLANNING: planning, KNOWLEDGE: wiki };
@@ -309,6 +310,16 @@ test('chromium: an option the workspace does not allow stays visible in the hub,
   const row = walk.page.locator('[data-module="KNOWLEDGE"] [data-option="public_links"]');
   assert.equal(await isShown(row.getByText('Not allowed in this workspace — the administrator decided.', { exact: true })), true, '“Not allowed in this workspace — the administrator decided.” is not shown');
   assert.equal(await row.getByRole('switch').getAttribute('aria-disabled'), 'true', 'an option not allowed can be switched');
+  assert.deepEqual(walk.errors(), []);
+});
+
+test('chromium: a flag each hub decides alone is a switch in the hub, never greyed for the workspace\'s reason (UC-WRK-50 check 17)', async (t) => {
+  const walk = await hubProducts(await sharedChromium(t));
+  t.after(walk.close);
+  const row = walk.page.locator('[data-module="KNOWLEDGE"] [data-option="drafts"]');
+  await row.getByRole('switch').waitFor({ timeout: 10_000 });
+  assert.notEqual(await row.getByRole('switch').getAttribute('aria-disabled'), 'true', 'the hub cannot switch its own drafts');
+  assert.equal(await row.getByText('Not allowed in this workspace — the administrator decided.', { exact: true }).count(), 0, 'greyed for a decision nobody took');
   assert.deepEqual(walk.errors(), []);
 });
 

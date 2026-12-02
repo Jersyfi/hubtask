@@ -20,9 +20,10 @@ const BELOW_WORKSPACE: ReadonlySet<string> = new Set(['HUB', 'COLLECTION']);
  * names its level; an option held off at the workspace, or a flag nobody above switched on, is not
  * allowed by the administrator (`module.option_off`).
  */
-export function notAllowedHere(option: Pick<ModuleOption, 'value' | 'source' | 'locked_by'>): { readonly tag: string; readonly reason: string } | undefined {
+export function notAllowedHere(option: Pick<ModuleOption, 'value' | 'source' | 'locked_by' | 'hub_alone'>): { readonly tag: string; readonly reason: string } | undefined {
   const isOff = option.value === 'OFF' || option.value === false;
-  if (!isOff || BELOW_WORKSPACE.has(option.source)) return undefined;
+  // A flag each hub decides alone is off until the hub switches it on; nobody above decided it.
+  if (!isOff || BELOW_WORKSPACE.has(option.source) || option.hub_alone) return undefined;
   return lockOf(option) ?? { tag: 'app.products.hub_not_allowed', reason: 'app.products.hub_not_allowed_reason' };
 }
 

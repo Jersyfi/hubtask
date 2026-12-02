@@ -63,3 +63,8 @@ test('what an option holds is said kind by kind, and nothing where it holds noth
   assert.equal(heldWords([{ kind: 'sprints', count: 0 }], t), undefined);
   assert.equal(heldWords(undefined, t), undefined);
 });
+
+test('a flag each hub decides alone is never barred for the workspace\'s reason (UC-WRK-50 check 17)', () => {
+  assert.equal(notAllowedHere({ value: false, source: 'DEFAULT', hub_alone: true }), undefined);
+  assert.deepEqual(notAllowedHere({ value: false, source: 'DEFAULT', hub_alone: false }), { tag: 'app.products.hub_not_allowed', reason: 'app.products.hub_not_allowed_reason' });
+});
