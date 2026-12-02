@@ -349,6 +349,9 @@ test('chromium 1280 px: Today offers the products that are off, and hides them f
   await more.waitFor({ timeout: 10_000 });
   const names = (await more.locator('.offer-name').allTextContents()).map((name) => name.trim());
   assert.deepEqual(names, ['Planning', 'Posts', 'Whiteboards', 'Service desk', 'Assets', 'Time', 'Goals', 'Insight', 'Agents'], JSON.stringify(names));
+  // Each product says the line its card says everywhere (#s10g, the catalogue rule).
+  const planning = more.getByRole('listitem').filter({ hasText: 'Planning' });
+  assert.equal((await planning.locator('.offer-what').textContent())?.trim(), 'Projects with dates, sprints or both.');
   await more.getByRole('listitem').filter({ hasText: 'Whiteboards' }).getByRole('button', { name: /Try it/u }).click();
   await page.waitForFunction(() => location.pathname === '/whiteboards', null, { timeout: 5_000 });
   await page.getByRole('button', { name: 'Switch Whiteboards on' }).waitFor({ timeout: 5_000 });

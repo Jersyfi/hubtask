@@ -74,6 +74,7 @@
   import { TIMER, elapsedMinutes, minutesText, time, weekPath, weekStartOf } from '../lib/data/time.svelte.ts';
   import { todayIn } from '../lib/i18n/zone.ts';
   import { toast } from '../lib/frame/toasts.svelte.ts';
+  import { productCodes } from '../lib/product/catalogue.ts';
   import { moreInHubtask } from '../lib/product/home.ts';
   import { products } from '../lib/navigation.ts';
   import { tryTemplateOf } from '../lib/product/templates.ts';
@@ -983,7 +984,7 @@
                   <span class="offer-mark" aria-hidden="true"><Icon name={product.icon} size="sm" /></span>
                   <span class="offer-words">
                     <a class="offer-name" href={product.path}>{t(product.code)}</a>
-                    <span class="offer-what">{t(`app.modules.hint_${product.module.toLowerCase()}`)}</span>
+                    <span class="offer-what">{t(productCodes(product.module).about)}</span>
                   </span>
                 </li>
               {/each}
@@ -1003,7 +1004,7 @@
                     <span class="offer-mark" aria-hidden="true"><Icon name={product.icon} size="sm" /></span>
                     <span class="offer-words">
                       <span class="offer-name">{t(product.code)}</span>
-                      <span class="offer-what">{t(`app.modules.hint_${product.module.toLowerCase()}`)}</span>
+                      <span class="offer-what">{t(productCodes(product.module).about)}</span>
                     </span>
                     <span class="offer-try">{t('app.today.more_try')}</span>
                   </button>
