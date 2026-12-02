@@ -26571,7 +26571,7 @@ type SearchAllHit struct {
 	// Status An entry's or a ticket's workflow status key, which the client names as its board and list do; null where the entry stands in no workflow and for every other kind.
 	Status *string `json:"status"`
 
-	// Tile What its tile shows: an entry's or a ticket's level (TASK, WORK_PACKAGE, ACTIVITY), a page's or a post's icon, an inventory object's object type key, a file's media type, a person's account kind.
+	// Tile What its tile shows: an entry's or a ticket's shape (TASK, WORK_PACKAGE, ACTIVITY), a page's or a post's icon, an inventory object's object type key, a file's media type, a person's account kind.
 	Tile *string `json:"tile"`
 
 	// Title The title, a name, a file name, or for a comment the title of what it is on.
@@ -28573,7 +28573,7 @@ type TrashEntry struct {
 	// PurgeAfter The earliest moment the automatic removal takes it, unless a legal hold or a restriction of processing keeps it (`held`): the workspace's trash period from `deleted_at`, and never sooner than the longest a device may stay offline, so that every device has learnt of the deletion first. The removal runs on its own schedule, so it goes at the first run after this moment. Deleting it for good or emptying the trash takes it at once.
 	PurgeAfter time.Time `json:"purge_after"`
 
-	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page, WHITEBOARD for a whiteboard, GOAL for a goal, DASHBOARD for a dashboard, SPRINT for a sprint, RELEASE for a release and TIME_RECORD for a time record.
+	// Subtype HUB or COLLECTION for a container, an entry's shape TASK, WORK_PACKAGE or ACTIVITY, PAGE for a page, WHITEBOARD for a whiteboard, GOAL for a goal, DASHBOARD for a dashboard, SPRINT for a sprint, RELEASE for a release and TIME_RECORD for a time record.
 	Subtype string `json:"subtype"`
 
 	// Title The container's name, the entry's, the page's, the whiteboard's or the goal's title, the dashboard's, the sprint's or the release's name, a time record's note.
@@ -46175,7 +46175,7 @@ type ClientInterface interface {
 	//
 	// A `POST` and no `GET`. What somebody is looking for is their content, and a query string
 	// travels through access logs, proxies and browser history; the same words in a body do
-	// not. What is searched is entries - tasks, work packages and activities - which is what
+	// not. What is searched is entries on any level, which is what
 	// `searchItems` says.
 	//
 	// Takes any type of body and a specified content type.
@@ -46210,7 +46210,7 @@ type ClientInterface interface {
 	//
 	// A `POST` and no `GET`. What somebody is looking for is their content, and a query string
 	// travels through access logs, proxies and browser history; the same words in a body do
-	// not. What is searched is entries - tasks, work packages and activities - which is what
+	// not. What is searched is entries on any level, which is what
 	// `searchItems` says.
 	//
 	// Takes a body of the `application/json` content type.
@@ -70519,7 +70519,7 @@ func (c *Client) ReplaceScimUserWithApplicationScimPlusJSONBody(ctx context.Cont
 //
 // A `POST` and no `GET`. What somebody is looking for is their content, and a query string
 // travels through access logs, proxies and browser history; the same words in a body do
-// not. What is searched is entries - tasks, work packages and activities - which is what
+// not. What is searched is entries on any level, which is what
 // `searchItems` says.
 //
 // Takes any type of body and a specified content type.
@@ -70564,7 +70564,7 @@ func (c *Client) SearchItemsWithBody(ctx context.Context, contentType string, bo
 //
 // A `POST` and no `GET`. What somebody is looking for is their content, and a query string
 // travels through access logs, proxies and browser history; the same words in a body do
-// not. What is searched is entries - tasks, work packages and activities - which is what
+// not. What is searched is entries on any level, which is what
 // `searchItems` says.
 //
 // Takes a body of the `application/json` content type.
@@ -131070,7 +131070,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A `POST` and no `GET`. What somebody is looking for is their content, and a query string
 	// travels through access logs, proxies and browser history; the same words in a body do
-	// not. What is searched is entries - tasks, work packages and activities - which is what
+	// not. What is searched is entries on any level, which is what
 	// `searchItems` says.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -131105,7 +131105,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A `POST` and no `GET`. What somebody is looking for is their content, and a query string
 	// travels through access logs, proxies and browser history; the same words in a body do
-	// not. What is searched is entries - tasks, work packages and activities - which is what
+	// not. What is searched is entries on any level, which is what
 	// `searchItems` says.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -197994,7 +197994,7 @@ func (c *ClientWithResponses) ReplaceScimUserWithApplicationScimPlusJSONBodyWith
 //
 // A `POST` and no `GET`. What somebody is looking for is their content, and a query string
 // travels through access logs, proxies and browser history; the same words in a body do
-// not. What is searched is entries - tasks, work packages and activities - which is what
+// not. What is searched is entries on any level, which is what
 // `searchItems` says.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -198035,7 +198035,7 @@ func (c *ClientWithResponses) SearchItemsWithBodyWithResponse(ctx context.Contex
 //
 // A `POST` and no `GET`. What somebody is looking for is their content, and a query string
 // travels through access logs, proxies and browser history; the same words in a body do
-// not. What is searched is entries - tasks, work packages and activities - which is what
+// not. What is searched is entries on any level, which is what
 // `searchItems` says.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).

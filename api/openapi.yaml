@@ -7,7 +7,7 @@ openapi: 3.1.0
 info:
   title: Hubtask API
   version: 0.1.0
-  summary: Task management with Hub / Collection / Task / Work Package / Activity
+  summary: The work suite that starts as a list and a note - hubs, collections and entries on the levels a workspace names
   description: |
     The Hubtask API contract (API first). This file is the single source of truth: server
     interfaces and client SDKs are generated from it.
@@ -22134,7 +22134,7 @@ paths:
 
         A `POST` and no `GET`. What somebody is looking for is their content, and a query string
         travels through access logs, proxies and browser history; the same words in a body do
-        not. What is searched is entries - tasks, work packages and activities - which is what
+        not. What is searched is entries on any level, which is what
         `searchItems` says.
       requestBody:
         required: true
@@ -35165,7 +35165,7 @@ components:
         tile:
           type: [string, "null"]
           description: >
-            What its tile shows: an entry's or a ticket's level (TASK, WORK_PACKAGE, ACTIVITY), a page's or a post's icon,
+            What its tile shows: an entry's or a ticket's shape (TASK, WORK_PACKAGE, ACTIVITY), a page's or a post's icon,
             an inventory object's object type key, a file's media type, a person's account kind.
         snippet: { type: [string, "null"], description: "The passage that matched, the words found between « and »; for pages, posts, comments, and entries and tickets whose notes hold a word asked for." }
         state:
@@ -44962,7 +44962,7 @@ components:
         subtype:
           type: string
           description: >
-            HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE
+            HUB or COLLECTION for a container, an entry's shape TASK, WORK_PACKAGE or ACTIVITY, PAGE
             for a page, WHITEBOARD for a whiteboard, GOAL for a goal, DASHBOARD for a dashboard,
             SPRINT for a sprint, RELEASE for a release and TIME_RECORD for a time record.
         hub_id:
