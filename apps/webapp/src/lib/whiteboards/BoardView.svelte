@@ -11,26 +11,22 @@
   import { Button } from '@hubtask/design-system/components';
   import { LiveDocument, type LiveSocket } from '@hubtask/editor';
   import type { ReferenceTarget, WhiteboardRead } from '@hubtask/sync-engine';
-  import {
-    Board, Doc, SIZED_KINDS, tableText, bounds, drawingOrder, isKnownKind, lineLook, linkHost, outlinePath, plainOf, strokePath, strokeWidthOf, turnTransform, withinFrame, wordsBox, wordsTop,
-    type Chip, type Element,
-  } from '@hubtask/whiteboard';
+  import { Board, Doc, SIZED_KINDS, tableText, bounds, drawingOrder, linkHost, plainOf, withinFrame, type Chip, type Element, type Viewport } from '@hubtask/whiteboard';
 
   import { accounts } from '../data/accounts.svelte.ts';
   import { engine } from '../data/engine.ts';
+  import { media } from '../data/media.svelte.ts';
+  import { firstPageOf, type FirstPage } from '../files/firstPage.ts';
+  import { viewOf as fileViewOf } from '../files/viewing.ts';
+  import { formatFileSize } from '../i18n/bytes.ts';
   import { resolveRequest } from '../data/links.svelte.ts';
   import { resource } from '../data/resource.svelte.ts';
   import { BOARD_COLOURS, boardInWords, boardPath, cardEntries, chipLabel, whiteboards } from '../data/whiteboards.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
   import { Layouts, measurer } from './stage/measure.ts';
-  import Connector from './stage/render/Connector.svelte';
+  import BoardSvg from './stage/BoardSvg.svelte';
   import type { RenderContext } from './stage/render/context.ts';
-  import Heads from './stage/render/Heads.svelte';
-  import Shape from './stage/render/Shape.svelte';
-  import Table from './stage/render/Table.svelte';
-  import Unknown from './stage/render/Unknown.svelte';
-  import Words from './stage/render/Words.svelte';
 
   interface Props {
     boardId: string;
@@ -47,8 +43,9 @@
   const board = $derived(read.state.status === 'ready' ? read.state.data : undefined);
   const refusal = $derived(read.state.status === 'failed' ? renderProblem(read.state.error, messages).message : undefined);
 
-  /** The embed chooses nothing. */
+  /** The embed chooses nothing and counts no votes. */
   const NONE_CHOSEN = { chosen: new Set<string>() };
+  const NO_VOTES: ReadonlyMap<string, number> = new Map();
 
   const doc = new Doc();
   const model = new Board(doc);
@@ -79,7 +76,24 @@
   const elements = $derived(frameElement ? withinFrame(all, frameElement) : all);
   const byId = $derived(new Map(elements.map((e) => [e.id, e])));
   const area = $derived(bounds(elements));
-  const viewBox = $derived(area ? `${area.left - 24} ${area.top - 40} ${area.right - area.left + 48} ${area.bottom - area.top + 64}` : '0 0 400 200');
+  /** The drawing fitted to what it shows, with room for a frame's name above (§8.6). */
+  const view = $derived<Viewport>(area ? { x: area.left - 24, y: area.top - 40, width: area.right - area.left + 48, height: area.bottom - area.top + 64, zoom: 1 } : { x: 0, y: 0, width: 400, height: 200, zoom: 1 });
+  const viewBox = $derived(`${view.x} ${view.y} ${view.width} ${view.height}`);
+
+  // Pictures and files as the board asks for them (§8.6): their records, and each PDF card's first page.
+  const mediaIds = $derived(elements.filter((e) => e.kind === 'FILE' || e.kind === 'IMAGE').map((e) => e.media_id).join(','));
+  $effect(() => {
+    const ids = mediaIds;
+    if (ids) untrack(() => media.resolve(ids.split(',')));
+  });
+  let firstPages = $state<Record<string, FirstPage>>({});
+  $effect(() => {
+    for (const e of elements) {
+      const record = e.kind === 'FILE' ? media.recordOf(e.media_id) : undefined;
+      if (!record || untrack(() => record.id in firstPages) || fileViewOf(record) !== 'pdf') continue;
+      void firstPageOf(record.id, record.size).then((page) => { if (page) firstPages = { ...firstPages, [record.id]: page }; });
+    }
+  });
 
   const entryIds = $derived(cardEntries(elements).join(','));
   $effect(() => {
@@ -136,11 +150,18 @@
     detail: () => 'words',
     card: (e) => (e.target ? cards.get(e.target.id.toLowerCase()) : undefined),
     personName: (account) => accounts.nameOf(account) ?? '',
-    cover: () => undefined,
-    record: () => undefined,
-    fileName: () => undefined,
-    firstPage: () => undefined,
-    fileLine: () => '',
+    isInteractive: false,
+    cover: (id) => media.coverUrl(id, Date.now()),
+    record: (id) => media.recordOf(id),
+    fileName: (id) => media.fileNameOf(id),
+    firstPage: (id) => firstPages[id],
+    fileLine: (id) => {
+      const record = media.recordOf(id);
+      if (!record) return '';
+      const size = formatFileSize(record.size, messages.locale, t);
+      const pages = firstPages[record.id]?.pages;
+      return pages ? `${t('app.whiteboards.file_pages', { count: String(pages) })} · ${size}` : size;
+    },
     openEntry: () => {},
     tick: () => {},
     openFile: () => {},
@@ -179,39 +200,9 @@
       <p class="quiet">{t('whiteboards.frame_not_found')}</p>
     {:else}
       <svg class="picture" {viewBox} role="img" aria-label={t('app.whiteboards.canvas_live', { title: board.title, count: String(elements.length) })} aria-describedby={said.length > 0 ? wordsId : undefined}>
-        <defs><Heads {elements} {ctx} /></defs>
-        {#each elements as e (e.id)}
-          <!-- A turned object turned about its centre, as the board draws it (§5.1); a shape's renderer turns its own. -->
-          <g transform={e.kind === 'SHAPE' ? undefined : turnTransform(e)}>
-          {#if !isKnownKind(e.kind)}
-            <Unknown element={e} ctx={NONE_CHOSEN} />
-          {:else if e.kind === 'FRAME'}
-            <path class={`frame width-${lineLook(e).width.toLowerCase()} style-${lineLook(e).style.toLowerCase()}`} d={outlinePath(e)} style:stroke={colour(e, 'fg')} />
-            <text x={e.x} y={e.y - 8} class="frame-name">{e.text}</text>
-          {:else if e.kind === 'CONNECTOR'}
-            <Connector element={e} {ctx} />
-          {:else if e.kind === 'SHAPE'}
-            <Shape element={e} {ctx} />
-          {:else if e.kind === 'TABLE'}
-            <Table element={e} {ctx} />
-          {:else if e.kind === 'STROKE'}
-            <path class={`stroke style-${lineLook(e).style.toLowerCase()}`} class:highlighter={e.pen === 'HIGHLIGHTER'} d={strokePath(e)} style:stroke={colour(e, 'fg')} style:stroke-width={String(strokeWidthOf(e))} />
-          {:else if e.kind === 'CARD' || e.kind === 'LINK'}
-            {@const target = e.target ? cards.get(e.target.id.toLowerCase()) : undefined}
-            <path class="card" d={outlinePath(e)} />
-            <text x={e.x + 12} y={e.y + 26} class="words">
-              {e.kind === 'LINK' ? linkHost(e.url ?? '') : target?.available ? target.title : t('app.whiteboards.card_unavailable')}
-            </text>
-          {:else}
-            {#if e.kind !== 'TEXT'}<path class={`object ${e.kind.toLowerCase()}`} d={outlinePath(e)} style:fill={colour(e, 'bg')} />{/if}
-            <!-- The board's own lines, from the measurer it draws with (§4.2). -->
-            {#if e.text}
-              {@const laid = laidOut(e)}
-              <Words layout={laid} originX={wordsBox(e).left} originY={wordsTop(e, laid)} detail="words" isLive />
-            {/if}
-          {/if}
-          </g>
-        {/each}
+        <!-- The board's own drawing, every kind by its renderer, nothing chosen or overlaid (§8.6, S-14). -->
+        <BoardSvg {view} isLifted isGridOn={false} shown={elements} {ctx} votes={NO_VOTES} voteX={() => 0} guides={[]} gaps={[]} moving={undefined} framing={undefined} drafting={undefined}
+          marquee={undefined} pen="PEN" connecting={undefined} handled={undefined} isWritable={false} onhandle={() => {}} pins={[]} openThread={undefined} onpin={() => {}} peers={[]} edges={undefined} />
       </svg>
       {#if said.length > 0}
         <details class="said" id={wordsId} data-board-words>
@@ -234,25 +225,6 @@
   .name { font-weight: var(--fw-semibold); }
   .quiet { margin: 0; color: var(--text-secondary); }
   .picture { inline-size: 100%; max-block-size: calc(var(--sp-1600) * 4); }
-  /* A frame's edge and a stroke's line at their width and style, as the board draws them (BoardSvg). */
-  .frame { fill: none; stroke: var(--border-strong); }
-  .frame.width-thin { stroke-width: var(--layout-line-thin); }
-  .frame.width-medium { stroke-width: var(--layout-line-medium); }
-  .frame.width-thick { stroke-width: var(--layout-line-thick); }
-  :is(.frame, .stroke).style-dashed { stroke-dasharray: calc(4 * var(--layout-line-medium)) calc(3 * var(--layout-line-medium)); }
-  :is(.frame, .stroke).style-dotted { stroke-dasharray: 0 calc(3 * var(--layout-line-medium)); stroke-linecap: round; }
-  .frame-name { fill: var(--text-secondary); font-size: var(--fs-100); font-weight: var(--fw-semibold); }
-  .stroke { fill: none; stroke: var(--text-primary); stroke-linecap: round; stroke-linejoin: round; }
-  .stroke.highlighter { stroke-opacity: 0.4; }
-  .object { fill: var(--bg-raised); }
-  .card { fill: var(--bg-raised); stroke: var(--border-default); }
-  .words { fill: var(--text-primary); font-size: var(--fs-100); }
-  .picture :global(.laid) { fill: var(--text-primary); font-family: var(--font-ui); font-weight: var(--fw-text); white-space: pre; }
-  .picture :global(.laid .bold) { font-weight: var(--fw-semibold); }
-  .picture :global(.laid .italic) { font-style: italic; }
-  .picture :global(.laid .strike) { text-decoration: line-through; }
-  .picture :global(.laid .link) { fill: var(--text-brand); text-decoration: underline; }
-  .picture :global(.chip) { fill: var(--bg-surface-sunken); }
   .said { font-size: var(--fs-075); color: var(--text-secondary); }
   .said summary { cursor: pointer; }
   .part { margin: var(--sp-100) 0 0; font-size: var(--fs-075); font-weight: var(--fw-semibold); color: var(--text-primary); }

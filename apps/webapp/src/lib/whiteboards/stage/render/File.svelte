@@ -28,12 +28,12 @@
   {/if}
   <text x={e.x + 12} y={e.y + e.height - foot + 24} class="words">{lines(ctx.fileName(e.media_id) ?? t('app.whiteboards.card_unavailable'), e.width - 48, 14)[0] ?? ''}</text>
   <text x={e.x + 12} y={e.y + e.height - foot + 46} class="key">{e.text ? (lines(e.text, e.width - 48, 11)[0] ?? '') : ctx.fileLine(e.media_id)}</text>
-  <g
+  {#if ctx.isInteractive !== false}<g
     role="button"
     tabindex="-1"
     class="open"
     aria-label={t('app.whiteboards.file_open', { name: ctx.fileName(e.media_id) ?? '' })}
     onclick={() => ctx.openFile(e.media_id)}
     onkeydown={(event) => { if (event.key === 'Enter') ctx.openFile(e.media_id); }}
-  ><text x={e.x + e.width - 12} y={e.y + e.height - foot + 24} text-anchor="end" class="open">↗</text></g>
+  ><text x={e.x + e.width - 12} y={e.y + e.height - foot + 24} text-anchor="end" class="open">↗</text></g>{/if}
 </g>

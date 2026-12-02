@@ -20,11 +20,11 @@
     {@const person = target.assignee_id ? ctx.personName(target.assignee_id) : ''}
     <!-- A note made a task is that task, live: key, person, status and tick (W-6). The key opens it. -->
     <rect class="card-top" x={e.x} y={e.y} width={e.width} height="3" />
-    <a
+    {#if ctx.isInteractive !== false}<a
       href={`/items/${target.id}`}
       onclick={(event) => { event.preventDefault(); ctx.openEntry(target.id); }}
       aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}
-    ><text x={e.x + 12} y={e.y + 24} class="key open-key">{target.key ?? '↗'}</text></a>
+    ><text x={e.x + 12} y={e.y + 24} class="key open-key">{target.key ?? '↗'}</text></a>{:else}<text x={e.x + 12} y={e.y + 24} class="key">{target.key ?? ''}</text>{/if}
     {#each lines(target.title ?? '', e.width - 36, 14).slice(0, Math.max(1, Math.floor((e.height - 76) / 18))) as row, i (i)}
       <text x={e.x + 12} y={e.y + 48 + i * 18} class="words">{row}</text>
     {/each}
