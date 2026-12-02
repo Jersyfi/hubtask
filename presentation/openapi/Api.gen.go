@@ -29416,7 +29416,7 @@ type WorkItemCreate struct {
 	EntryType *string               `json:"entry_type,omitempty"`
 	LabelIds  *[]openapi_types.UUID `json:"label_ids,omitempty"`
 
-	// Level A level of the collection's ladder, of the shape `type` names. Omitted: under a parent the first level the ladder allows there for that shape; without one the ladder's first standalone level of that shape. An old client's `type: TASK` lands there.
+	// Level A level of the collection's ladder, of the shape `type` names. Omitted: under a parent the first level the ladder allows there for that shape; without one the ladder's first standalone level of that shape. An old client's `type: TASK` lands there. With an `entry_type` named, its own level where it has one, else the first such level that offers it.
 	Level     *string               `json:"level,omitempty"`
 	MemberIds *[]openapi_types.UUID `json:"member_ids,omitempty"`
 	Notes     *string               `json:"notes,omitempty"`

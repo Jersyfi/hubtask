@@ -666,6 +666,38 @@ func (h CreateWorkItem) scopeOf(
 	return collection, containerPath(collection), nil
 }
 
+// levelOfType is the level an entry of a named type lands on where the create names none (choice
+// 790): the type's own level where it has one, else the first level the ladder allows here whose
+// rung offers the type - so a template's sample story lands on the Story level, not on the Epic
+// level above it. Empty leaves the ladder's default, which then answers as it always did.
+func (h CreateWorkItem) levelOfType(
+	ctx context.Context, collection domain.Container, parent *domain.WorkItem, hierarchy service.Hierarchy,
+	shape domain.ItemType, key string,
+) (string, error) {
+	if h.EntryTypes != nil {
+		rows, err := h.EntryTypes.List(ctx)
+		if err != nil {
+			return "", err
+		}
+		if t, found := domain.NewEntryTypes(rows).Find(key); found && t.LevelKey != "" {
+			if _, offered := hierarchy.Rung(t.LevelKey); offered {
+				return t.LevelKey, nil
+			}
+		}
+	}
+	offer, err := h.Gate.placing(ctx, collection, parent)
+	if err != nil || !offer.wired {
+		return "", err
+	}
+	chosen, err := hierarchy.DefaultLevelWhere(parent, shape, func(rung domain.Level) bool {
+		return slices.Contains(offer.entryTypesOn(shape, rung.LevelKey()), key)
+	})
+	if err != nil {
+		return "", nil
+	}
+	return chosen, nil
+}
+
 // build reads the state the placement depends on and turns the command into an item. It runs
 // inside the write transaction, so what it checked is still true when the row is written.
 func (h CreateWorkItem) build(
@@ -693,7 +725,13 @@ func (h CreateWorkItem) build(
 	if err != nil {
 		return domain.WorkItem{}, err
 	}
-	placement, level, err := placeOn(ctx, h.Items, hierarchy, parent, cmd.Level, cmd.Type)
+	asked := cmd.Level
+	if asked == "" && cmd.EntryType != "" {
+		if asked, err = h.levelOfType(ctx, collection, parent, hierarchy, cmd.Type, cmd.EntryType); err != nil {
+			return domain.WorkItem{}, err
+		}
+	}
+	placement, level, err := placeOn(ctx, h.Items, hierarchy, parent, asked, cmd.Type)
 	if err != nil {
 		return domain.WorkItem{}, err
 	}
@@ -1229,7 +1267,8 @@ func (h CreateWorkItem) Descriptor() usecase.Descriptor {
 				Name: "level", Kind: usecase.KindString,
 				Description: "The key of a level of the collection's ladder, of the shape type names. " +
 					"Omitted: under a parent the first level the ladder allows there for that shape, " +
-					"without one its first standalone level of that shape.",
+					"without one its first standalone level of that shape; with an entry_type named, its " +
+					"own level where it has one, else the first such level that offers it.",
 			},
 			{
 				Name: "entry_type", Kind: usecase.KindString,

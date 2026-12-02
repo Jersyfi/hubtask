@@ -61,8 +61,14 @@ func (h Hierarchy) BoardLevel() string {
 // under a parent the first level the ladder allows there for that shape, without one the
 // ladder's first standalone level of that shape - so an old client's type=TASK lands there.
 func (h Hierarchy) DefaultLevel(parent *work.WorkItem, shape work.ItemType) (string, error) {
+	return h.DefaultLevelWhere(parent, shape, nil)
+}
+
+// DefaultLevelWhere is DefaultLevel among the rungs accept takes, nil taking every one: an entry
+// of a named type lands on the first level that offers its type (choice 790).
+func (h Hierarchy) DefaultLevelWhere(parent *work.WorkItem, shape work.ItemType, accept func(work.Level) bool) (string, error) {
 	for _, rung := range h.ladder {
-		if rung.Type != shape {
+		if rung.Type != shape || accept != nil && !accept(rung) {
 			continue
 		}
 		if parent == nil && rung.Standalone {
