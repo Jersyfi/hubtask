@@ -148,6 +148,7 @@
   gridlines={mode === 'empty' ? [] : gridlines}
   today="2026-09-11"
   todayLabel="Today is Friday 11 September"
+  todayMark={mode === 'gantt' ? 'Today' : undefined}
   undatedLabel={isTrayFolded ? '2 without dates' : 'Not on the axis yet'}
   {isTrayFolded}
   emptyLabel="Nothing to place here. Give an entry a due date and it appears."

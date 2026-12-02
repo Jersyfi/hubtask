@@ -85,3 +85,9 @@ test('a numbered tree opens at its widest title step, as the scene\'s entry colu
   assert.match(source, /let fitting = isNumbered \? TITLE_STEPS - 1 : 1;/);
   assert.match(source, /for \(let step = TITLE_STEPS - 1; step > fitting; step -= 1\) \{/);
 });
+
+test('the word on the today line keeps a line of the axis to itself, under the ticks\' labels', () => {
+  assert.match(markup, /<div class="axis" bind:this=\{axis\} data-marked=\{todayMark \? '' : undefined\}>/);
+  assert.match(style, /\.axis\[data-marked\] \.tick \{ padding-block-end: calc\(var\(--sp-025\) \+ var\(--fs-075\) \* var\(--lh-normal\)\); \}/);
+  assert.match(style, /\.today-mark \{[^}]*inset-block-end: var\(--sp-025\);/);
+});

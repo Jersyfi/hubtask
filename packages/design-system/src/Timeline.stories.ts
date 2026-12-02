@@ -96,6 +96,6 @@ export const levelColours: Story = {
 export const yearScale: Story = {
   name: 'Three years, ruled by years',
   about:
-    'The zoom runs from a day to a year: a quarter shows a year ruled by quarters, a year shows three ruled by years. Each column is still a day, at a width the scale chooses.',
+    'The zoom runs from a day to a year: a quarter shows a year ruled by quarters, a year shows three ruled by years. Each column is still a day, at a width the scale chooses. The word on the today line keeps a line of the axis to itself, under the ticks\' labels, so it never runs into the next one.',
   args: { mode: 'gantt', scale: 'year' },
 };

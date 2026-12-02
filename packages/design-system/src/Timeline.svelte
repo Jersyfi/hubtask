@@ -768,7 +768,7 @@
           {#each outline as column (column.id)}<span class="outline-cell" data-narrow={column.isNarrow ? '' : undefined}>{column.label}</span>{/each}
         </div>
       {/if}
-      <div class="axis" bind:this={axis}>
+      <div class="axis" bind:this={axis} data-marked={todayMark ? '' : undefined}>
         {#each columns as column (column)}
           <span
             class="tick"
@@ -1015,9 +1015,12 @@
   /* Today is the one mark that runs through the whole picture, so that a bar is read against it
      without counting columns. Rule 3: it is drawn on the axis and said in words below. */
   .tick[data-today] { position: relative; border-inline-start: var(--bw-ring) solid var(--accent-primary); }
+  /* The word on the today line keeps a line of the axis to itself, under the ticks' labels: on the
+     labels' line it ran into the next tick's label wherever columns are narrow. */
+  .axis[data-marked] .tick { padding-block-end: calc(var(--sp-025) + var(--fs-075) * var(--lh-normal)); }
   .today-mark {
     position: absolute;
-    inset-block-end: 0;
+    inset-block-end: var(--sp-025);
     inset-inline-start: var(--sp-050);
     color: var(--accent-primary);
     font-size: var(--fs-075);
