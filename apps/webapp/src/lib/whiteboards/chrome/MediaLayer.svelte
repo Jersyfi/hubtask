@@ -4,7 +4,7 @@
   // Files on their way onto the board (§8.2–§8.4, scene media): each upload's placeholder at its
   // box with its name, how far it is and *Cancel*, or why it failed with *Try again* and *Remove*;
   // a PDF's small menu at the drop: as its card or as its pages. Under the islands, as the objects are.
-  import { Button, ContextMenu, Icon, ProgressBar, type MenuItem } from '@hubtask/design-system/components';
+  import { Button, ContextMenu, Icon, ProgressBar, tokenLength, type MenuItem } from '@hubtask/design-system/components';
 
   import { messages, t } from '../../i18n/i18n.svelte.ts';
   import { formatCount } from '../../i18n/number.ts';
@@ -14,6 +14,10 @@
   const { store, room }: { store: BoardStore; room: HTMLElement | null } = $props();
 
   const view = $derived(store.view);
+  // A placeholder as wide as its box starts at the box's start; a narrower box's placeholder, at
+  // its least width, is centred on the box - the act's cells leave that room (place.ts, actLayout).
+  const least = tokenLength('--layout-upload-least');
+  const startOf = (each: { x: number; width: number }) => (each.width * view.zoom >= least ? (each.x - view.x) * view.zoom : (each.x + each.width / 2 - view.x) * view.zoom - least / 2);
   const percent = $derived(new Intl.NumberFormat(messages.locale, { style: 'percent', maximumFractionDigits: 0 }));
   const shareOf = (each: { sent: number; total: number }) => (each.total > 0 ? Math.min(1, each.sent / each.total) : 0);
   // A transport that cannot stream the bytes says how far only at the end: until a share is told,
@@ -36,7 +40,7 @@
     role="group"
     aria-label={each.name}
     data-board-upload
-    style:transform={`translate(${(each.x + each.width / 2 - view.x) * view.zoom}px, ${(each.y + each.height / 2 - view.y) * view.zoom}px)`}
+    style:transform={`translate(${startOf(each)}px, ${(each.y + each.height / 2 - view.y) * view.zoom}px)`}
     style:inline-size={`${each.width * view.zoom}px`}
   >
     {#if each.problem}
@@ -71,12 +75,12 @@
 />
 
 <style>
-  /* A placeholder stands centred on its box, at the board's zoom, on the sunken surface (scene media). */
+  /* A placeholder stands on its box, at the board's zoom, on the sunken surface (scene media); never wider than the board's view. */
   /* At least as large as its name, its share and Cancel need however far out the board is: the act's cells are laid this far apart (place.ts). */
-  .upload { position: absolute; inset-block-start: 0; inset-inline-start: 0; transform-origin: 0 0; box-sizing: border-box; min-inline-size: var(--layout-upload-least); max-inline-size: 100%; min-block-size: var(--layout-upload-least-block); display: flex; flex-direction: column; gap: var(--sp-050); padding: var(--sp-100) var(--sp-150); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
+  .upload { position: absolute; inset-block-start: 0; inset-inline-start: 0; transform-origin: 0 0; box-sizing: border-box; min-inline-size: var(--layout-upload-least); max-inline-size: calc(100% - 2 * var(--sp-300)); min-block-size: var(--layout-upload-least-block); display: flex; flex-direction: column; gap: var(--sp-050); padding: var(--sp-100) var(--sp-150); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
   /* The name in the primary tone, the reason in the secondary, both kept inside the box (scene media). */
-  /* design-system-lint-ignore: centred on its box on the board, whose x runs one way in every language. */
-  .upload { translate: -50% -50%; }
+  /* Centred on its box's middle line. */
+  .upload { translate: 0 -50%; }
   .upload.failed { border: var(--bw-thick) dashed var(--status-danger-border); border-radius: var(--r-xs); background: var(--status-danger-surface); color: var(--text-primary); }
   .upload.failed .sub { color: var(--text-secondary); font-size: var(--fs-075); overflow-wrap: anywhere; }
   .upload.failed :global(svg) { flex: none; color: var(--status-danger-text); }

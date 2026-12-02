@@ -143,9 +143,10 @@ export function actLayout(
   const z = view.zoom;
   const cells = sizes.map((s) => ({ width: Math.max(s.width, least.width / z), height: Math.max(s.height, least.height / z) }));
   // The column count that shows the most placeholders whole - as wide as their box, at least the
-  // least size - once the view shows the act's start; between equals, the one that passes the
+  // least size and at most the room - once the view shows the act's start; between equals, the one that passes the
   // room's width the least, then the more columns, nearer §8.1's grid.
-  const inRoom = (c: Point, i: number, v: Viewport) => (c.x - cells[i]!.width / 2 - v.x) * z >= room.left && (c.x + cells[i]!.width / 2 - v.x) * z <= room.right
+  const widest = room.right - room.left - 2 * SHOW_MARGIN;
+  const inRoom = (c: Point, i: number, v: Viewport) => (c.x - cells[i]!.width / 2 - v.x) * z >= room.left && (c.x - cells[i]!.width / 2 - v.x) * z + Math.min(cells[i]!.width * z, widest) <= room.right
     && (c.y - v.y) * z - least.height / 2 >= room.top && (c.y - v.y) * z + least.height / 2 <= room.bottom;
   let chosen = 1;
   let best = -1;
