@@ -4104,6 +4104,30 @@ class WorkspaceStructureChange(TypedDict, total=False):
     removed_levels: dict[str, Any]
     default_preset_id: str | None
 
+class StructurePreviewChange(TypedDict, total=False):
+    """The body `PATCH /containers/{containerId}/structure` takes, and the levels a change made in the same step creates before it."""
+    preset: Literal["LIST", "TASKS", "PROJECT", "FLOW"]
+    preset_id: str
+    settings: "StructureSettings"
+    reset: list["StructureSettingName"]
+    narrowing: Literal["HIDE", "FLATTEN"]
+    removed_levels: dict[str, Any]
+    planned_levels: "PlannedLevels"
+
+class WorkspaceStructurePreviewChange(TypedDict, total=False):
+    """The body `PATCH /tenant/structure` takes, and the levels a change made in the same step creates before it."""
+    preset: Literal["LIST", "TASKS", "PROJECT", "FLOW"]
+    preset_id: str
+    settings: "StructureSettings"
+    reset: list["StructureSettingName"]
+    locks: list[str]
+    default_preset: Literal["LIST", "TASKS", "PROJECT", "FLOW"] | None
+    removed_levels: dict[str, Any]
+    default_preset_id: str | None
+    planned_levels: "PlannedLevels"
+
+PlannedLevels = list[dict[str, Any]]
+
 StructureSettingName = Literal["levels", "fields", "views", "counts", "completion", "capture", "celebration", "automation", "entry_types"]
 
 class EffectiveStructure(TypedDict, total=False):

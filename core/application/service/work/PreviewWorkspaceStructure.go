@@ -113,6 +113,7 @@ func (h PreviewWorkspaceStructure) count(
 	ctx context.Context, actor appshared.ActorContext, cmd SetWorkspaceStructureCommand,
 ) (StructurePreview, error) {
 	reading := h.Set.Structure.within(repository.LayerRead)
+	reading.planned = cmd.Planned
 	current, _, err := reading.Workspace(ctx)
 	if err != nil {
 		return StructurePreview{}, err
@@ -211,7 +212,7 @@ func (h PreviewWorkspaceStructure) Descriptor() usecase.Descriptor {
 		SideEffects: "None.",
 		ReadOnly:    true,
 		TokenScope:  workspaceManageScope,
-		Input:       h.Set.Descriptor().Input,
+		Input:       append(h.Set.Descriptor().Input, plannedLevelsField()),
 		Audit: usecase.AuditDeclaration{
 			Action: WorkspaceStructurePreviewedAction, TargetType: workspaceStructureTarget,
 			Severity: audit.SeverityInfo, Required: false,
@@ -228,6 +229,9 @@ func (h PreviewWorkspaceStructure) invoke(
 ) (usecase.Output, error) {
 	cmd, err := workspaceStructureCommandFrom(in)
 	if err != nil {
+		return nil, err
+	}
+	if cmd.Planned, err = plannedLevelsFrom(in); err != nil {
 		return nil, err
 	}
 	preview, err := h.Execute(ctx, actor, cmd)

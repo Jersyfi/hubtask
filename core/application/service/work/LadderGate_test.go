@@ -304,3 +304,44 @@ func TestTheOldMembersNameShapesOnly(t *testing.T) {
 	})
 	ladderRefused(t, err, "levels.unknown")
 }
+
+// Decision 286: a ladder naming a level the same document creates is previewed in one step - the
+// previews take planned_levels as made, placed and checked as CreateLevel would, and refuse the
+// ladder without them as before.
+func TestAPreviewTakesTheLevelsADocumentCreatesAsMade(t *testing.T) {
+	h := newStructureHarness(t)
+	gate := LadderGate{Options: &ladderOptions{}, Floor: ladderFloor{reached: true}, GateMigration: 451}
+	resolver := h.set.Structure
+	resolver.Levels = levelRows{rows: domain.SystemLevels()}
+	container := h.set
+	container.Structure, container.Ladders = resolver, gate
+	workspace := SetWorkspaceStructure{
+		Structure: resolver, Authorizer: h.authorizer, Changes: h.changes, Epochs: h.epochs,
+		Audit: h.audit, UnitOfWork: h.uow, Clock: clock.Fixed(now), HLC: &hlcSource{}, Ladders: gate,
+	}
+	registry, err := usecase.NewRegistry(nil,
+		PreviewContainerStructure{Set: container, Shapes: entryShapes{}, Reader: &reader{}}.Descriptor(),
+		PreviewWorkspaceStructure{Set: workspace, Shapes: entryShapes{}, Reader: &reader{}}.Descriptor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ladder := []any{
+		map[string]any{"key": "story", "shape": "TASK", "children": []any{"task"}, "standalone": true},
+		map[string]any{"key": "task", "shape": "TASK", "board": true},
+	}
+	story := map[string]any{"key": "story", "shape": "TASK", "position": 0, "children": []any{"task"}, "standalone": true}
+	for name, at := range map[string]usecase.Input{
+		PreviewContainerStructureName: {"container_id": hubID.String(), "settings": map[string]any{"ladder": ladder}},
+		PreviewWorkspaceStructureName: {"settings": map[string]any{"ladder": ladder}},
+	} {
+		_, err := registry.Invoke(context.Background(), name, actor(), at)
+		ladderRefused(t, err, "levels.unknown")
+		at["planned_levels"] = []any{story}
+		if _, err := registry.Invoke(context.Background(), name, actor(), at); err != nil {
+			t.Errorf("%s with the story planned answered %v", name, err)
+		}
+		at["planned_levels"] = []any{map[string]any{"key": "task", "shape": "TASK"}}
+		_, err = registry.Invoke(context.Background(), name, actor(), at)
+		ladderRefused(t, err, "levels.key_reserved")
+	}
+}

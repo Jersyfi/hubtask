@@ -8284,6 +8284,27 @@ func (e PlanScheduleEntryMode) Valid() bool {
 	}
 }
 
+// Defines values for PlannedLevelsShape.
+const (
+	PlannedLevelsShapeACTIVITY    PlannedLevelsShape = "ACTIVITY"
+	PlannedLevelsShapeTASK        PlannedLevelsShape = "TASK"
+	PlannedLevelsShapeWORKPACKAGE PlannedLevelsShape = "WORK_PACKAGE"
+)
+
+// Valid indicates whether the value is a known member of the PlannedLevelsShape enum.
+func (e PlannedLevelsShape) Valid() bool {
+	switch e {
+	case PlannedLevelsShapeACTIVITY:
+		return true
+	case PlannedLevelsShapeTASK:
+		return true
+	case PlannedLevelsShapeWORKPACKAGE:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PlatformDeliveryStatus.
 const (
 	PlatformDeliveryStatusDEADLETTER PlatformDeliveryStatus = "DEAD_LETTER"
@@ -10638,16 +10659,16 @@ func (e StepUpGrantMethod) Valid() bool {
 
 // Defines values for StructureChangeNarrowing.
 const (
-	FLATTEN StructureChangeNarrowing = "FLATTEN"
-	HIDE    StructureChangeNarrowing = "HIDE"
+	StructureChangeNarrowingFLATTEN StructureChangeNarrowing = "FLATTEN"
+	StructureChangeNarrowingHIDE    StructureChangeNarrowing = "HIDE"
 )
 
 // Valid indicates whether the value is a known member of the StructureChangeNarrowing enum.
 func (e StructureChangeNarrowing) Valid() bool {
 	switch e {
-	case FLATTEN:
+	case StructureChangeNarrowingFLATTEN:
 		return true
-	case HIDE:
+	case StructureChangeNarrowingHIDE:
 		return true
 	default:
 		return false
@@ -10768,6 +10789,48 @@ func (e StructurePreviewViews) Valid() bool {
 	case StructurePreviewViewsLISTEXPANDED:
 		return true
 	case StructurePreviewViewsTIMELINE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StructurePreviewChangeNarrowing.
+const (
+	StructurePreviewChangeNarrowingFLATTEN StructurePreviewChangeNarrowing = "FLATTEN"
+	StructurePreviewChangeNarrowingHIDE    StructurePreviewChangeNarrowing = "HIDE"
+)
+
+// Valid indicates whether the value is a known member of the StructurePreviewChangeNarrowing enum.
+func (e StructurePreviewChangeNarrowing) Valid() bool {
+	switch e {
+	case StructurePreviewChangeNarrowingFLATTEN:
+		return true
+	case StructurePreviewChangeNarrowingHIDE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StructurePreviewChangePreset.
+const (
+	StructurePreviewChangePresetFLOW    StructurePreviewChangePreset = "FLOW"
+	StructurePreviewChangePresetLIST    StructurePreviewChangePreset = "LIST"
+	StructurePreviewChangePresetPROJECT StructurePreviewChangePreset = "PROJECT"
+	StructurePreviewChangePresetTASKS   StructurePreviewChangePreset = "TASKS"
+)
+
+// Valid indicates whether the value is a known member of the StructurePreviewChangePreset enum.
+func (e StructurePreviewChangePreset) Valid() bool {
+	switch e {
+	case StructurePreviewChangePresetFLOW:
+		return true
+	case StructurePreviewChangePresetLIST:
+		return true
+	case StructurePreviewChangePresetPROJECT:
+		return true
+	case StructurePreviewChangePresetTASKS:
 		return true
 	default:
 		return false
@@ -12304,6 +12367,57 @@ func (e WorkspaceStructureChangePreset) Valid() bool {
 	case WorkspaceStructureChangePresetPROJECT:
 		return true
 	case WorkspaceStructureChangePresetTASKS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkspaceStructurePreviewChangeDefaultPreset.
+const (
+	WorkspaceStructurePreviewChangeDefaultPresetFLOW        WorkspaceStructurePreviewChangeDefaultPreset = "FLOW"
+	WorkspaceStructurePreviewChangeDefaultPresetLIST        WorkspaceStructurePreviewChangeDefaultPreset = "LIST"
+	WorkspaceStructurePreviewChangeDefaultPresetLessThannil WorkspaceStructurePreviewChangeDefaultPreset = "<nil>"
+	WorkspaceStructurePreviewChangeDefaultPresetPROJECT     WorkspaceStructurePreviewChangeDefaultPreset = "PROJECT"
+	WorkspaceStructurePreviewChangeDefaultPresetTASKS       WorkspaceStructurePreviewChangeDefaultPreset = "TASKS"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceStructurePreviewChangeDefaultPreset enum.
+func (e WorkspaceStructurePreviewChangeDefaultPreset) Valid() bool {
+	switch e {
+	case WorkspaceStructurePreviewChangeDefaultPresetFLOW:
+		return true
+	case WorkspaceStructurePreviewChangeDefaultPresetLIST:
+		return true
+	case WorkspaceStructurePreviewChangeDefaultPresetLessThannil:
+		return true
+	case WorkspaceStructurePreviewChangeDefaultPresetPROJECT:
+		return true
+	case WorkspaceStructurePreviewChangeDefaultPresetTASKS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkspaceStructurePreviewChangePreset.
+const (
+	WorkspaceStructurePreviewChangePresetFLOW    WorkspaceStructurePreviewChangePreset = "FLOW"
+	WorkspaceStructurePreviewChangePresetLIST    WorkspaceStructurePreviewChangePreset = "LIST"
+	WorkspaceStructurePreviewChangePresetPROJECT WorkspaceStructurePreviewChangePreset = "PROJECT"
+	WorkspaceStructurePreviewChangePresetTASKS   WorkspaceStructurePreviewChangePreset = "TASKS"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceStructurePreviewChangePreset enum.
+func (e WorkspaceStructurePreviewChangePreset) Valid() bool {
+	switch e {
+	case WorkspaceStructurePreviewChangePresetFLOW:
+		return true
+	case WorkspaceStructurePreviewChangePresetLIST:
+		return true
+	case WorkspaceStructurePreviewChangePresetPROJECT:
+		return true
+	case WorkspaceStructurePreviewChangePresetTASKS:
 		return true
 	default:
 		return false
@@ -24216,6 +24330,25 @@ type PlanTolerance struct {
 	TimeToleranceDays *int `json:"time_tolerance_days"`
 }
 
+// PlannedLevels Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound` - and none is stored.
+type PlannedLevels = []struct {
+	Board    *bool     `json:"board,omitempty"`
+	Children *[]string `json:"children,omitempty"`
+
+	// HubId A hub's own level; unset is the whole workspace's.
+	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
+	Key   string              `json:"key"`
+	Nests *int                `json:"nests,omitempty"`
+
+	// Position The rank to insert at among the levels in use, 0 highest.
+	Position   *int               `json:"position,omitempty"`
+	Shape      PlannedLevelsShape `json:"shape"`
+	Standalone *bool              `json:"standalone,omitempty"`
+}
+
+// PlannedLevelsShape defines model for PlannedLevels.Shape.
+type PlannedLevelsShape string
+
 // PlatformDelivery One event sent to one subscription, across its attempts.
 type PlatformDelivery struct {
 	// Attempt How many attempts were made, a redelivery's counting on.
@@ -27449,6 +27582,32 @@ type StructurePreview struct {
 // StructurePreviewViews defines model for StructurePreview.Views.
 type StructurePreviewViews string
 
+// StructurePreviewChange The body `PATCH /containers/{containerId}/structure` takes, and the levels a change made in the same step creates before it.
+type StructurePreviewChange struct {
+	// Narrowing What happens to the entries the change hides by their level; absent is `HIDE`. `HIDE` keeps them where they are, stored and marked hidden, and switching back shows them again. `FLATTEN` moves each of them, deepest first, to the top level of its collection as an entry of the top level's type, puts a label named after its former parent's title on it (a label of the collection, created where none has that name), and records the move in its history; switching back does not undo it. For a hub, it applies to every collection that follows it.
+	Narrowing *StructurePreviewChangeNarrowing `json:"narrowing,omitempty"`
+
+	// PlannedLevels Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound` - and none is stored.
+	PlannedLevels *PlannedLevels                `json:"planned_levels,omitempty"`
+	Preset        *StructurePreviewChangePreset `json:"preset,omitempty"`
+
+	// PresetId A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other is refused with `presets.unknown`. Naming it beside `preset` is refused with `presets.both_named`.
+	PresetId *openapi_types.UUID `json:"preset_id,omitempty"`
+
+	// RemovedLevels Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the new ladder to move them to; a level not named is hidden. Hidden entries stay where they are, stored and marked, and come back when the level is put back. Moved entries take the named level, which must be of the same shape, allow the levels of their children and parents, nest as often as a run of its entries does once they moved, and keep the rank against their parents in other places and their parts; otherwise the change is refused with `levels.move_refuses_children` or `links.part_of_level` and writes nothing. A key that names no level the change leaves out, or a target outside the new ladder, is refused with `levels.unknown`. For a hub, it applies to every collection that follows it.
+	RemovedLevels *map[string]string      `json:"removed_levels,omitempty"`
+	Reset         *[]StructureSettingName `json:"reset,omitempty"`
+
+	// Settings How much structure a hub or collection has: nine settings. Answered whole wherever a structure is in force; a write sends only the settings it changes. Every value is held inside what this installation offers (`/meta/capabilities`, `item_types`): a value that would widen it is refused with `capability_not_supported`. `completion` and `automation` are applied by the server; `levels` and `fields` say what a client offers; `counts` the server counts and a client draws; `entry_types` the server holds every write to and a client offers; `views`, `capture` and `celebration` are applied by clients, and the server stores and answers them.
+	Settings *StructureSettings `json:"settings,omitempty"`
+}
+
+// StructurePreviewChangeNarrowing What happens to the entries the change hides by their level; absent is `HIDE`. `HIDE` keeps them where they are, stored and marked hidden, and switching back shows them again. `FLATTEN` moves each of them, deepest first, to the top level of its collection as an entry of the top level's type, puts a label named after its former parent's title on it (a label of the collection, created where none has that name), and records the move in its history; switching back does not undo it. For a hub, it applies to every collection that follows it.
+type StructurePreviewChangeNarrowing string
+
+// StructurePreviewChangePreset defines model for StructurePreviewChange.Preset.
+type StructurePreviewChangePreset string
+
 // StructureSettingName defines model for StructureSettingName.
 type StructureSettingName string
 
@@ -29898,6 +30057,38 @@ type WorkspaceStructureChangeDefaultPreset string
 
 // WorkspaceStructureChangePreset defines model for WorkspaceStructureChange.Preset.
 type WorkspaceStructureChangePreset string
+
+// WorkspaceStructurePreviewChange The body `PATCH /tenant/structure` takes, and the levels a change made in the same step creates before it.
+type WorkspaceStructurePreviewChange struct {
+	// DefaultPreset The preset a hub created without one starts from; null removes it.
+	DefaultPreset *WorkspaceStructurePreviewChangeDefaultPreset `json:"default_preset,omitempty"`
+
+	// DefaultPresetId A workspace preset as the one a hub created without one starts from instead; null removes it, as does `default_preset: null`. A person's own preset is refused with `presets.unknown`; naming it beside `default_preset` with `presets.both_named`.
+	DefaultPresetId *openapi_types.UUID `json:"default_preset_id,omitempty"`
+
+	// Locks The whole set of locks after the change. Omitted leaves them as they are; an empty list removes them all. A lock kept keeps who set it.
+	Locks *[]string `json:"locks,omitempty"`
+
+	// PlannedLevels Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound` - and none is stored.
+	PlannedLevels *PlannedLevels                         `json:"planned_levels,omitempty"`
+	Preset        *WorkspaceStructurePreviewChangePreset `json:"preset,omitempty"`
+
+	// PresetId A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other is refused with `presets.unknown`. Naming it beside `preset` is refused with `presets.both_named`.
+	PresetId *openapi_types.UUID `json:"preset_id,omitempty"`
+
+	// RemovedLevels Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the new ladder to move them to, as `StructureChange.removed_levels` says, in every collection that follows the workspace.
+	RemovedLevels *map[string]string      `json:"removed_levels,omitempty"`
+	Reset         *[]StructureSettingName `json:"reset,omitempty"`
+
+	// Settings How much structure a hub or collection has: nine settings. Answered whole wherever a structure is in force; a write sends only the settings it changes. Every value is held inside what this installation offers (`/meta/capabilities`, `item_types`): a value that would widen it is refused with `capability_not_supported`. `completion` and `automation` are applied by the server; `levels` and `fields` say what a client offers; `counts` the server counts and a client draws; `entry_types` the server holds every write to and a client offers; `views`, `capture` and `celebration` are applied by clients, and the server stores and answers them.
+	Settings *StructureSettings `json:"settings,omitempty"`
+}
+
+// WorkspaceStructurePreviewChangeDefaultPreset The preset a hub created without one starts from; null removes it.
+type WorkspaceStructurePreviewChangeDefaultPreset string
+
+// WorkspaceStructurePreviewChangePreset defines model for WorkspaceStructurePreviewChange.Preset.
+type WorkspaceStructurePreviewChangePreset string
 
 // WorkspaceTolerance The workspace's time tolerance, keyed by the settings catalogue's key.
 type WorkspaceTolerance struct {
@@ -33944,7 +34135,7 @@ type SetHubPrivacyJSONRequestBody = HubPrivacy
 type SetContainerStructureJSONRequestBody = StructureChange
 
 // PreviewContainerStructureJSONRequestBody defines body for PreviewContainerStructure for application/json ContentType.
-type PreviewContainerStructureJSONRequestBody = StructureChange
+type PreviewContainerStructureJSONRequestBody = StructurePreviewChange
 
 // MakeEntriesJSONRequestBody defines body for MakeEntries for application/json ContentType.
 type MakeEntriesJSONRequestBody = EntriesText
@@ -34667,7 +34858,7 @@ type ApplyStarterJSONRequestBody = StarterSet
 type SetWorkspaceStructureJSONRequestBody = WorkspaceStructureChange
 
 // PreviewWorkspaceStructureJSONRequestBody defines body for PreviewWorkspaceStructure for application/json ContentType.
-type PreviewWorkspaceStructureJSONRequestBody = WorkspaceStructureChange
+type PreviewWorkspaceStructureJSONRequestBody = WorkspaceStructurePreviewChange
 
 // ChangeWorkspaceAddressJSONRequestBody defines body for ChangeWorkspaceAddress for application/json ContentType.
 type ChangeWorkspaceAddressJSONRequestBody = TenantAddressChange

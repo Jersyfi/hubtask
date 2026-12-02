@@ -118,6 +118,26 @@ func (r RankOrder) Insert(level LevelDefinition, at, bound int, between KeyBetwe
 	return placed, nil
 }
 
+// Planned answers the order with a level not yet made placed as Insert places it, its key and
+// shape checked as its create checks them: a configuration document that creates a level and names
+// it in a ladder is previewed in one step (decision 286). Nothing is stored; r is unchanged.
+func (r RankOrder) Planned(level LevelDefinition, at, bound int, between KeyBetween) (RankOrder, error) {
+	if !levelKeyPattern.MatchString(level.Key) {
+		return RankOrder{}, levelInvalid("/key", "levels.key_malformed")
+	}
+	if IsSystemLevelKey(level.Key) {
+		return RankOrder{}, levelInvalid("/key", "levels.key_reserved")
+	}
+	if !level.Shape.Valid() {
+		return RankOrder{}, levelInvalid("/shape", "levels.shape_order")
+	}
+	placed, err := r.Insert(level, at, bound, between)
+	if err != nil {
+		return RankOrder{}, err
+	}
+	return NewRankOrder(append(r.Levels(), placed)), nil
+}
+
 // Move gives a level a new position among the levels in use. A system level moves only among the
 // levels of its shape (levels.system_rank).
 func (r RankOrder) Move(key string, to int, between KeyBetween) (LevelDefinition, error) {

@@ -2713,7 +2713,7 @@ class Client:
         """PATCH /tenant/structure"""
         return self._call("PATCH", "/tenant/structure", {}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
-    def preview_workspace_structure(self, body: "WorkspaceStructureChange") -> "StructurePreview":
+    def preview_workspace_structure(self, body: "WorkspaceStructurePreviewChange") -> "StructurePreview":
         """What a change of the workspace's structure would stop showing"""
         return self._call("POST", "/tenant/structure:preview", {}, None, {}, body, "json", "application/json", "json")
 
@@ -3057,7 +3057,7 @@ class Client:
         """PATCH /containers/{containerId}/structure"""
         return self._call("PATCH", "/containers/{containerId}/structure", {"containerId": container_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
-    def preview_container_structure(self, container_id: str, body: "StructureChange") -> "StructurePreview":
+    def preview_container_structure(self, container_id: str, body: "StructurePreviewChange") -> "StructurePreview":
         """POST /containers/{containerId}/structure:preview"""
         return self._call("POST", "/containers/{containerId}/structure:preview", {"containerId": container_id}, None, {}, body, "json", "application/json", "json")
 

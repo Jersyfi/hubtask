@@ -94,6 +94,7 @@ func (h PreviewContainerStructure) Execute(
 
 func (h PreviewContainerStructure) count(ctx context.Context, actor appshared.ActorContext, cmd SetContainerStructureCommand) (StructurePreview, error) {
 	reading := h.Set.Structure.within(repository.LayerRead)
+	reading.planned = cmd.Planned
 	container, err := findContainer(ctx, h.Set.Writer.Containers, cmd.ContainerID)
 	if err != nil {
 		return StructurePreview{}, err
@@ -240,7 +241,7 @@ func (h PreviewContainerStructure) Descriptor() usecase.Descriptor {
 		SideEffects: "None.",
 		ReadOnly:    true,
 		TokenScope:  containersWrite,
-		Input:       h.Set.Descriptor().Input,
+		Input:       append(h.Set.Descriptor().Input, plannedLevelsField()),
 		Audit: usecase.AuditDeclaration{
 			Action: ContainerStructurePreviewedAction, TargetType: containerTarget,
 			Severity: audit.SeverityInfo, Required: false,
@@ -269,6 +270,9 @@ func (h PreviewContainerStructure) invoke(
 		return nil, err
 	}
 	if cmd.RemovedLevels, err = removedLevelsFrom(in); err != nil {
+		return nil, err
+	}
+	if cmd.Planned, err = plannedLevelsFrom(in); err != nil {
 		return nil, err
 	}
 	preview, err := h.Execute(ctx, actor, cmd)
@@ -324,4 +328,74 @@ func structurePreviewOutput(preview StructurePreview) usecase.Output {
 		"automation": automation, "keeping": keeping,
 		"flatten": map[string]any{"entries": preview.Flatten}, "relevel": relevel,
 	}
+}
+
+// plannedLevelsField is the previews' planned_levels (decision 286).
+func plannedLevelsField() usecase.Field {
+	return usecase.Field{
+		Name: "planned_levels", Kind: usecase.KindList,
+		Description: "Levels not yet made that the change is previewed as if they were, in the order they would be " +
+			"created, each placed and checked as CreateLevel would: key, shape, position, children, standalone, " +
+			"nests, board, hub_id. None is stored.",
+	}
+}
+
+// plannedLevelsFrom reads planned_levels; a member of the wrong kind refuses the input whole.
+func plannedLevelsFrom(in usecase.Input) ([]PlannedLevel, error) {
+	raw, held := in["planned_levels"].([]any)
+	if !held {
+		return nil, nil
+	}
+	planned := make([]PlannedLevel, 0, len(raw))
+	for _, item := range raw {
+		level, ok := item.(map[string]any)
+		if !ok {
+			return nil, shapeInvalid("planned_levels")
+		}
+		key, _ := level["key"].(string)
+		shape, _ := level["shape"].(string)
+		definition := domain.LevelDefinition{Key: key, Shape: domain.ItemType(shape)}
+		position, positioned := wholeNumber(level["position"])
+		nests, _ := wholeNumber(level["nests"])
+		if level["position"] != nil && !positioned || position < 0 {
+			return nil, shapeInvalid("planned_levels")
+		}
+		definition.Nests = nests
+		definition.Standalone, _ = level["standalone"].(bool)
+		definition.Board, _ = level["board"].(bool)
+		if children, held := level["children"].([]any); held {
+			definition.Children = []string{}
+			for _, child := range children {
+				key, ok := child.(string)
+				if !ok {
+					return nil, shapeInvalid("planned_levels")
+				}
+				definition.Children = append(definition.Children, key)
+			}
+		}
+		if hub, _ := level["hub_id"].(string); hub != "" {
+			id, err := shared.ParseID(hub)
+			if err != nil {
+				return nil, shapeInvalid("planned_levels")
+			}
+			definition.HubID = id
+		}
+		planned = append(planned, PlannedLevel{Level: definition, Position: position})
+	}
+	return planned, nil
+}
+
+// wholeNumber reads a JSON number that is a whole number.
+func wholeNumber(v any) (int, bool) {
+	switch n := v.(type) {
+	case int:
+		return n, true
+	case int64:
+		return int(n), true
+	case float64:
+		if n == float64(int(n)) {
+			return int(n), true
+		}
+	}
+	return 0, false
 }

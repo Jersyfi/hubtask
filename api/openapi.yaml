@@ -18946,7 +18946,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/WorkspaceStructureChange"
+              $ref: "#/components/schemas/WorkspaceStructurePreviewChange"
       responses:
         "200":
           description: What the change would stop showing
@@ -21580,7 +21580,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/StructureChange"
+              $ref: "#/components/schemas/StructurePreviewChange"
       responses:
         "200":
           description: What the change would stop showing
@@ -39257,6 +39257,56 @@ components:
             A workspace preset as the one a hub created without one starts from instead; null
             removes it, as does `default_preset: null`. A person's own preset is refused with
             `presets.unknown`; naming it beside `default_preset` with `presets.both_named`.
+
+    StructurePreviewChange:
+      type: object
+      description: >
+        The body `PATCH /containers/{containerId}/structure` takes, and the levels a change made in
+        the same step creates before it.
+      allOf:
+        - $ref: "#/components/schemas/StructureChange"
+        - type: object
+          properties:
+            planned_levels: { $ref: "#/components/schemas/PlannedLevels" }
+
+    WorkspaceStructurePreviewChange:
+      type: object
+      description: >
+        The body `PATCH /tenant/structure` takes, and the levels a change made in the same step
+        creates before it.
+      allOf:
+        - $ref: "#/components/schemas/WorkspaceStructureChange"
+        - type: object
+          properties:
+            planned_levels: { $ref: "#/components/schemas/PlannedLevels" }
+
+    PlannedLevels:
+      type: array
+      maxItems: 30
+      description: >
+        Levels not yet made that the change is previewed as if they were, in the order they would
+        be created, each placed as `POST /levels` places it: a configuration document that creates a
+        level and names it in a ladder is previewed in one step. Each is checked as its create would
+        check it - a key the workspace holds is `levels.key_taken`, past a bound `levels.workspace_full`,
+        `levels.hub_full` or `levels.bound` - and none is stored.
+      items:
+        type: object
+        required: [key, shape]
+        properties:
+          key: { type: string, pattern: "^[a-z][a-z0-9_]{0,49}$" }
+          shape: { type: string, enum: [TASK, WORK_PACKAGE, ACTIVITY] }
+          position: { type: integer, minimum: 0, description: "The rank to insert at among the levels in use, 0 highest." }
+          children:
+            type: array
+            maxItems: 30
+            items: { type: string, pattern: "^[a-z][a-z0-9_]{0,49}$" }
+          standalone: { type: boolean }
+          nests: { type: integer, minimum: 0, maximum: 11 }
+          board: { type: boolean }
+          hub_id:
+            type: string
+            format: uuid
+            description: A hub's own level; unset is the whole workspace's.
 
     StructureSettingName:
       type: string

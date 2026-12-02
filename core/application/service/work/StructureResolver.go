@@ -13,6 +13,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
+	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/persistence"
 )
 
@@ -51,6 +52,14 @@ type layerReading struct {
 	workspace *domain.WorkspaceStructure
 	version   int
 	hubs      map[shared.ID]domain.Container
+	// planned are levels not yet made that a preview reads as made (decision 286).
+	planned []PlannedLevel
+}
+
+// PlannedLevel is a level a preview takes as made, at the position its create would take.
+type PlannedLevel struct {
+	Level    domain.LevelDefinition
+	Position int
 }
 
 // within starts a reading inside the caller's transaction. A shared or exclusive hold takes the
@@ -100,7 +109,23 @@ func (s *layerReading) withLevels(ctx context.Context, bound domain.StructureBou
 		}
 		maxLadder = domain.MaxLadder(instance, plan)
 	}
-	return bound.WithLevels(domain.NewRankOrder(levels), maxLadder), nil
+	rank := domain.NewRankOrder(levels)
+	if len(s.planned) > 0 {
+		maxLevels := domain.MaxWorkspaceLevels
+		if s.resolver.Settings != nil {
+			instance, plan, err := s.resolver.Settings.Above(ctx, string(domain.MaxLevelsKey))
+			if err != nil {
+				return domain.StructureBound{}, err
+			}
+			maxLevels = domain.MaxLevels(instance, plan)
+		}
+		for _, planned := range s.planned {
+			if rank, err = rank.Planned(planned.Level, planned.Position, maxLevels, service.OrderKeyBetween); err != nil {
+				return domain.StructureBound{}, err
+			}
+		}
+	}
+	return bound.WithLevels(rank, maxLadder), nil
 }
 
 // Workspace answers the workspace's layer and the tenant row's version.

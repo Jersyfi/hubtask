@@ -1358,6 +1358,7 @@ var generatedCommands = []door{
 		},
 		Body: []doorParam{
 			{Name: "narrowing", Kind: "string", Help: "What happens to the entries the change hides by their level; absent is `HIDE`", Required: false},
+			{Name: "planned_levels", Kind: "json", Help: "Levels not yet made that the change is previewed as if they were, in the order they would be …", Required: false},
 			{Name: "preset", Kind: "string", Help: "", Required: false},
 			{Name: "preset_id", Kind: "uuid", Help: "A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other …", Required: false},
 			{Name: "removed_levels", Kind: "json", Help: "Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the …", Required: false},
@@ -3918,6 +3919,7 @@ var generatedCommands = []door{
 			{Name: "default_preset", Kind: "string", Help: "The preset a hub created without one starts from; null removes it", Required: false},
 			{Name: "default_preset_id", Kind: "uuid", Help: "A workspace preset as the one a hub created without one starts from instead; null removes it, as …", Required: false},
 			{Name: "locks", Kind: "strings", Help: "The whole set of locks after the change", Required: false},
+			{Name: "planned_levels", Kind: "json", Help: "Levels not yet made that the change is previewed as if they were, in the order they would be …", Required: false},
 			{Name: "preset", Kind: "string", Help: "", Required: false},
 			{Name: "preset_id", Kind: "uuid", Help: "A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other …", Required: false},
 			{Name: "removed_levels", Kind: "json", Help: "Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the …", Required: false},

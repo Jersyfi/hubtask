@@ -286,3 +286,43 @@ func TestALevelsNameInALanguage(t *testing.T) {
 		})
 	}
 }
+
+// Decision 286: a level not yet made is placed as its create places it, checked as its create
+// checks its key, its shape and the bounds, so a ladder naming it reads it; nothing is stored.
+func TestAPlannedLevelIsPlacedAsItsCreateWouldPlaceIt(t *testing.T) {
+	order := NewRankOrder(nil)
+	planned, err := order.Planned(LevelDefinition{Key: "epic", Shape: ItemTask}, 0, 0, between)
+	if err != nil {
+		t.Fatal(err)
+	}
+	planned, err = planned.Planned(LevelDefinition{Key: "feature", Shape: ItemTask}, 1, 0, between)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	for _, l := range planned.InUse() {
+		keys = append(keys, l.Key)
+	}
+	if got := strings.Join(keys, " "); got != "epic feature task work_package activity" {
+		t.Errorf("the planned order is %s", got)
+	}
+	if len(order.InUse()) != 3 {
+		t.Errorf("planning changed the order it started from: %v", order.InUse())
+	}
+	for name, tc := range map[string]struct {
+		level LevelDefinition
+		code  string
+	}{
+		"a key the workspace holds": {LevelDefinition{Key: "epic", Shape: ItemTask}, "levels.key_taken"},
+		"a system level's key":      {LevelDefinition{Key: "task", Shape: ItemTask}, "levels.key_reserved"},
+		"a malformed key":           {LevelDefinition{Key: "Epic", Shape: ItemTask}, "levels.key_malformed"},
+		"no shape":                  {LevelDefinition{Key: "phase"}, "levels.shape_order"},
+	} {
+		if _, err := planned.Planned(tc.level, 0, 0, between); levelCode(err) != tc.code {
+			t.Errorf("%s: answered %v, want %s", name, err, tc.code)
+		}
+	}
+	if _, err := order.Planned(LevelDefinition{Key: "epic", Shape: ItemTask}, 0, 3, between); levelCode(err) != "levels.bound" {
+		t.Errorf("past the bound: answered %v", err)
+	}
+}
