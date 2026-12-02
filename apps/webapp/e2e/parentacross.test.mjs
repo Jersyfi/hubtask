@@ -372,6 +372,14 @@ test('chromium: at 390 the entry shows its parent, its level with Change level, 
   await section.getByRole('link', { name: 'Store the card token safely' }).waitFor({ timeout: 5_000 });
   assert.equal(await section.getByRole('progressbar', { name: '2 of 3' }).count(), 1, 'with their count');
   assert.equal(await page.getByRole('navigation', { name: /^Sections of / }).getByRole('link', { name: /^Stories/ }).count(), 0, 'no mark for them');
+  // #s7: each child one line - its check at the row's start, its title beside it, nothing under it.
+  const row = section.locator('.task-row').filter({ has: page.getByRole('link', { name: 'Store the card token safely' }) });
+  const [check, title, box] = await Promise.all([row.getByRole('checkbox').boundingBox(), row.getByRole('link', { name: 'Store the card token safely' }).boundingBox(), row.boundingBox()]);
+  const opener = await row.getByRole('button', { name: /^Expand|^Collapse/ }).count();
+  assert.ok(check.x - box.x < (opener > 0 ? 64 : 24), `no empty place before the check: ${check.x - box.x}`);
+  assert.ok(Math.abs((check.y + check.height / 2) - (title.y + title.height / 2)) < 4, 'the title beside the check');
+  assert.ok(box.height < 56, `one line: ${box.height}`);
+  assert.equal(await row.locator('[data-field="type"]').count(), 0, 'its tile names the level, no type word');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390), 'nothing scrolls sideways');
   assert.deepEqual(errors(), []);
 });

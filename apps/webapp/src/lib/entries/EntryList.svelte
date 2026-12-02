@@ -401,6 +401,8 @@
    * menu by a swipe or a long press.
    */
   const isPhoneRow = $derived(viewport.isCompact && !root);
+  /** An entry's parts on a phone (#s7): one line each - the check, the tile, the title, due and person. */
+  const isChecklistRow = $derived(viewport.isCompact && root !== undefined);
   const statusNameOf = (key: string) => {
     const status = workflow?.statuses.find((each) => each.key === key);
     return status ? statusLabel(status, t) : key;
@@ -2083,6 +2085,7 @@
       data-depth={row.depth}
       data-ancestor={row.item.matched === false ? '' : undefined}
       data-phone={isPhoneRow ? '' : undefined}
+      data-checklist={isChecklistRow ? '' : undefined}
       data-celebrating={moment && moment.tier !== 3 && slotRowId === row.item.id ? '' : undefined}
       data-archived={row.archival !== 'active' ? '' : undefined}
       data-dragging={drag.id === row.item.id ? '' : undefined}
@@ -2226,6 +2229,17 @@
           <EntryMenu bind:this={menus[row.item.id]} title={row.item.title} items={menuItems(row)} onselect={(id) => chose(row, id)} />
         </span>
       {/snippet}
+      {#snippet checklistEnd()}
+        <!-- The tile says the level, so no type word; the menu by a long press, as a phone row's. -->
+        <span class="check-end">
+          {#if fields.includes('due')}<span class="cell" data-field="due">{@render fieldValue(row, 'due')}</span>{/if}
+          {#if fields.includes('people')}<span class="cell" data-field="people">{@render fieldValue(row, 'people')}</span>{/if}
+          {#if row.takesChildren && fields.includes('progress')}<span class="cell" data-field="progress">{@render fieldValue(row, 'progress')}</span>{/if}
+        </span>
+        <span class="phone-menu">
+          <EntryMenu bind:this={menus[row.item.id]} title={row.item.title} items={menuItems(row)} onselect={(id) => chose(row, id)} />
+        </span>
+      {/snippet}
       {#snippet markCell()}
         <EntryMark item={row.item} mark={markFor(row.item)} stateLabel={rowChipOf(row)?.label ?? ''} isPaused={rowChipOf(row)?.pausedReason !== undefined} onopenstate={() => chips[row.item.id]?.open() ?? false} disabledReason={frozenReason(row)} onfailure={(message) => (writeFailure = { message } as never)} />
       {/snippet}
@@ -2274,7 +2288,7 @@
           (expanded = expanded.includes(row.item.id)
             ? expanded.filter((id) => id !== row.item.id)
             : [...expanded, row.item.id])}
-        trailing={isPhoneRow ? phoneEnd : rowEnd}
+        trailing={isPhoneRow ? phoneEnd : isChecklistRow ? checklistEnd : rowEnd}
         state={isPhoneRow ? (rowChipOf(row) ? phoneState : undefined) : rowChipOf(row) || isKeyFirst ? chipCell : undefined}
         isOneLine={root !== undefined}
         isRuled={root === undefined}
@@ -2778,6 +2792,13 @@
   .phone-key:empty { display: none; }
   .phone-sla { grid-column: 2 / 4; grid-row: 3; display: flex; min-inline-size: 0; }
   .phone-sla :global(.sla), .phone-sla :global(.deadline) { flex: 1; }
+  /* An entry's parts on a phone (#s7): every part on one line, its title losing its end. */
+  .row[data-checklist] { position: relative; }
+  .row[data-checklist] :global(.task-row > .row) { flex-wrap: nowrap; }
+  .row[data-checklist] :global(.task-row .twist:empty) { display: none; }
+  /* The press is a target tall on a phone; the title stands in its middle, beside the check. */
+  .row[data-checklist] :global(.task-row > .row > .content) { display: flex; align-items: center; }
+  .check-end { display: inline-flex; align-items: center; gap: var(--sp-100); color: var(--text-secondary); font-size: var(--fs-075); white-space: nowrap; }
   .phone-menu { position: absolute; inset-block-start: 0; inset-inline-end: 0; inline-size: var(--bw-hairline); block-size: var(--bw-hairline); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .meta-field { display: inline-flex; align-items: center; gap: var(--sp-050); }
   .meta-field:empty { display: none; }

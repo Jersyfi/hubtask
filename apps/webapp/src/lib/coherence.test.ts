@@ -157,7 +157,9 @@ test('a list row\'s labels carry no ✕ and its type one look: a mark and a word
 test('every list\'s row on a phone is the stacked row: title, meta line, no grip (L-3, §7)', () => {
   const list = sources.find(({ path }) => path === 'lib/entries/EntryList.svelte')?.text ?? '';
   assert.match(list, /const isPhoneRow = \$derived\(viewport\.isCompact && !root\);/u);
-  assert.match(list, /trailing=\{isPhoneRow \? phoneEnd : rowEnd\}/u);
+  assert.match(list, /trailing=\{isPhoneRow \? phoneEnd : isChecklistRow \? checklistEnd : rowEnd\}/u);
+  // An entry's parts on a phone are its checklist, one line each (#s7).
+  assert.match(list, /const isChecklistRow = \$derived\(viewport\.isCompact && root !== undefined\);/u);
   assert.match(list, /!isArranged && !isPhoneRow && \(!isSimple/u, 'no grip on a phone row');
 });
 
