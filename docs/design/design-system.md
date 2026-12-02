@@ -774,7 +774,9 @@ and every behaviour a test can hold lives in a module beside them: `lozenge.ts`,
   with their counts (`suggest` in `query.ts`, Q-3); a count slot that answers while typing and an
   error at its chip with the spelling that fixes it (Q-4). It knows no grammar: the language
   (`QueryLanguage`: `parse`, `format`) and the `FieldCatalogue` are handed in, so the one parser on
-  the server (Q-1) brings the dialect and the line never invents one.
+  the server (Q-1) brings the dialect and the line never invents one. A chip shows the field's and
+  the values' names in the reader's words, never a key; a negated chip says the reader's *not*
+  before its values (`notLabel`: *Level · not · Log entry*), a minus only where no word is given.
 * **`DataTable`**, extended for a collection (WB-4, `kind="work"`): the head in small capitals, groups
   with a `groupHead` (a status's lozenge), their count and a twist that folds them, "+ Entry in …"
   as each group's last row (`add`, opening the capture there, C-4), `density` comfortable or
