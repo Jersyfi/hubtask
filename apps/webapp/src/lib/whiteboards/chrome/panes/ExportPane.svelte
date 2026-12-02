@@ -34,7 +34,7 @@
 <Stack gap="150">
   {#if exporting.left}
     <!-- Its count and names in one run with the rest, the count in bold, as scene export writes it. -->
-    <Banner tone="warning"><strong>{exporting.left.title}</strong> {exporting.left.text}</Banner>
+    <Banner tone={exporting.left.isRefused ? 'danger' : 'warning'}><strong>{exporting.left.title}</strong> {exporting.left.text}</Banner>
   {/if}
   <!-- Every question is named for assistive technology by its control and captioned alike to the eye (scene export). -->
   <div class="look"><span class="caption" aria-hidden="true">{t('app.whiteboards.export_what')}</span><Select size="sm" isLabelHidden label={t('app.whiteboards.export_what')} options={whats} describeUnavailable={(label, reason) => t('app.select.unavailable_option', { label, reason })} bind:value={() => exporting.sure.what, (value) => (exporting.what = value as What)} /></div>

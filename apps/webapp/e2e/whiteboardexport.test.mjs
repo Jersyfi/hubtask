@@ -91,7 +91,7 @@ const recordOf = (id, name, size, type = 'image/png') => ({
  * the walk calls `release`; after `refuseSaves` every save is refused as too large. The server's
  * export answers the scene last saved; a file named `GONE` has no record.
  */
-async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900 } = {}) {
+async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900, limits = {} } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   const asked = [];
   let refusesSave = false;
@@ -130,7 +130,7 @@ async function open(browser, { elements = ELEMENTS, lost = [], held = [], width 
     }
     if (path === `/whiteboards/${BOARD_ID}`) return route.fulfill({ json: boardOf(elements) });
     if (path === `/whiteboards/${BOARD_ID}/comments`) return route.fulfill({ json: { data: [] } });
-    if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, limits: { ...MANIFEST.limits, ...limits }, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(path)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (path === `/media/${RED}`) return route.fulfill({ json: recordOf(RED, 'rot.png', RED_PNG.length) });
     if (path === `/media/${LOST}`) return route.fulfill({ json: recordOf(LOST, 'verloren.png', 64) });
@@ -398,6 +398,31 @@ test('chromium: the package holds the native document and each file\'s bytes und
   assert.deepEqual(new Set(document.elements.map((e) => e.id)), new Set(ELEMENTS.map((e) => e.id)), 'the same objects as the board');
   assert.deepEqual(document.files, [{ media_id: RED, name: 'rot.png', content_type: 'image/png', byte_size: RED_PNG.length, path: `files/${sha}`, sha256: sha }]);
   assert.deepEqual(failures, []);
+});
+
+test('chromium: a package the installation could not read back is refused in the pane before any file is read, by the bounds the capabilities name', async (t) => {
+  const browser = await sharedChromium(t);
+  for (const limits of [{ max_package_entries: 1 }, { max_package_bytes: 100 }]) {
+    const { page, failures, asked } = await open(browser, { limits });
+    const pane = await openPane(page);
+    await pane.getByRole('radio', { name: 'Hubtask package · .whiteboard.zip' }).check();
+    let saved = false;
+    page.on('download', () => { saved = true; });
+    const before = asked.length;
+    await exportButton(pane).click();
+    const said = pane.getByRole('alert').filter({ hasText: 'The package is not saved.' });
+    await said.waitFor();
+    const text = await said.textContent();
+    assert.match(text, limits.max_package_entries ? /at most 1 files, and this part holds 2\./ : /up to 100 B, and this part's files come to /);
+    assert.match(text, /Export a frame or the chosen objects, each as a package of its own\./);
+    await page.waitForTimeout(500);
+    assert.equal(saved, false, 'nothing is saved');
+    assert.deepEqual(asked.slice(before).filter(([kind]) => kind === 'bytes'), [], 'no file is read for the package');
+    assert.ok(asked.slice(before).some(([kind]) => kind === 'export'), 'the refusal follows the native export\'s file records');
+    assert.equal(await page.getByRole('status').filter({ hasText: 'The package is not saved.' }).count(), 0, 'no toast over the pane');
+    assert.deepEqual(failures, []);
+    await page.context().close();
+  }
 });
 
 test('chromium: the notes as values are the native export\'s notes, each with its words, colour and frame (UC-CNV-03 check 12)', async (t) => {

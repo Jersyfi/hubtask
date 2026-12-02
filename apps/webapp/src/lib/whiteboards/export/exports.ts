@@ -14,16 +14,19 @@ import {
   PICTURE_MARGIN, ZIP_LIMIT, ZipTooLargeError, bounds, cellLayout, layoutOf, notesCsv, notesOf, pdfOfPages, runsOf, toSvg, withinFrame, zipStore, type Element, type PdfPage,
 } from '@hubtask/whiteboard';
 
+import { manifest } from '../../data/capabilities.svelte.ts';
 import { media } from '../../data/media.svelte.ts';
 import { BOARD_COLOURS, boardFileName, pictureColours, whiteboards } from '../../data/whiteboards.svelte.ts';
 import { markOf } from '../../files/viewing.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
 import { formatFileSize } from '../../i18n/bytes.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
+import { formatCount } from '../../i18n/number.ts';
 import { platform } from '../../platform/index.ts';
 import { renderProblem } from '../../problem.ts';
 import { faceWeights, measurer } from '../stage/measure.ts';
 import type { BoardStore } from '../store/BoardStore.svelte.ts';
+import { packageLimitsOf, packageRefusal, type PackageRefusal } from './bound.ts';
 import { pictureBytes, type Pictures } from './pictures.ts';
 import { isDrawable, smallerScale, type Size } from './size.ts';
 
@@ -34,8 +37,8 @@ export type Scale = 1 | 2 | 4;
 
 export interface Choice { what: What; format: Format; scale: Scale; background: Background }
 
-/** What an export said it could not carry, for the pane to keep in view (W-8). */
-export interface Left { title: string; text: string }
+/** What an export said it could not carry, or why it saved nothing, for the pane to keep in view (W-8). */
+export interface Left { title: string; text: string; isRefused?: boolean }
 
 const KEPT = 'hubtask.board.export';
 const FORMATS: readonly Format[] = ['png', 'svg', 'pdf', 'package', 'csv'];
@@ -313,11 +316,43 @@ async function nativeOf(store: BoardStore, what: What) {
   return { ...native, elements, ...(native.files ? { files: native.files.filter((f) => named.has(f.media_id)) } : {}) };
 }
 
+/** A package the installation could not read back (`bound.ts`): nothing is saved. */
+class PackageTooLargeError extends Error {
+  readonly refusal: PackageRefusal;
+
+  constructor(refusal: PackageRefusal) {
+    super('package too large');
+    this.refusal = refusal;
+  }
+}
+
+/** Refuses a package past the installation's bounds. */
+function bounded(entries: number, unpacked: number, packed?: number): void {
+  const refusal = packageRefusal(packageLimitsOf(manifest.value?.limits as Record<string, unknown> | undefined), { entries, unpacked, ...(packed === undefined ? {} : { packed }) });
+  if (refusal) throw new PackageTooLargeError(refusal);
+}
+
+/** Says why a package is not saved, the bound and what to do for the part, in the pane - and in a toast where the pane was closed meanwhile. */
+function refusedPackage(store: BoardStore, { kind, limit, found }: PackageRefusal, what: What): Left {
+  const { locale } = messages;
+  const amount = (n: number) => (kind === 'entries' ? formatCount(n, locale) : formatFileSize(n, locale, t));
+  const left = {
+    title: t('app.whiteboards.export_package_refused'),
+    text: t(`app.whiteboards.export_package_${kind}`, { limit: amount(limit), found: amount(found), part: what === 'frame' || what === 'selection' ? 'part' : 'whole' }),
+    isRefused: true,
+  };
+  if (store.pane !== 'export') toast.show({ text: `${left.title} ${left.text}`, tone: 'danger' });
+  return left;
+}
+
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 /** The package (`specification.md` §2.9): the document with each file's path and hash, and the files' bytes under `files/`. */
 async function packageOf(store: BoardStore, what: What): Promise<{ blob: Blob; pictures: Pictures }> {
   const native = await nativeOf(store, what);
+  const listed = new TextEncoder().encode(JSON.stringify(native)).length;
+  // Before any file is read, by the records' sizes: one entry for the board, one per file.
+  bounded(1 + (native.files ?? []).length, listed + (native.files ?? []).reduce((sum, file) => sum + file.byte_size, 0));
   const pictures = await pictureBytes(native.elements as Element[], { withFiles: true });
   const modified = new Date();
   const entries: { name: string; bytes: Uint8Array; modified: Date }[] = [];
@@ -333,7 +368,9 @@ async function packageOf(store: BoardStore, what: What): Promise<{ blob: Blob; p
     files.push({ ...file, path: `files/${sha256}`, sha256 });
   }
   const document = new TextEncoder().encode(JSON.stringify({ ...native, files }, null, 2));
-  return { blob: new Blob([zipStore([{ name: 'hubtask-board.json', bytes: document, modified }, ...entries]) as BlobPart], { type: 'application/zip' }), pictures };
+  const zip = zipStore([{ name: 'hubtask-board.json', bytes: document, modified }, ...entries]);
+  bounded(1 + entries.length, document.length + entries.reduce((sum, entry) => sum + entry.bytes.length, 0), zip.length);
+  return { blob: new Blob([zip as BlobPart], { type: 'application/zip' }), pictures };
 }
 
 /**
@@ -359,7 +396,14 @@ export async function exportBoard(store: BoardStore, choice: Choice, { isKept = 
   const title = store.board.title;
   try {
     if (choice.format === 'package') {
-      const { blob, pictures } = await packageOf(store, choice.what);
+      let made: Awaited<ReturnType<typeof packageOf>>;
+      try {
+        made = await packageOf(store, choice.what);
+      } catch (error) {
+        if (error instanceof PackageTooLargeError) return refusedPackage(store, error.refusal, choice.what);
+        throw error;
+      }
+      const { blob, pictures } = made;
       platform.saveFile(blob, boardFileName(title, 'whiteboard.zip'));
       return said(store, pictures, 'app.whiteboards.export_files_unread');
     }
