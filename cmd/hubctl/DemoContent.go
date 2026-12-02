@@ -16,6 +16,15 @@ import (
 
 var demoModules = []string{"WORKFLOWS", "PLANNING", "KNOWLEDGE", "POSTS", "WHITEBOARD", "SERVICE_DESK", "ASSETS", "TIME", "GOALS", "INSIGHT", "AGENTS"}
 
+// demoOptions are the products' options outside Hubtask's standard set that the showcase uses: in
+// the workspace's standard set, so that every hub it makes afterwards has them.
+var demoOptions = [][2]string{{"WORKFLOWS", "approvals"}, {"PLANNING", "estimates"}, {"PLANNING", "sprints"}, {"PLANNING", "releases"},
+	{"PLANNING", "baselines"}, {"KNOWLEDGE", "help_articles"}, {"ASSETS", "register"}, {"TIME", "timesheets"}, {"TIME", "rates_budgets"}}
+
+// demoTemplateVersions pins a template to the version the content is written for. Scrum's newest
+// names a type with its level's key, which a fresh installation refuses (entry_types.key_taken).
+var demoTemplateVersions = map[string]int{"scrum_team": 3}
+
 // entryOptions are the optional fields of an entry.
 type entryOptions struct {
 	entryType, notes string
@@ -26,8 +35,9 @@ type entryOptions struct {
 }
 
 func (d *demo) run(ctx context.Context) {
-	for _, module := range demoModules {
-		d.write(ctx, "module "+module, "PUT", "/tenant/modules/"+module, map[string]any{"switch": "ON"})
+	d.modulesOn(ctx)
+	for _, option := range demoOptions {
+		d.write(ctx, "option "+option[1], "PUT", "/tenant/modules/"+option[0]+"/options/"+option[1], map[string]any{"value": "ON"})
 	}
 	if _, held := d.held["hub.scrum"]; !held {
 		// The workspace takes each template first, as the gallery does; a second run finds the
@@ -94,6 +104,18 @@ func (d *demo) constellations(ctx context.Context) {
 	}
 }
 
+// modulesOn switches every product on at the workspace: a hub made afterwards starts with them all.
+func (d *demo) modulesOn(ctx context.Context) {
+	for _, module := range demoModules {
+		d.write(ctx, "module "+module, "PUT", "/tenant/modules/"+module, map[string]any{"switch": "ON"})
+	}
+}
+
+// option writes one option of a product at the hub: ON adds it, OFF leaves it out.
+func (d *demo) option(ctx context.Context, hub, module, option, value string) {
+	d.write(ctx, "option "+option, "PUT", "/tenant/modules/"+module+"/options/"+option, map[string]any{"value": value, "hub_id": hub})
+}
+
 // take plans a template and applies exactly that plan, as the gallery takes it.
 func (d *demo) take(ctx context.Context, key, hub string, samples bool) {
 	body := map[string]any{}
@@ -114,6 +136,9 @@ func (d *demo) take(ctx context.Context, key, hub string, samples bool) {
 	}
 	if samples {
 		body["samples"] = true
+	}
+	if version, pinned := demoTemplateVersions[key]; pinned {
+		body["version"] = version
 	}
 	plan := d.write(ctx, "template "+key, "POST", "/config/templates/"+key+":plan", body)
 	if plan == nil {
@@ -609,6 +634,8 @@ func (d *demo) serviceDesk(ctx context.Context) (demoHub, bool) {
 	if fresh {
 		// After the collections: the template's sample incidents land in the hub's first one.
 		d.take(ctx, "itil_service_desk", h, true)
+		// The template's hub part leaves Approvals out; the CAB's changes wait for one.
+		d.option(ctx, h, "WORKFLOWS", "approvals", "ON")
 		if cab := d.groups["Change Advisory Board"]; cab != "" {
 			d.write(ctx, "cab role", "POST", "/role-grants", map[string]any{"role": "cab_member", "scope_type": "HUB", "scope_id": h, "group_id": cab})
 		}

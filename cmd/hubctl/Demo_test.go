@@ -623,3 +623,29 @@ func TestTheShowcaseSwitchesOnInsightForItsDashboards(t *testing.T) {
 		}
 	}
 }
+
+// On a fresh installation the showcase's content needs options outside the standard set in the
+// workspace's set, and Scrum's version the content is written for: the newest names a type with
+// its level's key, which such an installation refuses.
+func TestTheShowcaseAddsTheOptionsItUsesAndPinsScrumsVersion(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	added := map[string]bool{}
+	for _, c := range s.changes {
+		if option, ok := strings.CutPrefix(c.path, "PUT /tenant/modules/"); ok && c.body["value"] == "ON" && c.body["hub_id"] == nil {
+			added[option] = true
+		}
+	}
+	for _, option := range []string{"PLANNING/options/sprints", "PLANNING/options/baselines", "TIME/options/rates_budgets", "ASSETS/options/register", "KNOWLEDGE/options/help_articles", "WORKFLOWS/options/approvals"} {
+		if !added[option] {
+			t.Errorf("the showcase did not add %s at the workspace: %v", option, added)
+		}
+	}
+	for _, plan := range s.plans {
+		if strings.Contains(plan.path, "/scrum_team:") && plan.body["version"] != float64(3) {
+			t.Errorf("Scrum was planned at %v, want version 3", plan.body["version"])
+		}
+	}
+}
