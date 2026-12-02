@@ -1,6 +1,7 @@
 {
   "key": "itil_service_desk",
-  "version": 17,
+  "version": 18,
+  "requires_floor": 451,
   "questions": [
     {
       "key": "first_group",
@@ -746,15 +747,37 @@
           "figure": "OPEN"
         }
       },
-      "entry_types": {
-        "value": {
-          "TASK": [
-            "incident",
-            "service_request",
-            "problem",
-            "change"
-          ]
-        }
+      "ladder": {
+        "value": [
+          {
+            "key": "task",
+            "shape": "TASK",
+            "name": "Ticket",
+            "done_name": null,
+            "children": [
+              "work_package"
+            ],
+            "standalone": true,
+            "nests": 1,
+            "board": true,
+            "entry_types": [
+              "incident",
+              "service_request",
+              "problem",
+              "change"
+            ]
+          },
+          {
+            "key": "work_package",
+            "shape": "WORK_PACKAGE",
+            "name": "Sub-task",
+            "done_name": null,
+            "children": [],
+            "standalone": false,
+            "nests": 0,
+            "board": false
+          }
+        ]
       }
     },
     "views": {
@@ -873,6 +896,35 @@
               "dir": "DESC"
             }
           ]
+        }
+      },
+      "major_incident_children": {
+        "name": "Children of a major incident",
+        "layout": "LIST_COLLAPSED",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "op": "AND",
+            "nodes": [
+              {
+                "field": "entry_type",
+                "op": "EQ",
+                "value": "incident"
+              },
+              {
+                "op": "NOT",
+                "nodes": [
+                  {
+                    "field": "parent_id",
+                    "op": "IS_NULL"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "grouping": {
+          "field": "parent"
         }
       }
     },

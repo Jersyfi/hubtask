@@ -277,6 +277,13 @@ func TestEveryServiceTemplateMakesItsHubsCollectionsDesks(t *testing.T) {
 		setting := template.Hub[sectionStructure][string(work.SettingEntryTypes)]
 		value, _ := setting[settingValueField].(map[string]any)
 		offered, _ := value[string(work.ItemTask)].([]any)
+		// A ladder offers them on its task rung (contract §4).
+		rungs, _ := template.Hub[sectionStructure][structureLadder][settingValueField].([]any)
+		for _, raw := range rungs {
+			if rung, _ := raw.(map[string]any); rung["key"] == "task" && rung["entry_types"] != nil {
+				offered, _ = rung["entry_types"].([]any)
+			}
+		}
 		names := map[string]bool{}
 		for _, each := range offered {
 			names[each.(string)] = true

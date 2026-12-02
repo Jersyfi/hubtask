@@ -250,7 +250,7 @@ func canonicalJSON(v any) string { return domain.Canonical(v) }
 func TestAHubFromAMethodTemplateBringsItsLadderAndViews(t *testing.T) {
 	for _, key := range []string{
 		"scrum_team", "scaled_agile", "portfolio", "classic_project", "kanban_team",
-		"hybrid_project", "client_project", "bug_tracking", "content_calendar", "event_planning",
+		"hybrid_project", "client_project", "bug_tracking", "content_calendar", "event_planning", "itil_service_desk",
 	} {
 		t.Run(key, func(t *testing.T) {
 			var template domain.Template
