@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { sharedChromium } from './browser.mjs';
-import { ACCOUNT, ALL, PD_BOARDS, PD_PAGES, open, pageRead, served } from './kompassstub.mjs';
+import { ACCOUNT, ALL, PD, PD_BOARDS, PD_PAGES, open, pageRead, served } from './kompassstub.mjs';
 
 test.after(() => served.close());
 
@@ -45,8 +45,11 @@ const RETRO_ELEMENTS = [
 // A one-pixel PNG: what the picture's download answers.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
 
-/** The retro board's scene, its pictures' records and their bytes; a page whose body is `body`, where given. */
-function extraFor({ body } = {}) {
+/**
+ * The retro board's scene, its pictures' records and their bytes; a page whose body is `body`, where
+ * given; with `isMoreRefused`, the hub's boards a page at a time, the next page refused.
+ */
+function extraFor({ body, isMoreRefused = false } = {}) {
   const later = new Date(Date.now() + 10 * 60_000).toISOString();
   const record = (id, name, type, size) => ({
     id, usage: 'ATTACHMENT', status: 'READY', file_name: name, content_type: type, size, ref_count: 1, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z',
@@ -54,6 +57,11 @@ function extraFor({ body } = {}) {
   });
   return async (route, request, url) => {
     const path = url.pathname;
+    if (isMoreRefused && path.endsWith(`/api/v1/hubs/${PD.id}/whiteboards`) && request.method() === 'GET') {
+      if (url.searchParams.has('cursor')) await route.fulfill({ status: 429, contentType: 'application/problem+json', body: JSON.stringify({ status: 429, code: 'rate_limited' }) });
+      else await route.fulfill({ json: { data: PD_BOARDS, page: { has_more: true, next_cursor: 'next' } } });
+      return true;
+    }
     if (path.endsWith(`/api/v1/whiteboards/${RETRO.id}`) && request.method() === 'GET') {
       await route.fulfill({
         json: {
@@ -74,8 +82,8 @@ function extraFor({ body } = {}) {
   };
 }
 
-async function opened(browser, { owner = true, body } = {}) {
-  const { page, failures, close } = await open(browser, { modulesOn: ALL, owner, extra: extraFor({ body }) });
+async function opened(browser, { owner = true, body, isMoreRefused } = {}) {
+  const { page, failures, close } = await open(browser, { modulesOn: ALL, owner, extra: extraFor({ body, isMoreRefused }) });
   await page.context().routeWebSocket(/\/realtime\/documents\/(page|whiteboard)\//, (ws) => {
     ws.onMessage(() => {});
     ws.send(EMPTY_DOCUMENT);
@@ -135,6 +143,30 @@ test('chromium: "/" offers Whiteboard; its dialog lists the hub\'s boards, then 
   await drawn.getByText('Notes.txt').waitFor({ timeout: 10_000 });
   // Only the frame's objects: the second frame is not drawn.
   assert.equal(await drawn.getByText('To change').count(), 0);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the embed dialog says a page of boards that did not arrive, and opened again it says so no more (L-10)', async (t) => {
+  const { page, failures, close, text } = await opened(await sharedChromium(t), { isMoreRefused: true });
+  t.after(close);
+  const dialog = page.getByRole('dialog', { name: 'Embed a whiteboard' });
+  const ask = async () => {
+    await text.getByText('Welcome to the team.').click();
+    await page.keyboard.press(LINE_END);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/whi');
+    await page.locator('[data-box-popover] [data-page-blocks]').getByRole('option', { name: /Whiteboard/ }).waitFor({ timeout: 5_000 });
+    await page.keyboard.press('Enter');
+    await dialog.getByRole('radio', { name: 'Retro board' }).waitFor({ timeout: 5_000 });
+  };
+  await ask();
+  await dialog.getByRole('button', { name: 'More boards' }).click();
+  const said = dialog.getByRole('alert');
+  await page.waitForFunction((alert) => alert.textContent.trim() !== '', await said.elementHandle(), { timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+  await ask();
+  assert.equal((await dialog.getByRole('alert').textContent()).trim(), '', 'the earlier failure is still said');
   assert.deepEqual(failures, []);
 });
 

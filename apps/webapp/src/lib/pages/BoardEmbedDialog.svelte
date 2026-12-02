@@ -43,6 +43,7 @@
     if (!isOpen) return;
     boardId = '';
     arrived = undefined;
+    moreFailed = undefined;
   });
 
   async function more(): Promise<void> {
