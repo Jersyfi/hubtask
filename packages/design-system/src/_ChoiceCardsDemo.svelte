@@ -3,7 +3,7 @@
 <script lang="ts">
   import ChoiceCards, { type ChoiceCard, type ChoiceCardGroup } from './ChoiceCards.svelte';
 
-  type Mode = 'question' | 'marked' | 'gated' | 'tiles' | 'blank' | 'refused' | 'german' | 'headed' | 'pictures';
+  type Mode = 'question' | 'marked' | 'gated' | 'small' | 'tiles' | 'blank' | 'refused' | 'german' | 'headed' | 'pictures';
   const { mode = 'question' }: { mode?: Mode } = $props();
 
   let choice = $state('');
@@ -15,6 +15,14 @@
     { value: 'kanban', label: 'Kanban sketch', summary: 'To do, doing, done.' },
   ];
   let start = $state('empty');
+  let format = $state('pdf');
+  /** A pane's formats: rows close together, the chosen one tinted. */
+  const formats: ChoiceCard[] = [
+    { value: 'png', label: 'PNG', description: 'Picture', icon: 'image' },
+    { value: 'svg', label: 'SVG', description: 'Carries the board and can be imported again', icon: 'code' },
+    { value: 'pdf', label: 'PDF', icon: 'file-text' },
+    { value: 'csv', label: 'Notes as CSV', description: 'Words, colour, frame', icon: 'file-spreadsheet', disabledReason: 'The board holds no note.' },
+  ];
   // The tile stories start from a chosen template, as the draft's state *template chosen* does;
   // the blank one starts from the empty hub, chosen, so its edge is solid.
   let tile = $state('');
@@ -94,6 +102,8 @@
   <ChoiceCards label="What should happen to the 17 entries?" options={question} bind:value={choice} />
 {:else if mode === 'marked' || mode === 'gated'}
   <ChoiceCards label="Start from" options={starts} bind:value={start} />
+{:else if mode === 'small'}
+  <ChoiceCards label="Format" size="sm" options={formats} bind:value={format} />
 {:else if mode === 'german'}
   <ChoiceCards label="Wie soll der Hub beginnen?" options={[{ ...blank, label: 'Leerer Hub', summary: 'Die Vorgabe des Arbeitsbereichs: eine Sammlung, sonst nichts eingerichtet.' }]} groups={german} mark="tick" layout="grid" bind:value={tile} />
 {:else if mode === 'pictures'}

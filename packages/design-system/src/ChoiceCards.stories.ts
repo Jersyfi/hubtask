@@ -30,6 +30,13 @@ export const gated: Story = {
   args: { mode: 'gated' },
 };
 
+export const small: Story = {
+  name: 'Small rows in a pane',
+  about:
+    '`size="sm"` for a pane beside a canvas, where the whole question stands at once: rows close together without an edge until chosen or pointed at, a small dot, the title in the body\'s small size and the line in the caption\'s. Chosen, a row is tinted with its edge and its dot filled.',
+  args: { mode: 'small' },
+};
+
 export const tiles: Story = {
   name: 'Tiles of a gallery that is a choice',
   about:
