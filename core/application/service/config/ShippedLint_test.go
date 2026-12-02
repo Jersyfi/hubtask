@@ -48,10 +48,10 @@ var declaredUse = map[string]map[string]string{
 	"configuration_items": {"assets": "the configuration items"},
 }
 
-// The template lint (build.md §3 "S11"): no bundle switches on a product or option it does not use;
-// every ladder it ships is valid over the system levels and the levels it creates; every view it
-// ships names a level of its hub's ladder; and every file that waits for the release gate keeps
-// the version before it under shipped/previous/.
+// The template lint (build.md §3 "S11", UC-WRK-50 check 14): no bundle switches on a product or
+// option it does not use; every ladder it ships is valid over the system levels and the levels it
+// creates; every view it ships names a level of its hub's ladder; and every file that waits for
+// the release gate keeps the version before it under shipped/previous/.
 func TestEveryShippedTemplatePassesTheTemplateLint(t *testing.T) {
 	templates, err := newestBundled()
 	if err != nil {

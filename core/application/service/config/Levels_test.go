@@ -316,10 +316,10 @@ func TestALadderNamingALevelTheSameDocumentCreatesIsPlannedInOneStep(t *testing.
 	}
 }
 
-// A workspace that takes the portfolio and Scrum in either order, or one of them alone, applies
-// each template's workspace part in one step, and an epic can be part of an initiative: a level
-// the workspace already has is reused where it stands, a new one placed by the template's ladder
-// (choice 781).
+// UC-WRK-49 check 8: a workspace that takes the portfolio and Scrum in either order, or one alone,
+// applies each template's workspace part in one step, and an epic can be part of an initiative: a
+// level the workspace already has is reused where it stands, a new one placed by the template's
+// ladder (choice 781).
 func TestATemplatesLevelsArePlacedByItsLadder(t *testing.T) {
 	templates, err := newestBundled()
 	if err != nil {

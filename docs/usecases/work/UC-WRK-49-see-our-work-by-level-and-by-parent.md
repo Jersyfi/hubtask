@@ -5,9 +5,9 @@ context: work
 actors: [PE-member, PE-planner, PE-person, PE-agent, PE-scripter]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-08, P-12, P-13, P-19]
-state: partial
+state: verified
 tasks: []
-checked_by: [apps/webapp/e2e/levelviews.test.mjs, apps/webapp/e2e/boardbyparent.test.mjs, apps/webapp/e2e/timeline.test.mjs, test/integration/levels_doors_test.go, test/integration/rollup_rest_test.go, core/application/service/work/progress_reader_test.go, core/application/service/planning/Sprints_test.go]
+checked_by: [apps/webapp/e2e/levelviews.test.mjs, apps/webapp/e2e/boardbyparent.test.mjs, apps/webapp/e2e/timeline.test.mjs, test/integration/levels_doors_test.go, test/integration/rollup_rest_test.go, core/application/service/work/progress_reader_test.go, core/application/service/planning/Sprints_test.go, core/application/service/config/ShippedLint_test.go, core/application/service/config/Levels_test.go, apps/webapp/e2e/createhub.test.mjs]
 ---
 
 # See our work by level and by parent
@@ -55,6 +55,3 @@ for scaled agile brought these views with the hub; she set nothing up.
   [UC-WRK-50](./UC-WRK-50-start-with-lists-and-notes-and-add-the-products-we-need.md) check 3.
 * No sort by level.
 
-## Today
-
-* Check 8: not met — the templates as ladders with views, stage S11.
