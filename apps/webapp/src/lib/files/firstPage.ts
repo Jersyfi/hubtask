@@ -12,7 +12,8 @@ import { media } from '../data/media.svelte.ts';
 import { transferTimeoutFor } from '../data/media.ts';
 import { drawPage, openPdf } from './pdf.ts';
 
-export interface FirstPage { readonly url: string; readonly pages: number }
+/** The page as a `blob:` address to draw, its bytes for a file that carries it (an export), and the page count. */
+export interface FirstPage { readonly url: string; readonly picture: Blob; readonly pages: number }
 
 /** PDFs past this size keep their mark only: a card is not worth a large download. */
 export const PREVIEWED_PDF = 15 * 1024 * 1024;
@@ -38,7 +39,7 @@ async function draw(mediaId: string, size: number, width: number): Promise<First
     const canvas = globalThis.document.createElement('canvas');
     await drawPage(document, 1, canvas, width);
     const picture = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-    return picture ? { url: URL.createObjectURL(picture), pages: document.numPages } : undefined;
+    return picture ? { url: URL.createObjectURL(picture), picture, pages: document.numPages } : undefined;
   } finally {
     void document.destroy();
   }

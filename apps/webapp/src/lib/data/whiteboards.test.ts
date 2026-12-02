@@ -25,11 +25,16 @@ test('an exported picture is drawn in the design system values, a label by its n
   assert.ok(colours.label('amber'));
   assert.equal(colours.label('crimson'), undefined);
   assert.notEqual(colours.paper, colours.ink);
+  const dark = pictureColours('dark');
+  assert.notEqual(dark.paper, colours.paper, 'a dark background draws in the dark theme\'s values (UC-CNV-03 check 8)');
+  assert.notEqual(dark.label('amber'), colours.label('amber'));
+  assert.ok(colours.canvas && colours.edge && colours.recess, 'a frame\'s field and edge and a file card\'s field as the screen draws them');
 });
 
 test('an export is saved under the board title, and a native document is read back (UC-CNV-03 check 1)', () => {
   assert.equal(boardFileName('Retro: Q4 / Team', 'svg'), 'Retro-Q4-Team.svg');
   assert.equal(boardFileName('***', 'json'), 'whiteboard.json');
+  assert.equal(boardFileName('Retro', 'whiteboard.zip'), 'Retro.whiteboard.zip', 'the package as specification.md §2.9 names it');
   const doc = JSON.stringify({ format: 'hubtask.whiteboard', version: 1, title: 'Retro', elements: [{ id: 'a', kind: 'STICKY', x: 0, y: 0, width: 1, height: 1 }] });
   assert.equal(readNative(doc)?.elements.length, 1);
   const second = JSON.stringify({

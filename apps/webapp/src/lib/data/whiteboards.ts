@@ -31,23 +31,29 @@ type LabelName = (typeof BOARD_COLOURS)[number];
 /** The same ten as the colour popover lays them out, warm to cool and slate last (scene select). */
 export const SWATCH_COLOURS: readonly LabelName[] = ['amber', 'orange', 'red', 'magenta', 'violet', 'blue', 'teal', 'green', 'lime', 'slate'];
 
-/** The colours of an exported picture. */
-export function pictureColours(): Colours {
-  const light = values.light;
+/** The colours of an exported picture, in the light theme's values or the dark's (`specification-client.md` §9.3). */
+export function pictureColours(theme: 'light' | 'dark' = 'light'): Colours {
+  const mode = values[theme];
   return {
-    paper: light.bg.surface,
-    ink: light.text.primary,
-    link: light.text.brand,
-    line: light.text.secondary,
-    surface: light.bg.raised,
-    sunken: light.bg.surfaceSunken,
-    label: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? light.label[token as LabelName].bg : undefined,
-    labelInk: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? light.label[token as LabelName].fg : undefined,
+    paper: mode.bg.surface,
+    ink: mode.text.primary,
+    link: mode.text.brand,
+    line: mode.text.secondary,
+    surface: mode.bg.raised,
+    sunken: mode.bg.surfaceSunken,
+    canvas: mode.bg.canvas,
+    edge: mode.border.strong,
+    border: mode.border.default,
+    recess: mode.bg.recess,
+    emphasis: mode.bg.emphasis,
+    inverse: mode.text.inverse,
+    label: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? mode.label[token as LabelName].bg : undefined,
+    labelInk: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? mode.label[token as LabelName].fg : undefined,
   };
 }
 
 /** The name an export is saved under: the board's title made a file name. */
-export function boardFileName(title: string, extension: 'svg' | 'png' | 'pdf' | 'json'): string {
+export function boardFileName(title: string, extension: 'svg' | 'png' | 'pdf' | 'json' | 'csv' | 'whiteboard.zip'): string {
   const base = title.normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/gu, '').slice(0, 80) || 'whiteboard';
   return `${base}.${extension}`;
 }
