@@ -12,6 +12,9 @@
 // * whoever may shape the workspace gets *Private* only where the workspace allows private hubs;
 //   anybody else gets a private hub of their own and no template, and nobody else the page at all.
 //
+// * a template whose new version waits for the release gate says so on its tile (UC-WRK-49
+//   check 8, before the gate opens);
+//
 // * below 600 px the page is the hub's details and *Create hub* at the thumb; the starts are a
 //   second step that opens only when asked for and that back closes (UC-WRK-01 check 11).
 //
@@ -324,6 +327,25 @@ test('chromium: a template the workspace already took, pressed at once after it 
       await context.close();
     }
   }
+});
+
+// UC-WRK-49 check 8 before the release gate opens (data §7, scene #s13): a template whose reworked
+// version waits is offered in the version before it, and its tile says that the new version
+// arrives with the next update; a tile without a waiting version says nothing of it.
+test('chromium: a template whose new version waits for the next update says so on its tile', async (t) => {
+  const browser = await sharedChromium(t);
+  const catalogue = CATALOGUE.map((each) => (each.key === 'scrum_team' ? { ...each, update_waiting: true } : each));
+  const { page, failures, context } = await as(browser, { catalogue });
+  t.after(() => context.close());
+  await page.goto(`${served.origin}/hubs/new`);
+  const described = (name) => main(page).getByRole('radio', { name }).evaluate((radio) =>
+    (radio.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' '));
+  await main(page).getByRole('radio', { name: /^Scrum team/u }).waitFor({ timeout: 10_000 });
+  const scrum = await described(/^Scrum team/u);
+  assert.match(scrum, /The new version arrives with the next update\./u, scrum);
+  const kanban = await described(/^Kanban team/u);
+  assert.doesNotMatch(kanban, /next update/u, kanban);
+  assert.deepEqual(failures, []);
 });
 
 // Enter in the name is the primary's path: it waits for the plan being read, and where the plan
