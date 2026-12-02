@@ -305,15 +305,17 @@ the concept's §5 (UC-WRK-38, UC-WRK-39, UC-CNV-10).
 
 ### 3.1 One onboarding order
 
-One coordinator (`apps/webapp/src/lib/onboarding/`) decides what a newcomer meets, in this order,
-one at a time: the starter (§3.2) → the base tour (§3.4) on what the starter made → the product's
-first-visit mark when a product home is opened for the first time. Skipping the starter starts the
-tour on the empty state. The tour and the starter never open together.
+Nothing opens by itself before a newcomer's first entry (levels concept §7.8): Today's first steps
+offer the starter (§3.2) and the base tour (§3.4), and the person starts either. The tour then walks
+what the starter made, where it made something; a product's first-visit mark follows the base tour
+when a product home is opened for the first time. One coordinator (`apps/webapp/src/lib/onboarding/`)
+keeps the tour and the starter from opening together.
 
 ### 3.2 The starter: what do you want to run here?
 
-The first person of a new workspace is asked once — the existing question (UC-WRK-30 check 5),
-grown. The dialog shows **the template catalogue's families** (`configuration.md` §9) as large
+The first person of a new workspace is offered it on Today's first steps, *Choose what you use
+Hubtask for* — the existing question (UC-WRK-30 check 5), grown; it never opens by itself. The
+dialog shows **the template catalogue's families** (`configuration.md` §9) as large
 cards with a mark, a sentence and an example: *Just me*, *Household*, *A team's work* (Kanban,
 Scrum, tasks), *Projects* (classic, hybrid, client), *Service and requests* (ITIL desk, internal
 IT, facility, HR, customer support), *Knowledge and docs*, *Assets and registers*, *Goals and
@@ -335,8 +337,8 @@ portfolio*. Today's four purposes are the first two families and the plain team 
 * *Knowledge and docs* and *Assets and registers* each have a template the product is mainly for:
   *Team wiki* among the team templates and *Inventory objects* among the registers
   (`configuration.md` §9).
-* *Skip* and dismissing still close the question for good; Today's first steps then carry
-  *Choose what you use Hubtask for* (§3.3), which opens the same dialog.
+* *Skip* and dismissing close the question; Today's first steps still carry *Choose what you use
+  Hubtask for* (§3.3), which opens the same dialog.
 * A new workspace still starts with no module on (UC-INS-21 check 1): a module comes on only
   because the person chose a template that needs it, shown on its card before choosing.
 
@@ -349,10 +351,10 @@ applied as `ApplyConfig` applies it, then the hub is made (on the workspace's de
 open (`core/application/service/config/Starter.go`). The dialog's families are the gallery's
 (`hubGallery.ts`), *Simple* first with the four purposes; the plan shown in words before *Set up* is
 the workspace part's, since the hub part can only be planned once the hub exists. The coordinator
-(`apps/webapp/src/lib/onboarding/`) holds the base tour back while the starter is offered or open.
-After a skip, `GET /tenant` answers `starter_skipped` while the workspace holds nothing somebody
-made; Today's first steps then carry *Choose what you use Hubtask for*, which opens the same
-dialog, and `starter:apply` takes the set once more under the tenant row's lock (dismissing it
+(`apps/webapp/src/lib/onboarding/`) holds a tour back while the starter's dialog is open.
+`GET /tenant` answers `starter_offered` until the question is answered or skipped, and
+`starter_skipped` after a skip while the workspace holds nothing somebody made; Today's first steps
+carry *Choose what you use Hubtask for* in either case, which opens the dialog, and `starter:apply` takes the set once more under the tenant row's lock (dismissing it
 again sends nothing). A *Simple* set's collections carry a few sample entries in the reader's
 language (`StarterCollection.samples`), made and marked as the hub's samples in the same
 transaction, so *Remove sample entries* takes them as a template's. In the template's form, what
@@ -382,7 +384,8 @@ reader holds or what waits in such a queue, in one query.
 **First steps** for a workspace with nothing for the reader yet and no entry in any hub they can
 see (one in use, where nothing is on the reader, shows *In use here* instead: its hubs and its
 products, each leading there): *Choose what you use Hubtask for*
-(where the starter was skipped), *Create a hub*, *Capture*, *Invite*, and **More in Hubtask**: a
+(where the starter is offered or was skipped), *Take a short tour* (for an account that has not
+taken it), *Create a hub*, *Capture*, *Invite*, and **More in Hubtask**: a
 strip of the switched-off products, each with a one-line value and *Try it*, which takes the
 matching template through §3.2's dialog (*Wiki* takes the *Team wiki*, *Assets* the
 *Inventory objects*) — for holders of `STRUCTURE` only; nobody else sees a
@@ -400,8 +403,9 @@ person to another device, and a card their roles or modules do not give is neith
 
 ### 3.4 Tours
 
-* **The base tour** (`apps/webapp/src/lib/tour.ts`) starts after the starter, on what it made, so
-  its steps point at real collections. It gains one step, *Your products live here*, pointing at
+* **The base tour** (`apps/webapp/src/lib/tour.ts`) never starts by itself: Today's *Take a short
+  tour* and *Help* start it, after the starter on what it made, so its steps point at real
+  collections; a tab loaded anew in its middle goes on where it was. It gains one step, *Your products live here*, pointing at
   the products band.
 * **A product tour** of three steps per product (where to create, where to find, where to
   configure), started from the product's first empty state and from *Help*, through `Tour` and

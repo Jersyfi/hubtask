@@ -4,9 +4,8 @@
 /**
  * The tour, walked: which step stands, the element it points at, and the three verbs.
  *
- * **It starts on the first sign-in of an account whose `onboarding_completed_at` is null**, once
- * the account has arrived; the help menu restarts it by clearing the field. **Skipping writes the
- * field**, and so does **walking it to its end**: a tour that came back on every sign-in would
+ * **It never starts by itself** (concept §7.8): Today's first steps and the help menu start it,
+ * clearing `onboarding_completed_at`. **Skipping writes the field**, and so does **walking it to its end**: a tour that came back on every sign-in would
  * teach people to skip. The last step leads to the creation dialog; the first completion after it
  * is still the first celebration (design-system.md §7), which this tab remembers as `led` rather
  * than reading it from the field.

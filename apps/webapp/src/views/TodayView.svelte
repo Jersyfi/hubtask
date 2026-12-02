@@ -41,6 +41,7 @@
   import { entryMenu } from '../lib/entries/entryMenu.ts';
 
   import { actor } from '../lib/data/account.svelte.ts';
+  import { tour } from '../lib/tour.svelte.ts';
   import { holds, holdsHere, hubCreationHere, mayDo, reachesAdministrationArea, roleOrder, supports } from '../lib/data/capability.svelte.ts';
   import { containers } from '../lib/data/containers.svelte.ts';
   import { accounts } from '../lib/data/accounts.svelte.ts';
@@ -311,7 +312,7 @@
   const inUse = $derived(looksNew && isWorkspaceUsed);
   const inUseProducts = $derived(products({ modulesOn: manifest.value?.modules_on }));
   const mayInvite = $derived(holdsHere('MANAGE_MEMBERS') === true);
-  /** Today's *Choose what you use Hubtask for* opens the starter's dialog again (§3.3). */
+  /** Today's *Choose what you use Hubtask for* opens the starter's dialog (§3.3). */
   let isChoosing = $state(false);
 
   /**
@@ -738,13 +739,20 @@
       {:else if isNewWorkspace}
         <!-- The first steps, each ticked where it is already done, each with its act. -->
         <ul class="steps">
-          {#if workspace.workspace?.starter_skipped === true}
+          <!-- The starter and the tour are offered here, never opened by themselves (concept §7.8). -->
+          {#if workspace.workspace?.starter_offered === true || workspace.workspace?.starter_skipped === true}
             <li data-step-choose>
               <span class="step-mark" aria-hidden="true"></span><span class="step-word">{t('app.today.step_choose')}</span>
               <Button size="sm" tone="secondary" onclick={() => (isChoosing = true)}>{t('app.today.step_choose_act')}</Button>
             </li>
           {/if}
           <li data-done=""><span class="step-mark" aria-hidden="true"><Icon name="check" size="sm" /></span><span class="step-word">{t('app.today.step_hub')}</span></li>
+          {#if actor.account && !actor.account.onboarding_completed_at}
+            <li data-step-tour>
+              <span class="step-mark" aria-hidden="true"></span><span class="step-word">{t('app.today.step_tour')}</span>
+              <Button size="sm" tone="secondary" onclick={() => void tour.restart()}>{t('app.today.step_tour_act')}</Button>
+            </li>
+          {/if}
           <li>
             <span class="step-mark" aria-hidden="true"></span><span class="step-word">{t('app.today.step_capture')}</span>
             {#if mayCaptureHere()}<Button size="sm" tone="secondary" icon="plus" onclick={() => capture.summon()}>{t('app.capture.open_field')}</Button>{/if}

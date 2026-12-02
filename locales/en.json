@@ -11368,6 +11368,8 @@
   "app.today.step_hub": "Create a hub",
   "app.today.step_choose": "Choose what you use Hubtask for",
   "app.today.step_choose_act": "Choose",
+  "app.today.step_tour": "Take a short tour",
+  "app.today.step_tour_act": "Show me around",
   "app.today.step_capture": "Capture something",
   "app.today.step_invite": "Invite someone",
   "app.today.step_invite_act": "Invite",

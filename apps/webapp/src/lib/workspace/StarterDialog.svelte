@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // The workspace's first start (UC-WRK-30 check 5, user-experience.md §3.2): asked once, of
-  // whoever may shape a new workspace (`starter_offered` on `GET /tenant`), what is run here. The
+  // The workspace's first start (UC-WRK-30 check 5, user-experience.md §3.2): offered on Today's
+  // first steps to whoever may shape a new workspace, what is run here - never opened by itself
+  // (concept §7.8, nothing before the first entry). The
   // catalogue's families come as large cards - *Simple* first, the four purposes on presets -; a
   // family opens its templates as a gallery, and a template its questions, its sample entries
   // (on by default) and its plan in words before *Set up*.
@@ -11,7 +12,7 @@
   // its workspace and hub parts too, as one plan and apply on the server - and closes the question
   // in one transaction: a failure leaves nothing and the question open, and a retry under the same
   // key replays rather than making a second set. A skip - or dismissing the dialog - closes it
-  // with `POST /tenant/starter:close`. Nobody is asked twice.
+  // with `POST /tenant/starter:close` while the workspace still offers it (`starter_offered`).
   //
   // **Everything made is ordinary**: each hub and collection can be renamed, changed or removed,
   // and sample entries go in one press; the dialog says so.
@@ -48,8 +49,8 @@
     /** Ran after the set was made, with where to open: the template's main product, else the hub. */
     onstarted?: (path: string) => void;
     /**
-     * Set to open the dialog once more after a skip (Today's *Choose what you use Hubtask for*,
-     * user-experience.md §3.3); the dialog sets it back when it closes.
+     * Set to open the dialog (Today's *Choose what you use Hubtask for*, user-experience.md §3.3);
+     * the dialog sets it back when it closes.
      */
     isChoosing?: boolean;
   }
@@ -63,25 +64,19 @@
   });
 
   let isOpen = $state(false);
-  let isAnswered = $state(false);
   // Plain, not state: the dialog's onClose runs in an effect's teardown, where a state read answers
   // the value from before the change - a skip already sent would look unsent.
   let isClosing = false;
   let isBusy = $state(false);
   let failure = $state<string | undefined>(undefined);
 
-  // Opened once, when the workspace says the question is offered; the tour waits while it is.
-  $effect(() => {
-    if (workspace.workspace?.starter_offered === true && !isAnswered) isOpen = true;
-  });
-  // Opened again from Today after a skip: the question is closed already, so a dismiss sends nothing.
+  // Opened from Today. After a skip the question is closed already, so a dismiss sends nothing.
   let isReopened = false;
   $effect(() => {
     if (!isChoosing) return;
     untrack(() => {
-      isReopened = true;
+      isReopened = workspace.workspace?.starter_offered !== true;
       isClosing = false;
-      isAnswered = false;
       failure = undefined;
       isOpen = true;
     });
@@ -144,15 +139,13 @@
   async function skip() {
     if (isClosing) return;
     isClosing = true;
-    isAnswered = true;
     isOpen = false;
     if (isReopened) return;
     try {
       await workspace.closeStarter();
     } catch {
-      // Asked again on the next visit: nothing was made.
+      // The question stays offered: nothing was made.
       isClosing = false;
-      isAnswered = false;
     }
   }
 
@@ -169,7 +162,6 @@
       await after?.(hub.id);
       tour.starterMade(hub.id);
       isClosing = true;
-      isAnswered = true;
       announcer.say(t('app.starter.done'));
       isOpen = false;
       onstarted?.(afterStarter(template, hub.id));

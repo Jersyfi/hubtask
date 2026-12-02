@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// One onboarding order (user-experience.md §3.1): at a fresh workspace's first sign-in the starter
-// is asked and the base tour waits - also where the account arrives before the workspace says it
-// offers the starter -, and an address opened while the starter is unanswered stays where it is
-// rather than being walked back to Today by a tour. Chromium only.
+// One onboarding order (user-experience.md §3.1): at a fresh workspace's first sign-in nothing opens
+// by itself (concept §7.8) - neither the starter nor the base tour; Today's first steps offer both,
+// *Show me around* starts the tour, and an address opened stays where it is. After the starter the
+// tour walks what it made. Chromium only.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 
-import { ACCOUNT, COLLECTION, HUB, PAGE, WORKSPACE, forgetUnstubbed, stub } from './fixture.mjs';
+import { ACCOUNT, COLLECTION, HUB, PAGE, WORKSPACE, forgetUnstubbed, nothingWrittenYet, stub, takeTheTour } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -22,8 +22,8 @@ test.after(() => served.close());
 
 const FRESH = { ...ACCOUNT, id: '01a0e2e0-0000-7000-8000-0000000032b1', onboarding_completed_at: null };
 
-for (const [width, height] of [[1440, 900]]) {
-  test(`chromium: the tour waits for the starter at ${width}x${height}`, async (t) => {
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  test(`chromium: nothing opens by itself at the first sign-in, and Today offers the starter and the tour at ${width}x${height}`, async (t) => {
     const browser = await sharedChromium(t);
     const context = await browser.newContext({ viewport: { width, height } });
     t.after(() => context.close());
@@ -31,13 +31,13 @@ for (const [width, height] of [[1440, 900]]) {
     await context.route('**/api/v1/**', async (route) => {
       const url = new URL(route.request().url());
       if (url.pathname.endsWith('/api/v1/accounts/me')) return route.fulfill({ json: FRESH });
+      if (url.pathname.endsWith('/preferences') && route.request().method() === 'PATCH') return route.fulfill({ json: { ...FRESH, ...route.request().postDataJSON() } });
       if (url.pathname.endsWith('/api/v1/tenant') && route.request().method() === 'GET') {
-        // The workspace answers after the account: the order a slow read gives.
-        await new Promise((resolve) => setTimeout(resolve, 1200));
         return route.fulfill({ json: { ...WORKSPACE, starter_offered: true } });
       }
       return stub(route);
     });
+    await nothingWrittenYet(context, HUB.id);
     await context.addInitScript(() => {
       sessionStorage.setItem('hubtask.bearer', 'e2e-bearer');
       sessionStorage.setItem('hubtask.refresh', 'e2e-refresh');
@@ -46,16 +46,23 @@ for (const [width, height] of [[1440, 900]]) {
     const failures = [];
     page.on('pageerror', (error) => failures.push(String(error)));
 
-    await page.goto(`${served.origin}/`);
-    await page.locator('[data-starter]').waitFor({ timeout: 15_000 });
-    await page.waitForTimeout(1000);
-    assert.equal(await page.locator('.spotlight').count(), 0, 'the tour opened together with the starter');
-
     for (const path of ['/search', '/administration/people', '/trash']) {
       await page.goto(`${served.origin}${path}`);
-      await page.waitForTimeout(2500);
-      assert.equal(new URL(page.url()).pathname, path, `${path} was sent elsewhere while the starter is unanswered`);
+      await page.waitForTimeout(2000);
+      assert.equal(new URL(page.url()).pathname, path, `${path} was sent elsewhere at the first sign-in`);
+      assert.equal(await page.locator('.spotlight').count(), 0, `the tour started by itself on ${path}`);
     }
+    await page.goto(`${served.origin}/`);
+    const steps = page.getByRole('region', { name: 'First steps' });
+    await steps.waitFor({ timeout: 15_000 });
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('[data-starter]').isVisible(), false, 'the starter opened by itself');
+    assert.equal(await page.locator('.spotlight').count(), 0, 'the tour started by itself');
+    assert.match(await steps.locator('[data-step-choose]').innerText(), /Choose what you use Hubtask for/u);
+    const tourStep = steps.locator('[data-step-tour]');
+    assert.match(await tourStep.innerText(), /Take a short tour/u);
+    await tourStep.getByRole('button', { name: 'Show me around' }).click();
+    await page.locator('.spotlight').waitFor({ state: 'attached', timeout: 15_000 });
     assert.deepEqual(failures, []);
   });
 }
@@ -89,6 +96,7 @@ async function starting(browser, t) {
       return route.fulfill({ json: { modules: [{ module: switched[1], on: true, source: 'WORKSPACE', options: [] }] } });
     }
     if (url.pathname.endsWith('/api/v1/accounts/me')) return route.fulfill({ json: FRESH });
+    if (url.pathname.endsWith('/preferences') && route.request().method() === 'PATCH') return route.fulfill({ json: { ...FRESH, ...route.request().postDataJSON() } });
     if (url.pathname.endsWith('/api/v1/tenant') && method === 'GET') return route.fulfill({ json: { ...WORKSPACE, starter_offered: offered } });
     if (url.pathname.endsWith('/api/v1/tenant/starter:apply') && method === 'POST') {
       offered = false;
@@ -104,6 +112,8 @@ async function starting(browser, t) {
     if (url.pathname.endsWith(`/api/v1/containers/${MADE_COLLECTION.id}`)) return route.fulfill({ json: MADE_COLLECTION });
     return stub(route);
   });
+  await nothingWrittenYet(context, HUB.id);
+  await nothingWrittenYet(context, MADE.id);
   await context.addInitScript(() => {
     sessionStorage.setItem('hubtask.bearer', 'e2e-bearer');
     sessionStorage.setItem('hubtask.refresh', 'e2e-refresh');
@@ -112,6 +122,7 @@ async function starting(browser, t) {
   const failures = [];
   page.on('pageerror', (error) => failures.push(String(error)));
   await page.goto(`${served.origin}/`);
+  await page.locator('[data-step-choose]').getByRole('button', { name: 'Choose' }).click({ timeout: 15_000 });
   const starter = page.locator('[data-starter]');
   await starter.locator('[data-starter-family="simple"] button').click({ timeout: 15_000 });
   return { page, failures, seen, starter };
@@ -136,6 +147,8 @@ test('chromium: after the starter the tour walks the hub it made', async (t) => 
   assert.deepEqual(seen.notes.map((each) => each.title), ['House notes'], 'the purpose\'s note is not written');
   assert.deepEqual(seen.switches, [], 'Our household adds a product');
   await page.goto(`${served.origin}/`);
+  await page.locator('aside.sidenav').waitFor({ timeout: 10_000 });
+  await takeTheTour(page);
 
   const mark = page.locator('[role="dialog"][aria-labelledby^="coach-"]');
   let collection;

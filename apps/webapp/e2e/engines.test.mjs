@@ -25,7 +25,7 @@ import { join, dirname } from 'node:path';
 
 import { chromium, firefox, webkit } from 'playwright';
 
-import { ARRAYS, COLLECTION, ITEMS, stub as fixtureStub, viewLink } from './fixture.mjs';
+import { ARRAYS, COLLECTION, ITEMS, stub as fixtureStub, takeTheTour, viewLink } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -290,7 +290,7 @@ for (const [name, engine] of Object.entries(ENGINES)) {
       .catch(() => assert.fail(`${name}: the replica's database survived the sign-out`));
     assert.deepEqual(failures, [], `${name}: the bundle threw during the walk`);
 
-    // The tour: an account that never took it is led through on arrival. The spotlight's
+    // The tour, started from Help (it never starts by itself, concept §7.8). The spotlight's
     // cut-out is positioned by CSS - anchor positioning gives it the element's box (ADR-0039) -
     // so the engine, not a measurement, decides where it is: the computed `position-anchor`
     // names the element's anchor, no inline offset is written, and the box is the element's with
@@ -313,9 +313,10 @@ for (const [name, engine] of Object.entries(ENGINES)) {
     const guided = await fresh.newPage();
     guided.on('pageerror', (error) => failures.push(String(error)));
     await guided.goto(`${served.origin}/`);
+    await takeTheTour(guided);
     const spotlight = guided.locator('.spotlight');
     await spotlight.waitFor({ state: 'attached', timeout: 15_000 })
-      .catch(() => assert.fail(`${name}: the tour did not start for an account that never took it`));
+      .catch(() => assert.fail(`${name}: the tour did not start from Help`));
     const cutout = await spotlight.evaluate((el) => {
       const target = document.querySelector('[data-hbt-spotlit]');
       const style = getComputedStyle(el);

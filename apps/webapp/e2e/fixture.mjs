@@ -1676,3 +1676,27 @@ export const createKind = (page, kind) => page.getByRole('group', { name: 'Creat
  */
 export const kindChoice = (dialog, name) => dialog.getByRole('radiogroup', { name: 'How much structure' })
   .getByRole('radio', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(\\s|$)`, 'u') });
+
+/**
+ * Starts the base tour from *Help*, as a person does: it never starts by itself (concept §7.8).
+ * The focus leaves any field first, where `?` would be typed.
+ */
+export async function takeTheTour(page) {
+  const help = page.getByRole('dialog', { name: 'Help and shortcuts' });
+  // The frame listens for `?` once the person is signed in: pressed again until it answers.
+  for (let attempt = 0; attempt < 40 && !(await help.isVisible()); attempt += 1) {
+    await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+    await page.keyboard.press('Shift+?');
+    await help.waitFor({ timeout: 250 }).catch(() => undefined);
+  }
+  await help.getByRole('button', { name: 'Take the tour again' }).click({ timeout: 10_000 });
+}
+
+/** A workspace in which nobody wrote an entry yet: Today shows its first steps (user-experience.md §3.3). */
+export async function nothingWrittenYet(context, hubId) {
+  await context.route('**/api/v1/items:query', async (route) => {
+    const body = route.request().postDataJSON();
+    if (body?.scope?.container_id === hubId && body.page?.size === 1) return route.fulfill({ json: { data: [], groups: [], page: { next_cursor: null, has_more: false } } });
+    return route.fallback();
+  });
+}

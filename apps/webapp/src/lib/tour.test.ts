@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import german from '../../../../locales/de.json' with { type: 'json' };
 
 import { SOURCE } from './i18n/source.ts';
-import { hasLevelsBelow, hubsInTourOrder, startsAt, stepsFor } from './tour.ts';
+import { hasLevelsBelow, hubsInTourOrder, stepsFor } from './tour.ts';
 
 test('the layouts step names every layout a collection may offer, the timeline too', () => {
   const de = german as Record<string, string>;
@@ -45,10 +45,6 @@ test('somebody the jumble is not drawn for is not toured through it', () => {
   assert.deepEqual(stepsFor({ collectionId: 'c', hasJumble: false, hasLevels: true }).map((s) => s.id), ['hubs', 'capture', 'palette', 'layouts', 'levels', 'search', 'profile', 'make']);
 });
 
-test('the tour starts on the overview only, so an address opened by link keeps its screen', () => {
-  assert.equal(startsAt('/'), true);
-  for (const path of ['/profile/security', '/profile/sessions', '/collections/c', '/search', '/sign-in']) assert.equal(startsAt(path), false, path);
-});
 
 test('where a product is on, the second step points at the Products section\'s first row', () => {
   const steps = stepsFor({ collectionId: 'c', hasJumble: false, firstProduct: 'KNOWLEDGE' });

@@ -1099,15 +1099,15 @@ Not triggers: **randomness** (arbitrary, invites toggling tasks to roll the dice
 
 ## 8. The onboarding tour
 
-On first start a **guided click-through on the real interface** — coach marks, a spotlight on actual
-elements — gives one short, plain piece of information per feature. Never a slide show of
-screenshots.
+A **guided click-through on the real interface** — coach marks, a spotlight on actual elements —
+gives one short, plain piece of information per feature. Never a slide show of screenshots.
 
-* **It starts while the account's `onboarding_completed_at` is null.** Finishing or skipping writes
-  it; *Take the tour again* in *Help and shortcuts* (§11.4) clears it. The field is the account's
-  (`AccountPreferences`): having been shown the product is a fact about the person. It starts on
-  the overview, where its first step is: an address opened by link, bookmark or mail keeps its
-  screen, and the tour waits until the person first arrives on the overview.
+* **It never starts by itself** (levels concept §7.8: nothing before the first entry). Today's
+  first steps offer *Take a short tour* while the account's `onboarding_completed_at` is null, and
+  *Take the tour again* in *Help and shortcuts* (§11.4) starts it at any time; both clear the
+  field. Finishing or skipping writes it. The field is the account's (`AccountPreferences`): having
+  been shown the product is a fact about the person. An address opened by link, bookmark or mail
+  keeps its screen.
 * **Skippable at every step.** Progress in this tab is kept in `sessionStorage` and dies with it.
 * **The last step is the first celebration.** The tour ends by leading the user to create and
   complete a first task, which fires the tier-3 onboarding moment (§7). Reaching the end writes
@@ -1119,7 +1119,7 @@ screenshots.
   and interaction (next, back, skip, keyboard, visible focus). The steps are the client's, in
   `apps/webapp/src/lib/tour.ts`, anchored by `data-tour` attributes. Where a product is on, the
   second step, *Your products live here*, points at the products band's first row (user-experience.md
-  §3.4). The starter comes before the tour (user-experience.md §3.1).
+  §3.4). The tour and the starter never open together (user-experience.md §3.1).
 * **A product's tour** is three steps on the same pattern - where to create, where to find it,
   where to configure it -, in `apps/webapp/src/lib/product/producttour.ts`. The first visit of a
   product's home opens it at its first step, once per person: the products seen are the account's

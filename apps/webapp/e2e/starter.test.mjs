@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A workspace's first start (UC-WRK-30 check 5, user-experience.md §3.2), walked on Home: whoever
-// `GET /tenant` offers it to is asked what is run here, by the catalogue's families; *Simple* holds
+// A workspace's first start (UC-WRK-30 check 5, user-experience.md §3.2), walked on Today: whoever
+// `GET /tenant` offers it to finds *Choose what you use Hubtask for* among the first steps - nothing
+// opens by itself (concept §7.8) - and is asked what is run here, by the catalogue's families; *Simple* holds
 // the four purposes, each one command that makes a hub and its collections on matching presets; a
 // template is one command too, with its answers and samples, after its plan in words. Each closes
 // the question, retried under the same key after a failure; a skip closes it and creates nothing;
@@ -15,7 +16,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 
-import { HUB, WORKSPACE, signedIn, stub } from './fixture.mjs';
+import { HUB, WORKSPACE, nothingWrittenYet, signedIn, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -84,19 +85,31 @@ async function as(browser, offered, { failFirstApply = false, skipped = false } 
     }
     return stub(route);
   });
+  await nothingWrittenYet(context, HUB.id);
   return { page, failures, context, sent };
 }
 
 const dialogOf = (page) => page.locator('[data-starter]');
 
-test('chromium: the first start - asked once, answered by one command making a hub and collections on presets', async (t) => {
+/** Today, where the first start is offered and not opened by itself; its step opens the dialog. */
+async function choose(page) {
+  await page.goto(`${served.origin}/`);
+  const steps = page.getByRole('region', { name: 'First steps' });
+  await steps.waitFor({ timeout: 15_000 });
+  await dialogOf(page).waitFor({ state: 'visible', timeout: 800 })
+    .then(() => assert.fail('the first start opened by itself'), () => undefined);
+  await steps.locator('[data-step-choose]').getByRole('button', { name: 'Choose' }).click();
+  const dialog = dialogOf(page);
+  await dialog.waitFor({ timeout: 10_000 });
+  return dialog;
+}
+
+test('chromium: the first start - offered on Today, answered by one command making a hub and collections on presets', async (t) => {
   const browser = await sharedChromium(t);
   const { page, failures, context, sent } = await as(browser, true);
   t.after(() => context.close());
 
-  await page.goto(`${served.origin}/`);
-  const dialog = dialogOf(page);
-  await dialog.waitFor({ timeout: 10_000 });
+  const dialog = await choose(page);
   await dialog.locator('[data-starter-family="service"]').waitFor({ timeout: 10_000 });
   await dialog.locator('[data-starter-family="simple"] button').click();
   for (const purpose of ['MYSELF', 'HOUSEHOLD', 'CLIENTS', 'TEAM']) {
@@ -118,10 +131,11 @@ test('chromium: the first start - asked once, answered by one command making a h
       { name: 'Projects', preset: 'PROJECT', samples: ['Paint the hallway'] },
     ],
   });
-  // Not asked again.
+  // Not offered again.
   await page.goto(`${served.origin}/`);
-  await page.waitForTimeout(1200);
-  assert.equal(await dialogOf(page).isVisible(), false, 'asked a second time');
+  await page.locator('aside.sidenav').waitFor({ timeout: 10_000 });
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('[data-step-choose]').count(), 0, 'offered a second time');
   assert.deepEqual(failures, []);
 });
 
@@ -130,9 +144,7 @@ test('chromium: the first start failed once - the retry sends the same key and m
   const { page, context, sent } = await as(browser, true, { failFirstApply: true });
   t.after(() => context.close());
 
-  await page.goto(`${served.origin}/`);
-  const dialog = dialogOf(page);
-  await dialog.waitFor({ timeout: 10_000 });
+  const dialog = await choose(page);
   await dialog.locator('[data-starter-family="simple"] button').click();
   await dialog.locator('[data-starter-purpose="TEAM"] button').click();
   await dialog.getByRole('alert').waitFor({ timeout: 10_000 });
@@ -150,8 +162,7 @@ test('chromium: the first start skipped - closed, nothing made', async (t) => {
   const { page, failures, context, sent } = await as(browser, true);
   t.after(() => context.close());
 
-  await page.goto(`${served.origin}/`);
-  await dialogOf(page).waitFor({ timeout: 10_000 });
+  await choose(page);
   // The dialog's X is named *Close* as every dialog's; closing the first start skips it.
   await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).first().click();
   await page.waitForTimeout(600);
@@ -166,9 +177,10 @@ test('chromium: where the first start is not offered, nobody is asked', async (t
   t.after(() => context.close());
 
   await page.goto(`${served.origin}/`);
-  await page.locator('aside.sidenav').waitFor({ timeout: 10_000 });
+  await page.getByRole('region', { name: 'First steps' }).waitFor({ timeout: 15_000 });
   await page.waitForTimeout(1200);
   assert.equal(await dialogOf(page).count() > 0 && (await dialogOf(page).isVisible()), false, 'asked where it is not offered');
+  assert.equal(await page.locator('[data-step-choose]').count(), 0, 'offered on Today where it is not offered');
   assert.deepEqual(sent, []);
   assert.deepEqual(failures, []);
 });
@@ -178,8 +190,7 @@ test('chromium: the first start on a template - its family, its plan in words, t
   const { page, failures, context, sent } = await as(browser, true);
   t.after(() => context.close());
 
-  await page.goto(`${served.origin}/`);
-  const dialog = dialogOf(page);
+  const dialog = await choose(page);
   await dialog.locator('[data-starter-family="service"] button').click({ timeout: 10_000 });
   const card = dialog.locator('[data-starter-template="itil_service_desk"]');
   assert.match(await card.innerText(), /Service desk|Pages/i, 'the card names neither the products it switches on nor itself');
@@ -216,11 +227,6 @@ test('chromium: a skipped first start is offered on Today and opens the same dia
   const browser = await sharedChromium(t);
   const { page, failures, context, sent } = await as(browser, false, { skipped: true });
   t.after(() => context.close());
-  await context.route('**/api/v1/items:query', async (route) => {
-    const body = route.request().postDataJSON();
-    if (body?.scope?.container_id === HUB.id && body.page?.size === 1) return route.fulfill({ json: { data: [], groups: [], page: { next_cursor: null, has_more: false } } });
-    return route.fallback();
-  });
 
   await page.goto(`${served.origin}/`);
   const steps = page.getByRole('region', { name: 'First steps' });
