@@ -16,7 +16,7 @@ import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
-import { Plugin, PluginKey, Selection } from '@tiptap/pm/state';
+import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
@@ -437,6 +437,24 @@ export interface PageEditorOptions {
   readonly label?: string;
   /** The words an empty, writable document shows in its first line (`placeholder.ts`). */
   readonly placeholder?: string;
+  /**
+   * The block a pasted text stands for, where it is one on a line of its own (a board's address
+   * pasted into an empty line becomes the live board); undefined keeps the paste as it is.
+   */
+  readonly pastedBlock?: (text: string) => ReferenceAttrs | undefined;
+}
+
+/**
+ * A pasted address put as its block (`specification-client.md` §12.5): only into an empty
+ * paragraph with nothing selected, which the block takes the place of. Null anywhere else, so
+ * pasted inside words it stays the link the paste makes of it.
+ */
+export function blockInEmptyLine(state: EditorState, ref: ReferenceAttrs): Transaction | null {
+  const { selection, schema } = state;
+  const line = selection.$from.parent;
+  if (!selection.empty || line.type.name !== 'paragraph' || line.content.size > 0 || !schema.nodes['referenceBlock']) return null;
+  const at = selection.$from;
+  return state.tr.replaceWith(at.before(), at.after(), schema.nodes['referenceBlock'].create({ ...ref })).scrollIntoView();
 }
 
 /** Builds the editor. The caller destroys it with the screen. */
@@ -503,6 +521,23 @@ export function createPageEditor(options: PageEditorOptions): Editor {
       },
     }) as never);
     extensions.push(CaretLabels);
+  }
+  if (options.pastedBlock) {
+    const blockOf = options.pastedBlock;
+    extensions.push(Extension.create({
+      name: 'pastedBlock',
+      addProseMirrorPlugins: () => [new Plugin({
+        props: {
+          handlePaste: (view, event) => {
+            const ref = blockOf((event.clipboardData?.getData('text/plain') ?? '').trim());
+            const tr = ref ? blockInEmptyLine(view.state, ref) : null;
+            if (!tr) return false;
+            view.dispatch(tr);
+            return true;
+          },
+        },
+      })],
+    }));
   }
   if (options.editable && options.placeholder) {
     const words = options.placeholder;
