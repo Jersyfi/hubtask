@@ -2,6 +2,7 @@
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts" module>
   import type { IconName } from './icons/index.ts';
+  import type { LadderRung } from './LadderLine.svelte';
 
   export interface ChoiceCard {
     readonly value: string;
@@ -13,6 +14,14 @@
     readonly summary?: string;
     /** Names drawn as neutral pills under the words - the products a template switches on. */
     readonly chips?: readonly string[];
+    /** A template's ladder, drawn as a `LadderLine` under the words (#s13). */
+    readonly ladder?: readonly LadderRung[];
+    /** A quiet note after the ladder: "with the teams' epics as parts". */
+    readonly ladderNote?: string;
+    /** The views it ships, drawn as outlined pills under the ladder. */
+    readonly views?: readonly string[];
+    /** A message with the info mark at the card's foot: a version that waits for the next update. */
+    readonly message?: string;
     readonly icon?: IconName;
     /** The start from nothing among templates: its edge is dashed until it is chosen. */
     readonly isBlank?: boolean;
@@ -44,6 +53,7 @@
 
   import type { Disableable } from './control.ts';
   import Icon from './Icon.svelte';
+  import LadderLine from './LadderLine.svelte';
   import { sharedReason } from './reason.ts';
 
   interface Props extends Disableable {
@@ -89,10 +99,15 @@
       {@const optionId = `${uid}-${option.value}`}
       {@const off = disabledReason !== undefined || option.disabledReason !== undefined}
       {@const hasChips = (option.chips?.length ?? 0) > 0}
+      {@const hasLadder = (option.ladder?.length ?? 0) > 0}
+      {@const hasViews = (option.views?.length ?? 0) > 0}
       {@const described = [
         option.description ? `${optionId}-line` : undefined,
         option.summary ? `${optionId}-summary` : undefined,
+        hasLadder ? `${optionId}-ladder` : undefined,
+        hasViews ? `${optionId}-views` : undefined,
         hasChips ? `${optionId}-chips` : undefined,
+        option.message ? `${optionId}-message` : undefined,
         option.disabledReason ? `${optionId}-reason` : undefined,
       ].filter(Boolean).join(' ')}
       <label class="card" data-icon={option.icon ? '' : undefined} data-blank={option.isBlank ? '' : undefined}>
@@ -118,10 +133,21 @@
           <span class="title">{option.label}</span>
           {#if option.description}<span id={`${optionId}-line`} class="line">{option.description}</span>{/if}
           {#if option.summary}<span id={`${optionId}-summary`} class="summary">{option.summary}</span>{/if}
+          {#if hasLadder}
+            <span class="ladder"><LadderLine id={`${optionId}-ladder`} rungs={option.ladder ?? []} note={option.ladderNote} /></span>
+          {/if}
+          {#if hasViews}
+            <span id={`${optionId}-views`} class="views">
+              {#each option.views ?? [] as view (view)}<span class="view">{view}</span>{/each}
+            </span>
+          {/if}
           {#if hasChips}
             <span id={`${optionId}-chips`} class="chips">
               {#each option.chips ?? [] as chip (chip)}<span class="chip">{chip}</span>{/each}
             </span>
+          {/if}
+          {#if option.message}
+            <span id={`${optionId}-message`} class="message"><span class="message-mark" aria-hidden="true"><Icon name="info" size="sm" /></span><span>{option.message}</span></span>
           {/if}
           {#if option.disabledReason}<span id={`${optionId}-reason`} class="reason">{option.disabledReason}</span>{/if}
         </span>
@@ -372,6 +398,33 @@
     color: var(--status-neutral-text);
     font-size: var(--fs-050);
   }
+
+  .ladder { margin-block-start: var(--sp-100); }
+
+  /* A view a template ships: an outlined pill, quieter than a product's. */
+  .views { display: flex; flex-wrap: wrap; gap: var(--sp-050); margin-block-start: var(--sp-050); }
+  .view {
+    padding-inline: var(--sp-100);
+    border: var(--bw-hairline) solid var(--border-subtle);
+    border-radius: var(--r-full);
+    color: var(--text-secondary);
+    font-size: var(--fs-050);
+    white-space: nowrap;
+  }
+
+  /* The scenes' info message: its mark before the words, on the info surface. */
+  .message {
+    display: flex;
+    gap: var(--sp-100);
+    align-items: flex-start;
+    margin-block-start: var(--sp-100);
+    padding: var(--sp-100) var(--sp-150);
+    border-radius: var(--r-md);
+    background: var(--status-info-surface);
+    color: var(--status-info-text);
+    font-size: var(--fs-075);
+  }
+  .message-mark { display: inline-flex; margin-block-start: var(--sp-025); }
 
   .reason { margin: 0; color: var(--text-subtle); font-size: var(--fs-075); }
 

@@ -62,3 +62,10 @@ export const headed: Story = {
     'Where a heading above a search and a filter already asks the question, `isLabelHidden` keeps the legend as the group’s name for a reader and draws it nowhere; the first family’s heading then opens the tiles.',
   args: { mode: 'headed' },
 };
+
+export const ladders: Story = {
+  name: 'Tiles that bring a ladder and views',
+  about:
+    'A method template’s tile (scene #s13): its ladder as a `LadderLine` under the words, the views it ships as outlined pills, and a version that waits for the next update said in an info message at the foot instead. Each is read with the option.',
+  args: { mode: 'ladders' },
+};

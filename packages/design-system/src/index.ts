@@ -142,6 +142,7 @@ export { default as TaskRow, type Expansion } from './TaskRow.svelte';
 export { rowIndentOf, outlineNumber, MAX_ENTRY_DEPTH } from './structure.ts';
 export { default as LabelChip } from './LabelChip.svelte';
 export { default as LevelChip } from './LevelChip.svelte';
+export { default as LadderLine, type LadderRung } from './LadderLine.svelte';
 export { default as ParentChip } from './ParentChip.svelte';
 export { default as GroupHead } from './GroupHead.svelte';
 export { default as OptionRow } from './OptionRow.svelte';
