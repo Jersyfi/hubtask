@@ -632,3 +632,40 @@ func TestAFileOfFiveThousandObjectsConvertsInFiveSeconds(t *testing.T) {
 		})
 	}
 }
+
+// UC-CNV-03 checks 10 and 11: the package and the SVG the web app's export writes - the files are
+// the client's own output, kept equal to it by packages/whiteboard/test/boardfile.test.ts - are
+// read back as the same board, each picture with its bytes.
+func TestTheClientsPackageAndSvgAreReadBackAsTheBoard(t *testing.T) {
+	packaged := convert(t, source(fixture(t, "client/package.whiteboard.zip")))
+	drawn := convert(t, source(fixture(t, "client/board.svg")))
+	if packaged.Format != domain.FormatNativePackage || drawn.Format != domain.FormatNativeSvg || packaged.Title != "Retro" || drawn.Title != "Retro" {
+		t.Fatalf("%s %q / %s %q", packaged.Format, packaged.Title, drawn.Format, drawn.Title)
+	}
+	if len(packaged.Scene.Elements) != 7 || len(drawn.Scene.Elements) != 7 || packaged.Scene.Version() != 2 {
+		t.Fatalf("%d and %d objects", len(packaged.Scene.Elements), len(drawn.Scene.Elements))
+	}
+	for i, e := range packaged.Scene.Elements {
+		other := drawn.Scene.Elements[i]
+		e.Media, other.Media = "", ""
+		if !e.Equal(other) {
+			t.Fatalf("object %d differs:\n%+v\n%+v", i, e, other)
+		}
+	}
+	at := byID(packaged.Scene)
+	if at["shape"].Shape != domain.ShapeHexagon || at["shape"].Rotation != 15 || at["link"].End != domain.HeadTriangle ||
+		at["table"].Cells[1][1] != "Review" || at["note"].Colour != shared.LabelTokenAmber || at["frame"].Slide != 1 {
+		t.Fatalf("the board's members: %+v", packaged.Scene.Elements)
+	}
+	png, pdf := packaged.Pictures[0], packaged.Pictures[1]
+	if len(packaged.Pictures) != 2 || at["picture"].Media != shared.ID(png.Ref) || at["file"].Media != shared.ID(pdf.Ref) ||
+		png.ClaimedType != "image/png" || png.Name != "week.png" || !bytes.HasPrefix(pdf.Bytes, []byte("%PDF-")) {
+		t.Fatalf("the package's files: %+v", packaged.Pictures)
+	}
+	if len(drawn.Pictures) != 1 || !bytes.Equal(drawn.Pictures[0].Bytes, png.Bytes) || byID(drawn.Scene)["file"].Media != "0192f000-0000-7000-8000-0000000000a2" {
+		t.Fatalf("the SVG's picture: %+v", drawn.Pictures)
+	}
+	if len(packaged.Report.Approximated())+len(packaged.Report.LeftOut())+len(drawn.Report.Approximated())+len(drawn.Report.LeftOut()) != 0 {
+		t.Fatalf("a board read back loses nothing: %+v %+v", packaged.Report, drawn.Report)
+	}
+}
