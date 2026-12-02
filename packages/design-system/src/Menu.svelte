@@ -204,6 +204,7 @@
       {#if item.hasSeparatorBefore && index > 0}
         <hr class="separator" />
       {/if}
+      {#if item.groupHeading}<p class="group-heading" aria-hidden="true">{item.groupHeading}</p>{/if}
       {@const locked = item.disabledReason !== undefined}
       <button
         type="button"
@@ -398,6 +399,18 @@
     color: var(--text-secondary);
     font-size: var(--fs-075);
     overflow-wrap: anywhere;
+  }
+
+  /* A group's name, set as a section's head: small, spaced capitals in the subtle tone. */
+  .group-heading {
+    margin: 0;
+    padding: var(--sp-100) var(--sp-100) var(--sp-050);
+    color: var(--text-subtle);
+    font-size: var(--fs-065);
+    font-weight: var(--fw-semibold);
+    /* design-system-lint-ignore: tracking in em follows the type step it spaces */
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .separator {

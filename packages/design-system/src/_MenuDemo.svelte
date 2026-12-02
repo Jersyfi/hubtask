@@ -12,7 +12,7 @@
   import type { MenuItem } from './overlay.ts';
   import { scrollEdges } from './scrollEdges.ts';
 
-  const { mode = 'actions' }: { mode?: 'actions' | 'long' | 'outside' | 'foot' | 'dialog' | 'edges' | 'pick' } = $props();
+  const { mode = 'actions' }: { mode?: 'actions' | 'long' | 'outside' | 'foot' | 'dialog' | 'edges' | 'pick' | 'groups' } = $props();
 
   // What the application sets once in its language; a menu becomes a sheet on a phone only with it.
   $effect(() => {
@@ -61,6 +61,15 @@
   let size = $state('m');
   const sizes = $derived<MenuItem[]>(([['s', 'Small'], ['m', 'Medium'], ['l', 'Large']] as const).map(([id, label]) => ({ id, label, isChecked: id === size })));
 
+  // Groups under their names: what is made here, then what comes from elsewhere.
+  const grouped: MenuItem[] = [
+    { id: 'table', label: 'Table', icon: 'table' },
+    { id: 'file', label: 'Picture or file', icon: 'image', description: 'Also drag it in or paste it' },
+    { id: 'entry', label: 'Entry', icon: 'square-check', description: 'As a card', hasSeparatorBefore: true, groupHeading: 'From elsewhere' },
+    { id: 'page', label: 'Page', icon: 'file-text' },
+    { id: 'emoji', label: 'Emoji', icon: 'smile', hasSeparatorBefore: true },
+  ];
+
   // Named apart: inside the dialog, `actions` is its foot.
   const stepItems = actions;
 
@@ -104,6 +113,12 @@
       </section>
     {/each}
   </div>
+{:else if mode === 'groups'}
+  <Menu label="Insert" items={grouped} onselect={(id) => (chosen = id)}>
+    {#snippet trigger(props)}
+      <Button {...props}>Insert</Button>
+    {/snippet}
+  </Menu>
 {:else if mode === 'pick'}
   <Menu label="Text size" items={sizes} onselect={(id) => (size = id)}>
     {#snippet trigger(props)}

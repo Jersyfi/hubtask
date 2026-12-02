@@ -127,6 +127,7 @@
     <div {id} class="menu" role="menu" aria-label={label} tabindex="-1" bind:this={list} onkeydown={onKeydown}>
       {#each items as item, index (item.id)}
         {#if item.hasSeparatorBefore && index > 0}<hr class="separator" />{/if}
+        {#if item.groupHeading}<p class="head" aria-hidden="true">{item.groupHeading}</p>{/if}
         <button
           type="button"
           class="item"

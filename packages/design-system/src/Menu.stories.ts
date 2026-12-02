@@ -31,6 +31,13 @@ export const pick: Story = {
   args: { mode: 'pick' },
 };
 
+export const groups: Story = {
+  name: 'Groups under their names',
+  about:
+    'A divider parts two groups, and a group can carry its name above its first item: small, spaced capitals in the subtle tone. The name is no item: the arrows pass it, and each item keeps its own name. On a phone the sheet draws the same name above the same row.',
+  args: { mode: 'groups' },
+};
+
 export const outside: Story = {
   name: 'Opened from the row it belongs to',
   about:

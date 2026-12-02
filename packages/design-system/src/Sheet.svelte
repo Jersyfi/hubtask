@@ -203,6 +203,7 @@
         <ul class="items" role="menu" aria-labelledby={titleId} onkeydown={moveAmongItems} {@attach scrollEdges}>
           {#each items as item (item.id)}
             {@const locked = item.disabledReason !== undefined}
+            {#if item.groupHeading}<li role="none"><span class="group-heading" aria-hidden="true">{item.groupHeading}</span></li>{/if}
             <li role="none">
               <button
                 type="button"
@@ -397,6 +398,17 @@
   }
 
   .item[data-separated] { border-block-start-color: var(--border-default); }
+  /* A group's name above its first row, set as a section's head: small, spaced capitals. */
+  .group-heading {
+    display: block;
+    padding: var(--sp-150) var(--sp-100) var(--sp-050);
+    color: var(--text-subtle);
+    font-size: var(--fs-065);
+    font-weight: var(--fw-semibold);
+    /* design-system-lint-ignore: tracking in em follows the type step it spaces */
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
   .item[data-destructive] { color: var(--text-danger); }
   .item[aria-disabled='true'] { color: var(--text-subtle); cursor: not-allowed; }
   .item-text { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--sp-025); min-inline-size: 0; overflow-wrap: anywhere; }

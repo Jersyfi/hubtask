@@ -78,6 +78,11 @@ export interface MenuItem {
   /** Draws a divider above this item. A group of related actions, not decoration. */
   readonly hasSeparatorBefore?: boolean;
   /**
+   * Names the group this item starts: a heading drawn above it, under its divider. Resolved text.
+   * Not an item: the arrows pass it, and the items keep their own names.
+   */
+  readonly groupHeading?: string;
+  /**
    * The item's keys: `drawn` as `Kbd` at its end, `aria` as its `aria-keyshortcuts` writes them.
    * Both, because a drawn key ("⌘ Shift Z") is not the attribute's grammar ("Meta+Shift+Z").
    */
