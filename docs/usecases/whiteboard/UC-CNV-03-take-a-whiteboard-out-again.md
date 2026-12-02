@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-18]
 state: partial
 tasks: []
-checked_by: [core/application/service/whiteboard/Boards_test.go, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/geometry.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/archive/Carried_test.go, test/integration/whiteboard_export_test.go, core/application/service/whiteboard/SceneVersion_test.go, test/integration/whiteboard_scene_version_test.go]
+checked_by: [core/application/service/whiteboard/Boards_test.go, apps/webapp/e2e/pagewhiteboard.test.mjs, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/geometry.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/archive/Carried_test.go, test/integration/whiteboard_export_test.go, core/application/service/whiteboard/SceneVersion_test.go, test/integration/whiteboard_scene_version_test.go]
 ---
 
 # Take a whiteboard out again

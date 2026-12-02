@@ -5,9 +5,9 @@ context: whiteboard
 actors: [PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-19]
-state: partial
+state: built
 tasks: []
-checked_by: [apps/webapp/e2e/fileviewer.test.mjs, core/domain/model/whiteboard/Scene_test.go, core/application/service/whiteboard/Files_test.go, core/application/service/media/ReadMedia_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/geometry.test.ts, packages/whiteboard/test/scene.test.ts, test/integration/whiteboard_save_files_test.go, test/integration/erasure_shown_pictures_test.go]
+checked_by: [apps/webapp/e2e/fileviewer.test.mjs, apps/webapp/e2e/whiteboardmedia.test.mjs, apps/webapp/src/lib/whiteboards/media/place.test.ts, core/domain/model/whiteboard/Scene_test.go, core/application/service/whiteboard/Files_test.go, core/application/service/media/ReadMedia_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/geometry.test.ts, packages/whiteboard/test/scene.test.ts, test/integration/whiteboard_save_files_test.go, test/integration/erasure_shown_pictures_test.go]
 ---
 
 # Put pictures and files on a whiteboard
@@ -39,9 +39,3 @@ Emil drops the photo of last week's whiteboard and the PDF of the brief onto the
 * A file stays with the board as long as the board exists, even after its object is taken off - a version brought back draws it again.
 * A picture whose bytes the page may not read back — a storage of another origin that does not
   allow it — is named in the export's message.
-
-## Today
-
-* Check 5: not met — pictures and files are not put by drag and drop; the whiteboard concept builds it in stage E.1 (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 6: not met — the placing of this check is not built; the whiteboard concept builds it in stage E.1 (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 7: not met — a PDF is placed as its card only; the whiteboard concept builds it in stage E.1 (`docs/backlog/whiteboard/build-plan.md` §4).
