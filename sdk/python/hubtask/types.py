@@ -2920,6 +2920,7 @@ class Level(TypedDict, total=False):
     translations: Required["LevelTranslations"]
     icon: Required[str]
     rank: int
+    position: int
     children: Required[list[str]]
     standalone: Required[bool]
     nests: Required[int]

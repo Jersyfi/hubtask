@@ -57031,6 +57031,11 @@
             "minimum": 0,
             "description": "Position in the workspace's rank order among the levels the caller may read, 0 highest; on a list."
           },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Place among every level in use, hubs' own included, 0 highest: the number a create's and a change's position count. On a list, absent for an archived level."
+          },
           "children": {
             "type": "array",
             "maxItems": 30,

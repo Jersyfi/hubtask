@@ -107,10 +107,13 @@ const (
 	MaxLevelPage     = 100
 )
 
-// Listed is one level and its position among the levels the reader may read.
+// Listed is one level and its position among the levels the reader may read; Placed is its place
+// among every level in use, the number a create's and a change's position count, -1 for an archived
+// level.
 type Listed struct {
-	Level domain.LevelDefinition
-	Rank  int
+	Level  domain.LevelDefinition
+	Rank   int
+	Placed int
 }
 
 // LevelPage is one page of the list: its levels, the cursor of the next page (empty on the last)
@@ -201,11 +204,11 @@ func (h ListLevels) Execute(ctx context.Context, actor appshared.ActorContext, q
 			if !shown(l) || (l.Archived() && !query.IncludeArchived) {
 				continue
 			}
-			rank := order.Position(l.Key, inUse)
+			rank, placed := order.Position(l.Key, inUse), order.Position(l.Key, func(l domain.LevelDefinition) bool { return !l.Archived() })
 			if l.Archived() {
-				rank = order.Position(l.Key, shown)
+				rank, placed = order.Position(l.Key, shown), -1
 			}
-			out = append(out, Listed{Level: l, Rank: rank})
+			out = append(out, Listed{Level: l, Rank: rank, Placed: placed})
 		}
 		return nil
 	})
@@ -239,8 +242,9 @@ func (h ListLevels) Descriptor() usecase.Descriptor {
 		Name: ListLevelsName,
 		Summary: "Lists the workspace's levels in rank order: the three system levels (task, " +
 			"work_package, activity) and its own, and with hub_id that hub's own where the caller may " +
-			"read it. rank is the position among the levels the caller may read, 0 highest. Archived " +
-			"levels only with include_archived.",
+			"read it. rank is the position among the levels the caller may read, 0 highest; position " +
+			"the place among every level in use, hubs' own included, that a create's and a change's " +
+			"position count. Archived levels only with include_archived.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  levelsRead,
 		ReadOnly:    true,
@@ -265,7 +269,11 @@ func (h ListLevels) Descriptor() usecase.Descriptor {
 			}
 			data := make([]usecase.Output, 0, len(page.Levels))
 			for _, l := range page.Levels {
-				data = append(data, Output(l.Level, l.Rank))
+				row := Output(l.Level, l.Rank)
+				if l.Placed >= 0 {
+					row["position"] = l.Placed
+				}
+				data = append(data, row)
 			}
 			var next any
 			if page.Next != "" {

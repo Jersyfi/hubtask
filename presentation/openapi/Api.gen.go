@@ -21717,6 +21717,9 @@ type Level struct {
 	Nests      int     `json:"nests"`
 	PluralName *string `json:"plural_name"`
 
+	// Position Place among every level in use, hubs' own included, 0 highest: the number a create's and a change's position count. On a list, absent for an archived level.
+	Position *int `json:"position,omitempty"`
+
 	// Rank Position in the workspace's rank order among the levels the caller may read, 0 highest; on a list.
 	Rank *int `json:"rank,omitempty"`
 

@@ -210,6 +210,23 @@ func TestAHubsOwnLevelIsListedToItsReaders(t *testing.T) {
 	if got := keys(r, hubA); slices.Contains(got, "theme") {
 		t.Errorf("to a reader who may not read the hub: %v", got)
 	}
+	// The theme stands at the top, above the workspace's epic: the epic's rank leaves it out, its
+	// position - what a create's position counts - does not.
+	r.Visibility = nil
+	page, err := levelservice.ListLevels{Registry: r}.Execute(ctx, member(), levelservice.ListLevelsQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range page.Levels {
+		if l.Level.Key == "epic" && (l.Rank != 0 || l.Placed != 1) {
+			t.Errorf("the epic's rank %d and position %d, want 0 and 1", l.Rank, l.Placed)
+		}
+	}
+	if _, err := (levelservice.CreateLevel{Registry: r}).Execute(ctx, member(), levelservice.CreateLevelCommand{
+		Key: "theme", Shape: domain.ItemTask, Name: "Theme", Icon: "layers",
+	}); !refused(err, "levels.key_taken_in_hub") {
+		t.Errorf("a workspace level with the hub's key: %v", err)
+	}
 	reader := member()
 	reader.Scopes = []string{"workspace:manage"}
 	if _, err := (levelservice.ListLevels{Registry: r}).Execute(ctx, reader, levelservice.ListLevelsQuery{}); err == nil {
