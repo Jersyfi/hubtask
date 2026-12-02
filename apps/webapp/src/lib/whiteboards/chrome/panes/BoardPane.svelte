@@ -6,6 +6,7 @@
   // Escape closes it, and the focus goes back to what opened it, or to the board.
   import { Button, CanvasPane } from '@hubtask/design-system/components';
   import type { IconName } from '@hubtask/design-system/icons';
+  import { untrack } from 'svelte';
 
   import { t } from '../../../i18n/i18n.svelte.ts';
   import BoardComments from '../../BoardComments.svelte';
@@ -21,8 +22,9 @@
 
   const { store, sessionState, presence }: { store: BoardStore; sessionState: SessionState; presence: Presence } = $props();
   const chosen = $derived(store.chosen);
-  // The export's choice lives while its part is open, so its body and its foot act on one.
-  const exporting = $derived(store.pane === 'export' ? new Exporting(store) : undefined);
+  // The export's choice lives while its part is open, so its body and its foot act on one: made
+  // once on opening, never again for what the board chooses meanwhile (`choice.svelte.ts`).
+  const exporting = $derived(store.pane === 'export' ? untrack(() => new Exporting(store)) : undefined);
   // The glyph each pane's scene draws before its heading, the one its opening control carries;
   // *Pointing here* has none in scene board.
   const GLYPHS: Partial<Record<NonNullable<BoardStore['pane']>, IconName>> = {
@@ -32,8 +34,8 @@
 
 {#snippet exportFoot()}
   {#if exporting}
-    <Button size="sm" icon="copy" onclick={() => exporting.copy()}>{t('app.whiteboards.export_copy')}</Button>
-    <Button size="sm" tone="primary" icon="download" isBusy={exporting.isBusy} busyLabel={t('app.whiteboards.export_saving')} onclick={() => void exporting.save()}>{t('app.whiteboards.export_save', { format: exporting.choice.format })}</Button>
+    <Button size="sm" icon="copy" disabledReason={exporting.isBusy ? t('app.whiteboards.export_busy') : undefined} onclick={() => exporting.copy()}>{t('app.whiteboards.export_copy')}</Button>
+    <Button size="sm" tone="primary" icon="download" isBusy={exporting.isBusy} busyLabel={t('app.whiteboards.export_saving')} onclick={() => void exporting.save()}>{t('app.whiteboards.export_save', { format: exporting.format })}</Button>
   {/if}
 {/snippet}
 

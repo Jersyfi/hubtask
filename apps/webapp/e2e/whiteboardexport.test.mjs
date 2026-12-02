@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A board taken out (specification-client.md §9.2-§9.6, §15.2): UC-CNV-03 checks 7, 8, 9, 10, 11
-// and 12. The export pane's SVG, PNG and PDF carry the board's picture in its own encoding and,
-// opened in a browser that holds no session, show it; a picture whose bytes cannot be read is
-// named in a toast and in the pane and drawn as its place and name; a PDF of every frame has a
-// page per frame in the frames' order; the part, the scale and the background change the file and
-// are kept on the device; the package holds the native document and the files' bytes under their
-// hashes; the SVG carries the board it was drawn from; the notes as values come from the native
-// export; copy as picture puts a PNG on the clipboard; a bold run is drawn in the board's own face.
-// The server's reading back of the package and the SVG (convertWhiteboardFile) is not walked here.
+// A board taken out (specification-client.md §9.2-§9.6, §15.2): UC-CNV-03 checks 2, 7, 8, 9 and 12.
+// The export pane's SVG, PNG and PDF carry the board's picture in its own encoding and, opened in
+// a browser that holds no session, show it; a picture or a PDF's first page whose bytes cannot be
+// read is named in the pane and drawn as its place and name; words with characters XML does not
+// allow still make a picture; a PDF of every frame has a page per frame in the frames' order; the
+// part, the scale and the background change the file and are kept on the device, and the pane
+// keeps them while the board's choice changes; a picture too large to draw says so; the package
+// holds the native document and the files' bytes under their hashes, and the SVG the board it was
+// drawn from (what checks 10 and 11 need from the screen; the server's reading back,
+// convertWhiteboardFile, is a later stage and not walked here); the notes as values come from the
+// native export, after the drawing is saved; copy as picture puts a PNG on the clipboard; a bold
+// run is drawn in the board's own face, and without it the picture is saved and says so.
 // Mouse; Chromium.
 
 import { test } from 'node:test';
@@ -31,6 +34,21 @@ test.after(() => served.close());
 const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000e2e1';
 const RED = '01a0e2e0-0000-7000-8000-0000000e2001';
 const LOST = '01a0e2e0-0000-7000-8000-0000000e2002';
+const PLAN = '01a0e2e0-0000-7000-8000-0000000e2003';
+
+/** A PDF of one page with a word on it. */
+const PLAN_PDF = (() => {
+  const stream = 'BT /F1 96 Tf 150 450 Td (Plan) Tj ET';
+  const objects = ['', '<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [4 0 R] /Count 1 >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
+  let out = '%PDF-1.4\n';
+  const offsets = [];
+  for (let k = 1; k < objects.length; k += 1) { offsets[k] = out.length; out += `${k} 0 obj\n${objects[k]}\nendobj\n`; }
+  const xref = out.length;
+  out += `xref\n0 ${objects.length}\n0000000000 65535 f \n${offsets.slice(1).map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+})();
 
 /** A PNG of 4 × 4 red pixels. */
 const RED_PNG = (() => {
@@ -61,15 +79,22 @@ const boardOf = (elements) => ({
   updated_by: OTHER.id, updated_at: '2026-12-02T09:00:00Z', version: 1, scene_version: 2,
 });
 const later = new Date(Date.now() + 10 * 60_000).toISOString();
-const recordOf = (id, name, size) => ({
-  id, usage: 'ATTACHMENT', status: 'READY', file_name: name, content_type: 'image/png', size, ref_count: 1, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z',
+const recordOf = (id, name, size, type = 'image/png') => ({
+  id, usage: 'ATTACHMENT', status: 'READY', file_name: name, content_type: type, size, ref_count: 1, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z',
   download: { url: `${served.origin}/api/v1/media/${id}:content?token=down`, method: 'GET', expires_at: later },
 });
 
-/** The board open in a writer's tab; `lost` names uploads whose bytes never arrive, as a storage that refuses the page's read. */
-async function open(browser, { elements = ELEMENTS, lost = [], width = 1440, height = 900 } = {}) {
+/**
+ * The board open in a writer's tab; `lost` names uploads whose bytes never arrive, as a storage
+ * that refuses the page's read (a walk may delete from it); `held` holds an upload's bytes until
+ * the walk calls `release`. The server's export answers the scene last saved.
+ */
+async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900 } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   const asked = [];
+  let saved = elements;
+  let release;
+  const holding = new Promise((resolve) => { release = resolve; });
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
   });
@@ -80,24 +105,34 @@ async function open(browser, { elements = ELEMENTS, lost = [], width = 1440, hei
     const path = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
     if (path === `/whiteboards/${BOARD_ID}:export` && method === 'POST') {
       asked.push(['export', request.postDataJSON()]);
-      const named = new Set(elements.flatMap((e) => (e.media_id ? [e.media_id] : [])));
+      const named = new Set(saved.flatMap((e) => (e.media_id ? [e.media_id] : [])));
       return route.fulfill({ json: {
-        format: 'hubtask.whiteboard', version: 2, title: 'Retro', exported_at: '2026-12-02T10:00:00Z', elements,
-        files: [{ media_id: RED, name: 'rot.png', content_type: 'image/png', byte_size: RED_PNG.length }, { media_id: LOST, name: 'verloren.png', content_type: 'image/png', byte_size: 64 }].filter((f) => named.has(f.media_id)),
+        format: 'hubtask.whiteboard', version: 2, title: 'Retro', exported_at: '2026-12-02T10:00:00Z', elements: saved,
+        files: [
+          { media_id: RED, name: 'rot.png', content_type: 'image/png', byte_size: RED_PNG.length }, { media_id: LOST, name: 'verloren.png', content_type: 'image/png', byte_size: 64 },
+          { media_id: PLAN, name: 'plan.pdf', content_type: 'application/pdf', byte_size: PLAN_PDF.length },
+        ].filter((f) => named.has(f.media_id)),
       } });
     }
-    if (path === `/whiteboards/${BOARD_ID}` && method === 'PATCH') return route.fulfill({ json: boardOf(request.postDataJSON().elements ?? elements) });
+    if (path === `/whiteboards/${BOARD_ID}` && method === 'PATCH') {
+      asked.push(['save']);
+      saved = request.postDataJSON().elements ?? saved;
+      return route.fulfill({ json: boardOf(saved) });
+    }
     if (path === `/whiteboards/${BOARD_ID}`) return route.fulfill({ json: boardOf(elements) });
     if (path === `/whiteboards/${BOARD_ID}/comments`) return route.fulfill({ json: { data: [] } });
     if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(path)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (path === `/media/${RED}`) return route.fulfill({ json: recordOf(RED, 'rot.png', RED_PNG.length) });
     if (path === `/media/${LOST}`) return route.fulfill({ json: recordOf(LOST, 'verloren.png', 64) });
+    if (path === `/media/${PLAN}`) return route.fulfill({ json: recordOf(PLAN, 'plan.pdf', PLAN_PDF.length, 'application/pdf') });
     const bytes = /^\/media\/([^/:]+):content$/.exec(path);
     if (bytes) {
       asked.push(['bytes', bytes[1]]);
       if (lost.includes(bytes[1])) return route.abort('failed');
-      return route.fulfill({ status: 200, contentType: 'image/png', body: RED_PNG });
+      if (held.includes(bytes[1])) await holding;
+      // A storage that answers a generic type: the picture keeps the type its upload names.
+      return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: bytes[1] === PLAN ? PLAN_PDF : RED_PNG });
     }
     return stub(route);
   });
@@ -105,8 +140,19 @@ async function open(browser, { elements = ELEMENTS, lost = [], width = 1440, hei
   const canvas = page.getByRole('application');
   await canvas.waitFor({ timeout: 20_000 });
   await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), undefined, { timeout: 10_000 });
-  return { page, context, failures, canvas, asked };
+  return { page, context, failures, canvas, asked, release };
 }
+
+/** The point on the screen of a point on the board. */
+const screenOf = (page, x, y) => page.getByRole('application').evaluate((svg, [bx, by]) => {
+  const [vx, vy, vw] = svg.getAttribute('viewBox').split(/\s+/u).map(Number);
+  const rect = svg.getBoundingClientRect();
+  const zoom = rect.width / vw;
+  return { x: rect.x + (bx - vx) * zoom, y: rect.y + (by - vy) * zoom };
+}, [x, y]);
+
+/** The export button in the pane's foot. */
+const exportButton = (pane) => pane.getByRole('button', { name: /^Export (PNG|SVG|PDF|package|CSV)/ });
 
 /** Opens the export pane from the board's menu. */
 async function openPane(page) {
@@ -124,7 +170,7 @@ async function save(page, pane, { what, format, scale, background } = {}) {
   if (scale) await pane.getByRole('radio', { name: scale, exact: true }).click();
   if (background) await pane.getByRole('radio', { name: background, exact: true }).click();
   const downloading = page.waitForEvent('download', { timeout: 20_000 });
-  await pane.locator('..').getByRole('button', { name: /^Export (PNG|SVG|PDF|package|CSV)$/ }).click();
+  await exportButton(pane).click();
   const download = await downloading;
   return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
 }
@@ -177,7 +223,7 @@ const carried = (svg) => JSON.parse(Buffer.from(/<hubtask-board xmlns="urn:hubta
 
 const isRed = ([r, g, b]) => r > 200 && g < 60 && b < 60;
 
-test('chromium: an SVG, a PNG and a PDF of the board carry its picture in its own encoding, open without a session and show it (UC-CNV-03 checks 7 and 11)', async (t) => {
+test('chromium: an SVG, a PNG and a PDF of the board carry its picture in its own encoding, open without a session and show it (UC-CNV-03 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, failures, asked } = await open(browser);
   const pane = await openPane(page);
@@ -188,7 +234,7 @@ test('chromium: an SVG, a PNG and a PDF of the board carry its picture in its ow
   const hrefs = [...markup.matchAll(/href="([^"]*)"/gu)].map((m) => m[1]);
   assert.ok(hrefs.length >= 1 && hrefs.every((href) => href.startsWith('data:')), `every address inside the file: ${hrefs.map((h) => h.slice(0, 40)).join(', ')}`);
   assert.doesNotMatch(markup, /token=|\/api\/v1\//u, 'no address that needs a session');
-  assert.match(markup, new RegExp(`<image href="data:image/png;base64,${RED_PNG.toString('base64').replaceAll('+', '\\+')}" data-hubtask-id="p1"`), 'the picture\'s own bytes, a PNG kept a PNG');
+  assert.match(markup, new RegExp(`<image href="data:image/png;base64,${RED_PNG.toString('base64').replaceAll('+', '\\+')}" data-hubtask-id="p1"`), 'the picture\'s own bytes, a PNG kept a PNG, typed as its upload says though the storage answered a generic type');
   assert.ok(asked.some(([kind, id]) => kind === 'bytes' && id === RED), 'the picture\'s bytes were read');
   // The board it was drawn from (specification.md §2.9), version 2, without files.
   const board = carried(markup);
@@ -215,7 +261,7 @@ test('chromium: an SVG, a PNG and a PDF of the board carry its picture in its ow
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a picture whose bytes cannot be read is named in a toast and in the pane, and drawn as its place and name (UC-CNV-03 check 7)', async (t) => {
+test('chromium: a picture whose bytes cannot be read is named in the open pane, not in a toast over it, and drawn as its place and name; the pane holds its fullest state without scrolling (UC-CNV-03 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const lostPicture = { id: 'p2', kind: 'IMAGE', x: 300, y: 400, width: 200, height: 200, media_id: LOST };
   const { page, failures } = await open(browser, { elements: [...ELEMENTS, lostPicture], lost: [LOST] });
@@ -225,10 +271,16 @@ test('chromium: a picture whose bytes cannot be read is named in a toast and in 
   assert.doesNotMatch(markup, /data-hubtask-id="p2"/u, 'no picture where its bytes did not come');
   assert.match(markup, />verloren\.png<\/text>/u, 'its name stands in its place');
   assert.match(markup, /data-hubtask-id="p1"/u, 'the readable picture is in');
-  const said = '1 picture could not be included: verloren.png. Its place and name stand where it was. The storage did not allow this page to read them.';
-  await page.getByText(said).first().waitFor();
-  assert.ok(await pane.getByText('1 picture could not be included:').isVisible(), 'the pane keeps it in view');
-  assert.ok(await pane.getByText('verloren.png. Its place and name stand where it was. The storage did not allow this page to read them.').isVisible());
+  await pane.getByText('1 picture could not be included:').waitFor();
+  assert.ok(await pane.getByText('verloren.png. Its place and name stand where it was. The storage did not release them, or the connection failed.').isVisible(), 'the pane keeps it in view');
+  assert.equal(await page.getByText('1 picture could not be included:').count(), 1, 'no toast over the pane that says it already');
+  // The scene's fullest state: the note, every frame as a PDF and its hint, at 1440 × 900.
+  await pane.getByLabel('What').selectOption({ label: 'Every frame · 2' });
+  await pane.getByRole('radio', { name: 'PDF' }).check();
+  await pane.getByText('Each frame becomes a page of the PDF, in the order of the Frames pane.').waitFor();
+  const scrolled = await pane.evaluate((aside) => [...aside.querySelectorAll('*')].filter((e) => /auto|scroll/u.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).map((e) => [e.scrollHeight, e.clientHeight]));
+  assert.deepEqual(scrolled, [], 'nothing in the pane scrolls');
+  assert.ok(await exportButton(pane).isVisible());
   assert.deepEqual(failures.filter((f) => !/Failed to fetch|net::/u.test(f)), []);
 });
 
@@ -260,8 +312,11 @@ test('chromium: the part, the scale and the background change what is saved, and
   let pane = await openPane(page);
   const what = pane.getByLabel('What');
   assert.deepEqual(await what.locator('option').evaluateAll((options) => options.map((o) => [o.textContent.trim(), o.disabled])), [
-    ['The whole whiteboard', false], ['The chosen frame', true], ['The chosen objects', true], ['Every frame · 2', false],
-  ], 'what can be exported now');
+    ['The whole whiteboard', false], ['The chosen frame — No frame is chosen.', true], ['The chosen objects — Nothing is chosen.', true], ['Every frame · 2', false],
+  ], 'what can be exported now, and why not');
+  // The format's mark is a round dot, as wide as it is high.
+  const mark = await pane.getByRole('radio', { name: 'PDF' }).evaluate((input) => { const box = input.nextElementSibling.getBoundingClientRect(); return [box.width, box.height]; });
+  assert.equal(mark[0], mark[1], `the mark is round: ${mark}`);
 
   const four = await save(page, pane, { what: 'The whole whiteboard', format: 'PNG', scale: '4×', background: 'Dark' });
   const dark = await pixelOf(browser, 'image/png', four.bytes, [[0.005, 0.005]]);
@@ -289,18 +344,31 @@ test('chromium: the part, the scale and the background change what is saved, and
   const board = carried(frame.bytes.toString('utf8'));
   assert.deepEqual(board.elements.map((e) => e.id).sort(), ['fb', 'nb'], 'the frame and what it holds');
 
+  // The chosen objects at 2×: the note alone, twice its size with its margin.
+  const note = await screenOf(page, 200, 150);
+  await page.mouse.click(note.x, note.y);
+  const chosen = await save(page, pane, { what: 'The chosen objects', format: 'PNG', scale: '2×', background: 'Light' });
+  const two = await pixelOf(browser, 'image/png', chosen.bytes, [[0.5, 0.5]]);
+  assert.deepEqual([two.width, two.height], [(360 + 64) * 2, (260 + 64) * 2], 'the chosen note at twice its size');
+
+  // A package and the notes hold no picture: scale and background say so and choose nothing.
+  await pane.getByRole('radio', { name: 'Notes as CSV' }).check();
+  for (const name of ['1×', '2×', '4×', 'Light', 'Dark', 'None']) assert.equal(await pane.getByRole('radio', { name, exact: true }).getAttribute('aria-disabled'), 'true', `${name} is unavailable for the notes`);
+  await pane.getByRole('radio', { name: 'PNG' }).check();
+  assert.equal(await pane.getByRole('radio', { name: '2×', exact: true }).getAttribute('aria-disabled'), null);
+
   // Kept on this device: a new tab opens the pane on the format, scale and background chosen last.
   await page.reload();
   await page.getByRole('application').waitFor();
   pane = await openPane(page);
-  assert.ok(await pane.getByRole('radio', { name: 'SVG' }).isChecked());
-  assert.equal(await pane.getByRole('radio', { name: '1×', exact: true }).getAttribute('aria-checked'), 'true');
-  assert.equal(await pane.getByRole('radio', { name: 'None', exact: true }).getAttribute('aria-checked'), 'true');
-  assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem('hubtask.board.export'))), { format: 'svg', scale: 1, background: 'none' });
+  assert.ok(await pane.getByRole('radio', { name: 'PNG' }).isChecked());
+  assert.equal(await pane.getByRole('radio', { name: '2×', exact: true }).getAttribute('aria-checked'), 'true');
+  assert.equal(await pane.getByRole('radio', { name: 'Light', exact: true }).getAttribute('aria-checked'), 'true');
+  assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem('hubtask.board.export'))), { format: 'png', scale: 2, background: 'light' });
   assert.deepEqual(failures, []);
 });
 
-test('chromium: the package holds the native document and each file\'s bytes under its hash (UC-CNV-03 check 10)', async (t) => {
+test('chromium: the package holds the native document and each file\'s bytes under its hash, what UC-CNV-03 check 10 reads back', async (t) => {
   const browser = await sharedChromium(t);
   const { page, failures, asked } = await open(browser);
   const pane = await openPane(page);
@@ -313,7 +381,8 @@ test('chromium: the package holds the native document and each file\'s bytes und
   assert.deepEqual(entries.get(`files/${sha}`), RED_PNG, 'the picture\'s own bytes');
   const document = JSON.parse(entries.get('hubtask-board.json').toString('utf8'));
   assert.equal(document.version, 2);
-  assert.deepEqual(document.elements, ELEMENTS, 'the same board');
+  const byId = (a, b) => a.id.localeCompare(b.id);
+  assert.deepEqual([...document.elements].sort(byId), [...ELEMENTS].sort(byId), 'the same board');
   assert.deepEqual(document.files, [{ media_id: RED, name: 'rot.png', content_type: 'image/png', byte_size: RED_PNG.length, path: `files/${sha}`, sha256: sha }]);
   assert.deepEqual(failures, []);
 });
@@ -328,18 +397,45 @@ test('chromium: the notes as values are the native export\'s notes, each with it
   const text = saved.bytes.toString('utf8');
   assert.ok(text.startsWith('﻿'), 'with a byte-order mark');
   assert.equal(text.slice(1), 'Words,Colour,Frame\r\nIdeen sammeln jetzt,Amber,Erster\r\n"Blau, ""zitiert""",Blue,Zweiter\r\n');
+
+  // The chosen note alone keeps the frame that holds it, though the frame is not chosen.
+  const note = await screenOf(page, 540, 150);
+  await page.mouse.click(note.x, note.y);
+  const chosen = await save(page, pane, { what: 'The chosen objects' });
+  assert.equal(chosen.bytes.toString('utf8').slice(1), 'Words,Colour,Frame\r\n"Blau, ""zitiert""",Blue,Zweiter\r\n');
   assert.deepEqual(failures, []);
 });
 
-test('chromium: copy as picture puts the board as a PNG on the clipboard', async (t) => {
+test('chromium: a note just put is in the notes as values: the drawing is saved before the server is asked (UC-CNV-03 check 12)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, asked, canvas } = await open(browser);
+  const pane = await openPane(page);
+  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await pane.getByRole('radio', { name: 'Notes as CSV' }).check();
+  await canvas.focus();
+  const inside = await screenOf(page, 60, 200);
+  await page.mouse.move(inside.x, inside.y);
+  await page.keyboard.press('n');
+  const downloading = page.waitForEvent('download', { timeout: 20_000 });
+  await exportButton(pane).click();
+  const csv = await readFile(await (await downloading).path());
+  const order = asked.map(([kind]) => kind).filter((kind) => kind === 'save' || kind === 'export');
+  assert.deepEqual(order.slice(0, 2), ['save', 'export'], 'saved before the server was asked');
+  assert.equal(csv.toString('utf8').slice(1).split('\r\n').filter(Boolean).length, 4, `the new note is a row: ${csv}`);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: copy as picture puts the board as a PNG on the clipboard and changes nothing the device keeps', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser);
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
   const pane = await openPane(page);
   await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
   await pane.getByRole('radio', { name: '1×', exact: true }).click();
-  await pane.locator('..').getByRole('button', { name: 'Copy as picture' }).click();
+  await save(page, pane, { format: 'SVG' });
+  await pane.getByRole('button', { name: 'Copy as picture' }).click();
   await page.getByText('The picture is on the clipboard.').first().waitFor();
+  assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('hubtask.board.export'))).format, 'svg', 'copying keeps the format the device kept');
   const copied = await page.evaluate(async () => {
     const [item] = await navigator.clipboard.read();
     const blob = await item.getType('image/png');
@@ -376,4 +472,105 @@ test('chromium: a bold run inside words keeps the board\'s own bold face in the 
   assert.equal(drawn.weight, '600');
   assert.ok(drawn.end <= drawn.next + 0.5, `the bold run ends before the next word starts: ${drawn.end} against ${drawn.next}`);
   assert.deepEqual(failures, []);
+});
+
+test('chromium: the pane keeps its choices while the board\'s choice changes, and one export runs at a time', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, release, asked } = await open(browser, { held: [RED] });
+  const pane = await openPane(page);
+  await pane.getByRole('radio', { name: 'SVG' }).check();
+  await pane.getByRole('radio', { name: '4×', exact: true }).click();
+  const note = await screenOf(page, 200, 150);
+  await page.mouse.click(note.x, note.y);
+  assert.ok(await pane.getByRole('radio', { name: 'SVG' }).isChecked(), 'the format stands');
+  assert.equal(await pane.getByRole('radio', { name: '4×', exact: true }).getAttribute('aria-checked'), 'true', 'the scale stands');
+
+  const downloads = [];
+  page.on('download', (download) => downloads.push(download));
+  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  const button = exportButton(pane);
+  const before = asked.length;
+  await button.click();
+  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') !== null);
+  const empty = await screenOf(page, 450, 650);
+  await page.mouse.click(empty.x, empty.y);
+  assert.equal(await button.getAttribute('aria-busy'), 'true', 'the button stays busy while the board\'s choice changes');
+  assert.equal(await pane.getByRole('button', { name: 'Copy as picture' }).getAttribute('aria-disabled'), 'true', 'nothing else is made meanwhile');
+  await button.click();
+  assert.equal(asked.slice(before).filter(([kind, id]) => kind === 'bytes' && id === RED).length, 1, 'a second press starts no second export');
+  release();
+  await page.waitForEvent('download', { timeout: 20_000 });
+  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null);
+  assert.equal(downloads.length, 1, 'one file');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: words holding a character XML does not allow still make an SVG and a PNG (UC-CNV-03 check 2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const odd = { ...NOTE_A, text: 'Zeile\u000Bzwei' };
+  const { page, failures } = await open(browser, { elements: [FRAME_A, odd] });
+  const pane = await openPane(page);
+  const svg = await save(page, pane, { what: 'The whole whiteboard', format: 'SVG', scale: '1×' });
+  const other = await browser.newPage();
+  t.after(() => other.close());
+  const parsed = await other.evaluate((markup) => {
+    const document = new DOMParser().parseFromString(markup, 'image/svg+xml');
+    return { broken: document.getElementsByTagName('parsererror').length, words: [...document.querySelectorAll('tspan')].map((span) => span.textContent).join(' ') };
+  }, svg.bytes.toString('utf8'));
+  assert.equal(parsed.broken, 0, 'the SVG is a document');
+  assert.match(parsed.words, /Zeilezwei/u);
+  const png = await save(page, pane, { format: 'PNG' });
+  assert.equal(png.name, 'Retro.png');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a PDF card\'s first page that cannot be read is named, a later export reads it again, and the package reads each file once (UC-CNV-03 check 7)', async (t) => {
+  const browser = await sharedChromium(t);
+  const plan = { id: 'f1', kind: 'FILE', x: 0, y: 700, width: 240, height: 184, media_id: PLAN };
+  const lost = [PLAN];
+  const { page, failures, asked } = await open(browser, { elements: [...ELEMENTS, plan], lost });
+  const pane = await openPane(page);
+  await save(page, pane, { what: 'The whole whiteboard', format: 'SVG', scale: '1×' });
+  await pane.getByText('1 picture could not be included:').waitFor();
+  assert.ok(await pane.getByText(/included: plan\.pdf\. Its place and name stand where it was\./u).isVisible(), 'the PDF is named');
+
+  lost.length = 0;
+  const before = asked.length;
+  const zip = await save(page, pane, { format: 'Hubtask package · .whiteboard.zip' });
+  assert.equal(asked.slice(before).filter(([kind, id]) => kind === 'bytes' && id === PLAN).length, 1, 'the package reads the PDF once, not its page besides');
+  const sha = createHash('sha256').update(PLAN_PDF).digest('hex');
+  assert.deepEqual(unzip(zip.bytes).get(`files/${sha}`), PLAN_PDF);
+
+  const again = await save(page, pane, { format: 'SVG' });
+  assert.match(again.bytes.toString('utf8'), /<image href="data:image\/png;base64,[^"]+" x="72"/u, 'the first page is in');
+  assert.equal(await pane.getByText('1 picture could not be included:').count(), 0, 'and nothing is left to say');
+  assert.deepEqual(failures.filter((f) => !/Failed to fetch|net::/u.test(f)), []);
+});
+
+test('chromium: a picture too large to draw at the scale says so and names a smaller one; the SVG is saved', async (t) => {
+  const browser = await sharedChromium(t);
+  const far = { ...NOTE_B, id: 'far', x: 9000, y: 9000 };
+  const { page, failures } = await open(browser, { elements: [NOTE_A, far] });
+  const pane = await openPane(page);
+  const downloads = [];
+  page.on('download', (download) => downloads.push(download));
+  await pane.getByRole('radio', { name: 'PNG' }).check();
+  await pane.getByRole('radio', { name: '4×', exact: true }).click();
+  await exportButton(pane).click();
+  await page.getByText('The picture is too large to draw at 4×. Choose 1×, or save it as SVG.').first().waitFor();
+  assert.equal(downloads.length, 0, 'nothing saved');
+  const svg = await save(page, pane, { format: 'SVG' });
+  assert.match(svg.bytes.toString('utf8'), /^<svg [^>]*width="37616" height="37216"/u, 'the SVG at 4×');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: where the board\'s faces cannot be loaded, the picture is saved without them and the pane says so', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  await context.route(/\/assets\/faces-[^/]*\.js$/u, (route) => route.abort('internetdisconnected'));
+  const pane = await openPane(page);
+  const svg = await save(page, pane, { what: 'The whole whiteboard', format: 'SVG', scale: '1×' });
+  assert.doesNotMatch(svg.bytes.toString('utf8'), /@font-face/u);
+  await pane.getByText('The whiteboard\'s own type could not be included.').waitFor();
+  assert.deepEqual(failures.filter((f) => !/Failed to fetch|net::|faces-|dynamically imported/u.test(f)), []);
 });

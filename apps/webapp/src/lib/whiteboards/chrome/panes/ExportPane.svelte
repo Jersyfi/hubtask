@@ -7,7 +7,7 @@
 
   import { t } from '../../../i18n/i18n.svelte.ts';
   import type { Exporting } from '../../export/choice.svelte.ts';
-  import { unavailable, type Background, type Format, type What } from '../../export/exports.ts';
+  import { unavailable, type Background, type Format, type Scale, type What } from '../../export/exports.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
 
   const { store, exporting }: { store: BoardStore; exporting: Exporting } = $props();
@@ -19,29 +19,32 @@
     ...(reasons[value] ? { disabledReason: reasons[value] } : {}),
   })));
   const formats = $derived([
-    { value: 'png', label: 'PNG', description: t('app.whiteboards.export_png_about'), icon: 'image' as const },
+    { value: 'png', label: 'PNG', description: t('app.whiteboards.export_png_about'), icon: 'file-image' as const },
     { value: 'svg', label: 'SVG', description: t('app.whiteboards.export_svg_about'), icon: 'code' as const },
-    { value: 'pdf', label: 'PDF', icon: 'file-text' as const },
+    { value: 'pdf', label: 'PDF', icon: 'file' as const },
     { value: 'package', label: t('app.whiteboards.export_package'), description: t('app.whiteboards.export_package_about'), icon: 'download' as const },
     { value: 'csv', label: t('app.whiteboards.export_csv'), description: t('app.whiteboards.export_csv_about'), icon: 'file-spreadsheet' as const },
   ]);
-  const scales = ['1', '2', '4'].map((id) => ({ id, label: `${id}×` }));
-  const backgrounds = $derived((['light', 'dark', 'none'] as const).map((id) => ({ id, label: t(`app.whiteboards.export_background_${id}`) })));
+  // A package and the notes hold no picture: their scale and background are offered with the reason they change nothing.
+  const pictureOnly = $derived(exporting.format === 'package' || exporting.format === 'csv' ? { unavailableReason: t('app.whiteboards.export_picture_only') } : {});
+  const scales = $derived(['1', '2', '4'].map((id) => ({ id, label: `${id}×`, ...pictureOnly })));
+  const backgrounds = $derived((['light', 'dark', 'none'] as const).map((id) => ({ id, label: t(`app.whiteboards.export_background_${id}`), ...pictureOnly })));
 </script>
 
 <Stack gap="150">
   {#if exporting.left}
-    <Banner tone="warning" title={exporting.left.title}>{exporting.left.text}</Banner>
+    <!-- Its count and names in one run with the rest, the count in bold, as scene export writes it. -->
+    <Banner tone="warning"><strong>{exporting.left.title}</strong> {exporting.left.text}</Banner>
   {/if}
   <!-- Every question is named for assistive technology by its control and captioned alike to the eye (scene export). -->
-  <div class="look"><span class="caption" aria-hidden="true">{t('app.whiteboards.export_what')}</span><Select size="sm" isLabelHidden label={t('app.whiteboards.export_what')} options={whats} bind:value={() => exporting.sure.what, (value) => (exporting.choice = { ...exporting.choice, what: value as What })} /></div>
-  <div class="look"><span class="caption" aria-hidden="true">{t('app.whiteboards.export_format')}</span><ChoiceCards isLabelHidden label={t('app.whiteboards.export_format')} options={formats} mark="dot" bind:value={() => exporting.choice.format, (value) => (exporting.choice = { ...exporting.choice, format: value as Format })} /></div>
-  {#if exporting.sure.what === 'frames' && exporting.choice.format === 'pdf'}
+  <div class="look"><span class="caption" aria-hidden="true">{t('app.whiteboards.export_what')}</span><Select size="sm" isLabelHidden label={t('app.whiteboards.export_what')} options={whats} describeUnavailable={(label, reason) => t('app.select.unavailable_option', { label, reason })} bind:value={() => exporting.sure.what, (value) => (exporting.what = value as What)} /></div>
+  <div class="look"><span class="caption" aria-hidden="true">{t('app.whiteboards.export_format')}</span><ChoiceCards isLabelHidden label={t('app.whiteboards.export_format')} options={formats} mark="dot" size="sm" bind:value={() => exporting.format, (value) => (exporting.format = value as Format)} /></div>
+  {#if exporting.sure.what === 'frames' && exporting.format === 'pdf'}
     <p class="quiet">{t('app.whiteboards.export_pages_hint')}</p>
   {/if}
   <div class="looks">
-    <div class="look"><span class="caption" aria-hidden="true">{t('app.whiteboards.export_scale')}</span><ViewSwitcher label={t('app.whiteboards.export_scale')} views={scales} bind:selected={() => String(exporting.choice.scale), (id) => (exporting.choice = { ...exporting.choice, scale: Number(id) as 1 | 2 | 4 })} /></div>
-    <div class="look"><span class="caption" aria-hidden="true">{t('app.whiteboards.export_background')}</span><ViewSwitcher label={t('app.whiteboards.export_background')} views={backgrounds} bind:selected={() => exporting.choice.background, (id) => (exporting.choice = { ...exporting.choice, background: id as Background })} /></div>
+    <div class="look"><span class="caption" aria-hidden="true">{t('app.whiteboards.export_scale')}</span><ViewSwitcher label={t('app.whiteboards.export_scale')} views={scales} bind:selected={() => String(exporting.scale), (id) => (exporting.scale = Number(id) as Scale)} /></div>
+    <div class="look"><span class="caption" aria-hidden="true">{t('app.whiteboards.export_background')}</span><ViewSwitcher label={t('app.whiteboards.export_background')} views={backgrounds} bind:selected={() => exporting.background, (id) => (exporting.background = id as Background)} /></div>
   </div>
 </Stack>
 
