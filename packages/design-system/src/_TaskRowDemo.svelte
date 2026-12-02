@@ -144,13 +144,14 @@
       icon={row.icon}
       isRuled={isNumbered}
       hasStrongTitle={isNumbered && row.type === 'TASK'}
+      titleLang={mode === 'numberedphone' ? 'de' : undefined}
       onToggleComplete={() =>
         (done = done.includes(row.id) ? done.filter((id) => id !== row.id) : [...done, row.id])}
       trailing={isNumbered ? undefined : rowTrailing}
     />
   {/each}
 {/snippet}
-<div class="tree" lang={mode === 'numberedphone' ? 'de' : undefined} data-phone={mode === 'numberedphone' ? '' : undefined} data-pane={mode === 'subtree' ? '' : undefined} data-table={isNumbered ? '' : undefined}>
+<div class="tree" data-phone={mode === 'numberedphone' ? '' : undefined} data-pane={mode === 'subtree' ? '' : undefined} data-table={isNumbered ? '' : undefined}>
   {#if isNumbered}{@render rowList()}{:else}<Stack gap="050">{@render rowList()}</Stack>{/if}
 </div>
 {/if}

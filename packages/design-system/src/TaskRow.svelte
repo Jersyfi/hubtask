@@ -99,6 +99,11 @@
     icon?: IconName;
     /** Whether the title is set bold: the level that holds the others' plan, a phase of scene #s9. */
     hasStrongTitle?: boolean;
+    /**
+     * The language the title is written in (BCP 47), where the caller knows it: a word breaks at
+     * its syllables by that language's rules, not the reader's, and is spoken in it.
+     */
+    titleLang?: string;
   }
 
   const {
@@ -126,6 +131,7 @@
     colorToken,
     icon,
     hasStrongTitle = false,
+    titleLang,
   }: Props = $props();
 
   const indent = $derived(rowIndentOf(depth));
@@ -182,7 +188,7 @@
     {/snippet}
 
     {#if entryKey}<span class="key" data-entry-key>{entryKey}</span>{/if}
-    <span class="title" title={isOneLine || isRuled ? title : undefined}>{title}</span>
+    <span class="title" lang={titleLang} title={isOneLine || isRuled ? title : undefined}>{title}</span>
     {#if pendingLabel !== undefined}
       <!-- The change is on its way: the mark turns with the `pending` role, the word says why. -->
       <span class="pending"><span class="pending-mark" aria-hidden="true"><Icon name="cloud-upload" size="sm" /></span>{pendingLabel}</span>
@@ -337,7 +343,7 @@
     line-clamp: 3;
     overflow: hidden;
     overflow-wrap: anywhere;
-    /* A compound word breaks at a syllable, by the page's language, before anywhere. */
+    /* A compound word breaks at a syllable, by the title's language, before anywhere. */
     hyphens: auto;
   }
 

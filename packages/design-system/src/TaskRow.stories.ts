@@ -90,7 +90,7 @@ export const numbered: Story = {
 export const numberedPhone: Story = {
   name: 'Numbered at a phone’s width',
   about:
-    'Scene #s9 at 390: in a narrow tree a numbered row drops its indent, which its number already says, so a phase’s title keeps the width the number, the twist and the tile leave. A compound word too long for the line breaks at a syllable with a hyphen, by the language the page or the tree declares (`lang`), never in the middle of a syllable.',
+    'Scene #s9 at 390: in a narrow tree a numbered row drops its indent, which its number already says, so a phase’s title keeps the width the number, the twist and the tile leave. A compound word too long for the line breaks at a syllable with a hyphen, by the language the caller names for the title (`titleLang`, German here in an English page), never in the middle of a syllable.',
   args: { mode: 'numberedphone' },
 };
 
