@@ -57,6 +57,9 @@ type ExportView struct {
 	// Renderer words a system level nobody named in the rows' level name (UC-WRK-47 check 7); nil
 	// writes its key.
 	Renderer i18n.Renderer
+	// Structure reads the ladder in force of each row's place, whose rung names the level name
+	// prefers; unwired, the workspace's names alone.
+	Structure StructureResolver
 }
 
 // ExportedView is what an export answers.
@@ -356,6 +359,10 @@ func (h ExportView) invoke(
 	if err != nil {
 		return nil, err
 	}
+	places, err := placeLevelNames(ctx, actor, h.UnitOfWork, h.Structure, exported.Items)
+	if err != nil {
+		return nil, err
+	}
 	return usecase.Output{
 		"view_id": exported.View.ID.String(),
 		// The view's own name, so that a calendar client can label the subscription and a
@@ -365,6 +372,6 @@ func (h ExportView) invoke(
 		"generated_at": exported.GeneratedAt.UTC(),
 		"count":        len(exported.Items),
 		"truncated":    exported.Truncated,
-		"rows":         withLevelNames(rowsOf(exported.Items, exported.Labels, nil), exported.Items, names),
+		"rows":         withLevelNames(rowsOf(exported.Items, exported.Labels, nil), exported.Items, names, places),
 	}, nil
 }
