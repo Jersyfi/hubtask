@@ -296,7 +296,7 @@ func (d *demo) scrumWorkspace(ctx context.Context) {
 		d.comment(ctx, "Mehmet Yılmaz", passkey[0], "Ja, der Anteil ohne aktuelle Play-Dienste liegt unter 2 %.", false)
 	}
 	// The template brings the board and the backlog by epic, the epics' roadmap and the sprint board.
-	d.view(ctx, h, "Sub-tasks nach Story", "KANBAN", onLevel("work_package"), map[string]any{"field": "parent"}, true)
+	d.view(ctx, h, "Teilaufgaben nach Story", "KANBAN", onLevel("work_package"), map[string]any{"field": "parent"}, true)
 	d.view(ctx, h, "Meine Stories", "LIST_EXPANDED", mineOn("task"), nil, false)
 	d.view(ctx, h, "Alle Bugs", "LIST_EXPANDED", map[string]any{"field": "entry_type", "op": "EQ", "value": "bug"}, nil, false)
 
