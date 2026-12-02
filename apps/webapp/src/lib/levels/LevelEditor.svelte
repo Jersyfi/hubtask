@@ -481,6 +481,8 @@
     .tbl[data-shaping] .tr { grid-template-columns: var(--sp-300) var(--sp-200) minmax(0, 1fr) auto var(--sp-200); }
     .types { display: none; }
     .tt { flex-wrap: wrap; row-gap: var(--sp-025); padding-block: var(--sp-100); }
-    .insert { grid-template-columns: minmax(0, 1fr); padding-block: var(--sp-100); }
+    /* One cell a line, while shaping too: the shaping columns left the acts 16 px (#s3 at 390). */
+    .insert, .tbl[data-shaping] .insert { grid-template-columns: minmax(0, 1fr); padding-block: var(--sp-100); }
+    .insert .acts { flex-wrap: wrap; }
   }
 </style>
