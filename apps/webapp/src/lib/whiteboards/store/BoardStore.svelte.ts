@@ -490,17 +490,18 @@ export class BoardStore {
   }
 
   /**
-   * The row or column this device put in to reach the limit, when another person's at the same
-   * moment left it out (§3.2): an empty one is taken out, one with words kept past the limits. Said
-   * once, so the "added" this device said is not the last word.
+   * The row or column this device put in to reach the limit, at the first settle after it: where
+   * another person's at the same moment left it out (§3.2) - an empty one is taken out, one with
+   * words kept past the limits - it is said once, so the "added" this device said is not the last
+   * word. Where it stands, or was taken out since, nothing is said, then or later.
    */
   #lostLine(id: string): void {
     const own = this.#atLimit.get(id);
     const lines = own ? this.model.lines(id) : undefined;
     if (!own || !lines) return;
+    this.#atLimit.delete(id);
     const [shown, all, most] = own.axis === 'row' ? [lines.rows, lines.allRows, MAX_ROWS] : [lines.cols, lines.allCols, MAX_COLS];
     if (shown.includes(own.line) || shown.length < most) return;
-    this.#atLimit.delete(id);
     // One kept past the limits is said by the limit's own note.
     if (!all.includes(own.line)) toast.show({ text: t(own.axis === 'row' ? 'app.whiteboards.table_row_lost' : 'app.whiteboards.table_col_lost', { maximum: String(most) }), tone: 'warning' });
   }

@@ -736,6 +736,47 @@ test('chromium: at 99 rows both add a row at once: 100 stand, the one whose row 
   assert.deepEqual(bert.failures, []);
 });
 
+/** Every note about a table's limit the page shows from now on, as it appears: a later toast replaces an earlier one. */
+async function limitNotes(page) {
+  await page.evaluate(() => {
+    window.limitNotes = [];
+    new MutationObserver((records) => {
+      for (const record of records) for (const node of record.addedNodes) {
+        const text = node.textContent ?? '';
+        if (/did not stay|took this table past/u.test(text)) window.limitNotes.push(text);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  return () => page.evaluate(() => window.limitNotes);
+}
+
+test('chromium: a column added at the limit that stood, later taken out by another person who adds one, is not said to have not stayed (§3.2, §7.4)', async (t) => {
+  const wide = { id: 't1', kind: 'TABLE', x: 0, y: 0, width: 19 * 60, height: 68, rows: 2, cols: 19, col_widths: Array(19).fill(60), cells: [Array.from({ length: 19 }, (_, c) => `c${c}`), Array(19).fill('')] };
+  const { anna, bert } = await twoPages(t, [wide]);
+  const colsOf = (page) => page.locator('g.object.table[data-id="t1"]').getAttribute('data-cols');
+  const notes = await limitNotes(anna.page);
+  await chooseCell(anna.page, 0, 18);
+  await anna.page.getByRole('button', { name: 'Column', exact: true }).click();
+  await bert.page.locator('g.object.table[data-id="t1"][data-cols="20"]').waitFor({ timeout: 5_000 });
+  // Bert takes Anna's column out and adds one of his own.
+  await chooseCell(bert.page, 0, 19);
+  await openLineMenu(bert.page, 'col', 19);
+  await bert.page.getByRole('menuitem', { name: 'Remove column' }).click();
+  await anna.page.locator('g.object.table[data-id="t1"][data-cols="19"]').waitFor({ timeout: 5_000 });
+  await chooseCell(bert.page, 0, 18);
+  await bert.page.getByRole('button', { name: 'Column', exact: true }).click();
+  await chooseCell(bert.page, 1, 0);
+  await bert.page.keyboard.press('Enter');
+  await bert.page.locator('[data-board-field]').waitFor({ timeout: 5_000 });
+  await bert.page.keyboard.type('Bert', { delay: 0 });
+  await bert.page.keyboard.press('Escape');
+  await anna.page.locator('g.object.table[data-id="t1"]').getByText('Bert', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await colsOf(anna.page), '20');
+  assert.deepEqual(await notes(), [], 'Anna was told her column did not stay');
+  assert.deepEqual(anna.failures, []);
+  assert.deepEqual(bert.failures, []);
+});
+
 test('chromium: on a phone a row\'s and a column\'s grip open their menus at a tap, and the ends draw no "+" (scene table at 390, §7.4)', async (t) => {
   const { page, context, failures, canvas } = await open(await sharedChromium(t), ELEMENTS, true, true, false, undefined, { width: 390, height: 800, isMobile: true });
   t.after(() => context.close());
