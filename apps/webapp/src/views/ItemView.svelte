@@ -504,6 +504,8 @@
     }));
   });
   const modulesOn = $derived(modulesHere(manifest.value?.modules_on, placeModules));
+  /** What a product's read may be asked of: only once the place answered, which may rule it out. */
+  const readsOn = $derived(placeModules === undefined ? [] : modulesOn);
   // An entry of a desk collection, not every entry where the module is on: a Scrum story beside
   // an ITIL desk has no requester, no promised times and no internal notes (UC-SVC-05).
   const isDeskEntry = $derived(
@@ -1603,7 +1605,7 @@
     ...(!isTypeKnown || carries('NOTES') ? [{ id: 'entry-description', label: t('app.entry.mark_description') }] : []),
     ...(takesChildren ? [{ id: 'entry-parts', label: childLevel ? subtreeHeading : t('app.entry.mark_parts'), count: subtreeProgress ? t('app.view.progress', { done: String(subtreeProgress.done), total: String(subtreeProgress.total) }) : undefined }] : []),
     { id: 'entry-links', label: t('app.entry.mark_links'), count: linkCount ? String(linkCount) : undefined },
-    ...(modulesOn.includes('ASSETS') ? [{ id: 'entry-affected', label: t('app.entry.mark_affected'), count: affectedCount ? String(affectedCount) : undefined }] : []),
+    ...(readsOn.includes('ASSETS') ? [{ id: 'entry-affected', label: t('app.entry.mark_affected'), count: affectedCount ? String(affectedCount) : undefined }] : []),
     { id: 'entry-files', label: t('app.entry.mark_files'), count: attachmentCount ? String(attachmentCount) : undefined },
     { id: 'entry-conversation', label: t('app.entry.mark_conversation'), count: commentCount !== undefined ? String(commentCount) : undefined },
     ];
@@ -1619,8 +1621,8 @@
   // section's own list read once more, first page only, so a long one says "20+".
   type Counted = { data?: readonly unknown[]; page?: { has_more?: boolean } };
   const codeRead = resource<Counted>(untrack(() => codeLinksPath(id)));
-  const goalsRead = resourceWhen<Counted>(() => (modulesOn.includes('GOALS') ? entryGoalsPath(id) : undefined));
-  const approvalsRead = resourceWhen<Counted>(() => (modulesOn.includes('SERVICE_DESK') ? entryApprovalsPath(id) : undefined));
+  const goalsRead = resourceWhen<Counted>(() => (readsOn.includes('GOALS') ? entryGoalsPath(id) : undefined));
+  const approvalsRead = resourceWhen<Counted>(() => (readsOn.includes('SERVICE_DESK') ? entryApprovalsPath(id) : undefined));
   function countOf(read: { state: ResourceState<Counted> }): string | undefined {
     if (read.state.status !== 'ready') return undefined;
     const rows = read.state.data.data ?? [];
@@ -1634,12 +1636,12 @@
     if (holdsDetails) out.push({ id: 'details', title: t('app.entry.rail_details') });
     if (isTypeKnown && isTypeOffered) for (const group of formGroups) out.push({ id: `form:${group.key}`, title: group.name });
     if (isDeskEntry) out.push({ id: 'requester', title: t('app.entry.rail_requester') });
-    if (modulesOn.includes('SERVICE_DESK')) {
+    if (readsOn.includes('SERVICE_DESK')) {
       const count = countOf(approvalsRead);
       out.push({ id: 'approvals', title: t('app.entry.rail_approvals'), count, isFolded: !isDeskEntry || count === '0' });
     }
-    if (modulesOn.includes('TIME')) out.push({ id: 'time', title: t('app.entry.rail_time'), tile: { icon: 'timer', product: 'time' } });
-    if (modulesOn.includes('GOALS')) out.push({ id: 'goals', title: t('app.entry.rail_goals'), tile: { icon: 'flag', product: 'goals' }, count: countOf(goalsRead), isFolded: true });
+    if (readsOn.includes('TIME')) out.push({ id: 'time', title: t('app.entry.rail_time'), tile: { icon: 'timer', product: 'time' } });
+    if (readsOn.includes('GOALS')) out.push({ id: 'goals', title: t('app.entry.rail_goals'), tile: { icon: 'flag', product: 'goals' }, count: countOf(goalsRead), isFolded: true });
     if (isTypeKnown && isTypeOffered && emptyCount > 0) out.push({ id: 'more-fields', title: t('app.entry.rail_more'), count: String(emptyCount), isFolded: true });
     out.push({ id: 'code', title: t('app.entry.rail_code'), count: countOf(codeRead), isFolded: true });
     out.push({ id: 'origin', title: t('app.entry.rail_origin'), isFolded: true });
@@ -1878,7 +1880,7 @@
            relation. Keyed, so each entry reads its own. -->
       <section id="entry-links" class="plain" tabindex="-1">{#key item.id}<LinksSection {item} mayChange={isWritable} bind:count={linkCount} />{/key}</section>
       <!-- The configuration items it is about, where the assets module is on (UC-AST-09 check 6). -->
-      {#if modulesOn.includes('ASSETS')}
+      {#if readsOn.includes('ASSETS')}
         <section id="entry-affected" class="plain" tabindex="-1">{#key item.id}<AffectedCis itemId={item.id} mayChange={isWritable} bind:count={affectedCount} hubId={hub?.id} />{/key}</section>
       {/if}
       <!-- One place for files (ET-4): uploaded and linked together - the store's files by address

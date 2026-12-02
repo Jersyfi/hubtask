@@ -44,13 +44,14 @@ const BOARD = [
   { id: '00000000-0000-4000-8000-00000000c003', name: 'Shipped', completes: true },
 ];
 
-async function open(width, { runs, asks = false, requires = false, path = `/items/${ENTRY.id}`, title, board, patches = [], extra }) {
+async function open(width, { runs, asks = false, requires = false, path = `/items/${ENTRY.id}`, title, board, patches = [], extra, hold }) {
   const browser = await chromium.launch();
   const { context, page } = await signedIn(browser, width, 900);
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const read = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
+    if (hold && /\/containers\/[^/]+\/modules$/.test(read)) await hold;
     if (runs && read === '/meta/capabilities') {
       return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WORKFLOWS'], workspace_permissions: PERMISSIONS.OWNER } });
     }
@@ -810,6 +811,36 @@ test('chromium 1280: the affected items are named as their jump mark, both with 
     assert.match(await section.locator('h2.section').innerText(), /^Affected objects\s+2$/, 'the section is named otherwise than its mark');
     assert.match(await page.getByRole('navigation', { name: /Sections of/ }).getByRole('link', { name: /Affected objects/ }).innerText(), /Affected objects\s*2/);
   } finally {
+    await close();
+  }
+});
+
+// The place's own products answer after the entry: until then nothing the place may rule out is
+// asked, so Goals and Assets, on in the workspace and off here, are never asked (S13 finding 16).
+test('chromium 1280: an entry asks nothing of Goals or Assets where its place has them off, even before the place answers', { timeout: 60_000 }, async () => {
+  const asked = [];
+  let release;
+  const hold = new Promise((resolve) => { release = resolve; });
+  const { page, close } = await open(1280, {
+    runs: false,
+    hold,
+    extra: (read, method) => {
+      if (method !== 'GET') return undefined;
+      asked.push(read);
+      if (read === '/meta/capabilities') return { ...MANIFEST, modules_on: ['GOALS', 'ASSETS', 'TIME'] };
+      if (/^\/containers\/[^/]+\/modules$/.test(read)) return { modules_on: [], options_on: [] };
+      return undefined;
+    },
+  });
+  try {
+    await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 10_000 });
+    release();
+    await page.waitForLoadState('networkidle');
+    assert.ok(asked.some((read) => /\/containers\/[^/]+\/modules$/.test(read)), 'the place\'s products were asked');
+    assert.deepEqual(asked.filter((read) => /\/(goals|cis)$/.test(read)), [], 'nothing the place rules out');
+    assert.equal(await page.locator('#entry-affected').count(), 0, 'and no section of Assets');
+  } finally {
+    release();
     await close();
   }
 });
