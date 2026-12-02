@@ -17,3 +17,7 @@ test('Add keeps the foot\'s end where no sidebar line stands before it, as #s10e
   assert.match(style, /\.act\[data-caller\]:first-child \{ margin-inline-start: 0; \}/, 'the caller\'s act alone no longer stands at the start');
   assert.match(source, /<span class="act" data-caller>\{@render footAct\(\)\}<\/span>/);
 });
+
+test('a long sidebar line wraps inside itself and Add keeps its place beside it, as #s10e draws it', () => {
+  assert.match(style, /\.adds \{ flex: 1 1 0; min-inline-size: 0; \}/);
+});

@@ -160,6 +160,8 @@
     color: var(--text-secondary);
     font-size: var(--fs-075);
   }
+  /* A long line - *Adds to the sidebar: Service desk* - wraps inside itself, so Add stays beside it. */
+  .adds { flex: 1 1 0; min-inline-size: 0; }
   .adds b { color: var(--text-primary); font-weight: var(--fw-semibold); }
   .act { display: inline-flex; margin-inline-start: auto; }
   /* The caller's act alone stands at the foot's start, as #s10f's *Back to the standard set*;
