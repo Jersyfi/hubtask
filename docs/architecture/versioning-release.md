@@ -98,6 +98,20 @@ list of pull requests, and stops before it builds anything when the file is miss
 `make release-tag` refuses the tag for the same reason. A release that fixes a publicly known
 vulnerability names its CVE there. Releases before v0.10.2 have no such file.
 
+The levels' release (UC-WRK-47 to UC-WRK-50, [ADR-0117](../adr/ADR-0117-levels-over-three-shapes-and-products-with-options.md))
+names in its notes what an API client observes differently, each with its compatibility row
+([`api-guidelines.md`](./api-guidelines.md) §8): an entry of type `TASK` may have a parent and
+one of type `WORK_PACKAGE` may stand alone, as `type` keeps meaning the shape (a semantic
+widening); the structure setting keeps its members keyed by the three shapes, filled from the
+system levels, and gains `ladder[]`, and a write with the old members is refused
+`structure.ladder_required` only once a place's ladder holds the workspace's own levels; posts,
+notes, approvals and dashboards answer the products and options they now belong to; a *List* and
+*Tasks* offer every layout; `item_types[].allowed_child_types` and `max_depth` no longer govern
+placement; `switchBoard` sets no layout. It also says what waits for the following release: a new
+installation has the release gate open (§4), an existing one opens it with the following release,
+and until then the template gallery offers the reworked templates' previous versions with *The new
+version arrives with the next update*.
+
 The release notes are the changelog; there is no `CHANGELOG.md`. There is no version field in the
 code: the version is burned in through `-ldflags` and reported by `/meta/health`.
 

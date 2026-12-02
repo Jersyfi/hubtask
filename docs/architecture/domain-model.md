@@ -41,7 +41,9 @@ entry is its **shape** - what it may carry at most -, and there are three: `TASK
 
 `ItemCapabilityProfile` is a domain policy, one per shape. System-defined profiles are defaults; a
 tenant may narrow them, never widen them beyond the system boundary. A level narrows its shape's
-capabilities and never widens them; where a level may stand is its ladder's (below).
+capabilities and never widens them; where a level may stand is its ladder's (below). The levels
+are rows over the three shapes, and the enum stays
+([ADR-0117](../adr/ADR-0117-levels-over-three-shapes-and-products-with-options.md)).
 
 | Capability | TASK | WORK_PACKAGE | ACTIVITY | Note |
 |---|:--:|:--:|:--:|:--:|
@@ -577,8 +579,10 @@ only what the sandbox changed since its copy, as `MERGE`, so a change made in fo
 kept, and an agent's promotion follows `config.agent_apply` like any apply. The archive leaves the
 sandbox out (a scratch copy; what its promotion wrote is a version).
 
-**Modules** (UC-INS-21, package `core/domain/model/module`) are catalogue entries `module.<name>`
-of kind `FLAG`, off by default: the installation and a plan lock one on or off, the workspace
+**Products** (UC-INS-21; *modules* in the code, package `core/domain/model/module`; Lists and
+Notes are the base and no product,
+[ADR-0117](../adr/ADR-0117-levels-over-three-shapes-and-products-with-options.md)) are catalogue
+entries `module.<name>` of kind `FLAG`, off by default: the installation and a plan lock one on or off, the workspace
 switches it, a hub decides inside what the workspace has on and never switches on what the
 workspace has off. **On at the workspace allows a module and is what a hub made afterwards starts
 with; no hub that exists changes, except the hubs the switch names (`hub_ids`), and off at the
