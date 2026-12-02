@@ -1,6 +1,7 @@
 {
   "key": "content_calendar",
-  "version": 2,
+  "version": 3,
+  "requires_floor": 451,
   "document": {
     "modules": {
       "workflows": {
@@ -184,6 +185,51 @@
     "scheme": {
       "content_piece": {
         "workflow": "content_piece"
+      }
+    },
+    "structure": {
+      "ladder": {
+        "value": [
+          {
+            "key": "task",
+            "shape": "TASK",
+            "name": null,
+            "done_name": null,
+            "children": [
+              "work_package"
+            ],
+            "standalone": true,
+            "nests": 0,
+            "board": true
+          },
+          {
+            "key": "work_package",
+            "shape": "WORK_PACKAGE",
+            "name": "Sub-task",
+            "done_name": null,
+            "children": [],
+            "standalone": false,
+            "nests": 0,
+            "board": false
+          }
+        ]
+      }
+    },
+    "views": {
+      "by_parent": {
+        "name": "By parent",
+        "layout": "LIST_COLLAPSED",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "work_package"
+          }
+        },
+        "grouping": {
+          "field": "parent"
+        }
       }
     }
   }

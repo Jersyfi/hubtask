@@ -1,6 +1,7 @@
 {
   "key": "hybrid_project",
-  "version": 2,
+  "version": 3,
+  "requires_floor": 451,
   "document": {
     "modules": {
       "workflows": {
@@ -348,6 +349,63 @@
       },
       "hybrid_story": {
         "workflow": "hybrid_story"
+      }
+    },
+    "structure": {
+      "ladder": {
+        "value": [
+          {
+            "key": "task",
+            "shape": "TASK",
+            "name": null,
+            "done_name": null,
+            "children": [
+              "work_package"
+            ],
+            "standalone": true,
+            "nests": 0,
+            "board": true
+          },
+          {
+            "key": "work_package",
+            "shape": "WORK_PACKAGE",
+            "name": "Work package",
+            "done_name": null,
+            "children": [
+              "activity"
+            ],
+            "standalone": false,
+            "nests": 0,
+            "board": false
+          },
+          {
+            "key": "activity",
+            "shape": "ACTIVITY",
+            "name": "Activity",
+            "done_name": null,
+            "children": [],
+            "standalone": false,
+            "nests": 0,
+            "board": false
+          }
+        ]
+      }
+    },
+    "views": {
+      "by_parent": {
+        "name": "By parent",
+        "layout": "LIST_COLLAPSED",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "work_package"
+          }
+        },
+        "grouping": {
+          "field": "parent"
+        }
       }
     }
   }

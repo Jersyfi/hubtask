@@ -244,11 +244,14 @@ func moduleKey(name string) module.Key { return module.Key(strings.ToUpper(name)
 
 func canonicalJSON(v any) string { return domain.Canonical(v) }
 
-// UC-WRK-49 check 8: a hub made from Scrum, scaled agile, portfolio or classic project shows its
-// ladder and views without a setting touched - the workspace part makes the levels, the hub part
+// UC-WRK-49 check 8: a hub made from a method template - Scrum, scaled agile, portfolio, classic
+// project and the reworked others - shows its ladder and views without a setting touched - the workspace part makes the levels, the hub part
 // writes the ladder and saves each view, and every view's query is one the view store accepts.
 func TestAHubFromAMethodTemplateBringsItsLadderAndViews(t *testing.T) {
-	for _, key := range []string{"scrum_team", "scaled_agile", "portfolio", "classic_project"} {
+	for _, key := range []string{
+		"scrum_team", "scaled_agile", "portfolio", "classic_project", "kanban_team",
+		"hybrid_project", "client_project", "bug_tracking", "content_calendar", "event_planning",
+	} {
 		t.Run(key, func(t *testing.T) {
 			var template domain.Template
 			templates, err := newestBundled()
