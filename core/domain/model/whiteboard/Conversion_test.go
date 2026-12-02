@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package whiteboard_test
+
+import (
+	"math"
+	"strconv"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
+)
+
+func TestLongWordsAreShortenedAtASpaceNearTheBound(t *testing.T) {
+	cases := []struct {
+		name      string
+		words     string
+		want      int
+		shortened bool
+	}{
+		{"within the bound", strings.Repeat("a", 2000), 2000, false},
+		{"a space within the last hundred", strings.Repeat("a", 1950) + " " + strings.Repeat("b", 200), 1950, true},
+		{"no space near the bound", strings.Repeat("a", 1800) + " " + strings.Repeat("b", 400), 2000, true},
+		{"characters, not bytes", strings.Repeat("ä", 2001), 2000, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, shortened := whiteboard.ShortenText(c.words)
+			if utf8.RuneCountInString(got) != c.want || shortened != c.shortened {
+				t.Fatalf("got %d characters, shortened %v; want %d, %v", utf8.RuneCountInString(got), shortened, c.want, c.shortened)
+			}
+		})
+	}
+}
+
+func TestAFilesWordsLoseNulAndCarriageReturns(t *testing.T) {
+	if got := whiteboard.CleanWords("a\x00b\r\nc\rd"); got != "ab\nc\nd" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestTheReportListsItsRowsInOrderOnce(t *testing.T) {
+	var report whiteboard.Report
+	report.Add(whiteboard.ReportEmbedLeftOut, "e1")
+	report.Add(whiteboard.ReportColourNearest, "a", "a", "b")
+	report.Add(whiteboard.ReportOutlineReplaced)
+	report.AddSource(whiteboard.ReportUnknownElementLeftOut, "embeddable")
+	report.AddSource(whiteboard.ReportUnknownElementLeftOut, "embeddable")
+	approximated, left := report.Approximated(), report.LeftOut()
+	if len(approximated) != 2 || approximated[0].Code != whiteboard.ReportOutlineReplaced || approximated[1].Code != whiteboard.ReportColourNearest {
+		t.Fatalf("approximated %+v", approximated)
+	}
+	if approximated[1].Count != 1 || len(approximated[1].ElementIDs) != 2 {
+		t.Fatalf("colour row %+v", approximated[1])
+	}
+	if len(left) != 2 || left[0].Code != whiteboard.ReportEmbedLeftOut || left[1].Count != 2 || len(left[1].Sources) != 1 {
+		t.Fatalf("left out %+v", left)
+	}
+	var empty whiteboard.Report
+	if empty.Approximated() == nil || len(empty.LeftOut()) != 0 {
+		t.Fatal("an empty report answers empty lists")
+	}
+}
+
+func TestAReportRowNamesAtMostAHundredObjects(t *testing.T) {
+	var report whiteboard.Report
+	for i := range 150 {
+		report.Add(whiteboard.ReportTextShortened, "e"+strconv.Itoa(i))
+	}
+	row := report.Approximated()[0]
+	if row.Count != 150 || len(row.ElementIDs) != 100 {
+		t.Fatalf("row %d, %d ids", row.Count, len(row.ElementIDs))
+	}
+}
+
+func TestAConversionIsPlacedAtItsPointAndHeldWithinTheBoard(t *testing.T) {
+	scene := whiteboard.Scene{Elements: []whiteboard.Element{
+		{ID: "a", Kind: whiteboard.KindSticky, X: 100, Y: 50, Width: 10, Height: 10},
+		{ID: "b", Kind: whiteboard.KindShape, X: 2_000_000, Y: 60, Width: 200_000, Height: math.NaN()},
+		{ID: "c", Kind: whiteboard.KindStroke, X: 120, Y: 50, Width: 300_000, Height: 10, Points: []whiteboard.Point{{X: 0, Y: 0}, {X: 300_000, Y: 10}}},
+	}}
+	var report whiteboard.Report
+	placed := whiteboard.PlaceAt(scene, 5, 7, &report)
+	if a := placed.Elements[0]; a.X != 5 || a.Y != 7 {
+		t.Fatalf("the top left object stands at %v,%v", a.X, a.Y)
+	}
+	b := placed.Elements[1]
+	if b.X != whiteboard.MaxCoordinate || b.Width != whiteboard.MaxSize || b.Height != 0 {
+		t.Fatalf("b %+v", b)
+	}
+	if c := placed.Elements[2]; c.Points[1].X != whiteboard.MaxSize {
+		t.Fatalf("a stroke's points stay in its box: %+v", c.Points)
+	}
+	if report.Count(whiteboard.ReportPositionMoved) != 1 || report.Count(whiteboard.ReportSizeClamped) != 2 {
+		t.Fatalf("moved %d, sized %d", report.Count(whiteboard.ReportPositionMoved), report.Count(whiteboard.ReportSizeClamped))
+	}
+}
+
+func TestAConversionCountsItsObjectsByKind(t *testing.T) {
+	scene := whiteboard.Scene{Elements: []whiteboard.Element{
+		{ID: "a", Kind: whiteboard.KindShape}, {ID: "b", Kind: whiteboard.KindSticky}, {ID: "c", Kind: whiteboard.KindShape},
+	}}
+	got := scene.CountsByKind()
+	if len(got) != 2 || got[0] != (whiteboard.KindCount{Kind: whiteboard.KindSticky, Count: 1}) || got[1].Count != 2 {
+		t.Fatalf("got %+v", got)
+	}
+}
