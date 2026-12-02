@@ -323,6 +323,23 @@ test('chromium: a placeholder says how far its file is and Cancel puts nothing; 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a file up while another of its drop is still on its way stands as its placeholder, all sent, and both are put together (§8.3)', async (t) => {
+  const { page, context, failures, saved, canvas, media: store } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  await canvas.focus();
+  const release = store.hold('Slow.mov');
+  await dropFiles(page, [{ name: 'Quick.txt', type: 'text/plain', size: 32 }, { name: 'Slow.mov', type: 'video/quicktime', size: 4096 }], { x: 700, y: 400 });
+  const quick = page.getByRole('group', { name: 'Quick.txt' });
+  await page.waitForFunction(() => document.querySelector('[data-board-upload][aria-label="Quick.txt"] progress')?.value === 100, null, { timeout: 10_000 });
+  assert.equal(await quick.count(), 1, 'the finished file is still shown');
+  assert.deepEqual(saved, [], 'nothing is put while the drop is on its way');
+  const both = saveWhere(page, (elements) => media(elements).length === 2);
+  release();
+  await both;
+  await quick.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a PDF asks how it lands; as its pages each page is a picture in a frame of its own, in a row, as one step; a longer one says how many it has (UC-CNV-08 check 7)', async (t) => {
   const { page, context, failures, canvas, media: store } = await open(await sharedChromium(t));
   t.after(() => context.close());

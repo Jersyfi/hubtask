@@ -61,19 +61,26 @@ interface Waiting {
 /** Pages are uploaded at most two at a time while the next is drawn (§8.4). */
 const PAGE_UPLOADS = 2;
 
-/** One act's files that are not pictures' PDFs: how many are still on their way, and what is up. */
+/** A file up, its object made, and the placeholder that stands for it until the object is put. */
+interface Up {
+  readonly element: Element;
+  readonly name: string;
+  readonly placeholderId: string;
+}
+
+/** One act's files that are not PDFs: how many are still on their way, and what is up. */
 class Act {
   #open: number;
-  readonly #up: { element: Element; name: string }[] = [];
-  readonly #put: (up: readonly { element: Element; name: string }[]) => void;
+  readonly #up: Up[] = [];
+  readonly #put: (up: readonly Up[]) => void;
 
-  constructor(count: number, put: (up: readonly { element: Element; name: string }[]) => void) {
+  constructor(count: number, put: (up: readonly Up[]) => void) {
     this.#open = count;
     this.#put = put;
   }
 
   /** One upload ended: up with its object, or failed or cancelled without one. */
-  ended(up?: { element: Element; name: string }): void {
+  ended(up?: Up): void {
     if (up) this.#up.push(up);
     this.#open -= 1;
     if (this.#open === 0 && this.#up.length > 0) this.#put(this.#up);
@@ -167,7 +174,11 @@ export class Uploads {
   }
 
   /** What one act brought up, put in one step and said. */
-  #putUp(up: readonly { element: Element; name: string }[]): void {
+  #putUp(all: readonly Up[]): void {
+    // A placeholder taken away while its act waited (Cancel on a finished file) puts nothing.
+    const up = all.filter((each) => this.placeholders.some((p) => p.id === each.placeholderId));
+    for (const each of up) this.#forget(each.placeholderId);
+    if (up.length === 0) return;
     this.#host.put(
       up.map((each) => each.element),
       up.length === 1 ? t('app.whiteboards.file_put', { name: up[0]!.name }) : t('app.whiteboards.files_put', { count: up.length }),
@@ -185,7 +196,7 @@ export class Uploads {
     const controller = new AbortController();
     const key = crypto.randomUUID();
     let isEnded = false;
-    const end = (up?: { element: Element; name: string }) => {
+    const end = (up?: Up) => {
       if (isEnded) return;
       isEnded = true;
       if (act) act.ended(up);
@@ -205,8 +216,12 @@ export class Uploads {
       if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
       const isPicture = PICTURE_TYPES.has(object.content_type ?? '');
       const box = isPicture ? size : DEFAULT_SIZE.FILE;
-      this.#forget(placeholder.id);
+      // The placeholder stands, all sent, until its act is put.
+      placeholder.sent = placeholder.total;
+      this.#aborts.delete(placeholder.id);
+      this.#retries.delete(placeholder.id);
       end({
+        placeholderId: placeholder.id,
         element: { id: elementId(), kind: isPicture ? 'IMAGE' : 'FILE', x: Math.round(centre.x - box.width / 2), y: Math.round(centre.y - box.height / 2), width: box.width, height: box.height, media_id: object.id },
         name: file.name,
       });
