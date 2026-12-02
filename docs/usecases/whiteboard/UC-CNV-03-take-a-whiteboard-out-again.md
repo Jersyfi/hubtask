@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-18]
 state: partial
 tasks: []
-checked_by: [core/application/service/whiteboard/Boards_test.go, apps/webapp/e2e/pagewhiteboard.test.mjs, apps/webapp/e2e/whiteboardexport.test.mjs, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/geometry.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/archive/Carried_test.go, test/integration/whiteboard_export_test.go, core/application/service/whiteboard/SceneVersion_test.go, test/integration/whiteboard_scene_version_test.go]
+checked_by: [core/application/service/whiteboard/Boards_test.go, apps/webapp/e2e/pagewhiteboard.test.mjs, apps/webapp/e2e/whiteboardexport.test.mjs, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/geometry.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/archive/Carried_test.go, test/integration/whiteboard_export_test.go, core/application/service/whiteboard/SceneVersion_test.go, test/integration/whiteboard_scene_version_test.go, infrastructure/boardfile/Converter_test.go, packages/whiteboard/test/boardfile.test.ts]
 ---
 
 # Take a whiteboard out again
@@ -49,5 +49,4 @@ Carla needs the flowchart of the onboarding board in a slide, so she saves its "
 
 ## Today
 
-* Check 10: not met — there is no `convertWhiteboardFile` to read the package; the whiteboard concept builds it in stage F-1 (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 11: not met — there is no `convertWhiteboardFile` to read the SVG; the whiteboard concept builds it in stage F-1 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 10: not met — `convertWhiteboardFile` reads the package with its pictures, but no test makes the board from it in another workspace yet; the whiteboard concept builds it in stage F-1 (`docs/backlog/whiteboard/build-plan.md` §4).

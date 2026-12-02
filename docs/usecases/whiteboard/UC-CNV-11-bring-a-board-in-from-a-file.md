@@ -5,9 +5,9 @@ context: whiteboard
 actors: [PE-member, PE-agent, PE-scripter]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-08, P-09, P-11, P-18]
-state: specified
+state: partial
 tasks: []
-checked_by: []
+checked_by: [core/domain/model/whiteboard/Tree_test.go, core/domain/model/whiteboard/Conversion_test.go, infrastructure/boardfile/Converter_test.go, infrastructure/boardfile/Fuzz_test.go, core/application/service/whiteboard/Convert_test.go, presentation/rest/BoardConvertDoor_test.go, presentation/mcp/ConvertTool_test.go, cmd/hubctl/Whiteboard_test.go, test/architecture/boardfile_test.go]
 ---
 
 # Bring a board in from a file
@@ -69,13 +69,8 @@ colleague's script brings in the team's Excalidraw sketches overnight with `hubc
 ## Today
 
 * Check 1: not met — there is no *Import…*; the whiteboard concept builds it in stage F-3 (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 2: not met — there is no `convertWhiteboardFile`; the whiteboard concept builds it in stages F-1 and F-2 (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 3: not met — no file of another kind is converted into objects; the whiteboard concept builds it in stages F-1 and F-3 (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 4: not met — no values or outline are converted; the whiteboard concept builds it in stages F-1 and D (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 5: not met — there is no `convertWhiteboardFile`; the whiteboard concept builds it in stage F-1 (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 6: not met — there is no `convertWhiteboardFile`, so nothing is reported; the whiteboard concept builds it in stage F-1 (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 7: not met — there is no `convertWhiteboardFile`; the whiteboard concept builds it in stage F-1 (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 8: not met — there is no `convertWhiteboardFile`; the whiteboard concept builds it in stage F-1 (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 9: not met — there is no `convertWhiteboardFile` at any door; the whiteboard concept builds it in stage F-1 (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 10: not met — there is no `convertWhiteboardFile`; the whiteboard concept builds it in stages F-1 and F-3 (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 11: not met — there is no `convertWhiteboardFile` to measure; the whiteboard concept builds it in stages F-1 and F-2 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 2: not met — Excalidraw and its clipboard, draw.io, tldraw and JSON Canvas are recognised and refused as unsupported; the whiteboard concept builds their readers in stage F-2 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 3: not met — no test makes a board of a conversion or puts it on an open board; the whiteboard concept builds it in stages F-1 and F-3 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 8: not met — no test shows an unused converted picture reclaimed; the whiteboard concept builds it in stage F-1 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 9: not met — no test compares the answer of every door for one file against the real audit sink; the whiteboard concept builds it in stage F-1 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 10: not met — *Import…* is not drawn yet, for a reader or anyone; the whiteboard concept builds it in stage F-3 (`docs/backlog/whiteboard/build-plan.md` §4).
