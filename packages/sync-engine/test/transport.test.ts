@@ -695,3 +695,11 @@ test('a 304 to a read that named no copy is a failure, not an answer', async () 
   );
   assert.equal(new Headers(calls[0]?.init.headers).get('If-None-Match'), null);
 });
+
+test('a refused download is a TransportError carrying the status and Retry-After', async () => {
+  const { fetch } = recordingFetch(() => new Response('', { status: 429, headers: { 'Retry-After': '3' } }));
+  await assert.rejects(
+    () => new FetchTransport({ baseUrl: '/api/v1', fetch }).receive({ url: '/api/v1/media/m-1:content?token=t', timeoutMs: 1_000 }),
+    (error: unknown) => error instanceof TransportError && error.status === 429 && error.retryAfterMs === 3_000,
+  );
+});

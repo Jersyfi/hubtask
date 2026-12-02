@@ -301,7 +301,7 @@ export class FetchTransport implements Transport {
     } catch (cause) {
       throw new TransportError(aborted(cause) ? 'timeout' : 'offline', { cause });
     }
-    throw new TransportError('problem', { status: answer.status });
+    throw new TransportError('problem', { status: answer.status, retryAfterMs: retryAfterOf(answer.headers) });
   }
 
   /**
