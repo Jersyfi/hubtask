@@ -115,7 +115,7 @@ async function open(browser, { elements = ELEMENTS, lost = [], held = [], width 
       } });
     }
     if (path === `/whiteboards/${BOARD_ID}` && method === 'PATCH') {
-      asked.push(['save']);
+      asked.push(['save', request.postDataJSON().elements]);
       saved = request.postDataJSON().elements ?? saved;
       return route.fulfill({ json: boardOf(saved) });
     }
@@ -381,8 +381,9 @@ test('chromium: the package holds the native document and each file\'s bytes und
   assert.deepEqual(entries.get(`files/${sha}`), RED_PNG, 'the picture\'s own bytes');
   const document = JSON.parse(entries.get('hubtask-board.json').toString('utf8'));
   assert.equal(document.version, 2);
-  const byId = (a, b) => a.id.localeCompare(b.id);
-  assert.deepEqual([...document.elements].sort(byId), [...ELEMENTS].sort(byId), 'the same board');
+  const lastSaved = asked.filter(([kind]) => kind === 'save').at(-1)?.[1] ?? ELEMENTS;
+  assert.deepEqual(document.elements, lastSaved, 'the board as last saved, in the order it was saved');
+  assert.deepEqual(new Set(document.elements.map((e) => e.id)), new Set(ELEMENTS.map((e) => e.id)), 'the same objects as the board');
   assert.deepEqual(document.files, [{ media_id: RED, name: 'rot.png', content_type: 'image/png', byte_size: RED_PNG.length, path: `files/${sha}`, sha256: sha }]);
   assert.deepEqual(failures, []);
 });
