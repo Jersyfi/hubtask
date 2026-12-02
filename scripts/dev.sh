@@ -18,7 +18,11 @@
 # One password stands in this repository: the development database's owner, `hubtask-dev` in
 # deploy/docker/compose.dev.yaml, for a database that listens on the loopback alone. Every other
 # secret is drawn when `up` runs and reaches only the process that needs it; the demo people's
-# password is printed once at the end and kept nowhere.
+# password is printed once at the end and kept nowhere - or, where the caller's HUBTASK_DEMO_PASSWORD
+# is set, is that one, so that `make demo-ladders` signs in with it afterwards.
+#
+# A second checkout's `make dev` beside the first takes other ports and another Compose project
+# (HUBTASK_DEV_PROJECT): both checkouts' `down` would otherwise remove the one database.
 #
 # `down` stops the two processes `up` started - a recorded process id is signalled only while it
 # still names the process that was started -, removes the Compose project with its volume, and
@@ -30,7 +34,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 STATE="$PWD/.dev"
-PROJECT="hubtask-make-dev"
+PROJECT="${HUBTASK_DEV_PROJECT:-hubtask-make-dev}"
 DB_PORT="${HUBTASK_DEV_DB_PORT:-55433}"
 API_PORT="${HUBTASK_DEV_API_PORT:-18080}"
 OPS_PORT="${HUBTASK_DEV_OPS_PORT:-19090}"
@@ -205,7 +209,7 @@ EOF
 
 	# Neither is exported: each reaches the two scripts that need it, not the install or the web app.
 	local demo_password admin_token
-	demo_password="$(openssl rand -base64 30 | tr -dc 'A-Za-z0-9' | cut -c1-18)"
+	demo_password="${HUBTASK_DEMO_PASSWORD:-$(openssl rand -base64 30 | tr -dc 'A-Za-z0-9' | cut -c1-18)}"
 
 	say "dev: the setup, and the demo workspace '$SLUG' with its content …"
 	bootstrap="$(HUBTASK_SETUP_CODE="$code" HUBTASK_DEMO_PASSWORD="$demo_password" \
@@ -236,9 +240,13 @@ EOF
 	say "dev: running."
 	addresses
 	say ""
-	say "  The password of every demo person, shown this once:"
-	say ""
-	say "      $demo_password"
+	if [ -n "${HUBTASK_DEMO_PASSWORD:-}" ]; then
+		say "  The password of every demo person is your HUBTASK_DEMO_PASSWORD."
+	else
+		say "  The password of every demo person, shown this once:"
+		say ""
+		say "      $demo_password"
+	fi
 	say ""
 }
 
