@@ -16,7 +16,7 @@
 
   import { untrack } from 'svelte';
   import { manifest } from '../data/capabilities.svelte.ts';
-  import { entryTypes, iconOf, typeNameOf, typeOf, typeOrder, typesShown } from '../data/entrytypes.svelte.ts';
+  import { entryTypes, iconOf, rowMarkOf, typeNameOf, typeOf, typeOrder, typesShown } from '../data/entrytypes.svelte.ts';
 
   import {
     Badge,
@@ -418,6 +418,16 @@
     if (rolled) return t(rolled.code, rolled.key ? { field: customNames?.[rolled.key] ?? rolled.key } : {});
     return field === 'parent' ? (parentLook?.name ?? '') : field.startsWith('cf.') ? (customNames?.[field.slice(3)] ?? field.slice(3)) : t((isKeyFirst ? DESK_WORDS[field] : undefined) ?? `app.list.col_${field}`);
   };
+  /**
+   * A row's tile in a place with levels: its type's own icon and colour where the type has them
+   * (#s5, #s6: a story's bookmark, a bug's bug), else its level's.
+   */
+  function tileOf(item: WorkItem): Pick<LevelLook, 'icon' | 'colorToken'> | undefined {
+    const look = lookOf?.(item.level ?? '');
+    if (!look) return undefined;
+    return rowMarkOf(entryTypes.all, item.type, item.entry_type ?? undefined) ?? look;
+  }
+
   /** A figure of what lies below as the reader reads it: a sum the locale's way, a due its day. */
   const figureText = (value: string, field: ListField) =>
     field === 'earliest' || field === 'latest' ? formatShortMoment(value, messages.locale) : new Intl.NumberFormat(messages.locale).format(value as unknown as number);
@@ -2273,8 +2283,8 @@
         title={row.item.amount && !fields.includes('amount') ? t('app.entries.amount_title', { amount: row.item.amount, title: row.item.title }) : row.item.title}
         depth={row.depth}
         outlineNumber={row.outlineNumber}
-        colorToken={lookOf?.(row.item.level ?? '')?.colorToken}
-        icon={lookOf?.(row.item.level ?? '')?.icon}
+        colorToken={tileOf(row.item)?.colorToken}
+        icon={tileOf(row.item)?.icon}
         hasTwist={!isSimple}
         titleLang={row.item.content_language ?? contentLanguage}
         href={`/items/${row.item.id}`}

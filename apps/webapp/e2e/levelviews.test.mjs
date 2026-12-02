@@ -537,6 +537,25 @@ test('chromium: in a place with levels every row carries its level\'s tile, its 
   assert.deepEqual(errors(), []);
 });
 
+// #s5 and #s6 draw a row's tile as its type's own (a story's bookmark, a bug's bug); a type without
+// its own look keeps the level's (S13 finding 1).
+test('chromium: a row whose type has its own icon and colour wears them as its tile, the others their level\'s', async (t) => {
+  const bug = {
+    key: 'bug_kind', level: 'WORK_PACKAGE', level_key: 'sub_task', system: false, name: 'Bug', description: '', icon: 'bug', color_token: 'red',
+    completable: true, workflow: false, record: false, schedulable: true, estimable: false, allowed_children: [], position: 1, archived: false, version: 1,
+  };
+  const subtasks = SUBTASKS.map((each, at) => (at === 0 ? { ...each, entry_type: 'bug_kind' } : each));
+  const own = { ...bug, key: 'sub_task_kind', name: 'Sub-task', icon: 'check', color_token: 'teal', position: 0 };
+  const { page, errors } = await collection(t, { subtasks, types: [own, bug] });
+  const tileOf = (title) => page.locator('.task-row').filter({ has: page.getByRole('link', { name: title, exact: true }) }).locator('.tile[data-token]');
+  await showLevel(page, 'Sub-tasks');
+  await page.getByRole('link', { name: SUBTASKS[0].title, exact: true }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  assert.equal(await tileOf(SUBTASKS[0].title).getAttribute('data-token'), 'red', 'the bug\'s row wears its type\'s colour');
+  assert.notEqual(await tileOf(SUBTASKS[1].title).getAttribute('data-token'), 'red', 'a sub-task without a type of its own wears its level\'s');
+  assert.deepEqual(errors(), []);
+});
+
 test('chromium: everything as a tree with a filter keeps the matches\' ancestors, nested and dimmed, and says how many match (UC-WRK-49 check 3)', async (t) => {
   const { page, reads, errors } = await collection(t);
   await page.locator('[data-opener="view"]:visible').click();
