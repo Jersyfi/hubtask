@@ -8,8 +8,9 @@ import (
 )
 
 // arrow is an extra connector of an outline between two of its nodes, by their source ids: a mind
-// map's arrow link or relationship, drawn dashed with an arrow (§6.4.7).
-type arrow struct{ from, to string }
+// map's arrow link or relationship, drawn dashed with an arrow (§6.4.7). start names the start's
+// object where the source names it by no id: a FreeMind link is written inside its start.
+type arrow struct{ from, to, start string }
 
 // outline turns trees read from a file into objects: laid out to the right (§6.4.9), each node a
 // rounded shape, each child joined to its parent, each arrow an extra connector. It refuses an
@@ -23,6 +24,9 @@ func (r *reading) outline(roots []domain.Tree, arrows []arrow, sources map[strin
 	elements := domain.LayOutTree(roots, &r.report, r.ids.mint)
 	for _, a := range arrows {
 		from, to := sources[a.from], sources[a.to]
+		if a.start != "" {
+			from = a.start
+		}
 		if from == "" || to == "" || from == to {
 			continue
 		}

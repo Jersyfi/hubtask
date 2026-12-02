@@ -53,7 +53,7 @@ func (r *reading) freemind(data []byte) error {
 		}
 		r.report.AddMany(domain.ReportIconLeftOut, len(node.elements("icon")), out.ID)
 		for _, link := range node.elements("arrowlink") {
-			arrows = append(arrows, arrow{from: node.attr("ID"), to: link.attr("DESTINATION")})
+			arrows = append(arrows, arrow{start: out.ID, to: link.attr("DESTINATION")})
 		}
 		for _, child := range node.elements("node") {
 			out.Children = append(out.Children, tree(child))

@@ -345,6 +345,24 @@ func TestFreemindIsRead(t *testing.T) {
 	}
 }
 
+// An arrow link starts at the node that holds it, whether or not that node carries an ID: only
+// its destination is named by one.
+func TestAFreemindArrowFromANodeWithoutAnIDIsDrawn(t *testing.T) {
+	converted := convert(t, source([]byte(`<map><node TEXT="Trip"><node TEXT="Train" ID="train"/><node TEXT="Budget"><arrowlink DESTINATION="train"/></node></node></map>`)))
+	var budget string
+	for _, e := range converted.Scene.Elements {
+		if e.Kind == domain.KindShape && e.Text == "Budget" {
+			budget = e.ID
+		}
+	}
+	for _, e := range converted.Scene.Elements {
+		if e.Kind == domain.KindConnector && e.StrokeStyle == domain.StrokeDashed && e.From == budget && e.To == "train" {
+			return
+		}
+	}
+	t.Fatalf("no dashed connector from Budget to Train: %+v", converted.Scene.Elements)
+}
+
 func TestXmindIsRead(t *testing.T) {
 	converted := convert(t, source(fixture(t, "mindmap.xmind")))
 	var frames, words []string
