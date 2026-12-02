@@ -280,7 +280,7 @@ sdk-go:
 sdk:
 	$(GO) run ./tools/sdkgen api/openapi.yaml sdk/typescript/src/client.gen.ts sdk/python/hubtask
 
-## tokens: Regenerate the design tokens (CSS, TypeScript, and the Go label token names)
+## tokens: Regenerate the design tokens (CSS, TypeScript, the Go label token names and hues)
 # Separate from `make generate` on purpose: that target must keep working without Node.js, and a
 # go:generate directive here would put a JavaScript toolchain in the path of `make gate-quick`
 # (ADR-0029). The Go half of the output is committed, so CI regenerates and fails on a diff.

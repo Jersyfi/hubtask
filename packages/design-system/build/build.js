@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import StyleDictionary from 'style-dictionary';
 
-import { cssFormat, tsFormat, goFormat } from './formats.js';
+import { cssFormat, tsFormat, goFormat, goHuesFormat } from './formats.js';
 import { buildFonts } from './fonts.js';
 import { buildMark } from './mark.js';
 
@@ -24,10 +24,14 @@ const repositoryRoot = path.resolve(packageRoot, '..', '..');
 // under packages/ would be compiled by `go build ./...` while ADR-0027 says nothing here is
 // importable from Go - a contradiction the file system would have to be trusted to keep.
 const GO_DESTINATION = path.join('core', 'domain', 'model', 'shared');
+// The label colours' hues, for the server's reading of foreign files (§6.4.0 of the whiteboard's
+// specification): committed for the reason the names are.
+const GO_HUES_DESTINATION = path.join('infrastructure', 'boardfile');
 
 StyleDictionary.registerFormat({ name: 'hubtask/css', format: cssFormat });
 StyleDictionary.registerFormat({ name: 'hubtask/ts', format: tsFormat });
 StyleDictionary.registerFormat({ name: 'hubtask/go', format: goFormat });
+StyleDictionary.registerFormat({ name: 'hubtask/go-hues', format: goHuesFormat });
 
 // The css group less time/seconds: durations stay in milliseconds, as the motion module and the
 // stylesheets read them. style-dictionary 5.8 widened time/seconds to `duration` tokens.
@@ -52,6 +56,11 @@ const dictionary = new StyleDictionary({
       transforms: TRANSFORMS,
       buildPath: `${path.join(repositoryRoot, GO_DESTINATION)}${path.sep}`,
       files: [{ destination: 'LabelTokens.go', format: 'hubtask/go' }],
+    },
+    goHues: {
+      transforms: TRANSFORMS,
+      buildPath: `${path.join(repositoryRoot, GO_HUES_DESTINATION)}${path.sep}`,
+      files: [{ destination: 'LabelHues.gen.go', format: 'hubtask/go-hues' }],
     },
   },
 });

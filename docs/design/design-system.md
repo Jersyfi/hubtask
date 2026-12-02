@@ -42,6 +42,9 @@ core/domain/model/shared/LabelTokens.go
                             the ten label token NAMES only, for backend validation —
                             generated into the core and committed; dist/ stays
                             wholly generated and ignored
+infrastructure/boardfile/LabelHues.gen.go
+                            each label token's hue in OKLCH degrees, for reading
+                            a foreign file's colours; committed as the names are
         │
         ▼
 src/                        Svelte components, wave by wave (§4)

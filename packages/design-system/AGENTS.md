@@ -34,8 +34,10 @@ workbench. It implements [`docs/design/design-system.md`](../../docs/design/desi
 * **No icon that names a colour** — `currentColor` and `none` only. `src/icons/base.ts` is
   generated from the list in `build/icons.js`: add a name there and run `make icons`.
   `[gate: ci:node]`
-* **No hand edit of `dist/` or of `core/domain/model/shared/LabelTokens.go`**, and no colour value
-  in the Go output — it carries the ten label token names only. `[gate: ci:tokens-drift, ci:node]`
+* **No hand edit of `dist/`, of `core/domain/model/shared/LabelTokens.go` or of
+  `infrastructure/boardfile/LabelHues.gen.go`**, and no colour value in the Go output — it carries
+  the ten label token names, and their hues for reading foreign files only.
+  `[gate: ci:tokens-drift, ci:node]`
 * **Nothing loaded from a foreign domain**, fonts included, and **no `:root` fallback** for the
   semantic layer: a document without `data-theme` must look broken at once.
   `[partial: ci:node; open: a foreign domain, a fallback written by hand]`
@@ -57,7 +59,7 @@ pnpm --filter @hubtask/design-system test         # tokens, contrast, layers, ic
 pnpm --filter @hubtask/design-system typecheck    # svelte-check over src/ and workbench/, stories included
 make icons                                        # only after changing the declared icon list
 make workbench                                    # look at it on :5174
-git diff --exit-code core/domain/model/shared/LabelTokens.go
+git diff --exit-code core/domain/model/shared/LabelTokens.go infrastructure/boardfile/LabelHues.gen.go
 ```
 
 A pull request that says a component is right links the workbench state that shows it
