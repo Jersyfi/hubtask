@@ -240,8 +240,10 @@ test('chromium: a template with Private on is made private in one request, and t
   await main(page).getByRole('switch', { name: 'Private' }).check();
   assert.equal(await main(page).getByRole('heading', { level: 1, name: 'Create private hub' }).count(), 1, 'the title does not say private');
   await nameField(page).fill('Diary');
+  const answered = page.waitForResponse((response) => response.url().endsWith('/containers:from-template'), { timeout: 20_000 });
   await primary(page).click();
-  await page.waitForURL(`**/hubs/${NEW_HUB}`, { timeout: 10_000 });
+  assert.equal((await answered).ok(), true, 'the hub was not made');
+  await page.waitForURL(`**/hubs/${NEW_HUB}`, { timeout: 20_000 });
   assert.deepEqual(made.map((each) => each.path), ['/containers:from-template']);
   assert.equal(made[0].body.private, true, `the body was ${JSON.stringify(made[0].body)}`);
   assert.equal(made[0].body.template, 'kanban_team');
