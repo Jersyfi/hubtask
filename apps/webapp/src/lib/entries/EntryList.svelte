@@ -52,7 +52,7 @@
 
   import { partition, type Sections } from './simplelist.ts';
   import { DUE_BANDS, dueBandOf, groupRows, isParentGrouping, isServerGrouping, type ListArrangement, type ListField } from './listview.ts';
-  import { childRungsOf, shapeIcon, type LevelLook } from './viewshow.ts';
+  import { childRungsOf, outlineLevelsOf, shapeIcon, type LevelLook } from './viewshow.ts';
   import { nounInPhrase } from '../i18n/text.ts';
   import { cardParentOf } from './cardparent.ts';
   import { buckets } from '../data/buckets.svelte.ts';
@@ -698,6 +698,7 @@
 
   /** Numbered only as the collection's own tree: a subtree and the simple list are not the outline. */
   const numbersRows = $derived(isNumbered && !root && !isSimple);
+  const outlineLevels = $derived(outlineLevelsOf(ladder));
   /** The visible rows, in the order the eye walks them. */
   function flatten(
     parents: readonly WorkItem[],
@@ -707,8 +708,11 @@
     prefix = '',
   ): Row[] {
     const rows: Row[] = [];
+    // A top row of a level beside the outline (the RAID log, #s9) takes no number and counts none.
+    let numbered = 0;
     parents.forEach((item, index) => {
-      const outlineNumber = numbersRows ? (prefix === '' ? String(index + 1) : `${prefix}.${index + 1}`) : undefined;
+      const outlined = numbersRows && (prefix !== '' || !item.level || !ladder.some((rung) => rung.key === item.level) || outlineLevels.has(item.level));
+      const outlineNumber = outlined ? `${prefix === '' ? '' : `${prefix}.`}${++numbered}` : undefined;
       const archival = archivalOfItem(item, isUnderArchive);
       // Whether it *may* hold children is the collection's answer; whether it *does* is what the
       // row's counts say, or its children once read - a twist that opens onto nothing is a promise

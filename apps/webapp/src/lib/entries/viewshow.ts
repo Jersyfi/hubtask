@@ -132,6 +132,22 @@ export function childRungsOf(ladder: readonly LadderLevel[], level: string | nul
   return children ? children.flatMap((key) => ladder.filter((each) => each.key === key)) : undefined;
 }
 
+/**
+ * The levels the outline numbers (#s9): those of a rung that nests and every level below it on the
+ * ladder. A level beside the chain - the classic project's RAID log - stands unnumbered.
+ */
+export function outlineLevelsOf(ladder: readonly LadderLevel[]): ReadonlySet<string> {
+  const held = new Set<string>();
+  const queue = ladder.filter((rung) => (rung.nests ?? 0) > 0).map((rung) => rung.key);
+  while (queue.length > 0) {
+    const key = queue.shift() as string;
+    if (held.has(key)) continue;
+    held.add(key);
+    queue.push(...(ladder.find((rung) => rung.key === key)?.children ?? []));
+  }
+  return held;
+}
+
 /** The levels above the one shown, nearest first; none for the tree or a level not on the ladder. */
 export function levelsAbove(ladder: readonly LadderLevel[], shown: string | undefined): readonly string[] {
   const at = shown === undefined ? -1 : ladder.findIndex((rung) => rung.key === shown);

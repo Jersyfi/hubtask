@@ -119,7 +119,7 @@ const withFigures = (answer, asked) => {
   return { json: { ...json, data: json.data.map((row) => rolled(row, asked)), groups: json.groups.map((each) => ({ ...each, head: each.head ? rolled(each.head, asked) : null, data: each.data.map((row) => rolled(row, asked)) })) } };
 };
 
-async function collection(t, { width = 1440, height = 900, isMobile = false, points = false, views = [], modules = ['WORKFLOWS'] } = {}) {
+async function collection(t, { width = 1440, height = 900, isMobile = false, points = false, views = [], modules = ['WORKFLOWS'], ladder } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
   const walk = await productWalk(browser, {
@@ -127,8 +127,10 @@ async function collection(t, { width = 1440, height = 900, isMobile = false, poi
     answer: (method, path, query, body) => {
       if (path === '/levels' && method === 'GET') return { json: { data: LEVELS, release_waiting: false } };
       if (path === '/views' && method === 'GET') return { json: views };
-      if (path === `/containers/${APP.id}` && method === 'GET') return { json: points ? DATED_APP : APP };
-      if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [points ? DATED_APP : APP], items: [], page: { next_cursor: null, has_more: false } } };
+      const base = points ? DATED_APP : APP;
+      const shown = ladder ? { ...base, structure: { ...base.structure, settings: { ...base.structure.settings, ladder } } } : base;
+      if (path === `/containers/${APP.id}` && method === 'GET') return { json: shown };
+      if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [shown], items: [], page: { next_cursor: null, has_more: false } } };
       if (points && path === '/custom-fields' && query.get('collection_id') === APP.id) return { json: [POINTS] };
       if (points && path === '/items:query' && body?.scope?.container_id === APP.id && body.group_by?.limit_per_group !== 1) {
         reads.push(body);
@@ -350,6 +352,23 @@ test('chromium: each row adds the level its own level holds on the ladder, an ep
   await inside('Add Story inside Checkout redesign').waitFor({ state: 'attached', timeout: 5_000 });
   assert.equal(await inside('Add Sub-task inside Checkout redesign').count(), 0, 'an epic offers no sub-task: the rung below it is Story');
   assert.equal(await inside('Add Sub-task inside Update the store screenshots').count(), 1, 'a story offers its sub-task');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: the tree numbers the outline from the level that nests, and a level beside it stands unnumbered (#s9, S13 finding 27)', async (t) => {
+  // As the classic project's phases nest and its RAID log stands beside them: here the epics nest
+  // and the stories stand beside, holding nothing.
+  const ladder = [
+    { key: 'epic', shape: 'TASK', name: null, children: ['sub_task'], standalone: true, nests: 1, board: false },
+    { key: 'story', shape: 'TASK', name: null, children: [], standalone: true, nests: 0, board: true },
+    { key: 'sub_task', shape: 'WORK_PACKAGE', name: null, children: [], standalone: false, nests: 0, board: false },
+  ];
+  const { page, errors } = await collection(t, { ladder });
+  const numberOf = (title) => page.locator('.task-row').filter({ has: page.getByRole('link', { name: title, exact: true }) }).locator('.number');
+  await numberOf('Offline mode').waitFor({ timeout: 5_000 });
+  assert.equal(await numberOf('Checkout redesign').innerText(), '1');
+  assert.equal(await numberOf('Offline mode').innerText(), '2');
+  assert.equal(await numberOf('Update the store screenshots').count(), 0, 'the level beside the outline takes no number');
   assert.deepEqual(errors(), []);
 });
 

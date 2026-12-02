@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { LadderLevel, Level } from '@hubtask/sync-engine';
 
-import { boardColumnsBy, boardReadLevel, childRungsOf, columnsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, portfolioLevelOf, showChoices, showLine, shownLevel } from './viewshow.ts';
+import { boardColumnsBy, boardReadLevel, childRungsOf, columnsOf, outlineLevelsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, portfolioLevelOf, showChoices, showLine, shownLevel } from './viewshow.ts';
 
 const t = (code: string, params?: Record<string, string>) => `${code}${params ? JSON.stringify(params) : ''}`;
 const rung = (key: string, shape: LadderLevel['shape'], extra: Partial<LadderLevel> = {}): LadderLevel => ({ key, shape, ...extra });
@@ -150,4 +150,16 @@ test('a board that shows no level reads the ladder\'s board level; a list, a cho
   assert.equal(boardReadLevel(ladder, 'epics', 'KANBAN'), undefined);
   assert.equal(boardReadLevel(ladder, undefined, 'LIST_COLLAPSED'), undefined);
   assert.equal(boardReadLevel(ladder.slice(1, 2), undefined, 'KANBAN'), undefined);
+});
+
+// Finding 27 of S13's coherence review: the classic project's log stands beside the plan's outline.
+test('the outline numbers the levels from a nesting rung down, never a level beside it', () => {
+  const ladder = [
+    rung('task', 'TASK', { name: 'Phase', nests: 3, children: ['work_package'] }),
+    rung('log_entry', 'TASK', { children: [] }),
+    rung('work_package', 'WORK_PACKAGE', { children: ['activity'] }),
+    rung('activity', 'ACTIVITY', { children: [] }),
+  ];
+  assert.deepEqual([...outlineLevelsOf(ladder)].sort(), ['activity', 'task', 'work_package']);
+  assert.equal(outlineLevelsOf([rung('task', 'TASK', { children: [] })]).size, 0, 'a ladder that nests nowhere numbers nothing');
 });
