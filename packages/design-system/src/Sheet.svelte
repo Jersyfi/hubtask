@@ -203,7 +203,7 @@
         <ul class="items" role="menu" aria-labelledby={titleId} onkeydown={moveAmongItems} {@attach scrollEdges}>
           {#each items as item (item.id)}
             {@const locked = item.disabledReason !== undefined}
-            {#if item.groupHeading}<li role="none"><span class="group-heading" aria-hidden="true">{item.groupHeading}</span></li>{/if}
+            {#if item.groupHeading}<li role="none"><span class="group-heading" data-separated={item.hasSeparatorBefore ? '' : undefined} aria-hidden="true">{item.groupHeading}</span></li>{/if}
             <li role="none">
               <button
                 type="button"
@@ -211,7 +211,7 @@
                 aria-checked={item.isChecked}
                 class="item"
                 data-destructive={item.isDestructive ? '' : undefined}
-                data-separated={item.hasSeparatorBefore ? '' : undefined}
+                data-separated={item.hasSeparatorBefore && !item.groupHeading ? '' : undefined}
                 aria-disabled={locked ? 'true' : undefined}
                 aria-describedby={[locked ? `${titleId}-${item.id}` : undefined, item.description ? `${titleId}-${item.id}-description` : undefined].filter(Boolean).join(' ') || undefined}
                 onclick={() => choose(item)}
@@ -399,6 +399,8 @@
 
   .item[data-separated] { border-block-start-color: var(--border-default); }
   /* A group's name above its first row, set as a section's head: small, spaced capitals. */
+  /* The group's divider stands above its name, not between the name and its first row. */
+  .group-heading[data-separated] { border-block-start: var(--bw-hairline) solid var(--border-default); }
   .group-heading {
     display: block;
     padding: var(--sp-150) var(--sp-100) var(--sp-050);
