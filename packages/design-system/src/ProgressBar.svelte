@@ -77,8 +77,8 @@
 
   /* Indeterminate: the track breathes rather than filling. Opacity only - rule 6 - so nothing
      beside it moves, and a reader who cannot see the animation still has `valueLabel`. In the
-     indicator's neutral tone, seen on every surface (3:1, contrast.test.js), and never the accent's
-     fill, which would read as done where motion is reduced. */
+     indicator's neutral tone, seen on every surface even at its faintest (contrast.test.js), and
+     never the accent's fill, which would read as done where motion is reduced. */
   .bar[data-state='indeterminate'] {
     background: var(--border-strong);
     animation: breathe var(--motion-pending-duration) var(--motion-pending-easing) infinite alternate;
@@ -89,7 +89,7 @@
   .value { color: var(--text-secondary); font-size: var(--fs-075); }
 
   @keyframes breathe {
-    from { opacity: 0.45; }
+    from { opacity: 0.75; }
     to { opacity: 1; }
   }
 

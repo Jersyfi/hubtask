@@ -507,3 +507,22 @@ for (const mode of MODES) {
     }
   });
 }
+
+/**
+ * An indeterminate ProgressBar breathes by its opacity; at its faintest the track still stands at
+ * the graphic floor on every surface it is laid on (SC 1.4.11), or it is unseen half the time.
+ */
+for (const mode of MODES) {
+  test(`${mode}: an indeterminate bar at its faintest stands at 3:1 on every surface`, () => {
+    const bar = fs.readFileSync(path.join(packageRoot, 'src', 'ProgressBar.svelte'), 'utf8');
+    const faintest = /@keyframes breathe\s*\{\s*from\s*\{\s*opacity:\s*([\d.]+)/u.exec(bar);
+    assert.ok(faintest, 'the breathing keyframes are not where this test reads them');
+    const colour = opaque(mode);
+    const track = parse(new Map(colourTokens(mode)).get('border.strong'));
+    for (const base of [...BASES, 'status.danger.surface']) {
+      const ground = colour(base);
+      const measured = ratio(over([track[0], track[1], track[2], Number(faintest[1])], ground), ground);
+      assert.ok(measured >= NON_TEXT, `border.strong at ${faintest[1]} on ${base}: ${measured.toFixed(2)}`);
+    }
+  });
+}
