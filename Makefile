@@ -323,6 +323,18 @@ DEMO_API ?= http://localhost:8080
 DEMO_EMPTY ?=
 DEMO_WORKSPACE ?=
 DEMO_REMOVE ?=
+## demo-ladders: Make a workspace per ladder and an empty one on the `make dev` stack (DEMO_LADDERS_API=...)
+# The sequence on a fresh database: `HUBTASK_DEMO_PASSWORD=... make dev`, then
+# `HUBTASK_DEMO_PASSWORD=... make demo-ladders`. It makes the workspaces scrum, scaled, portfolio,
+# classic and empty (scripts/seed-demo.sh --ladders) beside make dev's own: the operator of `make dev`
+# signs in with the same password and mints the control plane's token, unless
+# HUBTASK_ADMIN_TOKEN names one. Sign in as owner@<slug>.example.org at
+# http://<slug>.localhost:15173/.
+DEMO_LADDERS_API ?= http://localhost:$(or $(HUBTASK_DEV_API_PORT),18080)
+.PHONY: demo-ladders
+demo-ladders:
+	scripts/seed-demo.sh --api $(DEMO_LADDERS_API) --ladders
+
 .PHONY: demo
 demo:
 ifneq ($(DEMO_WORKSPACE),)
