@@ -4,6 +4,7 @@
 package whiteboard_test
 
 import (
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -110,5 +111,26 @@ func TestALaidOutTreeIsAValidScene(t *testing.T) {
 	scene := whiteboard.Scene{Elements: whiteboard.LayOutTree(roots, &report, minter())}
 	if _, err := whiteboard.CheckScene(scene, asWritten{}); err != nil {
 		t.Fatalf("CheckScene: %v", err)
+	}
+}
+
+// TestAChainOfTheNodeBoundIsLaidOutInLinearMemory: a chain of 2,500 nodes is flattened below the
+// deepest level node by node, never by copying the rest of the chain at each level.
+func TestAChainOfTheNodeBoundIsLaidOutInLinearMemory(t *testing.T) {
+	chain := whiteboard.Tree{ID: "n0", Words: "n"}
+	for i := 1; i < whiteboard.MaxOutlineNodes; i++ {
+		chain = whiteboard.Tree{ID: "n" + strconv.Itoa(i), Words: "n", Children: []whiteboard.Tree{chain}}
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	var report whiteboard.Report
+	elements := whiteboard.LayOutTree([]whiteboard.Tree{chain}, &report, minter())
+	runtime.ReadMemStats(&after)
+	if len(elements) != 2*whiteboard.MaxOutlineNodes-1 {
+		t.Fatalf("%d objects", len(elements))
+	}
+	const limit = 16 << 20
+	if total := after.TotalAlloc - before.TotalAlloc; total > limit {
+		t.Fatalf("allocated %d MiB; the bound is %d MiB", total>>20, limit>>20)
 	}
 }

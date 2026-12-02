@@ -119,16 +119,20 @@ func (l *layout) place(node Tree, depth int, top float64, parent string) float64
 }
 
 // hoist answers a subtree's nodes in reading order, each without children, and counts each in the
-// report.
+// report. Each node is appended once to one list, so a chain costs no more than its nodes.
 func hoist(children []Tree, report *Report) []Tree {
 	var out []Tree
-	for _, child := range children {
-		grand := child.Children
-		child.Children = nil
-		out = append(out, child)
-		report.Add(ReportDepthFlattened, child.ID)
-		out = append(out, hoist(grand, report)...)
+	var walk func(nodes []Tree)
+	walk = func(nodes []Tree) {
+		for _, child := range nodes {
+			grand := child.Children
+			child.Children = nil
+			out = append(out, child)
+			report.Add(ReportDepthFlattened, child.ID)
+			walk(grand)
+		}
 	}
+	walk(children)
 	return out
 }
 
