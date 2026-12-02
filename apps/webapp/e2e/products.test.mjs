@@ -185,7 +185,7 @@ const at = (module, key, value, extra = {}) => ({
   standard: false, needs: [], value, on: value === 'ON' || value === true, source: 'WORKSPACE', ...extra,
 });
 
-function hubBackend() {
+function hubBackend({ goalsOffHere = false } = {}) {
   const planning = [
     at('PLANNING', 'estimates', 'OFF', { collection: true, source: 'HUB' }),
     at('PLANNING', 'sprints', 'AVAILABLE', { collection: true, needs: ['planning.estimates'] }),
@@ -211,7 +211,7 @@ function hubBackend() {
     { module: 'PLANNING', on: true, source: 'WORKSPACE', options: planning },
     { module: 'KNOWLEDGE', on: true, source: 'WORKSPACE', options: wiki, bundle: 'kanban@2' },
     { module: 'TIME', on: false, source: 'WORKSPACE', options: [] },
-    { module: 'GOALS', on: false, source: 'WORKSPACE', options: [] },
+    { module: 'GOALS', on: false, source: goalsOffHere ? 'HUB' : 'WORKSPACE', options: [] },
     { module: 'WHITEBOARD', on: false, source: 'PLAN', locked_by: 'PLAN', options: [] },
   ];
   const templates = [
@@ -237,11 +237,11 @@ function hubBackend() {
   };
 }
 
-async function hubProducts(browser) {
+async function hubProducts(browser, backend = {}) {
   // The workspace allows Goals as well; the hub does not use it. Time is off at the workspace and
   // Whiteboards locked by the plan.
   const walk = await productWalk(browser, {
-    modules: ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE', 'GOALS'], answer: hubBackend(),
+    modules: ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE', 'GOALS'], answer: hubBackend(backend),
     placeModules: () => ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE'],
   });
   await walk.page.goto(`${served.origin}/hubs/${HOUSE}/settings/modules`);
@@ -290,6 +290,18 @@ test('chromium: a hub\'s Settings → Products says where it started, Lists and 
   const goals = page.locator('[data-not-in-use] [data-module="GOALS"]').getByRole('switch', { name: 'On in this hub' });
   assert.equal(await isShown(goals), true, 'a product the workspace allows is not offered under Not in use here');
   assert.equal(await goals.getAttribute('aria-disabled'), null, 'a product the workspace allows cannot be switched on here');
+  assert.deepEqual(walk.errors(), []);
+});
+
+// #s10f draws no *Reset* on a product the hub does not use: there it would only switch the product
+// on, which its switch does (S13 finding 6). Reset stays where it changes what the hub uses (choice 903).
+test('chromium: a product switched off here and allowed by the workspace offers its switch, no Reset', async (t) => {
+  const walk = await hubProducts(await sharedChromium(t), { goalsOffHere: true });
+  t.after(walk.close);
+  const { page } = walk;
+  const goals = page.locator('[data-not-in-use] [data-module="GOALS"]');
+  assert.equal(await isShown(goals.getByRole('switch', { name: 'On in this hub' })), true, 'Goals is not offered under Not in use here');
+  assert.equal(await goals.getByRole('button', { name: 'Reset', exact: true }).count(), 0, 'a product not in use offers Reset, which only switches it on');
   assert.deepEqual(walk.errors(), []);
 });
 

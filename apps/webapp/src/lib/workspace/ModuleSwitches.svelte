@@ -629,7 +629,8 @@
 {/snippet}
 
 <!-- A product in a hub's Settings → Products (scene #s10f): *On in this hub*, its core and options
-     while it is on; *Standard set* or *n changes*, and the way back. -->
+     while it is on; *Standard set* or *n changes*, and the way back. *Reset* only on a product in
+     use: on one not in use it would do what its switch does. -->
 {#snippet hubCard(state: ModuleState)}
   {@const codes = productCodes(state.module)}
   {@const reason = unavailableBecause(state, place, manifest.value?.modules_on)}
@@ -642,7 +643,7 @@
   {/snippet}
   {#snippet resetAct()}{@render reset(state)}{/snippet}
   <div class="module" data-module={state.module} data-setting={`module.${state.module.toLowerCase()}`}>
-    <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...markOf(state.module)} footNote={changes > 0 ? undefined : bundleNote(state)} footAct={changes > 0 ? backAct : resets(state) ? resetAct : undefined}>
+    <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...markOf(state.module)} footNote={changes > 0 ? undefined : bundleNote(state)} footAct={changes > 0 ? backAct : resets(state) && state.on ? resetAct : undefined}>
       {#snippet status()}
         {#if state.on && changes > 0}<StateLozenge label={t('app.products.changes', { count: changes })} tone="warning" shape="tag" />
         {:else if state.on && (state.options?.length ?? 0) > 0}<StateLozenge label={t('app.products.standard_set')} tone="success" shape="tag" />{/if}
