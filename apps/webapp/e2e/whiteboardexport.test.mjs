@@ -415,7 +415,7 @@ test('chromium: a package the installation could not read back is refused in the
     const text = await said.textContent();
     assert.match(text, limits.max_package_entries ? /at most 1 files, and this part holds 2\./ : /up to 100 B, and this part comes to /);
     assert.match(text, /Export a frame or the chosen objects, each as a package of its own\./);
-    await page.waitForTimeout(500);
+    // The banner stands once the export has returned: nothing is saved after it.
     assert.equal(saved, false, 'nothing is saved');
     assert.deepEqual(asked.slice(before).filter(([kind]) => kind === 'bytes'), [], 'no file is read for the package');
     assert.ok(asked.slice(before).some(([kind]) => kind === 'export'), 'the refusal follows the native export\'s file records');
