@@ -9,8 +9,8 @@
 // each product in use with its options, a need said before the switch acts, *Hide <option>?* with
 // what it holds there before anything is saved, an option not allowed greyed with its reason, and
 // the way back to the standard set. From the hub's ＋ Add: the products it may add, *Most used*
-// first, what each brings along before *Add* acts, and no ＋ Add for a person who may not shape
-// the hub. The backends below keep the options as the server does; the server's halves are
+// first, what each brings along before *Add* acts, and no ＋ Add and no switch in the settings for a
+// person who may not shape the hub. The backends below keep the options as the server does; the server's halves are
 // setting/Modules_test.go, setting/StandardSet_test.go, setting/ModuleOptions_test.go,
 // setting/PreviewModuleOptionReach_test.go, config/HubTemplate_test.go,
 // test/integration/standard_set_test.go, test/integration/option_lock_doors_test.go,
@@ -717,6 +717,48 @@ test('chromium: the row Workflow names what runs here, and stopping it shows the
   assert.equal(await isShown(row.getByText('Workflows · none runs here; the columns are the states')), true, '“Workflows · none runs here; the columns are the states” is not shown');
   assert.deepEqual(sent().slice(1), [['PUT', '/workflow-scheme', { container_id: KITCHEN, confirm: true }]]);
   assert.deepEqual(walk.errors(), []);
+});
+
+// A person who may not shape (UC-WRK-50 check 11): a member opens the hub's Settings → Products and
+// the collection's From this hub's products by their addresses and is told the settings are not
+// theirs; no switch stands there, none greyed, and nothing is written.
+async function memberSettings(browser, path, answer) {
+  const walk = await productWalk(browser, {
+    modules: ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE', 'GOALS'], placeModules: () => ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE'],
+    answer: (method, at, query, body) => {
+      if (at === '/memberships') {
+        const rows = query.get('scope_type') === 'TENANT' ? [{ id: 'm0', scope_type: 'TENANT', account_id: ACCOUNT.id, role: 'MEMBER' }] : [];
+        return { json: { ...PAGE, data: rows, grantable_roles: [] } };
+      }
+      return answer(method, at, query, body);
+    },
+  });
+  const roles = walk.page.waitForResponse((response) => response.url().includes('/api/v1/memberships'));
+  await walk.page.goto(`${served.origin}${path}`);
+  await roles;
+  return walk;
+}
+
+async function assertNoSwitch(walk) {
+  const { page } = walk;
+  assert.equal(await isShown(page.getByText('Only someone who may change how this place is set up sees its settings.'), 10_000), true, 'the member is not told the settings are not theirs');
+  assert.equal(await page.getByRole('switch').count(), 0, 'a member is shown a switch');
+  assert.equal(await page.locator('[data-module], [data-option], [data-collection-options]').count(), 0, 'a member is shown a product or an option');
+  assert.equal(await page.locator('main [aria-disabled="true"]').count(), 0, 'a member is shown something greyed');
+  assert.deepEqual(walk.written.filter((each) => each.path.startsWith('/tenant/modules')), [], 'a product or an option was written');
+  assert.deepEqual(walk.errors(), []);
+}
+
+test('chromium: a person who may not shape the hub sees no switch in its Settings → Products, and nothing greyed (UC-WRK-50 check 11)', async (t) => {
+  const walk = await memberSettings(await sharedChromium(t), `/hubs/${HOUSE}/settings/modules`, hubBackend());
+  t.after(walk.close);
+  await assertNoSwitch(walk);
+});
+
+test('chromium: a person who may not shape the collection sees no switch in its From this hub\'s products, and nothing greyed (UC-WRK-50 check 11)', async (t) => {
+  const walk = await memberSettings(await sharedChromium(t), `/collections/${KITCHEN}/settings/products`, collectionBackend());
+  t.after(walk.close);
+  await assertNoSwitch(walk);
 });
 
 // The search's offer (concept §7.8): typed "sprints", the palette answers a person who may shape the

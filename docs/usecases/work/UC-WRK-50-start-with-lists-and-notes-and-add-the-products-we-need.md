@@ -97,5 +97,4 @@ are there.
 
 ## Today
 
-* Check 11: not met — no walk yet shows a person who may not shape a hub's *Settings → Products* and a collection's *From this hub's products* without a switch, stage S13.
 * Check 13: not met — the web app's screens of the inventory keeping every control, stages S6 to S10.
