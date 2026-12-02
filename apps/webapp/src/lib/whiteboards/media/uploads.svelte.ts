@@ -24,7 +24,7 @@ import { drawPage, openPdf } from '../../files/pdf.ts';
 import { formatFileSize } from '../../i18n/bytes.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { renderProblem } from '../../problem.ts';
-import { naturalSize } from './natural.ts';
+import { SIZES_AT_ONCE, fewAtATime, naturalSize } from './natural.ts';
 import { placeAll, uploadPages } from './run.ts';
 import { PDF_PAGES_MOST, PDF_PAGE_WIDTH, PICTURE_TYPES, kindOfFile, pageFileName, pagesRow, pictureBox, shortOf, type Room } from './place.ts';
 
@@ -157,7 +157,7 @@ export class Uploads {
     if (files.length === 0 || !this.#admits(going, going)) return;
     const others = files.filter((file) => kindOfFile(file.type) !== 'pdf' && !refusal(file)).length;
     const held = this.#hold(others, others);
-    const sizes = await Promise.all(files.map(async (file) => (kindOfFile(file.type) === 'picture' && !refusal(file) ? pictureBox(await naturalSize(file)) : { ...DEFAULT_SIZE.FILE })));
+    const sizes = await fewAtATime(files, SIZES_AT_ONCE, async (file) => (kindOfFile(file.type) === 'picture' && !refusal(file) ? pictureBox(await naturalSize(file)) : { ...DEFAULT_SIZE.FILE }));
     if (this.#isGone) return;
     const centres = this.#host.lay(sizes, at);
     const pdfs: Promise<void>[] = [];

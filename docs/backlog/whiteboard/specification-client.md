@@ -1450,7 +1450,11 @@ a HEIC photo from a phone included, since it is none of these types.
 * **Natural size,** read from the `File` before the upload: `createImageBitmap(file)` (its width
   and height, then `close()`); an SVG through an `Image` on a `blob:` address of the file
   (`naturalWidth`, `naturalHeight`), 320 × 200 where it gives none. The box keeps the proportion,
-  its longer side `min(480, natural)`, at least 48.
+  its longer side `min(480, natural)`, at least 48. *As E.1 built it:* every picture's size is read through an `Image`
+  on a `blob:` address (revoked at once), whose size is known from the file's head without decoding
+  its pixels, four files at a time (`media/natural.ts`); thirty photos of 4,000 × 3,000 showed their
+  first placeholder after 20–23 ms against 61–70 ms with `createImageBitmap` for all at once, and
+  were all put after 522–552 ms against 541–569 ms (three runs each on `make dev`).
 * **Resizing** a picture by a corner keeps its proportion; Shift frees it.
 * **While it uploads,** a placeholder that is not in the live document stands at the box: the file's
   name, a `ProgressBar` from `onProgress` (`apps/webapp/src/lib/data/media.svelte.ts:44-45`) and
