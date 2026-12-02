@@ -351,10 +351,26 @@ are the presets of those names, offered as templates. One test holds the files t
 what a workspace can take: every block one the applying use cases accept, the configuration check
 (§11) finding no error, an approval waiting only on a role the template brings, and a key two
 templates share - a field, a type, a workflow, a role - defined the same in both, so a workspace may
-take any two. The Client project and the Hybrid project share one RAID record type (`raid_item`).
+take any two. The Classic, the Client and the Hybrid project share one RAID record type (`raid_item`).
 A template's hub part names the view its collections open on (`structure.views`,
 `user-experience.md` §7.5): the Kanban and the Scrum team the board, the Classic project the
 timeline; a collection inherits it from its hub and may set its own.
+
+The method templates bring their ladder and views in their hub part (`structure.ladder`, `views`;
+`docs/backlog/levels/README.md` §6): Scrum team Epic → Story → Sub-task, Scaled agile Epic →
+Capability → Feature → Story → Sub-task, Kanban team one Card level that nests once, Portfolio the
+Initiative, Classic project Phase (nesting) → Work package → Activity, Hybrid and Client project
+task → work package → activity, Bug tracking, Content calendar and Event planning task → sub-task,
+ITIL service desk Ticket (nesting once, offering its four types on the rung) → Sub-task. Their own
+levels - Epic, Capability, Feature, Initiative - are the workspace's, made by the workspace part.
+A level the workspace already has is reused where it stands; a new one is placed by the template's
+ladder, directly below the level a rung names it under or above the level it names as a child, so
+the portfolio and Scrum taken in either order rank the initiative above the epic. Each reworked file
+is a new version with `requires_floor` 451; the version before stays shipped under
+`shipped/previous/` and is offered with `update_waiting` until the release gate opens. A test lints
+every file: no product or option switched on that it does not use, every ladder valid over the
+system levels and the template's own, every view's level on the hub's ladder, a previous version
+beside every file with `requires_floor`.
 
 ## 10. Tolerances
 
