@@ -78,11 +78,14 @@ export function showChoices(ladder: readonly LadderLevel[], levels: readonly Lev
 const firstName = (...names: (string | null | undefined)[]) => names.map((each) => each?.trim() ?? '').find((each) => each !== '');
 
 /**
- * A rung's plural for this reader: the place's own name where it renames the level, else the
- * level's plural (#s6's *3 features* where the place calls the level by its own name, #s7's
- * *Sub-tasks*); a level without a plural by its name; `undefined` where nothing names it.
+ * A rung's plural for this reader: the place's own plural where it gave one (#s7's *Sub-tasks*),
+ * else its own name where it renames the level, else the level's plural (#s6's *3 features* where
+ * the place calls the level by its own name); a level without a plural by its name; `undefined`
+ * where nothing names it.
  */
 function pluralOf(rung: LadderLevel, level: Level | undefined, own: { readonly name?: string | null; readonly plural_name?: string | null } | undefined): string | undefined {
+  const ownPlural = firstName(rung.plural_name);
+  if (ownPlural !== undefined) return ownPlural;
   const levelName = firstName(own?.name, level?.name);
   const here = firstName(rung.name);
   if (here !== undefined && here !== levelName) return here;

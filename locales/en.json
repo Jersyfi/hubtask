@@ -10014,6 +10014,8 @@
   "app.structure.ladder.name_here": "Name it here",
   "app.structure.ladder.name_of": "What {level} is called here",
   "app.structure.ladder.name_hint": "Left empty, it is called {level}, as in the workspace.",
+  "app.structure.ladder.plural_of": "Plural of {level} here",
+  "app.structure.ladder.plural_hint": "Left empty, the level's plural is used, or the name itself.",
   "app.structure.ladder.name_done": "Done",
   "app.structure.ladder.from_workspace": "From the workspace",
   "app.structure.ladder.from_hub": "From the hub",

@@ -331,6 +331,14 @@
         value={namingRung.name ?? ''}
         oninput={(event: Event) => onchange(nameRung(ladder, namingRung.key, (event.currentTarget as HTMLInputElement).value))}
       />
+      <!-- The plural beside the name: a child section and a group's count read it (#s7 *Sub-tasks*). -->
+      <Input
+        label={t('app.structure.ladder.plural_of', { level: nameOf(namingRung) })}
+        hint={t('app.structure.ladder.plural_hint')}
+        maxlength={60}
+        value={namingRung.plural_name ?? ''}
+        oninput={(event: Event) => onchange(nameRung(ladder, namingRung.key, (event.currentTarget as HTMLInputElement).value, 'plural_name'))}
+      />
       <Button size="sm" tone="secondary" onclick={() => (naming = undefined)}>{t('app.structure.ladder.name_done')}</Button>
     </div>
   {/if}

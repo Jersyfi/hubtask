@@ -51,6 +51,9 @@ test('a level taken out leaves the others its key, and the board moves to the fi
 test('a name for this place is kept, and an empty one gives the level its own back', () => {
   assert.equal(nameRung(LADDER, 'story', 'Task')[1]?.name, 'Task');
   assert.equal(nameRung(LADDER, 'story', '  ')[1]?.name, null);
+  const plural = nameRung(nameRung(LADDER, 'story', 'Teilaufgabe'), 'story', ' Teilaufgaben ', 'plural_name')[1];
+  assert.deepEqual([plural?.name, plural?.plural_name], ['Teilaufgabe', 'Teilaufgaben'], 'the plural beside the name');
+  assert.equal(nameRung(LADDER, 'story', '', 'plural_name')[1]?.plural_name, null);
 });
 
 test('the switches and the board level', () => {

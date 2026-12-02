@@ -10014,6 +10014,8 @@
   "app.structure.ladder.name_here": "Hier benennen",
   "app.structure.ladder.name_of": "Wie {level} hier heißt",
   "app.structure.ladder.name_hint": "Leer heißt sie {level}, wie im Arbeitsbereich.",
+  "app.structure.ladder.plural_of": "Mehrzahl von {level} hier",
+  "app.structure.ladder.plural_hint": "Leer gelassen, gilt die Mehrzahl der Ebene oder der Name selbst.",
   "app.structure.ladder.name_done": "Fertig",
   "app.structure.ladder.from_workspace": "Aus dem Arbeitsbereich",
   "app.structure.ladder.from_hub": "Aus dem Hub",

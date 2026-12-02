@@ -101,6 +101,19 @@ test('a level the place names by its own name is counted by its plural; a system
   assert.deepEqual(showChoices(ladder, levels, 'en', t).map((each) => each.label), ['Features', 'Story', 'app.view.show_plural{"shape":"WORK_PACKAGE"}']);
 });
 
+// Choice 893 of S13: a place's own name carries its own plural (#s7 *Sub-tasks 2 of 3*), first over
+// every other; without one it falls back as before.
+test('a rung\'s own plural names the level here before any other', () => {
+  const ladder = [rung('task', 'TASK', { name: 'Story', plural_name: 'Stories' }), rung('work_package', 'WORK_PACKAGE', { name: 'Teilaufgabe', plural_name: 'Teilaufgaben' }), rung('features', 'TASK', { name: 'Feature', plural_name: '  ' })];
+  const levels = [level('features', 'TASK', { name: 'Feature', plural_name: 'Features' }), level('task', 'TASK', { system: true }), level('work_package', 'WORK_PACKAGE', { system: true })];
+  const looks = levelLooks(ladder, levels, 'en', t, (each) => `c-${each.key}`);
+  assert.equal(looks.get('task')?.plural, 'Stories');
+  assert.equal(looks.get('work_package')?.plural, 'Teilaufgaben');
+  assert.equal(looks.get('work_package')?.name, 'Teilaufgabe', 'the name stays singular');
+  assert.equal(looks.get('features')?.plural, 'Features', 'a blank plural falls back to the level\'s');
+  assert.deepEqual(showChoices(ladder, levels, 'en', t).map((each) => each.label), ['Stories', 'Teilaufgaben', 'Features']);
+});
+
 // Findings 38 and 44: a row adds what its own level holds on the ladder, not what its shape may.
 test('the rungs below a level are its children on the ladder; a level the ladder names no children for keeps the shapes\' answer', () => {
   const ladder = [rung('epics', 'TASK', { children: ['task'] }), rung('task', 'TASK', { name: 'Story', children: ['work_package'] }), rung('work_package', 'WORK_PACKAGE', { children: [] })];

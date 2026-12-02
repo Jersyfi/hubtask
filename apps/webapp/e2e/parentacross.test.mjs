@@ -80,7 +80,7 @@ const LEVEL_STEP = {
 };
 const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY, VEILED, LONE, OPENED_INITIATIVE, COUNTED];
 
-async function opened(t, entryId, { onLevel, onPartOf, width } = {}) {
+async function opened(t, entryId, { onLevel, onPartOf, width, app = APP } = {}) {
   const walk = await productWalk(await sharedChromium(t), {
     modules: ['WORKFLOWS'],
     ...(width ? { width } : {}),
@@ -97,8 +97,8 @@ async function opened(t, entryId, { onLevel, onPartOf, width } = {}) {
       if (path === '/search' && method === 'POST') return { json: { data: [INITIATIVE, NEARBY], page: { next_cursor: null, has_more: false } } };
       if (method !== 'GET') return undefined;
       if (path === '/levels') return { json: { data: LEVELS, release_waiting: false } };
-      if (path === `/containers/${APP.id}`) return { json: APP };
-      if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [APP], items: [], page: { next_cursor: null, has_more: false } } };
+      if (path === `/containers/${APP.id}`) return { json: app };
+      if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [app], items: [], page: { next_cursor: null, has_more: false } } };
       if (path === `/containers/${MOBILE.id}`) return { json: MOBILE };
       if (path === `/containers/${PORTFOLIO.id}`) return { json: PORTFOLIO };
       if (path === `/containers/${INITIATIVES.id}`) return { json: INITIATIVES };
@@ -343,6 +343,19 @@ test('chromium: offline the field Parent says why and offers nothing; nothing is
   assert.equal(await dialog.getByRole('textbox').count(), 0, 'no search offered');
   assert.deepEqual(written.filter((each) => each.path.endsWith('/part-of')), []);
   await page.context().setOffline(false);
+});
+
+// S13 choice 893: a place's own name for a level carries its own plural, and the section reads it.
+test('chromium: an epic\'s children stand under the plural the place gave its own name for their level (UC-WRK-47 check 5, scene #s7)', async (t) => {
+  const ladder = APP.structure.settings.ladder.map((rung) => (rung.key === 'story' ? { ...rung, name: 'Kundenwunsch', plural_name: 'Kundenwünsche' } : rung));
+  const app = { ...APP, structure: { ...APP.structure, settings: { ...APP.structure.settings, ladder } } };
+  const { page, errors } = await opened(t, COUNTED.id, { app });
+  const section = page.locator('#entry-parts');
+  await section.getByRole('heading', { name: 'Kundenwünsche' }).waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await section.getByRole('heading', { name: 'Kundenwünsche' }).count(), 1, 'headed by the place\'s plural, not its name');
+  const mark = page.getByRole('navigation', { name: /^Sections of / }).getByRole('link', { name: /^Kundenwünsche/ });
+  assert.match((await mark.textContent()).replace(/\s+/g, ' ').trim(), /^Kundenwünsche\s*2 of 3$/, 'the jump mark says the same');
+  assert.deepEqual(errors(), []);
 });
 
 test('chromium: an epic\'s stories stand under their level\'s name with a bar and the count (UC-WRK-48 check 3, scene #s7)', async (t) => {

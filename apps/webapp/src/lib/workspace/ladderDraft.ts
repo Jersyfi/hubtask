@@ -35,10 +35,10 @@ export function removeRung(ladder: readonly LadderLevel[], key: string): LadderL
   return board === undefined ? left : chooseBoard(left, board);
 }
 
-/** The level's name for this place; an empty one is none, and the level's own name applies. */
-export function nameRung(ladder: readonly LadderLevel[], key: string, name: string): LadderLevel[] {
+/** The level's name for this place, or its plural; an empty one is none, and the level's own applies. */
+export function nameRung(ladder: readonly LadderLevel[], key: string, name: string, what: 'name' | 'plural_name' = 'name'): LadderLevel[] {
   const trimmed = name.trim();
-  return ladder.map((rung) => (rung.key === key ? { ...rung, name: trimmed === '' ? null : trimmed } : rung));
+  return ladder.map((rung) => (rung.key === key ? { ...rung, [what]: trimmed === '' ? null : trimmed } : rung));
 }
 
 /** *Stands alone* or *Under itself* switched; nesting on takes the workspace's depth, at least once. */

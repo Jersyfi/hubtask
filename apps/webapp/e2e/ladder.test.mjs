@@ -136,11 +136,13 @@ test('chromium: a hub adds a level of the workspace in its place and names one f
   assert.equal(await field.evaluate((element) => element === document.activeElement), true, 'the field takes the focus');
   await page.keyboard.type('Ticket');
   assert.deepEqual(await rungNames(ladderBox), ['Epic', 'Feature', 'Ticket', 'Sub-task']);
+  // Its plural beside the name (S13 choice 893), for a child section and a group's count.
+  await page.getByRole('textbox', { name: 'Plural of Ticket here' }).fill('Tickets');
 
   await saved(page, () => page.getByRole('button', { name: 'Save', exact: true }).click());
   const sent = patches(written, hub.id);
   assert.equal(sent.length, 1, 'one write of the hub, no other place');
-  assert.deepEqual(sent[0].body.settings.ladder.map((rung) => [rung.key, rung.name ?? null]), [['epic', null], ['feature', null], ['story', 'Ticket'], ['sub_task', null]]);
+  assert.deepEqual(sent[0].body.settings.ladder.map((rung) => [rung.key, rung.name ?? null, rung.plural_name ?? null]), [['epic', null, null], ['feature', null, null], ['story', 'Ticket', 'Tickets'], ['sub_task', null, null]]);
   assert.equal(sent[0].body.settings.levels, undefined, 'the old members are not sent beside the ladder');
   assert.equal(written.some((each) => each.method !== 'GET' && each.path.startsWith('/containers/') && !each.path.startsWith(`/containers/${hub.id}`)), false, 'another place is not written');
   assert.deepEqual(errors(), []);
