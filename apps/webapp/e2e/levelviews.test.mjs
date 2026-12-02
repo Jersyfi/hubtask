@@ -401,6 +401,20 @@ test('chromium: Backlog by epic shows each story\'s points in a Points column wh
   assert.equal(quiet.reads.some((body) => body.expand?.includes('estimate')), false, 'no estimate is asked where the option is off');
 });
 
+test('chromium: 390 × 844 — Backlog by epic keeps the sum of the points on the epic\'s head (UC-WRK-49 check 7, S13 finding 2)', async (t) => {
+  const view = {
+    id: '01a0e2e0-0000-7000-8000-0000000049a5', key: 'backlog_by_epic', scope_type: 'COLLECTION', scope_id: APP.id, owner_id: ACCOUNT.id,
+    name: 'Backlog by epic', layout: 'LIST_COLLAPSED', query: { scope_container_id: APP.id, filter: { field: 'level', op: 'EQ', value: 'story' } },
+    grouping: { field: 'ancestor.epic' }, visible_fields: ['estimate', 'due', 'people'], sharing: 'SCOPE', queue: false, queue_position: null, version: 1,
+  };
+  const { page, errors } = await collection(t, { views: [view], modules: ['WORKFLOWS', 'PLANNING'], width: 390, height: 844, isMobile: true });
+  await page.goto(`${served.origin}/collections/${APP.id}?view=${view.id}`);
+  const head = page.locator('.parent-head').filter({ hasText: 'Checkout redesign' });
+  await head.getByText('5 points', { exact: true }).waitFor({ timeout: 10_000 }).catch(() => {});
+  assert.equal(await head.getByText('5 points', { exact: true }).count(), 1, `the epic's head at 390: ${await head.innerText()}`);
+  assert.deepEqual(errors(), []);
+});
+
 test('chromium: a collection with levels asks nothing of Workflows\' options, which only the level editor needs and a member is refused (P-05)', async (t) => {
   const { page, errors } = await collection(t);
   const asked = [];

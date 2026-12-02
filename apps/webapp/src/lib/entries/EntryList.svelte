@@ -1981,11 +1981,19 @@
         {#if columned.length > 0}
           <!-- The points add up from the rows shown (#s6 *34 points*); a group with more to load says so. -->
           {@const points = columned.includes('estimate') ? estimateSum(held.map((row) => row.item)) : undefined}
-          <span class="cells">{#each columned as field (field)}{@const sum = figures?.sums.find((each) => sumColumn(each.key) === field)}<span class="cell" data-field={field}>{#if sum}{@render headSum(sum)}{:else if figures && field === spanColumn}{@render headSpan(figures)}{:else if field === 'estimate' && points}<span class="estimate-sum">{t(served?.page?.has_more ? 'app.list.estimate_sum_shown' : 'app.list.estimate_sum', { value: new Intl.NumberFormat(messages.locale).format(points.value), unit: t(points.unit === 'HOURS' ? 'app.sprints.unit_short_HOURS' : 'app.sprints.unit_POINTS') })}</span>{/if}</span>{/each}</span>
+          <span class="cells">{#each columned as field (field)}{@const sum = figures?.sums.find((each) => sumColumn(each.key) === field)}<span class="cell" data-field={field}>{#if sum}{@render headSum(sum)}{:else if figures && field === spanColumn}{@render headSpan(figures)}{:else if field === 'estimate' && points}{@render estimateSumOf(points, served?.page?.has_more ?? false)}{/if}</span>{/each}</span>
+        {:else if fields.includes('estimate')}
+          <!-- Without columns (a phone) the sum stays at the head's end, as UC-WRK-49 check 7 asks. -->
+          {@const points = estimateSum(held.map((row) => row.item))}
+          {#if points}{@render estimateSumOf(points, served?.page?.has_more ?? false)}{/if}
         {/if}
       {/snippet}
     </GroupHead>
   </div>
+{/snippet}
+
+{#snippet estimateSumOf(points: { readonly unit: string; readonly value: number }, hasMore: boolean)}
+  <span class="estimate-sum">{t(hasMore ? 'app.list.estimate_sum_shown' : 'app.list.estimate_sum', { value: new Intl.NumberFormat(messages.locale).format(points.value), unit: t(points.unit === 'HOURS' ? 'app.sprints.unit_short_HOURS' : 'app.sprints.unit_POINTS') })}</span>
 {/snippet}
 
 {#snippet headSum(sum: HeadFigures['sums'][number])}
