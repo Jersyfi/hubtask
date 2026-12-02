@@ -25,7 +25,7 @@ import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { renderProblem } from '../../problem.ts';
 import { naturalSize } from './natural.ts';
 import { placeAll, uploadPages } from './run.ts';
-import { PDF_PAGES_MOST, PDF_PAGE_WIDTH, PICTURE_TYPES, gridOf, kindOfFile, pageFileName, pagesRow, pictureBox, shortOf, type Room } from './place.ts';
+import { PDF_PAGES_MOST, PDF_PAGE_WIDTH, PICTURE_TYPES, kindOfFile, pageFileName, pagesRow, pictureBox, shortOf, type Room } from './place.ts';
 
 /** One file on its way: where it stands on the board, how far it is, and why it failed. */
 export interface Placeholder {
@@ -53,6 +53,8 @@ export interface PdfAsked {
 export interface UploadHost {
   /** Puts objects in one step, choosing them and saying `said`; they step aside from what they would stand on. */
   put(elements: Element[], said: string): void;
+  /** Lays out one act's boxes where it lands, stepped aside, and shows them; answers their centres (§8.1). */
+  lay(sizes: readonly { width: number; height: number }[], at: Point): Point[];
   /** What the board has room for now, and its limits. */
   room(): Room;
   /** Says that an act does not fit, in the board's own words. */
@@ -132,7 +134,7 @@ export class Uploads {
     const held = this.#hold(others, others);
     const sizes = await Promise.all(files.map(async (file) => (kindOfFile(file.type) === 'picture' ? pictureBox(await naturalSize(file)) : { ...DEFAULT_SIZE.FILE })));
     if (this.#isGone) return;
-    const centres = gridOf(sizes, at);
+    const centres = this.#host.lay(sizes, at);
     const pdfs: Promise<void>[] = [];
     const act = new Act(others, (up) => void this.#finish(up, held));
     if (others === 0) held();

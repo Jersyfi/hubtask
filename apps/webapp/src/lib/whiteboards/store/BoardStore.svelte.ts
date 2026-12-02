@@ -13,6 +13,7 @@
  */
 
 import { tick } from 'svelte';
+import { tokenLength } from '@hubtask/design-system/components';
 import { AWARENESS_TIMEOUT_MS, LiveDocument, type LiveSocket, type LiveStatus } from '@hubtask/editor';
 import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
@@ -63,6 +64,7 @@ import type { Gesture, Tool } from '../tools/types.ts';
 import { boardRoom, clearOf, landingPoint, placed } from './placing.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
+import { actLayout } from '../media/place.ts';
 import { Uploads } from '../media/uploads.svelte.ts';
 import { linesOf } from '../media/place.ts';
 
@@ -357,7 +359,13 @@ export class BoardStore {
     this.uploads = new Uploads({
       put: (elements, said) => {
         this.putAll(elements, said, true);
+        this.#showPut();
         this.#showFileHint();
+      },
+      lay: (sizes, at) => {
+        const { centres, view } = actLayout(sizes, at, { view: this.view, room: this.room(), least: tokenLength('--layout-upload-least'), aside: (area) => this.#aside(area, false) });
+        if (view) this.view = view;
+        return centres;
       },
       room: () => {
         const limits = limitsOf(manifest.value?.limits as Record<string, unknown> | undefined);
@@ -715,6 +723,16 @@ export class BoardStore {
   #aside(placing: Box, isFrame: boolean): { dx: number; dy: number } {
     const others = this.elements.filter((e) => e.kind !== 'CONNECTOR' && (isFrame || e.kind !== 'FRAME')).map((e) => box(e));
     return clearOf(placing, others, boardRoom(this.view, this.room()));
+  }
+
+  /** An act put where it stepped aside, or larger than the room (a PDF's row), shown whole. */
+  #showPut(): void {
+    const put = this.selected.map((id) => this.byId.get(id) ?? this.model.get(id)).filter((e): e is Element => !!e);
+    if (put.length === 0) return;
+    const area = bounds(put);
+    if (!area) return;
+    const { view } = actLayout([{ width: area.right - area.left, height: area.bottom - area.top }], { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 }, { view: this.view, room: this.room(), least: 0, aside: () => ({ dx: 0, dy: 0 }) });
+    if (view) this.view = view;
   }
 
   /** Shows the frame at a place in the frames' order, as the phone's pager does. */

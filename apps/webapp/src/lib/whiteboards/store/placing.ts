@@ -67,7 +67,8 @@ function* steps(): Generator<[number, number]> {
  * How far a placed box moves so that it stands on none of the others (§5.6's collision rule): by
  * its own size and the gap, the nearest place first, at most fifty tries. With a `room` (board
  * units, the visible room) it is first moved inside it and only tries places inside it, so a thing
- * put by an act never lands out of view (§8.1); where none is free it stays inside, where it was put.
+ * put by an act never lands out of view (§8.1); where none is free there, the nearest free place on
+ * the whole board, and where the board has none either it stays inside, where it was put.
  * A box larger than the room (a PDF's row of pages) ignores it.
  */
 export function clearOf(placing: Box, others: readonly Box[], within?: Box): { dx: number; dy: number } {
@@ -92,5 +93,8 @@ export function clearOf(placing: Box, others: readonly Box[], within?: Box): { d
     tried += 1;
     if (tried >= PLACE_STEPS) break;
   }
+  // No free place in the room: the nearest on the whole board, and the view moves to show it.
+  const wide = room ? clearOf(placing, others) : undefined;
+  if (wide && !others.some((other) => overlaps({ left: placing.left + wide.dx, top: placing.top + wide.dy, right: placing.right + wide.dx, bottom: placing.bottom + wide.dy }, other))) return wide;
   return { dx: x0, dy: y0 };
 }

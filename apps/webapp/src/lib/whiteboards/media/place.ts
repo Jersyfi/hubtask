@@ -6,7 +6,7 @@
  * pure, so the rules are tested without a browser.
  */
 
-import { DEFAULT_SIZE, type Element, type Point } from '@hubtask/whiteboard';
+import { DEFAULT_SIZE, MIN_ZOOM, type Box, type Element, type Point, type Viewport } from '@hubtask/whiteboard';
 
 /** The file types drawn as themselves (§8.2); every other file is its card, a HEIC photo included. */
 export const PICTURE_TYPES: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']);
@@ -45,10 +45,10 @@ export const GRID_GAP = 24;
  * given, each column as wide as its widest box and each row as tall as its tallest, 24 apart.
  * Answers each box's centre.
  */
-export function gridOf(sizes: readonly { width: number; height: number }[], at: Point): Point[] {
+export function gridOf(sizes: readonly { width: number; height: number }[], at: Point, most = Math.ceil(Math.sqrt(sizes.length))): Point[] {
   const n = sizes.length;
   if (n === 0) return [];
-  const cols = Math.ceil(Math.sqrt(n));
+  const cols = Math.max(1, Math.min(most, Math.ceil(Math.sqrt(n))));
   const rows = Math.ceil(n / cols);
   const widths = Array.from({ length: cols }, (_, c) => Math.max(0, ...sizes.filter((_, i) => i % cols === c).map((s) => s.width)));
   const heights = Array.from({ length: rows }, (_, r) => Math.max(0, ...sizes.slice(r * cols, r * cols + cols).map((s) => s.height)));
@@ -79,6 +79,61 @@ export function shortOf(room: Room, need: { objects: number; files: number }): '
   if (need.objects > room.objects) return 'objects';
   if (need.files > room.files) return 'files';
   return undefined;
+}
+
+/** The box round boxes of the given sizes centred at the points. */
+function areaOf(sizes: readonly { width: number; height: number }[], centres: readonly Point[]): Box {
+  const lefts = centres.map((c, i) => c.x - sizes[i]!.width / 2);
+  const tops = centres.map((c, i) => c.y - sizes[i]!.height / 2);
+  return {
+    left: Math.min(...lefts), top: Math.min(...tops),
+    right: Math.max(...centres.map((c, i) => c.x + sizes[i]!.width / 2)), bottom: Math.max(...centres.map((c, i) => c.y + sizes[i]!.height / 2)),
+  };
+}
+
+/** The room's margin round an act the view moves to show, in screen pixels. */
+const SHOW_MARGIN = GRID_GAP;
+
+/**
+ * One act's boxes laid out where it lands (§8.1, As E.1 built it): the grid at the point, stepped
+ * aside from what it would stand on (`aside`), and the view that shows it whole in the room the
+ * islands leave (`room`, stage pixels) - the same view where it shows already, else moved to the
+ * act and zoomed out as far as it must be. The grid keeps `ceil(√n)` columns unless its
+ * placeholders, at least `least` screen pixels wide, would then not fit beside each other: then as
+ * many columns as fit, down to one.
+ */
+export function actLayout(
+  sizes: readonly { width: number; height: number }[], at: Point,
+  options: { view: Viewport; room: Box; least: number; aside: (area: Box) => { dx: number; dy: number } },
+): { centres: Point[]; view: Viewport | undefined } {
+  const { view, room, least } = options;
+  if (sizes.length === 0) return { centres: [], view: undefined };
+  const roomWidth = Math.max(1, room.right - room.left - 2 * SHOW_MARGIN);
+  const roomHeight = Math.max(1, room.bottom - room.top - 2 * SHOW_MARGIN);
+  const zoomFor = (area: Box) => Math.max(MIN_ZOOM, Math.min(view.zoom, roomWidth / Math.max(1, area.right - area.left), roomHeight / Math.max(1, area.bottom - area.top)));
+  let centres: Point[] = [];
+  for (let cols = Math.ceil(Math.sqrt(sizes.length)); cols >= 1; cols -= 1) {
+    centres = gridOf(sizes, at, cols);
+    const narrowest = Math.min(...Array.from({ length: cols }, (_, c) => Math.max(0, ...sizes.filter((_, i) => i % cols === c).map((s) => s.width))));
+    if (cols === 1 || (narrowest + GRID_GAP) * zoomFor(areaOf(sizes, centres)) >= least) break;
+  }
+  const { dx, dy } = options.aside(areaOf(sizes, centres));
+  centres = centres.map((c) => ({ x: c.x + dx, y: c.y + dy }));
+  const area = areaOf(sizes, centres);
+  const z = view.zoom;
+  const shown = (b: Box, zoom: number, v: { x: number; y: number }) => {
+    const left = (b.left - v.x) * zoom;
+    // A placeholder is drawn at least `least` wide, from its box's left.
+    const right = Math.max((b.right - v.x) * zoom, left + least);
+    return left >= room.left && right <= room.right && (b.top - v.y) * zoom >= room.top && (b.bottom - v.y) * zoom <= room.bottom;
+  };
+  if (shown(area, z, view)) return { centres, view: undefined };
+  const zoom = zoomFor(area);
+  const middle = { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
+  return {
+    centres,
+    view: { ...view, zoom, x: middle.x - ((room.left + room.right) / 2) / zoom, y: middle.y - ((room.top + room.bottom) / 2) / zoom },
+  };
 }
 
 /** How many of a PDF's pages are put as pages at most (§8.4). */

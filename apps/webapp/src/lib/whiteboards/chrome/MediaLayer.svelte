@@ -34,10 +34,10 @@
     aria-label={each.name}
     data-board-upload
     style:transform={`translate(${(each.x - view.x) * view.zoom}px, ${(each.y - view.y) * view.zoom}px)`}
-    style:inline-size={`${Math.max(each.width * view.zoom, 220)}px`}
+    style:inline-size={`${each.width * view.zoom}px`}
   >
     {#if each.problem}
-      <span class="name"><Icon name="circle-alert" size="sm" />{each.name}</span>
+      <span class="name wraps"><Icon name="circle-alert" size="sm" />{each.name}</span>
       <span class="sub">{t('app.whiteboards.upload_failed', { reason: each.problem })}</span>
       <span class="acts">
         <Button size="sm" tone="secondary" onclick={() => store.uploads.retry(each.id)}>{t('app.whiteboards.upload_retry')}</Button>
@@ -67,9 +67,14 @@
 
 <style>
   /* A placeholder stands at its box, at the board's zoom, on the sunken surface (scene media). */
-  .upload { position: absolute; inset-block-start: 0; inset-inline-start: 0; transform-origin: 0 0; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--sp-050); padding: var(--sp-100) var(--sp-150); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
-  .upload.failed { border: var(--bw-thick) dashed var(--status-danger-border); background: var(--status-danger-surface); color: var(--status-danger-text); }
-  .upload.failed .sub { color: var(--status-danger-text); }
+  /* At least wide enough for its name, its share and Cancel however far out the board is. */
+  .upload { position: absolute; inset-block-start: 0; inset-inline-start: 0; transform-origin: 0 0; box-sizing: border-box; min-inline-size: var(--layout-upload-least); display: flex; flex-direction: column; gap: var(--sp-050); padding: var(--sp-100) var(--sp-150); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
+  /* The name in the primary tone, the reason in the secondary, both kept inside the box (scene media). */
+  .upload.failed { border: var(--bw-thick) dashed var(--status-danger-border); border-radius: var(--r-xs); background: var(--status-danger-surface); color: var(--text-primary); }
+  .upload.failed .sub { color: var(--text-secondary); font-size: var(--fs-075); overflow-wrap: anywhere; }
+  .upload.failed :global(svg) { flex: none; color: var(--status-danger-text); }
+  .name.wraps { align-items: flex-start; white-space: normal; overflow-wrap: anywhere; }
+  .acts { flex-wrap: wrap; }
   .name { display: flex; align-items: center; gap: var(--sp-050); font-size: var(--fs-075); font-weight: var(--fw-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .acts { display: flex; align-items: center; gap: var(--sp-050); justify-content: flex-end; }
   /* How far, at the row's start, Cancel at its end (scene media). */

@@ -469,6 +469,42 @@ test('chromium: a PDF\'s pages cancelled while the last page goes up place nothi
   assert.deepEqual(failures, []);
 });
 
+test('chromium: at 390 and 820 every placeholder of a drop of six stands in view with its Cancel under no island; a drop on a note steps aside from it (§8.1)', async (t) => {
+  for (const [width, height] of [[390, 844], [820, 1180]]) {
+    const { page, context, failures, canvas, media: store } = await open(await sharedChromium(t), { width, height });
+    t.after(() => context.close());
+    await canvas.focus();
+    const names = Array.from({ length: 6 }, (_, i) => `Photo ${i + 1}.png`);
+    const releases = names.map((name) => store.hold(name));
+    await dropFiles(page, names.map((name) => ({ name, type: 'image/png', width: 1200, height: 800 })), { x: Math.round(width / 2), y: Math.round(height / 2) });
+    await page.locator('[data-board-upload]').nth(5).waitFor({ timeout: 10_000 });
+    const covered = await page.evaluate(() => [...document.querySelectorAll('[data-board-upload] button')].map((button) => {
+      const r = button.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const inView = r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+      return inView && button.contains(document.elementFromPoint(x, y)) ? null : `${button.closest('[data-board-upload]').getAttribute('aria-label')} at ${Math.round(x)},${Math.round(y)}`;
+    }).filter(Boolean));
+    assert.deepEqual(covered, [], `${width}: Cancel out of view or under an island`);
+    const putting = saveWhere(page, (elements) => media(elements).length === 6);
+    for (const release of releases) release();
+    await putting;
+    assert.deepEqual(failures, []);
+    await context.close();
+  }
+  // Let go on the note: the picture lands beside it, never on it.
+  const { page, context, failures, canvas } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  await canvas.focus();
+  const at = await screenOf(page, NOTE.x + NOTE.width / 2, NOTE.y + NOTE.height / 2);
+  const putting = saveWhere(page, (elements) => media(elements).length === 1);
+  await dropFiles(page, [{ name: 'On the note.png', type: 'image/png', width: 400, height: 300 }], { x: Math.round(at.x), y: Math.round(at.y) });
+  const [picture] = media((await putting).postDataJSON().elements);
+  const apart = picture.x >= NOTE.x + NOTE.width || picture.x + picture.width <= NOTE.x || picture.y >= NOTE.y + NOTE.height || picture.y + picture.height <= NOTE.y;
+  assert.ok(apart, `the picture ${JSON.stringify(picture)} stands on the note`);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a picture pasted lands where things land; plain text pasted is one note per line; past the board\'s room it says so and puts nothing (UC-CNV-08 check 5, §8.2)', async (t) => {
   const { page, context, failures, canvas } = await open(await sharedChromium(t));
   t.after(() => context.close());

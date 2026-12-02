@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { shortOf, GRID_GAP, PAGE_FRAME_GAP, PAGE_FRAME_PAD, gridOf, kindOfFile, linesOf, pageFileName, pagesRow, pictureBox } from './place.ts';
+import { actLayout, shortOf, GRID_GAP, PAGE_FRAME_GAP, PAGE_FRAME_PAD, gridOf, kindOfFile, linesOf, pageFileName, pagesRow, pictureBox } from './place.ts';
 
 test('a file is a picture by the five picture types, a PDF asks, everything else is a card - a HEIC photo too', () => {
   for (const type of ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']) assert.equal(kindOfFile(type), 'picture', type);
@@ -73,4 +73,30 @@ test('an act fits by its objects and its files; objects are said first; an unkno
   // A PDF of 50 pages: a frame and a picture each.
   assert.equal(shortOf({ ...room, objects: 99, files: 50 }, { objects: 100, files: 50 }), 'objects');
   assert.equal(shortOf({ ...room, objects: Infinity, files: Infinity }, { objects: 1e6, files: 1e6 }), undefined);
+});
+
+test('an act is laid out where it lands: the view stays where it shows the act whole, and moves and zooms out to show it where not (§8.1)', () => {
+  const view = { x: 0, y: 0, zoom: 1, width: 1440, height: 900 };
+  const room = { left: 0, top: 60, right: 1440, bottom: 820 };
+  const still = actLayout([{ width: 300, height: 200 }], { x: 700, y: 400 }, { view, room, least: 220, aside: () => ({ dx: 0, dy: 0 }) });
+  assert.equal(still.view, undefined);
+  assert.deepEqual(still.centres, [{ x: 700, y: 400 }]);
+  // Six large pictures at a phone's width: one column, the view zoomed out to show them whole.
+  const phone = { x: 0, y: 0, zoom: 1, width: 390, height: 760 };
+  const narrow = { left: 0, top: 56, right: 390, bottom: 680 };
+  const six = Array.from({ length: 6 }, () => ({ width: 480, height: 320 }));
+  const laid = actLayout(six, { x: 195, y: 360 }, { view: phone, room: narrow, least: 220, aside: () => ({ dx: 0, dy: 0 }) });
+  assert.ok(laid.view, 'the view moves');
+  const v = laid.view;
+  assert.equal(new Set(laid.centres.map((c) => c.x)).size, 1, 'one column');
+  for (const c of laid.centres) {
+    const left = (c.x - 240 - v.x) * v.zoom;
+    const top = (c.y - 160 - v.y) * v.zoom;
+    const bottom = (c.y + 160 - v.y) * v.zoom;
+    assert.ok(left >= narrow.left && left + 220 <= narrow.right && top >= narrow.top && bottom <= narrow.bottom, `a placeholder out of the room: ${JSON.stringify({ left, top, bottom })}`);
+  }
+  // Stepped aside, the act is shown where it went.
+  const moved = actLayout([{ width: 300, height: 200 }], { x: 700, y: 400 }, { view, room, least: 220, aside: () => ({ dx: 5000, dy: 0 }) });
+  assert.deepEqual(moved.centres, [{ x: 5700, y: 400 }]);
+  assert.ok(moved.view && Math.abs((5700 - moved.view.x) * moved.view.zoom - 720) < 1, 'the view centres the act in the room');
 });

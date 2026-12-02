@@ -63,3 +63,13 @@ test('a placed box larger than the visible room steps aside as if there were non
   assert.deepEqual(moved, clearOf(row, [{ left: 100, top: 100, right: 300, bottom: 250 }]));
   assert.notDeepEqual(moved, { dx: 0, dy: 0 });
 });
+
+test('a box the visible room has no free place for steps aside on the whole board, never onto what it would stand on (§8.1)', () => {
+  const room = { left: 0, top: 0, right: 400, bottom: 300 };
+  // The room is covered wholly.
+  const covered = [{ left: -50, top: -50, right: 450, bottom: 350 }];
+  const placing = { left: 100, top: 100, right: 200, bottom: 200 };
+  const { dx, dy } = clearOf(placing, covered, room);
+  const moved = { left: placing.left + dx, top: placing.top + dy, right: placing.right + dx, bottom: placing.bottom + dy };
+  assert.ok(moved.right <= -50 || moved.left >= 450 || moved.bottom <= -50 || moved.top >= 350, `it stands on the cover at ${JSON.stringify(moved)}`);
+});
