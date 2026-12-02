@@ -482,8 +482,13 @@ export class BoardStore {
       this.cells = undefined;
       this.parts.surface?.focus();
       if (lines.allRows.includes(ref.row) && lines.allCols.includes(ref.col)) {
-        queueMicrotask(() => this.#step(() => this.model.setCell(id, ref.row, ref.col, text)));
-        toast.show({ text: t('app.whiteboards.table_past_limit', { rows: String(MAX_ROWS), cols: String(MAX_COLS) }), tone: 'warning' });
+        // Words are kept past the limits and said here, once; an empty row or column is taken out
+        // when the table is settled, and a line this device added is said lost then (`#lostLine`).
+        if (text !== '') {
+          queueMicrotask(() => this.#step(() => this.model.setCell(id, ref.row, ref.col, text)));
+          this.#pastLimit.add(id);
+          toast.show({ text: t('app.whiteboards.table_past_limit', { rows: String(MAX_ROWS), cols: String(MAX_COLS) }), tone: 'warning' });
+        }
       } else toast.show({ text: t('app.whiteboards.table_cell_gone'), tone: 'warning' });
     }
     if (this.tableMenu && this.tableMenuIndex === undefined) this.tableMenu = undefined;

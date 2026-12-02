@@ -708,6 +708,7 @@ test('chromium: at 99 rows both add a row at once: 100 stand, the one whose row 
   await anna.page.locator('[data-board-cells="98:1-98:1"]').waitFor({ timeout: 5_000 });
   await chooseCell(bert.page, 0, 0);
   await bert.page.keyboard.press('Escape');
+  const notes = await limitNotes(anna.page);
   live.hold();
   await anna.page.keyboard.press('Enter');
   await anna.page.locator('[data-board-field]').waitFor({ timeout: 5_000 });
@@ -729,6 +730,7 @@ test('chromium: at 99 rows both add a row at once: 100 stand, the one whose row 
   } else {
     assert.equal(await anna.page.locator('[data-board-field]').count(), 0, 'the field stayed open over a row past the limit');
     assert.equal(await anna.page.getByText('The row you added did not stay', { exact: false }).count(), 0);
+    assert.equal((await notes()).length, 1, `the limit was said more than once: ${JSON.stringify(await notes())}`);
   }
   for (const { page } of [anna, bert]) assert.equal(await rowsOf(page), '100');
   assert.ok([...anna.saved, ...bert.saved].every((body) => (tableIn(body.elements ?? [], 't1')?.rows ?? 100) <= 100), 'a row past the limit was saved');
@@ -749,6 +751,35 @@ async function limitNotes(page) {
   });
   return () => page.evaluate(() => window.limitNotes);
 }
+
+test('chromium: at 99 rows both open a field in a row added at once and type nothing: the one whose row did not stay is told that once, never that it stands past the limit (§3.2, §7.4)', async (t) => {
+  const cells = Array.from({ length: 99 }, (_, r) => [`r${r}`, '']);
+  const tall = { id: 't1', kind: 'TABLE', x: 0, y: 0, width: 320, height: 99 * 34, rows: 99, cols: 2, col_widths: [160, 160], cells };
+  const { live, anna, bert } = await twoPages(t, [tall]);
+  for (const { page } of [anna, bert]) {
+    await chooseCell(page, 0, 1);
+    for (let i = 0; i < 98; i++) await page.keyboard.press('ArrowDown');
+    await page.locator('[data-board-cells="98:1-98:1"]').waitFor({ timeout: 5_000 });
+  }
+  const notes = await Promise.all([anna, bert].map(({ page }) => limitNotes(page)));
+  live.hold();
+  for (const { page } of [anna, bert]) {
+    await page.keyboard.press('Enter');
+    await page.locator('[data-board-field]').waitFor({ timeout: 5_000 });
+    await page.keyboard.press('Tab');
+    await page.locator('g.object.table[data-id="t1"][data-rows="100"]').waitFor({ timeout: 5_000 });
+  }
+  live.release();
+  const lost = (page) => page.getByText('The row you added did not stay', { exact: false }).first();
+  const loser = await Promise.race([anna, bert].map((each, i) => lost(each.page).waitFor({ timeout: 10_000 }).then(() => i)));
+  const page = [anna, bert][loser].page;
+  await page.locator('[data-board-field]').waitFor({ state: 'detached', timeout: 5_000 });
+  const said = await notes[loser]();
+  assert.deepEqual(said.map((text) => (/did not stay/u.test(text) ? 'lost' : 'past')), ['lost'], `the page said: ${JSON.stringify(said)}`);
+  for (const each of [anna, bert]) assert.equal(await rowsOf(each.page), '100');
+  assert.deepEqual(anna.failures, []);
+  assert.deepEqual(bert.failures, []);
+});
 
 test('chromium: a column added at the limit that stood, later taken out by another person who adds one, is not said to have not stayed (§3.2, §7.4)', async (t) => {
   const wide = { id: 't1', kind: 'TABLE', x: 0, y: 0, width: 19 * 60, height: 68, rows: 2, cols: 19, col_widths: Array(19).fill(60), cells: [Array.from({ length: 19 }, (_, c) => `c${c}`), Array(19).fill('')] };
