@@ -466,6 +466,10 @@ test('chromium: the hub\'s ＋ Add lists the products it does not use and may ad
   assert.equal(await card('Service desk').getByText('Also adds Workflows', { exact: true }).count(), 1, 'the desk does not say it also adds Workflows');
   assert.equal(await card('Posts').getByText('Needs nothing more', { exact: true }).count(), 1, 'the focal card does not say it needs nothing more');
   assert.match(await card('Posts').locator('footer').innerText(), /Adds to the sidebar:\s+Posts/);
+  // Each card names the product it adds to the sidebar, Workflows included (#s10e).
+  for (const name of ['Planning', 'Workflows', 'Service desk']) {
+    assert.match(await card(name).locator('footer').innerText(), new RegExp(`Adds to the sidebar:\\s+${name}`), `${name}'s sidebar line`);
+  }
   // At the panel's width a card of More products keeps Add beside its sidebar line (#s10e).
   const [line, add] = await Promise.all([card('Service desk').locator('footer').getByText('Adds to the sidebar:').boundingBox(), card('Service desk').getByRole('button', { name: 'Add', exact: true }).boundingBox()]);
   assert.ok(Math.abs((line.y + line.height / 2) - (add.y + add.height / 2)) < add.height / 2, 'Add stands under the sidebar line');

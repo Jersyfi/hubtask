@@ -120,7 +120,6 @@
               {#each group.list as module (module)}
                 {@const codes = productCodes(module)}
                 {@const brings = alsoAdds(module, states)}
-                {@const place = hubPlaceOf(hubId, module)}
                 <ProductCard
                   level={4}
                   name={t(codes.name)}
@@ -130,8 +129,8 @@
                   need={brings.length > 0
                     ? t('app.products.add.also_adds', { products: new Intl.ListFormat(messages.locale, { type: 'conjunction' }).format(brings.map(nameOf)) })
                     : module === focal ? t('app.products.add.needs_nothing') : undefined}
-                  sidebarLabel={place ? t('app.products.add.sidebar') : undefined}
-                  sidebarName={place ? t(place.code) : undefined}
+                  sidebarLabel={t('app.products.add.sidebar')}
+                  sidebarName={t(codes.name)}
                   addLabel={busy === module ? t('app.products.add.adding') : t('app.products.add.add')}
                   onAdd={() => void add(module)}
                   isAdded={added.includes(module)}
