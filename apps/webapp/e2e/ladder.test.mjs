@@ -205,7 +205,9 @@ test('chromium: a level taken out says what it reaches, refuses a move its child
   // Moving them to Epic is asked first, and refused: said, and the save held.
   await dialog.getByRole('radio', { name: 'Move to …' }).check();
   await dialog.getByRole('list', { name: 'Before saving' }).getByText('Epic does not allow the entries below them. Hide them instead, or choose another level.').waitFor({ timeout: 5_000 });
-  assert.equal(asked.at(-1).removed_levels.story, 'epic', 'the move was asked of the server');
+  // The save bar's own preview, asked once the draft rests, may land after the move's: the move is
+  // found among the previews, not taken as the last.
+  assert.equal(asked.find((body) => body.removed_levels)?.removed_levels.story, 'epic', 'the move was asked of the server');
   assert.equal(await dialog.getByRole('button', { name: 'Move and save' }).getAttribute('aria-disabled'), 'true');
 
   await dialog.getByRole('button', { name: 'Hide them instead' }).click();
