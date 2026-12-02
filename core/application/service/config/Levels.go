@@ -19,8 +19,10 @@ import (
 const sectionLevels = "levels"
 
 // levelsAttributes are what a level's block keeps; position is its rank among the levels in use.
+// archived is held only where true, so a level in use exports as before it was listed.
 var levelsAttributes = []string{
 	"shape", "name", "plural_name", "translations", "icon", "position", "children", "standalone", "nests", "board",
+	"archived",
 }
 
 // levelsSection is the levels a document holds: the workspace's own and the three system levels
@@ -29,11 +31,11 @@ var levelsAttributes = []string{
 func levelsSection(hub shared.ID) section {
 	s := section{
 		name: sectionLevels, list: "ListLevels", key: "key", system: "system",
-		listInput:  usecase.Input{"limit": 100},
+		listInput:  usecase.Input{"limit": 100, "include_archived": true},
 		attributes: levelsAttributes,
 		fixed:      []string{"shape"},
 		create:     "CreateLevel", change: "ChangeLevel", remove: "DeleteLevel", locate: "key", locateFrom: "key",
-		changeable: []string{"name", "plural_name", "translations", "icon", "position", "children", "standalone", "nests", "board"},
+		changeable: []string{"name", "plural_name", "translations", "icon", "position", "children", "standalone", "nests", "board", "archived"},
 		hides:      removing,
 		block:      levelBlock,
 		rowsOf: func(answer map[string]any) []any {
@@ -50,7 +52,7 @@ func levelsSection(hub shared.ID) section {
 	}
 	if !hub.IsZero() {
 		// Only a create names the hub: a level's key is the workspace's, so change and remove find it.
-		s.listInput = usecase.Input{"limit": 100, "hub_id": hub.String()}
+		s.listInput = usecase.Input{"limit": 100, "hub_id": hub.String(), "include_archived": true}
 		s.createScope = usecase.Input{"hub_id": hub.String()}
 	}
 	return s
@@ -68,9 +70,11 @@ func hubText(hub shared.ID) string {
 func levelBlock(row map[string]any) (string, domain.Block) {
 	block := domain.Block{}
 	for _, attribute := range levelsAttributes {
-		if value, held := row[attribute]; held && value != nil {
-			block[attribute] = value
+		value, held := row[attribute]
+		if !held || value == nil || attribute == "archived" && value != true {
+			continue
 		}
+		block[attribute] = value
 	}
 	if rank, held := row["rank"]; held && rank != nil {
 		block["position"] = rank
@@ -159,20 +163,33 @@ func ladderInput(change domain.BlockChange) usecase.Input {
 }
 
 // placedByLadder places the levels a template's workspace part brings (choice 781): a level the
-// workspace already has is reused where it stands; a new one goes directly below the lowest level
-// whose rung in the template's ladders names it as a child, else directly above the highest level
-// its own rung names as a child, among the levels in use and those placed before it. One the ladders anchor nowhere
-// keeps the template's position. Each new level's position is its place in the order that
-// results, so the plan, which runs them by position, inserts each where CreateLevel then puts it.
-func placedByLadder(document, now domain.Document, ladders ...domain.Document) domain.Document {
+// workspace already has is reused as it stands (choice 788) - an archived one brought back -; a new
+// one goes directly below the lowest level whose rung in the template's ladders names it as a
+// child, else directly above the highest level its own rung names as a child, among the levels in
+// use and those placed before it. One the ladders anchor nowhere keeps the template's position.
+// Each new level's position counts every level in use, hubs' own included, as CreateLevel's does
+// (premise 787), so the plan, which runs them by position, inserts each where it was placed.
+func placedByLadder(document domain.Document, now current, ladders ...domain.Document) domain.Document {
 	levels := document[sectionLevels]
 	if len(levels) == 0 {
 		return document
 	}
-	held := now[sectionLevels]
-	order := slices.SortedStableFunc(maps.Keys(held), func(a, b string) int {
-		return number(held[a]["position"]) - number(held[b]["position"])
-	})
+	held := now.Document[sectionLevels]
+	// placedAt is a kept level's place among every level in use: the list's position, else its
+	// rank where the list answers none.
+	placedAt := func(key string) int {
+		if position, given := now.Rows[sectionLevels][key]["position"]; given && position != nil {
+			return number(position)
+		}
+		return number(held[key]["position"])
+	}
+	var order []string
+	for key, block := range held {
+		if archived, _ := block["archived"].(bool); !archived {
+			order = append(order, key)
+		}
+	}
+	slices.SortStableFunc(order, func(a, b string) int { return placedAt(a) - placedAt(b) })
 	parents, children := map[string][]string{}, map[string][]string{}
 	for _, ladder := range ladders {
 		rungs, _ := ladder[sectionStructure][structureLadder][settingValueField].([]any)
@@ -208,12 +225,12 @@ func placedByLadder(document, now domain.Document, ladders ...domain.Document) d
 			order = slices.Insert(order, min(max(levelPosition(levels[key]), 0), len(order)), key)
 		}
 	}
-	// A level kept stays at its rank, which counts the levels of hubs this document does not list;
-	// a new one goes directly below the one before it, those made before it counted.
+	// A new level goes directly below the one before it in order, at that one's place among every
+	// level in use plus those made before it; at the top where none stands before it.
 	positions, next, made := map[string]float64{}, 0, 0
 	for _, key := range order {
-		if kept, ok := held[key]; ok {
-			next = number(kept["position"]) + made + 1
+		if _, ok := held[key]; ok {
+			next = placedAt(key) + made + 1
 			continue
 		}
 		positions[key] = float64(next)
@@ -222,13 +239,14 @@ func placedByLadder(document, now domain.Document, ladders ...domain.Document) d
 	out := maps.Clone(document)
 	out[sectionLevels] = domain.Section{}
 	for key, block := range levels {
-		if block != nil {
-			block = maps.Clone(block)
-			if kept, ok := held[key]; ok {
-				block["position"] = kept["position"]
-			} else {
-				block["position"] = positions[key]
+		if kept, ok := held[key]; ok && block != nil {
+			block = maps.Clone(kept)
+			if archived, _ := block["archived"].(bool); archived {
+				block["archived"] = false
 			}
+		} else if block != nil {
+			block = maps.Clone(block)
+			block["position"] = positions[key]
 		}
 		out[sectionLevels][key] = block
 	}

@@ -31,13 +31,32 @@ func levelsAnswer(w *world, name string, in usecase.Input) (usecase.Output, erro
 	key := in.String("key")
 	switch name {
 	case "ListLevels":
+		// As ListLevels answers: rank among the levels shown and in use (an archived one among
+		// those shown), position among every level in use, hubs' own included.
 		hub := in.String("hub_id")
 		rows := []any{}
-		for rank, row := range w.levels {
-			if own := text(row["hub_id"]); own == "" || own == hub {
-				shown := maps.Clone(row)
-				shown["rank"] = rank
-				rows = append(rows, shown)
+		rank, archivedRank, position := 0, 0, 0
+		for _, row := range w.levels {
+			archived, _ := row["archived"].(bool)
+			own := text(row["hub_id"])
+			shown := own == "" || own == hub
+			if shown && (!archived || in.Bool("include_archived")) {
+				listed := maps.Clone(row)
+				if archived {
+					listed["rank"] = archivedRank
+				} else {
+					listed["rank"], listed["position"] = rank, position
+				}
+				rows = append(rows, listed)
+			}
+			if shown {
+				archivedRank++
+				if !archived {
+					rank++
+				}
+			}
+			if !archived {
+				position++
 			}
 		}
 		return usecase.Output{"data": rows, "page": map[string]any{"has_more": false}}, nil
@@ -45,7 +64,22 @@ func levelsAnswer(w *world, name string, in usecase.Input) (usecase.Output, erro
 		// Inserted at its position among the levels, as CreateLevel places it.
 		row := map[string]any{"system": false}
 		maps.Copy(row, in)
-		at := min(max(in.Int("position"), 0), len(w.levels))
+		for _, held := range w.levels {
+			if held["key"] == key {
+				return nil, shared.ErrConflict.WithDetail("levels.key_taken")
+			}
+		}
+		at, inUse := len(w.levels), 0
+		for i, held := range w.levels {
+			if archived, _ := held["archived"].(bool); archived {
+				continue
+			}
+			if inUse == in.Int("position") {
+				at = i
+				break
+			}
+			inUse++
+		}
 		w.levels = slices.Insert(w.levels, at, row)
 	case "ChangeLevel":
 		for i, row := range w.levels {
@@ -407,6 +441,87 @@ func TestATemplatesLevelsArePlacedByItsLadder(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// takeLevelsOf plans and applies the workspace part of each template's levels in the world, as
+// TestATemplatesLevelsArePlacedByItsLadder does.
+func takeLevelsOf(t *testing.T, f fixture, keys ...string) {
+	t.Helper()
+	templates, err := newestBundled()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, template := range templates {
+		template.Version += 100
+		template.Document = domain.Document{sectionLevels: template.Document[sectionLevels]}
+		f.store.templates = append(f.store.templates, template)
+	}
+	f.desk.Floor = &floorAt{reached: true}
+	for _, key := range keys {
+		plan := invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": key})
+		if refusals, _ := plan["refusals"].([]usecase.Output); len(refusals) > 0 || plan["plan_hash"] == nil {
+			t.Fatalf("%s's workspace part is refused: %v", key, refusals)
+		}
+		applied := invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{
+			"document": plan["document"], "plan_hash": plan["plan_hash"], "template": plan["template"],
+		})
+		if applied["state"] != "APPLIED" {
+			t.Fatalf("%s is not applied: %v", key, applied)
+		}
+	}
+}
+
+func levelKeys(f fixture) []string {
+	var keys []string
+	for _, row := range f.world.levels {
+		keys = append(keys, text(row["key"]))
+	}
+	return keys
+}
+
+// Choice 781 with a hub's own level ranked above the workspace's: the new epic still goes directly
+// below the kept initiative, because its position counts the hub's level as CreateLevel does.
+func TestATemplatesLevelIsPlacedPastAHubsOwnLevel(t *testing.T) {
+	f := newFixture()
+	f.world.levels = append([]map[string]any{
+		{"key": "theme", "system": false, "shape": "TASK", "name": "Theme", "icon": "layers", "children": []any{},
+			"standalone": true, "nests": 0, "board": false, "hub_id": "0190a8f0-0000-7000-8000-0000000000e1", "translations": map[string]any{}},
+		{"key": "initiative", "system": false, "shape": "TASK", "name": "Initiative", "icon": "rocket", "children": []any{},
+			"standalone": true, "nests": 0, "board": false, "hub_id": nil, "translations": map[string]any{}},
+	}, systemLevelRows()...)
+	takeLevelsOf(t, f, "scrum_team")
+	if got := strings.Join(levelKeys(f), " "); got != "theme initiative epic task work_package activity" {
+		t.Errorf("the levels rank %s, want the epic below the initiative", got)
+	}
+}
+
+// A level of the template's key the workspace holds is reused as it stands (choice 788): its own
+// names, icon and placement kept, an archived one brought back; one a hub's own level holds is
+// refused by a code naming the hub (levels.key_taken_in_hub, held in the level and domain tests).
+func TestATemplatesLevelReusesTheWorkspacesOwn(t *testing.T) {
+	for _, archived := range []bool{false, true} {
+		f := newFixture()
+		f.world.levels = append([]map[string]any{
+			{"key": "epic", "system": false, "shape": "TASK", "name": "Theme", "plural_name": "Themes", "icon": "layers",
+				"children": []any{}, "standalone": false, "nests": 0, "board": false, "hub_id": nil,
+				"translations": map[string]any{}, "archived": archived},
+		}, systemLevelRows()...)
+		takeLevelsOf(t, f, "scrum_team")
+		if made := f.world.inputs["CreateLevel"]; len(made) != 0 {
+			t.Errorf("archived %v: the epic is created again: %v", archived, made)
+		}
+		changes := f.world.inputs["ChangeLevel"]
+		epic := f.world.levels[0]
+		if epic["name"] != "Theme" || epic["icon"] != "layers" || epic["standalone"] != false {
+			t.Errorf("archived %v: the workspace's epic is overwritten: %v", archived, epic)
+		}
+		switch {
+		case archived && (len(changes) != 1 || changes[0]["archived"] != false || len(changes[0]) != 2):
+			t.Errorf("the archived epic is brought back by %v, want archived false alone", changes)
+		case !archived && len(changes) != 0:
+			t.Errorf("the epic in use is changed: %v", changes)
+		}
 	}
 }
 
