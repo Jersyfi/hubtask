@@ -327,35 +327,37 @@ func zipEntries(archive *zip.Reader, format domain.Format) (map[string]*zip.File
 	return out, nil
 }
 
-// budget is what a file may still yield in all.
-type budget struct{ left int64 }
+// budget is what a file may still yield in all, and the bound it was given.
+type budget struct{ left, bound int64 }
+
+func newBudget(bound int64) *budget { return &budget{left: bound, bound: bound} }
 
 // take spends n of the budget, refusing past it.
 func (b *budget) take(n int64) error {
 	if n > b.left {
-		return domain.ConvertTooLarge(domain.MaxArchiveYield)
+		return domain.ConvertTooLarge(b.bound)
 	}
 	b.left -= n
 	return nil
 }
 
 // readEntry reads one entry through a bound of its own and the archive's, never trusting the size
-// it declares.
+// it declares; a refusal names the bound that was passed.
 func readEntry(file *zip.File, limit int64, all *budget, format domain.Format) ([]byte, error) {
-	if limit > all.left {
-		limit = all.left
-	}
 	reader, err := file.Open()
 	if err != nil {
 		return nil, domain.ConvertMalformed(format)
 	}
 	defer func() { _ = reader.Close() }()
-	data, err := readUpTo(reader, limit)
+	data, err := readUpTo(reader, min(limit, all.left))
 	if err != nil {
-		if tooLarge(err) {
+		if !tooLarge(err) {
+			return nil, domain.ConvertMalformed(format)
+		}
+		if limit <= all.left {
 			return nil, err
 		}
-		return nil, domain.ConvertMalformed(format)
+		return nil, domain.ConvertTooLarge(all.bound)
 	}
 	return data, all.take(int64(len(data)))
 }

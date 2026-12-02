@@ -64,7 +64,7 @@ func (r *reading) svg(data []byte) error {
 	}
 	hrefs := map[string]string{}
 	collectImages(root, hrefs)
-	all := &budget{left: domain.MaxArchiveYield}
+	all := newBudget(domain.MaxArchiveYield)
 	for i, e := range r.elements {
 		href, found := hrefs[e.ID]
 		if e.Kind != domain.KindImage || !found {

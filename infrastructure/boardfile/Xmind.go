@@ -111,7 +111,7 @@ func (r *reading) xmind(data []byte) error {
 	if entry == nil {
 		return domain.ConvertMalformed(domain.FormatXmind)
 	}
-	raw, err := readEntry(entry, domain.MaxDocumentYield, &budget{left: domain.MaxDocumentYield}, domain.FormatXmind)
+	raw, err := readEntry(entry, domain.MaxDocumentYield, newBudget(domain.MaxDocumentYield), domain.FormatXmind)
 	if err != nil {
 		return err
 	}

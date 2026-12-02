@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -687,5 +688,36 @@ func TestTheClientsPackageAndSvgAreReadBackAsTheBoard(t *testing.T) {
 	}
 	if len(packaged.Report.Approximated())+len(packaged.Report.LeftOut())+len(drawn.Report.Approximated())+len(drawn.Report.LeftOut()) != 0 {
 		t.Fatalf("a board read back loses nothing: %+v %+v", packaged.Report, drawn.Report)
+	}
+}
+
+// TestAPackagePastItsYieldNamesTheBoundThatApplies: files each within the upload limit and past
+// the package's yield together are refused naming the package's bound, not what was left of it.
+func TestAPackagePastItsYieldNamesTheBoundThatApplies(t *testing.T) {
+	const each = 50 << 20
+	var elements, files []string
+	entries := map[string][]byte{}
+	for i := range 3 {
+		data := bytes.Repeat([]byte{byte('a' + i)}, each)
+		id := fmt.Sprintf("0192f000-0000-7000-8000-0000000000b%d", i)
+		elements = append(elements, fmt.Sprintf(`{"id":"f%d","kind":"FILE","x":0,"y":0,"width":10,"height":10,"media_id":%q}`, i, id))
+		files = append(files, fmt.Sprintf(`{"media_id":%q,"path":"files/%s"}`, id, hashOf(data)))
+		entries["files/"+hashOf(data)] = data
+	}
+	document := `{"format":"hubtask.whiteboard","version":2,"elements":[` + strings.Join(elements, ",") + `],"files":[` + strings.Join(files, ",") + `]}`
+	var out bytes.Buffer
+	writer := zip.NewWriter(&out)
+	board, _ := writer.Create(packageBoard)
+	_, _ = board.Write([]byte(document))
+	for name, data := range entries {
+		entry, _ := writer.Create(name)
+		_, _ = entry.Write(data)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	got := refusal(t, source(out.Bytes()))
+	if got.DetailCode != "whiteboards.convert_too_large" || got.Params["maximum"] != strconv.Itoa(domain.MaxArchiveYield) {
+		t.Fatalf("got %v", got)
 	}
 }

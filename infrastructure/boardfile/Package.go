@@ -37,7 +37,7 @@ func (r *reading) pack(data []byte) error {
 	if board == nil {
 		return domain.ConvertMalformed(domain.FormatNativePackage)
 	}
-	all := &budget{left: domain.MaxArchiveYield}
+	all := newBudget(domain.MaxArchiveYield)
 	raw, err := readEntry(board, domain.MaxDocumentYield, all, domain.FormatNativePackage)
 	if err != nil {
 		return err
