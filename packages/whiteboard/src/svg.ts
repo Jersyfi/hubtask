@@ -106,8 +106,11 @@ export interface PictureOptions {
   margin?: number;
 }
 
+/** What XML 1.0 does not allow in a document, a lone surrogate included: dropped, or no engine reads the picture. */
+const NOT_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/gu;
+
 const escape = (value: string) =>
-  value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  value.replace(NOT_XML, '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 /** A text broken into the lines a box of a width holds, roughly by the characters of a font. */
 export function lines(text: string, width: number, size: number): string[] {

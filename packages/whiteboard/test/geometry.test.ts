@@ -249,6 +249,17 @@ test('the export holds what the screen draws (L-2): frames filled and solid unde
   assert.doesNotMatch(svg, /href="(?!data:)/u, 'no address outside the file');
 });
 
+test('words with characters XML 1.0 does not allow are drawn without them, so the picture stays a document (UC-CNV-03 check 2)', () => {
+  const bad = 'a\u0001b\u000Bc\u000Cd\u001Fe\uFFFEf\uFFFFg\uD800h\uDC00i';
+  const note: Element = { id: 'n', kind: 'STICKY', x: 0, y: 0, width: 300, height: 100, text: bad };
+  const frame: Element = { id: 'f', kind: 'FRAME', x: 0, y: 200, width: 300, height: 100, text: bad };
+  const card: Element = { id: 'w', kind: 'LINK', x: 0, y: 400, width: 300, height: 72, url: `https://x.org/${bad}` };
+  const svg = toSvg([note, frame, card], { title: bad, unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined } });
+  assert.doesNotMatch(svg, /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u);
+  assert.match(svg, /<title>abcdefghi<\/title>/u);
+  assert.match(toSvg([{ ...note, text: 'Gr\u00FC\u00DFe \uD83D\uDE00\tTab' }], { title: 't', unavailable: '-', widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined } }), /Grüße 😀/u, 'what XML allows is kept');
+});
+
 test('the export carries its board, its faces, its scale and, on request, no paper (specification.md §2.9, UC-CNV-03 checks 8 and 11)', () => {
   const note: Element = { id: 'n', kind: 'STICKY', x: 0, y: 0, width: 100, height: 50, text: '**fett** dünn' };
   const options = { title: 't', unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => undefined } };
