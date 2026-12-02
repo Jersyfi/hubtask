@@ -162,8 +162,7 @@ for (const width of WIDTHS) {
     assert.match(await description(status), /This entry is archived/);
 
     // Its child is an entry of its own and is not archived with it (ArchiveWorkItem.go). On a phone
-    // one section shows at a time (§7): the parts are a press away.
-    if (width < 600) await page.getByRole('navigation', { name: /^Sections of/ }).getByRole('link', { name: /^Parts/ }).click();
+    // the parts stand in view under the details, as #s7 draws them.
     await page.getByText(UNDER_ARCHIVED_ENTRY.title).first().waitFor({ timeout: 10_000 });
     const child = page.getByRole('checkbox', { name: `Mark ${UNDER_ARCHIVED_ENTRY.title} as done` });
     assert.equal(await child.getAttribute('aria-disabled'), null, 'the child of an archived entry is frozen');
