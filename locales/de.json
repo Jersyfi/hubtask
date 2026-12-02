@@ -12478,6 +12478,7 @@
   "app.whiteboards.put_file_hint": "Auch hineinziehen oder einfügen",
   "app.whiteboards.put_entry_short": "Eintrag",
   "app.whiteboards.put_entry_hint": "Als Karte",
+  "app.whiteboards.insert_from_hubtask": "Aus Hubtask",
   "app.whiteboards.put_emoji": "Emoji",
   "app.whiteboards.put_template": "Vorlage",
   "app.whiteboards.emoji_put_title": "Ein Emoji aufs Board legen",

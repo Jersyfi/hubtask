@@ -51,7 +51,7 @@
     { id: 'table', hasSeparatorBefore: foldedTools.length > 0, label: t('app.whiteboards.put_table'), icon: 'table' },
     { id: 'file', label: t('app.whiteboards.put_file'), icon: 'image', description: t('app.whiteboards.put_file_hint') },
     { id: 'tool:LINK', label: t('app.whiteboards.tool_link'), icon: 'link' },
-    { id: 'entry', label: t('app.whiteboards.put_entry_short'), icon: 'square-check', description: t('app.whiteboards.put_entry_hint'), hasSeparatorBefore: true },
+    { id: 'entry', label: t('app.whiteboards.put_entry_short'), icon: 'square-check', description: t('app.whiteboards.put_entry_hint'), hasSeparatorBefore: true, groupHeading: t('app.whiteboards.insert_from_hubtask') },
     { id: 'emoji', label: t('app.whiteboards.put_emoji'), icon: 'smile', hasSeparatorBefore: true },
     // Templates wait for a larger screen (§7 Whiteboard).
     ...(viewport.isCompact ? [] : [{ id: 'template', label: t('app.whiteboards.put_template'), icon: 'layout-template' as const }]),
