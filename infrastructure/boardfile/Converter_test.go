@@ -1,0 +1,634 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package boardfile
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
+)
+
+// asWritten is a normaliser that leaves words as they are; the fixtures are in normal form C.
+type asWritten struct{}
+
+func (asWritten) NFC(text string) string  { return text }
+func (asWritten) NFKC(text string) string { return text }
+
+const uploadLimit = 64 << 20
+
+func source(content []byte) repository.ConvertSource {
+	return repository.ConvertSource{Content: content, Uploaded: true, HeadRow: true, MaxFileBytes: uploadLimit, Text: asWritten{}}
+}
+
+func fixture(t testing.TB, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile("testdata/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func convert(t *testing.T, s repository.ConvertSource) repository.Converted {
+	t.Helper()
+	converted, err := New().Convert(context.Background(), s)
+	if err != nil {
+		t.Fatalf("convert: %v", err)
+	}
+	if _, err := domain.CheckScene(converted.Scene, asWritten{}); err != nil && !hasRefs(converted) {
+		t.Fatalf("the result is no valid scene: %v", err)
+	}
+	return converted
+}
+
+// hasRefs: a scene naming a picture's ref is checked by the use case once the ref is an id.
+func hasRefs(c repository.Converted) bool { return len(c.Pictures) > 0 || c.Format == domain.FormatPicture || c.Format == domain.FormatPDF }
+
+func refusal(t *testing.T, s repository.ConvertSource) *shared.Error {
+	t.Helper()
+	_, err := New().Convert(context.Background(), s)
+	if err == nil {
+		t.Fatal("converted; want a refusal")
+	}
+	return shared.AsError(err)
+}
+
+func byID(scene domain.Scene) map[string]domain.Element {
+	out := map[string]domain.Element{}
+	for _, e := range scene.Elements {
+		out[e.ID] = e
+	}
+	return out
+}
+
+func rows(report domain.Report) map[domain.ReportCode]int {
+	out := map[domain.ReportCode]int{}
+	for _, row := range append(report.Approximated(), report.LeftOut()...) {
+		out[row.Code] = row.Count
+	}
+	return out
+}
+
+func TestNativeVersionOneAndTwoAreRead(t *testing.T) {
+	one := convert(t, source(fixture(t, "native-v1.json")))
+	at := byID(one.Scene)
+	if one.Format != domain.FormatNative || one.Title != "Retro" || len(one.Scene.Elements) != 4 {
+		t.Fatalf("version 1: %s %q %d", one.Format, one.Title, len(one.Scene.Elements))
+	}
+	if at["n1"].Colour != shared.LabelTokenAmber || at["s1"].Shape != domain.ShapeDiamond || at["c1"].From != "n1" || at["c1"].Route != domain.RouteElbow {
+		t.Fatalf("version 1 members: %+v", one.Scene.Elements)
+	}
+	if at["p1"].Media != "0192f000-0000-7000-8000-0000000000aa" || one.Scene.Version() != 1 {
+		t.Fatalf("a picture keeps its file: %+v", at["p1"])
+	}
+
+	two := convert(t, source(fixture(t, "native-v2.json")))
+	at = byID(two.Scene)
+	s := at["s1"]
+	if s.Shape != domain.ShapeHexagon || s.StrokeColour != shared.LabelTokenBlue || s.Fill != domain.FillNone || s.Rotation != 15 ||
+		s.TextSize != 24 || s.TextAlign != domain.AlignLeft || s.StrokeWidth != domain.StrokeThick || s.StrokeStyle != domain.StrokeDashed {
+		t.Fatalf("a shape of version 2: %+v", s)
+	}
+	if table := at["t1"]; table.Rows != 2 || table.Cols != 2 || table.Cells[1][0] != "Ana" || table.ColWidths[1] != 220 {
+		t.Fatalf("table %+v", table)
+	}
+	if c := at["c1"]; c.FromSide != domain.SideRight || c.Start != domain.HeadCircle || c.End != domain.HeadTriangle {
+		t.Fatalf("connector %+v", c)
+	}
+	if at["f1"].Slide != 1 || at["k1"].Points[1] != (domain.Point{X: 40, Y: 20}) {
+		t.Fatalf("frame or stroke: %+v %+v", at["f1"], at["k1"])
+	}
+	if _, kept := at["w1"]; kept || at["c2"].From != "" || at["c2"].To != "s1" {
+		t.Fatalf("an unknown kind is left out and frees its connector's end: %+v", at["c2"])
+	}
+	if got := two.Report.LeftOut(); len(got) != 1 || got[0].Code != domain.ReportUnknownElementLeftOut || got[0].Sources[0] != "WIDGET" {
+		t.Fatalf("report %+v", got)
+	}
+}
+
+// pack writes a package as specification.md §2.9 describes it.
+func pack(t testing.TB, document string, entries map[string][]byte) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	writer := zip.NewWriter(&out)
+	board, _ := writer.Create(packageBoard)
+	_, _ = board.Write([]byte(document))
+	for name, data := range entries {
+		entry, err := writer.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = entry.Write(data)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+func hashOf(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+const packagedBoard = `{"format":"hubtask.whiteboard","version":2,"title":"Moved","elements":[
+ {"id":"a","kind":"IMAGE","x":0,"y":0,"width":4,"height":3,"media_id":"0192f000-0000-7000-8000-0000000000a1"},
+ {"id":"b","kind":"IMAGE","x":10,"y":0,"width":4,"height":3,"media_id":"0192f000-0000-7000-8000-0000000000a1"},
+ {"id":"c","kind":"FILE","x":20,"y":0,"width":100,"height":60,"media_id":"0192f000-0000-7000-8000-0000000000a2"}],
+ "files":[{"media_id":"0192f000-0000-7000-8000-0000000000a1","name":"week.png","content_type":"image/png","byte_size":73,"path":"files/%s","sha256":"%s"},
+          {"media_id":"0192f000-0000-7000-8000-0000000000a2","name":"plan.pdf","content_type":"application/pdf","byte_size":69,"path":"files/%s","sha256":"%s"}]}`
+
+func TestAPackageIsReadWithItsPictures(t *testing.T) {
+	png, pdf := fixture(t, "small.png"), fixture(t, "card.pdf")
+	document := fmt.Sprintf(packagedBoard, hashOf(png), hashOf(png), hashOf(pdf), hashOf(pdf))
+	converted := convert(t, source(pack(t, document, map[string][]byte{
+		"files/" + hashOf(png): png, "files/" + hashOf(pdf): pdf, "../outside.txt": []byte("x"), "notes.txt": []byte("y"),
+	})))
+	if converted.Format != domain.FormatNativePackage || converted.Title != "Moved" || len(converted.Pictures) != 2 {
+		t.Fatalf("%s %q, %d pictures", converted.Format, converted.Title, len(converted.Pictures))
+	}
+	at := byID(converted.Scene)
+	first := converted.Pictures[0]
+	if at["a"].Media != shared.ID(first.Ref) || at["b"].Media != shared.ID(first.Ref) || !bytes.Equal(first.Bytes, png) ||
+		first.ClaimedType != "image/png" || first.Name != "week.png" {
+		t.Fatalf("one picture for both objects: %+v / %+v %+v", first.Ref, at["a"], at["b"])
+	}
+	if at["c"].Media != shared.ID(converted.Pictures[1].Ref) {
+		t.Fatalf("the file card names its file: %+v", at["c"])
+	}
+	if got := rows(converted.Report); got[domain.ReportPackageEntryLeftOut] != 2 {
+		t.Fatalf("entries left out: %+v", got)
+	}
+}
+
+func TestAPackagesDamagedFileIsLeftOut(t *testing.T) {
+	png, pdf := fixture(t, "small.png"), fixture(t, "card.pdf")
+	document := fmt.Sprintf(packagedBoard, hashOf(png), hashOf(png), hashOf(pdf), hashOf(pdf))
+	converted := convert(t, source(pack(t, document, map[string][]byte{
+		"files/" + hashOf(png): append([]byte{}, pdf...), "files/" + hashOf(pdf): pdf,
+	})))
+	if len(converted.Pictures) != 1 || byID(converted.Scene)["a"].Media != "0192f000-0000-7000-8000-0000000000a1" {
+		t.Fatalf("the damaged picture is not carried: %+v", converted.Pictures)
+	}
+	left := converted.Report.LeftOut()
+	if len(left) != 1 || left[0].Code != domain.ReportFileDamaged || len(left[0].ElementIDs) != 2 {
+		t.Fatalf("report %+v", left)
+	}
+}
+
+func TestAPackageOfTooManyEntriesIsRefused(t *testing.T) {
+	entries := map[string][]byte{}
+	for i := range domain.MaxPackageEntries {
+		entries[fmt.Sprintf("extra/%d", i)] = nil
+	}
+	if got := refusal(t, source(pack(t, `{"format":"hubtask.whiteboard","version":2,"elements":[]}`, entries))); got.DetailCode != "whiteboards.convert_too_large" {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestAZipIsBoundedByWhatItYields(t *testing.T) {
+	// A board whose entry declares a few bytes and inflates past the bound of a package's board.
+	var out bytes.Buffer
+	writer := zip.NewWriter(&out)
+	board, _ := writer.Create(packageBoard)
+	_, _ = board.Write([]byte(`{"format":"hubtask.whiteboard","version":2,"title":"`))
+	_, _ = board.Write(bytes.Repeat([]byte("a"), domain.MaxDocumentYield))
+	_, _ = board.Write([]byte(`","elements":[]}`))
+	_ = writer.Close()
+	data := out.Bytes()
+	if len(data) > 1<<20 {
+		t.Fatalf("the bomb is %d bytes; it should be small", len(data))
+	}
+	if got := refusal(t, source(data)); got.DetailCode != "whiteboards.convert_too_large" {
+		t.Fatalf("got %v", got)
+	}
+
+	// A file entry larger than a file may be, though its central directory claims it small.
+	png := fixture(t, "small.png")
+	document := fmt.Sprintf(`{"format":"hubtask.whiteboard","version":2,"elements":[{"id":"a","kind":"IMAGE","x":0,"y":0,"width":4,"height":3,"media_id":"0192f000-0000-7000-8000-0000000000a1"}],
+	 "files":[{"media_id":"0192f000-0000-7000-8000-0000000000a1","path":"files/%s"}]}`, hashOf(png))
+	small := source(pack(t, document, map[string][]byte{"files/" + hashOf(png): png}))
+	small.MaxFileBytes = 10
+	if got := refusal(t, small); got.DetailCode != "whiteboards.convert_too_large" {
+		t.Fatalf("got %v", got)
+	}
+
+	// A nested ZIP is a file's bytes, never opened.
+	inner := pack(t, `{"format":"hubtask.whiteboard","version":2,"elements":[]}`, nil)
+	document = fmt.Sprintf(`{"format":"hubtask.whiteboard","version":2,"elements":[{"id":"z","kind":"FILE","x":0,"y":0,"width":4,"height":3,"media_id":"0192f000-0000-7000-8000-0000000000a3"}],
+	 "files":[{"media_id":"0192f000-0000-7000-8000-0000000000a3","path":"files/%s"}]}`, hashOf(inner))
+	nested := convert(t, source(pack(t, document, map[string][]byte{"files/" + hashOf(inner): inner})))
+	if len(nested.Pictures) != 1 || nested.Pictures[0].ClaimedType != "application/zip" {
+		t.Fatalf("nested %+v", nested.Pictures)
+	}
+}
+
+func TestHubtasksOwnSvgIsReadAsItsBoard(t *testing.T) {
+	png := fixture(t, "small.png")
+	document := `{"format":"hubtask.whiteboard","version":2,"title":"Drawn","elements":[
+	 {"id":"n","kind":"STICKY","x":0,"y":0,"width":160,"height":160,"text":"Hi"},
+	 {"id":"p","kind":"IMAGE","x":200,"y":0,"width":4,"height":3,"media_id":"0192f000-0000-7000-8000-0000000000a1"},
+	 {"id":"q","kind":"IMAGE","x":300,"y":0,"width":4,"height":3,"media_id":"0192f000-0000-7000-8000-0000000000a2"},
+	 {"id":"r","kind":"IMAGE","x":400,"y":0,"width":4,"height":3,"media_id":"0192f000-0000-7000-8000-0000000000a3"}]}`
+	svg := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard" version="2">` +
+		base64.StdEncoding.EncodeToString([]byte(document)) + `</hubtask-board></metadata>` +
+		`<g transform="rotate(10)"><image href="data:image/png;base64,` + base64.StdEncoding.EncodeToString(png) + `" data-hubtask-id="p"/></g>` +
+		`<image href="data:image/png;base64,` + base64.StdEncoding.EncodeToString([]byte("<html>not a picture</html>")) + `" data-hubtask-id="q"/>` +
+		`<image href="https://example.invalid/r.png" data-hubtask-id="r"/></svg>`
+	converted := convert(t, source([]byte(svg)))
+	at := byID(converted.Scene)
+	if converted.Format != domain.FormatNativeSvg || converted.Title != "Drawn" || at["n"].Text != "Hi" {
+		t.Fatalf("%s %q %+v", converted.Format, converted.Title, at["n"])
+	}
+	if len(converted.Pictures) != 1 || at["p"].Media != shared.ID(converted.Pictures[0].Ref) || !bytes.Equal(converted.Pictures[0].Bytes, png) {
+		t.Fatalf("the picture comes from its image: %+v", converted.Pictures)
+	}
+	if got := rows(converted.Report); got[domain.ReportPictureUnreadable] != 1 || got[domain.ReportRemotePictureLeftOut] != 1 {
+		t.Fatalf("report %+v", got)
+	}
+	if at["q"].Media != "0192f000-0000-7000-8000-0000000000a2" {
+		t.Fatalf("a picture not carried keeps its file: %+v", at["q"])
+	}
+}
+
+func TestMarkdownListsBecomeTrees(t *testing.T) {
+	converted := convert(t, source(fixture(t, "outline.md")))
+	var shapes, links []domain.Element
+	for _, e := range converted.Scene.Elements {
+		if e.Kind == domain.KindShape {
+			shapes = append(shapes, e)
+		} else {
+			links = append(links, e)
+		}
+	}
+	words := make([]string, len(shapes))
+	for i, s := range shapes {
+		words[i] = s.Text
+	}
+	want := "Launch|Product|Pricing with a second line|Packaging|Marketing|Site|Risks|Late hiring"
+	if strings.Join(words, "|") != want || len(links) != len(shapes)-1 {
+		t.Fatalf("got %q, %d connectors", strings.Join(words, "|"), len(links))
+	}
+	at := byID(converted.Scene)
+	parentOf := map[string]string{}
+	for _, link := range links {
+		parentOf[at[link.To].Text] = at[link.From].Text
+	}
+	for child, parent := range map[string]string{"Pricing with a second line": "Product", "Site": "Marketing", "Risks": "Launch", "Late hiring": "Risks"} {
+		if parentOf[child] != parent {
+			t.Errorf("%s under %q, want %q", child, parentOf[child], parent)
+		}
+	}
+	if shapes[0].X != 0 || shapes[1].X != 300 || shapes[2].X != 600 {
+		t.Fatalf("laid out to the right: %v %v %v", shapes[0].X, shapes[1].X, shapes[2].X)
+	}
+}
+
+func TestOpmlIsRead(t *testing.T) {
+	converted := convert(t, source(fixture(t, "outline.opml")))
+	var words []string
+	for _, e := range converted.Scene.Elements {
+		if e.Kind == domain.KindShape {
+			words = append(words, e.Text)
+		}
+	}
+	if converted.Format != domain.FormatOpml || converted.Title != "Reading list" || strings.Join(words, "|") != "Books|**Dune** again|Solaris|Articles" {
+		t.Fatalf("%s %q %q", converted.Format, converted.Title, words)
+	}
+	got := rows(converted.Report)
+	if got[domain.ReportRichTextPlain] != 1 || got[domain.ReportDataLeftOut] != 1 {
+		t.Fatalf("report %+v", got)
+	}
+}
+
+func TestFreemindIsRead(t *testing.T) {
+	converted := convert(t, source(fixture(t, "mindmap.mm")))
+	at := byID(converted.Scene)
+	root, train, hotel := at["ID_root"], at["ID_a"], at["ID_b"]
+	if root.Text != "Trip" || train.Text != "Train" || hotel.Text != "**Hotel** by the *sea*" {
+		t.Fatalf("words %q %q %q", root.Text, train.Text, hotel.Text)
+	}
+	if root.Colour != shared.LabelTokenRed || root.StrokeColour != shared.LabelTokenBlue {
+		t.Fatalf("colours %+v", root)
+	}
+	var dashed int
+	for _, e := range converted.Scene.Elements {
+		if e.Kind == domain.KindConnector && e.StrokeStyle == domain.StrokeDashed && e.From == "ID_a" && e.To == "ID_b" && e.End == domain.HeadArrow {
+			dashed++
+		}
+	}
+	if dashed != 1 {
+		t.Fatal("the arrow link is a dashed connector with an arrow")
+	}
+	got := rows(converted.Report)
+	for code, want := range map[domain.ReportCode]int{
+		domain.ReportNodeNoteLeftOut: 1, domain.ReportIconLeftOut: 1, domain.ReportLayoutRedone: 1, domain.ReportColourNearest: 2,
+	} {
+		if got[code] != want {
+			t.Errorf("%s: %d, want %d", code, got[code], want)
+		}
+	}
+}
+
+func TestXmindIsRead(t *testing.T) {
+	converted := convert(t, source(fixture(t, "mindmap.xmind")))
+	var frames, words []string
+	for _, e := range converted.Scene.Elements {
+		switch e.Kind {
+		case domain.KindFrame:
+			frames = append(frames, e.Text)
+		case domain.KindShape:
+			words = append(words, e.Text)
+		}
+	}
+	if converted.Format != domain.FormatXmind || strings.Join(frames, "|") != "Ideas|Tasks" || strings.Join(words, "|") != "Garden|Tomatoes|Herbs|Later|Week|Dig" {
+		t.Fatalf("%s frames %q words %q", converted.Format, frames, words)
+	}
+	at := byID(converted.Scene)
+	if at["root2"].Y <= at["d1"].Y+at["d1"].Height {
+		t.Fatalf("the second sheet stands below the first: %+v", at["root2"])
+	}
+	got := rows(converted.Report)
+	for code, want := range map[domain.ReportCode]int{
+		domain.ReportNodeNoteLeftOut: 1, domain.ReportIconLeftOut: 2, domain.ReportPageAsFrame: 2,
+	} {
+		if got[code] != want {
+			t.Errorf("%s: %d, want %d", code, got[code], want)
+		}
+	}
+}
+
+func TestXmindEightIsUnsupported(t *testing.T) {
+	if got := refusal(t, source(fixture(t, "xmind8.xmind"))); got.DetailCode != "whiteboards.convert_format_unsupported" || got.Params["format"] != "XMIND_8" {
+		t.Fatalf("got %v %v", got, got.Params)
+	}
+}
+
+func TestValuesBecomeATableOrNotes(t *testing.T) {
+	csv := fixture(t, "values.csv")
+	table := convert(t, source(csv)).Scene.Elements
+	if len(table) != 1 || table[0].Kind != domain.KindTable || table[0].Rows != 3 || table[0].Cols != 3 ||
+		table[0].Cells[1][1] != "Web, App" || table[0].Width != 480 || table[0].Height != 120 || table[0].NoHead {
+		t.Fatalf("table %+v", table)
+	}
+	noHead := source(csv)
+	noHead.HeadRow = false
+	if got := convert(t, noHead).Scene.Elements[0]; !got.NoHead {
+		t.Fatal("a table without a head row says so")
+	}
+	perRow := source(csv)
+	perRow.ValuesAs = domain.ValuesAsNotePerRow
+	notes := convert(t, perRow).Scene.Elements
+	if len(notes) != 2 || notes[0].Text != "Ana\nWeb, App\nyes" || notes[1].X != 180 {
+		t.Fatalf("notes per row %+v", notes)
+	}
+	perCell := source(fixture(t, "values.tsv"))
+	perCell.ValuesAs = domain.ValuesAsNotePerCell
+	converted := convert(t, perCell)
+	cells := converted.Scene.Elements
+	if converted.Format != domain.FormatTSV || len(cells) != 3 || cells[1].X != 180 || cells[2].Y != 180 {
+		t.Fatalf("notes per cell %+v", cells)
+	}
+	var wide strings.Builder
+	for range 101 {
+		wide.WriteString("a,b\n")
+	}
+	if got := refusal(t, source([]byte(wide.String()))); got.DetailCode != "whiteboards.convert_table_too_large" || got.Params["rows"] != "101" {
+		t.Fatalf("got %v %v", got, got.Params)
+	}
+}
+
+func TestPlainTextBecomesNotes(t *testing.T) {
+	converted := convert(t, source(fixture(t, "notes.txt")))
+	notes := converted.Scene.Elements
+	if converted.Format != domain.FormatPlainText || len(notes) != 3 || notes[2].Text != "Plan the week" || notes[1].X != 180 {
+		t.Fatalf("%s %+v", converted.Format, notes)
+	}
+	var many strings.Builder
+	for i := range 5001 {
+		fmt.Fprintf(&many, "note %d\n", i)
+	}
+	if got := refusal(t, source([]byte(many.String()))); got.DetailCode != "whiteboards.convert_too_many_elements" || got.Params["found"] != "5001" {
+		t.Fatalf("got %v %v", got, got.Params)
+	}
+}
+
+func TestLongWordsAreShortenedAndReported(t *testing.T) {
+	converted := convert(t, source([]byte(strings.Repeat("x", 2100)+"\nshort\n")))
+	if len([]rune(converted.Scene.Elements[0].Text)) != 2000 {
+		t.Fatal("the long note is shortened")
+	}
+	row := converted.Report.Approximated()[0]
+	if row.Code != domain.ReportTextShortened || row.Count != 1 || row.ElementIDs[0] != converted.Scene.Elements[0].ID {
+		t.Fatalf("row %+v", row)
+	}
+}
+
+func TestAPictureBecomesItsImage(t *testing.T) {
+	big := convert(t, source(fixture(t, "picture.png"))).Scene.Elements[0]
+	if big.Kind != domain.KindImage || big.Width != 800 || big.Height != 200 || big.Media != repository.SourceRef {
+		t.Fatalf("big %+v", big)
+	}
+	small := convert(t, source(fixture(t, "small.png"))).Scene.Elements[0]
+	if small.Width != 4 || small.Height != 3 {
+		t.Fatalf("small %+v", small)
+	}
+	svg := convert(t, source(fixture(t, "picture.svg")))
+	if svg.Format != domain.FormatPicture || svg.Scene.Elements[0].Width != 320 {
+		t.Fatalf("another SVG is a picture: %+v", svg)
+	}
+	inline := source(fixture(t, "picture.svg"))
+	inline.Uploaded = false
+	if got := refusal(t, inline); got.DetailCode != "whiteboards.convert_source_kind" {
+		t.Fatalf("a picture given as text: %v", got)
+	}
+}
+
+func TestAPdfBecomesItsCard(t *testing.T) {
+	converted := convert(t, source(fixture(t, "card.pdf")))
+	card := converted.Scene.Elements[0]
+	if converted.Format != domain.FormatPDF || card.Kind != domain.KindFile || card.Media != repository.SourceRef ||
+		converted.Report.LeftOut()[0].Code != domain.ReportPdfPagesLeftOut {
+		t.Fatalf("%+v %+v", card, converted.Report.LeftOut())
+	}
+}
+
+func TestTheKindIsRecognisedFromTheContent(t *testing.T) {
+	png, pdf := fixture(t, "small.png"), fixture(t, "card.pdf")
+	cases := []struct {
+		name    string
+		content []byte
+		want    domain.Format
+		refused string
+	}{
+		{"a package", pack(t, `{"format":"hubtask.whiteboard","version":2,"elements":[]}`, nil), domain.FormatNativePackage, ""},
+		{"an XMind file", fixture(t, "mindmap.xmind"), domain.FormatXmind, ""},
+		{"XMind 8", fixture(t, "xmind8.xmind"), "", "whiteboards.convert_format_unsupported"},
+		{"another ZIP", func() []byte {
+			var out bytes.Buffer
+			w := zip.NewWriter(&out)
+			_, _ = w.Create("readme.txt")
+			_ = w.Close()
+			return out.Bytes()
+		}(), "", "whiteboards.convert_format_unsupported"},
+		{"a PDF", pdf, domain.FormatPDF, ""},
+		{"a PNG", png, domain.FormatPicture, ""},
+		{"the native file after a BOM", append([]byte{0xef, 0xbb, 0xbf}, fixture(t, "native-v1.json")...), domain.FormatNative, ""},
+		{"Excalidraw", []byte(`{"type":"excalidraw","elements":[]}`), "", "whiteboards.convert_format_unsupported"},
+		{"Excalidraw's clipboard", []byte(`{"type":"excalidraw/clipboard","elements":[]}`), "", "whiteboards.convert_format_unsupported"},
+		{"tldraw", []byte(`{"tldrawFileFormatVersion":1,"records":[]}`), "", "whiteboards.convert_format_unsupported"},
+		{"JSON Canvas", []byte(`{"nodes":[],"edges":[]}`), "", "whiteboards.convert_format_unsupported"},
+		{"a DOCTYPE", fixture(t, "doctype.opml"), "", "whiteboards.convert_file_unsafe"},
+		{"draw.io", []byte(`<mxfile><diagram/></mxfile>`), "", "whiteboards.convert_format_unsupported"},
+		{"OPML", fixture(t, "outline.opml"), domain.FormatOpml, ""},
+		{"FreeMind", fixture(t, "mindmap.mm"), domain.FormatFreemind, ""},
+		{"another SVG", fixture(t, "picture.svg"), domain.FormatPicture, ""},
+		{"TSV", fixture(t, "values.tsv"), domain.FormatTSV, ""},
+		{"CSV", fixture(t, "values.csv"), domain.FormatCSV, ""},
+		{"Markdown", fixture(t, "outline.md"), domain.FormatMarkdown, ""},
+		{"plain text", fixture(t, "notes.txt"), domain.FormatPlainText, ""},
+		{"no text", []byte{0xff, 0xfe, 0x00, 0x81}, "", "whiteboards.convert_format_unknown"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			converted, err := New().Convert(context.Background(), source(c.content))
+			if c.refused != "" {
+				if got := shared.AsError(err); err == nil || got.DetailCode != c.refused {
+					t.Fatalf("got %v, want %s", err, c.refused)
+				}
+				return
+			}
+			if err != nil || converted.Format != c.want {
+				t.Fatalf("got %s, %v; want %s", converted.Format, err, c.want)
+			}
+		})
+	}
+}
+
+func TestAFormatNamedIsHeldToItsContent(t *testing.T) {
+	named := source(fixture(t, "outline.md"))
+	named.Format = domain.FormatOpml
+	if got := refusal(t, named); got.DetailCode != "whiteboards.convert_file_malformed" || got.Params["format"] != "OPML" {
+		t.Fatalf("got %v", got)
+	}
+	named = source(fixture(t, "values.csv"))
+	named.Format = domain.FormatPlainText
+	if converted := convert(t, named); len(converted.Scene.Elements) != 3 {
+		t.Fatal("a format named skips recognising the kind")
+	}
+}
+
+func TestADoctypeIsRefused(t *testing.T) {
+	for _, content := range []string{
+		string(fixture(t, "doctype.opml")),
+		`<map><!doctype x><node TEXT="a"/></map>`,
+		`<?xml version="1.0"?><!ENTITY x SYSTEM "file:///etc/passwd"><opml/>`,
+	} {
+		named := source([]byte(content))
+		if got := refusal(t, named); got.DetailCode != "whiteboards.convert_file_unsafe" {
+			t.Fatalf("%q: got %v", content, got)
+		}
+		named.Format = domain.FormatFreemind
+		if got := refusal(t, named); got.DetailCode != "whiteboards.convert_file_unsafe" {
+			t.Fatalf("named %q: got %v", content, got)
+		}
+	}
+	if got := refusal(t, source([]byte(`<opml><body><outline text="&undefined;"/></body></opml>`))); got.DetailCode != "whiteboards.convert_file_malformed" {
+		t.Fatalf("an entity XML does not define: %v", got)
+	}
+}
+
+func TestDeepNestingIsRefused(t *testing.T) {
+	deepJSON := `{"format":"hubtask.whiteboard","version":2,"elements":` + strings.Repeat("[", 70) + strings.Repeat("]", 70) + `}`
+	named := source([]byte(deepJSON))
+	named.Format = domain.FormatNative
+	if got := refusal(t, named); got.DetailCode != "whiteboards.convert_too_deep" {
+		t.Fatalf("JSON: %v", got)
+	}
+	deepXML := `<opml><body>` + strings.Repeat(`<outline text="a">`, 70) + strings.Repeat(`</outline>`, 70) + `</body></opml>`
+	if got := refusal(t, source([]byte(deepXML))); got.DetailCode != "whiteboards.convert_too_deep" {
+		t.Fatalf("XML: %v", got)
+	}
+}
+
+func TestAPictureIsJudgedByItsBytes(t *testing.T) {
+	claimed := `<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard" version="2">` +
+		base64.StdEncoding.EncodeToString([]byte(`{"format":"hubtask.whiteboard","version":2,"elements":[{"id":"p","kind":"IMAGE","x":0,"y":0,"width":1,"height":1,"media_id":"0192f000-0000-7000-8000-0000000000a1"}]}`)) +
+		`</hubtask-board></metadata><image href="data:image/png;base64,` + base64.StdEncoding.EncodeToString([]byte("<html><script>x</script></html>")) +
+		`" data-hubtask-id="p"/></svg>`
+	converted := convert(t, source([]byte(claimed)))
+	if len(converted.Pictures) != 0 || rows(converted.Report)[domain.ReportPictureUnreadable] != 1 {
+		t.Fatalf("HTML claiming to be a PNG is no picture: %+v", converted.Pictures)
+	}
+	named := source([]byte("<html>no picture</html>"))
+	named.Format = domain.FormatPicture
+	if got := refusal(t, named); got.DetailCode != "whiteboards.convert_file_malformed" {
+		t.Fatalf("got %v", got)
+	}
+}
+
+// TestNothingIsFetched gives the converter files naming addresses everywhere they can be named: no
+// client exists to call, and each address is reported or ignored, never followed.
+func TestNothingIsFetched(t *testing.T) {
+	converted := convert(t, source(fixture(t, "remote.opml")))
+	if converted.Scene.Elements[0].Text != "Seen" {
+		t.Fatalf("got %q", converted.Scene.Elements[0].Text)
+	}
+	svg := `<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard" version="2">` +
+		base64.StdEncoding.EncodeToString([]byte(`{"format":"hubtask.whiteboard","version":2,"elements":[{"id":"p","kind":"IMAGE","x":0,"y":0,"width":1,"height":1,"media_id":"0192f000-0000-7000-8000-0000000000a1"}]}`)) +
+		`</hubtask-board></metadata><image href="http://127.0.0.1:1/x.png" data-hubtask-id="p"/></svg>`
+	if got := rows(convert(t, source([]byte(svg))).Report); got[domain.ReportRemotePictureLeftOut] != 1 {
+		t.Fatalf("report %+v", got)
+	}
+}
+
+// TestAFileOfFiveThousandObjectsConvertsInFiveSeconds measures a full native file and the largest
+// outline (UC-CNV-11 check 11), each up to three times on a shared runner (ci-cd.md §7).
+func TestAFileOfFiveThousandObjectsConvertsInFiveSeconds(t *testing.T) {
+	var native strings.Builder
+	native.WriteString(`{"format":"hubtask.whiteboard","version":2,"elements":[`)
+	for i := range domain.MaxElements {
+		if i > 0 {
+			native.WriteByte(',')
+		}
+		fmt.Fprintf(&native, `{"id":"n%d","kind":"STICKY","x":%d,"y":%d,"width":160,"height":160,"text":"note %d with a few words on it"}`, i, i%70*180, i/70*180, i)
+	}
+	native.WriteString(`]}`)
+	var outline strings.Builder
+	for i := range domain.MaxOutlineNodes {
+		fmt.Fprintf(&outline, "%s- node %d\n", strings.Repeat("  ", i%5), i)
+	}
+	for _, file := range []struct {
+		name    string
+		content string
+		want    int
+	}{{"native", native.String(), domain.MaxElements}, {"outline", outline.String(), 2*domain.MaxOutlineNodes - domain.MaxOutlineNodes/5}} {
+		t.Run(file.name, func(t *testing.T) {
+			var took time.Duration
+			for range 3 {
+				start := time.Now()
+				converted := convert(t, source([]byte(file.content)))
+				if took = time.Since(start); len(converted.Scene.Elements) != file.want {
+					t.Fatalf("%d objects", len(converted.Scene.Elements))
+				}
+				if took < 5*time.Second {
+					return
+				}
+			}
+			t.Fatalf("took %v", took)
+		})
+	}
+}

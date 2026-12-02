@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package boardfile
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/xml"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
+)
+
+// tick is how often a reader asks whether its deadline passed: every so many objects or tokens.
+const tick = 1000
+
+// tooLarge reports whether an error is the refusal of a bound.
+func tooLarge(err error) bool {
+	refusal := shared.AsError(err)
+	return refusal != nil && refusal.DetailCode == "whiteboards.convert_too_large"
+}
+
+// readUpTo reads at most limit bytes; one byte more is the refusal, never a cut.
+func readUpTo(r io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, domain.ConvertTooLarge(limit)
+	}
+	return data, nil
+}
+
+// decodeJSON walks the document's tokens first, refusing nesting past MaxNesting before anything is
+// unmarshalled, then decodes it into v; a document that does not decode is malformed.
+func decodeJSON(ctx context.Context, data []byte, v any, format domain.Format) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	depth, tokens := 0, 0
+	for {
+		token, err := decoder.Token()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return domain.ConvertMalformed(format)
+		}
+		if tokens++; tokens%tick == 0 {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+		}
+		if delim, ok := token.(json.Delim); ok {
+			switch delim {
+			case '{', '[':
+				if depth++; depth > domain.MaxNesting {
+					return domain.ConvertTooDeep()
+				}
+			default:
+				depth--
+			}
+		}
+	}
+	if err := json.Unmarshal(data, v); err != nil {
+		return domain.ConvertMalformed(format)
+	}
+	return nil
+}
+
+// xmlNode is an element of an XML document read within bounds, or, without a name, a run of its
+// text.
+type xmlNode struct {
+	Name     xml.Name
+	Attr     []xml.Attr
+	Children []*xmlNode
+	Text     string
+}
+
+// attr answers an attribute by its local name.
+func (n *xmlNode) attr(local string) string {
+	for _, a := range n.Attr {
+		if a.Name.Local == local {
+			return a.Value
+		}
+	}
+	return ""
+}
+
+// elements answers the element children of a name, all of them for an empty name.
+func (n *xmlNode) elements(local string) []*xmlNode {
+	var out []*xmlNode
+	for _, child := range n.Children {
+		if child.Name.Local != "" && (local == "" || child.Name.Local == local) {
+			out = append(out, child)
+		}
+	}
+	return out
+}
+
+// declaresTypes reports whether an XML document declares a document type or an entity anywhere,
+// in any case: such a file is refused before it is parsed, so that no entity is ever expanded and
+// nothing a declaration names is ever fetched.
+func declaresTypes(data []byte) bool {
+	lower := bytes.ToLower(data)
+	return bytes.Contains(lower, []byte("<!doctype")) || bytes.Contains(lower, []byte("<!entity"))
+}
+
+// readXML parses a document strictly, without an entity map beyond XML's own five, refusing
+// declarations, nesting past MaxNesting and more than MaxXMLElements elements.
+func readXML(ctx context.Context, data []byte, format domain.Format) (*xmlNode, error) {
+	if declaresTypes(data) {
+		return nil, domain.ConvertUnsafe()
+	}
+	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder.Strict = true
+	var root *xmlNode
+	var open []*xmlNode
+	count := 0
+	for {
+		token, err := decoder.Token()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, domain.ConvertMalformed(format)
+		}
+		switch t := token.(type) {
+		case xml.StartElement:
+			if count++; count > domain.MaxXMLElements {
+				return nil, domain.ConvertTooLarge(domain.MaxXMLElements)
+			}
+			if count%tick == 0 {
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+			}
+			if len(open) >= domain.MaxNesting {
+				return nil, domain.ConvertTooDeep()
+			}
+			node := &xmlNode{Name: t.Name, Attr: t.Copy().Attr}
+			if len(open) == 0 {
+				if root != nil {
+					return nil, domain.ConvertMalformed(format)
+				}
+				root = node
+			} else {
+				parent := open[len(open)-1]
+				parent.Children = append(parent.Children, node)
+			}
+			open = append(open, node)
+		case xml.EndElement:
+			open = open[:len(open)-1]
+		case xml.CharData:
+			if len(open) > 0 {
+				parent := open[len(open)-1]
+				parent.Children = append(parent.Children, &xmlNode{Text: string(t)})
+			}
+		case xml.Directive:
+			return nil, domain.ConvertUnsafe()
+		}
+	}
+	if root == nil {
+		return nil, domain.ConvertMalformed(format)
+	}
+	return root, nil
+}
+
+// xmlRoot answers the local name and namespace of a document's root element without reading it
+// whole; empty for no XML.
+func xmlRoot(data []byte) xml.Name {
+	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder.Strict = true
+	for range tick {
+		token, err := decoder.Token()
+		if err != nil {
+			return xml.Name{}
+		}
+		if start, ok := token.(xml.StartElement); ok {
+			return start.Name
+		}
+	}
+	return xml.Name{}
+}
+
+// openZip reads an archive's directory and refuses one listing more than MaxZipEntries. A name with
+// `..` is no danger here: only entries of known names are ever opened, and nothing is written to a
+// disk.
+func openZip(data []byte, format domain.Format) (*zip.Reader, error) {
+	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil && !errors.Is(err, zip.ErrInsecurePath) {
+		return nil, domain.ConvertMalformed(format)
+	}
+	if len(archive.File) > domain.MaxZipEntries {
+		return nil, domain.ConvertTooLarge(domain.MaxZipEntries)
+	}
+	return archive, nil
+}
+
+// zipEntries answers the entries of each name once; a name listed twice is malformed.
+func zipEntries(archive *zip.Reader, format domain.Format) (map[string]*zip.File, error) {
+	out := make(map[string]*zip.File, len(archive.File))
+	for _, file := range archive.File {
+		if _, seen := out[file.Name]; seen {
+			return nil, domain.ConvertMalformed(format)
+		}
+		out[file.Name] = file
+	}
+	return out, nil
+}
+
+// budget is what a file may still yield in all.
+type budget struct{ left int64 }
+
+// take spends n of the budget, refusing past it.
+func (b *budget) take(n int64) error {
+	if n > b.left {
+		return domain.ConvertTooLarge(domain.MaxArchiveYield)
+	}
+	b.left -= n
+	return nil
+}
+
+// readEntry reads one entry through a bound of its own and the archive's, never trusting the size
+// it declares.
+func readEntry(file *zip.File, limit int64, all *budget, format domain.Format) ([]byte, error) {
+	if limit > all.left {
+		limit = all.left
+	}
+	reader, err := file.Open()
+	if err != nil {
+		return nil, domain.ConvertMalformed(format)
+	}
+	defer func() { _ = reader.Close() }()
+	data, err := readUpTo(reader, limit)
+	if err != nil {
+		if tooLarge(err) {
+			return nil, err
+		}
+		return nil, domain.ConvertMalformed(format)
+	}
+	return data, all.take(int64(len(data)))
+}
+
+// dataPicture decodes a picture's `data:` address within the bounds: each picture at most limit, all
+// of them within the budget. ok is false for an address that is no `data:` one or no base64; the
+// bytes are judged by sniffing, never by the type the address claims.
+func dataPicture(address string, limit int64, all *budget) (data []byte, ok bool, err error) {
+	if !strings.HasPrefix(strings.ToLower(address), "data:") {
+		return nil, false, nil
+	}
+	head, payload, found := strings.Cut(address, ",")
+	if !found || !strings.HasSuffix(strings.ToLower(head), ";base64") {
+		return nil, false, nil
+	}
+	if int64(base64.StdEncoding.DecodedLen(len(payload))) > limit+3 {
+		return nil, false, domain.ConvertTooLarge(limit)
+	}
+	data, err = readUpTo(base64.NewDecoder(base64.StdEncoding, strings.NewReader(payload)), limit)
+	if err != nil {
+		if tooLarge(err) {
+			return nil, false, err
+		}
+		return nil, false, nil
+	}
+	return data, true, all.take(int64(len(data)))
+}
+
+// pictureType answers the type of a picture by its bytes: PNG, JPEG, GIF, WebP, or an SVG, an XML
+// document whose root is `svg`; anything else is no picture.
+func pictureType(data []byte) (string, bool) {
+	head := data
+	if len(head) > 512 {
+		head = head[:512]
+	}
+	switch sniffed := http.DetectContentType(head); sniffed {
+	case "image/png", "image/jpeg", "image/gif", "image/webp":
+		return sniffed, true
+	}
+	trimmed := bytes.TrimLeft(bytes.TrimPrefix(data, bom), " \t\r\n")
+	if bytes.HasPrefix(trimmed, []byte("<")) && !declaresTypes(data) && xmlRoot(trimmed).Local == "svg" {
+		return "image/svg+xml", true
+	}
+	return "", false
+}
+
+var bom = []byte{0xef, 0xbb, 0xbf}
