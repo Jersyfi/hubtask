@@ -7046,6 +7046,7 @@
   "app.view.KANBAN": "Board",
   "app.view.TIMELINE": "Timeline",
   "app.view.CALENDAR": "Calendar",
+  "app.board.group_named": "Group: {name}",
   "app.board.carry_done": "Grouped by open and done. This board has no columns of its own: the collection's columns carry the {level}.",
   "app.board.carry_status": "Grouped by status. This board has no columns of its own: the collection's columns carry the {level}.",
   "app.board.no_one": "No one",

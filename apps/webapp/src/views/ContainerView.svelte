@@ -1625,6 +1625,11 @@
     {/snippet}
     {#snippet barTools()}
       {@render insideToggle()}
+      {#if layout === 'KANBAN' && columnsCarry}
+        <!-- A board of another level groups by state, not by the collection's columns; it names its
+             grouping, which the view panel changes (#s6e). -->
+        <Button size="sm" tone="subtle" icon="layout-grid" aria-expanded={isFilterOpen} onclick={() => (isFilterOpen = true)}>{t('app.board.group_named', { name: fieldLabel(boardColumns.field) })}</Button>
+      {/if}
       {#if isDesk && modulesOn.includes('SERVICE_DESK')}<Button size="sm" tone="subtle" icon="external-link" onclick={() => onnavigate(`/portal/${container.id}`)}>{t('app.nav.open_portal')}</Button>{/if}
     {/snippet}
     {#snippet filterTool()}
@@ -1905,6 +1910,7 @@
       sortFields={sortFields.map((field) => ({ value: field, label: fieldLabel(field) }))}
       fields={listOffer ? offeredFields(listOffer).map((each) => ({ value: each, label: columnLabel(each), isNew: each === 'requester' || each === 'priority' || each === 'sla' || each.startsWith('cf.') })) : []}
       boardFields={boardFields}
+      columnsCarried={columnsCarry ? boardColumns.field : undefined}
       laneParents={aboveShown.map((key, at) => (at === 0 ? { value: 'parent', label: groupingLabel('parent') } : { value: `ancestor.${key}`, label: groupingLabel(`ancestor.${key}`) }))}
       dateFields={dateFields}
       keys={queryKeys}

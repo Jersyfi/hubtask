@@ -40,6 +40,11 @@
     sortFields: readonly Option[];
     fields: readonly Option[];
     boardFields: readonly Option[];
+    /**
+     * On a board of a level other than the board's (scene #s6e), the field its columns are by: the
+     * collection's columns carry another level, so they are not offered, and that field stands chosen.
+     */
+    columnsCarried?: string;
     /** The parent a board may be laned by, where the level it shows has one above (UC-WRK-49 check 2). */
     laneParents?: readonly Option[];
     dateFields: readonly Option[];
@@ -81,6 +86,7 @@
     sortFields,
     fields,
     boardFields,
+    columnsCarried,
     laneParents = [],
     dateFields,
     keys,
@@ -165,6 +171,7 @@
     setup = { ...setup, line: showLine(setup.line, key), ...(key === undefined && isList ? { layout: 'LIST_EXPANDED' } : {}) };
   }
   const isBoard = $derived(setup.layout === 'KANBAN');
+  const columnOptions = $derived(columnsCarried ? boardFields.filter((each) => each.value !== 'bucket_id') : boardFields);
   const conditions = $derived(tokens.length);
   let copied = $state(false);
   async function copy() {
@@ -318,7 +325,7 @@
         <h3 id="viewcfg-board">{t('app.viewcfg.board')}</h3>
         <!-- Lanes before columns, as #s5 draws them: the lanes are what the board is cut by first. -->
         <Select label={t('app.viewcfg.lanes_by')} options={[{ value: '', label: t('app.viewcfg.no_lanes') }, ...laneParents, ...boardFields]} value={setup.lanesBy} data-lanes-by onchange={(event) => (setup = { ...setup, lanesBy: (event.currentTarget as HTMLSelectElement).value })} />
-        <Select label={t('app.viewcfg.columns_by')} options={boardFields} value={setup.columnsBy} onchange={(event) => (setup = { ...setup, columnsBy: (event.currentTarget as HTMLSelectElement).value })} />
+        <Select label={t('app.viewcfg.columns_by')} options={columnOptions} value={columnsCarried && setup.columnsBy === 'bucket_id' ? columnsCarried : setup.columnsBy} onchange={(event) => (setup = { ...setup, columnsBy: (event.currentTarget as HTMLSelectElement).value })} />
         <Switch label={t('app.viewcfg.limits')} checked={setup.limits} onchange={(event) => (setup = { ...setup, limits: (event.currentTarget as HTMLInputElement).checked })} />
         {#if columns && oncolumns}
           <!-- The list's own structure, not this view's: under the grouping, as #s10c 2 draws it. -->

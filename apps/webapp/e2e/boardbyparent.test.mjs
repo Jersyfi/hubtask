@@ -326,6 +326,12 @@ test('chromium: a board of epics has no columns of its own: grouped by open and 
   assert.equal(await page.getByRole('region', { name: 'Done' }).getByRole('link', { name: 'Offline mode', exact: true }).count(), 1);
   assert.equal(await page.getByRole('button', { name: 'Create column' }).count(), 0, 'no column of its own to create');
   assert.equal(await page.getByRole('button', { name: /^Actions for (Open|Done)$/ }).count(), 0, 'no column actions');
+  // #s6e: the bar names the grouping, and the view panel's Columns by offers no collection columns.
+  await page.getByRole('button', { name: 'Group: Done', exact: true }).click();
+  const columnsBy = page.getByRole('combobox', { name: 'Columns by' });
+  await columnsBy.waitFor({ timeout: 5_000 });
+  assert.equal(await columnsBy.inputValue(), 'is_completed', 'Columns by names the grouping the board shows');
+  assert.equal(await columnsBy.locator('option[value="bucket_id"]').count(), 0, 'the collection\'s columns are offered on a board of another level');
   assert.deepEqual(errors(), []);
 });
 
@@ -334,6 +340,7 @@ test('chromium: the board of the board\'s own level keeps its columns and says n
   await page.getByRole('heading', { name: 'To do', exact: true }).waitFor({ timeout: 5_000 });
   assert.equal(reads.findLast((body) => levelOf(body.filter) === 'story' && body.group_by?.field !== 'parent')?.group_by?.field, 'bucket_id');
   assert.equal(await page.getByRole('note').filter({ hasText: 'no columns of its own' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: /^Group: / }).count(), 0, 'a board of its own columns names no grouping in its bar');
 });
 
 /** A card on the board, by its title. */

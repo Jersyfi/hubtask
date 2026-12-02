@@ -7046,6 +7046,7 @@
   "app.view.KANBAN": "Board",
   "app.view.TIMELINE": "Zeitleiste",
   "app.view.CALENDAR": "Kalender",
+  "app.board.group_named": "Gruppieren: {name}",
   "app.board.carry_done": "Nach offen und erledigt gruppiert. Dieses Board hat keine eigenen Spalten: Die Spalten der Sammlung tragen die {level}.",
   "app.board.carry_status": "Nach Status gruppiert. Dieses Board hat keine eigenen Spalten: Die Spalten der Sammlung tragen die {level}.",
   "app.board.no_one": "Niemand",
