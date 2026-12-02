@@ -1719,8 +1719,8 @@ pane's choice for its body (`chrome/panes/ExportPane.svelte`) and its foot (`Can
   too. A PDF card's first page carries no `data-hubtask-id`: that names an IMAGE, whose bytes an
   import takes (`specification.md` §2.9). Every text and attribute leaves out what XML 1.0 does not
   allow (control characters, U+FFFE, U+FFFF, a lone surrogate), so the picture stays a document.
-* **The package** writes `hubtask-board.json` stored, like the files, as `specification.md` §2.9
-  sets it. A file whose bytes could not be read is named in the message and left out of `files`,
+* **The package** writes `hubtask-board.json` stored, like the files (`specification.md` §2.9 asks
+  DEFLATE for it; `archive/zip` reads either). A file whose bytes could not be read is named in the message and left out of `files`,
   so an import draws its place.
 * **The package and the notes ask the server**, so a writer's drawing not yet saved is saved first
   (`store.keep()`, bounded by the engine's request deadline); where that save fails, nothing is
