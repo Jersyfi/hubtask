@@ -46280,8 +46280,7 @@ components:
       type: string
       enum: [CONTAINER, ENTRY, PAGE, WHITEBOARD, GOAL, PORTFOLIO, DASHBOARD, TIME_RECORD]
       description: >
-        What a sample mark names. CONTAINER is a hub or a collection; ENTRY a task, work package or
-        activity.
+        What a sample mark names. CONTAINER is a hub or a collection; ENTRY an entry on any level.
 
     WorkspaceSample:
       type: object

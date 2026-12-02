@@ -29992,7 +29992,7 @@ type WorkspaceQuestion struct {
 type WorkspaceSample struct {
 	Key string `json:"key"`
 
-	// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY a task, work package or activity.
+	// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY an entry on any level.
 	Kind     WorkspaceSampleKind `json:"kind"`
 	ObjectId openapi_types.UUID  `json:"object_id"`
 
@@ -30000,7 +30000,7 @@ type WorkspaceSample struct {
 	Version *int `json:"version"`
 }
 
-// WorkspaceSampleKind What a sample mark names. CONTAINER is a hub or a collection; ENTRY a task, work package or activity.
+// WorkspaceSampleKind What a sample mark names. CONTAINER is a hub or a collection; ENTRY an entry on any level.
 type WorkspaceSampleKind string
 
 // WorkspaceSampleList defines model for WorkspaceSampleList.
@@ -33244,7 +33244,7 @@ type SwitchBackFromOwnDomainParams struct {
 type MarkWorkspaceSampleJSONBody struct {
 	Key string `json:"key"`
 
-	// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY a task, work package or activity.
+	// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY an entry on any level.
 	Kind     WorkspaceSampleKind `json:"kind"`
 	ObjectId openapi_types.UUID  `json:"object_id"`
 
@@ -175274,7 +175274,7 @@ type RemoveWorkspaceSamplesResult struct {
 			Code string `json:"code"`
 			Key  string `json:"key"`
 
-			// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY a task, work package or activity.
+			// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY an entry on any level.
 			Kind     WorkspaceSampleKind `json:"kind"`
 			ObjectId openapi_types.UUID  `json:"object_id"`
 		} `json:"kept"`
@@ -175293,7 +175293,7 @@ func (r RemoveWorkspaceSamplesResult) GetJSON200() *struct {
 		Code string `json:"code"`
 		Key  string `json:"key"`
 
-		// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY a task, work package or activity.
+		// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY an entry on any level.
 		Kind     WorkspaceSampleKind `json:"kind"`
 		ObjectId openapi_types.UUID  `json:"object_id"`
 	} `json:"kept"`
@@ -231216,7 +231216,7 @@ func ParseRemoveWorkspaceSamplesResult(rsp *http.Response) (*RemoveWorkspaceSamp
 				Code string `json:"code"`
 				Key  string `json:"key"`
 
-				// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY a task, work package or activity.
+				// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY an entry on any level.
 				Kind     WorkspaceSampleKind `json:"kind"`
 				ObjectId openapi_types.UUID  `json:"object_id"`
 			} `json:"kept"`
