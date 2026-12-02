@@ -6,7 +6,7 @@
  * pure, so the rules are tested without a browser.
  */
 
-import { DEFAULT_SIZE, MIN_ZOOM, type Box, type Element, type Point, type Viewport } from '@hubtask/whiteboard';
+import { DEFAULT_SIZE, type Box, type Element, type Point, type Viewport } from '@hubtask/whiteboard';
 
 /** The file types drawn as themselves (§8.2); every other file is its card, a HEIC photo included. */
 export const PICTURE_TYPES: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']);
@@ -91,49 +91,78 @@ function areaOf(sizes: readonly { width: number; height: number }[], centres: re
   };
 }
 
-/** The room's margin round an act the view moves to show, in screen pixels. */
+/**
+ * Where a placeholder stands on the board: centred on its box, at least its least size (`least`,
+ * screen pixels) at the zoom - what the next act steps aside from while it uploads.
+ */
+export function standing(box: { x: number; y: number; width: number; height: number }, least: { width: number; height: number }, zoom: number): Box {
+  const width = Math.max(box.width, least.width / zoom);
+  const height = Math.max(box.height, least.height / zoom);
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  return { left: cx - width / 2, top: cy - height / 2, right: cx + width / 2, bottom: cy + height / 2 };
+}
+
+/** The room's margin round an act the view pans to show, in screen pixels. */
 const SHOW_MARGIN = GRID_GAP;
 
 /**
- * One act's boxes laid out where it lands (§8.1, As E.1 built it): the grid at the point, stepped
- * aside from what it would stand on (`aside`), and the view that shows it whole in the room the
- * islands leave (`room`, stage pixels) - the same view where it shows already, else moved to the
- * act and zoomed out as far as it must be. The grid keeps `ceil(√n)` columns unless its
- * placeholders, at least `least` screen pixels wide, would then not fit beside each other: then as
- * many columns as fit, down to one.
+ * The view panned as little as shows `area` (board units) in the room the islands leave (`room`,
+ * stage pixels), at its zoom: undefined where it shows already. Along a side where the area is
+ * larger than the room, its start is shown, and the view stays where the start shows.
+ */
+export function panToShow(area: Box, view: Viewport, room: Box): Viewport | undefined {
+  const z = view.zoom;
+  const along = (start: number, end: number, from: number, to: number) => {
+    const a = start * z;
+    const b = end * z;
+    if (b - a > to - from - 2 * SHOW_MARGIN) return a >= from && a <= to - SHOW_MARGIN ? 0 : a - (from + SHOW_MARGIN);
+    if (a >= from && b <= to) return 0;
+    return a < from ? a - (from + SHOW_MARGIN) : b - (to - SHOW_MARGIN);
+  };
+  const dx = along(area.left - view.x, area.right - view.x, room.left, room.right);
+  const dy = along(area.top - view.y, area.bottom - view.y, room.top, room.bottom);
+  if (dx === 0 && dy === 0) return undefined;
+  return { ...view, x: view.x + dx / z, y: view.y + dy / z };
+}
+
+/**
+ * One act's boxes laid out where it lands (§8.1, As E.1 built it), at the board's zoom - a drop
+ * never zooms. Each box takes a cell at least a placeholder's least size (`least`, screen pixels)
+ * at this zoom, so the placeholders, centred on their boxes, never stand on each other. The grid
+ * keeps `ceil(√n)` columns where it fits the room the islands leave (`room`, stage pixels), else
+ * the fewer columns that show the most placeholders whole; it steps aside from what it would stand on (`aside`), and the view
+ * pans as little as shows it (`panToShow`) only where it does not show as it lands.
  */
 export function actLayout(
   sizes: readonly { width: number; height: number }[], at: Point,
-  options: { view: Viewport; room: Box; least: number; aside: (area: Box) => { dx: number; dy: number } },
+  options: { view: Viewport; room: Box; least: { width: number; height: number }; aside: (area: Box) => { dx: number; dy: number } },
 ): { centres: Point[]; view: Viewport | undefined } {
   const { view, room, least } = options;
   if (sizes.length === 0) return { centres: [], view: undefined };
-  const roomWidth = Math.max(1, room.right - room.left - 2 * SHOW_MARGIN);
-  const roomHeight = Math.max(1, room.bottom - room.top - 2 * SHOW_MARGIN);
-  const zoomFor = (area: Box) => Math.max(MIN_ZOOM, Math.min(view.zoom, roomWidth / Math.max(1, area.right - area.left), roomHeight / Math.max(1, area.bottom - area.top)));
-  let centres: Point[] = [];
-  for (let cols = Math.ceil(Math.sqrt(sizes.length)); cols >= 1; cols -= 1) {
-    centres = gridOf(sizes, at, cols);
-    const narrowest = Math.min(...Array.from({ length: cols }, (_, c) => Math.max(0, ...sizes.filter((_, i) => i % cols === c).map((s) => s.width))));
-    if (cols === 1 || (narrowest + GRID_GAP) * zoomFor(areaOf(sizes, centres)) >= least) break;
-  }
-  const { dx, dy } = options.aside(areaOf(sizes, centres));
-  centres = centres.map((c) => ({ x: c.x + dx, y: c.y + dy }));
-  const area = areaOf(sizes, centres);
   const z = view.zoom;
-  const shown = (b: Box, zoom: number, v: { x: number; y: number }) => {
-    const left = (b.left - v.x) * zoom;
-    // A placeholder is drawn at least `least` wide, from its box's left.
-    const right = Math.max((b.right - v.x) * zoom, left + least);
-    return left >= room.left && right <= room.right && (b.top - v.y) * zoom >= room.top && (b.bottom - v.y) * zoom <= room.bottom;
-  };
-  if (shown(area, z, view)) return { centres, view: undefined };
-  const zoom = zoomFor(area);
-  const middle = { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
-  return {
-    centres,
-    view: { ...view, zoom, x: middle.x - ((room.left + room.right) / 2) / zoom, y: middle.y - ((room.top + room.bottom) / 2) / zoom },
-  };
+  const cells = sizes.map((s) => ({ width: Math.max(s.width, least.width / z), height: Math.max(s.height, least.height / z) }));
+  // The column count that shows the most placeholders whole - as wide as their box, at least the
+  // least size - once the view shows the act's start; between equals, the one that passes the
+  // room's width the least, then the more columns, nearer §8.1's grid.
+  const inRoom = (c: Point, i: number, v: Viewport) => (c.x - cells[i]!.width / 2 - v.x) * z >= room.left && (c.x + cells[i]!.width / 2 - v.x) * z <= room.right
+    && (c.y - v.y) * z - least.height / 2 >= room.top && (c.y - v.y) * z + least.height / 2 <= room.bottom;
+  let chosen = 1;
+  let best = -1;
+  let bestPast = Number.POSITIVE_INFINITY;
+  for (let cols = Math.ceil(Math.sqrt(sizes.length)); cols >= 1; cols -= 1) {
+    const centres = gridOf(cells, at, cols);
+    const area = areaOf(cells, centres);
+    const shown = panToShow(area, view, room) ?? view;
+    const count = centres.filter((c, i) => inRoom(c, i, shown)).length;
+    const past = Math.max(0, (area.right - area.left) * z - (room.right - room.left));
+    if (count > best || (count === best && past < bestPast)) { best = count; bestPast = past; chosen = cols; }
+    if (count === sizes.length) break;
+  }
+  let centres = gridOf(cells, at, chosen);
+  const { dx, dy } = options.aside(areaOf(cells, centres));
+  centres = centres.map((c) => ({ x: c.x + dx, y: c.y + dy }));
+  return { centres, view: panToShow(areaOf(cells, centres), view, room) };
 }
 
 /** How many of a PDF's pages are put as pages at most (§8.4). */

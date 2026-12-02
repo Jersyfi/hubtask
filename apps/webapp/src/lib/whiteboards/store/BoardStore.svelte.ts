@@ -65,7 +65,7 @@ import { boardRoom, clearOf, landingPoint, placed } from './placing.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
 import { uploadLimitOf } from '../../data/media.ts';
-import { actLayout, gridOf as actGrid } from '../media/place.ts';
+import { actLayout, gridOf as actGrid, panToShow, standing } from '../media/place.ts';
 import { Uploads } from '../media/uploads.svelte.ts';
 import { linesOf } from '../media/place.ts';
 
@@ -364,7 +364,8 @@ export class BoardStore {
         this.#showFileHint();
       },
       lay: (sizes, at) => {
-        const { centres, view } = actLayout(sizes, at, { view: this.view, room: this.room(), least: tokenLength('--layout-upload-least'), aside: (area) => this.#aside(area, false) });
+        const least = { width: tokenLength('--layout-upload-least'), height: tokenLength('--layout-upload-least-block') };
+        const { centres, view } = actLayout(sizes, at, { view: this.view, room: this.room(), least, aside: (area) => this.#aside(area, false, this.uploads.placeholders.map((each) => standing(each, least, this.view.zoom))) });
         if (view) this.view = view;
         return centres;
       },
@@ -721,19 +722,17 @@ export class BoardStore {
     return landingPoint(this.view, this.lastPoint, this.room());
   }
 
-  /** How far a box put by an act steps aside, inside the visible room, so it stands on nothing; a frame may lie under notes, a note in a frame. */
-  #aside(placing: Box, isFrame: boolean): { dx: number; dy: number } {
-    const others = this.elements.filter((e) => e.kind !== 'CONNECTOR' && (isFrame || e.kind !== 'FRAME')).map((e) => box(e));
+  /** How far a box put by an act steps aside, inside the visible room, so it stands on nothing - another act's placeholders included; a frame may lie under notes, a note in a frame. */
+  #aside(placing: Box, isFrame: boolean, placeholders: readonly Box[] = []): { dx: number; dy: number } {
+    const others = [...this.elements.filter((e) => e.kind !== 'CONNECTOR' && (isFrame || e.kind !== 'FRAME')).map((e) => box(e)), ...placeholders];
     return clearOf(placing, others, boardRoom(this.view, this.room()));
   }
 
-  /** An act put where it stepped aside, or larger than the room (a PDF's row), shown whole. */
+  /** An act put where it stepped aside, or larger than the room (a PDF's row), shown by a pan alone (§8.1). */
   #showPut(): void {
     const put = this.selected.map((id) => this.byId.get(id) ?? this.model.get(id)).filter((e): e is Element => !!e);
-    if (put.length === 0) return;
-    const area = bounds(put);
-    if (!area) return;
-    const { view } = actLayout([{ width: area.right - area.left, height: area.bottom - area.top }], { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 }, { view: this.view, room: this.room(), least: 0, aside: () => ({ dx: 0, dy: 0 }) });
+    const area = put.length === 0 ? undefined : bounds(put);
+    const view = area ? panToShow(area, this.view, this.room()) : undefined;
     if (view) this.view = view;
   }
 

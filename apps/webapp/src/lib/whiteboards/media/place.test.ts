@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { actLayout, shortOf, GRID_GAP, PAGE_FRAME_GAP, PAGE_FRAME_PAD, gridOf, kindOfFile, linesOf, pageFileName, pagesRow, pictureBox } from './place.ts';
+import { actLayout, panToShow, shortOf, standing, GRID_GAP, PAGE_FRAME_GAP, PAGE_FRAME_PAD, gridOf, kindOfFile, linesOf, pageFileName, pagesRow, pictureBox } from './place.ts';
 
 test('a file is a picture by the five picture types, a PDF asks, everything else is a card - a HEIC photo too', () => {
   for (const type of ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']) assert.equal(kindOfFile(type), 'picture', type);
@@ -79,28 +79,64 @@ test('an act fits by its objects and its files; objects are said first; an unkno
   assert.equal(shortOf({ ...room, objects: Infinity, files: Infinity }, { objects: 1e6, files: 1e6 }), undefined);
 });
 
-test('an act is laid out where it lands: the view stays where it shows the act whole, and moves and zooms out to show it where not (§8.1)', () => {
+test('an act is laid out where it lands at the board\'s zoom: the view stays where the act shows, and only pans where it cannot (§8.1)', () => {
   const view = { x: 0, y: 0, zoom: 1, width: 1440, height: 900 };
   const room = { left: 0, top: 60, right: 1440, bottom: 820 };
-  const still = actLayout([{ width: 300, height: 200 }], { x: 700, y: 400 }, { view, room, least: 220, aside: () => ({ dx: 0, dy: 0 }) });
+  const least = { width: 220, height: 80 };
+  const still = actLayout([{ width: 300, height: 200 }], { x: 700, y: 400 }, { view, room, least, aside: () => ({ dx: 0, dy: 0 }) });
   assert.equal(still.view, undefined);
   assert.deepEqual(still.centres, [{ x: 700, y: 400 }]);
-  // Six large pictures at a phone's width: one column, the view zoomed out to show them whole.
+  // Six large pictures at a phone's width: fewer columns, the zoom kept, the view panned only as far as it must.
   const phone = { x: 0, y: 0, zoom: 1, width: 390, height: 760 };
   const narrow = { left: 0, top: 56, right: 390, bottom: 680 };
   const six = Array.from({ length: 6 }, () => ({ width: 480, height: 320 }));
-  const laid = actLayout(six, { x: 195, y: 360 }, { view: phone, room: narrow, least: 220, aside: () => ({ dx: 0, dy: 0 }) });
-  assert.ok(laid.view, 'the view moves');
-  const v = laid.view;
+  const laid = actLayout(six, { x: 195, y: 360 }, { view: phone, room: narrow, least, aside: () => ({ dx: 0, dy: 0 }) });
   assert.equal(new Set(laid.centres.map((c) => c.x)).size, 1, 'one column');
-  for (const c of laid.centres) {
-    const left = (c.x - 240 - v.x) * v.zoom;
-    const top = (c.y - 160 - v.y) * v.zoom;
-    const bottom = (c.y + 160 - v.y) * v.zoom;
-    assert.ok(left >= narrow.left && left + 220 <= narrow.right && top >= narrow.top && bottom <= narrow.bottom, `a placeholder out of the room: ${JSON.stringify({ left, top, bottom })}`);
+  assert.ok(laid.view, 'the view moves');
+  assert.equal(laid.view.zoom, 1, 'the zoom is kept');
+  // Twelve files far out (20 %): placeholders at least 220 × 80 screen px never stand on each other, the zoom stays.
+  const far = { x: 0, y: 0, zoom: 0.2, width: 1440, height: 900 };
+  const twelve = Array.from({ length: 12 }, (_, i) => (i % 3 === 0 ? { width: 480, height: 48 } : { width: 240, height: 184 }));
+  const out = actLayout(twelve, { x: 3000, y: 2000 }, { view: far, room: boardScreen(far), least, aside: () => ({ dx: 0, dy: 0 }) });
+  assert.ok(out.view === undefined || out.view.zoom === 0.2, 'no zoom for a drop');
+  const shown = out.centres.map((c) => ({ left: (c.x - far.x) * 0.2 - 110, right: (c.x - far.x) * 0.2 + 110, top: (c.y - far.y) * 0.2 - 40, bottom: (c.y - far.y) * 0.2 + 40 }));
+  for (let i = 0; i < shown.length; i += 1) for (let j = i + 1; j < shown.length; j += 1) {
+    const a = shown[i]!; const b = shown[j]!;
+    assert.ok(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5, `placeholders ${i} and ${j} overlap`);
   }
-  // Stepped aside, the act is shown where it went.
-  const moved = actLayout([{ width: 300, height: 200 }], { x: 700, y: 400 }, { view, room, least: 220, aside: () => ({ dx: 5000, dy: 0 }) });
+  // Four large pictures at 100 % where three columns pass the room: two columns, all four in view.
+  const four = actLayout(Array.from({ length: 4 }, () => ({ width: 480, height: 320 })), { x: 700, y: 440 }, { view, room, least, aside: () => ({ dx: 0, dy: 0 }) });
+  assert.equal(new Set(four.centres.map((c) => c.x)).size, 2, 'two columns');
+  // An act that shows where it lands keeps the view, however far out the board is.
+  assert.equal(out.view, undefined);
+  // Stepped aside out of view, the act is shown where it went by a pan alone.
+  const moved = actLayout([{ width: 300, height: 200 }], { x: 700, y: 400 }, { view, room, least, aside: () => ({ dx: 5000, dy: 0 }) });
   assert.deepEqual(moved.centres, [{ x: 5700, y: 400 }]);
-  assert.ok(moved.view && Math.abs((5700 - moved.view.x) * moved.view.zoom - 720) < 1, 'the view centres the act in the room');
+  assert.ok(moved.view && moved.view.zoom === 1 && (5700 + 150 - moved.view.x) <= room.right && (5700 - 150 - moved.view.x) >= room.left, 'panned to show the act');
+});
+
+test('the view is panned as little as shows an act: not at all where it shows, its start where it is larger than the room', () => {
+  const view = { x: 0, y: 0, zoom: 1, width: 1000, height: 800 };
+  const room = { left: 0, top: 0, right: 1000, bottom: 800 };
+  assert.equal(panToShow({ left: 100, top: 100, right: 400, bottom: 300 }, view, room), undefined);
+  // Out to the right by 200: moved 200 and the margin, no more.
+  const right = panToShow({ left: 900, top: 100, right: 1200, bottom: 300 }, view, room);
+  assert.equal(right?.x, 224);
+  assert.equal(right?.y, 0);
+  // A row longer than the room whose start shows: the view stays.
+  assert.equal(panToShow({ left: 200, top: 100, right: 6000, bottom: 600 }, view, room), undefined);
+  // Its start out of view: its start brought in.
+  const row = panToShow({ left: 3000, top: 100, right: 9000, bottom: 600 }, view, room);
+  assert.equal(row?.x, 3000 - 24);
+  assert.equal(row?.zoom, 1);
+});
+
+function boardScreen(v: { width: number; height: number }) {
+  return { left: 0, top: 60, right: v.width, bottom: v.height - 80 };
+}
+
+test('a placeholder stands centred on its box, at least its least size at the zoom, so the next act steps aside from it', () => {
+  assert.deepEqual(standing({ x: 0, y: 0, width: 480, height: 320 }, { width: 220, height: 80 }, 1), { left: 0, top: 0, right: 480, bottom: 320 });
+  // Far out (25 %), a small box's placeholder takes 880 × 320 board units round its centre.
+  assert.deepEqual(standing({ x: 0, y: 0, width: 200, height: 100 }, { width: 220, height: 80 }, 0.25), { left: -340, top: -110, right: 540, bottom: 210 });
 });

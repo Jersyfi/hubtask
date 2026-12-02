@@ -36,7 +36,7 @@
     role="group"
     aria-label={each.name}
     data-board-upload
-    style:transform={`translate(${(each.x - view.x) * view.zoom}px, ${(each.y - view.y) * view.zoom}px)`}
+    style:transform={`translate(${(each.x + each.width / 2 - view.x) * view.zoom}px, ${(each.y + each.height / 2 - view.y) * view.zoom}px)`}
     style:inline-size={`${each.width * view.zoom}px`}
   >
     {#if each.problem}
@@ -71,10 +71,12 @@
 />
 
 <style>
-  /* A placeholder stands at its box, at the board's zoom, on the sunken surface (scene media). */
-  /* At least wide enough for its name, its share and Cancel however far out the board is. */
-  .upload { position: absolute; inset-block-start: 0; inset-inline-start: 0; transform-origin: 0 0; box-sizing: border-box; min-inline-size: var(--layout-upload-least); display: flex; flex-direction: column; gap: var(--sp-050); padding: var(--sp-100) var(--sp-150); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
+  /* A placeholder stands centred on its box, at the board's zoom, on the sunken surface (scene media). */
+  /* At least as large as its name, its share and Cancel need however far out the board is: the act's cells are laid this far apart (place.ts). */
+  .upload { position: absolute; inset-block-start: 0; inset-inline-start: 0; transform-origin: 0 0; box-sizing: border-box; min-inline-size: var(--layout-upload-least); max-inline-size: 100%; min-block-size: var(--layout-upload-least-block); display: flex; flex-direction: column; gap: var(--sp-050); padding: var(--sp-100) var(--sp-150); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
   /* The name in the primary tone, the reason in the secondary, both kept inside the box (scene media). */
+  /* design-system-lint-ignore: centred on its box on the board, whose x runs one way in every language. */
+  .upload { translate: -50% -50%; }
   .upload.failed { border: var(--bw-thick) dashed var(--status-danger-border); border-radius: var(--r-xs); background: var(--status-danger-surface); color: var(--text-primary); }
   .upload.failed .sub { color: var(--text-secondary); font-size: var(--fs-075); overflow-wrap: anywhere; }
   .upload.failed :global(svg) { flex: none; color: var(--status-danger-text); }

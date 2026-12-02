@@ -1418,6 +1418,21 @@ else at the view's centre. Several things put in one act are laid out as a grid 
 never stands on it: the collision rule of §5.6 applies to every placement. A comment's pin stands
 where the comment tool was pressed.
 
+**As E.1 built it: where an act lands, and the view.** A drop never zooms: the board keeps the
+zoom the person chose, and the view moves only where the act cannot be seen where it lands
+(`media/place.ts`, `actLayout`, `panToShow`). Each box of an act takes a cell at least as large as
+a placeholder at the board's zoom (220 × 80 screen pixels, `layout.upload.least` and
+`least-block`), and the placeholder stands centred on its box, so no two placeholders stand on
+each other however far out the board is. The grid keeps `ceil(√n)` columns where they show every
+placeholder in the room the islands leave; else the column count that shows the most of them once
+the view shows the act's start, and between equals the one that passes the room's width the least
+(one column on a phone). The act then steps aside from the board's objects and from the
+placeholders of acts still under way, inside the visible room first. Only then, where the act or
+its start is not in the room, the view is panned as little as shows it - its start where it is
+larger than the room - and once the act is put, the same pan shows what was put (a PDF's row: its
+first pages). Moving and zooming out to show an act whole lost the person's place: six files and then
+twelve dropped at 100 % left the board at 20 %, the twelve placeholders on each other.
+
 ### 8.2 Drop, paste and choosing several
 
 | Way | Events | Read |
