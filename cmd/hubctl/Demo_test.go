@@ -649,44 +649,72 @@ func TestTheShowcaseAddsTheOptionsItUsesAndTakesTheNewestTemplates(t *testing.T)
 	}
 }
 
-// The portfolio's content (`--content portfolio`): the initiative ranks above the epic, each team's
-// epic names an initiative of the portfolio's hub as its parent in another place, and every hub
-// gets its ladder.
+// The portfolio's content (`--content portfolio`): the workspace takes Scrum before the portfolio,
+// so that the initiative ranks above the epic; each hub takes its template, which brings its
+// ladder; each team's epic names an initiative of the portfolio's hub as its parent in another
+// place.
 func TestThePortfoliosEpicsArePartsOfItsInitiatives(t *testing.T) {
 	s := serveShowcase(t)
 	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht", "--content", "portfolio"); code != exitOK {
 		t.Fatalf("exit %d: %s %s", code, out, errOut)
 	}
-	var levels []string
+	var workspace []string
+	atHubs := map[string]int{}
+	for _, plan := range s.plans {
+		key := strings.TrimSuffix(strings.TrimPrefix(plan.path, "/config/templates/"), ":plan")
+		if plan.body["hub_id"] == nil {
+			workspace = append(workspace, key)
+		} else {
+			atHubs[key]++
+		}
+	}
+	if strings.Join(workspace, " ") != "scrum_team portfolio okr" {
+		t.Errorf("the workspace took %v, want Scrum before the portfolio", workspace)
+	}
+	if atHubs["portfolio"] != 1 || atHubs["scrum_team"] != len(demoTeams) || atHubs["okr"] != 1 {
+		t.Errorf("the hubs took %v, want the portfolio's, each team's Scrum and the goals' OKR", atHubs)
+	}
 	initiatives := map[string]bool{}
 	epics := 0
 	for _, w := range s.bodies {
 		switch {
 		case w.path == "/levels":
-			levels = append(levels, fmt.Sprint(w.body["key"], "@", w.body["position"]))
-		case w.path == "/items" && w.body["level"] == "initiative":
+			t.Errorf("a level was written by hand: %v", w.body)
+		case w.path == "/items" && w.body["level"] == "initiatives":
 			initiatives[w.id] = true
-		case w.path == "/items" && w.body["level"] == "epic":
+			if w.body["entry_type"] != "initiative" {
+				t.Errorf("the initiative %q is of the type %v", w.body["title"], w.body["entry_type"])
+			}
+		case w.path == "/items" && w.body["level"] == "epics":
 			epics++
-			if !initiatives[str(w.body["part_of_id"])] {
-				t.Errorf("the epic %q names no initiative as its parent: %v", w.body["title"], w.body["part_of_id"])
+			if !initiatives[str(w.body["part_of_id"])] || w.body["entry_type"] != "epic" {
+				t.Errorf("the epic %q is of the type %v and names %v as its parent", w.body["title"], w.body["entry_type"], w.body["part_of_id"])
 			}
 		}
-	}
-	if strings.Join(levels, " ") != "epic@0 initiative@0" {
-		t.Errorf("the levels were made as %v, want the epic first and the initiative above it", levels)
 	}
 	if len(initiatives) != len(demoInitiatives) || epics != 6 {
 		t.Errorf("%d initiatives and %d epics were made", len(initiatives), epics)
 	}
-	ladders := 0
-	for _, c := range s.changes {
-		if strings.HasSuffix(c.path, "/structure") {
-			ladders++
+	// The done epic is done through its workflow's steps, after its stories.
+	done := ""
+	var steps []string
+	for _, w := range s.bodies {
+		switch {
+		case w.path == "/items" && w.body["title"] == "Abschlag online ändern":
+			done = w.id
+		case done != "" && w.path == "/items/"+done+":step":
+			steps = append(steps, str(w.body["step"]))
+		case done != "" && w.path == "/items/"+done+":complete":
+			t.Errorf("the done epic was completed past its workflow")
 		}
 	}
-	if ladders != 1+len(demoTeams) {
-		t.Errorf("%d hubs got a ladder, want the portfolio's and each team's", ladders)
+	if strings.Join(steps, " ") != strings.Join(epicDone, " ") {
+		t.Errorf("the done epic took the steps %v, want %v", steps, epicDone)
+	}
+	for _, c := range s.changes {
+		if settings, ok := c.body["settings"].(map[string]any); ok && settings["ladder"] != nil {
+			t.Errorf("%s writes a ladder the template brings", c.path)
+		}
 	}
 }
 

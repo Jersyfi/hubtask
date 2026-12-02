@@ -11,9 +11,9 @@ import (
 
 // The demo content per ladder (`hubctl workspace demo --content <set>`): one workspace each for a
 // Scrum team, scaled agile, a portfolio with two team hubs and a classic project, with hubs whose
-// products and options differ. The levels and ladders are written through the level and structure
-// operations: Scrum's, scaled agile's and the portfolio's newest templates name a type with a
-// level's key, which a fresh installation refuses (entry_types.key_taken).
+// products and options differ. Each takes its ladder's template, at the workspace and at the hub,
+// as the gallery does: the template brings the levels, the types, their workflows and the hub's
+// ladder and views; the content adds what a team set up beyond it.
 
 // demoContents are the content sets by name; showcase is the one `make dev` seeds.
 var demoContents = map[string]func(*demo, context.Context){
@@ -76,7 +76,7 @@ func (d *demo) products(ctx context.Context, hub string, on ...string) {
 	}
 }
 
-// ladder gives the hub its ladder; progress counts the parts' progress upwards.
+// ladder gives the hub a ladder of its own; progress counts the parts' progress upwards.
 func (d *demo) ladder(ctx context.Context, hub string, progress bool, rungs ...demoRung) {
 	values := make([]any, len(rungs))
 	for i, r := range rungs {
@@ -89,6 +89,11 @@ func (d *demo) ladder(ctx context.Context, hub string, progress bool, rungs ...d
 	if d.write(ctx, "ladder", "PATCH", "/containers/"+hub+"/structure", map[string]any{"settings": settings}) != nil {
 		d.counts["ladders"]++
 	}
+}
+
+// progress counts the parts' progress upwards at a hub that keeps its template's ladder.
+func (d *demo) progress(ctx context.Context, hub string) {
+	d.write(ctx, "progress", "PATCH", "/containers/"+hub+"/structure", map[string]any{"settings": map[string]any{"counts": map[string]any{"figure": "PROGRESS"}}})
 }
 
 // view saves a view of the hub: shared, everyone who reads the hub sees it (For everyone);
@@ -147,12 +152,19 @@ func (d *demo) tree(ctx context.Context, key, collection, parent, partOf string,
 			if w.points > 0 {
 				d.write(ctx, "estimate", "PUT", "/items/"+id+"/estimate", map[string]any{"unit": "POINTS", "value": w.points})
 			}
-			d.steps(ctx, id, w.steps...)
+			if !w.done {
+				d.steps(ctx, id, w.steps...)
+			}
 		}
 		made = append(made, d.tree(ctx, k, collection, id, "", w.parts)...)
-		if fresh && w.done && len(w.steps) == 0 {
-			// After the parts: a parent completes once what stands under it is done.
-			d.write(ctx, "complete", "POST", "/items/"+id+":complete", map[string]any{})
+		if fresh && w.done {
+			// After the parts: a parent completes once what stands under it is done, through its
+			// workflow's steps where it has them.
+			if len(w.steps) > 0 {
+				d.steps(ctx, id, w.steps...)
+			} else {
+				d.write(ctx, "complete", "POST", "/items/"+id+":complete", map[string]any{})
+			}
 		}
 	}
 	return made
@@ -217,17 +229,14 @@ func (d *demo) notesHub(ctx context.Context, key, name, description string, entr
 	}
 }
 
-var scrumRungs = []demoRung{
-	{key: "epic", shape: "TASK", name: "Epic", children: []string{"task"}, standalone: true},
-	{key: "task", shape: "TASK", name: "Story", children: []string{"work_package"}, standalone: true, board: true, types: []string{"story", "bug"}},
-	{key: "work_package", shape: "WORK_PACKAGE", name: "Sub-task"},
-}
-
 var storyDone = []string{"plan", "start", "review", "finish"}
 var storyRunning = []string{"plan", "start"}
 
+// epicDone are the steps of the epic's workflow to done; scaled agile's story takes the same.
+var epicDone = []string{"start", "finish"}
+
 var demoAppBacklog = []demoWork{
-	{title: "Bezahlen ohne Kundenkonto", level: "epic", who: "Amelia Hughes", parts: []demoWork{
+	{title: "Bezahlen ohne Kundenkonto", level: "epics", kind: "epic", who: "Amelia Hughes", parts: []demoWork{
 		{title: "Als Gast bezahle ich ohne Kundenkonto", kind: "story", who: "Amelia Hughes", points: 5, steps: storyDone, parts: []demoWork{
 			{title: "Gast-Checkout im Server freischalten", shape: "WORK_PACKAGE", done: true},
 			{title: "Formular für die Lieferadresse", shape: "WORK_PACKAGE", done: true}}},
@@ -236,7 +245,7 @@ var demoAppBacklog = []demoWork{
 			{title: "Einwilligungstext mit dem Datenschutz abstimmen", shape: "WORK_PACKAGE"}}},
 		{title: "Die Summe behält den alten Preis, nachdem ein Gutschein entfernt wurde", kind: "bug", who: "Mehmet Yılmaz", points: 2, steps: storyRunning},
 	}},
-	{title: "Anmelden mit Passkey statt Passwort", level: "epic", who: "Mehmet Yılmaz", parts: []demoWork{
+	{title: "Anmelden mit Passkey statt Passwort", level: "epics", kind: "epic", who: "Mehmet Yılmaz", parts: []demoWork{
 		{title: "Passkey im Profil hinzufügen", kind: "story", who: "Mehmet Yılmaz", points: 8, steps: storyRunning, parts: []demoWork{
 			{title: "WebAuthn-Challenge vom Server holen", shape: "WORK_PACKAGE", done: true},
 			{title: "Systemdialog auf iOS anbinden", shape: "WORK_PACKAGE", who: "Mehmet Yılmaz"},
@@ -244,7 +253,7 @@ var demoAppBacklog = []demoWork{
 		{title: "Anmeldung mit Passkey", kind: "story", who: "Mehmet Yılmaz", points: 5},
 		{title: "Wiederherstellung über ein zweites Gerät", kind: "story", points: 3},
 	}},
-	{title: "Barrierefreie App", level: "epic", who: "Sofia Rossi", parts: []demoWork{
+	{title: "Barrierefreie App", level: "epics", kind: "epic", who: "Sofia Rossi", parts: []demoWork{
 		{title: "Dunkelmodus folgt der Systemeinstellung", kind: "story", who: "Jonas Weber", points: 3, steps: storyDone},
 		{title: "Screenreader liest Preise mit Währung vor", kind: "story", who: "Sofia Rossi", points: 2, steps: storyDone},
 		{title: "Bezahlen-Knopf auf kleinen Bildschirmen von der Tastatur verdeckt", kind: "bug", who: "Jonas Weber", points: 1, steps: storyRunning},
@@ -254,7 +263,6 @@ var demoAppBacklog = []demoWork{
 
 func (d *demo) scrumWorkspace(ctx context.Context) {
 	d.modulesOn(ctx)
-	d.level(ctx, "epic", "TASK", "Epic", "Epics", "zap", "", 0, true)
 	if _, held := d.held["hub.app"]; !held {
 		d.take(ctx, "scrum_team", "", false)
 	}
@@ -265,13 +273,7 @@ func (d *demo) scrumWorkspace(ctx context.Context) {
 	if fresh {
 		d.take(ctx, "scrum_team", h, false)
 		d.products(ctx, h, "WORKFLOWS", "PLANNING", "KNOWLEDGE", "POSTS")
-		for _, option := range []string{"own_levels"} {
-			d.option(ctx, h, "WORKFLOWS", option, "ON")
-		}
-		for _, option := range []string{"estimates", "sprints", "releases"} {
-			d.option(ctx, h, "PLANNING", option, "ON")
-		}
-		d.ladder(ctx, h, false, scrumRungs...)
+		d.option(ctx, h, "PLANNING", "releases", "ON")
 	}
 	backlog := d.collection(ctx, "app.backlog", h, "Backlog Team Fjord", "Epics, Stories und Bugs, von oben nach unten priorisiert.")
 	ids := d.tree(ctx, "app", backlog, "", "", demoAppBacklog)
@@ -293,8 +295,7 @@ func (d *demo) scrumWorkspace(ctx context.Context) {
 		d.comment(ctx, "Amelia Hughes", passkey[0], "Android 13 kann Passkeys nur mit aktuellen Play-Diensten – legen wir das als Mindestversion fest?", false)
 		d.comment(ctx, "Mehmet Yılmaz", passkey[0], "Ja, der Anteil ohne aktuelle Play-Dienste liegt unter 2 %.", false)
 	}
-	d.view(ctx, h, "Board nach Epic", "KANBAN", onLevel("task"), map[string]any{"field": "ancestor.epic"}, true)
-	d.view(ctx, h, "Backlog nach Epic", "LIST_COLLAPSED", onLevel("task"), map[string]any{"field": "ancestor.epic"}, true)
+	// The template brings the board and the backlog by epic, the epics' roadmap and the sprint board.
 	d.view(ctx, h, "Sub-tasks nach Story", "KANBAN", onLevel("work_package"), map[string]any{"field": "parent"}, true)
 	d.view(ctx, h, "Meine Stories", "LIST_EXPANDED", mineOn("task"), nil, false)
 	d.view(ctx, h, "Alle Bugs", "LIST_EXPANDED", map[string]any{"field": "entry_type", "op": "EQ", "value": "bug"}, nil, false)
@@ -345,56 +346,48 @@ func (d *demo) scrumNeighbours(ctx context.Context) {
 			{"Ideen für das Offsite", "Stadtführung, Kochkurs oder Segeln?"}})
 }
 
-var scaledRungs = []demoRung{
-	{key: "epic", shape: "TASK", name: "Epic", children: []string{"capability", "feature"}, standalone: true},
-	{key: "capability", shape: "TASK", name: "Capability", children: []string{"feature"}},
-	{key: "feature", shape: "TASK", name: "Feature", children: []string{"task"}, standalone: true},
-	{key: "task", shape: "TASK", name: "Story", children: []string{"work_package"}, standalone: true, board: true},
-	{key: "work_package", shape: "WORK_PACKAGE", name: "Sub-task"},
-}
-
 var demoTrain = []demoWork{
-	{title: "Geschäftskunden registrieren sich selbst", level: "epic", who: "Amelia Hughes", parts: []demoWork{
-		{title: "Verifizierte Firmenkonten", level: "capability", who: "Amelia Hughes", parts: []demoWork{
-			{title: "Handelsregisterauszug hochladen", level: "feature", who: "Priya Natarajan", dated: true, from: -20, to: 12, parts: []demoWork{
-				{title: "Als Konto-Admin lade ich den Auszug als PDF hoch", who: "Mehmet Yılmaz", points: 5, done: true},
-				{title: "Der Upload prüft Format und Größe", who: "Mehmet Yılmaz", points: 3, done: true},
-				{title: "Die Sachbearbeitung sieht offene Prüfungen", who: "Sofia Rossi", points: 5}}},
-			{title: "Umsatzsteuer-Identifikationsnummer prüfen", level: "feature", who: "Lukas Brandt", dated: true, from: 0, to: 30, parts: []demoWork{
-				{title: "Die Nummer gegen das Register prüfen", who: "Lukas Brandt", points: 8},
-				{title: "Das Ergebnis der Prüfung im Profil zeigen", points: 3}}}}},
-		{title: "Kolleginnen und Kollegen einladen", level: "feature", who: "Sofia Rossi", dated: true, from: -30, to: -2, parts: []demoWork{
-			{title: "Als Konto-Admin lade ich Kollegen per Mail ein", who: "Sofia Rossi", points: 3, done: true},
-			{title: "Beim Einladen eine Rolle wählen", who: "Sofia Rossi", points: 5, done: true}}},
+	{title: "Geschäftskunden registrieren sich selbst", level: "epics", kind: "epic", who: "Amelia Hughes", parts: []demoWork{
+		{title: "Verifizierte Firmenkonten", level: "capabilities", kind: "capability", who: "Amelia Hughes", parts: []demoWork{
+			{title: "Handelsregisterauszug hochladen", level: "features", kind: "feature", who: "Priya Natarajan", dated: true, from: -20, to: 12, parts: []demoWork{
+				{title: "Als Konto-Admin lade ich den Auszug als PDF hoch", kind: "train_story", who: "Mehmet Yılmaz", points: 5, done: true, steps: epicDone},
+				{title: "Der Upload prüft Format und Größe", kind: "train_story", who: "Mehmet Yılmaz", points: 3, done: true, steps: epicDone},
+				{title: "Die Sachbearbeitung sieht offene Prüfungen", kind: "train_story", who: "Sofia Rossi", points: 5}}},
+			{title: "Umsatzsteuer-Identifikationsnummer prüfen", level: "features", kind: "feature", who: "Lukas Brandt", dated: true, from: 0, to: 30, parts: []demoWork{
+				{title: "Die Nummer gegen das Register prüfen", kind: "train_story", who: "Lukas Brandt", points: 8},
+				{title: "Das Ergebnis der Prüfung im Profil zeigen", kind: "train_story", points: 3}}}}},
+		{title: "Kolleginnen und Kollegen einladen", level: "features", kind: "feature", who: "Sofia Rossi", dated: true, from: -30, to: -2, parts: []demoWork{
+			{title: "Als Konto-Admin lade ich Kollegen per Mail ein", kind: "train_story", who: "Sofia Rossi", points: 3, done: true, steps: epicDone},
+			{title: "Beim Einladen eine Rolle wählen", kind: "train_story", who: "Sofia Rossi", points: 5, done: true, steps: epicDone}}},
 	}},
-	{title: "Sendungen in Echtzeit verfolgen", level: "epic", who: "Lukas Brandt", parts: []demoWork{
-		{title: "Live-Karte im Kundenportal", level: "feature", who: "Mehmet Yılmaz", dated: true, from: -10, to: 25, parts: []demoWork{
-			{title: "Die Position alle 60 Sekunden aktualisieren", who: "Mehmet Yılmaz", points: 5, done: true, parts: []demoWork{
+	{title: "Sendungen in Echtzeit verfolgen", level: "epics", kind: "epic", who: "Lukas Brandt", parts: []demoWork{
+		{title: "Live-Karte im Kundenportal", level: "features", kind: "feature", who: "Mehmet Yılmaz", dated: true, from: -10, to: 25, parts: []demoWork{
+			{title: "Die Position alle 60 Sekunden aktualisieren", kind: "train_story", who: "Mehmet Yılmaz", points: 5, done: true, steps: epicDone, parts: []demoWork{
 				{title: "Einen Kanal je Sendung öffnen", shape: "WORK_PACKAGE", done: true},
 				{title: "Kartenkacheln zwischenspeichern", shape: "WORK_PACKAGE", done: true}}},
-			{title: "Die Ankunftszeit aus Verkehrsdaten berechnen", who: "Amelia Hughes", points: 8, parts: []demoWork{
+			{title: "Die Ankunftszeit aus Verkehrsdaten berechnen", kind: "train_story", who: "Amelia Hughes", points: 8, parts: []demoWork{
 				{title: "Verkehrsdaten stündlich laden", shape: "WORK_PACKAGE", who: "Amelia Hughes"}}}}},
-		{title: "Benachrichtigung bei Verspätung", level: "feature", dated: true, from: 20, to: 50, parts: []demoWork{
-			{title: "Push-Nachricht bei mehr als 30 Minuten Verspätung", points: 3}}},
+		{title: "Benachrichtigung bei Verspätung", level: "features", kind: "feature", dated: true, from: 20, to: 50, parts: []demoWork{
+			{title: "Push-Nachricht bei mehr als 30 Minuten Verspätung", kind: "train_story", points: 3}}},
 	}},
 }
 
 func (d *demo) scaledWorkspace(ctx context.Context) {
 	d.modulesOn(ctx)
-	d.level(ctx, "epic", "TASK", "Epic", "Epics", "zap", "", 0, true)
-	d.level(ctx, "capability", "TASK", "Capability", "Capabilities", "layers", "", 1, false)
-	d.level(ctx, "feature", "TASK", "Feature", "Features", "box", "", 2, true)
+	if _, held := d.held["hub.train"]; !held {
+		d.take(ctx, "scaled_agile", "", false)
+	}
 	h, fresh := d.hub(ctx, "train", "Release Train Kundenportal", "Drei Teams planen gemeinsam in Planungsintervallen von zehn Wochen.", "train-front", "blue")
 	if h == "" {
 		return
 	}
 	if fresh {
+		d.take(ctx, "scaled_agile", h, false)
 		d.products(ctx, h, "WORKFLOWS", "PLANNING", "TIME")
-		d.option(ctx, h, "WORKFLOWS", "own_levels", "ON")
 		d.option(ctx, h, "PLANNING", "estimates", "ON")
 		d.option(ctx, h, "PLANNING", "sprints", "ON")
 		d.option(ctx, h, "TIME", "timesheets", "ON")
-		d.ladder(ctx, h, true, scaledRungs...)
+		d.progress(ctx, h)
 	}
 	backlog := d.collection(ctx, "train.backlog", h, "Train-Backlog", "Epics, Capabilities, Features und die Stories der Teams.")
 	ids := d.tree(ctx, "train", backlog, "", "", demoTrain)
@@ -410,9 +403,7 @@ func (d *demo) scaledWorkspace(ctx context.Context) {
 	if feature := titled(demoTrain, ids, "Umsatzsteuer-Identifikationsnummer prüfen"); len(feature) == 1 {
 		d.comment(ctx, "Lukas Brandt", feature[0], "Das Register ist nachts oft nicht erreichbar – wir brauchen eine Warteschlange mit Wiederholung.", false)
 	}
-	d.view(ctx, h, "Programm-Board nach Feature", "KANBAN", onLevel("task"), map[string]any{"field": "ancestor.feature"}, true)
-	d.view(ctx, h, "Features nach Epic", "LIST_COLLAPSED", onLevel("feature"), map[string]any{"field": "ancestor.epic"}, true)
-	d.view(ctx, h, "Roadmap der Features", "TIMELINE", onLevel("feature"), nil, true)
+	// The template brings the programme board by feature, the features by epic and the roadmap.
 	d.view(ctx, h, "Meine Stories", "LIST_EXPANDED", mineOn("task"), nil, false)
 
 	if pi, fresh := d.hub(ctx, "pi", "PI-Planung", "Das Programmboard und die Risiken des Planungsintervalls.", "presentation", "violet"); pi != "" {
@@ -445,8 +436,6 @@ func (d *demo) scaledWorkspace(ctx context.Context) {
 		[][2]string{{"Notizen System-Demo", "Die Live-Karte kam gut an; Wunsch: Filter nach Depot."}})
 }
 
-var portfolioRung = demoRung{key: "initiative", shape: "TASK", name: "Initiative", standalone: true, board: true}
-
 // demoTeams are the team hubs of the portfolio: each epic is part of an initiative of the
 // portfolio's hub, by the initiative's place in demoInitiatives.
 var demoTeams = []struct {
@@ -456,57 +445,55 @@ var demoTeams = []struct {
 	products                            []string
 }{
 	{"netz", "Team Netz", "Messstellen, Gateways und Störungen aus dem Netz.", "zap", "orange", []demoWork{
-		{title: "Zähler-Gateways anbinden", level: "epic", who: "Mehmet Yılmaz", parts: []demoWork{
+		{title: "Zähler-Gateways anbinden", level: "epics", kind: "epic", who: "Mehmet Yılmaz", parts: []demoWork{
 			{title: "Gateway meldet Messwerte alle 15 Minuten", kind: "story", who: "Mehmet Yılmaz", points: 5, steps: storyDone},
 			{title: "Zertifikate der Gateways erneuern", kind: "story", who: "Jonas Weber", points: 3, steps: storyDone},
 			{title: "Ausfall eines Gateways melden", kind: "story", points: 5, steps: storyRunning}}},
-		{title: "Einbautermine planen", level: "epic", who: "Lukas Brandt", parts: []demoWork{
+		{title: "Einbautermine planen", level: "epics", kind: "epic", who: "Lukas Brandt", parts: []demoWork{
 			{title: "Termine mit den Monteuren abstimmen", kind: "story", who: "Lukas Brandt", points: 8}}},
-		{title: "Störungen aus dem Netz automatisch melden", level: "epic", who: "Mehmet Yılmaz", parts: []demoWork{
+		{title: "Störungen aus dem Netz automatisch melden", level: "epics", kind: "epic", who: "Mehmet Yılmaz", parts: []demoWork{
 			{title: "Störung aus der Leitwarte übernehmen", kind: "story", points: 5, steps: storyDone}}},
 	}, []int{0, 0, 2}, []string{"WORKFLOWS", "PLANNING", "KNOWLEDGE"}},
 	{"kunden", "Team Kundenservice", "Das Kundenportal und die Wege zu uns.", "users", "green", []demoWork{
-		{title: "Anmelden und eigene Daten einsehen", level: "epic", who: "Sofia Rossi", parts: []demoWork{
+		{title: "Anmelden und eigene Daten einsehen", level: "epics", kind: "epic", who: "Sofia Rossi", parts: []demoWork{
 			{title: "Anmeldung mit Kundennummer", kind: "story", who: "Sofia Rossi", points: 3, steps: storyDone},
 			{title: "Verbrauch der letzten zwölf Monate zeigen", kind: "story", who: "Amelia Hughes", points: 5, steps: storyRunning}}},
-		{title: "Abschlag online ändern", level: "epic", who: "Amelia Hughes", done: true, parts: []demoWork{
+		{title: "Abschlag online ändern", level: "epics", kind: "epic", who: "Amelia Hughes", done: true, steps: epicDone, parts: []demoWork{
 			{title: "Neuen Abschlag vorschlagen", kind: "story", who: "Amelia Hughes", points: 3, steps: storyDone},
 			{title: "Änderung schriftlich bestätigen", kind: "story", points: 2, steps: storyDone}}},
-		{title: "Störung per App melden", level: "epic", who: "Sofia Rossi", parts: []demoWork{
+		{title: "Störung per App melden", level: "epics", kind: "epic", who: "Sofia Rossi", parts: []demoWork{
 			{title: "Störung mit Foto und Standort melden", kind: "story", points: 8}}},
 	}, []int{1, 1, 2}, []string{"WORKFLOWS", "PLANNING", "WHITEBOARD"}},
 }
 
 var demoInitiatives = []demoWork{
-	{title: "Smarte Zähler bis Ende 2027", level: "initiative", who: "Lukas Brandt", dated: true, from: -120, to: 390},
-	{title: "Neues Kundenportal", level: "initiative", who: "Amelia Hughes", dated: true, from: -60, to: 150},
-	{title: "Störungen in einer Stunde beheben", level: "initiative", who: "Priya Natarajan", dated: true, from: -30, to: 240},
+	{title: "Smarte Zähler bis Ende 2027", level: "initiatives", kind: "initiative", who: "Lukas Brandt", dated: true, from: -120, to: 390},
+	{title: "Neues Kundenportal", level: "initiatives", kind: "initiative", who: "Amelia Hughes", dated: true, from: -60, to: 150},
+	{title: "Störungen in einer Stunde beheben", level: "initiatives", kind: "initiative", who: "Priya Natarajan", dated: true, from: -30, to: 240},
 }
 
 func (d *demo) portfolioWorkspace(ctx context.Context) {
 	d.modulesOn(ctx)
 	if _, held := d.held["hub.portfolio"]; !held {
+		// The portfolio after Scrum: its initiative takes the first rank, above the epic, as a
+		// part ranks below its parent in another place.
 		d.take(ctx, "scrum_team", "", false)
+		d.take(ctx, "portfolio", "", false)
 		d.take(ctx, "okr", "", false)
 	}
-	// The initiative above the epic: a part ranks below its parent in another place.
-	d.level(ctx, "epic", "TASK", "Epic", "Epics", "zap", "", 0, true)
-	d.level(ctx, "initiative", "TASK", "Initiative", "Initiativen", "compass", "", 0, true)
 	p, fresh := d.hub(ctx, "portfolio", "Portfolio Digitalisierung", "Die Initiativen, über die die Geschäftsführung entscheidet; ihre Teile liegen bei den Teams.", "compass", "violet")
 	if p == "" {
 		return
 	}
 	if fresh {
+		d.take(ctx, "portfolio", p, false)
 		d.products(ctx, p, "WORKFLOWS", "GOALS", "INSIGHT")
-		d.option(ctx, p, "WORKFLOWS", "own_levels", "ON")
-		d.ladder(ctx, p, false, portfolioRung)
 	}
 	initiatives := d.collection(ctx, "portfolio.initiatives", p, "Initiativen", "")
 	ini := d.tree(ctx, "portfolio", initiatives, "", "", demoInitiatives)
 	if fresh {
-		d.view(ctx, p, "Initiativen mit Fortschritt", "LIST_EXPANDED", onLevel("initiative"), nil, true)
-		d.view(ctx, p, "Roadmap der Initiativen", "TIMELINE", onLevel("initiative"), nil, true)
-		d.view(ctx, p, "Meine Initiativen", "LIST_EXPANDED", mineOn("initiative"), nil, false)
+		// The template brings the initiatives with progress and their roadmap.
+		d.view(ctx, p, "Meine Initiativen", "LIST_EXPANDED", mineOn("initiatives"), nil, false)
 	}
 	for _, team := range demoTeams {
 		h, fresh := d.hub(ctx, team.key, team.name, team.description, team.icon, team.color)
@@ -516,10 +503,7 @@ func (d *demo) portfolioWorkspace(ctx context.Context) {
 		if fresh {
 			d.take(ctx, "scrum_team", h, false)
 			d.products(ctx, h, team.products...)
-			d.option(ctx, h, "WORKFLOWS", "own_levels", "ON")
-			d.option(ctx, h, "PLANNING", "estimates", "ON")
-			d.option(ctx, h, "PLANNING", "sprints", "ON")
-			d.ladder(ctx, h, true, scrumRungs...)
+			d.progress(ctx, h)
 		}
 		backlog := d.collection(ctx, team.key+".backlog", h, "Backlog "+team.name, "")
 		var ids []string
@@ -536,7 +520,6 @@ func (d *demo) portfolioWorkspace(ctx context.Context) {
 				open = append(open, titled([]demoWork{epic}, ids, storyTitles(epic, storyRunning)...)...)
 			}
 			d.sprint(ctx, backlog, "Sprint 8", "", -7, 6, open, "running")
-			d.view(ctx, h, "Board nach Epic", "KANBAN", onLevel("task"), map[string]any{"field": "ancestor.epic"}, true)
 		}
 	}
 	d.goalsHub(ctx)
