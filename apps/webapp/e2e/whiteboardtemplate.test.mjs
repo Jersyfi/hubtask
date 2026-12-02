@@ -45,7 +45,7 @@ test('chromium: choosing templates in the gallery puts nothing; the button puts 
   assert.equal(await objects(), 0);
 
   await page.locator('[data-board-insert]').click();
-  await page.getByRole('menuitem', { name: 'Put a template on the board…' }).click();
+  await page.getByRole('menuitem', { name: 'Template' }).click();
   const dialog = page.getByRole('dialog', { name: 'Put a template on the board…' });
   await dialog.waitFor({ timeout: 5_000 });
   // The gallery is a choice: radios, one checked at a time.

@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+/**
+ * Files dropped, pasted or chosen on a board (`specification-client.md` §8.2–§8.4): each lands at
+ * its place in one act's grid, a placeholder stands there while it uploads - its name, how much is
+ * sent, *Cancel* - and the object is put in one step once the board holds the file. A failure stays
+ * on its placeholder with the reason, *Try again* and *Remove*; nothing else of the board waits.
+ * A PDF first asks how it lands: as its card, or as its pages, each a picture in a frame.
+ * Placeholders are this screen's own: they never enter the live document.
+ */
+
+import { DEFAULT_SIZE, elementId, type Element, type Point } from '@hubtask/whiteboard';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+
+import { media } from '../../data/media.svelte.ts';
+import { whiteboards } from '../../data/whiteboards.svelte.ts';
+import { drawPage, openPdf } from '../../files/pdf.ts';
+import { messages, t } from '../../i18n/i18n.svelte.ts';
+import { renderProblem } from '../../problem.ts';
+import { naturalSize } from './natural.ts';
+import { PDF_PAGES_MOST, PDF_PAGE_WIDTH, PICTURE_TYPES, gridOf, kindOfFile, pageFileName, pagesRow, pictureBox } from './place.ts';
+
+/** One file on its way: where it stands on the board, how far it is, and why it failed. */
+export interface Placeholder {
+  readonly id: string;
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  sent: number;
+  total: number;
+  /** A PDF put as its pages: how many of them are up. */
+  readonly isPages: boolean;
+  problem: string | undefined;
+}
+
+/** A PDF waiting for its small menu: as its card or as its pages (§8.4). */
+export interface PdfAsked {
+  readonly name: string;
+  readonly pages: number;
+  readonly client: Point;
+}
+
+/** What the board lends the uploads: its id and the one step that puts objects. */
+export interface UploadHost {
+  readonly boardId: string;
+  /** Puts objects in one step, choosing them and saying `said`; they step aside from what they would stand on. */
+  put(elements: Element[], said: string): void;
+}
+
+interface Waiting {
+  readonly file: File;
+  readonly doc: PDFDocumentProxy;
+  readonly centre: Point;
+  readonly client: Point;
+}
+
+/** Pages are uploaded at most two at a time while the next is drawn (§8.4). */
+const PAGE_UPLOADS = 2;
+
+export class Uploads {
+  /** Every placeholder on the board now, in the order they were put. */
+  placeholders = $state<Placeholder[]>([]);
+  /** The PDF whose small menu is open; the others wait their turn. */
+  asking = $state.raw<PdfAsked | undefined>(undefined);
+
+  readonly #host: UploadHost;
+  readonly #aborts = new Map<string, AbortController>();
+  readonly #retries = new Map<string, () => void>();
+  readonly #pdfs: Waiting[] = [];
+
+  constructor(host: UploadHost) {
+    this.#host = host;
+  }
+
+  /**
+   * Files put in one act at a board point: their boxes as a grid centred there, in the order given
+   * (§8.1). `client` is where a PDF's small menu opens.
+   */
+  async putFiles(files: readonly File[], at: Point, client: Point): Promise<void> {
+    if (files.length === 0) return;
+    const sizes = await Promise.all(files.map(async (file) => (kindOfFile(file.type) === 'picture' ? pictureBox(await naturalSize(file)) : { ...DEFAULT_SIZE.FILE })));
+    const centres = gridOf(sizes, at);
+    const pdfs: Promise<void>[] = [];
+    files.forEach((file, i) => {
+      const centre = centres[i]!;
+      const size = sizes[i]!;
+      if (kindOfFile(file.type) === 'pdf') pdfs.push(this.#askPdf(file, centre, client));
+      else void this.#upload(file, centre, size);
+    });
+    await Promise.all(pdfs);
+  }
+
+  /** Cancels an upload or a PDF's pages: what was sent is left to the reconciliation (§8.4). */
+  cancel(id: string): void {
+    this.#aborts.get(id)?.abort();
+    this.#forget(id);
+  }
+
+  /** A failed upload tried again at its place. */
+  retry(id: string): void {
+    const again = this.#retries.get(id);
+    this.#forget(id);
+    again?.();
+  }
+
+  /** A failed upload taken off the board. */
+  remove(id: string): void {
+    this.#forget(id);
+  }
+
+  /** The open PDF's small menu chose: its card, its pages (the first 50 of a longer one), or nothing. */
+  choosePdf(how: 'card' | 'pages' | 'none'): void {
+    const waiting = this.#pdfs.shift();
+    this.asking = undefined;
+    if (waiting) {
+      if (how === 'card') {
+        void waiting.doc.destroy();
+        void this.#upload(waiting.file, waiting.centre, { ...DEFAULT_SIZE.FILE });
+      } else if (how === 'pages') void this.#putPages(waiting);
+      else void waiting.doc.destroy();
+    }
+    this.#askNext();
+  }
+
+  #forget(id: string): void {
+    this.#aborts.delete(id);
+    this.#retries.delete(id);
+    this.placeholders = this.placeholders.filter((each) => each.id !== id);
+  }
+
+  #placeholder(name: string, centre: Point, size: { width: number; height: number }, isPages = false): Placeholder {
+    const placeholder: Placeholder = {
+      id: elementId(), name, x: Math.round(centre.x - size.width / 2), y: Math.round(centre.y - size.height / 2), width: size.width, height: size.height,
+      sent: 0, total: 0, isPages, problem: undefined,
+    };
+    this.placeholders = [...this.placeholders, placeholder];
+    // The state's own proxy, so progress written to it is drawn.
+    return this.placeholders.at(-1)!;
+  }
+
+  /** One file up and onto the board: a picture as itself, anything else as its card (by the type the server judged). */
+  async #upload(file: File, centre: Point, size: { width: number; height: number }): Promise<void> {
+    const placeholder = this.#placeholder(file.name, centre, size);
+    const controller = new AbortController();
+    const key = crypto.randomUUID();
+    this.#aborts.set(placeholder.id, controller);
+    this.#retries.set(placeholder.id, () => void this.#upload(file, centre, size));
+    try {
+      const object = await media.upload(file, 'ATTACHMENT', {
+        idempotencyKey: key,
+        signal: controller.signal,
+        onProgress: (sent, total) => { placeholder.sent = sent; placeholder.total = total; },
+      });
+      await whiteboards.placeMedia(this.#host.boardId, object.id);
+      if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
+      const isPicture = PICTURE_TYPES.has(object.content_type ?? '');
+      const box = isPicture ? size : DEFAULT_SIZE.FILE;
+      this.#forget(placeholder.id);
+      this.#host.put(
+        [{ id: elementId(), kind: isPicture ? 'IMAGE' : 'FILE', x: Math.round(centre.x - box.width / 2), y: Math.round(centre.y - box.height / 2), width: box.width, height: box.height, media_id: object.id }],
+        t('app.whiteboards.file_put', { name: file.name }),
+      );
+    } catch (error) {
+      if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
+      placeholder.problem = renderProblem(error as never, messages).message;
+    }
+  }
+
+  /** A PDF read from the file itself for its pages' count, then asked about (§8.4); one that cannot be read is its card. */
+  async #askPdf(file: File, centre: Point, client: Point): Promise<void> {
+    let doc: PDFDocumentProxy;
+    try {
+      doc = await openPdf(await file.arrayBuffer());
+    } catch {
+      void this.#upload(file, centre, { ...DEFAULT_SIZE.FILE });
+      return;
+    }
+    this.#pdfs.push({ file, doc, centre, client });
+    if (!this.asking) this.#askNext();
+  }
+
+  #askNext(): void {
+    const next = this.#pdfs[0];
+    this.asking = next ? { name: next.file.name, pages: next.doc.numPages, client: next.client } : undefined;
+  }
+
+  /**
+   * A PDF's pages, one after the other on one canvas at 1,200 pixels and a ratio of 1, each a JPEG
+   * uploaded while the next is drawn (two at most at once); every page put in one step once all are
+   * up, each in a frame in a row from the PDF's place (§8.4).
+   */
+  async #putPages(waiting: Waiting): Promise<void> {
+    const { file, doc } = waiting;
+    const count = Math.min(doc.numPages, PDF_PAGES_MOST);
+    const placeholder = this.#placeholder(file.name, waiting.centre, { ...DEFAULT_SIZE.FILE }, true);
+    placeholder.total = count;
+    const controller = new AbortController();
+    this.#aborts.set(placeholder.id, controller);
+    const pages: { mediaId: string; width: number; height: number }[] = [];
+    const running = new Set<Promise<void>>();
+    const canvas = document.createElement('canvas');
+    try {
+      for (let n = 1; n <= count; n += 1) {
+        if (controller.signal.aborted) return;
+        await drawPage(doc, n, canvas, PDF_PAGE_WIDTH, { ratio: 1, isFreed: true });
+        const size = { width: canvas.width, height: canvas.height };
+        const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
+        if (!blob) throw new Error('whiteboard: a page could not be drawn');
+        while (running.size >= PAGE_UPLOADS) await Promise.race(running);
+        if (controller.signal.aborted) return;
+        const page = new File([blob], pageFileName(file.name, n), { type: 'image/jpeg' });
+        const at = n - 1;
+        const up: Promise<void> = media.upload(page, 'ATTACHMENT', { idempotencyKey: crypto.randomUUID(), signal: controller.signal })
+          .then((object) => { pages[at] = { mediaId: object.id, ...size }; placeholder.sent += 1; })
+          .finally(() => running.delete(up));
+        running.add(up);
+      }
+      await Promise.all(running);
+      if (controller.signal.aborted) return;
+      for (const page of pages) await whiteboards.placeMedia(this.#host.boardId, page.mediaId);
+      if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
+      this.#forget(placeholder.id);
+      const topLeft = { x: placeholder.x, y: placeholder.y };
+      this.#host.put(pagesRow(pages, topLeft, (n) => t('app.whiteboards.pdf_page', { n: String(n) }), () => elementId()), t('app.whiteboards.pdf_pages_put', { count: String(pages.length) }));
+    } catch (error) {
+      if (controller.signal.aborted || !this.#aborts.has(placeholder.id)) return;
+      this.#retries.set(placeholder.id, () => void this.#askPdf(file, waiting.centre, waiting.client));
+      placeholder.problem = renderProblem(error as never, messages).message;
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+      void doc.destroy();
+    }
+  }
+}

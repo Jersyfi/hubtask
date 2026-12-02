@@ -46,12 +46,15 @@
     ...(viewport.isCompact
       ? [{ id: 'redo', label: t('app.whiteboards.redo'), icon: 'redo-2' as const, disabledReason: store.canRedo ? undefined : t('app.whiteboards.nothing_to_redo') }]
       : []),
+    // Scene dock's order: what is made here, then what comes from Hubtask, then the emoji and a
+    // template. *Page or whiteboard* comes with the page and board cards, *Import …* with the import (§8 of the build plan).
     { id: 'table', hasSeparatorBefore: foldedTools.length > 0, label: t('app.whiteboards.put_table'), icon: 'table' },
+    { id: 'file', label: t('app.whiteboards.put_file'), icon: 'image', description: t('app.whiteboards.put_file_hint') },
     { id: 'tool:LINK', label: t('app.whiteboards.tool_link'), icon: 'link' },
-    { id: 'file', label: store.isUploading ? t('app.whiteboards.uploading') : t('app.whiteboards.put_file'), icon: 'paperclip', disabledReason: store.isUploading ? t('app.whiteboards.uploading') : undefined },
-    { id: 'entry', label: t('app.whiteboards.put_entry'), icon: 'square-check' },
+    { id: 'entry', label: t('app.whiteboards.put_entry_short'), icon: 'square-check', description: t('app.whiteboards.put_entry_hint'), hasSeparatorBefore: true },
+    { id: 'emoji', label: t('app.whiteboards.put_emoji'), icon: 'smile', hasSeparatorBefore: true },
     // Templates wait for a larger screen (§7 Whiteboard).
-    ...(viewport.isCompact ? [] : [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const, hasSeparatorBefore: true }]),
+    ...(viewport.isCompact ? [] : [{ id: 'template', label: t('app.whiteboards.put_template'), icon: 'layout-template' as const }]),
   ]);
 
   // *Insert*'s items in the palette too (§11.4), while the board is open and its person may write.
@@ -64,6 +67,7 @@
     else if (id === 'table') store.pickTool('TABLE', false);
     else if (id === 'file') store.chooseFile();
     else if (id === 'entry') store.isPickingEntry = true;
+    else if (id === 'emoji') store.isPickingEmoji = true;
     else if (id === 'template') store.isTemplating = true;
   }
 </script>

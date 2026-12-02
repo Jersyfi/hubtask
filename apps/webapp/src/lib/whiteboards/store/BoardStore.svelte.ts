@@ -62,9 +62,12 @@ import type { Gesture, Tool } from '../tools/types.ts';
 import { boardRoom, clearOf, landingPoint, placed } from './placing.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
+import { Uploads } from '../media/uploads.svelte.ts';
+import { linesOf } from '../media/place.ts';
 
-/** What lies on the board as a picture (F-4); every other file is a card. */
-const PICTURES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']);
+/** An emoji put alone from *Insert* stands at this text size (§4.5), in a box that holds one at it. */
+const EMOJI_SIZE = 48;
+const EMOJI_BOX = 80;
 
 /** The one-time hint (scene `wbfiles`): what happens to a dropped file, once per device. */
 const FILE_HINT = 'hubtask.board.file-hint';
@@ -162,6 +165,8 @@ export class BoardStore {
   /** The template dialog, open; the entry picker; the web link's dialog with its address and its place. */
   isTemplating = $state(false);
   isPickingEntry = $state(false);
+  /** *Insert* › *Emoji*'s picker, open. */
+  isPickingEmoji = $state(false);
   isLinking = $state(false);
   linkDraft = $state('');
   linkAt = $state<Point | undefined>(undefined);
@@ -174,8 +179,10 @@ export class BoardStore {
   picking = $state<'connect' | 'add' | 'address' | undefined>(undefined);
   pickedId = $state('');
 
-  /** A file on its way up; the file hint shown; a PDF card's first page and page count, drawn once per file. */
-  isUploading = $state(false);
+  /** Files on their way up, each at its place, and a PDF's small menu (§8.2–§8.4); the file hint shown; a PDF card's first page and page count, drawn once per file. */
+  readonly uploads: Uploads;
+  /** Files dragged over the board: how many of each kind, while the drop outline is drawn (§8.2). */
+  filesOver = $state.raw<{ pictures: number; pdfs: number; files: number } | undefined>(undefined);
   isFileHintShown = $state(false);
   firstPages = $state<Record<string, FirstPage>>({});
   /** On a tablet the view's corner stands above the dock's row where the dock leaves it no room beside it. */
@@ -343,6 +350,13 @@ export class BoardStore {
     this.scene = new LiveScene(this.#saved, !this.writable);
     this.elements = this.scene.elements;
     this.sceneBytes = typeof board.scene_bytes === 'number' ? board.scene_bytes : this.#size.bytes;
+    this.uploads = new Uploads({
+      boardId: board.id,
+      put: (elements, said) => {
+        this.putAll(elements, said, true);
+        this.#showFileHint();
+      },
+    });
   }
 
   get model() {
@@ -1625,31 +1639,48 @@ export class BoardStore {
 
   // --- Pictures and files (UC-CNV-08) -------------------------------------------------------------
 
-  /** An upload made one of the board's files, then drawn: a picture as itself, anything else as its card. */
-  async putFile(file: File): Promise<void> {
-    const at = this.landing();
-    this.isUploading = true;
-    try {
-      const object = await media.upload(file, 'ATTACHMENT', { idempotencyKey: crypto.randomUUID() });
-      await whiteboards.placeMedia(this.board.id, object.id);
-      this.put(PICTURES.has(object.content_type ?? '') ? 'IMAGE' : 'FILE', at, { media_id: object.id }, true);
-      this.#showFileHint();
-    } catch (error) {
-      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
-    } finally {
-      this.isUploading = false;
-    }
+  /**
+   * Files dropped, pasted or chosen, put where things land (§8.1): as one act's grid at the board
+   * point, each uploading at its place. A reader puts nothing.
+   */
+  putFiles(files: readonly File[], at: Point = this.landing()): void {
+    if (!this.writable || files.length === 0) return;
+    void this.uploads.putFiles(files, at, this.clientOf(at));
   }
 
-  /** A picture or file from the insert menu: the platform's chooser alone, no control drawn (user-experience.md §5.10). */
+  /** A board point in the window's pixels: where a small menu opens for it. */
+  clientOf(at: Point): Point {
+    const rect = this.parts.surface?.getBoundingClientRect();
+    return { x: (rect?.x ?? 0) + (at.x - this.view.x) * this.view.zoom, y: (rect?.y ?? 0) + (at.y - this.view.y) * this.view.zoom };
+  }
+
+  /**
+   * Pictures and files from the insert menu: the platform's chooser alone, no control drawn
+   * (user-experience.md §5.10), several at once and of any type, so a phone offers the camera and the photos (§8.2).
+   */
   chooseFile(): void {
     const input = document.createElement('input');
     input.type = 'file';
-    input.onchange = () => {
-      const file = input.files?.[0];
-      if (file) void this.putFile(file);
-    };
+    input.multiple = true;
+    input.onchange = () => this.putFiles([...(input.files ?? [])]);
     input.click();
+  }
+
+  /**
+   * A plain text pasted: one note per line where things land (§8.2), in one step. Lines past the
+   * board's room or a line past the words' bound put nothing and say so, as a table's paste does (W-8).
+   */
+  pasteLines(plain: string): void {
+    const room = MAX_ELEMENTS - this.elements.length;
+    const lines = linesOf(plain, room);
+    if (lines.length === 0) return;
+    if (lines.length > room) {
+      toast.show({ text: t('app.whiteboards.paste_lines_full', { maximum: String(room) }), tone: 'warning' });
+      return;
+    }
+    if (!valuesFit(lines.map((line) => [line]))) { this.refuseLength(); return; }
+    const notes = valuesAs('NOTE_PER_ROW', lines.map((line) => [line]), this.landing(), () => elementId());
+    this.putAll(notes, t('app.whiteboards.pasted', { count: String(notes.length) }), true);
   }
 
   #showFileHint(): void {
@@ -1901,6 +1932,12 @@ export class BoardStore {
     this.isLinking = false;
     if (!url) return;
     this.put('LINK', this.linkAt ?? this.landing(), { url }, this.isLinkAside || !this.linkAt);
+  }
+
+  /** An emoji alone from *Insert*: a text of that character at size 48 where things land (§4.5). */
+  putEmoji(emoji: string): void {
+    this.isPickingEmoji = false;
+    if (this.put('TEXT', this.landing(), { text: emoji, text_size: EMOJI_SIZE, width: EMOJI_BOX, height: EMOJI_BOX }, true)) announcer.say(t('app.whiteboards.emoji_put', { emoji }));
   }
 
   /** An entry's card where things land (§8.1, UC-CNV-02). */

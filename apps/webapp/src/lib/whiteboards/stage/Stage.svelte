@@ -30,6 +30,7 @@
   import { keyAct } from '../keymap.ts';
   import { cellKeyAct, type CellAct } from '../tablekeys.ts';
   import { clipboardValues } from '../tablepaste.ts';
+  import { dragLeave, dragOver, dropped } from '../media/drop.ts';
   import { revealed } from '../store/reveal.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Presence } from '../store/presence.svelte.ts';
@@ -421,18 +422,26 @@
     if (cut && store.writable) store.remove();
   }
 
+  /**
+   * A paste on the board (§8.2), in this order: files first; then the board's own format; then a
+   * spreadsheet's values (§7.5), into the chosen cell or the paste's small menu; then plain text, one note per line.
+   */
   function pasted(event: ClipboardEvent) {
     if (!focused() || !store.writable) return;
+    const files = [...(event.clipboardData?.files ?? [])];
+    if (files.length > 0) {
+      event.preventDefault();
+      store.putFiles(files);
+      return;
+    }
     const plain = event.clipboardData?.getData('text/plain') ?? '';
     const what = readCopied(plain);
     if (!what) {
-      // A spreadsheet's values (§7.5): into the chosen cell, or the paste's small menu at the landing point.
       const values = clipboardValues(event.clipboardData?.getData('text/html') ?? '', plain);
-      if (!values) return;
       event.preventDefault();
+      if (!values) { store.pasteLines(plain); return; }
       const at = store.landing();
-      const rect = store.parts.surface?.getBoundingClientRect();
-      store.pasteValues(values, at, { x: (rect?.x ?? 0) + (at.x - store.view.x) * store.view.zoom, y: (rect?.y ?? 0) + (at.y - store.view.y) * store.view.zoom });
+      store.pasteValues(values, at, store.clientOf(at));
       return;
     }
     event.preventDefault();
@@ -588,6 +597,9 @@
   onwheel={wheel}
   onkeydown={key}
   ondblclick={doubled}
+  ondragover={(event) => dragOver(store, event)}
+  ondragleave={(event) => dragLeave(store, event)}
+  ondrop={(event) => dropped(store, event)}
 >
   <BoardSvg
     view={store.view}

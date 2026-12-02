@@ -47,6 +47,8 @@
   import EntryDialog from './chrome/dialogs/EntryDialog.svelte';
   import RestoreDialog from './chrome/dialogs/RestoreDialog.svelte';
   import TemplateDialog from './chrome/dialogs/TemplateDialog.svelte';
+  import EmojiDialog from './chrome/dialogs/EmojiDialog.svelte';
+  import MediaLayer from './chrome/MediaLayer.svelte';
   import ViewIsland from './chrome/ViewIsland.svelte';
   import LockTips from './chrome/LockTips.svelte';
   import SelectionBar from './chrome/SelectionBar.svelte';
@@ -210,6 +212,7 @@
     <DropMenu {store} room={menuRoom} />
     <TableMenu {store} room={menuRoom} />
     <PasteMenu {store} room={menuRoom} />
+    <MediaLayer {store} room={menuRoom} />
     <TextEditor {store} />
     <FirstUse {store} {onbegin} />
 
@@ -249,6 +252,7 @@
 {#if store.isPickingEntry}<EntryDialog {store} />{/if}
 {#if store.restoring && store.isRestoreAsked}<RestoreDialog {store} asked={store.restoring} />{/if}
 {#if store.isTemplating}<TemplateDialog {store} />{/if}
+{#if store.isPickingEmoji}<EmojiDialog {store} />{/if}
 {#if store.picking}<ConnectDialog {store} picking={store.picking} />{/if}
 {#if store.isLinking}<AddressDialog {store} />{/if}
 

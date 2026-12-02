@@ -36,17 +36,21 @@ export async function openPdf(bytes: ArrayBuffer): Promise<PDFDocumentProxy> {
 }
 
 /**
- * Draws one page into a canvas at a width in CSS pixels, sharp on the device's pixel ratio. The
- * canvas's displayed size is the stylesheet's (max-inline-size), never an inline style.
+ * Draws one page into a canvas at a width in CSS pixels, sharp on the device's pixel ratio unless a
+ * `ratio` is given (a board's page picture is drawn at 1). The canvas's displayed size is the
+ * stylesheet's (max-inline-size), never an inline style. `isFreed` frees the page's resources once drawn.
  */
-export async function drawPage(document: PDFDocumentProxy, pageNumber: number, canvas: HTMLCanvasElement, width: number): Promise<void> {
+export async function drawPage(
+  document: PDFDocumentProxy, pageNumber: number, canvas: HTMLCanvasElement, width: number, options: { ratio?: number; isFreed?: boolean } = {},
+): Promise<void> {
   const page = await document.getPage(pageNumber);
   const unscaled = page.getViewport({ scale: 1 });
-  const ratio = globalThis.devicePixelRatio || 1;
+  const ratio = options.ratio ?? (globalThis.devicePixelRatio || 1);
   const viewport = page.getViewport({ scale: (width / unscaled.width) * ratio });
   canvas.width = Math.floor(viewport.width);
   canvas.height = Math.floor(viewport.height);
   const context = canvas.getContext('2d');
   if (!context) return;
   await page.render({ canvasContext: context, viewport }).promise;
+  if (options.isFreed) page.cleanup();
 }
