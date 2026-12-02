@@ -40,6 +40,11 @@ const MARKS: Readonly<Record<ModuleState['module'], ProductMark>> = {
 
 export const markOf = (module: ModuleState['module']): ProductMark => MARKS[module];
 
+/** The products in the order *Administration → Products* draws them (#s10h): Workflows, Wiki, Posts, Planning, … */
+const ORDER: readonly ModuleState['module'][] = ['WORKFLOWS', 'KNOWLEDGE', 'POSTS', 'PLANNING', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'TIME', 'GOALS', 'INSIGHT', 'AGENTS'];
+export const inProductOrder = <T extends { readonly module: ModuleState['module'] }>(states: readonly T[]): readonly T[] =>
+  [...states].sort((a, b) => (ORDER.indexOf(a.module) >>> 0) - (ORDER.indexOf(b.module) >>> 0));
+
 /** The message codes of a product's or a base card's name, line and core. */
 export function productCodes(key: string): { readonly name: string; readonly about: string; readonly core: string; readonly need: string } {
   const at = `app.products.${key.toLowerCase()}`;

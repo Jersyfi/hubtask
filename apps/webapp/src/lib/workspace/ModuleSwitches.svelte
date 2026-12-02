@@ -28,7 +28,7 @@
   import HideQuestion from './HideQuestion.svelte';
   import ProductOptionsAdmin from './ProductOptionsAdmin.svelte';
   import ProductOptionsHub from './ProductOptionsHub.svelte';
-  import { BASE, lockOf, markOf, productCodes, workspaceOptions } from '../product/catalogue.ts';
+  import { BASE, inProductOrder, lockOf, markOf, productCodes, workspaceOptions } from '../product/catalogue.ts';
   import { changesOf, isChangedHere, startedFrom } from '../product/hub.ts';
   import { bundleFrom } from '../product/bundle.ts';
   import { isOffered } from '../product/addsheet.ts';
@@ -447,7 +447,7 @@
         {/each}
       </div>
       <div class="grid products">
-        {#each all as state (state.module)}
+        {#each inProductOrder(all) as state (state.module)}
           {@render productCard(state)}
         {/each}
       </div>

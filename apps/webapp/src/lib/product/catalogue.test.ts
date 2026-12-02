@@ -8,7 +8,7 @@ import type { ModuleOption } from '@hubtask/sync-engine';
 
 import { SOURCE } from '../i18n/source.ts';
 import { HUB_TOOLS, PRODUCTS } from '../navigation.ts';
-import { BASE, allowedWrite, isAllowed, lockOf, markOf, needsOf, productCodes, standardSetBody, standardSetOf, workspaceOptions } from './catalogue.ts';
+import { BASE, allowedWrite, inProductOrder, isAllowed, lockOf, markOf, needsOf, productCodes, standardSetBody, standardSetOf, workspaceOptions } from './catalogue.ts';
 
 const option = (key: string, value: ModuleOption['value'], extra: Partial<ModuleOption> = {}): ModuleOption => ({
   module: 'PLANNING', option: key, setting: `module.planning.${key}`, kind: 'CHOICE', collection: false,
@@ -66,4 +66,10 @@ test('the cards carry the catalogue\'s marks and cores (#s10g)', () => {
   const core = (key: string) => SOURCE[productCodes(key).core];
   assert.equal(core('POSTS'), 'The product whole — posts, replies, reactions, read confirmations, scheduling; discussion and confirmation chosen per post');
   assert.equal(core('WHITEBOARD'), 'Boards — the live canvas, drawing together, templates, entry cards; history, export, files, backlinks');
+});
+
+// S13 finding 7: *Administration → Products* in #s10h's order, whatever order the server answers.
+test('the products stand in #s10h\'s order: Workflows, Wiki, Posts, Planning', () => {
+  const answered = (['PLANNING', 'KNOWLEDGE', 'AGENTS', 'POSTS', 'WORKFLOWS', 'TIME'] as const).map((module) => ({ module }));
+  assert.deepEqual(inProductOrder(answered).map((state) => state.module), ['WORKFLOWS', 'KNOWLEDGE', 'POSTS', 'PLANNING', 'TIME', 'AGENTS']);
 });
