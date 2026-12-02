@@ -494,3 +494,31 @@ func TestACollectionLeavesOutTypesAndFormsUnlessItsTypesReachThePortal(t *testin
 		})
 	}
 }
+
+// A write is refused for a need it leaves unmet, not for one that stood before it: at the workspace
+// Help articles is in use wherever the Wiki is allowed, so with the desk off its need stands unmet,
+// and a template switching Planning's options on there was refused module.needed for it.
+func TestAnOptionWriteIsNotRefusedForANeedThatStoodBefore(t *testing.T) {
+	ctx := context.Background()
+	modules, store, _ := fixture()
+	workflowsOn(store)
+	store.rows[workspaceAt][module.Knowledge.SettingKey()] = domain.Entry{Value: true, Hold: domain.HoldSet}
+	store.rows[workspaceAt][module.Planning.SettingKey()] = domain.Entry{Value: true, Hold: domain.HoldSet}
+	store.rows[workspaceAt][module.ServiceDesk.SettingKey()] = domain.Entry{Value: false, Hold: domain.HoldSet}
+	set := settingservice.SetModuleOption{Modules: modules}
+	if _, err := set.Execute(ctx, actor(), settingservice.SetModuleOptionCommand{
+		Option: module.OptionRef{Module: module.Planning, Option: "estimates"}, Value: module.ValueOn,
+	}); err != nil {
+		t.Fatalf("estimates on beside help articles without the desk = %v, want it written", err)
+	}
+	if _, err := set.Execute(ctx, actor(), settingservice.SetModuleOptionCommand{
+		Option: module.OptionRef{Module: module.Planning, Option: "sprints"}, Value: module.ValueOn,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := set.Execute(ctx, actor(), settingservice.SetModuleOptionCommand{
+		Option: module.OptionRef{Module: module.Planning, Option: "estimates"}, Value: module.ValueOff,
+	}); !refusedWith(err, "module.needed") {
+		t.Errorf("estimates off under sprints = %v, want module.needed", err)
+	}
+}

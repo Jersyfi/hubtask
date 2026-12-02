@@ -334,20 +334,27 @@ func refuseUnmetOption(
 		entries[key] = entry
 	}
 	prospect[len(prospect)-1] = domain.Layer{Level: last.Level, Entries: entries}
-	inUse := func(ref module.OptionRef) bool {
-		option, known := module.LookupOption(ref)
-		return known && module.ResolveOption(option, on.Has(ref.Module), prospect...).InUse
+	inUseOver := func(over []domain.Layer) func(module.OptionRef) bool {
+		return func(ref module.OptionRef) bool {
+			option, known := module.LookupOption(ref)
+			return known && module.ResolveOption(option, on.Has(ref.Module), over...).InUse
+		}
 	}
 	waived := func(product module.Key, need module.OptionRef) bool {
 		return !deskForms && product == module.ServiceDesk && need == module.TypesForms
 	}
-	option, needed, unmet := module.UnmetOptionWaiving(module.Options(), on, inUse, waived)
-	if !unmet {
-		return nil
+	// A need unmet before the write is not this write's: at the workspace an option is in use where
+	// it is allowed, so Help articles stands unmet wherever the desk is off.
+	before := module.UnmetOptions(module.Options(), on, inUseOver(layers), waived)
+	for _, unmet := range module.UnmetOptions(module.Options(), on, inUseOver(prospect), waived) {
+		if slices.Contains(before, unmet) {
+			continue
+		}
+		return shared.ErrConflict.WithDetail("module.needed").
+			WithFields(shared.FieldError{Path: "/value", Code: "module.needed"}).
+			WithParams(map[string]string{"module": unmet.Needed.String(), "needed_by": unmet.Option.String()})
 	}
-	return shared.ErrConflict.WithDetail("module.needed").
-		WithFields(shared.FieldError{Path: "/value", Code: "module.needed"}).
-		WithParams(map[string]string{"module": needed.String(), "needed_by": option.String()})
+	return nil
 }
 
 // emptyHub is a hub that stores nothing, for what such a hub resolves to.

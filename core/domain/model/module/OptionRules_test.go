@@ -168,6 +168,27 @@ func TestUnmetOptionNamesWhatAnOptionNeeds(t *testing.T) {
 	}
 }
 
+// UnmetOptions answers every unmet need, so a write can be refused for the needs it leaves unmet
+// alone and not for one that stood before it.
+func TestUnmetOptionsAnswersEveryUnmetNeed(t *testing.T) {
+	estimates := module.OptionRef{Module: module.Planning, Option: "estimates"}
+	sprints := module.OptionRef{Module: module.Planning, Option: "sprints"}
+	articles := module.OptionRef{Module: module.Knowledge, Option: "help_articles"}
+	desk := module.OptionRef{Module: module.ServiceDesk}
+	catalogue := []module.Option{
+		{Module: module.Planning, Key: estimates.Option},
+		{Module: module.Planning, Key: sprints.Option, Needs: []module.OptionRef{estimates}},
+		{Module: module.Knowledge, Key: articles.Option, Needs: []module.OptionRef{desk}},
+	}
+	inUse := []module.OptionRef{sprints, articles}
+	got := module.UnmetOptions(catalogue, module.Set{module.Planning, module.Knowledge},
+		func(ref module.OptionRef) bool { return slices.Contains(inUse, ref) }, nil)
+	want := []module.UnmetNeed{{Option: sprints, Needed: estimates}, {Option: articles, Needed: desk}}
+	if !slices.Equal(got, want) {
+		t.Errorf("the unmet needs are %v, want %v", got, want)
+	}
+}
+
 // Drafts is the hub's own switch as it stood before it became an option:
 // its definition is knowledge.DraftsDefinition, so a hub that stores
 // true keeps drafts whatever the workspace stores, and a hub storing nothing has none.

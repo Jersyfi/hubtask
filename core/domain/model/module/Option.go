@@ -343,24 +343,40 @@ func UnmetOption(catalogue []Option, on Set, inUse func(OptionRef) bool) (option
 func UnmetOptionWaiving(
 	catalogue []Option, on Set, inUse func(OptionRef) bool, waived func(product Key, need OptionRef) bool,
 ) (option, needed OptionRef, unmet bool) {
+	all := UnmetOptions(catalogue, on, inUse, waived)
+	if len(all) == 0 {
+		return OptionRef{}, OptionRef{}, false
+	}
+	return all[0].Option, all[0].Needed, true
+}
+
+// UnmetNeed is an option in use, or a product on (a reference without an option), and what it
+// needs that is not.
+type UnmetNeed struct{ Option, Needed OptionRef }
+
+// UnmetOptions answers every need UnmetOptionWaiving answers the first of, in the same order.
+func UnmetOptions(
+	catalogue []Option, on Set, inUse func(OptionRef) bool, waived func(product Key, need OptionRef) bool,
+) []UnmetNeed {
+	var out []UnmetNeed
 	for _, candidate := range catalogue {
 		if !on.Has(candidate.Module) || !inUse(candidate.Ref()) {
 			continue
 		}
 		for _, need := range candidate.Needs {
 			if need.Option == "" && !on.Has(need.Module) || need.Option != "" && !inUse(need) {
-				return candidate.Ref(), need, true
+				out = append(out, UnmetNeed{Option: candidate.Ref(), Needed: need})
 			}
 		}
 	}
 	for _, product := range on {
 		for _, need := range product.NeedsOptions() {
 			if !inUse(need) && (waived == nil || !waived(product, need)) {
-				return OptionRef{Module: product}, need, true
+				out = append(out, UnmetNeed{Option: OptionRef{Module: product}, Needed: need})
 			}
 		}
 	}
-	return OptionRef{}, OptionRef{}, false
+	return out
 }
 
 // OptionState is an option as a place resolves it.
