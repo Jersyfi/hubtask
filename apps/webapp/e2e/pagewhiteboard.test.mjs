@@ -39,6 +39,8 @@ const RETRO_ELEMENTS = [
   { id: 'n1', kind: 'STICKY', x: 40, y: 60, width: 180, height: 120, text: 'Pairing', color_token: 'green' },
   { id: 'i1', kind: 'IMAGE', x: 260, y: 60, width: 240, height: 160, media_id: PICTURE_ID },
   { id: 'c1', kind: 'FILE', x: 520, y: 60, width: 200, height: 160, media_id: FILE_ID },
+  { id: 'n2', kind: 'STICKY', x: 40, y: 200, width: 180, height: 120, text: 'Read [the guide](https://example.org/guide)', color_token: 'green' },
+  { id: 'l1', kind: 'LINK', x: 40, y: 480, width: 240, height: 64, url: 'https://example.org/board' },
 ];
 // A one-pixel PNG: what the picture's download answers.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
@@ -187,5 +189,11 @@ test('chromium: a reader of the page sees the embedded board with its picture (U
   await drawn.waitFor({ timeout: 10_000 });
   await drawn.locator('image').first().waitFor({ timeout: 10_000 });
   await drawn.getByText('Notes.txt').waitFor({ timeout: 10_000 });
+  // Nothing in the embed opens: a web link's arrow and a link inside words are drawn, not links.
+  assert.equal(await drawn.locator('a').count(), 0, 'a link stands in the embed');
+  // The board in words names its picture and its file as the list view does.
+  const words = page.locator('[data-board-words]');
+  await words.getByText('File: Notes.txt').waitFor({ state: 'attached', timeout: 5_000 });
+  assert.equal(await words.getByText(/^Picture/u).count(), 1);
   assert.deepEqual(failures, []);
 });

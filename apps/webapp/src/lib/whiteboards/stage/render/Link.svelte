@@ -15,7 +15,12 @@
   <path d={outlinePath(e)} />
   <text x={e.x + 12} y={e.y + 24} class="words">{linkHost(e.url ?? '')}</text>
   <text x={e.x + 12} y={e.y + 46} class="key">{lines(e.url ?? '', e.width - 48, 11)[0] ?? ''}</text>
-  <a href={e.url} target="_blank" rel="noopener noreferrer" aria-label={t('app.whiteboards.link_open', { host: linkHost(e.url ?? '') })}>
+  <!-- In the embed nothing opens (`context.ts`): the arrow is drawn, not a link. -->
+  {#if ctx.isInteractive !== false}
+    <a href={e.url} target="_blank" rel="noopener noreferrer" aria-label={t('app.whiteboards.link_open', { host: linkHost(e.url ?? '') })}>
+      <text x={e.x + e.width - 12} y={e.y + 24} text-anchor="end" class="open">↗</text>
+    </a>
+  {:else}
     <text x={e.x + e.width - 12} y={e.y + 24} text-anchor="end" class="open">↗</text>
-  </a>
+  {/if}
 </g>

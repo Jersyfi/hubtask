@@ -15,6 +15,6 @@
   {#if ctx.chosen.has(e.id)}<rect class="text-box" x={e.x} y={e.y} width={e.width} height={e.height} data-text-box />{/if}
   {#if ctx.editing !== e.id && e.text}
     {@const detail = ctx.detail(textSizeOf(e), Math.min(e.width, e.height))}
-    {#if detail !== 'none'}<Words layout={ctx.layout(e, detail)} originX={e.x} originY={e.y} {detail} ink={e.color_token ? ctx.inkOf(e) : undefined} isLive needsModifier={ctx.isWritable} />{/if}
+    {#if detail !== 'none'}<Words layout={ctx.layout(e, detail)} originX={e.x} originY={e.y} {detail} ink={e.color_token ? ctx.inkOf(e) : undefined} isLive={ctx.isInteractive !== false} needsModifier={ctx.isWritable} />{/if}
   {/if}
 </g>

@@ -52,7 +52,7 @@
       {#each row.slice(colFrom, colTo + 1) as cell, j (colFrom + j)}
         {@const c = colFrom + j}
         {#if cell.lines.length > 0 && !(inField && inField.row === r && inField.col === c)}
-          <Words layout={cell} originX={e.x + (laid.lefts[c] ?? 0)} originY={e.y + (laid.tops[r] ?? 0)} {detail} isLive needsModifier={ctx.isWritable} />
+          <Words layout={cell} originX={e.x + (laid.lefts[c] ?? 0)} originY={e.y + (laid.tops[r] ?? 0)} {detail} isLive={ctx.isInteractive !== false} needsModifier={ctx.isWritable} />
         {/if}
       {/each}
     {/each}

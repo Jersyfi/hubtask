@@ -45,7 +45,7 @@
     <g class="label">
       {#if label.isCut}<title>{plainOf(e.text ?? '')}</title>{/if}
       <rect class="label-pill" x={left + first - label.size / 2} y={at.y - inner / 2 - label.size / 4} width={wide + label.size} height={inner + label.size / 2} rx={label.size / 2} data-board-label />
-      <Words layout={label} originX={left} originY={at.y - label.height / 2} {detail} isLive needsModifier={ctx.isWritable} />
+      <Words layout={label} originX={left} originY={at.y - label.height / 2} {detail} isLive={ctx.isInteractive !== false} needsModifier={ctx.isWritable} />
     </g>
   {/if}
 </g>

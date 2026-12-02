@@ -29,6 +29,8 @@
   const { ref, drawing, canOpen, onnavigate }: Props = $props();
 
   const isBoard = $derived(ref.kind.toUpperCase() === 'WHITEBOARD');
+  /** A board not found or not the reader's: nothing live is shown, so its head says no *Live*. */
+  let isRefused = $state(false);
   let title = $state<string | undefined>(undefined);
   let mayOpen = $state(false);
   $effect(() => {
@@ -72,12 +74,12 @@
   title={title ?? t('app.pages.reference_loading')}
   icon={isBoard ? 'layout-template' : 'square-check'}
   product={isBoard ? 'whiteboards' : undefined}
-  liveLabel={t('app.pages.live')}
+  liveLabel={isRefused ? undefined : t('app.pages.live')}
   openLabel={mayOpen ? t(isBoard ? 'app.pages.live_open_board' : 'app.pages.live_open_view') : undefined}
   onopen={() => drawing.open?.(ref)}
 >
   {#if isBoard}
-    <BoardView boardId={ref.id} frame={ref.anchor} onopen={onnavigate} isUnderHead />
+    <BoardView boardId={ref.id} frame={ref.anchor} onopen={onnavigate} isUnderHead bind:isRefused />
   {:else if rows && rows.length > 0}
     <ul class="rows" data-live-rows>
       {#each rows as item (item.id)}

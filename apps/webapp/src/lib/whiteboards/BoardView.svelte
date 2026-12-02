@@ -35,13 +35,16 @@
     onopen: (path: string) => void;
     /** Drawn under a page's live block head (S-4), which names the board and opens it. */
     isUnderHead?: boolean;
+    /** Told whether the board was refused: not found, or not the reader's. */
+    isRefused?: boolean;
   }
 
-  const { boardId, frame, onopen, isUnderHead = false }: Props = $props();
+  let { boardId, frame, onopen, isUnderHead = false, isRefused = $bindable(false) }: Props = $props();
 
   const read = untrack(() => resource<WhiteboardRead>(boardPath(boardId)));
   const board = $derived(read.state.status === 'ready' ? read.state.data : undefined);
   const refusal = $derived(read.state.status === 'failed' ? renderProblem(read.state.error, messages).message : undefined);
+  $effect(() => { isRefused = refusal !== undefined; });
 
   /** The embed chooses nothing and counts no votes. */
   const NONE_CHOSEN = { chosen: new Set<string>() };
@@ -180,6 +183,12 @@
     }
     if (e.kind === 'LINK') return linkHost(e.url ?? '');
     if (e.kind === 'TABLE') return tableText(e, chipName);
+    // A picture and a file are said by their kind and their file's name, as the list view says them.
+    if (e.kind === 'IMAGE' || e.kind === 'FILE') {
+      const kind = t(`app.whiteboards.kind_${e.kind.toLowerCase()}`);
+      const name = media.fileNameOf(e.media_id);
+      return name ? `${kind}: ${name}` : kind;
+    }
     return SIZED_KINDS.has(e.kind) ? plainOf(e.text ?? '', chipName) : e.text ?? '';
   };
   const said = $derived(boardInWords(elements, wordsOf));
