@@ -469,7 +469,7 @@ var demoTeams = []struct {
 		{title: "Anmelden und eigene Daten einsehen", level: "epic", who: "Sofia Rossi", parts: []demoWork{
 			{title: "Anmeldung mit Kundennummer", kind: "story", who: "Sofia Rossi", points: 3, steps: storyDone},
 			{title: "Verbrauch der letzten zwölf Monate zeigen", kind: "story", who: "Amelia Hughes", points: 5, steps: storyRunning}}},
-		{title: "Abschlag online ändern", level: "epic", who: "Amelia Hughes", parts: []demoWork{
+		{title: "Abschlag online ändern", level: "epic", who: "Amelia Hughes", done: true, parts: []demoWork{
 			{title: "Neuen Abschlag vorschlagen", kind: "story", who: "Amelia Hughes", points: 3, steps: storyDone},
 			{title: "Änderung schriftlich bestätigen", kind: "story", points: 2, steps: storyDone}}},
 		{title: "Störung per App melden", level: "epic", who: "Sofia Rossi", parts: []demoWork{
