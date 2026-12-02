@@ -78,6 +78,7 @@ const IN_BYTES: Readonly<Record<string, { code: string; params: readonly string[
   // The two sizes lie a few kilobytes apart and read alike at one decimal: the sentence says the
   // limit and the excess, `over`.
   'whiteboards.scene_too_large': { code: 'app.whiteboards.scene_too_large', params: ['maximum', 'size', 'over'], over: ['size', 'maximum'] },
+  'media.too_large': { code: 'app.media.too_large', params: ['limit_bytes'] },
 };
 
 /** The refusal's parameters with its excess, `over`, where its entry names one. */

@@ -16516,6 +16516,7 @@
   "app.media.kind.document": "Document",
   "app.media.kind.file": "File",
   "app.media.size_bytes": "{size} B",
+  "app.media.too_large": "The file is larger than this installation accepts ({limit_bytes}).",
   "app.entry.all_properties_title": "All properties",
   "app.entry.rail_more": "More fields",
   "app.goals.goal_subtitle_workspace": "A goal of the workspace",

@@ -359,3 +359,10 @@ test('the German sentence names the limit and the excess too', () => {
   );
   assert.equal(rendered.message, 'Die Objekte eines Whiteboards dürfen höchstens 4,2 MB belegen; diese belegen 6 kB mehr.');
 });
+
+test('a file refused as too large names the limit as a file\'s size is written, not in bytes', () => {
+  const error = new TransportError('problem', { status: 413, code: 'payload_too_large', detailCode: 'media.too_large', params: { limit_bytes: '67108864' } });
+  assert.equal(renderProblem(error, messages).sentence, 'The file is larger than this installation accepts (67.1 MB).');
+  const german = createMessages({ locale: 'de', catalogues: [GERMAN as Record<string, string>, SOURCE], onProblem: () => {} });
+  assert.equal(renderProblem(error, german).sentence, 'Die Datei ist größer, als diese Installation annimmt (67,1 MB).');
+});
