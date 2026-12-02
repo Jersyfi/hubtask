@@ -21,12 +21,23 @@ test('an option held off above the hub is not allowed here, with the level that 
   assert.equal(notAllowedHere(option('sprints', 'AVAILABLE')), undefined);
 });
 
-test('a value the hub stored itself is a change from the standard set, and they are counted per product', () => {
-  const options = [option('estimates', 'ON', { source: 'HUB' }), option('sprints', 'OFF', { source: 'HUB' }), option('releases', 'AVAILABLE')];
-  assert.equal(isChangedHere(options[0]!), true);
-  assert.equal(isChangedHere(options[2]!), false);
-  assert.equal(changesOf(options), 2);
+test('a value the hub stored is a change only where it differs from the standard set (scene #s10f)', () => {
+  const at = (value: ModuleOption['value'], extra: Partial<ModuleOption> = {}) => option('estimates', value, extra);
+  const workspace = [at('ON'), option('sprints', 'AVAILABLE'), option('releases', 'OFF')];
+  const hub = [
+    at('ON', { source: 'HUB' }),
+    option('sprints', 'OFF', { source: 'HUB' }),
+    option('releases', 'ON', { source: 'HUB', on: true }),
+    option('baselines', 'AVAILABLE'),
+  ];
+  assert.equal(isChangedHere(hub[0]!, workspace), false, 'stored when the product was switched on, at the standard set');
+  assert.equal(isChangedHere(hub[1]!, workspace), false);
+  assert.equal(isChangedHere(hub[2]!, workspace), true);
+  assert.equal(isChangedHere(hub[3]!, workspace), false, 'not stored by the hub');
+  assert.equal(changesOf(hub, workspace), 1);
   assert.equal(changesOf(undefined), 0);
+  assert.equal(isChangedHere(option('sprints', 'ON', { source: 'HUB', standard: false })), true, 'before the workspace is read, against Hubtask\'s own set');
+  assert.equal(isChangedHere(option('sprints', 'ON', { source: 'HUB', standard: true })), false);
 });
 
 test('switching an option on names what it needs that is not in use: an option of the hub, or a product (check 6)', () => {

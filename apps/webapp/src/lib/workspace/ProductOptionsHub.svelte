@@ -23,9 +23,11 @@
     hubId: string;
     /** The products on in the hub, for what an option needs. */
     productsOn: readonly ModuleState['module'][];
+    /** The workspace's options of the product, the standard set a change is told against. */
+    standard?: readonly ModuleOption[];
   }
 
-  const { moduleState, hubId, productsOn }: Props = $props();
+  const { moduleState, hubId, productsOn, standard }: Props = $props();
 
   const options = $derived(moduleState.options ?? []);
   /** A flag that opens something to people without an account asks MANAGE_MEMBERS as well. */
@@ -34,7 +36,7 @@
   /** The scenes give these options a line of their own; the others say only their name. */
   const ABOUT: ReadonlySet<string> = new Set(['WORKFLOWS.types_forms', 'WORKFLOWS.approvals', 'WORKFLOWS.own_levels']);
   function helpOf(option: ModuleOption): string | undefined {
-    if (isChangedHere(option)) return t(option.on ? 'app.products.changed_on' : 'app.products.changed_off');
+    if (isChangedHere(option, standard)) return t(option.on ? 'app.products.changed_on' : 'app.products.changed_off');
     const needs = needsOf(option, t);
     if (needs.length > 0) return t('app.products.needs_line', { need: needs.join(', ') });
     return ABOUT.has(`${option.module}.${option.option}`) ? t(`${optionNameCode(option)}_about`) : undefined;
@@ -114,7 +116,7 @@
     <div class="list">
       {#each options as option (option.option)}
         {@const barred = notAllowedHere(option)}
-        <div class="row" data-option={option.option} data-changed={isChangedHere(option) ? '' : undefined}>
+        <div class="row" data-option={option.option} data-changed={isChangedHere(option, standard) ? '' : undefined}>
           {#if barred}
             <OptionRow label={nameOf(option)} lockLabel={t(barred.tag)} reason={t(barred.reason, { product: nameOf(option) })} isAllowed={false} checked={false} />
           {:else}

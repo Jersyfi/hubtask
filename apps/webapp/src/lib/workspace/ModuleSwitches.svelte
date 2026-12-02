@@ -72,6 +72,14 @@
     return untrack(() => modules.at(at, (next) => (reading = next)));
   });
   const all = $derived(reading.status === 'ready' ? reading.data.modules : []);
+  /** The workspace's options at a hub: the standard set a change of the hub's is counted against (#s10f). */
+  let workspaceReading = $state<ResourceState<ModuleList>>({ status: 'idle' });
+  $effect(() => {
+    if (!hubId) return;
+    return untrack(() => modules.at(undefined, (next) => (workspaceReading = next)));
+  });
+  const standardOf = (module: ModuleState['module']): readonly ModuleOption[] | undefined =>
+    workspaceReading.status === 'ready' ? workspaceReading.data.modules.find((state) => state.module === module)?.options : undefined;
   /** The page's values as its part of the configuration document (configuration/ui.md A10). */
   const shown = $derived(
     all.map((state) => ({
@@ -291,13 +299,13 @@
     const name = state.on ? bundleFrom(state.bundle, hubTemplates, templateName) : undefined;
     return name ? t('app.products.bundle_from', { template: name }) : undefined;
   };
-  const hubChanges = $derived(all.filter((state) => state.on).reduce((sum, state) => sum + changesOf(state.options), 0));
+  const hubChanges = $derived(all.filter((state) => state.on).reduce((sum, state) => sum + changesOf(state.options, standardOf(state.module)), 0));
 
   /** *Back to the standard set*: each option the hub stored is handed back; asked first where one in use may hide. */
   let backing = $state<{ state: ModuleState; options: ModuleOption[] } | undefined>(undefined);
   let isBacking = $state(false);
   function askBack(state: ModuleState) {
-    const changed = (state.options ?? []).filter(isChangedHere);
+    const changed = (state.options ?? []).filter((option) => isChangedHere(option, standardOf(state.module)));
     const hides = changed.filter((option) => option.on);
     if (hides.length === 0) { void back(state, changed); return; }
     backing = { state, options: changed };
@@ -628,7 +636,7 @@
 {#snippet hubCard(state: ModuleState)}
   {@const codes = productCodes(state.module)}
   {@const reason = unavailableBecause(state, place, manifest.value?.modules_on)}
-  {@const changes = state.on ? changesOf(state.options) : 0}
+  {@const changes = state.on ? changesOf(state.options, standardOf(state.module)) : 0}
   <!-- *Back to the standard set* at the foot's start (#s10f), the bundle's note after it. -->
   {#snippet backAct()}
     <Button tone="secondary" size="sm" icon="repeat" isBusy={busy === state.module} busyLabel={t('app.workspace.saving')}
@@ -655,7 +663,7 @@
           <span class="acts">{@render origin(state)}</span>
         </div>
         {@render afterSwitch(state)}
-        {#if state.on && hubId}<ProductOptionsHub moduleState={state} {hubId} productsOn={onHere} />{/if}
+        {#if state.on && hubId}<ProductOptionsHub moduleState={state} {hubId} productsOn={onHere} standard={standardOf(state.module)} />{/if}
       {/snippet}
     </ProductCard>
   </div>

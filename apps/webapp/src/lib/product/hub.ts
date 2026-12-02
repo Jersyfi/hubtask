@@ -26,12 +26,25 @@ export function notAllowedHere(option: Pick<ModuleOption, 'value' | 'source' | '
   return lockOf(option) ?? { tag: 'app.products.hub_not_allowed', reason: 'app.products.hub_not_allowed_reason' };
 }
 
-/** Whether the hub stored the option itself: a change from the standard set it was given. */
-export const isChangedHere = (option: Pick<ModuleOption, 'source'>): boolean => option.source === 'HUB';
+type Held = Pick<ModuleOption, 'module' | 'option' | 'source' | 'on' | 'standard'>;
+type Given = Pick<ModuleOption, 'module' | 'option' | 'kind' | 'value' | 'on'>;
 
-/** How many of a product's options the hub changed. */
-export const changesOf = (options: readonly Pick<ModuleOption, 'source'>[] | undefined): number =>
-  (options ?? []).filter(isChangedHere).length;
+/**
+ * Whether the hub holds the option other than the standard set gives it (scene #s10f). Switching a
+ * product on at a hub stores every option there (`source: HUB`), so a stored value alone is no change;
+ * the set is the workspace's - an option `ON` there, a flag allowed -, or Hubtask's own until the
+ * workspace's options are read.
+ */
+export function isChangedHere(option: Held, standard?: readonly Given[]): boolean {
+  if (option.source !== 'HUB') return false;
+  const above = standard?.find((each) => each.module === option.module && each.option === option.option);
+  if (!above) return option.on !== option.standard;
+  return option.on !== (above.kind === 'FLAG' ? above.on : above.value === 'ON');
+}
+
+/** How many of a product's options the hub holds other than the standard set. */
+export const changesOf = (options: readonly Held[] | undefined, standard?: readonly Given[]): number =>
+  (options ?? []).filter((option) => isChangedHere(option, standard)).length;
 
 /**
  * What switching the option on needs first: each option of the same hub not in use and each product

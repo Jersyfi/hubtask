@@ -176,7 +176,9 @@ test('chromium: the standard set for new hubs is saved with its own Save (UC-WRK
 
 // A hub's Settings → Products (scene #s10f): UC-WRK-50 checks 6, 8, 9 and 18 for one hub. The
 // backend keeps the hub's options as the server resolves them: a value the hub stored is its own
-// (`source: HUB`), what the workspace holds off is off with the workspace's source.
+// (`source: HUB`), what the workspace holds off is off with the workspace's source. Switching a
+// product on stores every option at the hub, so a change is a stored value other than the
+// workspace's standard set: estimates is stored at it.
 const HOUSE = '01a0e2e0-0000-7000-8000-000000000002';
 const at = (module, key, value, extra = {}) => ({
   module, option: key, setting: `module.${module.toLowerCase()}.${key}`, kind: 'CHOICE', collection: false,
@@ -185,7 +187,7 @@ const at = (module, key, value, extra = {}) => ({
 
 function hubBackend() {
   const planning = [
-    at('PLANNING', 'estimates', 'AVAILABLE', { collection: true }),
+    at('PLANNING', 'estimates', 'OFF', { collection: true, source: 'HUB' }),
     at('PLANNING', 'sprints', 'AVAILABLE', { collection: true, needs: ['planning.estimates'] }),
     at('PLANNING', 'releases', 'AVAILABLE'),
   ];
@@ -196,6 +198,13 @@ function hubBackend() {
     at('KNOWLEDGE', 'help_articles', 'AVAILABLE', { needs: ['SERVICE_DESK'] }),
   ];
   const options = { PLANNING: planning, KNOWLEDGE: wiki };
+  // The workspace's own values: its standard set holds comments and leaves the rest out.
+  const workspace = [
+    { module: 'PLANNING', on: true, source: 'WORKSPACE', options: planning.map((each) => ({ ...each, value: 'AVAILABLE', on: true, source: 'WORKSPACE' })) },
+    { module: 'KNOWLEDGE', on: true, source: 'WORKSPACE', options: [
+      at('KNOWLEDGE', 'comments', 'ON', { standard: true }), at('KNOWLEDGE', 'verification', 'AVAILABLE'),
+    ] },
+  ];
   const states = [
     { module: 'WORKFLOWS', on: true, source: 'WORKSPACE', options: [] },
     { module: 'PLANNING', on: true, source: 'WORKSPACE', options: planning },
@@ -209,7 +218,7 @@ function hubBackend() {
     { key: 'club', version: 1, name: 'Club', origin: 'WORKSPACE', provenance: 'club@1', document: {}, created_at: '2026-11-01T00:00:00Z', update_available: false, taken_version: null },
   ];
   return (method, path, query, body) => {
-    if (path === '/tenant/modules' && method === 'GET') return { json: { modules: states } };
+    if (path === '/tenant/modules' && method === 'GET') return { json: { modules: query.get('hub_id') ? states : workspace } };
     if (path === '/config/templates' && method === 'GET') return { json: { data: query.get('hub_id') === HOUSE ? templates : [] } };
     const reach = /^\/tenant\/modules\/([A-Z_]+)\/options\/([a-z_]+)\/reach$/.exec(path);
     if (reach && method === 'GET') {
