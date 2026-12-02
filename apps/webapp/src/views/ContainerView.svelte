@@ -181,10 +181,16 @@
   /** The open entry, for the pane's head: read by the view inside; this only needs its words. */
   const openItem = $derived(openItemId ? items.find(openItemId) : undefined);
 
-  /** The address the pane opens over: the collection's, or its *Timeline*'s. */
-  const screenPath = $derived(`/collections/${id}`);
+  /** The collection's address with the saved view it shows kept, so the pane never leaves the view. */
+  function screenWith(itemId?: string): string {
+    const params = new URLSearchParams();
+    if (viewAsked) params.set('view', viewAsked);
+    if (itemId) params.set('item', itemId);
+    const search = params.toString();
+    return `/collections/${id}${search ? `?${search}` : ''}`;
+  }
   function openBeside(itemId: string) {
-    onnavigate(`${screenPath}?item=${encodeURIComponent(itemId)}`);
+    onnavigate(screenWith(itemId));
   }
 
   /**
@@ -216,7 +222,7 @@
    */
   function closePane() {
     const rowId = openItemId;
-    onnavigate(screenPath);
+    onnavigate(screenWith());
     queueMicrotask(() => {
       if (document.activeElement && document.activeElement !== document.body) return;
       document.querySelector<HTMLElement>(`[data-row="${rowId}"] a`)?.focus();

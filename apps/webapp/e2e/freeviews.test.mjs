@@ -155,6 +155,24 @@ test('chromium: the bar of a plain list holds its own and its hub\'s views, neve
   assert.equal(await bar.getByRole('link', { name: 'Sprint board' }).count(), 0, 'an own view of another list is not in this bar');
 });
 
+test('chromium: an entry opened beside a saved view keeps the view, and closing it returns to the view (#s10c)', async (t) => {
+  const view = { ...heldView(4, 'Shopping round', 'COLLECTION', GROCERIES.id), layout: 'LIST_COLLAPSED' };
+  const { page, bar, errors } = await plainList(t, { held: [view] });
+  await page.goto(`${served.origin}/collections/${GROCERIES.id}?view=${view.id}`);
+  const tab = bar.getByRole('link', { name: 'Shopping round' });
+  await tab.waitFor({ timeout: 10_000 });
+  await page.getByRole('link', { name: 'apples' }).click();
+  await page.getByRole('complementary', { name: 'apples' }).waitFor({ timeout: 5_000 });
+  const opened = new URL(page.url()).searchParams;
+  assert.deepEqual([opened.get('view'), opened.get('item')], [view.id, GROCERY_ITEMS[0].id], 'opening an entry dropped the view from the address');
+  assert.equal(await tab.getAttribute('aria-current'), 'page', 'the bar left the view while an entry is open');
+  await page.keyboard.press('Escape');
+  await page.getByRole('complementary', { name: 'apples' }).waitFor({ state: 'hidden', timeout: 5_000 });
+  assert.equal(new URL(page.url()).search, `?view=${view.id}`, 'closing the pane left the view');
+  assert.equal(await tab.getAttribute('aria-current'), 'page');
+  assert.deepEqual(errors(), []);
+});
+
 /** The ＋ opened: its menu, or a failed assertion where the bar draws no menu at the ＋. */
 async function openAdd(page, bar) {
   const plus = bar.getByRole('button', { name: 'Add a view' });
