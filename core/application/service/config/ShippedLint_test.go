@@ -51,7 +51,10 @@ var declaredUse = map[string]map[string]string{
 // The template lint (build.md §3 "S11", UC-WRK-50 check 14): no bundle switches on a product or
 // option it does not use; every ladder it ships is valid over the system levels and the levels it
 // creates; every view it ships names a level of its hub's ladder; and every file that waits for
-// the release gate keeps the version before it under shipped/previous/.
+// the release gate keeps the version before it under shipped/previous/. Every rung of a ladder
+// names the entry types it offers, each of its shape, a type of a level of its own on that level,
+// and every task type of the template stands on some rung; a template that brings a ladder or
+// levels waits for the gate (requires_floor).
 func TestEveryShippedTemplatePassesTheTemplateLint(t *testing.T) {
 	templates, err := newestBundled()
 	if err != nil {
@@ -300,8 +303,9 @@ func canonicalJSON(v any) string { return domain.Canonical(v) }
 
 // UC-WRK-49 check 8: a hub made from a method template - Scrum, scaled agile, portfolio, classic
 // project and the reworked others - shows its ladder and views without a setting touched: the
-// workspace part makes the levels, the hub part writes the ladder and saves each view, and every
-// view's query is one the view store accepts.
+// template's workspace part, taken through PlanConfigTemplate, makes the levels; the hub part then
+// writes the ladder, which the structure preview validates over the levels the workspace now has
+// as the server does, and saves each view, every view's query one the view store accepts.
 func TestAHubFromAMethodTemplateBringsItsLadderAndViews(t *testing.T) {
 	for _, key := range []string{
 		"scrum_team", "scaled_agile", "portfolio", "classic_project", "kanban_team",
@@ -329,13 +333,14 @@ func TestAHubFromAMethodTemplateBringsItsLadderAndViews(t *testing.T) {
 					t.Errorf("the view %s's layout %v is none", name, block["layout"])
 				}
 			}
-			// The hub part's structure and views, planned and applied at the hub as a hub taking the
-			// template does once the workspace part made the levels; the fake catalogue writes nothing
-			// of the products, whose switches the module tests hold.
+			// The workspace part's levels through the template's own plan and apply; the fake
+			// catalogue writes nothing of the products, types and workflows, whose blocks the
+			// shipped and catalogue tests hold.
 			f := hubFixture()
 			f.world.levels = systemLevelRows()
+			takeLevelsOf(t, f, key)
 			f.world.views = map[string]map[string]any{}
-			f.world.preview = usecase.Output{"entries": 0, "moves": []usecase.Output{}, "removed": []usecase.Output{}}
+			f.world.ladderChecked = true
 			document := map[string]any{
 				sectionStructure: documentMap(domain.Document{sectionStructure: template.Hub[sectionStructure]})[sectionStructure],
 				sectionViews:     documentMap(domain.Document{sectionViews: template.Hub[sectionViews]})[sectionViews],
@@ -349,6 +354,9 @@ func TestAHubFromAMethodTemplateBringsItsLadderAndViews(t *testing.T) {
 			})
 			if applied["state"] != "APPLIED" {
 				t.Fatalf("not applied: %v", applied)
+			}
+			if checked := len(f.world.inputs["PreviewContainerStructure"]); checked == 0 {
+				t.Error("the ladder was never previewed")
 			}
 			var ladder []any
 			for _, in := range f.world.inputs["SetContainerStructure"] {

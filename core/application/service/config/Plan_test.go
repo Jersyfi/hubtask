@@ -6,6 +6,7 @@ package config
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -436,5 +437,55 @@ func TestRemovedLevelsBelongToALadderThatChanges(t *testing.T) {
 	refusals, _ := planned["refusals"].([]usecase.Output)
 	if len(refusals) != 1 || refusals[0]["code"] != "config.attribute_unknown" || refusals[0]["path"] != "/structure/completion/removed_levels" {
 		t.Errorf("removed_levels beside another setting answers %v, want config.attribute_unknown", refusals)
+	}
+}
+
+// build.md §3 "S11": with the floor below 451 the gallery answers each of the eleven reworked
+// templates at its previous version with update_waiting, and every other key as it stands; once
+// the floor is reached it answers the newest, nothing waiting.
+func TestTheBundledSetWaitsForTheFloorKeyByKey(t *testing.T) {
+	bundled, err := bundledTemplates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reworked := []string{
+		"bug_tracking", "classic_project", "client_project", "content_calendar", "event_planning", "hybrid_project",
+		"itil_service_desk", "kanban_team", "portfolio", "scaled_agile", "scrum_team",
+	}
+	versions := map[string][]int{}
+	for _, template := range bundled {
+		versions[template.Key] = append(versions[template.Key], template.Version)
+	}
+	for _, reached := range []bool{false, true} {
+		f := newFixture()
+		f.store.templates = append(f.store.templates, bundled...)
+		f.desk.Floor = &floorAt{reached: reached}
+		rows := map[string]usecase.Output{}
+		for _, row := range invoke(t, ListConfigTemplates{f.desk}.Descriptor(), person, nil)["data"].([]usecase.Output) {
+			if row["origin"] == "HUBTASK" {
+				rows[text(row["key"])] = row
+			}
+		}
+		for key, held := range versions {
+			row := rows[key]
+			if row == nil {
+				t.Errorf("floor reached %v: %s is not listed", reached, key)
+				continue
+			}
+			waits := slices.Contains(reworked, key) && !reached
+			want := slices.Max(held)
+			if waits {
+				want = slices.Min(held)
+			}
+			if row["version"] != want || row["update_waiting"] != waits {
+				t.Errorf("floor reached %v: %s answers version %v waiting %v, want %d waiting %v",
+					reached, key, row["version"], row["update_waiting"], want, waits)
+			}
+		}
+	}
+	for _, key := range reworked {
+		if len(versions[key]) != 2 {
+			t.Errorf("%s ships %v, want its previous version beside the newest", key, versions[key])
+		}
 	}
 }

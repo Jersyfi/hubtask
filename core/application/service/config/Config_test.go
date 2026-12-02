@@ -87,6 +87,9 @@ type world struct {
 	levels []map[string]any
 	// moduleOptions are the options ListModules answers on its WORKFLOWS row.
 	moduleOptions []any
+	// ladderChecked makes the structure previews validate a ladder over levels and the planned
+	// levels as the server does, refusing it as the server would.
+	ladderChecked bool
 }
 
 func (w *world) clone() *world {
@@ -94,7 +97,7 @@ func (w *world) clone() *world {
 		workspace: w.workspace, ai: w.ai, timePolicy: w.timePolicy, inputs: maps.Clone(w.inputs), workflows: w.workflows, workflowsOff: w.workflowsOff, preview: w.preview, previewWithheld: w.previewWithheld, grants: w.grants, mailboxes: w.mailboxes,
 		hub: w.hub, hubStructure: maps.Clone(w.hubStructure), scheme: w.scheme, hubCalendars: w.hubCalendars, fields: w.fields, fieldReach: w.fieldReach, containers: w.containers,
 		calendars: w.calendars, policies: w.policies, offered: w.offered, levels: slices.Clone(w.levels),
-		moduleOptions: w.moduleOptions}
+		moduleOptions: w.moduleOptions, ladderChecked: w.ladderChecked}
 	if w.views != nil {
 		out.views = map[string]map[string]any{}
 		for k, v := range w.views {
@@ -204,6 +207,11 @@ func (c catalogue) Invoke(_ context.Context, name string, _ appshared.ActorConte
 		w.inputs[name] = append(w.inputs[name], in)
 		if w.structureRefusal != nil {
 			return nil, w.structureRefusal
+		}
+		if w.ladderChecked {
+			if err := ladderOverWorld(w, in); err != nil {
+				return nil, err
+			}
 		}
 		return usecase.Output{"narrows": true, "levels": []any{map[string]any{"type": "ACTIVITY", "entries": 3}},
 			"fields":  []any{map[string]any{"type": "TASK", "capability": "dates", "entries": 5}},

@@ -4,6 +4,7 @@
 package config
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -97,6 +98,39 @@ func levelsAnswer(w *world, name string, in usecase.Input) (usecase.Output, erro
 		w.levels = slices.DeleteFunc(w.levels, func(row map[string]any) bool { return row["key"] == key })
 	}
 	return usecase.Output{}, nil
+}
+
+// ladderOverWorld validates a structure preview's ladder over the world's levels in use and the
+// levels the preview plans, placed as the server's preview places them (decision 286).
+func ladderOverWorld(w *world, in usecase.Input) error {
+	settings, _ := in["settings"].(map[string]any)
+	ladder, held := settings[structureLadder]
+	if !held {
+		return nil
+	}
+	var rows []domainwork.LevelDefinition
+	for i, row := range w.levels {
+		if archived, _ := row["archived"].(bool); archived {
+			continue
+		}
+		definition := domainwork.LevelDefinition{Key: text(row["key"]), Shape: domainwork.ItemType(text(row["shape"])),
+			Rank: fmt.Sprintf("R%03d", i)}
+		definition.Standalone, _ = row["standalone"].(bool)
+		definition.System, _ = row["system"].(bool)
+		rows = append(rows, definition)
+	}
+	rank := domainwork.NewRankOrder(rows)
+	planned, _ := in["planned_levels"].([]any)
+	for _, raw := range planned {
+		level, _ := raw.(map[string]any)
+		definition := domainwork.LevelDefinition{Key: text(level["key"]), Shape: domainwork.ItemType(text(level["shape"]))}
+		var err error
+		if rank, err = rank.Planned(definition, number(level["position"]), 0, service.OrderKeyBetween); err != nil {
+			return err
+		}
+	}
+	_, err := ladderOver(rank, domain.Block{settingValueField: ladder})
+	return err
 }
 
 func systemLevelRows() []map[string]any {
