@@ -39,7 +39,7 @@ const boardOf = (elements, writable = true) => ({
   updated_by: OTHER.id, updated_at: '2026-11-30T09:00:00Z', version: 1, scene_version: 2,
 });
 
-async function open(browser, elements = ELEMENTS, writable = true, drawn = true, clock = false, live = undefined, { width = 1440, height = 900, isMobile = false } = {}) {
+async function open(browser, elements = ELEMENTS, writable = true, drawn = true, clock = false, live = undefined, { width = 1440, height = 900, isMobile = false, connected = true } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height, { isMobile });
   // The page's clock, where a walk waits out the save's pause: it runs the pause, not the wall clock.
   if (clock) await page.clock.install();
@@ -67,7 +67,8 @@ async function open(browser, elements = ELEMENTS, writable = true, drawn = true,
   // A board whose objects lie far apart may open on none of them.
   await (drawn ? canvas.locator('g.object').first() : canvas).waitFor({ timeout: 20_000 });
   const state = writable ? 'Saved' : 'Read only';
-  await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), state, { timeout: 10_000 });
+  // A walk whose live document has not come yet sees the saved scene and no state.
+  if (connected) await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), state, { timeout: 10_000 });
   return { page, context, failures, saved, canvas };
 }
 
@@ -736,6 +737,41 @@ test('chromium: at 99 rows both add a row at once: 100 stand, the one whose row 
   assert.ok([...anna.saved, ...bert.saved].every((body) => (tableIn(body.elements ?? [], 't1')?.rows ?? 100) <= 100), 'a row past the limit was saved');
   assert.deepEqual(anna.failures, []);
   assert.deepEqual(bert.failures, []);
+});
+
+// A cell chosen and opened on the saved scene, before the live document came, was held by its
+// place: when the document came, the field closed as if another person had removed its row.
+test('chromium: a cell opened before the live document arrives stays open over its cell when it arrives, its words written there (§3.2)', async (t) => {
+  const live = relay(ELEMENTS);
+  let socket;
+  const late = { connect(ws) { socket = ws; } };
+  const { page, context, failures } = await open(await sharedChromium(t), ELEMENTS, true, true, false, late, { connected: false });
+  t.after(() => context.close());
+  await chooseCell(page, 1, 1);
+  await page.keyboard.press('Enter');
+  const field = page.locator('[data-board-field]');
+  await field.waitFor({ timeout: 5_000 });
+  await page.keyboard.type('Neu', { delay: 0 });
+  // The live document arrives, holding the same scene.
+  const saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.cells[1][1] === 'JanaNeu');
+  // The page answers the server's state vector once it has taken in the document handed to it.
+  let answered;
+  const answer = new Promise((resolve) => { answered = resolve; });
+  live.connect({
+    send: (message) => socket.send(message),
+    onMessage: (handler) => socket.onMessage((message) => {
+      handler(message);
+      const bytes = typeof message === 'string' ? Buffer.from(message) : message;
+      if (bytes[0] === 0 && bytes[1] === 1) answered();
+    }),
+  });
+  await answer;
+  assert.equal(await page.getByText('removed by another person', { exact: false }).count(), 0, 'the field closed as if its row were removed');
+  assert.equal(await field.count(), 1, 'the field closed when the live document arrived');
+  await page.keyboard.press('Escape');
+  await saving;
+  assert.equal(await page.locator('[data-board-cells="1:1-1:1"]').count(), 1, 'the chosen cell is no longer chosen');
+  assert.deepEqual(failures, []);
 });
 
 /** Every note about a table's limit the page shows from now on, as it appears: a later toast replaces an earlier one. */

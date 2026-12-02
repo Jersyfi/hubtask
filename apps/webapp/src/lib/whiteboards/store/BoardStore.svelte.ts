@@ -466,6 +466,26 @@ export class BoardStore {
   }
 
   /**
+   * A cell or a line held by its place (`@n`, `#linesOf`) - chosen or opened on the saved scene
+   * before the live document came - held by its ids once the live document holds the table. The
+   * document seeded from that scene has its rows and columns in the same order.
+   */
+  #placesToIds(): void {
+    const byPlace = (ids: readonly string[] | undefined, line: string) => (line.startsWith('@') ? ids?.[Number(line.slice(1))] ?? line : line);
+    const remap = (id: string, ref: CellRef): CellRef => {
+      const lines = this.model.lines(id);
+      return lines && lines.rows.length > 0 ? { row: byPlace(lines.rows, ref.row), col: byPlace(lines.cols, ref.col) } : ref;
+    };
+    const { editing, editingRef, cells, tableMenu } = this;
+    if (editing && editingRef?.row.startsWith('@')) this.editingRef = remap(editing, editingRef);
+    if (cells?.anchor.row.startsWith('@') || cells?.focus.row.startsWith('@')) this.cells = cells && { ...cells, anchor: remap(cells.id, cells.anchor), focus: remap(cells.id, cells.focus) };
+    if (tableMenu?.line.startsWith('@')) {
+      const lines = this.model.lines(tableMenu.id);
+      if (lines && lines.rows.length > 0) this.tableMenu = { ...tableMenu, line: byPlace(tableMenu.axis === 'row' ? lines.rows : lines.cols, tableMenu.line) };
+    }
+  }
+
+  /**
    * After a change, the cell in the field and the line of an open menu are looked for again (§3.2).
    * A field whose row or column another person took out closes, its words gone with their row; one
    * whose row only stands past the limits - two added at once - keeps its words there, unsaved until
@@ -519,6 +539,7 @@ export class BoardStore {
     else this.#size.reset(this.elements);
     this.sceneBytes = this.#size.bytes;
     this.version += 1;
+    this.#placesToIds();
     if (this.editingRef || this.tableMenu) this.#keepCells();
     this.makers = new Map(this.elements.flatMap((e) => {
       const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
