@@ -12,6 +12,8 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/config"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	domainwork "github.com/Jersyfi/hubtask/core/domain/model/work"
+	"github.com/Jersyfi/hubtask/core/domain/service"
 )
 
 // levelsAnswer is the level use cases as the fake catalogue answers them: ListLevels the rows of
@@ -370,6 +372,39 @@ func TestATemplatesLevelsArePlacedByItsLadder(t *testing.T) {
 			}
 			if !slices.Equal(keys, want) {
 				t.Errorf("the levels rank %v, want %v", keys, want)
+			}
+			// The creates replayed on the domain's rank order, as CreateLevel inserts them: the same
+			// ranks, an epic in a team's list part of an initiative in the portfolio's, and each
+			// template's hub ladder valid over the levels the workspace now has.
+			rank := domainwork.NewRankOrder(nil)
+			for _, made := range f.world.inputs["CreateLevel"] {
+				level := domainwork.LevelDefinition{Key: made.String("key"), Shape: domainwork.ItemType(made.String("shape")), Standalone: made.Bool("standalone")}
+				if rank, err = rank.Planned(level, made.Int("position"), 0, service.OrderKeyBetween); err != nil {
+					t.Fatalf("the level %s is refused by the rank: %v", level.Key, err)
+				}
+			}
+			var ranked []string
+			for _, level := range rank.InUse() {
+				ranked = append(ranked, level.Key)
+			}
+			if !slices.Equal(ranked, want) {
+				t.Errorf("the domain ranks the levels %v, want %v", ranked, want)
+			}
+			if slices.Contains(want, "initiative") && slices.Contains(want, "epic") {
+				initiative := domainwork.WorkItem{ID: shared.MustParseID("0190a8f0-0000-7000-8000-0000000000a1"),
+					CollectionID: shared.MustParseID("0190a8f0-0000-7000-8000-0000000000c1"), Type: domainwork.ItemTask, Level: "initiative"}
+				epic := domainwork.WorkItem{ID: shared.MustParseID("0190a8f0-0000-7000-8000-0000000000a2"),
+					CollectionID: shared.MustParseID("0190a8f0-0000-7000-8000-0000000000c2"), Type: domainwork.ItemTask, Level: "epic"}
+				if err := domainwork.PartOfAllowed(epic, initiative, rank, nil, true); err != nil {
+					t.Errorf("an epic cannot be part of an initiative: %v", err)
+				}
+			}
+			for _, template := range templates {
+				if block := template.Hub[sectionStructure][structureLadder]; slices.Contains(order, template.Key) && block != nil {
+					if _, err := ladderOver(rank, block); err != nil {
+						t.Errorf("%s's ladder is refused over %v: %v", template.Key, ranked, err)
+					}
+				}
 			}
 		})
 	}

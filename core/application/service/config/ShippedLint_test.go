@@ -136,11 +136,7 @@ func lintLadder(t *testing.T, template domain.Template) []string {
 			return nil
 		}
 	}
-	values, err := work.StructureValuesFrom(map[string]any{structureLadder: block[settingValueField]})
-	if err == nil {
-		bound := domainwork.NewStructureBound(lintProfiles(), lintProfiles()).WithLevels(rank, domainwork.MaxLadderLevels)
-		values, err = bound.Validate(values, textport.Composing{})
-	}
+	values, err := ladderOver(rank, block)
 	if err != nil {
 		t.Errorf("%s: its ladder is refused: %v", template.Key, err)
 		return nil
@@ -150,6 +146,16 @@ func lintLadder(t *testing.T, template domain.Template) []string {
 		keys = append(keys, rung.LevelKey())
 	}
 	return keys
+}
+
+// ladderOver validates a hub part's ladder block over a rank order, as the structure write does.
+func ladderOver(rank domainwork.RankOrder, block domain.Block) (domainwork.StructureValues, error) {
+	values, err := work.StructureValuesFrom(map[string]any{structureLadder: block[settingValueField]})
+	if err != nil {
+		return values, err
+	}
+	bound := domainwork.NewStructureBound(lintProfiles(), lintProfiles()).WithLevels(rank, domainwork.MaxLadderLevels)
+	return bound.Validate(values, textport.Composing{})
 }
 
 func lintProfiles() []domainwork.CapabilityProfile {
@@ -245,8 +251,9 @@ func moduleKey(name string) module.Key { return module.Key(strings.ToUpper(name)
 func canonicalJSON(v any) string { return domain.Canonical(v) }
 
 // UC-WRK-49 check 8: a hub made from a method template - Scrum, scaled agile, portfolio, classic
-// project and the reworked others - shows its ladder and views without a setting touched - the workspace part makes the levels, the hub part
-// writes the ladder and saves each view, and every view's query is one the view store accepts.
+// project and the reworked others - shows its ladder and views without a setting touched: the
+// workspace part makes the levels, the hub part writes the ladder and saves each view, and every
+// view's query is one the view store accepts.
 func TestAHubFromAMethodTemplateBringsItsLadderAndViews(t *testing.T) {
 	for _, key := range []string{
 		"scrum_team", "scaled_agile", "portfolio", "classic_project", "kanban_team",
