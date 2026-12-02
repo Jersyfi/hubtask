@@ -1489,6 +1489,34 @@ many objects it holds (`core/application/service/work/LinksWhiteboard.go:118-127
 draws no picture of the board, and no frame's name: the resolver echoes the anchor and looks up no
 frame (`core/application/service/work/Links.go:974-980`). No contract change is made for it.
 
+**As E.1 built it.** `media/place.ts` holds the pure placing: the kind of a file, a picture's box,
+the grid of one act and a PDF's row. The grid is centred on the point, each box centred in its cell
+(columns as wide as their widest box, rows as tall as their tallest). `media/uploads.svelte.ts`
+holds the uploads, their placeholders and the PDF's queue; `chrome/MediaLayer.svelte` draws the
+placeholders under the islands, as the objects are, at least 220 px wide so the name and *Cancel*
+fit far out, with the share from the file's size before the first byte leaves, and the PDF's small
+menu; `chrome/DropOutline.svelte` draws the drop target over the islands. Decided in the build:
+
+* **One act, one step.** The files of one drop, paste or choice are put together once each of
+  their uploads has ended, so one undo takes the act back; a failed or cancelled upload holds
+  nothing back, and a file tried again is put alone. §8.3's "the object is put in one step" stands
+  for each object; a slow file keeps the act's finished placeholders standing, all sent, until it
+  ends, and *Cancel* on one of them leaves that file out.
+* **The whole frame takes the drop.** The board's frame takes `dragover` and `drop`, islands and
+  pane included, so a file let go on the dock lands on the board instead of opening in the tab; a
+  reader's drop is taken and puts nothing.
+* **Nothing else is read again.** The uploads name no resource stale (`UploadOptions.invalidates`);
+  the engine otherwise reads every watched resource again twice per file, and a PDF's pages were
+  answered 429.
+* **A PDF's row** starts at the top left of the slot the PDF had in its act's grid; a PDF that
+  cannot be read is put as its card without asking.
+* **Plain text** past the board's room or the words' bound puts nothing and says so, as a table's
+  paste does (W-8).
+* **"/" › *Whiteboard*** opens the dialog §12.5 names (`pages/BoardEmbedDialog.svelte`, size S): a
+  radio list of the hub's boards, then a second of the chosen board's frames, *Whole board* first
+  and chosen. The boards are the first page of the hub's list; a hub with more boards than one page
+  holds is not paged.
+
 ---
 
 ## 9. Import and export on the screen
