@@ -169,7 +169,8 @@
     .maker { fill: var(--text-secondary); font-size: var(--fs-065); }
     .card path { fill: var(--bg-raised); stroke: var(--border-default); }
     .card path.pending { stroke-dasharray: 4 4; }
-    .card .file-top { fill: var(--bg-surface-sunken); }
+    /* A file card's preview area: a region set into the card, told apart from the canvas in dark too. */
+    .card .file-top { fill: var(--bg-recess); }
     .card .file-mark { fill: var(--bg-emphasis); }
     .card .file-mark-text { fill: var(--text-inverse); font-size: var(--fs-065); font-weight: var(--fw-bold); }
     .card.done .words { text-decoration: line-through; fill: var(--text-subtle); }
