@@ -74,7 +74,7 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S10 Family: the base and the start | closed (checkpoint green, review fixed) | in the record | The base and the start, scenes #s10, #s10e (Posts without the Wiki) and #s12, cut into P1-P12; the record is [`stages/s10.md`](./stages/s10.md). |
 | S11 Templates | closed (checkpoint green, review fixed) | in the record | The shipped templates as bundles, scene #s13 and decision 286, cut into P1-P11; the record is [`stages/s11.md`](./stages/s11.md). |
 | S12 Words | closed (checkpoint green, review fixed) | in the record | The words of concept §8, the website, the AI prompts, ADR-0117 and decision 305, cut into P1-P11; the record is [`stages/s12.md`](./stages/s12.md). |
-| S13 Coherence pass | open | in the record | The coherence pass: part A builds what earlier stages carried (A1-A9, OKR's view by goal after its own design brief), part B the fresh reviewer's walk; the record is [`stages/s13.md`](./stages/s13.md). |
+| S13 Coherence pass | open | in the record | The coherence pass: part A builds what earlier stages carried (A1-A9, OKR's view by goal after its own design brief), the demo content per ladder (choice 840, `make demo-ladders`), part B the fresh reviewer's walk; the record is [`stages/s13.md`](./stages/s13.md). |
 | S14 Presentation | open | | |
 
 **Next step (S13):** S13 Coherence pass, as
