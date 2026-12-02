@@ -230,18 +230,18 @@ async function pngOf(store: BoardStore, choice: Choice, pictures: Pictures): Pro
  */
 function said(store: BoardStore, pictures: Pictures, code: 'app.whiteboards.export_pictures_unread' | 'app.whiteboards.export_files_unread', isFaceless = false): Left | undefined {
   const lefts: Left[] = [];
-  if (pictures.unread.length > 0) {
-    const names = pictures.unread.map((id) => media.fileNameOf(id) ?? t('app.whiteboards.card_unavailable'));
+  // A picture is drawn as its place and name; a file card stands without its first page.
+  for (const [ids, kind] of [[pictures.unread, 'picture'], [pictures.pagesUnread, 'page']] as const) {
+    if (ids.length === 0) continue;
+    const names = ids.map((id) => media.fileNameOf(id) ?? t('app.whiteboards.card_unavailable'));
     const count = String(names.length);
-    lefts.push({
-      title: t(code, { count }),
-      text: [t(`${code}_names`, { count, names: names.join(', ') }), ...(pictures.isRefusedByStorage ? [t('app.whiteboards.export_pictures_storage')] : [])].join(' '),
-    });
+    const storage = kind === 'picture' && pictures.isRefusedByStorage ? [t('app.whiteboards.export_pictures_storage')] : [];
+    lefts.push({ title: t(code, { count, kind }), text: [t(`${code}_names`, { count, kind, names: names.join(', ') }), ...storage].join(' ') });
   }
   if (isFaceless) lefts.push({ title: t('app.whiteboards.export_faces_left'), text: t('app.whiteboards.export_faces_left_why') });
-  const [first, second] = lefts;
+  const [first, ...rest] = lefts;
   if (!first) return undefined;
-  const left = second ? { title: first.title, text: `${first.text} ${second.title} ${second.text}` } : first;
+  const left = { title: first.title, text: [first.text, ...rest.map((each) => `${each.title} ${each.text}`)].join(' ') };
   if (store.pane !== 'export') toast.show({ text: `${left.title} ${left.text}`, tone: 'warning' });
   return left;
 }

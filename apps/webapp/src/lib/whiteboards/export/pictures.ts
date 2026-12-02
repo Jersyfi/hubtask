@@ -26,6 +26,8 @@ export interface Pictures {
   blobs: ReadonlyMap<string, Blob>;
   /** The pictures that could not be read, by upload. */
   unread: readonly string[];
+  /** The file cards drawn without a first page the screen would draw or whose record could not be read, by upload. */
+  pagesUnread: readonly string[];
   /** Whether a read failed where the network stood: the storage did not let this page read it. */
   isRefusedByStorage: boolean;
 }
@@ -58,6 +60,7 @@ export async function pictureBytes(elements: readonly Element[], { withFiles = f
   const pages = new Map<string, string>();
   const blobs = new Map<string, Blob>();
   const unread: string[] = [];
+  const pagesUnread: string[] = [];
   let isRefusedByStorage = false;
   const pictures = new Set(elements.flatMap((e) => (e.kind === 'IMAGE' && e.media_id ? [e.media_id] : [])));
   const files = new Set(elements.flatMap((e) => (e.kind === 'FILE' && e.media_id ? [e.media_id] : [])));
@@ -80,14 +83,19 @@ export async function pictureBytes(elements: readonly Element[], { withFiles = f
     }
   };
   await eachAtOnce([...pictures, ...(withFiles ? [...files].filter((id) => !pictures.has(id)) : [])], read);
-  if (withFiles) return { hrefs, pages, blobs, unread, isRefusedByStorage };
+  if (withFiles) return { hrefs, pages, blobs, unread, pagesUnread, isRefusedByStorage };
   await eachAtOnce([...files], async (id) => {
     const record = media.recordOf(id) ?? (await media.downloadOf(id, Date.now()).then(() => media.recordOf(id)).catch(() => undefined));
-    if (!record || viewOf(record) !== 'pdf' || record.size > PREVIEWED_PDF) return;
+    // A file whose record cannot be read, and a page the screen would draw and the export cannot,
+    // are named, as a picture is (§9.2).
+    if (!record) {
+      pagesUnread.push(id);
+      return;
+    }
+    if (viewOf(record) !== 'pdf' || record.size > PREVIEWED_PDF) return;
     const page = await firstPageOf(record.id, record.size, undefined, true);
-    // A page the screen would draw and the export cannot is named, as a picture is (§9.2).
     if (page) pages.set(id, await dataUrlOf(page.picture));
-    else unread.push(id);
+    else pagesUnread.push(id);
   });
-  return { hrefs, pages, blobs, unread, isRefusedByStorage };
+  return { hrefs, pages, blobs, unread, pagesUnread, isRefusedByStorage };
 }

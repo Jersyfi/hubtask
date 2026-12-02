@@ -35,6 +35,7 @@ const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000e2e1';
 const RED = '01a0e2e0-0000-7000-8000-0000000e2001';
 const LOST = '01a0e2e0-0000-7000-8000-0000000e2002';
 const PLAN = '01a0e2e0-0000-7000-8000-0000000e2003';
+const GONE = '01a0e2e0-0000-7000-8000-0000000e2004';
 
 /** A PDF of one page with a word on it. */
 const PLAN_PDF = (() => {
@@ -88,7 +89,7 @@ const recordOf = (id, name, size, type = 'image/png') => ({
  * The board open in a writer's tab; `lost` names uploads whose bytes never arrive, as a storage
  * that refuses the page's read (a walk may delete from it); `held` holds an upload's bytes until
  * the walk calls `release`; after `refuseSaves` every save is refused as too large. The server's
- * export answers the scene last saved.
+ * export answers the scene last saved; a file named `GONE` has no record.
  */
 async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900 } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
@@ -133,6 +134,9 @@ async function open(browser, { elements = ELEMENTS, lost = [], held = [], width 
     if (/\/containers\/[^/]+\/modules$/.test(path)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (path === `/media/${RED}`) return route.fulfill({ json: recordOf(RED, 'rot.png', RED_PNG.length) });
     if (path === `/media/${LOST}`) return route.fulfill({ json: recordOf(LOST, 'verloren.png', 64) });
+    if (path === `/media/${GONE}`) {
+      return route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'media.not_found', status: 404, code: 'media.not_found', params: {} }) });
+    }
     if (path === `/media/${PLAN}`) return route.fulfill({ json: recordOf(PLAN, 'plan.pdf', PLAN_PDF.length, 'application/pdf') });
     const bytes = /^\/media\/([^/:]+):content$/.exec(path);
     if (bytes) {
@@ -610,11 +614,12 @@ test('chromium: a PDF card\'s first page that cannot be read is named, a later e
   const browser = await sharedChromium(t);
   const plan = { id: 'f1', kind: 'FILE', x: 0, y: 700, width: 240, height: 184, media_id: PLAN };
   const lost = [PLAN];
-  const { page, failures, asked } = await open(browser, { elements: [...ELEMENTS, plan], lost });
+  const gone = { ...plan, id: 'f2', x: 300, media_id: GONE };
+  const { page, failures, asked } = await open(browser, { elements: [...ELEMENTS, plan, gone], lost });
   const pane = await openPane(page);
   await save(page, pane, { what: 'The whole whiteboard', format: 'SVG', scale: '1×' });
-  await pane.getByText('1 picture could not be included:').waitFor();
-  assert.ok(await pane.getByText(/included: plan\.pdf\. Its place and name stand where it was\./u).isVisible(), 'the PDF is named');
+  await pane.getByText('2 files could not be read:').waitFor();
+  assert.ok(await pane.getByText(/read: (plan\.pdf, Not available to you|Not available to you, plan\.pdf)\. Their cards stand without their first pages\./u).isVisible(), 'the PDF and the file without a record are named, their cards standing');
 
   lost.length = 0;
   const before = asked.length;
@@ -625,7 +630,8 @@ test('chromium: a PDF card\'s first page that cannot be read is named, a later e
 
   const again = await save(page, pane, { format: 'SVG' });
   assert.match(again.bytes.toString('utf8'), /<image href="data:image\/png;base64,[^"]+" x="72"/u, 'the first page is in');
-  assert.equal(await pane.getByText('1 picture could not be included:').count(), 0, 'and nothing is left to say');
+  assert.equal(await pane.getByText('1 file could not be read:').count(), 1, 'the file without a record is still named');
+  assert.equal(await pane.getByText(/plan\.pdf/u).count(), 0, 'the PDF is no longer named');
   assert.deepEqual(failures.filter((f) => !/Failed to fetch|net::/u.test(f)), []);
 });
 
