@@ -137,7 +137,7 @@ func queryAs(
 	return result
 }
 
-// Choice 117 against the database: `parent.any: <id>` matches a part only for a reader who may
+// Against the database: `parent.any: <id>` matches a part only for a reader who may
 // read its parent's collection. A reader of the part's collection alone learns nothing of which
 // entries name that parent; the owner, who reads both, gets the part. Tenant A gets nothing.
 func TestTheParentAcrossPlacesMatchesAPartOnlyForAReaderOfItsParent(t *testing.T) {
@@ -252,7 +252,7 @@ func keysOfGroups(groups []usecase.Output) []any {
 	return keys
 }
 
-// Choices 121 and 122 against the database: a reader who cannot read the parent's collection but
+// Against the database: a reader who cannot read the parent's collection but
 // holds a share of the parent itself sees it as S1 shows it - the part under the parent's group with
 // its head, and `parent.any: <id>` matching the part. A reader without the share still reads the
 // part in UNAVAILABLE and nothing through the filter.

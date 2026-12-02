@@ -299,7 +299,7 @@ func seedOldViews(ctx context.Context, container *tcpostgres.PostgresContainer) 
 // epic), the rest sub-tasks to depth 4 below their story (`subtask` nests twice); a story in two of
 // three in a column; a third of the epics a part of an initiative; twenty labels on 30 % of the
 // entries, a tenth of them with two; a number field `points` on every sub-task. The nesting phase
-// level of data.md §9 is not seeded (choice 161).
+// level of data.md §9 is not seeded.
 func seedViews(ctx context.Context, container *tcpostgres.PostgresContainer, at levelsPlace) error {
 	buckets := make([]string, 4)
 	for n := range buckets {

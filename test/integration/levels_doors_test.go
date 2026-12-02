@@ -167,7 +167,7 @@ func levelKeysOf(t *testing.T, data any) []string {
 // naming no level lands on the ladder's first standalone level. Check 14: the entry on the level
 // of the workspace's own is made and kept without a type, as one on the system task is - neither
 // stores a type, and both answer their shape's system type key, as every door answers an entry
-// without a type of its own (premise 77). Another workspace neither lists
+// without a type of its own. Another workspace neither lists
 // the level nor places an entry on it.
 func TestLevelsAnswerTheSameThroughEveryDoor(t *testing.T) {
 	ctx := context.Background()

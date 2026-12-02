@@ -52,7 +52,7 @@ func dueQuery(
 	return result
 }
 
-// Contract §5, data.md §8.3, choice 130 against the database: grouped by due bucket, the five
+// Contract §5, data.md §8.3 against the database: grouped by due bucket, the five
 // buckets come in their order, each a due_at range, a completed entry due before today among
 // OVERDUE, each counted; a filter by a bucket keeps its range. Tenant A, naming B's collection,
 // reads nothing.

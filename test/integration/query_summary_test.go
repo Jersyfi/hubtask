@@ -71,11 +71,11 @@ func summaryBy(
 	return counts
 }
 
-// Contract §5, choice 125 against the database: a summary by the parent across places - and by the
+// Contract §5 against the database: a summary by the parent across places - and by the
 // ancestor on the task level, alike here - counts a
 // child under its tree parent and a part under its parent in a readable collection; a part whose
 // parent is out of reach is counted under UNAVAILABLE, and that parent's id is no group - unless
-// the reader may read that parent itself (choice 122). Tenant A, naming B's collection, counts
+// the reader may read that parent itself. Tenant A, naming B's collection, counts
 // nothing.
 func TestASummaryByParentCountsAnUnreadableParentAsUnavailable(t *testing.T) {
 	ctx := context.Background()

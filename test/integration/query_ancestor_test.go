@@ -16,7 +16,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
 )
 
-// Data §8.3 against the database, choice 123: `ancestor.<key>` compares the nearest ancestor on the
+// Data §8.3 against the database: `ancestor.<key>` compares the nearest ancestor on the
 // level - in the tree, the deepest one decides; a part follows its parent in another place one hop,
 // and only for a reader of the parent's collection. That reader's part stands in UNAVAILABLE and
 // is neither matched by the ancestor nor *Without <level>*; an entry with no ancestor on the level

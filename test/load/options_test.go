@@ -56,7 +56,7 @@ type OptionsFinding struct {
 }
 
 // OptionsWalk is one null-cursor walk of the largest workspace: every page's time, and the pages
-// carrying switches' records apart (choice 298's flag reads are theirs).
+// carrying switches' records apart (the flag reads are theirs).
 type OptionsWalk struct {
 	Pages          int             `json:"pages"`
 	Records        int             `json:"records"`
@@ -72,7 +72,7 @@ type OptionsWalk struct {
 }
 
 // optionsPaths are data.md §9's option reads at the largest workspace and its hub, and one option
-// write at the hub, whose record reads the flags (choice 298).
+// write at the hub, whose record reads the flags.
 func optionsPaths(hub string) []capacityPath {
 	get := func(name, path string) capacityPath {
 		return capacityPath{name: name, method: http.MethodGet, path: func(tenant) string { return path }}

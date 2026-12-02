@@ -520,7 +520,7 @@ func TestMoveToHoldsTheTargetsNestingThroughARunOfThree(t *testing.T) {
 	}
 }
 
-// Premise 116 against PostgreSQL: the structure preview judges a ladder by the levels the
+// Against PostgreSQL: the structure preview judges a ladder by the levels the
 // workspace holds, so a rung naming a level not yet created - one a configuration document creates
 // in the same plan - is refused levels.unknown before anything is read.
 func TestAStructurePreviewRefusesALevelTheWorkspaceDoesNotHoldYet(t *testing.T) {
