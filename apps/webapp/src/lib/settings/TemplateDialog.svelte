@@ -239,7 +239,7 @@
    */
   const needed = $derived(plan ? modulesToSwitchOn(plan.refusals) : []);
   const neededNames = $derived(new Intl.ListFormat(messages.locale, { type: 'conjunction' })
-    .format(needed.map((key) => t(`app.modules.name_${key.toLowerCase()}`))));
+    .format(needed.map((key) => t(`app.products.${key.toLowerCase()}.name`))));
   const switches = $derived(needed.map((key) => ({ key, ...switchOnFor(key, placeHub, manifest.value?.modules_on) })));
   const maySwitch = $derived(holdsHere('STRUCTURE') === true || (mayShapeHub && switches.length > 0 && switches.every((each) => each.hubId !== undefined)));
   // Where the workspace has a product off, the press switches it on at the workspace as well

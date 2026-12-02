@@ -94,7 +94,7 @@
   const summaryOf = (each: ConfigTemplate) =>
     each.origin === 'HUBTASK' && messages.has(`app.templates.summary.${each.key.toUpperCase()}`) ? t(`app.templates.summary.${each.key.toUpperCase()}`) : undefined;
   const productsOf = (each: ConfigTemplate): string[] =>
-    switchedOn(each).map((module) => t(`app.modules.name_${module.toLowerCase()}`));
+    switchedOn(each).map((module) => t(`app.products.${module.toLowerCase()}.name`));
   const familyWord = (family: Family) => t(`app.workspace.hub_family.${family}`);
 
   // The narrowing: the search over names and sentences, the family chip (user-experience.md §5.2).

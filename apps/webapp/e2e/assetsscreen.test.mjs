@@ -308,7 +308,7 @@ test('chromium: the assets settings are a settings page without the home\'s act,
   assert.equal(await page.locator('tr:has([data-class-row="hardware"]) [data-class-toggle]').getAttribute('aria-expanded'), 'true');
   // *Classes* is a tab of the home again (the navigation concept §4): a list page under its view bar.
   assert.equal(await page.locator('[data-page-kind="list"]').count(), 1, 'the classes are no list page');
-  const bar = page.getByRole('navigation', { name: 'Inventory', exact: true });
+  const bar = page.getByRole('navigation', { name: 'Assets', exact: true });
   assert.equal(await bar.getByRole('link', { name: 'Object types' }).getAttribute('aria-current'), 'page', 'the home\'s view bar is gone from its classes');
   assert.equal(await page.getByRole('button', { name: 'New object', exact: true }).count(), 0, 'the home\'s create act is shown on its settings');
   // The way back to the home is the bar's first tab, *For you* as on every home.

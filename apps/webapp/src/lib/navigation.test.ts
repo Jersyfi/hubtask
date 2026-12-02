@@ -387,7 +387,7 @@ test('the jumble is a place only for somebody it is drawn for', () => {
 // a word the same in English and German is a word nobody translated, unless it is a brand or a
 // loanword the German reader uses as it is.
 test('every navigation word is translated, but for a short list of words used as they are', () => {
-  const SAME = new Set(['Hubtask', 'Hubs', 'Installation', 'Whiteboards', 'Workflows', 'Webhooks', 'Tokens']);
+  const SAME = new Set(['Hubtask', 'Hubs', 'Installation', 'Whiteboards', 'Workflows', 'Webhooks', 'Tokens', 'Wiki', 'Assets']);
   const codes = [
     ...DESTINATIONS.map((destination) => destination.code),
     ...PRODUCTS.map((row) => row.code),

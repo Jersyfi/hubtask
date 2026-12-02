@@ -16,7 +16,7 @@ import { homeTabs } from './home.ts';
 
 const NAME: Readonly<Record<string, string>> = {
   SERVICE_DESK: 'app.nav.desk',
-  ASSETS: 'app.assets.title',
+  ASSETS: 'app.products.assets.name',
   TIME: 'app.time.title',
   AGENTS: 'app.agents.title',
 };

@@ -170,9 +170,9 @@ const PROJECT = { ...SCRUM, key: 'classic_project', name: 'Classic project', pro
 const GARDEN = { ...HUB, id: '01a0e2e0-0000-7000-8000-00000014b0a1', name: 'Garden', order_key: 'a1' };
 
 /**
- * Plans at the workspace and in its two hubs, kept as the server keeps them (ADR-0109): on at the
+ * Planning at the workspace and in its two hubs, kept as the server keeps them (ADR-0109): on at the
  * workspace changes no existing hub but those its switch names - `hub_ids`, or an apply's
- * `module_hub_ids` - and a hub's plan is refused while that hub has Plans off.
+ * `module_hub_ids` - and a hub's plan is refused while that hub has Planning off.
  */
 function hubTemplate({ workspaceOn, hubOff, workspaceTook }) {
   const on = workspaceOn ? ['PLANNING'] : [];
@@ -290,8 +290,8 @@ for (const [workspaceOn, expected, words, said] of [
 
     const banner = dialog.locator('[data-template-needs-modules]');
     await banner.waitFor({ timeout: 10_000 });
-    assert.equal((await banner.textContent()).replace(/\s+/gu, ' ').trim(), `Needs Plans, which is switched off here. ${said}`, 'the banner does not say what the press does');
-    await dialog.getByRole('button', { name: 'Switch on Plans and use this template' }).click();
+    assert.equal((await banner.textContent()).replace(/\s+/gu, ' ').trim(), `Needs Planning, which is switched off here. ${said}`, 'the banner does not say what the press does');
+    await dialog.getByRole('button', { name: 'Switch on Planning and use this template' }).click();
     await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
     assert.deepEqual(switches(), [{ path: '/tenant/modules/PLANNING', body: { switch: 'ON', ...expected } }]);
     assert.equal(hubHas(HUB.id), true, 'the hub still lacks the product');
@@ -304,8 +304,8 @@ for (const [workspaceOn, expected, words, said] of [
 
 // The banner in German, for both cases: the hub's own switch, and the workspace's naming the hub.
 for (const [workspaceOn, said] of [
-  [true, 'Braucht Pläne, das hier ausgeschaltet ist. Einschalten schaltet ihn in diesem Hub ein; kein anderer Hub ändert sich, und sonst nichts, bis du die Vorlage anwendest.'],
-  [false, 'Braucht Pläne, das hier ausgeschaltet ist. Einschalten schaltet ihn auch für den ganzen Arbeitsbereich ein: Er zeigt allen im Arbeitsbereich seine Ansichten, und Hubs, die ab jetzt entstehen, haben ihn. Von den bestehenden Hubs bekommt ihn nur dieser; sonst ändert sich nichts, bis du die Vorlage anwendest.'],
+  [true, 'Braucht Planung – hier ausgeschaltet. Einschalten schaltet ihn in diesem Hub ein; kein anderer Hub ändert sich, und sonst nichts, bis du die Vorlage anwendest.'],
+  [false, 'Braucht Planung – hier ausgeschaltet. Einschalten schaltet ihn auch für den ganzen Arbeitsbereich ein: Er zeigt allen im Arbeitsbereich seine Ansichten, und Hubs, die ab jetzt entstehen, haben ihn. Von den bestehenden Hubs bekommt ihn nur dieser; sonst ändert sich nichts, bis du die Vorlage anwendest.'],
 ]) {
   test(`chromium: in German, the hub's banner says what switching on does - ${workspaceOn ? 'in this hub only' : 'at the workspace as well'}`, async (t) => {
     const browser = await sharedChromium(t);
@@ -326,7 +326,7 @@ test('chromium: a hub owner who may not shape the workspace switches the product
   const banner = dialog.locator('[data-template-needs-modules]');
   await banner.waitFor({ timeout: 10_000 });
   assert.match(await banner.textContent(), /turns it on in this hub; no other hub changes/u);
-  await dialog.getByRole('button', { name: 'Switch on Plans and use this template' }).click();
+  await dialog.getByRole('button', { name: 'Switch on Planning and use this template' }).click();
   await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
   assert.deepEqual(switches(), [{ path: '/tenant/modules/PLANNING', body: { switch: 'ON', hub_id: HUB.id } }]);
   assert.equal(hubHas(HUB.id), true);
@@ -344,7 +344,7 @@ test('chromium: a hub owner who may not shape the workspace is not offered the w
   const banner = dialog.locator('[data-template-needs-modules]');
   await banner.waitFor({ timeout: 10_000 });
   assert.match(await banner.textContent(), /Ask an administrator of this workspace to switch it on/u);
-  assert.equal(await dialog.getByRole('button', { name: 'Switch on Plans and use this template' }).count(), 0, 'the reader is offered a switch the server refuses');
+  assert.equal(await dialog.getByRole('button', { name: 'Switch on Planning and use this template' }).count(), 0, 'the reader is offered a switch the server refuses');
   assert.deepEqual(switches(), []);
   assert.deepEqual(errors(), []);
 });
@@ -381,8 +381,8 @@ for (const [workspaceOn, expected, words, said] of [
 
     const banner = dialog.locator('[data-template-needs-modules]');
     await banner.waitFor({ timeout: 10_000 });
-    assert.equal((await banner.textContent()).replace(/\s+/gu, ' ').trim(), `Needs Plans, which is switched off here. ${said}`);
-    await dialog.getByRole('button', { name: 'Switch on Plans and use this template' }).click();
+    assert.equal((await banner.textContent()).replace(/\s+/gu, ' ').trim(), `Needs Planning, which is switched off here. ${said}`);
+    await dialog.getByRole('button', { name: 'Switch on Planning and use this template' }).click();
     await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
     assert.deepEqual(switches(), [{ path: '/tenant/modules/PLANNING', body: { switch: 'ON', ...expected } }]);
     assert.equal(hubHas(HUB.id), true, 'the collection\'s hub still lacks the product');

@@ -42,7 +42,7 @@
   const exportsTime = $derived(module === 'TIME');
   let isTimeExportAsked = $state(false);
 
-  const name = $derived(t(`app.modules.name_${module.toLowerCase()}`));
+  const name = $derived(t(`app.products.${module.toLowerCase()}.name`));
   $effect(() => page.entitle(name));
   const mayShape = $derived(holdsHere('STRUCTURE') === true);
   let isSwitching = $state(false);

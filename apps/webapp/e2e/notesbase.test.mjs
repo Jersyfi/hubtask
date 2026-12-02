@@ -406,8 +406,7 @@ test('the Wiki switched on and off on one note: its tools come and go, the note 
   assert.equal(await body.isVisible(), true, 'the note\'s text is gone with the Wiki on');
 
   await (await settings()).click();
-  // The question still names the module by its old word (S12 renames app.modules.* to the products').
-  const dialog = page.getByRole('dialog', { name: /^Switch .+ off\?$/u });
+  const dialog = page.getByRole('dialog', { name: 'Switch Wiki off?', exact: true });
   assert.equal(await dialog.waitFor({ timeout: 5_000 }).then(() => true, () => false), true, 'switching the Wiki off does not ask first');
   const sentOff = switched();
   await dialog.getByRole('button', { name: 'Switch off', exact: true }).click();

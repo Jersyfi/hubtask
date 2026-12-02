@@ -161,7 +161,7 @@ export function changeWords(change: Changed): { code: string; section: string; k
     // Said as the switch it is: *Switches on Pages*, not a change of a module.
     const to = change.after?.['switch'];
     const said = to === 'ON' ? 'app.templates.change_module_on' : to === 'OFF' ? 'app.templates.change_module_off' : code;
-    return { code: said, section: sectionWord(change.section), key: change.key, module: `app.modules.name_${change.key.toLowerCase()}` };
+    return { code: said, section: sectionWord(change.section), key: change.key, module: `app.products.${change.key.toLowerCase()}.name` };
   }
   const named = [change.after?.['name'], change.before?.['name']].find((each): each is string => typeof each === 'string' && each.trim() !== '');
   return { code, section: sectionWord(change.section), key: named ?? change.key };
@@ -171,7 +171,7 @@ export function changeWords(change: Changed): { code: string; section: string; k
 export function refusalWords(refused: Refused): { section: string; code: string; module?: string } {
   const section = sectionWord(refused.path.split('/').filter(Boolean)[0] ?? '');
   if (refused.code === 'module.off' && refused.params?.module) {
-    return { section, code: 'app.templates.needs_module', module: `app.modules.name_${refused.params.module.toLowerCase()}` };
+    return { section, code: 'app.templates.needs_module', module: `app.products.${refused.params.module.toLowerCase()}.name` };
   }
   return { section, code: refused.code };
 }

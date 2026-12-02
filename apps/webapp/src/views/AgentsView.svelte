@@ -371,7 +371,7 @@
     <ProductEmpty product="AGENTS"
       kind="unused"
       icon="zap"
-      title={t('app.modules.name_agents')}
+      title={t('app.products.agents.name')}
       description={t('app.agents.empty_body')}
       create={administers ? { label: t('app.agents.add_agent'), onclick: () => (drafting = {}) } : undefined}
       templates={administers ? SHIPPED_ROLES.slice(0, 3).map((kind) => ({ label: t(`app.agents.kind.${kind}`), description: t(`app.agents.role_purpose.${kind}`), icon: 'bot' as const, onclick: () => (drafting = { role: kind }) })) : []}

@@ -127,8 +127,8 @@ test('the reader’s own acts in the hub’s activity are sentences of their own
 
 test('the products are named as the navigation names them, and the app says du (V-2, V-4)', () => {
   const de = JSON.parse(readFileSync(new URL('../../../../locales/de.json', import.meta.url), 'utf8')) as Record<string, string>;
-  assert.equal(de['app.modules.name_service_desk'], de['app.nav.desk']);
-  assert.equal(de['app.modules.name_planning'], de['app.nav.plans']);
+  assert.equal(de['app.products.service_desk.name'], de['app.nav.desk']);
+  assert.equal(de['app.products.planning.name'], de['app.nav.plans']);
   // Formal address: an imperative with "Sie" or a "Sie" before a verb of the reader. The
   // inventory's screens are their own family's (concept §6.10) and are swept there.
   const formal = /\b(Wählen|Geben|Nennen|Bitten|Prüfen|Versuchen|Kopieren|Planen|Verschieben|Halten|Legen|Fügen|Haken|Übernehmen|Erfassen|Holen) Sie\b|\b(mit|als) Ihnen\b|\bSie (haben|dürfen)\b/u;

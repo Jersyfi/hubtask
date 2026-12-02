@@ -105,7 +105,7 @@
       skippable: t('app.templates.ladder_skippable'),
     });
   const productsOf = (template: ConfigTemplate): string[] =>
-    switchedOn(template).map((module) => t(`app.modules.name_${module.toLowerCase()}`));
+    switchedOn(template).map((module) => t(`app.products.${module.toLowerCase()}.name`));
 
   /** A hub's bundles: the templates it may take for the first time, to choose among in the sheet. */
   const choices = $derived(

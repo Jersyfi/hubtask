@@ -181,7 +181,7 @@
       family: group.family,
       label: templateName(each),
       summary: each.origin === 'HUBTASK' ? t(`app.templates.summary.${each.key.toUpperCase()}`) : undefined,
-      chips: switchedOn(each).map((module) => t(`app.modules.name_${module.toLowerCase()}`)),
+      chips: switchedOn(each).map((module) => t(`app.products.${module.toLowerCase()}.name`)),
       icon: markOf(each),
       note: [
         each.taken_version == null ? undefined : t('app.workspace.hub_template_in_workspace'),
@@ -365,7 +365,7 @@
   );
   const nameError = $derived(isNameMissing ? t('app.workspace.name_required') : isNameFailure ? failure?.message : undefined);
   const parts = $derived(chosenTemplate ? createsOf(chosenTemplate).filter((each) => each.part !== 'samples') : []);
-  const products = $derived(chosenTemplate ? switchedOn(chosenTemplate).map((module) => t(`app.modules.name_${module.toLowerCase()}`)) : []);
+  const products = $derived(chosenTemplate ? switchedOn(chosenTemplate).map((module) => t(`app.products.${module.toLowerCase()}.name`)) : []);
   const kindWord = $derived(
     start === EMPTY_HUB ? t('app.workspace.hub_summary_start') : chosenTemplate ? t('app.workspace.hub_summary_template') : t('app.workspace.hub_summary_preset'),
   );

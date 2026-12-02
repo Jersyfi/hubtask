@@ -38,7 +38,7 @@ test('an administrator finds every workspace setting, each on the screen that dr
   );
   const planning = offers.find((offer) => offer.id === 'WORKSPACE:module.planning');
   assert.deepEqual(planning?.target, { kind: 'setting', path: '/administration/modules', row: 'module.planning' });
-  assert.equal(planning?.label, 'app.modules.name_planning');
+  assert.equal(planning?.label, 'app.products.planning.name');
   assert.equal(planning?.keywords, 'module.planning');
 });
 
@@ -64,7 +64,7 @@ test('a part of another control has no row of its own', () => {
 test('a name is the code its own screen draws it with', () => {
   assert.equal(labelCode('sign_in.min_length'), 'app.instance.setting.sign_in.min_length');
   assert.equal(labelCode('structure.views'), 'app.structure.setting.views');
-  assert.equal(labelCode('module.service_desk'), 'app.modules.name_service_desk');
+  assert.equal(labelCode('module.service_desk'), 'app.products.service_desk.name');
   assert.equal(labelCode('module.workflows.approvals'), 'app.products.workflows.approvals');
   assert.equal(labelCode('notifications.request_reply'), 'app.profile.category_REQUEST_REPLY');
 });

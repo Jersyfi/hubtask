@@ -261,21 +261,21 @@ for (const scheme of ['light']) {
     await top.getByRole('link', { name: /Waiting for your yes/ }).filter({ hasText: '1' }).waitFor({ timeout: 5_000 });
     const products = side.getByRole('region', { name: 'Products' });
     // The products are a tree whose rows are dragged into order (UC-WRK-38 check 7).
-    assert.deepEqual(first(await products.getByRole('treeitem').allInnerTexts()), ['Pages', 'Service desk', 'Time']);
+    assert.deepEqual(first(await products.getByRole('treeitem').allInnerTexts()), ['Wiki', 'Service desk', 'Time']);
     assert.deepEqual(first(await side.getByRole('tree', { name: 'Hubs' }).getByRole('treeitem').allInnerTexts()), [HUB.name]);
     assert.equal(await side.getByText('Products', { exact: true }).count(), 1, 'the section has no caption');
     const tree = products;
     // The account menu carries none of them.
     await page.getByRole('button', { name: ACCOUNT.display_name }).click();
     const items = (await page.getByRole('menu').getByRole('menuitem').allTextContents()).map((item) => item.trim());
-    for (const product of ['Pages', 'Service desk', 'Time', 'My notes', 'Waiting for your yes', 'Administration']) assert.ok(!items.includes(product), `${product} is behind the avatar`);
+    for (const product of ['Wiki', 'Service desk', 'Time', 'My notes', 'Waiting for your yes', 'Administration']) assert.ok(!items.includes(product), `${product} is behind the avatar`);
     await page.keyboard.press('Escape');
 
-    await tree.getByRole('treeitem', { name: 'Pages' }).click();
+    await tree.getByRole('treeitem', { name: 'Wiki' }).click();
     await page.waitForFunction(() => location.pathname === '/pages', null, { timeout: 5_000 });
-    assert.equal((await page.getByRole('heading', { level: 1 }).textContent()).trim(), 'Pages');
-    assert.equal(await tree.getByRole('treeitem', { name: 'Pages' }).getAttribute('aria-current'), 'page', 'the row is not current on its home');
-    const tabs = page.getByRole('main').getByRole('navigation', { name: 'Pages' });
+    assert.equal((await page.getByRole('heading', { level: 1 }).textContent()).trim(), 'Wiki');
+    assert.equal(await tree.getByRole('treeitem', { name: 'Wiki' }).getAttribute('aria-current'), 'page', 'the row is not current on its home');
+    const tabs = page.getByRole('main').getByRole('navigation', { name: 'Wiki' });
     // The shared vocabulary (the navigation concept §4): *For you* first, the spaces a tab of their own.
     assert.deepEqual(first(await tabs.getByRole('link').allInnerTexts()), ['For you', 'Spaces', 'My notes']);
     assert.equal(await tabs.getByRole('link', { name: 'For you' }).getAttribute('aria-current'), 'page');
@@ -290,7 +290,7 @@ for (const scheme of ['light']) {
     // *My notes* is the home's second tab, at its own address, and the row stays current.
     await tabs.getByRole('link', { name: 'My notes' }).click();
     await page.waitForFunction(() => location.pathname === '/notes', null, { timeout: 5_000 });
-    assert.equal(await tree.getByRole('treeitem', { name: 'Pages' }).getAttribute('aria-current'), 'page');
+    assert.equal(await tree.getByRole('treeitem', { name: 'Wiki' }).getAttribute('aria-current'), 'page');
     assert.deepEqual(failures, []);
   });
 }
@@ -329,8 +329,8 @@ for (const scheme of ['dark']) {
     const rows = (await browse.locator('a').allInnerTexts()).map((row) => row.split('\n')[0].trim());
     // What the bottom bar does not carry: the approvals, then the products, the hub, the
     // administration and the keeping (the navigation concept §9).
-    assert.deepEqual(rows, ['Waiting for your yes', 'Service desk', 'Inventory', HUB.name, 'Administration', 'Archive', 'Trash'], JSON.stringify(rows));
-    await browse.getByRole('link', { name: 'Inventory' }).click();
+    assert.deepEqual(rows, ['Waiting for your yes', 'Service desk', 'Assets', HUB.name, 'Administration', 'Archive', 'Trash'], JSON.stringify(rows));
+    await browse.getByRole('link', { name: 'Assets' }).click();
     await page.waitForFunction(() => location.pathname === '/assets', null, { timeout: 5_000 });
     assert.equal(await bar.getByRole('link', { name: 'Browse' }).getAttribute('aria-current'), 'page', 'Browse is not current on a product home');
     await page.getByRole('main').getByRole('link', { name: HUB.name }).waitFor({ timeout: 5_000 });
@@ -348,7 +348,7 @@ test('chromium 1280 px: Today offers the products that are off, and hides them f
   const more = page.getByRole('region', { name: 'More in Hubtask' });
   await more.waitFor({ timeout: 10_000 });
   const names = (await more.locator('.offer-name').allTextContents()).map((name) => name.trim());
-  assert.deepEqual(names, ['Plans', 'Posts', 'Whiteboards', 'Service desk', 'Inventory', 'Time', 'Goals', 'Insight', 'Agents'], JSON.stringify(names));
+  assert.deepEqual(names, ['Planning', 'Posts', 'Whiteboards', 'Service desk', 'Assets', 'Time', 'Goals', 'Insight', 'Agents'], JSON.stringify(names));
   await more.getByRole('listitem').filter({ hasText: 'Whiteboards' }).getByRole('button', { name: /Try it/u }).click();
   await page.waitForFunction(() => location.pathname === '/whiteboards', null, { timeout: 5_000 });
   await page.getByRole('button', { name: 'Switch Whiteboards on' }).waitFor({ timeout: 5_000 });

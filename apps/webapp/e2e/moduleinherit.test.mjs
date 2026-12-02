@@ -137,7 +137,7 @@ test('chromium: switching a product on asks in which existing hubs, and each hub
   assert.deepEqual(switches().map((each) => each.body), [{ switch: 'ON', hub_ids: [HUB.id] }]);
   assert.equal(await row.getByRole('switch').isChecked(), true);
   // The count in its plural form (known-traps.md, "A count needs the plural form").
-  await page.getByText('Plans is on, and on in 1 hub.').first().waitFor({ timeout: 5_000 });
+  await page.getByText('Planning is on, and on in 1 hub.').first().waitFor({ timeout: 5_000 });
 
   // The hub chosen has it on; the other has it off and may switch it on itself (check 3).
   row = await hubSwitch(page, HUB);
@@ -165,7 +165,7 @@ test('chromium: switching a product on asks in which existing hubs, and each hub
   row = await workspaceSwitch(page);
   await row.getByRole('switch').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Switch off', exact: true }).click();
-  await page.getByText('Plans is off. Its data is kept.').first().waitFor({ timeout: 5_000 });
+  await page.getByText('Planning is off. Its data is kept.').first().waitFor({ timeout: 5_000 });
   // Both reads that decide the offer answered, so an absent card is not one drawn too early.
   const decided = Promise.all([
     page.waitForResponse((answer) => answer.url().endsWith('/meta/capabilities'), { timeout: 10_000 }),
@@ -185,7 +185,7 @@ test('chromium: switching a product on asks in which existing hubs, and each hub
   assert.equal(offeredAgain.names.length, 3, 'the hub made since is not offered');
   assert.equal(offeredAgain.chosen, 0);
   await page.getByRole('dialog').getByRole('button', { name: 'Switch on', exact: true }).click();
-  await page.getByText('Plans is on.', { exact: true }).first().waitFor({ timeout: 5_000 });
+  await page.getByText('Planning is on.', { exact: true }).first().waitFor({ timeout: 5_000 });
   assert.deepEqual(switches().at(-1).body, { switch: 'ON' }, 'hubs were sent that nobody chose');
   for (const [hub, expected] of [[HUB, true], [GARDEN, false], [workshop, true]]) {
     row = await hubSwitch(page, hub);
@@ -276,7 +276,7 @@ test('chromium: the question on a phone fills the screen and switches on in the 
 
   const row = await workspaceSwitch(page);
   await row.getByRole('switch').click();
-  const dialog = page.getByRole('dialog', { name: 'Switch Plans on' });
+  const dialog = page.getByRole('dialog', { name: 'Switch Planning on' });
   const question = hubsField(dialog);
   await question.waitFor({ timeout: 5_000 });
   const box = await dialog.boundingBox();
@@ -292,7 +292,7 @@ test('chromium: the question on a phone fills the screen and switches on in the 
   await list.waitFor({ state: 'detached', timeout: 5_000 });
   assert.equal(await page.locator(':focus').getAttribute('aria-haspopup'), 'listbox', 'Done left the focus elsewhere than on the field');
   await dialog.getByRole('button', { name: 'Switch on', exact: true }).click();
-  await page.getByText('Plans is on, and on in 2 hubs.').first().waitFor({ timeout: 5_000 });
+  await page.getByText('Planning is on, and on in 2 hubs.').first().waitFor({ timeout: 5_000 });
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => each.body), [{ switch: 'ON', hub_ids: [GARDEN.id, HUB.id] }]);
   assert.deepEqual(walk.errors(), []);
 });

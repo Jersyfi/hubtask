@@ -117,7 +117,7 @@
     template.origin === 'HUBTASK' ? t(`app.templates.summary.${template.key.toUpperCase()}`) : undefined;
   const listOf = (names: readonly string[]) => new Intl.ListFormat(messages.locale, { type: 'conjunction' }).format(names);
   const productsOf = (template: ConfigTemplate): string[] =>
-    switchedOn(template).map((module) => t(`app.modules.name_${module.toLowerCase()}`));
+    switchedOn(template).map((module) => t(`app.products.${module.toLowerCase()}.name`));
   const familyAbout = (each: Family | 'simple') =>
     messages.has(`app.starter.family_about.${each}`) ? t(`app.starter.family_about.${each}`) : undefined;
 

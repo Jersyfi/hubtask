@@ -173,7 +173,7 @@ test('chromium: a product switched off on one client leaves the other\'s navigat
 
   await other.page.goto(`${served.origin}/`);
   // The products are a tree in the sidebar, each row by its name.
-  const pages = other.page.getByRole('treeitem', { name: 'Pages', exact: true });
+  const pages = other.page.getByRole('treeitem', { name: 'Wiki', exact: true });
   await pages.first().waitFor({ timeout: 15_000 });
   let reloads = 0;
   other.page.on('load', () => (reloads += 1));

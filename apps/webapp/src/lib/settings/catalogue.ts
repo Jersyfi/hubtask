@@ -42,7 +42,7 @@ export function labelCode(key: string): string {
   if (own) return own;
   const area = areaOf(key);
   if (area === 'structure') return `app.structure.setting.${nameOf(key)}`;
-  if (area === 'module') return nameOf(key).includes('.') ? `app.products.${nameOf(key)}` : `app.modules.name_${nameOf(key)}`;
+  if (area === 'module') return nameOf(key).includes('.') ? `app.products.${nameOf(key)}` : `app.products.${nameOf(key)}.name`;
   if (area === 'notifications') return `app.profile.category_${nameOf(key).toUpperCase()}`;
   return `app.instance.setting.${key}`;
 }

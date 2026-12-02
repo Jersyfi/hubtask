@@ -829,7 +829,7 @@ test('with posts off there is no Posts row and its home says so (UC-INS-21/4)', 
     const { page, failures, close } = await opened(browser, { modulesOn: ['KNOWLEDGE'] });
     await page.goto(`${served.origin}/`);
     const products = page.locator('aside.sidenav').getByRole('region', { name: 'Products' });
-    await products.getByRole('treeitem', { name: 'Pages' }).waitFor({ timeout: 15_000 });
+    await products.getByRole('treeitem', { name: 'Wiki' }).waitFor({ timeout: 15_000 });
     assert.equal(await products.getByRole('treeitem', { name: 'Posts' }).count(), 0);
     await page.goto(`${served.origin}/posts`);
     await page.locator('[data-module-off-note]').waitFor({ timeout: 15_000 });

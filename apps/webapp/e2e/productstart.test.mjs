@@ -214,7 +214,7 @@ test('chromium: a product on in a hub that holds nothing of it offers its create
   const failures = [];
   page.on('pageerror', (error) => failures.push(String(error)));
   await page.goto(`${served.origin}/pages`);
-  await page.getByText('Nothing in Pages yet').waitFor({ timeout: 15_000 });
+  await page.getByText('Nothing in Wiki yet').waitFor({ timeout: 15_000 });
   const main = page.locator('#main');
   await main.getByRole('button', { name: 'Scrum team', exact: true }).waitFor({ timeout: 10_000 });
   assert.equal(await main.getByRole('button', { name: 'New page', exact: true }).count(), 1, 'the create act is not offered once');
