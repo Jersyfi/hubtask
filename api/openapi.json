@@ -37517,6 +37517,56 @@
         }
       }
     },
+    "/hubs/{hubId}/whiteboards:convert": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/HubId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "convertWhiteboardFile",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "whiteboard convert",
+        "summary": "Read a file as whiteboard objects",
+        "description": "Reads a file - one uploaded (`media_id`, an upload of the caller's own) or a text given inline (`content`, a clipboard's) - and answers the objects it makes, the pictures it carried stored as the caller's uploads, and a report of what was brought in, approximated and left out. Nothing is put on a board: `createWhiteboard` makes a board of the objects, and an open board's client puts them. With `whiteboard_id` the pictures are placed on that board and its room is judged. The kind of file is recognised from its content. A file that makes more than a board holds is refused with the number, not cut. Nothing is fetched from elsewhere. One conversion runs at a time; a second waits up to five seconds and is then answered 503 with `Retry-After`. Recorded in the audit trail. Needs WRITE_ITEMS on the hub.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhiteboardConvertRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The objects and the report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhiteboardConversion"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/whiteboards/{whiteboardId}": {
       "parameters": [
         {
@@ -71362,7 +71412,7 @@
           },
           "limits": {
             "type": "object",
-            "description": "The installation's bounds a client reads instead of being refused - among them a whiteboard's: max_board_elements objects, max_board_scene_bytes bytes of objects as stored, and max_board_files files placed on it.\n",
+            "description": "The installation's bounds a client reads instead of being refused - among them a whiteboard's: max_board_elements objects, max_board_scene_bytes bytes of objects as stored, and max_board_files files placed on it; and what a conversion reads: max_convert_content bytes of text given inline, and a native package of at most max_package_entries entries and max_package_bytes bytes unpacked.\n",
             "additionalProperties": true
           },
           "features": {
@@ -79331,6 +79381,292 @@
                 }
               }
             }
+          }
+        }
+      },
+      "WhiteboardConvertFormat": {
+        "type": "string",
+        "description": "The kinds of file a conversion reads; an import format carries its name.",
+        "enum": [
+          "NATIVE",
+          "NATIVE_PACKAGE",
+          "NATIVE_SVG",
+          "EXCALIDRAW",
+          "EXCALIDRAW_CLIPBOARD",
+          "DRAWIO",
+          "TLDRAW",
+          "JSON_CANVAS",
+          "MARKDOWN",
+          "OPML",
+          "FREEMIND",
+          "XMIND",
+          "CSV",
+          "TSV",
+          "PLAIN_TEXT",
+          "PICTURE",
+          "PDF"
+        ]
+      },
+      "WhiteboardConvertRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "media_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An upload of the caller's own, confirmed, staged as an import or an attachment. Exactly one of media_id and content."
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 524288,
+            "description": "The file's text, UTF-8 - a clipboard's. Exactly one of media_id and content."
+          },
+          "format": {
+            "$ref": "#/components/schemas/WhiteboardConvertFormat"
+          },
+          "values_as": {
+            "type": "string",
+            "enum": [
+              "TABLE",
+              "NOTE_PER_ROW",
+              "NOTE_PER_CELL"
+            ],
+            "description": "What values (CSV, TSV) become; TABLE when not sent."
+          },
+          "head_row": {
+            "type": "boolean",
+            "description": "Whether the values' first row is a head; true when not sent."
+          },
+          "whiteboard_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The board of this hub the objects are for: its pictures are placed there and its room is judged."
+          },
+          "at": {
+            "type": "object",
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false,
+            "description": "Where the objects' top left lands; (0, 0) when not sent.",
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000
+              },
+              "y": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000
+              }
+            }
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Answer the objects and the report and store nothing: pictures are counted, not stored, and their objects carry no media_id."
+          }
+        }
+      },
+      "WhiteboardConversion": {
+        "type": "object",
+        "required": [
+          "format",
+          "title",
+          "elements",
+          "files",
+          "counts",
+          "report",
+          "width",
+          "height"
+        ],
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/WhiteboardConvertFormat"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The file's own title where it holds one (a native file's, an outline's), one line; null otherwise."
+          },
+          "elements": {
+            "type": "array",
+            "maxItems": 5000,
+            "items": {
+              "$ref": "#/components/schemas/WhiteboardElement"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The pictures and files the objects draw, stored as the caller's uploads (or, for a native file, the ones already held that the caller may place).",
+            "items": {
+              "type": "object",
+              "required": [
+                "media_id",
+                "element_ids",
+                "state",
+                "placed"
+              ],
+              "properties": {
+                "media_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "null in a dry run."
+                },
+                "element_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "READY",
+                    "PENDING_SCAN"
+                  ],
+                  "description": "PENDING_SCAN where the installation's scanner could not answer; such a file draws as its place until it is cleared."
+                },
+                "placed": {
+                  "type": "boolean",
+                  "description": "Whether it is placed on whiteboard_id."
+                }
+              }
+            }
+          },
+          "counts": {
+            "type": "array",
+            "description": "How many objects of each kind were made.",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "count"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "report": {
+            "$ref": "#/components/schemas/WhiteboardConversionReport"
+          },
+          "width": {
+            "type": "number",
+            "description": "The width of what was made."
+          },
+          "height": {
+            "type": "number",
+            "description": "The height of what was made."
+          }
+        }
+      },
+      "WhiteboardConversionReport": {
+        "type": "object",
+        "required": [
+          "approximated",
+          "left_out"
+        ],
+        "description": "What the file held that the board does not hold as it was. `counts` is what was brought in.",
+        "properties": {
+          "approximated": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhiteboardReportRow"
+            }
+          },
+          "left_out": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhiteboardReportRow"
+            }
+          }
+        }
+      },
+      "WhiteboardReportRow": {
+        "type": "object",
+        "required": [
+          "code",
+          "count"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "A stable code the client says in words.",
+            "enum": [
+              "outline_replaced",
+              "colour_nearest",
+              "font_dropped",
+              "hand_drawn_dropped",
+              "fill_style_solid",
+              "opacity_dropped",
+              "stroke_width_nearest",
+              "text_size_clamped",
+              "text_shortened",
+              "rich_text_plain",
+              "route_points_dropped",
+              "head_replaced",
+              "rotation_dropped",
+              "group_flattened",
+              "line_as_stroke",
+              "stroke_split",
+              "pressure_dropped",
+              "crop_dropped",
+              "position_moved",
+              "size_clamped",
+              "container_as_frame",
+              "page_as_frame",
+              "layer_flattened",
+              "layout_redone",
+              "depth_flattened",
+              "picture_held_for_scan",
+              "file_not_carried",
+              "embed_left_out",
+              "remote_picture_left_out",
+              "vault_file_left_out",
+              "picture_unreadable",
+              "picture_infected",
+              "file_damaged",
+              "package_entry_left_out",
+              "link_on_object_left_out",
+              "icon_left_out",
+              "node_note_left_out",
+              "unknown_element_left_out",
+              "data_left_out",
+              "pdf_pages_left_out"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sources": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "The source format's own names of what this row counts, such as `embeddable`."
+          },
+          "element_ids": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string"
+            },
+            "description": "The objects this row concerns, where they were made."
           }
         }
       }

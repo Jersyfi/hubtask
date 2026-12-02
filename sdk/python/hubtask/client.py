@@ -3697,6 +3697,10 @@ class Client:
         """Make a new whiteboard"""
         return self._call("POST", "/hubs/{hubId}/whiteboards", {"hubId": hub_id}, None, {}, body, "json", "application/json", "json")
 
+    def convert_whiteboard_file(self, hub_id: str, body: "WhiteboardConvertRequest", *, idempotency_key: str | None = None) -> "WhiteboardConversion":
+        """Read a file as whiteboard objects"""
+        return self._call("POST", "/hubs/{hubId}/whiteboards:convert", {"hubId": hub_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
     def read_whiteboard(self, whiteboard_id: str) -> "WhiteboardRead":
         """Read a whiteboard"""
         return self._call("GET", "/whiteboards/{whiteboardId}", {"whiteboardId": whiteboard_id}, None, {}, None, "none", None, "json")

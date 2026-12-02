@@ -11605,6 +11605,108 @@ func (e WhiteboardChangeSceneVersion) Valid() bool {
 	}
 }
 
+// Defines values for WhiteboardConversionFilesState.
+const (
+	WhiteboardConversionFilesStatePENDINGSCAN WhiteboardConversionFilesState = "PENDING_SCAN"
+	WhiteboardConversionFilesStateREADY       WhiteboardConversionFilesState = "READY"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardConversionFilesState enum.
+func (e WhiteboardConversionFilesState) Valid() bool {
+	switch e {
+	case WhiteboardConversionFilesStatePENDINGSCAN:
+		return true
+	case WhiteboardConversionFilesStateREADY:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardConvertFormat.
+const (
+	WhiteboardConvertFormatCSV                 WhiteboardConvertFormat = "CSV"
+	WhiteboardConvertFormatDRAWIO              WhiteboardConvertFormat = "DRAWIO"
+	WhiteboardConvertFormatEXCALIDRAW          WhiteboardConvertFormat = "EXCALIDRAW"
+	WhiteboardConvertFormatEXCALIDRAWCLIPBOARD WhiteboardConvertFormat = "EXCALIDRAW_CLIPBOARD"
+	WhiteboardConvertFormatFREEMIND            WhiteboardConvertFormat = "FREEMIND"
+	WhiteboardConvertFormatJSONCANVAS          WhiteboardConvertFormat = "JSON_CANVAS"
+	WhiteboardConvertFormatMARKDOWN            WhiteboardConvertFormat = "MARKDOWN"
+	WhiteboardConvertFormatNATIVE              WhiteboardConvertFormat = "NATIVE"
+	WhiteboardConvertFormatNATIVEPACKAGE       WhiteboardConvertFormat = "NATIVE_PACKAGE"
+	WhiteboardConvertFormatNATIVESVG           WhiteboardConvertFormat = "NATIVE_SVG"
+	WhiteboardConvertFormatOPML                WhiteboardConvertFormat = "OPML"
+	WhiteboardConvertFormatPDF                 WhiteboardConvertFormat = "PDF"
+	WhiteboardConvertFormatPICTURE             WhiteboardConvertFormat = "PICTURE"
+	WhiteboardConvertFormatPLAINTEXT           WhiteboardConvertFormat = "PLAIN_TEXT"
+	WhiteboardConvertFormatTLDRAW              WhiteboardConvertFormat = "TLDRAW"
+	WhiteboardConvertFormatTSV                 WhiteboardConvertFormat = "TSV"
+	WhiteboardConvertFormatXMIND               WhiteboardConvertFormat = "XMIND"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardConvertFormat enum.
+func (e WhiteboardConvertFormat) Valid() bool {
+	switch e {
+	case WhiteboardConvertFormatCSV:
+		return true
+	case WhiteboardConvertFormatDRAWIO:
+		return true
+	case WhiteboardConvertFormatEXCALIDRAW:
+		return true
+	case WhiteboardConvertFormatEXCALIDRAWCLIPBOARD:
+		return true
+	case WhiteboardConvertFormatFREEMIND:
+		return true
+	case WhiteboardConvertFormatJSONCANVAS:
+		return true
+	case WhiteboardConvertFormatMARKDOWN:
+		return true
+	case WhiteboardConvertFormatNATIVE:
+		return true
+	case WhiteboardConvertFormatNATIVEPACKAGE:
+		return true
+	case WhiteboardConvertFormatNATIVESVG:
+		return true
+	case WhiteboardConvertFormatOPML:
+		return true
+	case WhiteboardConvertFormatPDF:
+		return true
+	case WhiteboardConvertFormatPICTURE:
+		return true
+	case WhiteboardConvertFormatPLAINTEXT:
+		return true
+	case WhiteboardConvertFormatTLDRAW:
+		return true
+	case WhiteboardConvertFormatTSV:
+		return true
+	case WhiteboardConvertFormatXMIND:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardConvertRequestValuesAs.
+const (
+	WhiteboardConvertRequestValuesAsNOTEPERCELL WhiteboardConvertRequestValuesAs = "NOTE_PER_CELL"
+	WhiteboardConvertRequestValuesAsNOTEPERROW  WhiteboardConvertRequestValuesAs = "NOTE_PER_ROW"
+	WhiteboardConvertRequestValuesAsTABLE       WhiteboardConvertRequestValuesAs = "TABLE"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardConvertRequestValuesAs enum.
+func (e WhiteboardConvertRequestValuesAs) Valid() bool {
+	switch e {
+	case WhiteboardConvertRequestValuesAsNOTEPERCELL:
+		return true
+	case WhiteboardConvertRequestValuesAsNOTEPERROW:
+		return true
+	case WhiteboardConvertRequestValuesAsTABLE:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WhiteboardCreateSceneVersion.
 const (
 	WhiteboardCreateSceneVersionN1 WhiteboardCreateSceneVersion = 1
@@ -12034,6 +12136,138 @@ func (e WhiteboardReadSceneVersion) Valid() bool {
 	case WhiteboardReadSceneVersionN1:
 		return true
 	case WhiteboardReadSceneVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardReportRowCode.
+const (
+	ColourNearest         WhiteboardReportRowCode = "colour_nearest"
+	ContainerAsFrame      WhiteboardReportRowCode = "container_as_frame"
+	CropDropped           WhiteboardReportRowCode = "crop_dropped"
+	DataLeftOut           WhiteboardReportRowCode = "data_left_out"
+	DepthFlattened        WhiteboardReportRowCode = "depth_flattened"
+	EmbedLeftOut          WhiteboardReportRowCode = "embed_left_out"
+	FileDamaged           WhiteboardReportRowCode = "file_damaged"
+	FileNotCarried        WhiteboardReportRowCode = "file_not_carried"
+	FillStyleSolid        WhiteboardReportRowCode = "fill_style_solid"
+	FontDropped           WhiteboardReportRowCode = "font_dropped"
+	GroupFlattened        WhiteboardReportRowCode = "group_flattened"
+	HandDrawnDropped      WhiteboardReportRowCode = "hand_drawn_dropped"
+	HeadReplaced          WhiteboardReportRowCode = "head_replaced"
+	IconLeftOut           WhiteboardReportRowCode = "icon_left_out"
+	LayerFlattened        WhiteboardReportRowCode = "layer_flattened"
+	LayoutRedone          WhiteboardReportRowCode = "layout_redone"
+	LineAsStroke          WhiteboardReportRowCode = "line_as_stroke"
+	LinkOnObjectLeftOut   WhiteboardReportRowCode = "link_on_object_left_out"
+	NodeNoteLeftOut       WhiteboardReportRowCode = "node_note_left_out"
+	OpacityDropped        WhiteboardReportRowCode = "opacity_dropped"
+	OutlineReplaced       WhiteboardReportRowCode = "outline_replaced"
+	PackageEntryLeftOut   WhiteboardReportRowCode = "package_entry_left_out"
+	PageAsFrame           WhiteboardReportRowCode = "page_as_frame"
+	PdfPagesLeftOut       WhiteboardReportRowCode = "pdf_pages_left_out"
+	PictureHeldForScan    WhiteboardReportRowCode = "picture_held_for_scan"
+	PictureInfected       WhiteboardReportRowCode = "picture_infected"
+	PictureUnreadable     WhiteboardReportRowCode = "picture_unreadable"
+	PositionMoved         WhiteboardReportRowCode = "position_moved"
+	PressureDropped       WhiteboardReportRowCode = "pressure_dropped"
+	RemotePictureLeftOut  WhiteboardReportRowCode = "remote_picture_left_out"
+	RichTextPlain         WhiteboardReportRowCode = "rich_text_plain"
+	RotationDropped       WhiteboardReportRowCode = "rotation_dropped"
+	RoutePointsDropped    WhiteboardReportRowCode = "route_points_dropped"
+	SizeClamped           WhiteboardReportRowCode = "size_clamped"
+	StrokeSplit           WhiteboardReportRowCode = "stroke_split"
+	StrokeWidthNearest    WhiteboardReportRowCode = "stroke_width_nearest"
+	TextShortened         WhiteboardReportRowCode = "text_shortened"
+	TextSizeClamped       WhiteboardReportRowCode = "text_size_clamped"
+	UnknownElementLeftOut WhiteboardReportRowCode = "unknown_element_left_out"
+	VaultFileLeftOut      WhiteboardReportRowCode = "vault_file_left_out"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardReportRowCode enum.
+func (e WhiteboardReportRowCode) Valid() bool {
+	switch e {
+	case ColourNearest:
+		return true
+	case ContainerAsFrame:
+		return true
+	case CropDropped:
+		return true
+	case DataLeftOut:
+		return true
+	case DepthFlattened:
+		return true
+	case EmbedLeftOut:
+		return true
+	case FileDamaged:
+		return true
+	case FileNotCarried:
+		return true
+	case FillStyleSolid:
+		return true
+	case FontDropped:
+		return true
+	case GroupFlattened:
+		return true
+	case HandDrawnDropped:
+		return true
+	case HeadReplaced:
+		return true
+	case IconLeftOut:
+		return true
+	case LayerFlattened:
+		return true
+	case LayoutRedone:
+		return true
+	case LineAsStroke:
+		return true
+	case LinkOnObjectLeftOut:
+		return true
+	case NodeNoteLeftOut:
+		return true
+	case OpacityDropped:
+		return true
+	case OutlineReplaced:
+		return true
+	case PackageEntryLeftOut:
+		return true
+	case PageAsFrame:
+		return true
+	case PdfPagesLeftOut:
+		return true
+	case PictureHeldForScan:
+		return true
+	case PictureInfected:
+		return true
+	case PictureUnreadable:
+		return true
+	case PositionMoved:
+		return true
+	case PressureDropped:
+		return true
+	case RemotePictureLeftOut:
+		return true
+	case RichTextPlain:
+		return true
+	case RotationDropped:
+		return true
+	case RoutePointsDropped:
+		return true
+	case SizeClamped:
+		return true
+	case StrokeSplit:
+		return true
+	case StrokeWidthNearest:
+		return true
+	case TextShortened:
+		return true
+	case TextSizeClamped:
+		return true
+	case UnknownElementLeftOut:
+		return true
+	case VaultFileLeftOut:
 		return true
 	default:
 		return false
@@ -15542,7 +15776,7 @@ type Capabilities struct {
 	// Here as well as on `GET /auth/sign-in-rules`, and not by duplication: that route is what a signed-out card reads, and a footer inside the application needs the same four without asking a sign-in route for them. A link the installation never set is **absent**, not empty: a private installation owes nobody an imprint, and four links pointing nowhere are worse than none.
 	Legal *LegalLinks `json:"legal,omitempty"`
 
-	// Limits The installation's bounds a client reads instead of being refused - among them a whiteboard's: max_board_elements objects, max_board_scene_bytes bytes of objects as stored, and max_board_files files placed on it.
+	// Limits The installation's bounds a client reads instead of being refused - among them a whiteboard's: max_board_elements objects, max_board_scene_bytes bytes of objects as stored, and max_board_files files placed on it; and what a conversion reads: max_convert_content bytes of text given inline, and a native package of at most max_package_entries entries and max_package_bytes bytes unpacked.
 	Limits *map[string]interface{} `json:"limits,omitempty"`
 
 	// ModulesOn The modules on at the caller's workspace, in the order of `Module`; empty in a new workspace. Caller-scoped like `workspace_permissions`: absent for an anonymous caller. A client shows a module's screens, menus, fields and words only where it is listed here; an operation of a module that is off is refused through every door with `403 module.off`, the module as its parameter.
@@ -28459,6 +28693,90 @@ type WhiteboardCommentList struct {
 	Data []WhiteboardComment `json:"data"`
 }
 
+// WhiteboardConversion defines model for WhiteboardConversion.
+type WhiteboardConversion struct {
+	// Counts How many objects of each kind were made.
+	Counts []struct {
+		Count int    `json:"count"`
+		Kind  string `json:"kind"`
+	} `json:"counts"`
+	Elements []WhiteboardElement `json:"elements"`
+
+	// Files The pictures and files the objects draw, stored as the caller's uploads (or, for a native file, the ones already held that the caller may place).
+	Files []struct {
+		ElementIds []string `json:"element_ids"`
+
+		// MediaId null in a dry run.
+		MediaId *openapi_types.UUID `json:"media_id"`
+
+		// Placed Whether it is placed on whiteboard_id.
+		Placed bool `json:"placed"`
+
+		// State PENDING_SCAN where the installation's scanner could not answer; such a file draws as its place until it is cleared.
+		State WhiteboardConversionFilesState `json:"state"`
+	} `json:"files"`
+
+	// Format The kinds of file a conversion reads; an import format carries its name.
+	Format WhiteboardConvertFormat `json:"format"`
+
+	// Height The height of what was made.
+	Height float32 `json:"height"`
+
+	// Report What the file held that the board does not hold as it was. `counts` is what was brought in.
+	Report WhiteboardConversionReport `json:"report"`
+
+	// Title The file's own title where it holds one (a native file's, an outline's), one line; null otherwise.
+	Title *string `json:"title"`
+
+	// Width The width of what was made.
+	Width float32 `json:"width"`
+}
+
+// WhiteboardConversionFilesState PENDING_SCAN where the installation's scanner could not answer; such a file draws as its place until it is cleared.
+type WhiteboardConversionFilesState string
+
+// WhiteboardConversionReport What the file held that the board does not hold as it was. `counts` is what was brought in.
+type WhiteboardConversionReport struct {
+	Approximated []WhiteboardReportRow `json:"approximated"`
+	LeftOut      []WhiteboardReportRow `json:"left_out"`
+}
+
+// WhiteboardConvertFormat The kinds of file a conversion reads; an import format carries its name.
+type WhiteboardConvertFormat string
+
+// WhiteboardConvertRequest defines model for WhiteboardConvertRequest.
+type WhiteboardConvertRequest struct {
+	// At Where the objects' top left lands; (0, 0) when not sent.
+	At *struct {
+		X float32 `json:"x"`
+		Y float32 `json:"y"`
+	} `json:"at,omitempty"`
+
+	// Content The file's text, UTF-8 - a clipboard's. Exactly one of media_id and content.
+	Content *string `json:"content,omitempty"`
+
+	// DryRun Answer the objects and the report and store nothing: pictures are counted, not stored, and their objects carry no media_id.
+	DryRun *bool `json:"dry_run,omitempty"`
+
+	// Format The kinds of file a conversion reads; an import format carries its name.
+	Format *WhiteboardConvertFormat `json:"format,omitempty"`
+
+	// HeadRow Whether the values' first row is a head; true when not sent.
+	HeadRow *bool `json:"head_row,omitempty"`
+
+	// MediaId An upload of the caller's own, confirmed, staged as an import or an attachment. Exactly one of media_id and content.
+	MediaId *openapi_types.UUID `json:"media_id,omitempty"`
+
+	// ValuesAs What values (CSV, TSV) become; TABLE when not sent.
+	ValuesAs *WhiteboardConvertRequestValuesAs `json:"values_as,omitempty"`
+
+	// WhiteboardId The board of this hub the objects are for: its pictures are placed there and its room is judged.
+	WhiteboardId *openapi_types.UUID `json:"whiteboard_id,omitempty"`
+}
+
+// WhiteboardConvertRequestValuesAs What values (CSV, TSV) become; TABLE when not sent.
+type WhiteboardConvertRequestValuesAs string
+
 // WhiteboardCreate defines model for WhiteboardCreate.
 type WhiteboardCreate struct {
 	// AfterId The sibling page or board it follows; absent or null for after the last.
@@ -28716,6 +29034,22 @@ type WhiteboardRead struct {
 
 // WhiteboardReadSceneVersion The version of the stored scene.
 type WhiteboardReadSceneVersion int
+
+// WhiteboardReportRow defines model for WhiteboardReportRow.
+type WhiteboardReportRow struct {
+	// Code A stable code the client says in words.
+	Code  WhiteboardReportRowCode `json:"code"`
+	Count int                     `json:"count"`
+
+	// ElementIds The objects this row concerns, where they were made.
+	ElementIds *[]string `json:"element_ids,omitempty"`
+
+	// Sources The source format's own names of what this row counts, such as `embeddable`.
+	Sources *[]string `json:"sources,omitempty"`
+}
+
+// WhiteboardReportRowCode A stable code the client says in words.
+type WhiteboardReportRowCode string
 
 // WhiteboardVersion defines model for WhiteboardVersion.
 type WhiteboardVersion struct {
@@ -31160,6 +31494,12 @@ type ListWhiteboardsParams struct {
 // ListWhiteboardsParamsOrder defines parameters for ListWhiteboards.
 type ListWhiteboardsParamsOrder string
 
+// ConvertWhiteboardFileParams defines parameters for ConvertWhiteboardFile.
+type ConvertWhiteboardFileParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ConfigureFirstIdentityProviderParams defines parameters for ConfigureFirstIdentityProvider.
 type ConfigureFirstIdentityProviderParams struct {
 	// XHubtaskStepUp The proof a privileged operation demanded: the token `POST /auth/step-up` answered, consumed by this one call. Without it, an operation that needs one refuses with `auth.step_up_required`, naming in `params.methods` what this account can prove itself with (space-separated, from `PASSWORD`, `TOTP`, `RECOVERY` and `PROVIDER`; empty for an account with none), and in `params.provider` the name of the provider a `PROVIDER` proof goes to.
@@ -33474,6 +33814,9 @@ type AddHubTemplatePageJSONRequestBody AddHubTemplatePageJSONBody
 
 // CreateWhiteboardJSONRequestBody defines body for CreateWhiteboard for application/json ContentType.
 type CreateWhiteboardJSONRequestBody = WhiteboardCreate
+
+// ConvertWhiteboardFileJSONRequestBody defines body for ConvertWhiteboardFile for application/json ContentType.
+type ConvertWhiteboardFileJSONRequestBody = WhiteboardConvertRequest
 
 // ConfigureFirstIdentityProviderJSONRequestBody defines body for ConfigureFirstIdentityProvider for application/json ContentType.
 type ConfigureFirstIdentityProviderJSONRequestBody = IdentityProviderConfiguration
@@ -35834,6 +36177,9 @@ type ServerInterface interface {
 	// CreateWhiteboard Make a new whiteboard
 	// (POST /hubs/{hubId}/whiteboards)
 	CreateWhiteboard(w http.ResponseWriter, r *http.Request, hubId openapi_types.UUID)
+	// ConvertWhiteboardFile Read a file as whiteboard objects
+	// (POST /hubs/{hubId}/whiteboards:convert)
+	ConvertWhiteboardFile(w http.ResponseWriter, r *http.Request, hubId HubId, params ConvertWhiteboardFileParams)
 	// ReadIdentityProvider The workspace's first identity provider
 	// (GET /identity-provider)
 	ReadIdentityProvider(w http.ResponseWriter, r *http.Request)
@@ -51649,6 +51995,56 @@ func (siw *ServerInterfaceWrapper) CreateWhiteboard(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateWhiteboard(w, r, hubId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConvertWhiteboardFile operation middleware
+func (siw *ServerInterfaceWrapper) ConvertWhiteboardFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hubId" -------------
+	var hubId HubId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hubId", r.PathValue("hubId"), &hubId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hubId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ConvertWhiteboardFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConvertWhiteboardFile(w, r, hubId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -68345,6 +68741,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages:today", wrapper.OpenDailyNote)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hubs/{hubId}/whiteboards", wrapper.ListWhiteboards)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hubs/{hubId}/whiteboards", wrapper.CreateWhiteboard)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hubs/{hubId}/whiteboards:convert", wrapper.ConvertWhiteboardFile)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/whiteboards/{whiteboardId}", wrapper.TrashWhiteboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}", wrapper.ReadWhiteboard)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/whiteboards/{whiteboardId}", wrapper.UpdateWhiteboard)

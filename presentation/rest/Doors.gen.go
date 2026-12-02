@@ -125,6 +125,7 @@ var restDoors = map[string]restDoor{
 	"connectFileStore":                  {UseCase: "ConnectFileStore", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"connectMailbox":                    {UseCase: "ConnectMailbox", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"port"}},
 	"convertJumbleEntry":                {UseCase: "ConvertJumbleEntry", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"convertWhiteboardFile":             {UseCase: "ConvertWhiteboardFile", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"copyCustomFieldHere":               {UseCase: "CopyCustomFieldHere", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"copyEntryTypeHere":                 {UseCase: "CopyEntryTypeHere", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"copyPage":                          {UseCase: "CopyPage", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "/pages/{id}", NullClears: false, Integers: []string(nil)},
@@ -1595,6 +1596,13 @@ func (c *RestController) ConvertMediaToPdf(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	c.Wopi.ConvertMediaToPdf(w, r, mediaId)
+}
+
+// ConvertWhiteboardFile answers POST /hubs/{hubId}/whiteboards:convert by the generated mapping.
+func (c *RestController) ConvertWhiteboardFile(w http.ResponseWriter, r *http.Request, hubId openapi.HubId, params openapi.ConvertWhiteboardFileParams) {
+	var body openapi.ConvertWhiteboardFileJSONRequestBody
+	var answer openapi.WhiteboardConversion
+	c.door(w, r, restDoors["convertWhiteboardFile"], usecase.Input{"hub_id": hubId.String()}, params, &body, &answer)
 }
 
 // CopyCustomFieldHere answers POST /custom-fields/{fieldId}:copy-here by the generated mapping.

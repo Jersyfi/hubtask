@@ -7483,3 +7483,36 @@ class WhiteboardExport(TypedDict, total=False):
     exported_at: Required[str]
     elements: Required[list["WhiteboardElement"]]
     files: list[dict[str, Any]]
+
+WhiteboardConvertFormat = Literal["NATIVE", "NATIVE_PACKAGE", "NATIVE_SVG", "EXCALIDRAW", "EXCALIDRAW_CLIPBOARD", "DRAWIO", "TLDRAW", "JSON_CANVAS", "MARKDOWN", "OPML", "FREEMIND", "XMIND", "CSV", "TSV", "PLAIN_TEXT", "PICTURE", "PDF"]
+
+class WhiteboardConvertRequest(TypedDict, total=False):
+    media_id: str
+    content: str
+    format: "WhiteboardConvertFormat"
+    values_as: Literal["TABLE", "NOTE_PER_ROW", "NOTE_PER_CELL"]
+    head_row: bool
+    whiteboard_id: str
+    at: dict[str, Any]
+    dry_run: bool
+
+class WhiteboardConversion(TypedDict, total=False):
+    format: Required["WhiteboardConvertFormat"]
+    title: Required[str | None]
+    elements: Required[list["WhiteboardElement"]]
+    files: Required[list[dict[str, Any]]]
+    counts: Required[list[dict[str, Any]]]
+    report: Required["WhiteboardConversionReport"]
+    width: Required[float]
+    height: Required[float]
+
+class WhiteboardConversionReport(TypedDict, total=False):
+    """What the file held that the board does not hold as it was. `counts` is what was brought in."""
+    approximated: Required[list["WhiteboardReportRow"]]
+    left_out: Required[list["WhiteboardReportRow"]]
+
+class WhiteboardReportRow(TypedDict, total=False):
+    code: Required[Literal["outline_replaced", "colour_nearest", "font_dropped", "hand_drawn_dropped", "fill_style_solid", "opacity_dropped", "stroke_width_nearest", "text_size_clamped", "text_shortened", "rich_text_plain", "route_points_dropped", "head_replaced", "rotation_dropped", "group_flattened", "line_as_stroke", "stroke_split", "pressure_dropped", "crop_dropped", "position_moved", "size_clamped", "container_as_frame", "page_as_frame", "layer_flattened", "layout_redone", "depth_flattened", "picture_held_for_scan", "file_not_carried", "embed_left_out", "remote_picture_left_out", "vault_file_left_out", "picture_unreadable", "picture_infected", "file_damaged", "package_entry_left_out", "link_on_object_left_out", "icon_left_out", "node_note_left_out", "unknown_element_left_out", "data_left_out", "pdf_pages_left_out"]]
+    count: Required[int]
+    sources: list[str]
+    element_ids: list[str]

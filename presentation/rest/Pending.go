@@ -2142,6 +2142,10 @@ func (pending) ExportWhiteboard(w http.ResponseWriter, r *http.Request, _ openap
 	notAvailable(w, r)
 }
 
+func (pending) ConvertWhiteboardFile(w http.ResponseWriter, r *http.Request, _ openapi.HubId, _ openapi.ConvertWhiteboardFileParams) {
+	notAvailable(w, r)
+}
+
 func (pending) AttachWhiteboardMedia(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardId) {
 	notAvailable(w, r)
 }

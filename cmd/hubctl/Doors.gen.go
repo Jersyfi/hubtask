@@ -3376,6 +3376,21 @@ var generatedCommands = []door{
 			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "version"}},
+	{Group: "whiteboard", Verb: "convert", OperationID: "convertWhiteboardFile", Method: "POST", Path: "/hubs/{hubId}/whiteboards:convert", Summary: "Read a file as whiteboard objects",
+		PathParams: []doorParam{
+			{Name: "hubId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "at", Kind: "json", Help: "Where the objects' top left lands; (0, 0) when not sent", Required: false},
+			{Name: "content", Kind: "string", Help: "The file's text, UTF-8 - a clipboard's", Required: false},
+			{Name: "dry_run", Kind: "boolean", Help: "Answer the objects and the report and store nothing: pictures are counted, not stored, and their …", Required: false},
+			{Name: "format", Kind: "string", Help: "The kinds of file a conversion reads; an import format carries its name", Required: false},
+			{Name: "head_row", Kind: "boolean", Help: "Whether the values' first row is a head; true when not sent", Required: false},
+			{Name: "media_id", Kind: "uuid", Help: "An upload of the caller's own, confirmed, staged as an import or an attachment", Required: false},
+			{Name: "values_as", Kind: "string", Help: "What values (CSV, TSV) become; TABLE when not sent", Required: false},
+			{Name: "whiteboard_id", Kind: "uuid", Help: "The board of this hub the objects are for: its pictures are placed there and its room is judged", Required: false},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"title"}},
 	{Group: "whiteboard", Verb: "create", OperationID: "createWhiteboard", Method: "POST", Path: "/hubs/{hubId}/whiteboards", Summary: "Make a new whiteboard",
 		PathParams: []doorParam{
 			{Name: "hubId", Kind: "uuid", Help: "", Required: true},

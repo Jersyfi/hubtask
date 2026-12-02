@@ -4661,6 +4661,11 @@ export class HubtaskClient {
     return this.call("POST", "/hubs/{hubId}/whiteboards", { "hubId": hubId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** Read a file as whiteboard objects */
+  convertWhiteboardFile(hubId: string, body: NonNullable<operations["convertWhiteboardFile"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["convertWhiteboardFile"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/hubs/{hubId}/whiteboards:convert", { "hubId": hubId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Read a whiteboard */
   readWhiteboard(whiteboardId: string, options: CallOptions = {}): Promise<operations["readWhiteboard"]['responses'][200]['content']["application/json"]> {
     return this.call("GET", "/whiteboards/{whiteboardId}", { "whiteboardId": whiteboardId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
