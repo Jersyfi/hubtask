@@ -38,6 +38,8 @@ export type { Timer, Voting } from './facilitation.ts';
 export { pdfOfPages } from './pdf.ts';
 export type { PdfPage } from './pdf.ts';
 export { ZIP_LIMIT, ZipTooLargeError, crc32, zipStore } from './zip.ts';
+export { carriedBoard, packageEntries } from './boardfile.ts';
+export type { NativeDocument, NativeFile, PackedFile } from './boardfile.ts';
 export type { ZipEntry } from './zip.ts';
 export { notesCsv, notesOf } from './csv.ts';
 export type { NoteRow } from './csv.ts';

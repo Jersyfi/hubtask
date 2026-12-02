@@ -11,7 +11,7 @@
 import { tokenLength } from '@hubtask/design-system/components';
 import { ICONS } from '@hubtask/design-system/icons';
 import {
-  PICTURE_MARGIN, ZIP_LIMIT, ZipTooLargeError, bounds, cellLayout, layoutOf, notesCsv, notesOf, pdfOfPages, runsOf, toSvg, withinFrame, zipStore, type Element, type PdfPage,
+  PICTURE_MARGIN, ZIP_LIMIT, ZipTooLargeError, bounds, carriedBoard, cellLayout, layoutOf, notesCsv, notesOf, packageEntries, pdfOfPages, runsOf, toSvg, withinFrame, zipStore, type Element, type PackedFile, type PdfPage,
 } from '@hubtask/whiteboard';
 
 import { manifest } from '../../data/capabilities.svelte.ts';
@@ -103,13 +103,6 @@ function glyph() {
   return { inner, side: tokenLength('--fs-100'), air: tokenLength('--sp-050'), stroke: tokenLength('--bw-ring') };
 }
 
-const base64 = (text: string) => {
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
-};
-
 /**
  * The faces a picture of the parts carries; none where their module, loaded on first use, could not
  * be loaded - a page that went offline before its first export. The export then says so.
@@ -128,8 +121,7 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
   const weights = faceWeights();
   const chip = (ref: Parameters<BoardStore['chipName']>[0]) => store.chipName(ref);
   const ids = new Set(part.map((e) => e.id));
-  // The native document of the drawn part, version 2 and without files (`specification.md` §2.9).
-  const board = carries ? base64(JSON.stringify({ format: 'hubtask.whiteboard', version: 2, title: store.board.title, exported_at: new Date().toISOString(), elements: store.model.scene().filter((e) => ids.has(e.id)) })) : undefined;
+  const board = carries ? carriedBoard(store.board.title, new Date().toISOString(), store.model.scene().filter((e) => ids.has(e.id))) : undefined;
   return toSvg(part, {
     title: store.board.title,
     colours: pictureColours(choice.background === 'dark' ? 'dark' : 'light'),
@@ -354,22 +346,17 @@ async function packageOf(store: BoardStore, what: What): Promise<{ blob: Blob; p
   // Before any file is read, by the records' sizes: one entry for the board, one per file.
   bounded(1 + (native.files ?? []).length, listed + (native.files ?? []).reduce((sum, file) => sum + file.byte_size, 0));
   const pictures = await pictureBytes(native.elements as Element[], { withFiles: true });
-  const modified = new Date();
-  const entries: { name: string; bytes: Uint8Array; modified: Date }[] = [];
-  const files = [];
+  const packed: PackedFile[] = [];
   for (const file of native.files ?? []) {
     const blob = pictures.blobs.get(file.media_id);
-    // A file whose bytes could not be read is named in the message and left out of the list, so
-    // an import draws its place rather than reading a file the package does not hold.
+    // A file whose bytes could not be read is named in the message (`said`) and not given.
     if (!blob) continue;
     const bytes = new Uint8Array(await blob.arrayBuffer());
-    const sha256 = hex(await crypto.subtle.digest('SHA-256', bytes));
-    if (!entries.some((e) => e.name === `files/${sha256}`)) entries.push({ name: `files/${sha256}`, bytes, modified });
-    files.push({ ...file, path: `files/${sha256}`, sha256 });
+    packed.push({ file, bytes, sha256: hex(await crypto.subtle.digest('SHA-256', bytes)) });
   }
-  const document = new TextEncoder().encode(JSON.stringify({ ...native, files }, null, 2));
-  const zip = zipStore([{ name: 'hubtask-board.json', bytes: document, modified }, ...entries]);
-  bounded(1 + entries.length, document.length + entries.reduce((sum, entry) => sum + entry.bytes.length, 0), zip.length);
+  const entries = packageEntries(native, packed, new Date());
+  const zip = zipStore(entries);
+  bounded(entries.length, entries.reduce((sum, entry) => sum + entry.bytes.length, 0), zip.length);
   return { blob: new Blob([zip as BlobPart], { type: 'application/zip' }), pictures };
 }
 

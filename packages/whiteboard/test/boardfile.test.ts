@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // The package and the SVG this client writes, as the server's reader reads them
-// (`specification.md` §2.9, UC-CNV-03 checks 10 and 11). The files are written by `zipStore` and
-// `toSvg` and kept under `infrastructure/boardfile/testdata/client/`, where the server's tests read
+// (`specification.md` §2.9, UC-CNV-03 checks 10 and 11). The files are written by the export's own
+// `packageEntries`, `zipStore`, `carriedBoard` and `toSvg` and kept under `infrastructure/boardfile/testdata/client/`, where the server's tests read
 // them back; this test fails when what the client writes differs from what is kept. Rewrite them
 // with `HUBTASK_WRITE_FIXTURES=1 node --test test/boardfile.test.ts`.
 
@@ -14,7 +14,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { toSvg, zipStore, type Element } from '../src/index.ts';
+import { carriedBoard, packageEntries, toSvg, zipStore, type Element } from '../src/index.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const kept = path.resolve(here, '..', '..', '..', 'infrastructure', 'boardfile', 'testdata', 'client');
@@ -41,37 +41,22 @@ const elements: Element[] = [
 
 const hex = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
-/** The package as the export pane writes it (`apps/webapp/src/lib/whiteboards/export/exports.ts`, `packageOf`). */
+/** The package as the export pane writes it from the server's native export and the files' bytes. */
 function packageOfBoard(): Uint8Array {
-  const native = {
-    format: 'hubtask.whiteboard', version: 2, title: 'Retro', exported_at: exportedAt, elements,
-    files: [
-      { media_id: pictureId, name: 'week.png', content_type: 'image/png', byte_size: png.length },
-      { media_id: fileId, name: 'plan.pdf', content_type: 'application/pdf', byte_size: pdf.length },
-    ],
-  };
-  const entries: { name: string; bytes: Uint8Array; modified: Date }[] = [];
-  const files = [];
-  for (const [file, bytes] of [[native.files[0], png], [native.files[1], pdf]] as const) {
-    const sha256 = hex(bytes);
-    entries.push({ name: `files/${sha256}`, bytes, modified });
-    files.push({ ...file, path: `files/${sha256}`, sha256 });
-  }
-  const document = new TextEncoder().encode(JSON.stringify({ ...native, files }, null, 2));
-  return zipStore([{ name: 'hubtask-board.json', bytes: document, modified }, ...entries]);
+  const week = { media_id: pictureId, name: 'week.png', content_type: 'image/png', byte_size: png.length };
+  const plan = { media_id: fileId, name: 'plan.pdf', content_type: 'application/pdf', byte_size: pdf.length };
+  const native = { format: 'hubtask.whiteboard', version: 2, title: 'Retro', exported_at: exportedAt, elements, files: [week, plan] };
+  return zipStore(packageEntries(native, [{ file: week, bytes: png, sha256: hex(png) }, { file: plan, bytes: pdf, sha256: hex(pdf) }], modified));
 }
 
-/** The SVG as the export pane writes it, its board in its metadata (`exports.ts`, `svgOf`). */
+/** The SVG as the export pane writes it, its board in its metadata. */
 function svgOfBoard(): string {
-  const bytes = new TextEncoder().encode(JSON.stringify({ format: 'hubtask.whiteboard', version: 2, title: 'Retro', exported_at: exportedAt, elements }));
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
   const href = `data:image/png;base64,${Buffer.from(png).toString('base64')}`;
   return toSvg(elements, {
     title: 'Retro', unavailable: '', widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
     colours: { paper: 'paper', surface: 'surface', ink: 'ink', line: 'line', label: () => undefined },
     media: (id) => (id === pictureId ? { href } : { name: 'plan.pdf' }),
-    board: btoa(binary),
+    board: carriedBoard('Retro', exportedAt, elements),
   });
 }
 
