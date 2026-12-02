@@ -18,6 +18,8 @@
     keys: readonly QueryKey[];
     /** How many entries the line keeps, counted by the server for the reader. */
     total?: number;
+    /** Whether `total` counts the place's top entries alone. */
+    isTopCount?: boolean;
     values?: (key: string, prefix: string) => readonly CountedValue[];
     ontyping?: (key: string | undefined) => void;
     onchange: (line: string) => void;
@@ -28,7 +30,7 @@
     nameOf?: (key: string, value: string) => string | undefined;
   }
 
-  let { line, keys, total, values, ontyping, onchange, isSheetOpen = $bindable(false), sheetEnd, nameOf }: Props = $props();
+  let { line, keys, total, isTopCount = false, values, ontyping, onchange, isSheetOpen = $bindable(false), sheetEnd, nameOf }: Props = $props();
   const language = $derived(nameOf ? languageNaming(nameOf) : plain);
 
   const catalogue = $derived(createCatalogue(keys, wording, values));
@@ -89,7 +91,7 @@
   />
 </div>
 
-{#snippet count()}<span data-view-count>{t('app.viewcfg.count', { count: String(total) })}</span>{/snippet}
+{#snippet count()}<span data-view-count>{t(isTopCount ? 'app.viewcfg.count_top' : 'app.viewcfg.count', { count: total ?? 0 })}</span>{/snippet}
 
 <style>
   .query-strip { min-width: 0; flex: 1 1 100%; }

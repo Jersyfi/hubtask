@@ -152,7 +152,7 @@
   import BoardPlacing from '../lib/levels/BoardPlacing.svelte';
   import InitiativeList from '../lib/entries/InitiativeList.svelte';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
-  import { boardColumnsBy, boardReadLevel, columnsOf, groupingLevel, levelLooks, levelsAbove, portfolioLevelOf, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
+  import { boardColumnsBy, boardReadLevel, columnsOf, groupingLevel, levelLooks, levelsAbove, outlineLevelsOf, portfolioLevelOf, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
   import { levelColour } from '../lib/data/levelorder.ts';
   import { labelTokens } from '@hubtask/design-system';
 
@@ -1383,6 +1383,9 @@
       },
     ));
   });
+  // The count asks the collection's top entries (`include_descendants: false`); where the list draws
+  // an outline of entries in entries (#s9), the words say so rather than read as the whole tree.
+  const countsTop = $derived(outlineLevelsOf(container?.structure?.settings.ladder ?? []).size > 0);
   let typingKey = $state<string | undefined>(undefined);
   let valueCounts = $state<Record<string, readonly CountedValue[]>>({});
   $effect(() => {
@@ -1784,7 +1787,7 @@
       <div class="list-tools" role="group" aria-label={t('app.list.tools')} data-bare={viewport.isCompact && queryPieces.length === 0 ? '' : undefined}>
         {#if viewport.isCompact}
           <!-- A phone: the strip with "+n" and the filter sheet (scene qline 5). -->
-          <QueryStrip {line} keys={queryKeys} total={lineCount} values={(key) => valueCounts[key] ?? []} ontyping={(key) => (typingKey = key)} onchange={(next) => { line = next; if (next.trim() === '') kept = undefined; }} bind:isSheetOpen={isPhoneFilterOpen} sheetEnd={phoneViewRow} nameOf={(key, value) => (key === 'level' ? names.nameOf?.(key, value) : undefined)} />
+          <QueryStrip {line} keys={queryKeys} total={lineCount} isTopCount={countsTop} values={(key) => valueCounts[key] ?? []} ontyping={(key) => (typingKey = key)} onchange={(next) => { line = next; if (next.trim() === '') kept = undefined; }} bind:isSheetOpen={isPhoneFilterOpen} sheetEnd={phoneViewRow} nameOf={(key, value) => (key === 'level' ? names.nameOf?.(key, value) : undefined)} />
         {:else}
           <QueryChips {line} {names} onchange={(next) => (line = next)} />
         {/if}
@@ -1936,6 +1939,7 @@
       dateFields={dateFields}
       keys={queryKeys}
       total={lineCount}
+      isTopCount={countsTop}
       values={(key) => valueCounts[key] ?? []}
       ontyping={(key) => (typingKey = key)}
       words={lineRead.ok ? lineRead.words : []}

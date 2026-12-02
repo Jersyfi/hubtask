@@ -51,6 +51,8 @@
     keys: readonly QueryKey[];
     /** How many entries the line keeps, counted by the server for the reader (Q-4, Q-5). */
     total?: number;
+    /** Whether `total` counts the place's top entries alone, as it does where the place holds levels below. */
+    isTopCount?: boolean;
     /** The values the data holds for a key, with their counts (Q-3). */
     values?: (key: string, prefix: string) => readonly CountedValue[];
     /** The key whose values are being typed, so the caller can count them. */
@@ -91,6 +93,7 @@
     dateFields,
     keys,
     total,
+    isTopCount = false,
     values,
     ontyping,
     words = [],
@@ -262,7 +265,7 @@
           addGroupLabel={t('app.viewcfg.add_group')}
           hint={t('app.viewcfg.chip_hint')}
         >
-          {#snippet count()}{#if typeof total === 'number'}<span data-view-count>{t('app.viewcfg.count', { count: String(total) })}</span>{/if}{/snippet}
+          {#snippet count()}{#if typeof total === 'number'}<span data-view-count>{t(isTopCount ? 'app.viewcfg.count_top' : 'app.viewcfg.count', { count: total })}</span>{/if}{/snippet}
         </QueryLine>
         {#if words.length > 0}<p class="quiet" data-as-words>{t('app.viewcfg.words_hint', { words: words.join(', ') })}</p>{/if}
         {#if unknown.length > 0}<p class="quiet" data-unknown-names>{t('app.viewcfg.unknown_names', { names: unknown.join(', ') })}</p>{/if}

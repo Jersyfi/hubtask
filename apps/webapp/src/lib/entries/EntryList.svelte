@@ -333,7 +333,8 @@
     if (entry.type !== 'TASK') return undefined;
     const { mode, shape } = levelFor(entry);
     return chipOf(mode, entry, buckets.of(collectionId), shape, {
-      noColumn: mode === 'WORKFLOW' ? t('app.board.unmapped') : t('app.board.unbucketed'),
+      // A list draws a state, not a board's place: an entry in no column reads open or done.
+      noColumn: t(entry.completion?.is_completed ? 'app.view.done' : 'app.view.open'),
       statusName: (key) => {
         const status = shape?.statuses.find((each) => each.key === key);
         return status ? statusLabel(status, t) : key;

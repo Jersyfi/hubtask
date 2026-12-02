@@ -105,6 +105,17 @@ async function at(browser, level, { width = 1280, view = 'List', drop, workflows
 // UC-WRK-05 check 11 and UC-FLW-06 check 5, with the Workflows module off (it is off in this
 // suite unless a level runs a workflow): the row's mark and its column chip; a column is the base
 // product's write, `PATCH bucket_id`, never the module's `:drop`; the mark completes (E6).
+// A list draws a state, not a board's place: an entry that stands in no column reads Open in its
+// row, never the board's *No column* as if it were a status (classic's open phases, #s9).
+test('chromium: L1 - a task row in no column reads Open, not No column', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context } = await at(browser, 'COLUMNS', { columnless: [ITEMS[3].id] });
+  t.after(() => context.close());
+  const chip = page.locator(`[data-row="${ITEMS[3].id}"] [data-state-chip]`);
+  await chip.waitFor({ timeout: 15_000 });
+  assert.equal((await chip.textContent())?.trim(), 'Open');
+});
+
 test('chromium: L1 - a task row shows the mark and its column chip; a column is written by PATCH with Workflows off', async (t) => {
   const browser = await sharedChromium(t);
   const { page, written, context } = await at(browser, 'COLUMNS');
