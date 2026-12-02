@@ -76,7 +76,7 @@ there); the sidebar has three regions:
 
 | Region | Rows | Shown |
 |---|---|---|
-| Top, fixed: *For you* | *Today* (its count), *Inbox* (the jumble, its waiting count), *My notes* (the reader's own notes, `/notes`), *Waiting for your yes* (approvals, held agent acts and page reviews, with a count) | On both levels. *My notes* only where the workspace offers private hubs, with or without the Wiki (UC-DOC-19 check 2). *Waiting for your yes* only where a module that produces approvals is on. *Search* is the palette's field (§11.4 there), not a row |
+| Top, fixed: *For you* | *Today* (its count), *Inbox* (the jumble, its waiting count), *My notes* (the reader's own notes, `/notes`), *Waiting for your yes* (approvals, held agent acts and page reviews, with a count) | On both levels. *My notes* only where the workspace allows private hubs, a workspace of one person included, with or without the Wiki (UC-DOC-19 check 2). *Waiting for your yes* only where a module that produces approvals is on. *Search* is the palette's field (§11.4 there), not a row |
 | Middle, scrolling: **the workspace level** | *Recent* (one row opening a flyout of the last 20 places, the device's), *Starred* (§2.9), *Products* (§2.2), *Hubs* (each with › to its level; ＋ creates one) | On *Today*, search, the inbox, a product home and a starred thing without a hub |
 | Middle, scrolling: **the hub level** | the hub's head, *Overview* and its tools, *Collections*, *Contents* (§2.4) | On anything of a hub: the hub, a collection, a page, a board, a queue, a tool, and a detail screen the hub owns |
 | Foot, fixed | *Administration* (only where the manifest's `workspace_permissions` carry `STRUCTURE` or `READ_CONFIGURATION`), *Archive*, *Trash* | On both levels, after a hairline |

@@ -165,7 +165,7 @@
     if (mayReadWorkspace() !== true) return;
     return untrack(() => workspace.open());
   });
-  const topRows = $derived(forYou({ hasJumble, modulesOn: workspaceOn, besideBar: !hasForYou || step !== undefined, hasOwnNotes: workspace.workspace?.private_hubs_offered === true }));
+  const topRows = $derived(forYou({ hasJumble, modulesOn: workspaceOn, besideBar: !hasForYou || step !== undefined, hasOwnNotes: workspace.ownNotesOffered }));
   const footRows = $derived(foot({ isAdministrationReachable: reachesAdministrationArea() === true }));
 
   // What waits for the reader's yes - approvals, held agent acts, page reviews (§2.2).

@@ -6,8 +6,8 @@
 //
 // * UC-DOC-19 check 1 - the one button offers *Note* there, the hub's sidebar lists its notes, and
 //   the search finds a note with nothing switched on;
-// * UC-DOC-19 check 2 - *My notes* is a place of *For you* where private hubs are offered, and is
-//   neither offered nor missed where they are not;
+// * UC-DOC-19 check 2 - *My notes* is a place of *For you* where private hubs are allowed, a
+//   workspace of one included, and is neither offered nor missed where they are not;
 // * UC-DOC-19 check 3 - the note's history is one of its acts: an earlier version read and brought
 //   back;
 // * UC-DOC-19 check 4 - no comment, share, cover or template is offered and no screen says a Wiki
@@ -187,16 +187,24 @@ test('the note\'s history reads an earlier version and brings it back without th
   assert.deepEqual(failures, []);
 });
 
-// UC-DOC-19 check 2: *My notes* is a place of *For you* where the workspace offers private hubs;
-// where it does not, the row is absent and the page reached by an old link says so, failing nothing.
-for (const offered of [true, false]) {
-  test(`My notes where private hubs are ${offered ? '' : 'not '}offered (UC-DOC-19 check 2)`, async (t) => {
+// UC-DOC-19 check 2: *My notes* is a place of *For you* where the workspace allows private hubs,
+// a workspace of one person included, which offers nobody *Private* (UC-ID-16 check 8); where it
+// does not allow them, the row is absent and the page reached by an old link says so, failing nothing.
+const ONE = { several_people: false, private_hubs_offered: false };
+const ruled = (value) => ({ ...WORKSPACE.sign_in_policy, private_hubs: { value, installation: true, lock: null, source: 'WORKSPACE', installation_source: 'DEFAULT' } });
+for (const [name, answer, offered] of [
+  ['private hubs are offered', { private_hubs_offered: true }, true],
+  ['private hubs are not allowed', { private_hubs_offered: false, sign_in_policy: ruled(false) }, false],
+  ['a workspace of one allows private hubs', { ...ONE, sign_in_policy: ruled(true) }, true],
+  ['a workspace of one does not allow private hubs', { ...ONE, sign_in_policy: ruled(false) }, false],
+]) {
+  test(`My notes where ${name} (UC-DOC-19 check 2)`, async (t) => {
     const browser = await sharedChromium(t);
     const { page, failures, close } = await open(browser, {
       modulesOn: ['PLANNING'], owner: true, path: '/notes',
       extra: async (route, request, url) => {
         if (url.pathname.endsWith('/api/v1/tenant') && request.method() === 'GET') {
-          await route.fulfill({ json: { ...WORKSPACE, private_hubs_offered: offered } });
+          await route.fulfill({ json: { ...WORKSPACE, ...answer } });
           return true;
         }
         return false;

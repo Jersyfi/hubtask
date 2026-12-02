@@ -30,7 +30,7 @@
   });
 
   $effect(() => untrack(() => workspace.open()));
-  const isOffered = $derived(workspace.workspace?.private_hubs_offered === true);
+  const isOffered = $derived(workspace.ownNotesOffered);
   /** Until the workspace is read nothing says whether notes of one's own are offered. */
   const isWorkspaceRead = $derived(workspace.state.status === 'ready' || workspace.state.status === 'failed' || mayReadWorkspace() === false);
   // Only the Wiki's home shows pages others shared; on its own the page holds one's own notes.
