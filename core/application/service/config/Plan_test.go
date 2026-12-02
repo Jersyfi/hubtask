@@ -450,7 +450,7 @@ func TestTheBundledSetWaitsForTheFloorKeyByKey(t *testing.T) {
 	}
 	reworked := []string{
 		"bug_tracking", "classic_project", "client_project", "content_calendar", "event_planning", "hybrid_project",
-		"itil_service_desk", "kanban_team", "portfolio", "scaled_agile", "scrum_team",
+		"itil_service_desk", "kanban_team", "okr", "portfolio", "scaled_agile", "scrum_team",
 	}
 	versions := map[string][]int{}
 	for _, template := range bundled {
