@@ -1,11 +1,8 @@
 {
   "key": "team_wiki",
-  "version": 1,
+  "version": 2,
   "document": {
     "modules": {
-      "workflows": {
-        "switch": "ON"
-      },
       "knowledge": {
         "switch": "ON"
       },
@@ -16,9 +13,6 @@
   },
   "hub": {
     "modules": {
-      "workflows": {
-        "switch": "ON"
-      },
       "knowledge": {
         "switch": "ON"
       },

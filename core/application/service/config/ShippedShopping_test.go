@@ -5,35 +5,31 @@ package config
 
 import "testing"
 
-// The shopping template starts as a list (L0, domain-model.md §3.5a): its three-status workflow is
-// installed and offered, and nothing runs it until somebody chooses it.
-func TestTheShoppingTemplateOffersItsWorkflowWithoutRunningIt(t *testing.T) {
-	templates, err := bundledTemplates()
+// Concept §6 and §7.9: the household and the shopping list stay one level and switch on no
+// product - neither runs a workflow (premise 761) - and a hub made from either still starts with
+// sample entries of its own.
+func TestTheHouseholdAndTheShoppingListSwitchOnNoProduct(t *testing.T) {
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}
+	found := 0
 	for _, template := range templates {
-		if template.Key != "shopping" {
+		if template.Key != "shopping" && template.Key != "household" {
 			continue
 		}
-		if template.Version < 3 {
-			t.Errorf("shopping is still version %d", template.Version)
+		found++
+		if on := switchedOn(template); len(on) > 0 {
+			t.Errorf("%s switches on %v", template.Key, on)
 		}
-		workflow, installed := template.Document["workflows"]["shopping_item"]
-		if !installed {
-			t.Fatal("the workflow is not installed")
+		if len(template.Document[sectionTypes])+len(template.Document[sectionWorkflows]) > 0 || template.Hub[sectionStructure] != nil {
+			t.Errorf("%s brings types, workflows or a ladder", template.Key)
 		}
-		shape, _ := workflow["shape"].(map[string]any)
-		if statuses, _ := shape["statuses"].([]any); len(statuses) != 3 {
-			t.Errorf("the workflow has %d statuses, want 3", len(statuses))
+		if !template.ForHubs() || len(template.Hub[sectionSamples]) == 0 {
+			t.Errorf("%s is no hub template with samples", template.Key)
 		}
-		if scheme := template.Hub["scheme"]; len(scheme) != 0 {
-			t.Errorf("the hub runs %v", scheme)
-		}
-		if module := template.Hub["modules"]["workflows"]; module["switch"] != "ON" {
-			t.Errorf("the workflows module is %v, so the workflow is not offered", module)
-		}
-		return
 	}
-	t.Fatal("no shopping template is shipped")
+	if found != 2 {
+		t.Fatalf("found %d of the two templates", found)
+	}
 }
