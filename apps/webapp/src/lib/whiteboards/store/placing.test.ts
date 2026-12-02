@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { GRID, PLACE_GAP, boardRoom, clearOf, landingPoint, placed } from './placing.ts';
+import { GRID, PLACE_GAP, boardRoom, clearOf, landAside, landingPoint, placed } from './placing.ts';
 
 const HOW = { shape: 'ELLIPSE' as const, isGridOn: false, frameName: 'Frame 1' };
 
@@ -72,4 +72,21 @@ test('a box the visible room has no free place for steps aside on the whole boar
   const { dx, dy } = clearOf(placing, covered, room);
   const moved = { left: placing.left + dx, top: placing.top + dy, right: placing.right + dx, bottom: placing.bottom + dy };
   assert.ok(moved.right <= -50 || moved.left >= 450 || moved.bottom <= -50 || moved.top >= 350, `it stands on the cover at ${JSON.stringify(moved)}`);
+});
+
+test('a thing put by an act that finds no free place in the room lands beside it, and the view pans - never zooms - to show it (§8.1)', () => {
+  const view = { x: 0, y: 0, zoom: 1, width: 400, height: 300 };
+  const room = { left: 0, top: 40, right: 400, bottom: 260 };
+  const covered = [{ left: -50, top: -50, right: 450, bottom: 350 }];
+  const placing = { left: 100, top: 100, right: 200, bottom: 200 };
+  const landed = landAside(placing, covered, view, room);
+  const moved = { left: placing.left + landed.dx, top: placing.top + landed.dy, right: placing.right + landed.dx, bottom: placing.bottom + landed.dy };
+  assert.ok(moved.right <= -50 || moved.left >= 450 || moved.bottom <= -50 || moved.top >= 350, 'it stands on the cover');
+  assert.ok(landed.view, 'the view stays where the thing is out of view');
+  assert.equal(landed.view.zoom, 1);
+  const shown = boardRoom(landed.view, room);
+  assert.ok(moved.left >= shown.left && moved.right <= shown.right && moved.top >= shown.top && moved.bottom <= shown.bottom, `not shown: ${JSON.stringify([moved, shown])}`);
+  // A free place in the room: it lands there, and the view stays.
+  const free = landAside(placing, [], view, room);
+  assert.deepEqual([free.dx, free.dy, free.view], [0, 0, undefined]);
 });

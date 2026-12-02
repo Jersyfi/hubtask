@@ -487,6 +487,32 @@ test('chromium: a placing that fails keeps what is up: Try again places the rest
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a note put by its key where the visible room has no free place lands beside the room, and the view pans to it at the same zoom (§8.1)', async (t) => {
+  // Notes edge to edge round the board's middle, wider and taller than the view at 100 %.
+  const grid = [];
+  for (let c = 0; c < 8; c += 1) for (let r = 0; r < 5; r += 1) grid.push({ id: `g${c}-${r}`, kind: 'STICKY', x: -800 + c * 200, y: -500 + r * 200, width: 200, height: 200, text: '', color_token: 'amber' });
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), { elements: grid });
+  t.after(() => context.close());
+  await canvas.focus();
+  const zoom = () => page.getByRole('application').evaluate((svg) => svg.getBoundingClientRect().width / Number(svg.getAttribute('viewBox').split(/\s+/u)[2]));
+  await page.keyboard.press('ControlOrMeta+0');
+  await page.waitForFunction((svg) => Math.abs(svg.getBoundingClientRect().width / Number(svg.getAttribute('viewBox').split(/\s+/u)[2]) - 1) < 1e-6, await page.getByRole('application').elementHandle());
+  const stage = await canvas.boundingBox();
+  // Where it lands: the point last hovered, in the room, on the notes.
+  const over = await screenOf(page, 0, -250);
+  await page.mouse.move(over.x, over.y);
+  const putting = saveWhere(page, (elements) => elements.some((e) => e.kind === 'STICKY' && !e.id.startsWith('g')));
+  await page.keyboard.press('n');
+  const note = (await putting).postDataJSON().elements.find((e) => e.kind === 'STICKY' && !e.id.startsWith('g'));
+  const covers = grid.some((g) => note.x < g.x + g.width && g.x < note.x + note.width && note.y < g.y + g.height && g.y < note.y + note.height);
+  assert.ok(!covers, `the note ${JSON.stringify(note)} stands on another`);
+  assert.ok(Math.abs((await zoom()) - 1) < 1e-6, 'the view zoomed');
+  const from = await screenOf(page, note.x, note.y);
+  const to = await screenOf(page, note.x + note.width, note.y + note.height);
+  assert.ok(from.x >= stage.x && to.x <= stage.x + stage.width && from.y >= stage.y && to.y <= stage.y + stage.height, `the note is out of view: ${JSON.stringify([from, to, stage])}`);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: an act past the board\'s room is refused in the board\'s words before anything is staged, a PDF\'s pages after the menu (§8.4, W-8)', async (t) => {
   const full = Array.from({ length: 4990 }, (_, i) => ({ id: `s${i}`, kind: 'STICKY', x: (i % 100) * 200, y: Math.floor(i / 100) * 160, width: 160, height: 120, text: '' }));
   const { page, context, failures, saved, canvas, media: store } = await open(await sharedChromium(t), { elements: full });

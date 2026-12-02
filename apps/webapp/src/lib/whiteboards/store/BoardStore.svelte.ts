@@ -61,7 +61,7 @@ import type { BoardStart } from '../BoardTemplates.svelte';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
-import { boardRoom, clearOf, landingPoint, placed } from './placing.ts';
+import { landAside, landingPoint, placed } from './placing.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
 import { uploadLimitOf } from '../../data/media.ts';
@@ -78,6 +78,9 @@ const FILE_HINT = 'hubtask.board.file-hint';
 
 /** How many characters of a chosen cell's words the live region says. */
 const SAID_RUNES = 120;
+
+/** An upload's placeholder's least size in screen pixels, which an act's boxes are laid apart by (§8.1). */
+const placeholderLeast = () => ({ width: tokenLength('--layout-upload-least'), height: tokenLength('--layout-upload-least-block') });
 
 /** A table's cell by its row's and its column's ids in the live document (§3.2). */
 export interface CellRef { row: string; col: string }
@@ -364,8 +367,7 @@ export class BoardStore {
         this.#showFileHint();
       },
       lay: (sizes, at) => {
-        const least = { width: tokenLength('--layout-upload-least'), height: tokenLength('--layout-upload-least-block') };
-        const { centres, view } = actLayout(sizes, at, { view: this.view, room: this.room(), least, aside: (area) => this.#aside(area, false, this.uploads.placeholders.map((each) => standing(each, least, this.view.zoom))) });
+        const { centres, view } = actLayout(sizes, at, { view: this.view, room: this.room(), least: placeholderLeast(), aside: (area) => this.#aside(area, false) });
         if (view) this.view = view;
         return centres;
       },
@@ -722,10 +724,16 @@ export class BoardStore {
     return landingPoint(this.view, this.lastPoint, this.room());
   }
 
-  /** How far a box put by an act steps aside, inside the visible room, so it stands on nothing - another act's placeholders included; a frame may lie under notes, a note in a frame. */
-  #aside(placing: Box, isFrame: boolean, placeholders: readonly Box[] = []): { dx: number; dy: number } {
+  /**
+   * How far a box put by an act steps aside, inside the visible room, so it stands on nothing - the
+   * placeholders of uploads under way included; a frame may lie under notes, a note in a frame. With
+   * the view that shows it where the room had no free place (§8.1).
+   */
+  #aside(placing: Box, isFrame: boolean): { dx: number; dy: number; view: Viewport | undefined } {
+    const least = placeholderLeast();
+    const placeholders = this.uploads.placeholders.map((each) => standing(each, least, this.view.zoom));
     const others = [...this.elements.filter((e) => e.kind !== 'CONNECTOR' && (isFrame || e.kind !== 'FRAME')).map((e) => box(e)), ...placeholders];
-    return clearOf(placing, others, boardRoom(this.view, this.room()));
+    return landAside(placing, others, this.view, this.room());
   }
 
   /** An act put where it stepped aside, or larger than the room (a PDF's row), shown by a pan alone (§8.1). */
@@ -752,15 +760,14 @@ export class BoardStore {
   put(kind: ElementKind, at: Point, extra: Partial<Element> = {}, aside = false): string | undefined {
     const frames = this.elements.filter((e) => e.kind === 'FRAME').length;
     const element = placed(kind, at, { shape: this.shape, isGridOn: this.isGridOn, frameName: t('app.whiteboards.frame_name', { n: String(frames + 1) }) }, extra);
-    if (aside) {
-      const { dx, dy } = this.#aside(box(element), kind === 'FRAME');
-      element.x += dx;
-      element.y += dy;
-    }
+    const landed = aside ? this.#aside(box(element), kind === 'FRAME') : undefined;
+    element.x += landed?.dx ?? 0;
+    element.y += landed?.dy ?? 0;
     if (!this.model.add(element, actor.account?.id)) {
       toast.show({ text: this.fullText(), tone: 'danger' });
       return undefined;
     }
+    if (landed?.view) this.view = landed.view;
     // A frame drawn round other frames lies under them and over the frames round it (§3.3).
     const z = kind === 'FRAME' ? nestedFrameZ(box(element), this.model.entries().filter((row) => row.element.id !== element.id)) : undefined;
     if (z !== undefined) this.model.setZ(element.id, z);
@@ -768,18 +775,23 @@ export class BoardStore {
     return element.id;
   }
 
-  /** Puts several objects at once, chooses them and says `said`; nothing where the board would overflow. Put by an act (`aside`), they step aside together. */
-  putAll(next0: Element[], said: string, aside = false): void {
+  /**
+   * Puts several objects at once, chooses them and says `said`; nothing where the board would
+   * overflow. Put by an act (`aside`), they step aside together. Answers whether they were put.
+   */
+  putAll(next0: Element[], said: string, aside = false): boolean {
     const area = aside ? bounds(next0) : undefined;
-    const { dx, dy } = area ? this.#aside(area, next0.some((e) => e.kind === 'FRAME')) : { dx: 0, dy: 0 };
+    const { dx, dy, view } = area ? this.#aside(area, next0.some((e) => e.kind === 'FRAME')) : { dx: 0, dy: 0, view: undefined };
     const next = dx === 0 && dy === 0 ? next0 : next0.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
-    if (next.length === 0) return;
+    if (next.length === 0) return false;
     if (!this.model.addAll(next, actor.account?.id)) {
       toast.show({ text: this.fullText(), tone: 'danger' });
-      return;
+      return false;
     }
+    if (view) this.view = view;
     this.selected = next.filter((e) => e.kind !== 'CONNECTOR').map((e) => e.id);
     announcer.say(said);
+    return true;
   }
 
   /** The board's own words for an act past its objects' limit, the number as the reader writes numbers. */
