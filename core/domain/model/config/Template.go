@@ -189,6 +189,28 @@ func UpgradeDocument(changes []UpgradeChange, chosen []string) Document {
 			section[change.Key] = block
 		}
 		block[change.Attribute] = change.Theirs
+		if change.Section == ModulesSection && change.Attribute == OptionsAttribute {
+			block[change.Attribute] = droppedOptions(change.Base, change.Theirs)
+		}
+	}
+	return out
+}
+
+// droppedOptions is the newer version's options with each option the previous version named and
+// the newer no longer names left to the level above (nil), since a MERGE keeps an option it does
+// not name.
+func droppedOptions(base, theirs any) any {
+	before, _ := base.(map[string]any)
+	after, _ := theirs.(map[string]any)
+	if len(before) == 0 {
+		return theirs
+	}
+	out := make(map[string]any, len(before)+len(after))
+	for key := range before {
+		out[key] = nil
+	}
+	for key, value := range after {
+		out[key] = value
 	}
 	return out
 }

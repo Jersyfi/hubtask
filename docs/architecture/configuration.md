@@ -96,8 +96,11 @@ no part of the document or its plan; a proposal carries none.
 
 **A module's block carries its options.** Besides its `switch`, a `modules` block names the options
 the place decides itself under `options`, by the option's key: `ON`, `AVAILABLE` or `OFF` at the
-workspace, `ON` or `OFF` at a hub (`modules.workflows.options.approvals`); an option the block no
-longer names is left to the level above. The apply writes a switch on before the options it allows
+workspace, `ON` or `OFF` at a hub (`modules.workflows.options.approvals`). In `MERGE` the options
+merge by key: one the block names is set, one it does not name stays as the place set it, and
+`INHERIT` leaves one to the level above - so a template taken keeps the options a person set that
+it does not name. `REPLACE` states them whole: one left out goes to the level above. An upgrade
+leaves to the level above an option the previous version named and the newer no longer names. The apply writes a switch on before the options it allows
 and a switch off after them. A flag option is no member of `options`: it travels as its setting.
 A collection's options are the hub document's `collection_options` section, a block per collection
 handle, module and option (`collection_options.network.workflows.types_forms`) with the

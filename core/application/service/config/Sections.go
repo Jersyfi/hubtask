@@ -89,7 +89,7 @@ type section struct {
 }
 
 const (
-	sectionModules   = "modules"
+	sectionModules   = domain.ModulesSection
 	sectionRoles     = "roles"
 	sectionFields    = "fields"
 	sectionLinkTypes = "link_types"

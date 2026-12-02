@@ -724,3 +724,28 @@ func TestEachReworkedTemplateUpgradesFromItsPreviousVersion(t *testing.T) {
 		})
 	}
 }
+
+// configuration.md, a module's block: taking a template keeps the options the workspace set itself
+// that the template's block does not name. Scrum names Planning's estimates and sprints; the
+// workspace's Releases stays as it set it.
+func TestTakingATemplateKeepsTheOptionsItDoesNotName(t *testing.T) {
+	ctx := context.Background()
+	registry := shippedTemplateCatalogue(ctx, t)
+	g := newGallery(ctx, t, registry)
+	if _, err := registry.Invoke(ctx, settingservice.SetModuleOptionName, g.actor,
+		usecase.Input{"module": "PLANNING", "option": "releases", "value": "ON"}); err != nil {
+		t.Fatalf("switching Releases on: %v", err)
+	}
+	reportRefusals(t, "scrum_team", g.take(ctx, "scrum_team", 0, ""))
+	listed, err := registry.Invoke(ctx, settingservice.ListModuleOptionsName, g.actor, usecase.Input{"module": "PLANNING"})
+	if err != nil {
+		t.Fatalf("listing Planning's options: %v", err)
+	}
+	held := map[string]string{}
+	for _, option := range listed["data"].([]usecase.Output) {
+		held[fmt.Sprint(option["option"])] = fmt.Sprint(option["value"]) + " " + fmt.Sprint(option["source"])
+	}
+	if held["releases"] != "ON WORKSPACE" || held["sprints"] != "ON WORKSPACE" {
+		t.Errorf("Planning's options are %v, want releases and sprints ON at the workspace", held)
+	}
+}

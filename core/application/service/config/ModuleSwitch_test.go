@@ -120,8 +120,8 @@ func TestASectionWhoseModuleStaysOffIsRefused(t *testing.T) {
 }
 
 // Contract §13: a module's block carries the options the place decides itself beside its switch,
-// written through setModuleOption - a removed one left to the level above (INHERIT) -, while a
-// flag option travels as its setting and a key the product does not have is refused at
+// written through setModuleOption - one named INHERIT left to the level above, one MERGE does not
+// name kept -, while a flag option travels as its setting and a key the product does not have is refused at
 // modules.<module>.options.<option>.
 func TestAModulesBlockCarriesTheOptionsThePlaceDecides(t *testing.T) {
 	f := newFixture()
@@ -138,7 +138,7 @@ func TestAModulesBlockCarriesTheOptionsThePlaceDecides(t *testing.T) {
 	}
 
 	desired := map[string]any{"modules": map[string]any{"workflows": map[string]any{
-		"switch": "ON", "options": map[string]any{"approvals": "ON", "types_forms": "AVAILABLE"},
+		"switch": "ON", "options": map[string]any{"approvals": "ON", "types_forms": "AVAILABLE", "own_levels": "INHERIT"},
 	}}}
 	plan := invoke(t, PlanConfig{f.desk}.Descriptor(), person, usecase.Input{"document": desired, "mode": "MERGE"})
 	if refusals, _ := plan["refusals"].([]usecase.Output); len(refusals) != 0 {

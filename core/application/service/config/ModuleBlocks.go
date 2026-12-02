@@ -17,7 +17,7 @@ import (
 
 // optionsAttribute is a module block's options the place decides itself, by the option's key
 // (contract §13). A flag option travels as its setting, never here.
-const optionsAttribute = "options"
+const optionsAttribute = domain.OptionsAttribute
 
 // moduleBlock is a module's block at the place whose own source is given: its switch, and the
 // options that place stores, where it stores any.

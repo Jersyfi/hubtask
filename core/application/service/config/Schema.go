@@ -99,7 +99,7 @@ func (d Desk) attributeSchema(s section, attribute string) map[string]any {
 		}
 		return map[string]any{"type": "object", "propertyNames": map[string]any{"pattern": keyPattern},
 			"additionalProperties": map[string]any{"type": "string", "enum": values},
-			"description": "The options this place decides itself, by their key; one left out is left to the level above. " +
+			"description": "The options this place decides itself, by their key. In MERGE one left out keeps its value; INHERIT leaves one to the level above. " +
 				"An option that is a setting travels in the settings section."}
 	}
 	if s.name == sectionModules {
