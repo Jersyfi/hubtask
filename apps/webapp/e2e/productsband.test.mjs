@@ -812,6 +812,9 @@ test('chromium 1280 px: a hub\'s overview says the desk, time and goals and what
   assert.equal(all.pathname, '/search');
   assert.equal(all.searchParams.get('f'), `hub:"${HUB.name}" sort:-updated`);
   assert.match(await recent.locator('[data-recent="board"] .said').first().innerText(), /changed the whiteboard/);
+  // The reader's own line says *You*, and its face the reader's initials, never *Y*.
+  assert.match(await recent.locator('[data-recent="board"] .said').first().innerText(), /^You changed the whiteboard/);
+  assert.match(await recent.locator('[data-recent="board"] .face .initials').first().textContent(), /^\p{Lu}{2}$/u, 'the face wears the reader\'s initials');
   const asked = queries.find((body) => body?.sort?.[0]?.field === 'updated_at');
   assert.deepEqual(asked.scope, { container_id: HUB.id, include_descendants: true });
   await noSidewaysScroll(page, 'hub overview, desk, time and goals');

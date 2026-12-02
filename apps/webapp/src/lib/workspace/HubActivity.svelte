@@ -87,6 +87,12 @@
     return t(messages.has(code) ? code : 'app.activity.actor_someone');
   }
 
+  /** The face's name: the person's own, never "You", whose initials would read *Y*. */
+  function faceOf(each: Happening): string {
+    const isYou = each.actorId !== undefined && each.actorId === actor.account?.id;
+    return (isYou ? actor.account?.display_name || accounts.nameOf(each.actorId) : undefined) ?? whoOf(each);
+  }
+
   /** The sentence around its object, split where the object stands, so the object is a link. */
   function partsOf(each: Happening): [string, string] {
     const marker = '\u0001';
@@ -121,7 +127,7 @@
       {#each happenings as each (each.kind + each.id)}
         {@const [before, after] = partsOf(each)}
         <li data-recent-entry={each.kind === 'entry' ? each.id : undefined} data-recent={each.kind}>
-          <span class="face" aria-hidden="true"><Avatar name={whoOf(each)} src={each.actorId ? accounts.pictureOf(each.actorId) : undefined} size="sm" /></span>
+          <span class="face" aria-hidden="true"><Avatar name={faceOf(each)} src={each.actorId ? accounts.pictureOf(each.actorId) : undefined} size="sm" /></span>
           <span class="said">{before}<a href={each.href}><span class="tile"><ProductTile icon={TILES[each.kind].icon} product={TILES[each.kind].product} color={colourOf(each)} size="sm" /></span><span class="title">{each.title}</span></a>{after}</span>
           <span class="when">{formatRelative(each.at, messages.locale)}</span>
         </li>
