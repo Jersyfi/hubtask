@@ -151,7 +151,7 @@
   import BoardPlacing from '../lib/levels/BoardPlacing.svelte';
   import InitiativeList from '../lib/entries/InitiativeList.svelte';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
-  import { boardColumnsBy, groupingLevel, levelLooks, levelsAbove, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
+  import { boardColumnsBy, boardReadLevel, groupingLevel, levelLooks, levelsAbove, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
   import { levelColour } from '../lib/data/levelorder.ts';
   import { labelTokens } from '@hubtask/design-system';
 
@@ -1176,6 +1176,15 @@
   const aboveShown = $derived(levelsAbove(container?.structure?.settings.ladder ?? [], shownKey));
   /** A board of a level other than the board's has no columns of its own (scene #s6e). */
   const boardColumns = $derived(boardColumnsBy(container?.structure?.settings.ladder ?? [], shownKey, columnsBy, stateMode === 'WORKFLOW' && boardShape !== undefined));
+  /** The board's status columns: the workflows of the level it shows, else of every type here. */
+  const boardTypes = $derived.by(() => {
+    const ladder = container?.structure?.settings.ladder ?? [];
+    const key = shownKey ?? boardReadLevel(ladder, undefined, 'KANBAN');
+    return ladder.find((rung) => rung.key === key)?.entry_types;
+  });
+  const levelShape = $derived(
+    container?.type === 'COLLECTION' && boardTypes && boardTypes.length > 0 ? (boardShapeIn(workflows.list, container.id, container.parent_id ?? undefined, boardTypes) ?? boardShape) : boardShape,
+  );
   /** The level the collection's columns carry, named for the board that has none of its own. */
   const columnsCarry = $derived(boardColumns.ownsColumns ? undefined : looks.get((container?.structure?.settings.ladder ?? []).find((rung) => rung.board)?.key ?? '')?.plural);
   /** A grouping's words: the client's own, the parent by its level, a level further up by its name. */
@@ -1233,12 +1242,13 @@
     const read = lineRead;
     const byParent = listGroupedBy;
     const grouped = layout === 'KANBAN' ? groupOf(manifest.value, boardColumns.field, customFieldFilters) : byParent ? { field: byParent, limit_per_group: 200 } : undefined;
+    const boardLevel = boardReadLevel(container?.structure?.settings.ladder ?? [], shownKey, layout);
     const held = kept;
     const asTree = readsTree;
     const rollup = JSON.parse(listRollup) as NonNullable<ItemsQuery['rollup']>;
     if (!read.ok) return;
     untrack(() => {
-      const filter = bothOf(held, read.query.filter);
+      const filter = bothOf(bothOf(held, read.query.filter), boardLevel ? ({ field: 'level', op: 'EQ', value: boardLevel } as NonNullable<ItemsQuery['filter']>) : undefined);
       // Everything as a tree with a filter keeps what the matches hang under (UC-WRK-49 check 3).
       const withAncestors = asTree && read.query.filter !== undefined;
       query = { ...(filter ? { filter } : {}), ...(read.query.sort ? { sort: read.query.sort } : {}), ...(grouped ? { group: grouped } : {}), ...(withAncestors ? { withAncestors } : {}), ...(rollup.length > 0 ? { rollup } : {}) };
@@ -1811,7 +1821,7 @@
               {mayShape}
               level={stateMode}
               isWorkflowPaused={isWorkflowPaused}
-              workflow={boardShape}
+              workflow={levelShape}
               {levelOfType}
               showsKey={arrangement?.fields.includes('key') ?? false}
               lanesBy={isLaneByLevel && !laneLevel ? undefined : lanesBy || undefined}

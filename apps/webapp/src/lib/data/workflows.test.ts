@@ -164,6 +164,22 @@ test('a board draws the statuses of every workflow its collection runs, each onc
   assert.deepEqual(boardShapeIn(own, 'col', 'hub')?.statuses.map((each) => each.key), ['backlog', 'x', 'in_progress', 'done']);
 });
 
+test('a board of one level draws the statuses of its own types only, not the epics\' (#s5)', () => {
+  const status = (key: string, category: string) => ({ key, name: key, category });
+  const list = {
+    data: [
+      { key: 'story', published: { initial: 'todo', steps: [], statuses: [status('todo', 'TODO'), status('done', 'DONE')] } },
+      { key: 'epic', published: { initial: 'open', steps: [], statuses: [status('open', 'TODO'), status('done', 'DONE')] } },
+    ],
+    scheme: [
+      { container_id: 'hub', entry_type: 'story', workflow: 'story' },
+      { container_id: 'hub', entry_type: 'epic', workflow: 'epic' },
+    ],
+  } as unknown as WorkflowList;
+  assert.deepEqual(boardShapeIn(list, 'col', 'hub', ['story', 'bug'])?.statuses.map((each) => each.key), ['todo', 'done']);
+  assert.deepEqual(boardShapeIn(list, 'col', 'hub')?.statuses.map((each) => each.key), ['todo', 'open', 'done']);
+});
+
 // The collection head said *Workflow:* with the task's workflow only, and nothing in a template's
 // collection, which maps its own types (story, bug) and not `task`.
 test('a collection names every workflow its types run there, each once, the collection first', () => {

@@ -117,3 +117,13 @@ export function boardColumnsBy(
   if (ownsColumns || columnsBy !== 'bucket_id') return { field: columnsBy, ownsColumns };
   return { field: runsWorkflow ? 'status' : 'is_completed', ownsColumns };
 }
+
+/**
+ * The level a board reads where its *Show* names none: the ladder's board level, whose entries
+ * alone stand in the columns (L-6), so the epics leave them (#s4, #s5). A ladder of one level
+ * reads everything.
+ */
+export function boardReadLevel(ladder: readonly LadderLevel[], shown: string | undefined, layout: string): string | undefined {
+  if (layout !== 'KANBAN' || shown !== undefined || ladder.length < 2) return undefined;
+  return ladder.find((rung) => rung.board)?.key;
+}

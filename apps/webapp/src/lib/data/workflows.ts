@@ -41,12 +41,13 @@ export function workflowFor(
  * its hub's, as `workflowFor`. Templates map their own types (story, bug) and not `task`, so
  * asking for one type's workflow finds none there.
  */
-export function workflowsIn(list: WorkflowList | undefined, collectionId: string, hubId: string | undefined): readonly Workflow[] {
+export function workflowsIn(list: WorkflowList | undefined, collectionId: string, hubId: string | undefined, types?: readonly string[]): readonly Workflow[] {
   if (!list) return [];
   const chosen = new Map<string, string>();
   for (const container of [collectionId, hubId]) {
     for (const row of list.scheme) {
       const type = row.entry_type ?? '';
+      if (types && type !== '' && !types.includes(type)) continue;
       if (container && row.container_id === container && !chosen.has(type)) chosen.set(type, row.workflow);
     }
   }
@@ -57,10 +58,11 @@ export function workflowsIn(list: WorkflowList | undefined, collectionId: string
 
 /**
  * A board's columns where its collection runs workflows (UC-FLW-03 check 2): every status of every
- * workflow of `workflowsIn`, each key once, in the order of the four categories.
+ * workflow of `workflowsIn`, each key once, in the order of the four categories. A board of one
+ * level names its types, so the epics' statuses are no columns of a board of stories (#s5).
  */
-export function boardShapeIn(list: WorkflowList | undefined, collectionId: string, hubId: string | undefined): WorkflowShape | undefined {
-  const shapes = workflowsIn(list, collectionId, hubId)
+export function boardShapeIn(list: WorkflowList | undefined, collectionId: string, hubId: string | undefined, types?: readonly string[]): WorkflowShape | undefined {
+  const shapes = workflowsIn(list, collectionId, hubId, types)
     .map((workflow) => workflow.published)
     .filter((shape): shape is WorkflowShape => shape !== undefined && shape !== null);
   const [first] = shapes;

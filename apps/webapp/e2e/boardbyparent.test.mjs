@@ -153,8 +153,10 @@ async function board(t, { width = 1440, height = 900, isMobile = false, refuse, 
   await walk.page.locator('[data-opener="view"]:visible').click();
   await turnTo('layout');
   await walk.page.locator('[data-layout="KANBAN"]').click();
-  await turnTo('show');
-  await walk.page.getByRole('radio', { name: show }).check();
+  if (show) {
+    await turnTo('show');
+    await walk.page.getByRole('radio', { name: show }).check();
+  }
   if (!laned) {
     if (isMobile) await walk.page.keyboard.press('Escape');
     return { ...walk, reads, rows };
@@ -341,6 +343,15 @@ test('chromium: the board of the board\'s own level keeps its columns and says n
   assert.equal(reads.findLast((body) => levelOf(body.filter) === 'story' && body.group_by?.field !== 'parent')?.group_by?.field, 'bucket_id');
   assert.equal(await page.getByRole('note').filter({ hasText: 'no columns of its own' }).count(), 0);
   assert.equal(await page.getByRole('button', { name: /^Group: / }).count(), 0, 'a board of its own columns names no grouping in its bar');
+});
+
+test('chromium: the board shown without a level shows the board\'s own level in its columns, the epics not among them (#s4, #s5)', async (t) => {
+  const { page, reads, rows } = await board(t, { lanes: false, show: null });
+  if (await page.locator('[data-opener="view"]:visible').count()) await page.keyboard.press('Escape');
+  const story = rows.find((row) => row.parent_id !== null);
+  await page.getByRole('link', { name: story.title, exact: true }).first().waitFor({ timeout: 5_000 });
+  assert.equal(levelOf(reads.findLast((body) => body.group_by?.field === 'bucket_id')?.filter), 'story', 'the board reads its own level');
+  assert.equal(reads.filter((body) => body.group_by?.field === 'bucket_id' && levelOf(body.filter) !== 'story').length, 0, 'no board read brings the epics into the columns');
 });
 
 /** A card on the board, by its title. */
