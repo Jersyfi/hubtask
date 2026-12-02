@@ -360,7 +360,8 @@ export function readTsv(source: string): string[][] {
   }
   if ((cell !== '' || row.length > 0) && rows.length <= READ_ROWS) { if (row.length <= READ_COLS) row.push(cell); rows.push(row); }
   // One blank line at the end, as some copies end in two line breaks; a row of empty cells, tabs between them, stays.
-  if (rows.length > 1 && rows.at(-1)?.length === 1 && rows.at(-1)?.[0] === '') rows.pop();
+  // Only at the text's end: a blank line where the read stopped at its bound has more after it.
+  if (i >= text.length && rows.length > 1 && rows.at(-1)?.length === 1 && rows.at(-1)?.[0] === '') rows.pop();
   return squared(rows);
 }
 

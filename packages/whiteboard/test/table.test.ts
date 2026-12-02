@@ -575,6 +575,10 @@ test('pastes past the read bounds are read to them and one past, quickly, and sa
 test('tab-separated values: a byte order mark is no character of the first cell, one blank line at the end no row', () => {
   assert.deepEqual(readTsv('﻿a\tb\r\nc\td\r\n\r\n'), [['a', 'b'], ['c', 'd']]);
   assert.deepEqual(readTsv('a\tb\n\t\n'), [['a', 'b'], ['', '']], 'a row of empty cells was dropped');
+  // A blank line where the read stops at its bound is no end: more follows, so the paste is past it.
+  const cut = readTsv(`${'a\tb\n'.repeat(READ_ROWS)}\n${'more\tz\n'.repeat(100)}`);
+  assert.equal(cut.length, READ_ROWS + 1);
+  assert.equal(isPastReading(cut), true, 'a paste past the bound was taken as one within it');
 });
 
 test('a table put on the board reads nothing from its map before the map is in the document: Yjs warns of nothing', (t) => {
