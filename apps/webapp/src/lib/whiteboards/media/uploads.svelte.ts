@@ -10,10 +10,10 @@
  * A PDF first asks how it lands: as its card, or as its pages, each a picture in a frame.
  * Placeholders are this screen's own: they never enter the live document.
  *
- * Every act runs in one order (§8.4, As E.1 built it): the board's room is asked before anything is
- * staged, then the files go up, then they are placed on the board - which the server keeps - only
- * when the act is about to be put and still fits, then the act is put. A cancel, a refusal or the
- * board being left places nothing further.
+ * Every act runs in one order (`specification-client.md` §8.4): the board's room is asked before
+ * anything is staged, then the files go up, then they are placed on the board - which the server
+ * keeps - only when the act is about to be put and still fits, then the act is put. A cancel, a
+ * refusal or the board being left places nothing further.
  */
 
 import { DEFAULT_SIZE, elementId, type Element, type Point } from '@hubtask/whiteboard';
@@ -325,7 +325,6 @@ export class Uploads {
     const held = act ? undefined : this.#hold(1, 1);
     const into = act ?? new Act(1, (up) => void this.#finish(up, held!));
     const placeholder = this.#placeholder(file.name, centre, size);
-    // Known before a byte leaves, so the bar starts at nothing sent rather than at "not knowable".
     placeholder.total = file.size;
     const controller = new AbortController();
     const key = crypto.randomUUID();

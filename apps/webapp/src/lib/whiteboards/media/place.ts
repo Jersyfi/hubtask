@@ -127,7 +127,7 @@ export function panToShow(area: Box, view: Viewport, room: Box): Viewport | unde
 }
 
 /**
- * One act's boxes laid out where it lands (§8.1, As E.1 built it), at the board's zoom - a drop
+ * One act's boxes laid out where it lands (`specification-client.md` §8.1), at the board's zoom - a drop
  * never zooms. Each box takes a cell at least a placeholder's least size (`least`, screen pixels)
  * at this zoom, so the placeholders, centred on their boxes, never stand on each other. The grid
  * keeps `ceil(√n)` columns where it fits the room the islands leave (`room`, stage pixels), else
