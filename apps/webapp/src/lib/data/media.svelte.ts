@@ -135,9 +135,11 @@ class Media {
     if (!mediaId) return undefined;
     const url = downloadUrlOf(this.#records[mediaId], now);
     if (url) return url;
-    // A cover asked for is drawn now: it goes before what a screen only named.
-    if (this.#later.delete(mediaId)) this.#soon.add(mediaId);
-    else if (!this.#unknown.has(mediaId) && !this.#asking.has(mediaId)) this.#ask(mediaId, this.#soon);
+    // A cover asked for is drawn now: it goes before what a screen only named. One read already,
+    // expired or not ready yet, is read again behind the first reads, or it starves them.
+    const read = mediaId in this.#records;
+    if (!read && this.#later.delete(mediaId)) this.#soon.add(mediaId);
+    else if (!this.#unknown.has(mediaId) && !this.#asking.has(mediaId)) this.#ask(mediaId, read ? this.#later : this.#soon);
     return undefined;
   }
 
