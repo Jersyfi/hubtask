@@ -188,16 +188,52 @@ entries, 200 workspaces) ran green on `8082009fc` beforehand.
   and the 10 000 rows remain anchors. Already today a group of more than 200 rows shows its first
   200 with no way to the rest; its head's progress and figures are whole (the server's), and the
   estimate sum says *of those shown*. For the owner: a per-group *show more* in the list, then a
-  smaller first page.
+  smaller first page. Built by the steering's word: choices 973 and 974.
 - **970** (finding, not fixed, by reading the code): the rows of groups read by *Show more groups*
   are not drawn. `EntryList` groups `items.inCollection`, which reads only the first answer's
   groups (`rowsOf`), while the later pages' groups sit in `#groupPages`; their heads arrive, their
-  rows do not. Reachable only past 200 parents; no walk covers it; not run in the browser.
+  rows do not. Reachable only past 200 parents; no walk covers it; not run in the browser. Fixed:
+  premise 972.
 - **971** (finding 965's answer): the 38 rows of `docs/evidence/COVERAGE-2026-09-18.md` that named a
   stage of the levels build, or pointed to one, now name the screen and control (26 rows) or say
   that no screen sends the operation and which door serves it (12: `DeleteLevel`, the restore and
   history of releases, sprints, time records, goals and dashboards, `ListPostHistory`), in
-  `d79a0b277`. The twelve are not promised by any stage; they are for the owner.
+  `d79a0b277`. Answered row by row in choice 975.
+- **972** (premise, finding 970 corrected): the groups a *Show more groups* page brought were
+  drawn with neither their heads nor their rows: the list draws a group from its rows, and the rows
+  came from the first answer's groups alone. Fixed in `135772483`: the collection's rows are those
+  of every page of groups read; the walk *beyond 200 epics* (`levelviews`, a fixture of 202 epics
+  paged at 200 as the server pages them) fails on the build before the fix and passes after it.
+- **973** (choice, premise 969's part 3): a group of the list grouped by the server pages its own
+  rows, in `c6338d22c`: *Show more in <group> - n shown* under the group's rows reads the same
+  question without the grouping, the group's key as a filter and its cursor as the cursor, 50 rows
+  a page - `items.loadMoreColumn`'s machinery, shared (`#continueGroup`); no endpoint was added.
+  A parent's group is named by `parent`/`ancestor.<key>` `EQ`, the group without one by `IS_NULL`,
+  a goal's by `CONTAINS`. *Not available* and the entries serving no goal are named by no filter,
+  so those two groups offer no *Show more*. `TestAGroupByTheParentIsContinuedByTheParentAndItsCursor`
+  proves the continuation against the database for a parent's children and its parts in another
+  place. The head's progress and figures stay the server's; a head that counts its rows (a level
+  above, *Without <level>*) says *n stories shown* while more follow (`app.view.group_count_shown`);
+  the estimate sum keeps *of those shown*.
+- **974** (choice): the list grouped by a parent or a level above asks `limit_per_group: 50`
+  (`ContainerView.svelte`), in `d7fc8b4b7`; grouped by goals it keeps 200, since
+  the entries serving no goal cannot be continued. One thing a person sees changes: *Not
+  available* shows its first 50 entries where it showed 200, with no way to the rest, because no
+  filter names a parent the reader may not read. The load paths were not re-run: no server code
+  changed, so `group_by_parent_50` and `group_by_parent_50_rollup` (premise 969) stand.
+- **975** (choice, finding 971 answered row by row): concept §7.3 and UC-LIF-01's *Goal* ("whatever
+  a person deletes waits in the trash ... put it back with one action") ask the restore, and the
+  trash already listed the five kinds with a disabled *Restore*. Built in `73da69ea5`: *Restore* on a goal's, a
+  dashboard's, a sprint's, a release's and a time record's row of `/trash`, each through its own
+  `:restore` (`trash.restoreObject`), the kind filter offering the five; walk `trash`, UC-LIF-01
+  check 6. The other seven are answered "no use case or scene asks for it; the operation serves
+  the API and agents": `DeleteLevel` (scene #s3 draws no delete, only that archived levels do not
+  count; UC-WRK-47 has no check for it; concept §4.2 states the server's rule `levels.in_use`), and
+  `ListReleaseHistory`, `ListSprintHistory`, `ListTimeRecordHistory`, `ListGoalHistory`,
+  `ListDashboardHistory`, `ListPostHistory` (concept §7.3 names *History* a base function of every
+  object, but no use case check and no scene asks a screen for it; UC-LIF-01 ends with "No version
+  history"; `hubctl` and MCP serve it). For the owner, if *History* in §7.3 is meant as a screen:
+  six history panels, one per kind, as `CiHistoryPart` draws an object's.
 - **966** (premise): UC-DOC-07 check 6 is cited by `notesbase`'s *My notes* walk, which runs with
   Planning on and the Wiki off, and by `ModuleGate_test.go`, which holds the notes' operations to
   no product; no walk runs with every product off.
@@ -236,10 +272,26 @@ Third fixer (`25134b0eb`..`fde4d1659`): `make check` green on `25134b0eb` and on
 JSON in the steering session's scratchpad, `final/after/`). Not run: the web app's checks and walks
 (no web file changed), `make gate-data` and `make gate-upgrade` (no migration).
 
+Fourth fixer (`135772483`..`73da69ea5`): `make check` green on the tree of `73da69ea5` (one run
+over the four commits); `make locales` complete; `make e2e` of `levelviews`, `listrows`,
+`levels390`, `boardbyparent`, `parentacross`, `freeviews`, `levels` and `goalgroups` on the tree
+of `d7fc8b4b7`, and of `trash` and `levelviews` with `RECORD=1` and `make gate-walks` on
+`73da69ea5`, each green; the two new walks fail on the build before the change;
+`TestAGroupByTheParentIsContinuedByTheParentAndItsCursor` and `TestAGroupsCursorContinuesThatGroup`
+against the database, green. Live on the demo at 1440 and 390: *Backlog nach Epic* asks
+`limit_per_group: 50`; with the read rewritten in flight to one row a group, the real server's
+cursors page each group (*Show more in <epic> - 1 shown* brings its two other stories, through
+`parent EQ` and the cursor) and the page does not scroll sideways; the trash's filter offers the
+five kinds. Not run: the whole `make gate-integration` (no server code changed; the new test ran
+alone), `make gate-data`, `make gate-upgrade`, the load paths (choice 974).
+
 ### Next step
 
-The steering session's full checkpoint, then the push. Choice 960 (T-3) and premises 969-971 wait
-for the owner.
+The steering session's full checkpoint, then the push. For the owner: choice 960 - the grouped
+list at its bounds (one collection of 200 epics × 200 stories in a database of 10⁶ entries) stays
+over budget after the three steps; ordinary sizes are within budget (gate-load baseline green);
+fewer roll-up anchors would be a design change. Also choices 974 (*Not available* shows 50) and
+975 (whether *History* of §7.3 asks six screens).
 
 ## Decisions
 
