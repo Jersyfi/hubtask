@@ -1880,6 +1880,28 @@ and UC-CNV-03 check 10, and §11.1's `TestAPackageOfFiveHundredPicturesConvertsI
 `test/integration/whiteboard_convert_test.go`; REST leaves out an element's member that is null, and
 the door test reads the two alike.
 
+**As F-1 built it, the first fix round.** The JSON token walk of §6.5 also counts each list a
+reader decodes and refuses one past its bound before anything is unmarshalled: a native
+document's `elements` (5,000), a stroke's `points` (2,000 numbers), a table's `cells` (100 rows of
+20) and `col_widths` (20), the `files` (500, `convert_too_many_files`); XMind's sheets and its
+attached and detached topics (2,500) and relationships (5,000), its markers and labels counted
+without being decoded. Detection reads a JSON document's top level without decoding what it does
+not judge, and a text line by line and record by record, keeping nothing; values keep only the
+records a board can hold and count the rest. An archive's entries are counted from its directory's
+headers, by the size its end record or zip64's names, before the directory is read; a refused
+entry names the bound that applies. Words are cleaned in one pass and shortened by byte index on a
+character's boundary, and a chain below the deepest level is flattened in linear memory. The
+colour rule and the media ceiling of step 8 depart from §6.4.0 and §6.6 (`build-plan.md` §10).
+The result is judged (step 7) before anything is stored (step 8). A file a native file names that
+the scanner still holds is answered `PENDING_SCAN` and `picture_held_for_scan`, and like a carried
+picture held for the scanner it is not placed (step 9). `whiteboards.convert_defect` reads in both
+languages. `hubctl` shows a control character in a table cell as an escape; the words are stored as
+typed, since the board's save refuses only NUL. In the web app a board reads its pictures' records
+four at a time, the ones it draws before the ones it only names and a record read again after
+both, and waits a 429's `Retry-After` before asking again; its pictures load four at a time, and
+one that fails loads again after a rest that doubles, up to six times, since a picture element
+tells nothing of why it failed.
+
 ---
 
 ## 7. Templates and administration
