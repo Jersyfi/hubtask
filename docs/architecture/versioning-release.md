@@ -194,8 +194,10 @@ a step that moves its writers lands one release before the drop:
   parent in another place only once the floor has reached 0451; until then those writes are refused
   `levels.release_incomplete`, because a binary of the release before reads such a row wrongly. The
   following release's first migration runs the levels release's backfills again - each
-  idempotent - and replaces the floor with 0451; from then on no binary below the levels release
-  starts. A later release drops `wi_board_bucket_idx` and `wi_board_status_idx` once no binary
+  idempotent - and raises the floor to at least 0451: it reads what `schema_compatibility_floor()`
+  answers and replaces it only where that is lower, because a new installation of the levels
+  release starts with its floor at its newest migration; its upgrade test covers such a new
+  installation too. From then on no binary below the levels release starts. A later release drops `wi_board_bucket_idx` and `wi_board_status_idx` once no binary
   reads the board by `parent_id IS NULL`.
 
 **A new installation starts at its newest migration.** On a database with no migration before the

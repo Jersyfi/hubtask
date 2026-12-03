@@ -98,8 +98,8 @@ first moves the numbers up; the release gate reads its number from the file name
 | `0456_level_validate.sql` | S1 | `NO TRANSACTION` | `VALIDATE CONSTRAINT` for `work_item_level_own_check`, `work_item_level_fkey`, `work_item_part_of_fkey`, `work_item_part_of_not_self_check`, `entry_type_level_key_check`, `entry_type_level_fkey` | `SHARE UPDATE EXCLUSIVE`; the `work_item` validations scan once (measured in S1; estimate 12 GB at 10⁷) |
 | `0457_work_item_part_of_validate.sql` | S1 | `NO TRANSACTION` | `VALIDATE CONSTRAINT work_item_part_of_or_parent_check` — in its own file, as decided | as above |
 | `0459_structure_views_backfill.sql` | S2 | `NO TRANSACTION`, batched, `migration_cursor` | the views rewrite in four places (§6.3) | row locks per batch of 500; no table lock |
-| `0460_module_options_backfill.sql` | S3 | transaction, one idempotent statement per table | the options `ON` where a module is on; *Types and forms* where a structure layer names entry types; `module.insight` from `module.goals` (§6.1, §6.2) | `INSERT … ON CONFLICT DO NOTHING`: `ROW EXCLUSIVE` only, alters nothing |
-| `0463_verification_option_backfill.sql` | S4 | transaction, one idempotent statement per table | the Wiki's *Verification* `ON` where the Wiki is on, and at every hub that stores *Drafts* true (§6.1) | as 0460 |
+| `0460_module_options_backfill.sql` | S3 | transaction, one idempotent statement per table | the options `ON` where a module is on; *Types and forms* where a structure layer names entry types; `module.insight` from `module.goals` (§6.1, §6.2) | `INSERT … ON CONFLICT DO NOTHING`: `ROW EXCLUSIVE` only. Where the migrator is neither superuser nor `BYPASSRLS` (a managed database), the `_backfill` safeguard's `CREATE POLICY` on `setting_value`, `tenant` and `container` takes `ACCESS EXCLUSIVE` on each, held until the transaction commits, so their readers wait for the whole backfill: 0.3 s at 10⁶ with 200 workspaces and 2 199 hubs ([evidence](../../../evidence/levels-s3-1000000-2026-11-29.md)) |
+| `0463_verification_option_backfill.sql` | S4 | transaction, one idempotent statement per table | the Wiki's *Verification* `ON` where the Wiki is on, and at every hub that stores *Drafts* true (§6.1) | as 0460; the safeguard's `ACCESS EXCLUSIVE` holds `setting_value` alone |
 
 `db/schema.sql` is changed in the same commit as each file and held to the migrations by
 `test/integration/schema_reference_test.go`. It gains `wi_due_open_idx`, which 0442 creates and the
@@ -110,9 +110,11 @@ reference file lacks (`grep -c wi_due_open_idx db/schema.sql` = 0;
 existing installation (§7): its first migration (numbered then) runs the statements of 0460, 0463 and the
 walk of 0459 again — both idempotent, the walk under cursor names of its own — so that whatever a
 binary of this release's predecessor wrote during the rollout (a module switched on at a hub without
-its options, a structure stored with the old *List* views) is carried over, and then replaces
-`schema_compatibility_floor()` with 451, as `0445_work_item_slim_entry_drop.sql:114-120` raised it
-to 442. `make gate-upgrade` of that release (this release's binary on its schema) proves both. That
+its options, a structure stored with the old *List* views) is carried over, and then raises
+`schema_compatibility_floor()` to at least 451: to 451 where the function answers less, never
+lower, because a new installation of this release starts with its floor at its newest migration
+(§7). `0445_work_item_slim_entry_drop.sql:114-120` replaced the function with 442 outright; that
+pattern would lower a new installation's floor here. `make gate-upgrade` of that release (this release's binary on its schema) proves both. That
 migration is not on this branch; stage S1 writes it into `versioning-release.md` §4, *Scheduled
 contract steps*, and the release notes name it. A later release drops `wi_board_bucket_idx`,
 `wi_board_status_idx` once no binary reads by `parent_id IS NULL` on the board;
@@ -334,7 +336,7 @@ indexes are built only if the measurement of stage S2 shows the read over its bu
 |---|---|---|
 | `wi_level_key_idx` | `(tenant_id, level) WHERE level IS NOT NULL` | the reference check when a level row is deleted; `LevelInUse`; `LevelOfHubInCollection` (as `EntryTypeOfHubInCollection`, `EntryType.sql:81-100`) |
 | `wi_by_level_idx` | `(tenant_id, collection_id, type, (CASE WHEN level IS NULL THEN '' ELSE level END), order_key COLLATE "C", id) WHERE deleted_at IS NULL` | a view listing one level in manual order (keyset over `order_key, id`, `api-guidelines.md` §4); the counts per level of the ladder previews |
-| `wi_board_on_level_bucket_idx` | `(tenant_id, collection_id, (CASE WHEN level IS NULL THEN '' ELSE level END), bucket_id, order_key COLLATE "C", id) WHERE type = 'TASK'` (0458, in place of 0453's `wi_board_level_bucket_idx` partial on `deleted_at IS NULL`) | the board's columns on its level, children of the same level included (L-6); the six board statements, which move and count trashed entries too |
+| `wi_board_on_level_bucket_idx` | `(tenant_id, collection_id, (CASE WHEN level IS NULL THEN '' ELSE level END), bucket_id, order_key COLLATE "C", id) WHERE type = 'TASK'` (0458) | the board's columns on its level, children of the same level included (L-6); the six board statements, which move and count trashed entries too |
 | `wi_board_on_level_status_idx` | as above with `status` in place of `bucket_id` | the board by status under a workflow |
 | `wi_part_of_idx` | `(tenant_id, part_of_id) WHERE part_of_id IS NOT NULL` | the parts of a parent; progress; the index `ON DELETE SET NULL` needs |
 
@@ -525,8 +527,8 @@ run, no older binary can exist. So the migrator, not a migration file, raises it
   system levels and presets work.
 
 **An existing installation opens it with the following release**, whose first migration raises the
-floor to 451 and runs this release's backfills again (§3). From then on no binary below this
-release starts (`migration:too_old`, `versioning-release.md` §4).
+floor to at least 451 (never lowers it) and runs this release's backfills again (§3). From then on
+no binary below this release starts (`migration:too_old`, `versioning-release.md` §4).
 
 **Templates wait for it too** (decided). A reworked shipped template (stage S11) names levels of
 its own, so applying it before the floor would be refused part by part. Each reworked template's
