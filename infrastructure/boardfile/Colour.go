@@ -106,12 +106,13 @@ func mutedLabel() labelHue {
 // halving, as the tokens' build finds it.
 func gamutChroma(lightness, hue float64) float64 {
 	a, b := math.Cos(hue*math.Pi/180), math.Sin(hue*math.Pi/180)
+	cube := func(x float64) float64 { return x * x * x }
 	low, high := 0.0, 0.5
 	for range 40 {
 		chroma := (low + high) / 2
-		l := math.Pow(lightness+0.3963377774*a*chroma+0.2158037573*b*chroma, 3)
-		m := math.Pow(lightness-0.1055613458*a*chroma-0.0638541728*b*chroma, 3)
-		s := math.Pow(lightness-0.0894841775*a*chroma-1.291485548*b*chroma, 3)
+		l := cube(lightness + 0.3963377774*a*chroma + 0.2158037573*b*chroma)
+		m := cube(lightness - 0.1055613458*a*chroma - 0.0638541728*b*chroma)
+		s := cube(lightness - 0.0894841775*a*chroma - 1.291485548*b*chroma)
 		inside := true
 		for _, c := range []float64{
 			4.0767416621*l - 3.3077115913*m + 0.2309699292*s,
