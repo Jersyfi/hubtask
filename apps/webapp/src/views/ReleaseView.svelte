@@ -44,6 +44,7 @@
   import { renderProblem } from '../lib/problem.ts';
   import ToolHead from '../lib/workspace/ToolHead.svelte';
   import ReleasesFigure from '../lib/planning/ReleasesFigure.svelte';
+  import ObjectHistory from '../lib/history/ObjectHistory.svelte';
 
   interface Props {
     /** The hub the releases belong to. */
@@ -183,6 +184,14 @@
   // A restore from the trash brings no entry back into the release, so its deletion asks, naming
   // what it costs (§5.9).
   let isDeleting = $state(false);
+  let isHistoryOpen = $state(false);
+  /** A hub, the release open entries went to and the notes, by the names this screen knows. */
+  function historyName(field: string, value: string): string | undefined {
+    if (field === 'hub_id') return containers.find(value)?.name;
+    if (field === 'carry_to') return list?.find((each) => each.id === value)?.name;
+    if (field === 'notes_page_id') return t('app.history.notes_page');
+    return undefined;
+  }
   function remove() {
     const gone = chosen;
     if (!gone) return;
@@ -327,7 +336,15 @@
           titleLabel={t('app.releases.name')}
           next={mayChange ? { label: t('app.releases.publish'), icon: 'send', onclick: startPublish } : undefined}
           due={{ label: shown.state === 'RELEASED' && shown.released_at ? t('app.releases.released_on', { day: formatDay(shown.released_at, messages.locale) }) : `${formatPlainDay(shown.release_on, messages.locale)} · ${t('app.releases.in_days', { count: String(daysTo(shown.release_on)) })}`, tone: isLate ? 'warning' : 'neutral' }}
-          menu={mayChange ? { label: t('app.releases.more'), items: [{ id: 'change', label: t('app.releases.change'), icon: 'pencil' }, { id: 'delete', label: t('app.releases.delete'), icon: 'trash', isDestructive: true }], onselect: (id) => { if (id === 'change') openPlan(shown); else { dialogFailure = undefined; isDeleting = true; } } } : undefined}
+          menu={{ label: t('app.releases.more'), items: [
+            ...(mayChange ? [{ id: 'change', label: t('app.releases.change'), icon: 'pencil' as const }] : []),
+            { id: 'history', label: t('app.history.show'), icon: 'clock' as const },
+            ...(mayChange ? [{ id: 'delete', label: t('app.releases.delete'), icon: 'trash' as const, isDestructive: true, hasSeparatorBefore: true }] : []),
+          ], onselect: (id) => {
+            if (id === 'change') openPlan(shown);
+            if (id === 'history') isHistoryOpen = true;
+            if (id === 'delete') { dialogFailure = undefined; isDeleting = true; }
+          } }}
         >
           {#snippet status()}
             {#if mayChange}
@@ -386,6 +403,8 @@
     </div>
   {/if}
 </WorkPage>
+
+{#if chosen}<ObjectHistory kind="release" id={chosen.id} name={chosen.name} nameOf={historyName} bind:isOpen={isHistoryOpen} />{/if}
 
 {#if isAdding && chosen}
   <Dialog size="m" bind:isOpen={isAdding} title={t('app.releases.add_entries')} dismissLabel={t('app.links.cancel')}
