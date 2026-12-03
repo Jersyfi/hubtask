@@ -850,7 +850,7 @@ test('chromium: the stories by epic, each head with the sum of the points and th
   const checkout = heads.filter({ hasText: 'Checkout redesign' });
   const span = `${new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' }).format(Date.parse(noon('2027-01-12')))} – ${new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' }).format(Date.parse(noon('2027-02-27')))}`;
   await checkout.filter({ hasText: '13 Points' }).waitFor({ timeout: 5_000 }).catch(() => undefined);
-  const asked = reads.filter((body) => body.group_by?.field === 'parent' && body.group_by.limit_per_group === 200).at(-1);
+  const asked = reads.filter((body) => body.group_by?.field === 'parent' && body.group_by.limit_per_group === 50).at(-1);
   assert.ok(asked, 'the list asks the server for its groups');
   assert.deepEqual(asked.rollup, [{ function: 'MIN', field: 'due_at' }, { function: 'MAX', field: 'due_at' }, { function: 'SUM', field: 'custom_fields.points' }], 'the heads\' figures of what is below: the span of the due dates and the sum of the points shown');
   const checkoutHead = await checkout.textContent();
@@ -897,7 +897,7 @@ test('chromium: the stories by epic, each head with the sum of the points and th
   assert.match(queue, /^21/u, 'the sum of a story with more than 10 000 below');
   assert.match(queue, /counts the first 10 000/iu, `says in words that it counts the first 10 000: ${queue}`);
   assert.doesNotMatch((await pay.locator('[data-field="sum.points"]').textContent()), /10 000/u, 'a figure over everything below says nothing more');
-  const last = reads.filter((body) => body.group_by?.field === 'parent' && body.group_by.limit_per_group === 200).at(-1);
+  const last = reads.filter((body) => body.group_by?.field === 'parent' && body.group_by.limit_per_group === 50).at(-1);
   assert.deepEqual(last.rollup.map((each) => `${each.function}:${each.field}`), ['MIN:due_at', 'MAX:due_at', 'SUM:custom_fields.points'], 'at most four, each once');
   assert.deepEqual(errors(), []);
 });
@@ -1007,6 +1007,7 @@ test('chromium: a group of 260 stories shows its first page and *Show more* brin
   await page.keyboard.press('Escape');
   const asked = reads.filter((body) => body.group_by).at(-1);
   const limit = asked.group_by.limit_per_group;
+  assert.equal(limit, 50, 'a group by the parent asks its first 50 rows');
   await page.getByRole('link', { name: `Story ${limit}`, exact: true }).waitFor({ timeout: 10_000 });
   assert.equal(await page.getByRole('link', { name: `Story ${limit + 1}`, exact: true }).count(), 0, 'the group draws its first page');
   const more = page.getByRole('button', { name: `Show more in Checkout redesign - ${limit} shown` });

@@ -1249,7 +1249,9 @@
     const read = lineRead;
     const withEstimate = listEstimate;
     const byParent = listGroupedBy;
-    const grouped = layout === 'KANBAN' ? groupOf(manifest.value, boardColumns.field, customFieldFilters) : byParent ? { field: byParent, limit_per_group: 200 } : undefined;
+    // A parent's group draws 50 rows and offers the rest; the entries serving no goal are named by
+    // no filter, so a group by goals keeps its 200.
+    const grouped = layout === 'KANBAN' ? groupOf(manifest.value, boardColumns.field, customFieldFilters) : byParent ? { field: byParent, limit_per_group: byParent === 'goals' ? 200 : 50 } : undefined;
     const boardLevel = boardReadLevel(container?.structure?.settings.ladder ?? [], shownKey, layout);
     const held = kept;
     const asTree = readsTree;
