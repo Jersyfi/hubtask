@@ -190,7 +190,7 @@ proves it. Test paths are new files unless an existing one is named; walks are u
 | §2 the research | — (carried by the concept) | S0 | — |
 | §3 the idea | contract §11 (descriptions) | S12 | `make gate-docs` |
 | §4.1 a level and its shape | data §4.1, §4.2, §4.4; application D-1, D-2, D-8 | S1 | `core/domain/model/work/Level_test.go`; `test/integration/level_repository_test.go` |
-| §4.1 system levels without rows | data §4.1; application D-1 | S1 | `Level_test.go`; `level_repository_test.go` (the first own level writes the three); `test/integration/levels_unchanged_workspace_test.go` |
+| §4.1 system levels without rows | data §4.1; application D-1 | S1 | `Level_test.go`; `level_repository_test.go` (the first own level writes the three; nothing written before) |
 | §4.1 rank order | data §4.1; application D-2 | S1 | `Level_test.go` (rank cases); `level_repository_test.go` (one key per move) |
 | §4.1 levels and entry types | data §4.4; contract §3.2 | S1 | `test/integration/entry_type_level_key_test.go` |
 | §4.1 who defines levels | contract §2; security §1 | S1 | `test/integration/levels_doors_test.go` (option off) |
@@ -198,7 +198,7 @@ proves it. Test paths are new files unless an existing one is named; walks are u
 | §4.2 `ChangeEntryLevel` | contract §3.3; application D-7, §2.3 | S1 | `Hierarchy_test.go`; `core/application/service/work/ChangeEntryLevel_test.go` |
 | §4.2 the default level | application D-6 | S1 | `Hierarchy_test.go` (old client `type=TASK`) |
 | §4.2 changing the board level | data §8.2; contract §4; application §2.2 | S1, S6 | `test/integration/board_level_change_test.go`; `ladder` walk |
-| §4.2 rolling out | data §7; application §2.2 | S1, S6, S11 | `test/integration/release_gate_test.go`; `cmd/migrate/up_test.go`; `levels` walk (section message); `ShippedLint_test.go` |
+| §4.2 rolling out | data §7; application §2.2 | S1, S6, S11 | `level_repository_test.go` (`TestTheReleaseGateIsClosedOnAnUpgradedInstallation`); `cmd/migrate/up_test.go`; `levels` walk (section message); `ShippedLint_test.go` |
 | §4.3 a parent in another collection | data §4.3; contract §3.4; application D-10, §2.4 | S1, S8 | `core/domain/model/work/PartOf_test.go`; `test/integration/part_of_test.go`; `parentacross` walk |
 | §4.4 completion at any depth | application §1.3, D-12 | S1 | `CompleteWorkItem_test.go` (twelve deep) |
 | §4.4 progress | application §2.5; security §3 | S1, S2 | `test/integration/progress_reader_test.go` |
@@ -209,14 +209,14 @@ proves it. Test paths are new files unless an existing one is named; walks are u
 | §5 the tree | contract §5 `with_ancestors` | S2, S7 | `grouping_test.go`; `levelviews` walk |
 | §5 cards, timeline, roadmap, sprint backlog, board of a level | application §2.6; clients §1 | S2, S7 | `levelviews`, `boardbyparent` walks |
 | §6 presets | application D-5 | S2 | `Presets_test.go` |
-| §6 method templates | build S11; data §7 (template versions) | S11 | `ShippedLint_test.go`; `test/integration/templates_ladders_test.go` |
+| §6 method templates | build S11; data §7 (template versions) | S11 | `ShippedLint_test.go`; `config/Plan_test.go` (`TestATemplateVersionWaitsForTheReleaseGate`) |
 | §6 household templates stop switching Workflows on | build S11 | S11 | `ShippedLint_test.go` |
 | §6 found beside the hierarchy (O-9) | — (a following concept) | — | — |
 | §7.1 couplings found | application §3 | S3, S4 | the tests of §7.5 and §7.4 rows |
 | §7.2 base, products, options, views; B-1 to B-4 | application §3.1, §3.2 | S3, S9 | `Module_test.go`; `products` walk |
 | §7.3 Lists and Notes | application §3.3; contract §7.4 | S4, S10 | `core/application/service/knowledge/Notes_test.go`; `notesbase` walk |
 | §7.3 who reads and writes a note | security §1, §3 | S4 | `Notes_test.go` (roles) |
-| §7.3 working hours | application §3.5 | S4 | `core/application/service/servicedesk/Calendars_test.go` |
+| §7.3 working hours | application §3.5 | S4 | `servicedesk/WorkingHours_test.go` (`TestBusinessCalendarsAreTheBase`) |
 | §7.4 every layout on every collection | data §6.3; application D-5 | S2, S7 | `test/integration/structure_views_backfill_test.go`; `freeviews` walk |
 | §7.4 a layout added is a saved view | application §2.6 | S7 | `freeviews` walk |
 | §7.4 a board groups by what is there | data §8.3; application D-16 | S2, S7 | `grouping_test.go` |
@@ -238,7 +238,7 @@ proves it. Test paths are new files unless an existing one is named; walks are u
 | §8 the sentence, the model line, the 84 places, the name | build S0, S12 | S0, S12 | `make gate-docs`; the website build |
 | §9 the use cases | §7.2, §7.3 below | S0 (written), S1–S11 (proven) | per check |
 | §10.1 data | data §3–§7 | S1, S2, S3 | migration tests; `make gate-upgrade` |
-| §10.1 sync | contract §16; clients §5 | S1, S3, S5–S10 | `test/integration/sync_level_test.go`; `test/architecture/syncvocabulary_test.go`; the replica tests |
+| §10.1 sync | contract §16; clients §5 | S1, S3, S5–S10 | `sync/StreamChanges_test.go`, `sync/InitialSync_test.go` (a parent in another place only to its readers); `test/architecture/syncvocabulary_test.go`; the replica tests |
 | §10.2 contract | contract §2–§12 | S1–S4 | `make generate` leaves no diff |
 | §10.2 refusal codes | contract §14 | S1–S4 | `make locales`; each code by its use case test |
 | §10.2 O-15 | contract §15 C-1 | S12 | release notes |
@@ -255,24 +255,24 @@ proves it. Test paths are new files unless an existing one is named; walks are u
 
 | Check | Specification | Stage | Proven by |
 |---|---|---|---|
-| UC-WRK-47/1 unchanged workspace | data §4.2, §6; application D-8 | S1 | `test/integration/levels_unchanged_workspace_test.go` |
+| UC-WRK-47/1 unchanged workspace | data §4.2, §6; application D-8 | S1 | `level_repository_test.go`; `LadderGate_test.go` |
 | UC-WRK-47/2 own levels, option gate | contract §2; application §2.2, §3.2 | S1, S6 | `levels_doors_test.go`; `ModuleGate_test.go`; `levels` walk |
 | UC-WRK-47/3 ladder refusals | application D-3 | S1, S6 | `StructureSettings_test.go`; `levels` walk |
 | UC-WRK-47/4 placement refusals name the level | application D-6; contract §14 | S1, S6 | `Hierarchy_test.go`; `levels` walk (name shown) |
-| UC-WRK-47/5 a ladder per place, a name per place | contract §4 | S1, S6 | `test/integration/ladder_test.go`; `ladder` walk |
-| UC-WRK-47/6 removing a level: preview, hide, move | contract §4; data §8.2 | S1, S6 | `ladder_test.go`; `ladder` walk |
+| UC-WRK-47/5 a ladder per place, a name per place | contract §4 | S1, S6 | `ladder` walk; `container_structure_test.go` (a rung's own plural) |
+| UC-WRK-47/6 removing a level: preview, hide, move | contract §4; data §8.2 | S1, S6 | `ladder_change_test.go`; `ladder` walk |
 | UC-WRK-47/7 the name in group head, chip, refusal, history, CSV | application §2.6, §7; clients §1 | S2, S6, S7 | `ExportItems_test.go` (name column); `levels`, `levelviews` walks |
 | UC-WRK-47/8 completion twelve up | application §1.3 | S1 | `CompleteWorkItem_test.go` |
-| UC-WRK-47/9 locks and bounds | contract §2 bounds; application D-2 | S1, S6 | `ladder_test.go` (lock); `Level_test.go` (bound) |
+| UC-WRK-47/9 locks and bounds | contract §2 bounds; application D-2 | S1, S6 | `SetContainerStructure_test.go` (lock); `Level_test.go`, `Ladder_test.go`, `level_repository_test.go` (bounds) |
 | UC-WRK-47/10 every door | security §2 | S1 | `levels_doors_test.go` |
 | UC-WRK-47/11 change level, same shape | application D-7, §2.3 | S1, S8 | `ChangeEntryLevel_test.go`; `parentacross` walk |
 | UC-WRK-47/12 default level | application D-6 | S1 | `Hierarchy_test.go`; `levels_doors_test.go` |
 | UC-WRK-47/13 one board level | application D-3, D-9, §2.2 | S1, S6 | `StructureSettings_test.go`; `board_level_change_test.go`; `ladder` walk |
-| UC-WRK-47/14 own level without type | data §4.2; application D-8 | S1 | `test/integration/level_without_type_test.go` |
+| UC-WRK-47/14 own level without type | data §4.2; application D-8 | S1 | `levels_doors_test.go` (`TestLevelsAnswerTheSameThroughEveryDoor`) |
 | UC-WRK-47/15 reserved and taken keys, position | application D-1, D-2 | S1, S6 | `Level_test.go`; `level_repository_test.go` (vocabulary lock); `levels` walk |
-| UC-WRK-47/16 release gate | data §7 | S1, S6 | `release_gate_test.go`; `levels` walk (the section message) |
+| UC-WRK-47/16 release gate | data §7 | S1, S6 | `level_repository_test.go` (`TestTheReleaseGateIsClosedOnAnUpgradedInstallation`); `LadderGate_test.go`; `levels` walk (the section message) |
 | UC-WRK-48/1 parent elsewhere, refusals | application D-10, §2.4 | S1, S8 | `PartOf_test.go`; `part_of_test.go`; `parentacross` walk |
-| UC-WRK-48/2 not available | security §3; contract §16 | S1, S8 | `part_of_test.go` (second reader, no id); `sync_level_test.go`; `parentacross` walk |
+| UC-WRK-48/2 not available | security §3; contract §16 | S1, S8 | `part_of_test.go` (second reader, no id); `sync/StreamChanges_test.go`, `sync/InitialSync_test.go`; `parentacross` walk |
 | UC-WRK-48/3 parts and progress per reader | application §2.5 | S1, S2, S8 | `progress_reader_test.go`; `parentacross` walk |
 | UC-WRK-48/4 trash, purge, move, hidden | data §4.3; application §2.4 | S1, S8 | `part_of_test.go` (purge history line); `parentacross` walk |
 | UC-WRK-48/5 one parent of either kind | data §4.3 CHECK; application D-6, D-10 | S1, S8 | `PartOf_test.go`; migration test; `parentacross` walk |
@@ -284,7 +284,7 @@ proves it. Test paths are new files unless an existing one is named; walks are u
 | UC-WRK-49/5 timeline nests | clients §1 | S7 | `levelviews` walk |
 | UC-WRK-49/6 sprint backlog by parent | application §2.6 | S2, S7 | `planning/Sprints_test.go`; `levelviews` walk |
 | UC-WRK-49/7 sums and dates | data §8.2 | S2, S7 | `Rollup_test.go`; `levelviews` walk |
-| UC-WRK-49/8 templates bring ladder and views | build S11; data §7 | S11 | `templates_ladders_test.go`; `ShippedLint_test.go` (versions) |
+| UC-WRK-49/8 templates bring ladder and views | build S11; data §7 | S11 | `config/Plan_test.go` (`TestATemplateVersionWaitsForTheReleaseGate`); `createhub` walk; `ShippedLint_test.go` (versions) |
 | UC-DOC-19/1 a note in a new workspace | application §2.8, §3.3 | S4, S10 | `Notes_test.go`; `notesbase` walk |
 | UC-DOC-19/2 hub or own notes | application §3.3 | S4, S10 | `Notes_test.go` (private hubs off); `notesbase` walk |
 | UC-DOC-19/3 versions without the Wiki | application §3.3 | S4, S10 | `Notes_test.go`; `notesbase` walk |
@@ -309,7 +309,7 @@ proves it. Test paths are new files unless an existing one is named; walks are u
 | UC-WRK-50/15 approvals without desk, dashboards without Goals | application §3.4 | S3, S9 | `TakeStep_test.go`; `approvalsinbox`, `goalswalk` walks |
 | UC-WRK-50/16 stopping a workflow, leaving out Types and forms | application §3.1; clients §1 scene 22 | S3, S9 | `collection_options_test.go`; `products` walk |
 | UC-WRK-50/17 the four flags keep their values | data §6.1 | S3 | `module_options_backfill_test.go` |
-| UC-WRK-50/18 Lists and Notes *Always on*; base functions; export while off | application §3.1, §4; contract §8; clients §1 scenes 17, 18, 20, 23 | S4, S9, S10 | `export_while_off_test.go`; `move_to_hub_test.go`; `products`, `basefunctions` walks |
+| UC-WRK-50/18 Lists and Notes *Always on*; base functions; export while off | application §3.1, §4; contract §8; clients §1 scenes 17, 18, 20, 23 | S4, S9, S10 | `test/architecture/optiongate_test.go` (`TestTheExportsNeedNoProduct`); `page_move_to_hub_test.go`, `whiteboard_move_to_hub_test.go`; `products`, `basefunctions` walks |
 
 ### 7.3 The existing use cases this concept changes
 
@@ -319,7 +319,7 @@ proves it. Test paths are new files unless an existing one is named; walks are u
 | UC-WRK-05 board, checks 11, 13, *Where it ends* | contract §6.2; application §2.7 | S0, S2, S7 | `AddColumns_test.go`; `board` walk |
 | UC-WRK-17 a drop writes | contract §6.1 | S0, S2, S7 | `boarddrops` walk |
 | UC-WRK-23 check 4, presets are ladders | application D-5 | S0, S2, S7 | `Presets_test.go`; `freeviews` walk |
-| UC-WRK-24 a collection adds levels | contract §4 | S0, S1, S6 | `ladder_test.go`; `boardlevels` walk |
+| UC-WRK-24 a collection adds levels | contract §4 | S0, S1, S6 | `ladder_change_test.go`; `boardlevels` walk |
 | UC-FLW-01 lines 31, 51 | contract §3.2 | S0, S1 | `entry_type_level_key_test.go` |
 | UC-TIM-01 line 18 | — (wording) | S0, S12 | `make gate-docs` |
 | UC-PLN-06 sprint backlog | application §2.6 | S0, S2, S7 | `planning/Sprints_test.go` |
@@ -341,9 +341,9 @@ proves it. Test paths are new files unless an existing one is named; walks are u
 |---|---|---|---|
 | a product's core is never an option; the Core column | application §3.1 | S3, S9 | `Module_test.go` |
 | base functions of every object | application §4 | S4, S10 | `basefunctions` walk |
-| export works while a product is off | application §4 | S4 | `test/integration/export_while_off_test.go` |
-| notes and boards move across hubs | contract §8 | S4, S10 | `test/integration/move_to_hub_test.go`; `basefunctions` walk |
-| copy of boards, objects, goals | contract §8 | S4, S10 | `CopyWhiteboard_test.go`, `CopyCi_test.go`, `CopyGoal_test.go` |
+| export works while a product is off | application §4 | S4 | `test/architecture/optiongate_test.go` (`TestTheExportsNeedNoProduct`); each kind's export test refuses a reader without READ |
+| notes and boards move across hubs | contract §8 | S4, S10 | `test/integration/page_move_to_hub_test.go`, `whiteboard_move_to_hub_test.go`; `basefunctions` walk |
+| copy of boards, objects, goals | contract §8 | S4, S10 | `whiteboard/Copy_test.go`, `CopyCi_test.go`, `goal/Copy_test.go` |
 | export of objects | contract §8 | S4, S10 | `ExportCis_test.go` |
 | Comments as an option of the Wiki and Whiteboards | application §3.1 | S3 | `ModuleGate_test.go` |
 | Lists and Notes shown *Always on* | clients §1 scenes 18, 20 | S9 | `products` walk |
@@ -351,7 +351,7 @@ proves it. Test paths are new files unless an existing one is named; walks are u
 | the alert intake's gate | application §6 | S3 | `presentation/intake/AlertIntake_test.go` |
 | sprint, release, dashboard ids judged at their place | application §3.2, §6 | S1 | `ModuleGate_test.go` |
 | O-A to O-L | data §4.3; application §2–§5 | S1–S4 | the tests of the rows above |
-| C-3 no break | contract §4 | S1 | `test/integration/structure_old_members_test.go` |
+| C-3 no break | contract §4 | S1 | `config/Levels_test.go` (`TestALadderWithOwnLevelsIsOneBlockOfTheStructure`) |
 | `MaxGroups` and `groups_cursor` | data §8.3; contract §5 | S2 | `grouping_test.go` |
 | `dropItemOnGroup` server-side | contract §6.1 | S2 | `DropItemOnGroup_test.go` |
 | views rewrite in four places, devices on next open | data §6.3 | S2 | `structure_views_backfill_test.go` |
@@ -363,21 +363,21 @@ proves it. Test paths are new files unless an existing one is named; walks are u
 
 | # | Decision | Specification | Stage | Proven by |
 |---|---|---|---|---|
-| 1a | a new installation has the release gate open | data §7 | S1 | `cmd/migrate/up_test.go`; `release_gate_test.go` |
-| 1b | an existing installation opens it with the following release | data §3, §7; build §4 (`versioning-release.md` §4) | S1 | `release_gate_test.go` (closed after `MigrateTo(450)`); the following release's `make gate-upgrade` |
-| 1c | reworked templates wait for the floor; the previous version is offered meanwhile | data §7; contract §10 | S11 | `ShippedLint_test.go`; `templates_ladders_test.go` (floor below 451) |
+| 1a | a new installation has the release gate open | data §7 | S1 | `cmd/migrate/up_test.go`; `level_repository_test.go` (`TestTheReleaseGateIsClosedOnAnUpgradedInstallation`) |
+| 1b | an existing installation opens it with the following release | data §3, §7; build §4 (`versioning-release.md` §4) | S1 | `level_repository_test.go` (`TestTheReleaseGateIsClosedOnAnUpgradedInstallation`, closed after `MigrateTo(450)`); the following release's `make gate-upgrade` |
+| 1c | reworked templates wait for the floor; the previous version is offered meanwhile | data §7; contract §10 | S11 | `ShippedLint_test.go`; `config/Plan_test.go` (`TestATemplateVersionWaitsForTheReleaseGate`, floor below 451) |
 | 1d | release notes, UC-WRK-49 check 8, the section message under the gate | build §4; clients §1 scene 03 | S0, S6, S12 | `levels` walk |
 | 2, 3 | the reference indexes first; one `ALTER` per table and file | data §1, §3 | S1 | `test/architecture/migrationlocks_test.go`; the migration tests |
 | 4 | the following release runs the backfills again | data §3, §6.1 | S1 (written in `versioning-release.md` §4) | the following release's `make gate-upgrade` |
 | 5 | a sprint and an approval resolve to their collection | application §3.2 | S1 | the architecture test of application §3.2; `ModuleGate_test.go` |
 | 6 | the rank both ways on every re-levelling path; the walk over both parents, bound 30 | data §4.3, §8.2; application D-7, D-10, §2.4 | S1 | `PartOf_test.go`; `part_of_test.go`; `ChangeEntryLevel_test.go` |
-| 7 | an unreadable parent travels without an id | contract §3.1, §16; security §3 | S1 | `part_of_test.go`; `sync_level_test.go` |
+| 7 | an unreadable parent travels without an id | contract §3.1, §16; security §3 | S1 | `part_of_test.go`; `sync/StreamChanges_test.go`, `sync/InitialSync_test.go` |
 | 8 | sums and dates under the reader's anchor rule | data §8.2; application §2.5 | S2 | `progress_reader_test.go` |
 | 9 | *Without <level>*: no ancestor on that level at all; the cursor's order | data §8.3; contract §5 | S2 | `grouping_test.go` |
 | 10 | `hubs_using`; every listed read named and budgeted; saved views in `levels.in_use` | data §8.2, §9; contract §7.1 | S1, S3 | `level_repository_test.go`; `make capacity` |
 | 11 | at most 10 000 descendants summed, `rollup_truncated` | data §8.2; contract §5 | S2, S7 | `progress_reader_test.go`; `levelviews` walk |
 | 12 | the option gate in S1; each stage's checks complete | build §2, §3 | S1–S4 | the checkpoints |
-| 13 | server sync in the server stages, the replica in the client stages | build §2; clients §5 | S1, S3, S5–S10 | `sync_level_test.go`; `syncvocabulary_test.go`; the replica tests |
+| 13 | server sync in the server stages, the replica in the client stages | build §2; clients §5 | S1, S3, S5–S10 | `sync/StreamChanges_test.go`, `sync/InitialSync_test.go`; `syncvocabulary_test.go`; the replica tests |
 | 14 | UC-CNV-05, UC-CNV-09, UC-GOL-03 check 15 | §7.3 above; build S0 | S0, S3 | the rows of §7.3 |
 | 15 | *Types and forms*: a system type never gated; the backfill; C-2 | application §3.1; data §6.1; contract §15 | S3 | `module_options_backfill_test.go`; `ModuleGate_test.go` |
 | 16 | no new refusal of a saved view's layout | application §2.6; contract §5 | S2 | `freeviews` walk (a saved board on a list that offers none) |
