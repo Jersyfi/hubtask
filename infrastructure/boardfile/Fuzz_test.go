@@ -29,7 +29,7 @@ var ownCodes = map[string]bool{
 }
 
 // fuzzMemory keeps an input that allocates much from taking the machine's memory while the fuzzer
-// explores; it asserts nothing about allocation, which TestAHostileDocumentIsRefusedBeforeItGrows
+// explores; it asserts nothing about allocation, which TestEveryReaderStaysWithinItsMemory
 // measures.
 const fuzzMemory = 256 << 20
 
@@ -74,7 +74,9 @@ func withIDs(converted repository.Converted) domain.Scene {
 }
 
 func FuzzNative(f *testing.F) {
-	fuzzConvert(f, domain.FormatNative, fixture(f, "native-v1.json"), fixture(f, "native-v2.json"))
+	fuzzConvert(f, domain.FormatNative, fixture(f, "native-v1.json"), fixture(f, "native-v2.json"),
+		[]byte(`{"format":"hubtask.whiteboard","version":2,"Elements":[{}],"elements":[],"elementſ":[{}],"elements":[{"id":"a"}]}`),
+		[]byte(`{"format":"hubtask.whiteboard","version":2,"elements":[{"id":"t","kind":"TABLE","Cells":[[""]],"cells":[["",""]],"points":[1,2],"Points":[3]}]}`))
 }
 
 func FuzzPackage(f *testing.F) {
@@ -101,7 +103,8 @@ func FuzzFreemind(f *testing.F) {
 }
 
 func FuzzXmind(f *testing.F) {
-	fuzzConvert(f, domain.FormatXmind, fixture(f, "mindmap.xmind"), fixture(f, "xmind8.xmind"))
+	fuzzConvert(f, domain.FormatXmind, fixture(f, "mindmap.xmind"), fixture(f, "xmind8.xmind"),
+		zipOf(f, xmindContent, []byte(`[{"rootTopic":{"id":"r","title":"r","children":{"Attached":[{}],"attached":[{"title":"a"}]},"notes":{"x":[]}},"Relationships":[{}]}]`)))
 }
 
 func FuzzValues(f *testing.F) {
@@ -110,5 +113,6 @@ func FuzzValues(f *testing.F) {
 
 func FuzzDetect(f *testing.F) {
 	fuzzConvert(f, "", fixture(f, "small.png"), fixture(f, "card.pdf"), fixture(f, "native-v1.json"), fixture(f, "outline.opml"),
-		fixture(f, "mindmap.xmind"), fixture(f, "values.csv"), []byte{0xef, 0xbb, 0xbf, '{', '}'})
+		fixture(f, "mindmap.xmind"), fixture(f, "values.csv"), []byte{0xef, 0xbb, 0xbf, '{', '}'},
+		[]byte(`{"Format":"hubtask.whiteboard","format":"x"}`))
 }

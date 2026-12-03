@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package boardfile
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"slices"
+
+	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
+)
+
+// The totals of one document, derived from what a stored scene holds at most (MaxSceneBytes): a
+// list's number is stored as at least a digit and a separator, a table's cell as at least `"",`.
+// A document past either cannot be saved, so it is refused while it is read.
+const (
+	mostNumbers = domain.MaxSceneBytes / 2
+	mostCells   = domain.MaxSceneBytes / 3
+)
+
+// jsonStream reads one JSON document value by value, as its reader asks for them. A member's name
+// is matched here and nowhere else, exactly as the format writes it, so what is counted is what is
+// decoded: a member the reader does not name, or names a second time, is scanned and never
+// materialised. Lists are counted against their bounds and the document's totals as they are read,
+// and refused the moment one is passed. A decoded string is never longer than its source, so the
+// words a document yields stay within the bytes read.
+type jsonStream struct {
+	ctx     context.Context
+	decoder *json.Decoder
+	format  domain.Format
+	depth   int
+	values  int
+	// What the document may still hold.
+	numbers, cells, topics, links int
+	// A list read before it is kept at its length, and the value scanned last: kept here, so that
+	// scanning allocates nothing of its own.
+	figures []float64
+	row     []string
+	scanned scanned
+}
+
+func newJSONStream(ctx context.Context, data []byte, format domain.Format) *jsonStream {
+	return &jsonStream{
+		ctx: ctx, decoder: json.NewDecoder(bytes.NewReader(data)), format: format,
+		numbers: mostNumbers, cells: mostCells, topics: domain.MaxOutlineNodes, links: domain.MaxElements,
+	}
+}
+
+func (j *jsonStream) malformed() error { return domain.ConvertMalformed(j.format) }
+
+// tooLarge refuses a document past a total: more than a board stores.
+func (*jsonStream) tooLarge() error { return domain.ConvertTooLarge(domain.MaxSceneBytes) }
+
+// tick counts a value read and asks every so many values whether the deadline passed.
+func (j *jsonStream) tick() error {
+	if j.values++; j.values%tick == 0 {
+		return j.ctx.Err()
+	}
+	return nil
+}
+
+// scalar decodes a string, a number or a boolean into its place; null leaves it as it is.
+func (j *jsonStream) scalar(into any) error {
+	if err := j.tick(); err != nil {
+		return err
+	}
+	if j.decoder.Decode(into) != nil {
+		return j.malformed()
+	}
+	return nil
+}
+
+// open reads the start of an object or a list, refusing nesting past MaxNesting; false for null,
+// which reads as absent.
+func (j *jsonStream) open(delim json.Delim) (bool, error) {
+	if err := j.tick(); err != nil {
+		return false, err
+	}
+	token, err := j.decoder.Token()
+	switch {
+	case err != nil:
+		return false, j.malformed()
+	case token == nil:
+		return false, nil
+	case token != delim:
+		if _, opened := token.(json.Delim); opened {
+			return false, j.wrongKind()
+		}
+		return false, j.malformed()
+	}
+	if j.depth++; j.depth > domain.MaxNesting {
+		return false, domain.ConvertTooDeep()
+	}
+	return true, nil
+}
+
+// wrongKind reads the rest of an object or a list where the other was expected, so that a document
+// nesting past MaxNesting is refused as too deep wherever it goes wrong first.
+func (j *jsonStream) wrongKind() error {
+	for depth := j.depth + 1; depth > j.depth; {
+		if depth > domain.MaxNesting {
+			return domain.ConvertTooDeep()
+		}
+		if err := j.tick(); err != nil {
+			return err
+		}
+		token, err := j.decoder.Token()
+		if err != nil {
+			break
+		}
+		switch token {
+		case json.Delim('['), json.Delim('{'):
+			depth++
+		case json.Delim(']'), json.Delim('}'):
+			depth--
+		}
+	}
+	return j.malformed()
+}
+
+// close reads the end of what open began.
+func (j *jsonStream) close() error {
+	if _, err := j.decoder.Token(); err != nil {
+		return j.malformed()
+	}
+	j.depth--
+	return nil
+}
+
+// list reads a list, each member by each; false for null.
+func (j *jsonStream) list(each func() error) (bool, error) {
+	if ok, err := j.open('['); !ok || err != nil {
+		return ok, err
+	}
+	for j.decoder.More() {
+		if err := each(); err != nil {
+			return false, err
+		}
+	}
+	return true, j.close()
+}
+
+// scan reads a value without decoding it, refusing nesting past MaxNesting.
+func (j *jsonStream) scan() (scanned, error) {
+	if err := j.tick(); err != nil {
+		return scanned{}, err
+	}
+	if j.decoder.Decode(&j.scanned) != nil {
+		return scanned{}, j.malformed()
+	}
+	if j.depth+j.scanned.depth > domain.MaxNesting {
+		return scanned{}, domain.ConvertTooDeep()
+	}
+	return j.scanned, nil
+}
+
+// pass reads a value token by token and keeps none: a list's members past its bound are counted
+// this way, since a token that opens or closes allocates nothing.
+func (j *jsonStream) pass() error {
+	for depth := 0; ; {
+		if err := j.tick(); err != nil {
+			return err
+		}
+		token, err := j.decoder.Token()
+		if err != nil {
+			return j.malformed()
+		}
+		switch token {
+		case json.Delim('['), json.Delim('{'):
+			if depth++; j.depth+depth > domain.MaxNesting {
+				return domain.ConvertTooDeep()
+			}
+		case json.Delim(']'), json.Delim('}'):
+			depth--
+		}
+		if depth == 0 {
+			return nil
+		}
+	}
+}
+
+// counted reads a list by counting its members, without decoding one; null counts none.
+func (j *jsonStream) counted(into *int) error {
+	value, err := j.scan()
+	if err != nil {
+		return err
+	}
+	if !value.null && !value.list {
+		return j.malformed()
+	}
+	*into = value.members
+	return nil
+}
+
+// end refuses anything after the document's one value.
+func (j *jsonStream) end() error {
+	if _, err := j.decoder.Token(); !errors.Is(err, io.EOF) {
+		return j.malformed()
+	}
+	return nil
+}
+
+// scanned is a value read without being decoded: how deep it nests, how many members it holds at
+// its top, whether it is a list or null.
+type scanned struct {
+	depth, members int
+	list, null     bool
+}
+
+func (s *scanned) UnmarshalJSON(data []byte) error {
+	data = bytes.TrimSpace(data)
+	*s = scanned{null: string(data) == "null", list: len(data) > 0 && data[0] == '['}
+	depth, commas, filled, quoted, escaped := 0, 0, false, false, false
+	for _, c := range data {
+		switch {
+		case escaped:
+			escaped = false
+			continue
+		case quoted:
+			escaped, quoted = c == '\\', c != '"'
+			continue
+		}
+		switch c {
+		case ' ', '\t', '\n', '\r':
+			continue
+		case ']', '}':
+			depth--
+			continue
+		}
+		if depth == 1 {
+			if c == ',' {
+				commas++
+			} else {
+				filled = true
+			}
+		}
+		switch c {
+		case '"':
+			quoted = true
+		case '[', '{':
+			depth++
+			s.depth = max(s.depth, depth)
+		}
+	}
+	if filled {
+		s.members = commas + 1
+	}
+	return nil
+}
+
+// member reads the member of T of one name.
+type member[T any] struct {
+	name string
+	read func(j *jsonStream, into *T) error
+}
+
+// scalarMember reads a member that is a string, a number or a boolean into its place.
+func scalarMember[T, V any](name string, at func(*T) *V) member[T] {
+	return member[T]{name: name, read: func(j *jsonStream, into *T) error { return j.scalar(at(into)) }}
+}
+
+// object reads an object's members by their readers, at most 64 of them; false for null.
+func object[T any](j *jsonStream, into *T, members []member[T]) (bool, error) {
+	if ok, err := j.open('{'); !ok || err != nil {
+		return ok, err
+	}
+	var read uint64
+	for j.decoder.More() {
+		if err := j.tick(); err != nil {
+			return false, err
+		}
+		token, err := j.decoder.Token()
+		if err != nil {
+			return false, j.malformed()
+		}
+		name, _ := token.(string)
+		i := slices.IndexFunc(members, func(m member[T]) bool { return m.name == name })
+		if i < 0 || read&(1<<i) != 0 {
+			if _, err := j.scan(); err != nil {
+				return false, err
+			}
+			continue
+		}
+		read |= 1 << i
+		if err := members[i].read(j, into); err != nil {
+			return false, err
+		}
+	}
+	return true, j.close()
+}

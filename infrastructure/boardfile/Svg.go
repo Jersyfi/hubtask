@@ -44,19 +44,25 @@ func (r *reading) svg(data []byte) error {
 	if board == nil {
 		return domain.ConvertMalformed(domain.FormatNativeSvg)
 	}
-	var encoded strings.Builder
-	for _, child := range board.Children {
-		encoded.WriteString(child.Text)
+	encoded := ""
+	if len(board.Children) == 1 {
+		encoded = board.Children[0].Text
+	} else {
+		var joined strings.Builder
+		for _, child := range board.Children {
+			joined.WriteString(child.Text)
+		}
+		encoded = joined.String()
 	}
-	if int64(base64.StdEncoding.DecodedLen(encoded.Len())) > domain.MaxDocumentYield+3 {
+	if int64(base64.StdEncoding.DecodedLen(len(encoded))) > domain.MaxDocumentYield+3 {
 		return domain.ConvertTooLarge(domain.MaxDocumentYield)
 	}
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded.String()))
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
 	if err != nil {
 		return domain.ConvertMalformed(domain.FormatNativeSvg)
 	}
-	var document nativeDocument
-	if err := decodeJSON(r.ctx, raw, &document, domain.FormatNativeSvg, nativeBounds(domain.FormatNativeSvg)...); err != nil {
+	document, err := readNative(r.ctx, raw, domain.FormatNativeSvg)
+	if err != nil {
 		return err
 	}
 	if err := r.document(document, domain.FormatNativeSvg); err != nil {

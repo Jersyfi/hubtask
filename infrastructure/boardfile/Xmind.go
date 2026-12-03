@@ -4,9 +4,7 @@
 package boardfile
 
 import (
-	"bytes"
-	"encoding/json"
-	"errors"
+	"context"
 
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 )
@@ -15,78 +13,120 @@ import (
 const xmindContent = "content.json"
 
 type xmindSheet struct {
-	Title         string        `json:"title"`
-	RootTopic     *xmindTopic   `json:"rootTopic"`
-	Relationships []xmindLinked `json:"relationships"`
+	Title         string
+	RootTopic     *xmindTopic
+	Relationships []xmindLinked
 }
 
+// xmindTopic is a topic; its notes are only noticed and its markers and labels only counted
+// (node_note_left_out, icon_left_out).
 type xmindTopic struct {
-	ID       string          `json:"id"`
-	Title    string          `json:"title"`
-	Children xmindChildren   `json:"children"`
-	Notes    json.RawMessage `json:"notes"`
-	Markers  members         `json:"markers"`
-	Labels   members         `json:"labels"`
+	ID, Title       string
+	Children        xmindChildren
+	Noted           bool
+	Markers, Labels int
 }
 
 type xmindChildren struct {
-	Attached []xmindTopic `json:"attached"`
-	Detached []xmindTopic `json:"detached"`
+	Attached, Detached []xmindTopic
 }
 
 type xmindLinked struct {
-	End1ID string `json:"end1Id"`
-	End2ID string `json:"end2Id"`
+	End1ID, End2ID string
 }
 
-// xmindBounds hold an XMind file's lists before it is decoded: its sheets and topics to an
-// outline's nodes, each node making a shape and a connector, its relationships to a board's
-// objects.
-var xmindBounds = []jsonBound{
-	{key: "", most: domain.MaxOutlineNodes, refuse: tooMany},
-	{key: "attached", most: domain.MaxOutlineNodes, total: true, refuse: func(found int) error { return tooMany(2 * found) }},
-	{key: "detached", most: domain.MaxOutlineNodes, total: true, refuse: func(found int) error { return tooMany(2 * found) }},
-	{key: "relationships", most: domain.MaxElements, total: true, refuse: tooMany},
+// readXmind reads content.json: its sheets to an outline's nodes, every topic of every sheet to the
+// nodes of one outline, each making a shape and a connector, its relationships to a board's objects.
+func readXmind(ctx context.Context, data []byte) ([]xmindSheet, error) {
+	j := newJSONStream(ctx, data, domain.FormatXmind)
+	var sheets []xmindSheet
+	if _, err := j.list(func() error {
+		if len(sheets) >= domain.MaxOutlineNodes {
+			return tooMany(len(sheets) + 1)
+		}
+		var sheet xmindSheet
+		_, err := object(j, &sheet, sheetMembers)
+		sheets = append(sheets, sheet)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	return sheets, j.end()
 }
 
-var errNoList = errors.New("boardfile: no list")
+var sheetMembers = []member[xmindSheet]{
+	scalarMember("title", func(s *xmindSheet) *string { return &s.Title }),
+	{name: "rootTopic", read: func(j *jsonStream, s *xmindSheet) error {
+		var root xmindTopic
+		ok, err := readTopic(j, &root)
+		if ok {
+			s.RootTopic = &root
+		}
+		return err
+	}},
+	{name: "relationships", read: func(j *jsonStream, s *xmindSheet) error {
+		_, err := j.list(func() error {
+			if j.links--; j.links < 0 {
+				return tooMany(domain.MaxElements + 1)
+			}
+			var link xmindLinked
+			_, err := object(j, &link, linkMembers)
+			s.Relationships = append(s.Relationships, link)
+			return err
+		})
+		return err
+	}},
+}
 
-// members is how many members a list holds, counted without decoding them: XMind's markers and
-// labels are only counted (icon_left_out).
-type members int
+var linkMembers = []member[xmindLinked]{
+	scalarMember("end1Id", func(l *xmindLinked) *string { return &l.End1ID }),
+	scalarMember("end2Id", func(l *xmindLinked) *string { return &l.End2ID }),
+}
 
-func (m *members) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*m = 0
-		return nil
+// readTopic reads a topic and the topics under it, each counted against an outline's nodes.
+func readTopic(j *jsonStream, into *xmindTopic) (bool, error) {
+	if j.topics--; j.topics < 0 {
+		return false, tooMany(2 * (domain.MaxOutlineNodes + 1))
 	}
-	if data[0] != '[' {
-		return errNoList
+	return object(j, into, topicMembers())
+}
+
+// topicMembers are a topic's members; a function, since a topic's children are topics again.
+func topicMembers() []member[xmindTopic] {
+	return []member[xmindTopic]{
+		scalarMember("id", func(t *xmindTopic) *string { return &t.ID }),
+		scalarMember("title", func(t *xmindTopic) *string { return &t.Title }),
+		{name: "children", read: func(j *jsonStream, t *xmindTopic) error {
+			_, err := object(j, &t.Children, childrenMembers())
+			return err
+		}},
+		{name: "notes", read: func(j *jsonStream, t *xmindTopic) error {
+			notes, err := j.scan()
+			t.Noted = !notes.null
+			return err
+		}},
+		{name: "markers", read: func(j *jsonStream, t *xmindTopic) error { return j.counted(&t.Markers) }},
+		{name: "labels", read: func(j *jsonStream, t *xmindTopic) error { return j.counted(&t.Labels) }},
 	}
-	inner := bytes.TrimSpace(data[1 : len(data)-1])
-	if len(inner) == 0 {
-		*m = 0
-		return nil
-	}
-	depth, quoted, escaped, count := 0, false, false, 1
-	for _, c := range inner {
-		switch {
-		case escaped:
-			escaped = false
-		case quoted:
-			escaped, quoted = c == '\\', c != '"'
-		case c == '"':
-			quoted = true
-		case c == '[' || c == '{':
-			depth++
-		case c == ']' || c == '}':
-			depth--
-		case c == ',' && depth == 0:
-			count++
+}
+
+func childrenMembers() []member[xmindChildren] {
+	topics := func(at func(*xmindChildren) *[]xmindTopic) func(*jsonStream, *xmindChildren) error {
+		return func(j *jsonStream, c *xmindChildren) error {
+			into := at(c)
+			_, err := j.list(func() error {
+				var topic xmindTopic
+				_, err := readTopic(j, &topic)
+				*into = append(*into, topic)
+				return err
+			})
+			return err
 		}
 	}
-	*m = members(count)
-	return nil
+	return []member[xmindChildren]{
+		{name: "attached", read: topics(func(c *xmindChildren) *[]xmindTopic { return &c.Attached })},
+		{name: "detached", read: topics(func(c *xmindChildren) *[]xmindTopic { return &c.Detached })},
+	}
 }
 
 // The frames that hold the sheets of a file of several, around their trees.
@@ -115,8 +155,8 @@ func (r *reading) xmind(data []byte) error {
 	if err != nil {
 		return err
 	}
-	var sheets []xmindSheet
-	if err := decodeJSON(r.ctx, raw, &sheets, domain.FormatXmind, xmindBounds...); err != nil {
+	sheets, err := readXmind(r.ctx, raw)
+	if err != nil {
 		return err
 	}
 	var all []domain.Element
@@ -129,10 +169,10 @@ func (r *reading) xmind(data []byte) error {
 		var tree func(topic xmindTopic) domain.Tree
 		tree = func(topic xmindTopic) domain.Tree {
 			out := r.node(topic.ID, topic.Title, sources)
-			if len(topic.Notes) > 0 && string(topic.Notes) != "null" {
+			if topic.Noted {
 				r.report.Add(domain.ReportNodeNoteLeftOut, out.ID)
 			}
-			r.report.AddMany(domain.ReportIconLeftOut, int(topic.Markers+topic.Labels), out.ID)
+			r.report.AddMany(domain.ReportIconLeftOut, topic.Markers+topic.Labels, out.ID)
 			for _, child := range topic.Children.Attached {
 				out.Children = append(out.Children, tree(child))
 			}

@@ -9,7 +9,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
-	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"io"
@@ -39,103 +38,6 @@ func readUpTo(r io.Reader, limit int64) ([]byte, error) {
 		return nil, domain.ConvertTooLarge(limit)
 	}
 	return data, nil
-}
-
-// jsonBound bounds the members of the arrays a document lists under one name: each array alone,
-// or with total every such array together. key is the member's name, `[]` after it for an array
-// within that array, empty for the document's own array.
-type jsonBound struct {
-	key    string
-	most   int
-	total  bool
-	refuse func(found int) error
-}
-
-// decodeJSON walks the document's tokens first, refusing nesting past MaxNesting and an array past
-// its bound before anything is unmarshalled, then decodes it into v; a document that does not
-// decode is malformed. Only what v names is ever allocated, so the bounds hold the decoded objects
-// to the number a board holds; a member v does not name is skipped by the decoder.
-func decodeJSON(ctx context.Context, data []byte, v any, format domain.Format, bounds ...jsonBound) error {
-	if err := walkJSON(ctx, data, format, bounds); err != nil {
-		return err
-	}
-	if err := json.Unmarshal(data, v); err != nil {
-		return domain.ConvertMalformed(format)
-	}
-	return nil
-}
-
-// jsonFrame is an open object or array of the walk: an array's name and members so far, or
-// whether an object's next string is a member's name.
-type jsonFrame struct {
-	array   bool
-	key     string
-	members int
-	naming  bool
-}
-
-func walkJSON(ctx context.Context, data []byte, format domain.Format, bounds []jsonBound) error {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	var open []jsonFrame
-	key := ""
-	largest, total := make([]int, len(bounds)), make([]int, len(bounds))
-	for tokens := 1; ; tokens++ {
-		token, err := decoder.Token()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return domain.ConvertMalformed(format)
-		}
-		if tokens%tick == 0 {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-		}
-		if delim, ok := token.(json.Delim); ok && (delim == '}' || delim == ']') {
-			closed := open[len(open)-1]
-			open = open[:len(open)-1]
-			for i, bound := range bounds {
-				if closed.array && closed.key == bound.key {
-					largest[i] = max(largest[i], closed.members)
-					total[i] += closed.members
-				}
-			}
-			continue
-		}
-		name := ""
-		if n := len(open); n > 0 {
-			parent := &open[n-1]
-			if parent.naming {
-				key, _ = token.(string)
-				parent.naming = false
-				continue
-			}
-			if parent.array {
-				parent.members++
-				name = parent.key + "[]"
-			} else {
-				parent.naming = true
-				name = key
-			}
-		}
-		if delim, ok := token.(json.Delim); ok {
-			if len(open) >= domain.MaxNesting {
-				return domain.ConvertTooDeep()
-			}
-			open = append(open, jsonFrame{array: delim == '[', key: name, naming: delim == '{'})
-		}
-	}
-	for i, bound := range bounds {
-		found := largest[i]
-		if bound.total {
-			found = total[i]
-		}
-		if found > bound.most {
-			return bound.refuse(found)
-		}
-	}
-	return nil
 }
 
 // xmlNode is an element of an XML document read within bounds, or, without a name, a run of its

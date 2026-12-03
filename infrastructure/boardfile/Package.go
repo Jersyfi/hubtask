@@ -42,8 +42,8 @@ func (r *reading) pack(data []byte) error {
 	if err != nil {
 		return err
 	}
-	var document nativeDocument
-	if err := decodeJSON(r.ctx, raw, &document, domain.FormatNativePackage, nativeBounds(domain.FormatNativePackage)...); err != nil {
+	document, err := readNative(r.ctx, raw, domain.FormatNativePackage)
+	if err != nil {
 		return err
 	}
 	if err := r.document(document, domain.FormatNativePackage); err != nil {
