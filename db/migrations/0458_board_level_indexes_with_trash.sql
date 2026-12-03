@@ -1,12 +1,13 @@
 -- The board's level indexes take in the trash (specification "levels", data §5). The six board
--- statements move and count trashed entries with the board, so they carry no `deleted_at IS NULL`
--- and could not use 0453's indexes, partial on it; these, partial on the shape alone, serve them.
+-- statements move and count trashed entries with the board, so they carry no `deleted_at IS NULL`;
+-- these indexes, partial on the shape alone, serve them.
 -- The level is keyed as a CASE, not a COALESCE: under row-level security PostgreSQL counts a
 -- COALESCE as leaky and filters it behind the tenant policy, so it never narrows the index
 -- (known-traps.md, "A COALESCE under row-level security").
 --
 -- Built CONCURRENTLY without a transaction, so writes pass; a leftover invalid index from a killed
--- run is dropped first. The new indexes stand before the old ones go.
+-- run is dropped first. The two drops at the end remove indexes that only a development database
+-- built from an earlier draft of 0453 holds; everywhere else they find nothing.
 
 -- +goose NO TRANSACTION
 

@@ -20,8 +20,7 @@ BEGIN
   FOR leftover IN
     SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
      WHERE NOT i.indisvalid
-       AND c.relname IN ('wi_part_of_idx', 'wi_level_key_idx', 'wi_by_level_idx',
-                         'wi_board_level_bucket_idx', 'wi_board_level_status_idx')
+       AND c.relname IN ('wi_part_of_idx', 'wi_level_key_idx', 'wi_by_level_idx')
   LOOP
     EXECUTE format('DROP INDEX IF EXISTS %I', leftover);
   END LOOP;
@@ -38,14 +37,6 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_level_key_idx
 CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_by_level_idx
   ON work_item (tenant_id, collection_id, type, (CASE WHEN level IS NULL THEN '' ELSE level END), order_key COLLATE "C", id)
   WHERE deleted_at IS NULL;
-
-CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_board_level_bucket_idx
-  ON work_item (tenant_id, collection_id, (coalesce(level, '')), bucket_id, order_key COLLATE "C", id)
-  WHERE deleted_at IS NULL AND type = 'TASK';
-
-CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_board_level_status_idx
-  ON work_item (tenant_id, collection_id, (coalesce(level, '')), status, order_key COLLATE "C", id)
-  WHERE deleted_at IS NULL AND type = 'TASK';
 
 -- +goose Down
 -- +goose StatementBegin
