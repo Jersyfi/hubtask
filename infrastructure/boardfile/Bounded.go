@@ -172,8 +172,18 @@ func (n *xmlNode) elements(local string) []*xmlNode {
 // in any case: such a file is refused before it is parsed, so that no entity is ever expanded and
 // nothing a declaration names is ever fetched.
 func declaresTypes(data []byte) bool {
-	lower := bytes.ToLower(data)
-	return bytes.Contains(lower, []byte("<!doctype")) || bytes.Contains(lower, []byte("<!entity"))
+	for at := 0; ; at += 2 {
+		found := bytes.Index(data[at:], []byte("<!"))
+		if found < 0 {
+			return false
+		}
+		at += found
+		for _, name := range []string{"doctype", "entity"} {
+			if rest := data[at+2:]; len(rest) >= len(name) && bytes.EqualFold(rest[:len(name)], []byte(name)) {
+				return true
+			}
+		}
+	}
 }
 
 // readXML parses a document strictly, without an entity map beyond XML's own five, refusing

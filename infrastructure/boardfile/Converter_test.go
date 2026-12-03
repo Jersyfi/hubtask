@@ -572,6 +572,26 @@ func TestADoctypeIsRefused(t *testing.T) {
 	}
 }
 
+// TestADeclarationIsLookedForWithoutACopy: an XML document's declarations are found in any case
+// without a lowered copy of the document, which a carried board's megabytes made twice.
+func TestADeclarationIsLookedForWithoutACopy(t *testing.T) {
+	for _, tc := range []struct {
+		text  string
+		found bool
+	}{
+		{"<!DOCTYPE x>", true}, {"<!doctype x>", true}, {"<!EnTiTy x>", true}, {"a <! entity", false},
+		{"<!-- doctype -->", false}, {"<!", false}, {"<!DOCTYP", false}, {"<<!ENTITY", true},
+	} {
+		if got := declaresTypes([]byte(tc.text)); got != tc.found {
+			t.Errorf("%q: found %v", tc.text, got)
+		}
+	}
+	data := bytes.Repeat([]byte("<!-- a --><svg/>"), 1<<16)
+	if allocations := testing.AllocsPerRun(3, func() { declaresTypes(data) }); allocations > 0 {
+		t.Fatalf("looking allocated %.0f times", allocations)
+	}
+}
+
 func TestDeepNestingIsRefused(t *testing.T) {
 	deepJSON := `{"format":"hubtask.whiteboard","version":2,"elements":` + strings.Repeat("[", 70) + strings.Repeat("]", 70) + `}`
 	named := source([]byte(deepJSON))
