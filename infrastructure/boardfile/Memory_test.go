@@ -83,54 +83,6 @@ func TestAnItemOfManyLinesIsReadInLinearTime(t *testing.T) {
 	}
 }
 
-// textAllocation is how many times its size a text may allocate while it is recognised and read:
-// about the source once as a string, once as words cleaned, and what the board keeps (§6.5).
-const textAllocation = 3
-
-// TestATextIsReadWithinThreeTimesItsSize holds the text formats, recognised from their content, to
-// allocating at most three times the source's size, whether they convert or are refused.
-func TestATextIsReadWithinThreeTimesItsSize(t *testing.T) {
-	const size = 32 << 20
-	lines := func(head, line string) []byte {
-		var out bytes.Buffer
-		out.WriteString(head)
-		for out.Len() < size {
-			out.WriteString(line)
-		}
-		return out.Bytes()
-	}
-	for _, tc := range []struct {
-		name    string
-		content []byte
-		code    string
-	}{
-		{"one line", bytes.Repeat([]byte("ab "), size/3), ""},
-		{"one line of wide characters", bytes.Repeat([]byte("é "), size/3), ""},
-		{"one line of commas", bytes.Repeat([]byte("a, b "), size/5), ""},
-		{"a line a note", lines("", "ab cd\n"), "whiteboards.convert_too_many_elements"},
-		{"lines ended CR LF", lines("", "ab cd\r\n"), "whiteboards.convert_too_many_elements"},
-		{"an item of many lines", lines("- item\n", "continuation\n"), ""},
-		{"values", lines("", "a,b\n"), "whiteboards.convert_table_too_large"},
-		{"tab-separated values", lines("", "a\tb\n"), "whiteboards.convert_table_too_large"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			total, got := allocated(source(tc.content))
-			if code := ""; got != nil {
-				code = got.DetailCode
-				if code != tc.code {
-					t.Fatalf("answered %v, want %s", got, tc.code)
-				}
-			} else if tc.code != "" {
-				t.Fatalf("converted, want %s", tc.code)
-			}
-			t.Logf("allocated %.2f times the %d MiB read", float64(total)/float64(len(tc.content)), len(tc.content)>>20)
-			if limit := uint64(textAllocation * len(tc.content)); total > limit {
-				t.Fatalf("allocated %d MiB for %d MiB; the bound is %d times", total>>20, len(tc.content)>>20, textAllocation)
-			}
-		})
-	}
-}
-
 // TestAnArchiveOfTooManyEntriesIsRefusedBeforeItsDirectoryIsRead: the entries are counted from the
 // directory's headers where they stand, whatever the archive's end claims, and zip64's too.
 func TestAnArchiveOfTooManyEntriesIsRefusedBeforeItsDirectoryIsRead(t *testing.T) {

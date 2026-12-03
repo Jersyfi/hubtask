@@ -29,8 +29,8 @@ var ownCodes = map[string]bool{
 }
 
 // fuzzMemory keeps an input that allocates much from taking the machine's memory while the fuzzer
-// explores; it asserts nothing about allocation, which TestEveryReaderStaysWithinItsMemory
-// measures.
+// explores; it asserts nothing about allocation, which TestEveryReaderStaysWithinItsMemory and
+// TestValuesStayWithinTheirMemory measure.
 const fuzzMemory = 256 << 20
 
 func fuzzConvert(f *testing.F, format domain.Format, seeds ...[]byte) {
@@ -108,11 +108,12 @@ func FuzzXmind(f *testing.F) {
 }
 
 func FuzzValues(f *testing.F) {
-	fuzzConvert(f, domain.FormatCSV, fixture(f, "values.csv"), fixture(f, "values.tsv"), fixture(f, "notes.txt"))
+	fuzzConvert(f, domain.FormatCSV, fixture(f, "values.csv"), fixture(f, "values.tsv"), fixture(f, "notes.txt"),
+		[]byte("\"a\"\"b\r\nc\",d\r\n1,2\r"), []byte(strings.Repeat("a,", 30)+"a\n"+strings.Repeat("b,", 30)+"b\n"))
 }
 
 func FuzzDetect(f *testing.F) {
 	fuzzConvert(f, "", fixture(f, "small.png"), fixture(f, "card.pdf"), fixture(f, "native-v1.json"), fixture(f, "outline.opml"),
 		fixture(f, "mindmap.xmind"), fixture(f, "values.csv"), []byte{0xef, 0xbb, 0xbf, '{', '}'},
-		[]byte(`{"Format":"hubtask.whiteboard","format":"x"}`))
+		[]byte(strings.Repeat(",", 64)+"\n,\n"), []byte(`{"Format":"hubtask.whiteboard","format":"x"}`))
 }

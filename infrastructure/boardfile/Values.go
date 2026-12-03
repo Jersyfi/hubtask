@@ -5,11 +5,10 @@ package boardfile
 
 import (
 	"bytes"
-	"encoding/csv"
+	"context"
 	"errors"
-	"io"
-	"slices"
 	"strings"
+	"unicode"
 
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 )
@@ -23,53 +22,165 @@ const (
 	noteColumns = 10
 )
 
-// csvReader reads RFC 4180 values strictly: quotes as the standard says them, every record as wide
-// as the first.
-func csvReader(source io.Reader) *csv.Reader {
-	reader := csv.NewReader(source)
-	reader.LazyQuotes = false
-	reader.FieldsPerRecord = 0
-	return reader
-}
+var errNotValues = errors.New("boardfile: not RFC 4180 values")
 
-// eachRecord hands each record of the values to use, in order; a record is valid only during the
-// call. It answers how many there were.
-func (r *reading) eachRecord(data []byte, use func(record []string)) (int, error) {
-	count := 0
-	if r.format == domain.FormatCSV {
-		reader := csvReader(bytes.NewReader(data))
-		reader.ReuseRecord = true
-		for ; ; count++ {
-			record, err := reader.Read()
-			if errors.Is(err, io.EOF) {
-				return count, nil
-			}
-			if err != nil {
-				return 0, domain.ConvertMalformed(domain.FormatCSV)
-			}
-			if err := r.tick(count); err != nil {
-				return 0, err
-			}
-			use(record)
-		}
-	}
-	var fields []string
-	for line := range strings.Lines(domain.CleanWords(string(data))) {
-		line = strings.TrimSuffix(line, "\n")
-		if strings.TrimSpace(line) == "" {
+// csvFields reads values by RFC 4180 as encoding/csv reads them with LazyQuotes off and every
+// record as wide as the first, but field by field, so that no record is ever built. With use, each
+// field is handed to it with its record's and its own index and whether it ends its record, a
+// quoted one unescaped into a buffer the fields share; value is valid only during the call.
+// Without, nothing is allocated. It answers the records and the first record's fields.
+func csvFields(ctx context.Context, data []byte, use func(row, col int, value []byte, last bool)) (rows, width int, err error) {
+	var buffer []byte
+	for at, fields := 0, 0; at < len(data); rows++ {
+		if n := lineEnd(data, at); n > 0 {
+			at += n
+			rows--
 			continue
 		}
-		if err := r.tick(count); err != nil {
+		col := 0
+		for last := false; !last; col++ {
+			if fields++; fields%tick == 0 {
+				if err := ctx.Err(); err != nil {
+					return 0, 0, err
+				}
+			}
+			var value []byte
+			if at < len(data) && data[at] == '"' {
+				buffer = buffer[:0]
+				for at++; ; {
+					quote := bytes.IndexByte(data[at:], '"')
+					if quote < 0 {
+						return 0, 0, errNotValues
+					}
+					if use != nil {
+						buffer = appendLines(buffer, data[at:at+quote])
+					}
+					if at += quote + 1; at < len(data) && data[at] == '"' {
+						if use != nil {
+							buffer = append(buffer, '"')
+						}
+						at++
+						continue
+					}
+					break
+				}
+				value = buffer
+				switch n := lineEnd(data, at); {
+				case at < len(data) && data[at] == ',':
+					at++
+				case n > 0 || at == len(data):
+					at, last = at+n, true
+				default:
+					return 0, 0, errNotValues
+				}
+			} else {
+				end := at + bytes.IndexAny(data[at:], ",\n")
+				if end < at {
+					end = len(data)
+				}
+				value = data[at:end]
+				if end == len(data) || data[end] == '\n' {
+					value, last = bytes.TrimSuffix(value, []byte("\r")), true
+				}
+				if bytes.IndexByte(value, '"') >= 0 {
+					return 0, 0, errNotValues
+				}
+				at = min(end+1, len(data))
+			}
+			if width > 0 && col >= width {
+				return 0, 0, errNotValues
+			}
+			if use != nil {
+				use(rows, col, value, last)
+			}
+		}
+		if width == 0 {
+			width = col
+		} else if col != width {
+			return 0, 0, errNotValues
+		}
+	}
+	return rows, width, nil
+}
+
+// lineEnd answers the length of the line's end at at: LF, CR LF, or a CR the data ends with; 0 for
+// none.
+func lineEnd(data []byte, at int) int {
+	switch {
+	case at >= len(data):
+		return 0
+	case data[at] == '\n':
+		return 1
+	case data[at] == '\r' && at+1 < len(data) && data[at+1] == '\n':
+		return 2
+	case data[at] == '\r' && at+1 == len(data):
+		return 1
+	}
+	return 0
+}
+
+// appendLines appends a quoted field's bytes, each CR LF as LF, as a line's end reads.
+func appendLines(buffer, part []byte) []byte {
+	for {
+		crlf := bytes.Index(part, []byte("\r\n"))
+		if crlf < 0 {
+			return append(buffer, part...)
+		}
+		buffer = append(append(buffer, part[:crlf]...), '\n')
+		part = part[crlf+2:]
+	}
+}
+
+// tsvFields reads tab-separated values line by line - LF, CR LF or CR ends a line - handing each
+// field to use as csvFields does; a line of spaces alone is none. It answers the records.
+func (r *reading) tsvFields(data []byte, use func(row, col int, value []byte, last bool)) (int, error) {
+	rows := 0
+	for at := 0; at < len(data); {
+		end := at + bytes.IndexAny(data[at:], "\r\n")
+		if end < at {
+			end = len(data)
+		}
+		line := data[at:end]
+		at = end + lineEnd(data, end)
+		if end < len(data) && at == end {
+			at++
+		}
+		if blank(line) {
+			continue
+		}
+		if err := r.tick(rows); err != nil {
 			return 0, err
 		}
-		fields = fields[:0]
-		for field := range strings.SplitSeq(line, "\t") {
-			fields = append(fields, field)
+		for col := 0; ; col++ {
+			tab := bytes.IndexByte(line, '\t')
+			if tab < 0 {
+				use(rows, col, line, true)
+				break
+			}
+			use(rows, col, line[:tab], false)
+			line = line[tab+1:]
 		}
-		use(fields)
-		count++
+		rows++
 	}
-	return count, nil
+	return rows, nil
+}
+
+// blank reports whether words hold nothing but spaces and NUL, which a board's words drop.
+func blank(words []byte) bool {
+	return len(bytes.TrimFunc(words, func(c rune) bool { return c == 0 || unicode.IsSpace(c) })) == 0
+}
+
+// eachField hands each field of the values to use, in order (csvFields); it answers how many
+// records there were.
+func (r *reading) eachField(data []byte, use func(row, col int, value []byte, last bool)) (int, error) {
+	if r.format == domain.FormatTSV {
+		return r.tsvFields(data, use)
+	}
+	rows, _, err := csvFields(r.ctx, data, use)
+	if errors.Is(err, errNotValues) {
+		return 0, domain.ConvertMalformed(domain.FormatCSV)
+	}
+	return rows, err
 }
 
 // tick asks every so many records or lines whether the deadline passed.
@@ -92,12 +203,16 @@ func (r *reading) values(data []byte) error {
 }
 
 func (r *reading) table(data []byte) error {
+	id := r.ids.mint()
 	var kept [][]string
 	cols := 0
-	rows, err := r.eachRecord(data, func(record []string) {
-		cols = max(cols, len(record))
-		if len(kept) < domain.MaxTableRows {
-			kept = append(kept, slices.Clone(record))
+	rows, err := r.eachField(data, func(row, col int, value []byte, _ bool) {
+		cols = max(cols, col+1)
+		if row < domain.MaxTableRows && col < domain.MaxTableCols {
+			if col == 0 {
+				kept = append(kept, nil)
+			}
+			kept[row] = append(kept[row], r.words(string(value), id))
 		}
 	})
 	if err != nil {
@@ -109,13 +224,10 @@ func (r *reading) table(data []byte) error {
 	if rows > domain.MaxTableRows || cols > domain.MaxTableCols {
 		return domain.ConvertTableTooLarge(rows, cols)
 	}
-	id := r.ids.mint()
 	cells := make([][]string, len(kept))
 	for i, record := range kept {
 		cells[i] = make([]string, cols)
-		for c, value := range record {
-			cells[i][c] = r.words(value, id)
-		}
+		copy(cells[i], record)
 	}
 	r.elements = []domain.Element{{
 		ID: id, Kind: domain.KindTable, Rows: rows, Cols: cols, Cells: cells, NoHead: !r.source.HeadRow,
@@ -134,37 +246,33 @@ type placed struct {
 // one; an empty row or cell makes none.
 func (r *reading) notes(data []byte, perCell bool) error {
 	var kept []placed
-	found, index := 0, 0
-	records, err := r.eachRecord(data, func(record []string) {
-		row := index
-		index++
+	var joined bytes.Buffer
+	found := 0
+	keep := func(words string, row, col int) {
+		if found++; found <= domain.MaxElements {
+			kept = append(kept, placed{words: words, row: row, col: col})
+		}
+	}
+	records, err := r.eachField(data, func(row, col int, value []byte, last bool) {
 		if r.source.HeadRow {
 			if row == 0 {
 				return
 			}
 			row--
 		}
-		keep := func(words string, col int) {
-			if found++; found <= domain.MaxElements {
-				kept = append(kept, placed{words: words, row: row, col: col})
+		switch {
+		case blank(value):
+		case perCell:
+			keep(string(value), row, col)
+		default:
+			if joined.Len() > 0 {
+				joined.WriteByte('\n')
 			}
+			joined.Write(value)
 		}
-		if perCell {
-			for col, value := range record {
-				if strings.TrimSpace(value) != "" {
-					keep(value, col)
-				}
-			}
-			return
-		}
-		var lines []string
-		for _, value := range record {
-			if strings.TrimSpace(value) != "" {
-				lines = append(lines, value)
-			}
-		}
-		if len(lines) > 0 {
-			keep(strings.Join(lines, "\n"), 0)
+		if last && joined.Len() > 0 {
+			keep(joined.String(), row, 0)
+			joined.Reset()
 		}
 	})
 	if err != nil {
