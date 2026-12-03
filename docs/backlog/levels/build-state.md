@@ -105,7 +105,7 @@ entries, 200 workspaces) ran green on `8082009fc` beforehand.
 | S-6 | medium | the move-to-hub previews probe a target hub the caller may not write | fixed in `bfbe81b03` |
 | T-1 | low | a structure write tells shape and rank of another hub's level before `levels.unknown` | fixed in `92d7bbd27` |
 | T-2 | low | `ladders_broken` counts ladders of places the caller cannot read | fixed in `4aa2b47f0` |
-| T-3 | medium | roll-ups take every row of a paged grouping as anchors, unmeasured | measured in `972ddbd9f`, recorded in `fbd7da16b`: far over budget; **not bounded, for the owner** (choice 960) |
+| T-3 | medium | roll-ups take every row of a paged grouping as anchors, unmeasured | measured in `972ddbd9f`; one statement for every key in `25134b0eb`, re-measured: still far over budget, **not bounded, for the owner** (choice 960, premises 967-970) |
 | D-1 | medium | `INSIGHT` in a person's product lists breaks preference writes on an old pod | fixed in `0ab84f19c` (choice 957) |
 | D-2 | low | old pods do not filter the new trash of five kinds | fixed in `134c43548` (release notes paragraph) |
 | D-3 | low | 0466 without `lock_timeout` | fixed in `00d64386b` |
@@ -165,6 +165,39 @@ entries, 200 workspaces) ran green on `8082009fc` beforehand.
 - **965** (finding, not fixed): `docs/evidence/COVERAGE-2026-09-18.md` (lines 412-861) still says of
   about thirty operations that their screen "is stage Sn of the levels build"; each needs its
   screen checked before the line changes.
+- **967** (choice 960's answer, part 1): `DescendantFigures` reads each entry's subtree once for
+  the dates and every key asked (`GROUPING SETS ((), (key))`), in `25134b0eb`;
+  `TestDescendantFiguresAddUpWhatLiesBelow` adds two keys at once. Re-measured on the same seed
+  (`fde4d1659`, eight callers, load average 5 to 13 on 14 vCPUs): `group_by_parent_200_rollup`
+  P95 8 738 → 6 872 ms end to end, `DescendantFigures` one statement of 718 ms a call where four of
+  479 ms ran. Still eighteen times the 40 ms budget: the statement runs one path range per anchor,
+  40 200 anchors (40 000 rows and 200 heads), about two rows and seven value reads each.
+- **968** (premise, part 2): the grouping's 572 ms has no wrong plan. Its auto_explain plan
+  (`group_by_parent_200`) walks indexes at every step - `wi_board_on_level_status_idx` for the
+  heads, `wi_parent_idx` per head, `work_item_pkey` per row -, and its cost is the 40 000 wide rows
+  it answers: 40 000 lookups of the row, of its retention and of its visible custom fields, a final
+  sort of 16 MB spilled to disk, 323 236 buffers. No index is added. Re-measured 531 ms, P95 5 134 ms
+  end to end; where the rest of the end-to-end time goes is not measured call by call.
+- **969** (premise, false; part 3 not done): the web app's list grouped by parent has no per-group
+  *show more*. It pages the groups (*Show more groups*, `items.loadMoreGroups`); a board's column
+  pages its cards (`items.loadMoreColumn`); a group of the list does not. Asking 50 rows a group
+  would put rows 51 to 200 of every group out of reach, which is a change of what a person sees,
+  so `limit_per_group: 200` stays (`ContainerView.svelte:1252`). Measured for the decision
+  (`group_by_parent_50`, `group_by_parent_50_rollup`): P95 474 ms (statement 196 ms) and 1 579 ms
+  (`DescendantFigures` 541 ms) - the roll-up stays over its budget because the 200 heads' subtrees
+  and the 10 000 rows remain anchors. Already today a group of more than 200 rows shows its first
+  200 with no way to the rest; its head's progress and figures are whole (the server's), and the
+  estimate sum says *of those shown*. For the owner: a per-group *show more* in the list, then a
+  smaller first page.
+- **970** (finding, not fixed, by reading the code): the rows of groups read by *Show more groups*
+  are not drawn. `EntryList` groups `items.inCollection`, which reads only the first answer's
+  groups (`rowsOf`), while the later pages' groups sit in `#groupPages`; their heads arrive, their
+  rows do not. Reachable only past 200 parents; no walk covers it; not run in the browser.
+- **971** (finding 965's answer): the 38 rows of `docs/evidence/COVERAGE-2026-09-18.md` that named a
+  stage of the levels build, or pointed to one, now name the screen and control (26 rows) or say
+  that no screen sends the operation and which door serves it (12: `DeleteLevel`, the restore and
+  history of releases, sprints, time records, goals and dashboards, `ListPostHistory`), in
+  `d79a0b277`. The twelve are not promised by any stage; they are for the owner.
 - **966** (premise): UC-DOC-07 check 6 is cited by `notesbase`'s *My notes* walk, which runs with
   Planning on and the Wiki off, and by `ModuleGate_test.go`, which holds the notes' operations to
   no product; no walk runs with every product off.
@@ -197,10 +230,16 @@ and `HUBTASK_LOAD_EXPLAIN=1`, exit 0 (raw JSON in the steering session's scratch
 `make gate-data` and `make gate-upgrade` (v0.10.2 to `fbd7da16b` with this file edited, and back),
 one after another, each exit 0; `make generate` without diff.
 
+Third fixer (`25134b0eb`..`fde4d1659`): `make check` green on `25134b0eb` and on `fde4d1659`;
+`make generate` without diff; `make gate-docs` green; `make gate-integration` exit 0;
+`TestViewsAtScale` at 10⁶ with the four grouped paths and `HUBTASK_LOAD_EXPLAIN=1`, exit 0 (raw
+JSON in the steering session's scratchpad, `final/after/`). Not run: the web app's checks and walks
+(no web file changed), `make gate-data` and `make gate-upgrade` (no migration).
+
 ### Next step
 
-The steering session's full checkpoint, then the push. Choice 960 (T-3) waits for the owner;
-finding 965 is open.
+The steering session's full checkpoint, then the push. Choice 960 (T-3) and premises 969-971 wait
+for the owner.
 
 ## Decisions
 

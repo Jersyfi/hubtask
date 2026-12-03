@@ -445,8 +445,12 @@ refused, no server error. **A grouped answer at its bounds, measured on 2026-12-
 of 200 stories, four custom number fields over every story and sub-task; `make capacity`,
 `group_by_parent_200`): eight callers held P95 5 127 ms end to end without `rollup`, the grouping's
 statement 572 ms; with four `rollup` figures 8 738 ms, `DescendantFigures` 479 ms a statement under
-auto_explain, run once per key. Both are far over SLO-2 and the roll-up's 40 ms; the web app's
-list grouped by parent asks this shape (200 a group, its figures). Not bounded yet.
+auto_explain, run once per key. **With every key in one statement**, measured the same day: P95
+6 872 ms with `rollup`, its one statement 718 ms a call; 5 134 ms without, the grouping's statement
+531 ms, whose plan is right and whose cost is the 40 000 rows it answers. At 50 rows a group: P95
+474 ms (statement 196 ms), with `rollup` 1 579 ms (`DescendantFigures` 541 ms). All are over SLO-2
+or the roll-up's 40 ms; the web app's list grouped by parent asks 200 a group with its figures.
+Not bounded.
 The server's share there - the heads read with their progress, the rows, the
 readable collections read over 2 000 collections - is *not measured* call by call. *Without
 <level>* on an ancestor grouping's last page and the views at 10⁷ are *not measured*. A connector's reconciliation at volume is *not measured*. Every
