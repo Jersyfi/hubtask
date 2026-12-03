@@ -1922,6 +1922,22 @@ and FILE objects go, a connector's end at one is freed, and `CheckScene` relates
 connector's ends. A picture converted from an upload staged as an import is stored again as an
 attachment, and until the media reconciliation reclaims the import (§6.7) the workspace counts
 both.
+In the web app a board's pictures no longer give up after the first round's six tries
+(`apps/webapp/src/lib/whiteboards/media/pictures.ts`): four load at a time, those whose objects
+are in the view before those beside it, re-ordered as the view moves. A picture that fails is read
+once more through `engine.receive`, in the same place, so its answer can be read: bytes that arrive
+are drawn from themselves; a 429 is about the budget every download shares, so no picture loads
+before the answer's `Retry-After` (a second where it names none) and one at a time until one is
+drawn, while the refused picture rests by itself 1, 2, 4 … seconds to at most a minute; it is
+tried again while it stays on the stage; a picture that
+is gone (401, 403, 404, 410), bytes that are no picture, an infected or unscannable file, or a
+server failing three times in a row draws its place with "Cannot be shown", the last still tried
+after each rest; leaving the stage and coming back tries at once. A record still on its way
+(`PENDING`, `PENDING_SCAN`) is read again by itself after a pause that grows as a job's polls do
+(`pollDelay`, 0.5 s to 15 s); a record refused 429 is asked six times at most, then rests a minute;
+a record read is kept by its key and only when it changed; leaving a board gives up its queued
+reads. What the client cannot change is the server's budget for downloads: each is anonymous and
+counts against the address's bucket (`build-plan.md` §11).
 
 ---
 
