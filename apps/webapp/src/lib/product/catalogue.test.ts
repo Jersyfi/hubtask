@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -60,9 +61,28 @@ test('each product has one mark: #s10g\'s glyph where the icon set has it, the s
   for (const row of [...PRODUCTS, ...HUB_TOOLS]) assert.equal(row.icon, markOf(row.module as Parameters<typeof markOf>[0]).icon, `${row.module}'s sidebar row draws another mark than its card`);
 });
 
+// One colour per product, the navigation's. A card's `product` draws the alias token, so the alias
+// is followed to the label pair it names.
+test('each product\'s card draws the colour of its sidebar row and its head band', () => {
+  const tokens = JSON.parse(readFileSync(new URL('../../../../../packages/design-system/tokens/tokens.json', import.meta.url), 'utf8')) as {
+    semantic: Record<'light' | 'dark', { product: Record<string, { surface: { $value: string }; ink: { $value: string } }> }>;
+  };
+  const colourOf = (mark: ReturnType<typeof markOf>, theme: 'light' | 'dark'): string | undefined => {
+    if (mark.product === undefined) return mark.colorToken;
+    const { surface, ink } = tokens.semantic[theme].product[mark.product]!;
+    const surfaceLabel = /^\{semantic\.\w+\.label\.(\w+)\.bg\}$/.exec(surface.$value)?.[1];
+    assert.equal(ink.$value, `{semantic.${theme}.label.${surfaceLabel}.fg}`, `product.${mark.product}'s ink and surface are not one label pair`);
+    return surfaceLabel;
+  };
+  for (const row of PRODUCTS) {
+    for (const theme of ['light', 'dark'] as const) {
+      assert.equal(colourOf(markOf(row.module as Parameters<typeof markOf>[0]), theme), row.color, `${row.module}'s card is not drawn in its sidebar row's ${row.color} (${theme})`);
+    }
+  }
+});
+
 test('the cards carry the catalogue\'s marks and cores (#s10g)', () => {
   assert.deepEqual(BASE.map((each) => [each.key, each.mark.icon, each.mark.colorToken]), [['lists', 'list', 'slate'], ['notes', 'file-text', 'slate']]);
-  assert.equal(markOf('INSIGHT').colorToken, 'lime', 'Insight takes the catalogue\'s lime');
   const core = (key: string) => SOURCE[productCodes(key).core];
   assert.equal(core('POSTS'), 'The product whole — posts, replies, reactions, read confirmations, scheduling; discussion and confirmation chosen per post');
   assert.equal(core('WHITEBOARD'), 'Boards — the live canvas, drawing together, templates, entry cards; history, export, files, backlinks');

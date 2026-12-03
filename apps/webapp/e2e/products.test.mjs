@@ -489,6 +489,8 @@ test('chromium: the hub\'s ＋ Add lists the products it does not use and may ad
   assert.equal(await card('Service desk').getByText('Also adds Workflows', { exact: true }).count(), 1, 'the desk does not say it also adds Workflows');
   assert.equal(await card('Posts').getByText('Needs nothing more', { exact: true }).count(), 1, 'the focal card does not say it needs nothing more');
   assert.match(await card('Posts').locator('footer').innerText(), /Adds to the sidebar:\s+Posts/);
+  // A product has one colour wherever it stands: Posts' card draws its sidebar row's red.
+  assert.equal(await card('Posts').locator('header [data-token]').getAttribute('data-token'), 'red', 'Posts\' card is not drawn in its sidebar row\'s colour');
   // Each card names the product it adds to the sidebar, Workflows included (#s10e).
   for (const name of ['Planning', 'Workflows', 'Service desk']) {
     assert.match(await card(name).locator('footer').innerText(), new RegExp(`Adds to the sidebar:\\s+${name}`), `${name}'s sidebar line`);

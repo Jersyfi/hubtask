@@ -11,6 +11,9 @@
 import type { IconName, ProductId } from '@hubtask/design-system/components';
 import type { ModuleOption, ModuleState } from '@hubtask/sync-engine';
 
+import { PRODUCTS } from '../navigation.ts';
+import { PRODUCT_TILES } from './tiles.ts';
+
 /** A product's mark: its own tile where the design system has one, else a label colour. */
 export interface ProductMark {
   readonly icon: IconName;
@@ -24,21 +27,20 @@ export const BASE = [
   { key: 'notes', mark: { icon: 'file-text', colorToken: 'slate' } },
 ] as const satisfies readonly { key: string; mark: ProductMark }[];
 
-const MARKS: Readonly<Record<ModuleState['module'], ProductMark>> = {
-  WORKFLOWS: { icon: 'git-branch', colorToken: 'violet' },
-  PLANNING: { icon: 'gantt', product: 'plans' },
-  KNOWLEDGE: { icon: 'book', product: 'pages' },
-  POSTS: { icon: 'megaphone', colorToken: 'magenta' },
-  WHITEBOARD: { icon: 'frame', product: 'whiteboards' },
-  SERVICE_DESK: { icon: 'headset', product: 'desk' },
-  ASSETS: { icon: 'box', product: 'assets' },
-  TIME: { icon: 'clock', product: 'time' },
-  GOALS: { icon: 'flag', product: 'goals' },
-  INSIGHT: { icon: 'gauge', colorToken: 'lime' },
-  AGENTS: { icon: 'bot', product: 'agents' },
-};
+/** Workflows has no sidebar row - workflows shape entries in every product - so its mark is its own. */
+const WORKFLOWS_MARK: ProductMark = { icon: 'git-branch', colorToken: 'violet' };
 
-export const markOf = (module: ModuleState['module']): ProductMark => MARKS[module];
+/**
+ * A product's mark is its sidebar row's: one glyph and one colour wherever it stands. Where the
+ * design system has the product's tile, its alias token, which names the same label pair as the
+ * row; else the row's label colour.
+ */
+export function markOf(module: ModuleState['module']): ProductMark {
+  const row = PRODUCTS.find((each) => each.module === module);
+  if (!row) return WORKFLOWS_MARK;
+  const product = PRODUCT_TILES[module];
+  return product ? { icon: row.icon, product } : { icon: row.icon, colorToken: row.color };
+}
 
 /** The products in the order *Administration → Products* draws them (#s10h): Workflows, Wiki, Posts, Planning, … */
 const ORDER: readonly ModuleState['module'][] = ['WORKFLOWS', 'KNOWLEDGE', 'POSTS', 'PLANNING', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'TIME', 'GOALS', 'INSIGHT', 'AGENTS'];

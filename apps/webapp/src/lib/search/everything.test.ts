@@ -80,7 +80,7 @@ test('a portfolio, a release and a sprint are asked where their module is on, an
   assert.equal(tileOf(hit('RELEASE', 'r')).product, 'plans');
   assert.equal(tileOf(hit('SPRINT', 's')).product, 'plans');
   assert.equal(tileOf(hit('PORTFOLIO', 'p')).product, 'goals');
-  assert.deepEqual(tileOf(hit('DASHBOARD', 'd')), { icon: 'gauge', color: 'lime' }, 'a dashboard carries Insight\'s mark');
+  assert.deepEqual(tileOf(hit('DASHBOARD', 'd')), { icon: 'gauge', color: 'blue' }, 'a dashboard carries Insight\'s mark, its sidebar row\'s blue');
   assert.deepEqual(['PORTFOLIO', 'RELEASE', 'SPRINT', 'FILE', 'COMMENT', 'ENTRY', 'GOAL'].map((kind) => saysItsKind(kind as Hit['kind'])), [true, true, true, true, true, false, false]);
 });
 
