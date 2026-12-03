@@ -6,7 +6,7 @@
 // approved - with no console error and no refused or failed answer on the way. The screen as
 // user-experience.md §7.6 draws it: the week's figure and its days in the head, a timer left running
 // past a day recorded until a time on its start's day, an empty week that says what to do, and a
-// phone that scrolls nothing sideways.
+// phone that scrolls nothing sideways. A record's history opens from its row (UC-WRK-50 check 19).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -458,3 +458,56 @@ test('chromium: time - the first visit\'s mark at the head\'s create act keeps i
   const done = await mark.getByRole('button', { name: 'Got it' }).boundingBox();
   assert.ok(next && done && Math.abs(next.y - done.y) < 2, 'the mark\'s buttons are not on one row');
 });
+
+/** The steps of an open history, each as its sentence and its fields: what a person reads. */
+const historyRead = (list) => list.getByRole('listitem').evaluateAll((all) => all.map((each) => [
+  each.querySelector('p')?.textContent?.trim(),
+  [...each.querySelectorAll('dt')].map((term) => `${term.textContent?.trim()}: ${term.nextElementSibling?.textContent?.trim()}`),
+]));
+
+// UC-WRK-50 check 19: a time record's history, from its row's ⋯ and on a phone from its line - the
+// time as h:mm, the kind of work and the entry by their names, billable as yes or no.
+for (const width of [1280, 390]) {
+  test(`chromium: ${width} px - a time record's history names the time, the kind of work and the entry`, async (t) => {
+    const browser = await sharedChromium(t);
+    const record = {
+      id: '01a0e2e0-0000-7000-8000-00000000b901', account_id: ACCOUNT.id, entry_id: ENTRY.id, work_type: 'work', day: today, started_at: null,
+      minutes: 105, note: '', billable: false, source: 'MANUAL', corrects: null, created_at: `${today}T08:00:00Z`, updated_at: `${today}T09:00:00Z`, version: 2,
+      collection_id: COLLECTION.id, hub_id: HUB.id, entry_title: ENTRY.title,
+    };
+    const step = (n, action, changes) => ({ id: `01a0e2e0-0000-7000-8000-00000000b9${n}0`, action, actor: { type: 'USER', id: ACCOUNT.id }, occurred_at: `${today}T0${7 + n}:00:00Z`, changes });
+    const history = { data: [
+      step(2, 'time_record.updated', [{ field: 'billable', from: 'true', to: 'false' }, { field: 'minutes', from: '90', to: '105' }]),
+      step(1, 'time_record.logged', [{ field: 'billable', from: '', to: 'true' }, { field: 'entry_id', from: '', to: ENTRY.id }, { field: 'minutes', from: '', to: '90' }, { field: 'work_type', from: '', to: 'work' }]),
+    ], page: { next_cursor: null, has_more: false } };
+    const backend = timeBackend({ held: [record] });
+    const asked = [];
+    const walk = await productWalk(browser, {
+      modules: ['TIME'], width, height: width < 600 ? 844 : 900, isMobile: width < 600,
+      answer: (method, path, ...rest) => {
+        if (method !== 'GET' || path !== `/time-records/${record.id}/history`) return backend(method, path, ...rest);
+        asked.push(path);
+        return { json: history };
+      },
+    });
+    t.after(walk.close);
+    const { page } = walk;
+
+    await page.goto(`${served.origin}/time`);
+    if (width < 600) {
+      await page.getByRole('button', { name: `History of ${ENTRY.title}` }).click();
+    } else {
+      await page.getByRole('button', { name: `More for ${ENTRY.title}` }).click();
+      await page.getByRole('menuitem', { name: 'History' }).click();
+    }
+    const told = page.getByRole('dialog', { name: 'History' }).getByRole('list', { name: `History of ${ENTRY.title}` });
+    await told.waitFor({ timeout: 5_000 });
+    assert.deepEqual(await historyRead(told), [
+      ['You changed the record', ['Billable: yes → no', 'Time: 1:30 → 1:45']],
+      ['You recorded the time', ['Billable: set to yes', `Entry: set to ${ENTRY.title}`, 'Time: set to 1:30', 'Kind of work: set to Work']],
+    ]);
+    assert.deepEqual(asked, [`/time-records/${record.id}/history`]);
+    assert.deepEqual(walk.errors(), []);
+    assert.deepEqual(walk.unstubbed(), []);
+  });
+}
