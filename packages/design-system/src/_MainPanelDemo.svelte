@@ -28,7 +28,7 @@
           <div class="stack">
             <SearchField label="Search products" isLabelHidden placeholder="Search products" clearLabel="Clear" bind:value={query} />
             <div class="cards">
-              <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="magenta" isFocal need="Needs nothing more" sidebarLabel="Adds to the sidebar:" sidebarName="Posts" addLabel="Add" onAdd={() => {}} />
+              <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="red" isFocal need="Needs nothing more" sidebarLabel="Adds to the sidebar:" sidebarName="Posts" addLabel="Add" onAdd={() => {}} />
               <ProductCard name="Whiteboards" line="Drawing, retrospectives, workshops." icon="frame" product="whiteboards" sidebarLabel="Adds to the sidebar:" sidebarName="Whiteboards" addLabel="Add" onAdd={() => {}} />
               <ProductCard name="Planning" line="Projects with dates, sprints or both." icon="calendar" product="plans" sidebarLabel="Adds to the sidebar:" sidebarName="Planning" addLabel="Add" onAdd={() => {}} />
             </div>

@@ -24,7 +24,7 @@
     <ProductCard name="Planning" line="Projects with dates, sprints or both." icon="calendar" product="plans" sidebarLabel="Adds to the sidebar:" sidebarName="Planning" addLabel="Add" onAdd={() => {}} />
     <ProductCard name="Goals" line="Goals, key results, portfolios and a roadmap." icon="flag" product="goals" />
   {:else if mode === 'need'}
-    <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="magenta" isFocal need="Needs nothing more" sidebarLabel="Adds to the sidebar:" sidebarName="Posts" addLabel="Add" onAdd={() => {}} />
+    <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="red" isFocal need="Needs nothing more" sidebarLabel="Adds to the sidebar:" sidebarName="Posts" addLabel="Add" onAdd={() => {}} />
     <ProductCard name="Service desk" line="Answering requests through a portal and queues." icon="inbox" product="desk" need="Also adds Workflows" sidebarLabel="Adds to the sidebar:" sidebarName="Service desk" addLabel="Add" onAdd={() => {}} />
   {:else if mode === 'feet'}
     <!-- Administration → Products, scene #s10h: what is always there, and what hubs may switch on. -->
@@ -35,7 +35,7 @@
       <Switch label="Allowed" hint="Hubs may switch it on." checked />
       {#snippet footAct()}<Button size="sm" aria-expanded="false">Options <Icon name="chevron-down" size="sm" /></Button>{/snippet}
     </ProductCard>
-    <ProductCard level={2} name="Posts" line="Announcements people confirm they read." icon="send" colorToken="magenta" footNote="In use in 2 hubs">
+    <ProductCard level={2} name="Posts" line="Announcements people confirm they read." icon="send" colorToken="red" footNote="In use in 2 hubs">
       <Switch label="Allowed" hint="Hubs may switch it on." checked />
     </ProductCard>
   {:else if mode === 'back'}
@@ -61,7 +61,7 @@
       {#snippet footAct()}<Button size="sm" aria-expanded="false">Options <Icon name="chevron-down" size="sm" /></Button>{/snippet}
     </ProductCard>
   {:else}
-    <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="magenta" sidebarLabel="Adds to the sidebar:" sidebarName="Posts" addLabel="Add" onAdd={() => (added = [...added, 'posts'])} isAdded={added.includes('posts')} addedLabel="Added" />
+    <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="red" sidebarLabel="Adds to the sidebar:" sidebarName="Posts" addLabel="Add" onAdd={() => (added = [...added, 'posts'])} isAdded={added.includes('posts')} addedLabel="Added" />
     <ProductCard name="Time" line="Recording time on work." icon="timer" product="time" sidebarLabel="Adds to the sidebar:" sidebarName="Time" addLabel="Add" onAdd={() => (added = [...added, 'time'])} isAdded={added.includes('time')} addedLabel="Added" />
   {/if}
 </div>
