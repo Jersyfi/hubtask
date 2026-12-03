@@ -160,7 +160,7 @@ func levelKeysOf(t *testing.T, data any) []string {
 	return keys
 }
 
-// UC-WRK-47 checks 2, 10 and 12 and "where it ends" against the database, through REST and MCP:
+// UC-WRK-47 checks 2, 10, 12 and 14 and "where it ends" against the database, through REST and MCP:
 // where Own levels is not in use a hub's level is refused module.option_off through both doors
 // and nothing is written, the system levels listed alike; once it is, the level both doors make
 // is listed alike by both, an entry made on it answers its level through both, and a create

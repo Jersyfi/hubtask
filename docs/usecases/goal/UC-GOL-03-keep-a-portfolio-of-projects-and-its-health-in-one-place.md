@@ -76,4 +76,4 @@ Ana's update "late, at risk" makes the programme at risk.
 
 ## Today
 
-* Check 11: not met — the level chosen in the roadmap's view settings in the web app, stage S7.
+* Check 11: not met — the roadmap's view settings in the web app offer no level to draw the bars at; the roadmap draws the entries without a parent.

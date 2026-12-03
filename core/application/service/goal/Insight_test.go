@@ -13,7 +13,8 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
-// The ten dashboard and digest operations are Insight's (application.md §3.4).
+// The ten dashboard and digest operations are Insight's, not Goals' (application.md §3.4,
+// UC-GOL-04 check 24).
 func TestTheDashboardOperationsAreInsights(t *testing.T) {
 	s, _, _, _ := newSteward(t)
 	for _, d := range []usecase.Descriptor{
@@ -42,8 +43,9 @@ func (g *goalsAt) RequireOption(_ context.Context, _ appshared.ActorContext, hub
 	return nil
 }
 
-// A dashboard's goals widget reads Goals' data: where Goals is off at the dashboard's place that
-// widget alone answers module.off, and the others still draw (application.md §3.4).
+// UC-GOL-04 check 24: a dashboard's goals widget reads Goals' data: where Goals is off at the
+// dashboard's place that widget alone answers module.off, and the others still draw
+// (application.md §3.4).
 func TestAGoalsWidgetAloneAnswersGoalsOffWhereGoalsIsOff(t *testing.T) {
 	s, _, _, _ := newSteward(t)
 	products := &goalsAt{off: map[shared.ID]bool{hubA: true}}

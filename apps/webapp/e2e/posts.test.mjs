@@ -24,7 +24,8 @@
 // post is for read them is proven by Posts_test.go.
 //
 // Every walk here runs in a hub that uses Posts and not the Wiki: Posts needs nothing but the base's
-// notes (UC-WRK-50 check 5), with Posts_test.go proving the server's half.
+// notes (UC-WRK-50 check 5, UC-DOC-17 check 8, UC-DOC-18 check 7), with Posts_test.go proving the
+// server's half.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

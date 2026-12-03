@@ -139,6 +139,7 @@ func TestTheFirstOwnLevelWritesTheSystemRowsAndAMoveWritesOneKey(t *testing.T) {
 	}
 }
 
+// UC-WRK-47 check 9: the bounds count the levels in use, an archived one left out.
 func TestTheBoundsLeaveArchivedLevelsOut(t *testing.T) {
 	ctx := context.Background()
 	seedLevelTenants(ctx, t, adminPool(ctx, t))

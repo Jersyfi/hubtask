@@ -38,4 +38,4 @@ After the retro, Emil pins a comment to the sticky note "Deploys take too long" 
 
 ## Today
 
-* Check 7: not met — the web app offers pins, threads and comments whether or not *Comments* is in use, levels concept stage S9.
+* Check 7: not met — the web app offers pins, threads and comments whether or not *Comments* is in use.

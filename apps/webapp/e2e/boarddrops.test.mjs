@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// The writing drop (scene #s10c): UC-WRK-50 check 3. A board grouped by done, by person, by label,
+// The writing drop (scene #s10c): UC-WRK-50 check 3, UC-WRK-17 check 2. A board grouped by done, by person, by label,
 // by due date, by type, by a choice field or by the parent writes the group a card is dropped on
 // through `:drop-on-group`, by the pointer and by the card's menu; Overdue and Later take no card
 // and say why before anything is written. Grouped by due date, the board says whose calendar ends

@@ -5,9 +5,9 @@ context: servicedesk
 actors: [PE-handler, PE-requester]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-11, P-18]
-state: partial
+state: verified
 tasks: []
-checked_by: [core/domain/model/servicedesk/Approval_test.go, core/application/service/servicedesk/Approvals_test.go, test/integration/service_desk_approval_test.go, core/application/service/notification/RecordApproval_test.go, apps/webapp/src/lib/servicedesk/approvals.test.ts, core/application/service/servicedesk/PortalApprovals_test.go, core/domain/model/integration/ChatLink_test.go, core/application/service/chatbot/Approvals_test.go, infrastructure/chatbot/Tell_test.go, presentation/worker/ChatApprovalCard_test.go, test/integration/chat_bot_test.go, apps/webapp/e2e/servicedeskwalk.test.mjs, apps/webapp/src/lib/portal/portal.test.ts, apps/webapp/e2e/portal-frame.test.mjs, core/application/service/setting/ModuleGate_test.go, core/application/service/servicedesk/ApprovalReminders_test.go]
+checked_by: [core/domain/model/servicedesk/Approval_test.go, core/application/service/servicedesk/Approvals_test.go, test/integration/service_desk_approval_test.go, core/application/service/notification/RecordApproval_test.go, apps/webapp/src/lib/servicedesk/approvals.test.ts, core/application/service/servicedesk/PortalApprovals_test.go, core/domain/model/integration/ChatLink_test.go, core/application/service/chatbot/Approvals_test.go, infrastructure/chatbot/Tell_test.go, presentation/worker/ChatApprovalCard_test.go, test/integration/chat_bot_test.go, apps/webapp/e2e/servicedeskwalk.test.mjs, apps/webapp/src/lib/portal/portal.test.ts, apps/webapp/e2e/portal-frame.test.mjs, core/application/service/setting/ModuleGate_test.go, core/application/service/servicedesk/ApprovalReminders_test.go, apps/webapp/e2e/approvalsinbox.test.mjs, apps/webapp/src/lib/navigation.test.ts]
 ---
 
 # Approve or decline, with a reason
@@ -34,7 +34,3 @@ Mehmet is the manager named on Jonas's laptop request. His list shows it waiting
 
 * The portal shows what waits for the reader's yes and the trail of those approvals; it opens no entry of the team's.
 * Chat decides by command; a platform's own buttons on the card are not built.
-
-## Today
-
-* Check 7: not met — the web app still lists approvals only where the Service desk is on, levels concept stage S9.

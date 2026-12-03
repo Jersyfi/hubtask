@@ -5,9 +5,9 @@ context: knowledge
 actors: [PE-person, PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-18]
-state: partial
+state: verified
 tasks: []
-checked_by: [core/domain/model/knowledge/Access_test.go, core/application/service/knowledge/Access_test.go, core/application/service/knowledge/AccessDoors_test.go, core/application/service/work/Links_test.go]
+checked_by: [core/domain/model/knowledge/Access_test.go, core/application/service/knowledge/Access_test.go, core/application/service/knowledge/AccessDoors_test.go, core/application/service/work/Links_test.go, core/application/service/setting/ModuleGate_test.go, apps/webapp/e2e/notesbase.test.mjs]
 ---
 
 # Keep notes only I can read
@@ -34,7 +34,3 @@ Anna opens *My notes* and writes in today's note what she wants to raise with he
 * A restriction names people, not groups; the hub's roles decide whether a person named may write.
 * A restricted page is read from the server only; it is not kept on a device for reading offline.
 * A summary of a hub's pages counts a restricted page without naming it.
-
-## Today
-
-* Check 6: not met — the personal space is refused while Knowledge is off; built by the levels concept, stages S4 and S10.

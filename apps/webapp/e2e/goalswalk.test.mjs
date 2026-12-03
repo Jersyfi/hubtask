@@ -199,7 +199,7 @@ test('chromium: goals from nothing - a period, a goal, a check-in, a change, a d
   assert.deepEqual(walk.unstubbed(), []);
 });
 
-// UC-WRK-50 check 15: a hub without Goals reports. Insight is the hub's own row and the workspace's
+// UC-WRK-50 check 15, UC-GOL-04 check 24: a hub without Goals reports. Insight is the hub's own row and the workspace's
 // own product; its dashboards are no longer a tab of Goals, and their old addresses lead there.
 test('chromium: a hub without Goals finds its dashboards under Insight, makes one there, and the old addresses lead there', async (t) => {
   const browser = await sharedChromium(t);

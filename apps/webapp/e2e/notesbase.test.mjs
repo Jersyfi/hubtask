@@ -187,7 +187,7 @@ test('the note\'s history reads an earlier version and brings it back without th
   assert.deepEqual(failures, []);
 });
 
-// UC-DOC-19 check 2: *My notes* is a place of *For you* where the workspace allows private hubs,
+// UC-DOC-19 check 2, UC-DOC-07 check 6: *My notes* is a place of *For you* where the workspace allows private hubs,
 // a workspace of one person included, which offers nobody *Private* (UC-ID-16 check 8); where it
 // does not allow them, the row is absent and the page reached by an old link says so, failing nothing.
 const ONE = { several_people: false, private_hubs_offered: false };

@@ -37,4 +37,4 @@ Lena's workflow for purchases has a step *Approve* from *Asked* to *Ordered*. Sh
 
 ## Today
 
-* Check 7: not met — the web app's workflow designer offers an approval whether or not *Approvals* is in use, levels concept stage S9.
+* Check 7: not met — the web app's workflow designer offers an approval whether or not *Approvals* is in use.

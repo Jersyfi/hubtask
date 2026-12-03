@@ -5,9 +5,9 @@ context: work
 actors: [PE-admin, PE-member, PE-planner, PE-person, PE-agent, PE-scripter, PE-integrator]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-05, P-06, P-07, P-08, P-12, P-17]
-state: specified
+state: verified
 tasks: []
-checked_by: [apps/webapp/e2e/levelviews.test.mjs, apps/webapp/e2e/ladder.test.mjs, core/application/service/work/ExportItems_test.go, presentation/rest/ExportController_test.go, apps/webapp/e2e/parentacross.test.mjs, test/integration/entry_level_doors_test.go, core/application/service/work/ChangeEntryLevel_test.go]
+checked_by: [apps/webapp/e2e/levelviews.test.mjs, apps/webapp/e2e/ladder.test.mjs, core/application/service/work/ExportItems_test.go, presentation/rest/ExportController_test.go, apps/webapp/e2e/parentacross.test.mjs, test/integration/entry_level_doors_test.go, core/application/service/work/ChangeEntryLevel_test.go, core/application/service/work/LadderGate_test.go, test/integration/level_repository_test.go, test/integration/levels_doors_test.go, apps/webapp/e2e/levels.test.mjs, apps/webapp/src/lib/data/levelorder.test.ts, test/integration/ladder_change_test.go, test/integration/board_level_change_test.go, core/application/service/level/Preview_test.go, cmd/hubctl/ItemLevel_test.go, core/application/service/config/Levels_test.go, core/domain/model/work/Level_test.go, core/domain/model/work/Ladder_test.go, core/application/service/work/CompleteWorkItem_test.go, core/application/service/work/CompletionRule_test.go, core/application/service/work/SetContainerStructure_test.go]
 ---
 
 # Break our work down in our own levels
@@ -90,20 +90,3 @@ an epic through the API by its key.
   that cut across the tree.
 * Custom fields keep applying by shape; an entry type's form says which of them its level shows.
 * Seeing work by level and by parent is [UC-WRK-49](./UC-WRK-49-see-our-work-by-level-and-by-parent.md).
-
-## Today
-
-* Check 1: not met — no door lists levels as rows today; they are built by the levels concept, stage S1.
-* Check 2: not met — the level editor and *Own levels*, stages S1 (server) and S6 (web app).
-* Check 3: not met — the ladder's rules, stages S1 and S6.
-* Check 4: not met — the ladder decides placement and the refusals carry the level, stages S1 and S6.
-* Check 5: not met — a ladder per hub or collection, stages S1 and S6.
-* Check 6: not met — the preview with *Hide* and *Move to*, stages S1 and S6.
-* Check 8: not met — the roll-up twelve levels up, stage S1.
-* Check 9: not met — the lock and the bounds, stages S1 and S6.
-* Check 10: not met — every door on any level, stage S1.
-* Check 12: not met — the default level on create, stage S1.
-* Check 13: not met — the board's level on a ladder, stages S1 and S6.
-* Check 14: not met — an entry without a type on an own level, stage S1.
-* Check 15: not met — the keys and the rank order, stages S1 and S6.
-* Check 16: not met — the release gate, stages S1 and S6.

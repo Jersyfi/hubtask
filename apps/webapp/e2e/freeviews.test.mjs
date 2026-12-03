@@ -184,7 +184,7 @@ async function openAdd(page, bar) {
   return menu;
 }
 
-test('chromium: the ＋ of a plain list offers every layout and adds a board grouped by open and done, for me (UC-WRK-50 check 2)', async (t) => {
+test('chromium: the ＋ of a plain list offers every layout and adds a board grouped by open and done, for me (UC-WRK-50 check 2, UC-WRK-05 check 11)', async (t) => {
   const { page, bar, written, errors } = await plainList(t);
   const menu = await openAdd(page, bar);
   const layouts = await menu.locator('[data-layout]').evaluateAll((rows) => rows.map((row) => row.textContent.trim()));
@@ -287,7 +287,7 @@ test('chromium: a plain list\'s own Board is grouped by Open and Done and says t
 
 const writesOf = (written, part) => written.filter((each) => each.method !== 'GET' && each.path.includes(part));
 
-test('chromium: the board\'s panel gives a plain list columns of its own stages, one of them meaning done (UC-WRK-50 check 4)', async (t) => {
+test('chromium: the board\'s panel gives a plain list columns of its own stages, one of them meaning done (UC-WRK-50 check 4, UC-WRK-05 check 11)', async (t) => {
   const columns = columnsServer('NONE');
   const { page, bar, written, errors } = await plainList(t, { columns });
   await boardPanel(page, bar);
@@ -358,7 +358,7 @@ test('chromium: a write after columns:add that fails is named, and what was made
   assert.deepEqual(errors().filter((each) => !/Unprocessable Entity/.test(each.message)), [], 'nothing fails but the refused column');
 });
 
-test('chromium: the board\'s panel takes a list\'s columns away, previewed first; the list and every view stay (UC-WRK-50 check 4)', async (t) => {
+test('chromium: the board\'s panel takes a list\'s columns away, previewed first; the list and every view stay (UC-WRK-50 check 4, UC-WRK-05 check 13)', async (t) => {
   const columns = columnsServer('COLUMNS');
   const { page, bar, written, errors } = await plainList(t, { columns });
   await boardPanel(page, bar);

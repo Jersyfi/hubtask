@@ -496,7 +496,7 @@ type boardOn string
 
 func (b boardOn) Level(context.Context, shared.ID) (string, error) { return string(b), nil }
 
-// UC-WRK-49 check 6: where the collection's board stands on a level, the backlog offers that
+// UC-WRK-49 check 6, UC-PLN-06 check 2: where the collection's board stands on a level, the backlog offers that
 // level's open entries grouped by parent - each group in its parent's order, a parent the reader
 // cannot read as the one UNAVAILABLE group, the entries without a parent last.
 func TestTheBacklogOffersTheBoardsLevelGroupedByParent(t *testing.T) {

@@ -19,7 +19,7 @@ import (
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
 )
 
-// UC-WRK-47 and contract §3.2 against the database: B's type sits on B's own level and reads its
+// UC-WRK-47, UC-FLW-01 check 1 and contract §3.2 against the database: B's type sits on B's own level and reads its
 // level_key back; a type taking that level's key is refused entry_types.key_taken; a level only
 // A has is unknown to B, and A does not read B's type.
 func TestATypeOnAnOwnLevelIsStoredAndKeptApartFromItsKey(t *testing.T) {

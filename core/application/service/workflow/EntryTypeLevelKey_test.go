@@ -33,7 +33,7 @@ func (l *levelKeys) Find(_ context.Context, key string) (work.LevelDefinition, e
 	return level, nil
 }
 
-// UC-WRK-47 at the server (contract §2, §3.2): a type's key is never a level's, and a type sits
+// UC-WRK-47, UC-FLW-01 check 1 at the server (contract §2, §3.2): a type's key is never a level's, and a type sits
 // on one level of its own shape, of the workspace or of its own hub, or on every level of it.
 func TestATypeSitsOnALevelOfItsShapeAndNeverTakesALevelsKey(t *testing.T) {
 	otherHub := shared.MustParseID("018f0000-0000-7000-8000-00000000a0b1")

@@ -34,4 +34,4 @@ Mehmet is on leave for two weeks and hands his approvals to Lena from Monday to 
 
 ## Today
 
-* Check 3: not met — the web app still offers the delegation only where the Service desk is on, levels concept stage S9.
+* Check 3: not met — the web app offers the delegation on a person's profile only where the Service desk is on.

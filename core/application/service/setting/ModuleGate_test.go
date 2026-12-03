@@ -387,7 +387,7 @@ func TestTheGateReadsAFlagOptionByItsFlagAndAHubOnlyNarrowsIt(t *testing.T) {
 	}
 }
 
-// Application §3.3: notes are the base, and a part of a note that is the Wiki's core - the page
+// Application §3.3, UC-DOC-07 check 6: notes are the base, and a part of a note that is the Wiki's core - the page
 // tree, templates, a cover - is refused module.off at its path where the Wiki is off, while the
 // rest of the operation passes.
 func TestTheWikisInputsOfANoteAreRefusedWhereTheWikiIsOff(t *testing.T) {

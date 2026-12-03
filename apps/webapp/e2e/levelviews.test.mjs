@@ -675,7 +675,7 @@ async function sprintBacklog(t, { isEmpty = false, width = 1440, height = 900, i
   return { ...walk, reads };
 }
 
-test('chromium: the sprint backlog offers the stories grouped by their epic, Not available without a link, Without Epic last, and keeps its rank (UC-WRK-49 check 6)', async (t) => {
+test('chromium: the sprint backlog offers the stories grouped by their epic, Not available without a link, Without Epic last, and keeps its rank (UC-WRK-49 check 6, UC-PLN-06 check 2)', async (t) => {
   const { page, written, errors } = await sprintBacklog(t);
   const backlog = page.locator('[data-backlog]');
   await backlog.getByRole('link', { name: 'Split payment between two cards', exact: true }).waitFor({ timeout: 5_000 });

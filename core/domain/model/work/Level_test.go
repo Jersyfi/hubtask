@@ -207,8 +207,8 @@ func TestTheRankKeepsTheShapesInOrder(t *testing.T) {
 	}
 }
 
-// D-2, L-1: thirty levels in use at most, an archived one not counted; ten of a hub's own; the
-// installation's bound where tighter.
+// D-2, L-1, UC-WRK-47 check 9: thirty levels in use at most, an archived one not counted; ten of a
+// hub's own; the installation's bound where tighter.
 func TestTheBoundsOfTheLevels(t *testing.T) {
 	levels := SystemLevels()
 	rank := "b"

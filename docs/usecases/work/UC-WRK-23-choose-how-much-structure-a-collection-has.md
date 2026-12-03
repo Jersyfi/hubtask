@@ -42,4 +42,4 @@ In `D1` the person creates the collection "Groceries" and picks the preset *List
 
 ## Today
 
-* Check 11: not met — the view bar's ＋, stage S7.
+* Check 11: not met — the view bar's ＋ offers every layout, also one the workspace or the hub has taken out.

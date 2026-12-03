@@ -132,8 +132,8 @@ func TestAddingColumnsAtTheLimitPlacesInline(t *testing.T) {
 	}
 }
 
-// Refused: a collection with columns, a workflow running for tasks, a hub, and whoever may not
-// shape the collection - nothing written in each case.
+// Refused (UC-WRK-05 check 11): a collection with columns, a workflow running for tasks, a hub,
+// and whoever may not shape the collection - nothing written in each case.
 func TestAddingColumnsIsRefused(t *testing.T) {
 	tests := []struct {
 		name    string

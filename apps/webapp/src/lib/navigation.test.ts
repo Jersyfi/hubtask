@@ -131,7 +131,7 @@ test('capture is an act in the primary group, drawn only where asked, between Se
   assert.deepEqual(capture?.routes, []);
 });
 
-// UC-SVC-09 check 1, UC-WRK-50 check 15: what waits for the reader's yes is a place of the column
+// UC-SVC-09 checks 1 and 7, UC-WRK-50 check 15: what waits for the reader's yes is a place of the column
 // where Workflows is on, with or without the service desk, and the drawer's on a phone.
 test('the approvals are a place where Workflows is on, without the service desk', () => {
   assert.ok(!primary({ hasJumble: true }).some((destination) => destination.id === 'approvals'));

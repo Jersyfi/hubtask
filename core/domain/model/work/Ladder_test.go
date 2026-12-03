@@ -28,7 +28,7 @@ func agileBound(maxLadder int) StructureBound {
 	return NewStructureBound(withTaskHoldingActivities(), withTaskHoldingActivities()).WithLevels(agileRank(), maxLadder)
 }
 
-// D-3: the ladder's rules, each refusal with its code.
+// D-3, UC-WRK-47 check 3: the ladder's rules, each refusal with its code.
 func TestALadderHoldsTheLevelRules(t *testing.T) {
 	epic := Level{Key: "epic", Children: []string{"feature"}, Standalone: true, Board: true}
 	feature := Level{Key: "feature", Children: []string{"task"}}
@@ -173,6 +173,7 @@ func TestAStoredLadderKeepsEveryRungOfAShape(t *testing.T) {
 	}
 }
 
+// UC-WRK-47 check 9: the installation bounds a ladder, never above eight.
 func TestTheLaddersBoundIsAtMostEight(t *testing.T) {
 	if got := MaxLadder(); got != MaxLadderLevels {
 		t.Errorf("unset, the bound is %d", got)

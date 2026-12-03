@@ -270,7 +270,7 @@ test('chromium: the palette finds Levels before the administration was opened (U
   assert.equal(found, true, 'the palette offers Levels');
 });
 
-test('chromium: New type picks one of the workspace\'s levels by its name, in rank order, and sends it (scene #s3)', async (t) => {
+test('chromium: New type picks one of the workspace\'s levels by its name, in rank order, and sends it (scene #s3, UC-FLW-01 check 1)', async (t) => {
   const { page, written, errors } = await editor(t, {
     path: '/administration/types',
     answer: (method, path, body) => (path === '/entry-types' && method === 'POST'

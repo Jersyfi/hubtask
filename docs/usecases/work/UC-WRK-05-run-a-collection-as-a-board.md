@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-06, P-08, P-11, P-13]
 state: partial
 tasks: [B-09, F2-11, F2-12, F9-07, F10-11]
-checked_by: [test/integration/structure_test.go, core/domain/model/work/Bucket_test.go, apps/webapp/e2e/board.test.mjs, apps/webapp/e2e/container.test.mjs, apps/webapp/e2e/entrybyrole.test.mjs, apps/webapp/e2e/boardlevels.test.mjs, apps/webapp/src/lib/entries/boardlevel.test.ts, apps/webapp/e2e/entryhead.test.mjs, apps/webapp/e2e/viewpanel.test.mjs, apps/webapp/src/lib/workspace/unusedColumns.test.ts, core/application/service/work/SwitchBoard_test.go, core/application/service/work/WorkflowsOffBoard_test.go, apps/webapp/src/lib/entries/statechip.test.ts]
+checked_by: [test/integration/structure_test.go, core/domain/model/work/Bucket_test.go, apps/webapp/e2e/board.test.mjs, apps/webapp/e2e/container.test.mjs, apps/webapp/e2e/entrybyrole.test.mjs, apps/webapp/e2e/boardlevels.test.mjs, apps/webapp/src/lib/entries/boardlevel.test.ts, apps/webapp/e2e/entryhead.test.mjs, apps/webapp/e2e/viewpanel.test.mjs, apps/webapp/src/lib/workspace/unusedColumns.test.ts, core/application/service/work/SwitchBoard_test.go, core/application/service/work/WorkflowsOffBoard_test.go, apps/webapp/src/lib/entries/statechip.test.ts, apps/webapp/e2e/freeviews.test.mjs, core/application/service/work/AddColumns_test.go]
 ---
 
 # Run a collection as a board
@@ -93,5 +93,3 @@ column at a time.
 
 * Check 2: not met in the web app — the board never reorders columns; they stay in creation order unless reordered through the API.
 * Check 9: partly met — each column names its statuses and *Ohne Spalte* stands folded and takes drops; the mapping is changed per status in the scheme change's preview, not yet walked on screen, and not on the board itself.
-* Check 11: not met — a list is shown as a board from the ⋯ menu, which makes columns; the board view without columns and *Give this list columns* in the web app, stage S7.
-* Check 13: not met — *Remove columns* is offered only where no board is offered; the board's panel and *Customise*, stage S7.
