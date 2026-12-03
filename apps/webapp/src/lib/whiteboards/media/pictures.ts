@@ -4,24 +4,26 @@
 /**
  * Which of a board's pictures load now, and what follows when one does not.
  *
- * A few load at a time, those in the view before those beside it. A picture element tells only
- * that it failed, so a failure is asked once more by a read that says why, in the same place:
- * bytes that arrive are drawn from themselves; a refusal of too many at once rests that picture as
- * long as the answer says, or by a rest that doubles to a minute where it says nothing; a picture
- * that is gone, or bytes that are no picture, is the broken state; a server failing again and
- * again is the broken state too, still tried after each rest. A picture that leaves the stage
- * forgets all of it, so coming back tries at once.
+ * A few load at a time, those in the view before those beside it. A place is given before the
+ * picture's address is known: its record is read then, so an address is minted only for a picture
+ * about to load and is used before it expires. A drawn picture keeps the address it was drawn from.
  *
- * A refusal is about the budget every download shares, not about the picture: after one, no
- * picture loads before the answer's time (a second where it names none), and one loads at a time
- * until one is drawn. Without that, four places refilled by the next picture at once asked 358
- * times a second against a budget of one (measured on `make dev`).
+ * A refusal of too many at once is about the budget every download of the address shares, not
+ * about the picture. After one, no picture loads before the answer's time, and then one at a time
+ * through the read that carries a status, one per that time: each such read spends what the budget
+ * gained meanwhile, and no picture element is sent where it would only be refused. Every tenth
+ * picture drawn so is followed by one tried at once; drawn too, the budget is back and four load
+ * again. A picture element that fails while a refusal is that recent is taken for one more.
+ *
+ * Any other failure is read once more where the answer can be read: a picture that is gone, or
+ * bytes that are no picture, is the broken state; a server failing again and again is the broken
+ * state too, still tried after each rest. A picture that leaves the stage forgets all of it.
  */
 
 /** How many pictures of a board load at once: each is a request the browser makes. */
 export const LOADS_AT_ONCE = 4;
 
-/** The first rest after a refusal that names no time, doubled with each refusal after it. */
+/** The first rest after a refusal or failure that names no time, doubled with each after it. */
 export const FIRST_REST_MS = 1000;
 
 /** No rest is longer: a picture on the stage is tried again at least once a minute. */
@@ -30,7 +32,10 @@ export const LONGEST_REST_MS = 60_000;
 /** How many failures of the server in a row before a picture says it cannot be shown. */
 export const FAILURES_BEFORE_BROKEN = 3;
 
-/** What the read after a failed picture found. */
+/** After this many pictures drawn one per pause, the next is tried at once. */
+export const PACED_BEFORE_TRIAL = 10;
+
+/** What the read of a picture's bytes found. */
 export type Probe =
   | { readonly kind: 'bytes'; readonly url: string }
   | { readonly kind: 'refused'; readonly retryAfterMs?: number }
@@ -42,6 +47,8 @@ export interface PictureQueueDeps {
   after(ms: number, run: () => void): void;
   /** Reads the bytes behind `url`; `bytes` carries an address made of them, which `forget` frees. */
   probe(id: string, url: string): Promise<Probe>;
+  /** The picture has a place and no address that still opens: its record is read, then `arrived`. */
+  read(id: string): void;
   /** Something a picture is drawn from changed: every picture asks again. */
   changed(): void;
   forget(url: string): void;
@@ -54,54 +61,96 @@ export function restAfter(count: number, retryAfterMs?: number): number {
 }
 
 interface Picture {
-  refusals: number;
   failures: number;
   restUntil: number;
   broken?: 'gone' | 'failing';
   bytes?: string;
 }
 
+interface Place {
+  /** Where it loads from; none while its record is read. */
+  url?: string;
+  /** It loads through the read that carries a status, not a picture element. */
+  readonly isRead: boolean;
+  /** It was given its place when a pause ended. */
+  readonly afterPause: boolean;
+}
+
 export class PictureQueue {
   readonly #deps: PictureQueueDeps;
   readonly #most: number;
-  /** Loading or being read after a failure, with the address it loads from. */
-  readonly #loading = new Map<string, string>();
-  readonly #drawn = new Set<string>();
+  readonly #places = new Map<string, Place>();
+  /** Drawn, and what from: it keeps that address while it stays on the stage. */
+  readonly #drawn = new Map<string, string>();
   readonly #pictures = new Map<string, Picture>();
   /** In the view, asked and not let load for want of a place: these go first. */
   readonly #waitingInView = new Set<string>();
-  /** After a refusal: no picture loads before this time, and one at a time until one is drawn. */
   #pausedUntil = 0;
-  #isRefused = false;
+  /** Since a refusal: one at a time, through the read, one per pause. */
+  #isCareful = false;
+  #refusals = 0;
+  /** How long a picture drawn through the read waits for the next: the answer's time, else a second. */
+  #pace = FIRST_REST_MS;
+  #lastRefusal = Number.NEGATIVE_INFINITY;
+  /** The next place is given as a pause ends. */
+  #isPaced = false;
+  #pacedDrawn = 0;
 
   constructor(deps: PictureQueueDeps, most = LOADS_AT_ONCE) {
     this.#deps = deps;
     this.#most = most;
   }
 
-  /** How many load or are read now. */
+  /** How many hold a place now: their record is read, or their bytes load. */
   get inFlight(): number {
-    return this.#loading.size;
+    return this.#places.size;
   }
 
-  /** Where the picture loads from now, or undefined while it waits, rests or is broken. */
-  ask(id: string, url: string, inView: boolean): string | undefined {
+  /** What a drawn picture was drawn from, or undefined. */
+  drawnFrom(id: string): string | undefined {
+    return this.#drawn.get(id);
+  }
+
+  /**
+   * Where the picture loads from now, or undefined while it waits, rests, has its record read or
+   * is broken. `url` is its address, or undefined where it has none that still opens.
+   */
+  ask(id: string, url: string | undefined, inView: boolean): string | undefined {
+    const drawn = this.#drawn.get(id);
+    if (drawn !== undefined) return drawn;
     const picture = this.#pictures.get(id);
-    if (this.#drawn.has(id) || this.#loading.has(id)) return picture?.bytes ?? url;
+    const place = this.#places.get(id);
+    if (place) return picture?.bytes ?? (place.isRead ? undefined : place.url);
     if (picture?.broken === 'gone' || (picture && this.#deps.now() < picture.restUntil)) {
       this.#waitingInView.delete(id);
       return undefined;
     }
     if (inView) this.#waitingInView.add(id);
     else this.#waitingInView.delete(id);
-    const places = this.#isRefused ? 1 : this.#most;
-    if (this.#deps.now() < this.#pausedUntil || this.#loading.size >= places || (!inView && this.#waitingInView.size > 0)) return undefined;
+    const places = this.#isCareful ? 1 : this.#most;
+    if (this.#deps.now() < this.#pausedUntil || this.#places.size >= places || (!inView && this.#waitingInView.size > 0)) return undefined;
     this.#waitingInView.delete(id);
-    this.#loading.set(id, url);
-    return url;
+    const granted: Place = { url, isRead: this.#isCareful, afterPause: this.#isPaced };
+    this.#isPaced = false;
+    this.#places.set(id, granted);
+    if (url === undefined) this.#deps.read(id);
+    else if (granted.isRead) void this.#probe(id, url);
+    return granted.isRead ? undefined : url;
   }
 
-  /** The picture has nothing to load from now (its record is being read): it waits for nobody. */
+  /** The record read for a picture with a place: its address, or none, which frees the place. */
+  arrived(id: string, url: string | undefined): void {
+    const place = this.#places.get(id);
+    if (!place || place.url !== undefined) return;
+    if (url === undefined) this.#places.delete(id);
+    else {
+      place.url = url;
+      if (place.isRead) void this.#probe(id, url);
+    }
+    this.#deps.changed();
+  }
+
+  /** The picture has nothing to load from now: it waits for nobody. */
   idle(id: string): void {
     this.#waitingInView.delete(id);
   }
@@ -111,28 +160,38 @@ export class PictureQueue {
   }
 
   loaded(id: string): void {
-    if (!this.#loading.delete(id)) return;
-    this.#isRefused = false;
-    this.#drawn.add(id);
+    const place = this.#places.get(id);
+    if (!place?.url) return;
+    this.#places.delete(id);
     const picture = this.#pictures.get(id);
-    if (picture) Object.assign(picture, { refusals: 0, failures: 0, restUntil: 0, broken: undefined });
+    this.#drawn.set(id, picture?.bytes ?? place.url);
+    if (picture) Object.assign(picture, { failures: 0, restUntil: 0, broken: undefined });
     this.#deps.changed();
   }
 
   failed(id: string): void {
-    const url = this.#loading.get(id);
-    if (url === undefined) return;
+    const place = this.#places.get(id);
+    if (!place?.url) return;
     const picture = this.#entry(id);
     if (picture.bytes) {
       // The bytes arrived and still drew nothing: they are no picture this browser draws.
-      this.#loading.delete(id);
+      this.#places.delete(id);
       this.#deps.forget(picture.bytes);
       picture.bytes = undefined;
       picture.broken = 'gone';
       this.#deps.changed();
       return;
     }
-    void this.#probe(id, url);
+    if (this.#deps.now() - this.#lastRefusal < LONGEST_REST_MS) {
+      // Refused a moment ago: this is most likely one more, and asking why would be one more too.
+      this.#places.delete(id);
+      this.#isCareful = true;
+      this.#pacedDrawn = 0;
+      this.#waitFor(this.#pace);
+      this.#deps.changed();
+      return;
+    }
+    void this.#probe(id, place.url);
   }
 
   /** The picture left the stage: its place is free, and what it waited out is forgotten. */
@@ -141,23 +200,65 @@ export class PictureQueue {
     const picture = this.#pictures.get(id);
     if (picture?.bytes) this.#deps.forget(picture.bytes);
     this.#pictures.delete(id);
-    if (this.#loading.delete(id)) this.#deps.changed();
+    this.#drawn.delete(id);
+    if (this.#places.delete(id)) this.#deps.changed();
   }
 
   /** The board was left: nothing waits for it any more. */
   clear(): void {
     for (const picture of this.#pictures.values()) if (picture.bytes) this.#deps.forget(picture.bytes);
     this.#pictures.clear();
+    this.#drawn.clear();
     this.#waitingInView.clear();
-    this.#loading.clear();
+    this.#places.clear();
     this.#pausedUntil = 0;
-    this.#isRefused = false;
+    this.#isCareful = false;
+    this.#refusals = 0;
+    this.#isPaced = false;
+    this.#pacedDrawn = 0;
   }
 
   #entry(id: string): Picture {
     let picture = this.#pictures.get(id);
-    if (!picture) this.#pictures.set(id, (picture = { refusals: 0, failures: 0, restUntil: 0 }));
+    if (!picture) this.#pictures.set(id, (picture = { failures: 0, restUntil: 0 }));
     return picture;
+  }
+
+  /** No picture loads before the pause ends, and then one at a time through the read. */
+  #refused(retryAfterMs?: number): void {
+    this.#refusals += 1;
+    this.#pace = restAfter(1, retryAfterMs);
+    this.#lastRefusal = this.#deps.now();
+    this.#isCareful = true;
+    this.#pacedDrawn = 0;
+    this.#waitFor(restAfter(this.#refusals, retryAfterMs));
+  }
+
+  #waitFor(ms: number): void {
+    this.#pausedUntil = Math.max(this.#pausedUntil, this.#deps.now() + ms);
+    this.#isPaced = true;
+    this.#wakeAt(this.#pausedUntil);
+  }
+
+  /** Every picture asks again at `at`. A timer may run a moment early by the clock: it waits on. */
+  #wakeAt(at: number): void {
+    this.#deps.after(Math.max(0, at - this.#deps.now()), () => {
+      if (this.#deps.now() < at) this.#wakeAt(at);
+      else this.#deps.changed();
+    });
+  }
+
+  /** A read through that drew bytes: the next waits a pause, or after a few is tried at once. */
+  #drewThrough(place: Place): void {
+    this.#refusals = 0;
+    if (!place.afterPause) {
+      // Tried at once and not refused: the budget is back.
+      this.#isCareful = false;
+      return;
+    }
+    this.#pacedDrawn += 1;
+    if (this.#pacedDrawn >= PACED_BEFORE_TRIAL) this.#pacedDrawn = 0;
+    else this.#waitFor(this.#pace);
   }
 
   async #probe(id: string, url: string): Promise<void> {
@@ -167,33 +268,27 @@ export class PictureQueue {
     } catch {
       answer = { kind: 'failed' };
     }
-    if (this.#loading.get(id) !== url) {
+    const place = this.#places.get(id);
+    if (place?.url !== url) {
       if (answer.kind === 'bytes') this.#deps.forget(answer.url);
       return;
     }
     const picture = this.#entry(id);
     if (answer.kind === 'bytes') {
       // It keeps its place and is drawn from the bytes read.
-      this.#isRefused = false;
       picture.bytes = answer.url;
+      if (place.isRead) this.#drewThrough(place);
       this.#deps.changed();
       return;
     }
-    this.#loading.delete(id);
-    if (answer.kind === 'gone') picture.broken = 'gone';
+    this.#places.delete(id);
+    if (answer.kind === 'refused') this.#refused(answer.retryAfterMs);
+    else if (answer.kind === 'gone') picture.broken = 'gone';
     else {
-      const refused = answer.kind === 'refused';
-      const count = refused ? (picture.refusals += 1) : (picture.failures += 1);
-      const rest = restAfter(count, answer.kind === 'refused' ? answer.retryAfterMs : undefined);
-      if (!refused && picture.failures >= FAILURES_BEFORE_BROKEN) picture.broken = 'failing';
-      if (answer.kind === 'refused') {
-        const pause = Math.min(LONGEST_REST_MS, Math.max(FIRST_REST_MS, answer.retryAfterMs ?? FIRST_REST_MS));
-        this.#isRefused = true;
-        this.#pausedUntil = Math.max(this.#pausedUntil, this.#deps.now() + pause);
-        this.#deps.after(pause, () => this.#deps.changed());
-      }
-      picture.restUntil = this.#deps.now() + rest;
-      this.#deps.after(rest, () => this.#deps.changed());
+      picture.failures += 1;
+      if (picture.failures >= FAILURES_BEFORE_BROKEN) picture.broken = 'failing';
+      picture.restUntil = this.#deps.now() + restAfter(picture.failures);
+      this.#wakeAt(picture.restUntil);
     }
     this.#deps.changed();
   }

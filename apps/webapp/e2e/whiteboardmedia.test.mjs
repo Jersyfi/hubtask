@@ -985,12 +985,19 @@ test('chromium: pictures refused by the address\'s budget, which no picture can 
   t.after(() => context.close());
   const isAllDrawn = () => page.evaluate((n) => document.querySelectorAll('svg image').length === n && !document.querySelector('svg g.card path.pending'), ids.length);
   // Twenty minutes of the page's clock: far more than forty pictures at one a second and their rests.
-  for (let second = 0; second < 1200 && !(await isAllDrawn()); second += 1) await page.clock.runFor(1000);
+  // All drawn is all drawn five seconds later too: a picture refused meanwhile goes back to its place.
+  for (let second = 0; second < 1200; second += 1) {
+    if (await isAllDrawn()) {
+      await page.clock.runFor(5000);
+      if (await isAllDrawn()) break;
+    }
+    await page.clock.runFor(1000);
+  }
   assert.ok(await isAllDrawn(), `${await page.locator('svg image').count()} of ${ids.length} pictures were drawn; a refused picture is tried again while it is on the board`);
   assert.ok([...refused.values()].some((n) => n > 6), 'the walk models a picture refused more often than the old six tries');
   assert.ok(most <= 4, `${most} pictures were asked for at once; four at most`);
   const asked = [...refused.values()].reduce((sum, n) => sum + n, 0);
-  assert.ok(asked <= 400, `the spent budget was asked ${asked} times; a refusal pauses every picture for its time`);
+  assert.ok(asked <= 60, `the spent budget was asked ${asked} times; after a refusal one picture is asked for a pause`);
   assert.deepEqual(failures, []);
 });
 

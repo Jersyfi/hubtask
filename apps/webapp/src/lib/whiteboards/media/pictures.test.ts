@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A board's pictures load a few at a time, those in the view first; a failed one is read once
-// more to learn why, rests by itself as the answer says or by a doubling rest to a minute, and
-// never stops being tried while it is on the stage; what is gone or no picture shows as broken.
+// A board's pictures load a few at a time, those in the view first, each from an address read when
+// its turn comes; a refusal pauses them all and lets one through the read per pause; any other
+// failure is read once more to learn why, rests by itself, and is never given up while on the
+// stage; what is gone or no picture shows as broken.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FAILURES_BEFORE_BROKEN, LOADS_AT_ONCE, LONGEST_REST_MS, PictureQueue, restAfter, type Probe } from './pictures.ts';
+import { FAILURES_BEFORE_BROKEN, LOADS_AT_ONCE, LONGEST_REST_MS, PACED_BEFORE_TRIAL, PictureQueue, restAfter, type Probe } from './pictures.ts';
 
 function queueWith(answers: (id: string) => Probe | Promise<Probe>) {
   const clock = { now: 0 };
@@ -16,10 +17,12 @@ function queueWith(answers: (id: string) => Probe | Promise<Probe>) {
   const forgotten: string[] = [];
   let changes = 0;
   const probes: string[] = [];
+  const reads: string[] = [];
   const queue = new PictureQueue({
     now: () => clock.now,
     after: (ms, run) => { timers.push({ at: clock.now + ms, run }); },
     probe: async (id) => { probes.push(id); return answers(id); },
+    read: (id) => { reads.push(id); },
     changed: () => { changes += 1; },
     forget: (url) => { forgotten.push(url); },
   });
@@ -28,14 +31,17 @@ function queueWith(answers: (id: string) => Probe | Promise<Probe>) {
     for (const timer of timers.filter((t) => t.at <= clock.now)) { timers.splice(timers.indexOf(timer), 1); timer.run(); }
   };
   const settle = () => new Promise((done) => setTimeout(done, 0));
-  return { queue, clock, advance, settle, forgotten, probes, changes: () => changes };
+  return { queue, clock, advance, settle, forgotten, probes, reads, changes: () => changes };
 }
 
 const url = (id: string) => `https://media.test/${id}:content?token=t`;
 
+/** Fills every place with a picture element that loads, so the next one waits. */
+const fill = (queue: PictureQueue, ids: string[]) => ids.map((id) => queue.ask(id, url(id), true));
+
 test(`at most ${LOADS_AT_ONCE} load at once, and a loaded picture frees its place`, () => {
   const { queue } = queueWith(() => ({ kind: 'failed' }));
-  const granted = ['a', 'b', 'c', 'd', 'e'].map((id) => queue.ask(id, url(id), true));
+  const granted = fill(queue, ['a', 'b', 'c', 'd', 'e']);
   assert.deepEqual(granted.map(Boolean), [true, true, true, true, false]);
   assert.equal(queue.inFlight, LOADS_AT_ONCE);
   queue.loaded('a');
@@ -43,9 +49,57 @@ test(`at most ${LOADS_AT_ONCE} load at once, and a loaded picture frees its plac
   assert.equal(queue.ask('a', url('a'), true), url('a'), 'a drawn picture is drawn again at once');
 });
 
+test('a pause whose timer runs a moment early by the clock still ends', async () => {
+  const clock = { now: 0 };
+  const timers: (() => void)[] = [];
+  const probes: string[] = [];
+  const queue: PictureQueue = new PictureQueue({
+    now: () => clock.now,
+    after: (_ms, run) => { timers.push(run); },
+    probe: async (id) => { probes.push(id); return { kind: 'refused', retryAfterMs: 1000 }; },
+    read: () => {},
+    changed: () => { queue.ask('b', url('b'), true); },
+    forget: () => {},
+  });
+  queue.ask('a', url('a'), true);
+  queue.failed('a');
+  await new Promise((done) => setTimeout(done, 0));
+  clock.now += 999;
+  timers.shift()?.();
+  assert.deepEqual(probes, ['a'], 'not yet');
+  clock.now += 1;
+  timers.shift()?.();
+  assert.deepEqual(probes, ['a', 'b'], 'the pause ended: one loads');
+});
+
+test('a picture whose address is not known holds its place while its record is read', () => {
+  const { queue, reads } = queueWith(() => ({ kind: 'failed' }));
+  for (const id of ['a', 'b', 'c', 'd', 'e']) queue.ask(id, undefined, true);
+  assert.deepEqual(reads, ['a', 'b', 'c', 'd'], 'only a picture given a place has its record read');
+  assert.equal(queue.ask('a', undefined, true), undefined);
+  assert.deepEqual(reads, ['a', 'b', 'c', 'd'], 'asking again reads nothing again');
+  queue.arrived('a', url('a'));
+  assert.equal(queue.ask('a', url('a'), true), url('a'), 'its address arrived: it loads');
+  queue.arrived('b', undefined);
+  assert.equal(queue.inFlight, 3, 'a record without an address frees the place');
+  assert.equal(queue.ask('e', undefined, true), undefined);
+  assert.deepEqual(reads, ['a', 'b', 'c', 'd', 'e']);
+});
+
+test('a drawn picture keeps the address it was drawn from until it leaves the stage', () => {
+  const { queue } = queueWith(() => ({ kind: 'failed' }));
+  queue.ask('a', url('a'), true);
+  queue.loaded('a');
+  assert.equal(queue.ask('a', undefined, true), url('a'), 'its address expired: it is not loaded again');
+  assert.equal(queue.ask('a', 'https://media.test/a:content?token=new', true), url('a'), 'a new address loads nothing again');
+  assert.equal(queue.drawnFrom('a'), url('a'));
+  queue.left('a');
+  assert.equal(queue.drawnFrom('a'), undefined);
+});
+
 test('a picture in the view loads before one beside it, and the order follows the view', () => {
   const { queue } = queueWith(() => ({ kind: 'failed' }));
-  for (const id of ['a', 'b', 'c', 'd']) queue.ask(id, url(id), true);
+  fill(queue, ['a', 'b', 'c', 'd']);
   assert.equal(queue.ask('beside', url('beside'), false), undefined);
   assert.equal(queue.ask('seen', url('seen'), true), undefined);
   queue.loaded('a');
@@ -60,47 +114,104 @@ test('a picture in the view loads before one beside it, and the order follows th
   assert.equal(queue.ask('beside', url('beside'), true), url('beside'));
 });
 
-test('a refusal pauses every picture as long as the answer says, then one loads at a time until one is drawn', async () => {
+test('a refusal pauses every picture as long as the answer says; then one loads through the read', async () => {
   const { queue, advance, settle, probes } = queueWith(() => ({ kind: 'refused', retryAfterMs: 5000 }));
-  for (const id of ['a', 'b', 'c', 'd']) queue.ask(id, url(id), true);
+  fill(queue, ['a', 'b', 'c', 'd']);
   queue.failed('a');
   await settle();
-  assert.deepEqual(probes, ['a'], 'the failure is read once to learn why');
+  assert.deepEqual(probes, ['a'], 'the first failure is read once to learn why');
   assert.equal(queue.inFlight, 3, 'its place is free again');
   queue.loaded('b');
   assert.equal(queue.ask('e', url('e'), true), undefined, 'the budget every download shares is spent: nobody loads before its time');
   advance(5000);
   queue.loaded('c');
   queue.loaded('d');
-  assert.equal(queue.ask('e', url('e'), true), url('e'));
-  assert.equal(queue.ask('f', url('f'), true), url('f'), 'a picture drawn since the refusal opens the four places again');
+  assert.equal(queue.ask('e', url('e'), true), undefined, 'no picture element: it loads through the read');
+  assert.equal(queue.ask('f', url('f'), true), undefined, 'one at a time');
+  assert.deepEqual(probes, ['a', 'e']);
   assert.equal(queue.isBroken('a'), false, 'a refusal is no broken picture');
 });
 
-test('while refusals go on, one picture is asked for at a time', async () => {
-  const { queue, advance, settle } = queueWith(() => ({ kind: 'refused' }));
+test('a picture element failing a moment after a refusal is taken for one: nothing more is asked', async () => {
+  const { queue, settle, probes } = queueWith(() => ({ kind: 'refused' }));
+  fill(queue, ['a', 'b', 'c', 'd']);
+  queue.failed('a');
+  await settle();
+  for (const id of ['b', 'c', 'd']) queue.failed(id);
+  await settle();
+  assert.deepEqual(probes, ['a'], 'one read for four failures');
+  assert.equal(queue.inFlight, 0);
+  assert.equal(queue.ask('e', url('e'), true), undefined, 'paused');
+});
+
+test('while refusals go on, one request a pause, and the picture is never given up', async () => {
+  assert.deepEqual([1, 2, 3, 6, 7, 30].map((n) => restAfter(n)), [1000, 2000, 4000, 32_000, LONGEST_REST_MS, LONGEST_REST_MS]);
+  assert.equal(restAfter(1, 120_000), LONGEST_REST_MS);
+  const { queue, advance, settle, probes } = queueWith(() => ({ kind: 'refused', retryAfterMs: 1000 }));
   queue.ask('a', url('a'), true);
   queue.failed('a');
   await settle();
-  advance(1000);
-  assert.equal(queue.ask('b', url('b'), true), url('b'));
-  assert.equal(queue.ask('c', url('c'), true), undefined);
-  queue.loaded('b');
-  assert.equal(queue.ask('c', url('c'), true), url('c'));
+  for (let n = 1; n <= 20; n += 1) {
+    assert.equal(queue.ask('a', url('a'), true), undefined, `paused before try ${n}`);
+    advance(1000);
+    queue.ask('a', url('a'), true);
+    queue.ask('b', url('b'), true);
+    await settle();
+  }
+  assert.equal(probes.length, 21, 'one read a pause, none beside it');
+  assert.equal(queue.isBroken('a'), false);
 });
 
-test('a refusal that names no time rests 1, 2, 4 … seconds, at most a minute, and the picture is never given up', async () => {
-  assert.deepEqual([1, 2, 3, 6, 7, 30].map((n) => restAfter(n)), [1000, 2000, 4000, 32_000, LONGEST_REST_MS, LONGEST_REST_MS]);
-  assert.equal(restAfter(1, 120_000), LONGEST_REST_MS);
-  const { queue, advance, settle } = queueWith(() => ({ kind: 'refused' }));
-  for (let n = 1; n <= 20; n += 1) {
-    assert.equal(queue.ask('a', url('a'), true), url('a'), `try ${n}`);
-    queue.failed('a');
+test(`drawn through the read, one a pause; after ${PACED_BEFORE_TRIAL} the next is tried at once, and drawn opens the places`, async () => {
+  let refuse = true;
+  let made = 0;
+  const { queue, advance, settle, probes } = queueWith(() => (refuse ? { kind: 'refused', retryAfterMs: 1000 } : { kind: 'bytes', url: `blob:${made += 1}` }));
+  queue.ask('first', url('first'), true);
+  queue.failed('first');
+  await settle();
+  refuse = false;
+  const ids = Array.from({ length: 40 }, (_, i) => `p${i}`);
+  const drawThrough = async () => {
+    for (const id of ids) queue.ask(id, url(id), true);
     await settle();
-    advance(restAfter(n));
+    for (const id of ids) if (queue.ask(id, url(id), true)?.startsWith('blob:')) queue.loaded(id);
+  };
+  for (let n = 1; n < PACED_BEFORE_TRIAL; n += 1) {
+    advance(1000);
+    await drawThrough();
+    await drawThrough();
+    assert.equal(probes.length, 1 + n, `drawn ${n}: none more before the pause ends`);
   }
-  assert.equal(queue.isBroken('a'), false);
-  assert.equal(queue.ask('a', url('a'), true), url('a'), 'still tried after twenty refusals');
+  advance(1000);
+  await drawThrough();
+  await drawThrough();
+  assert.equal(probes.length, 2 + PACED_BEFORE_TRIAL, `after the ${PACED_BEFORE_TRIAL}th the next is tried at once`);
+  const ready = ids.filter((id) => queue.drawnFrom(id) === undefined).slice(0, LOADS_AT_ONCE + 1).map((id) => queue.ask(id, url(id), true));
+  assert.deepEqual(ready.map((each) => each === undefined), [false, false, false, false, true], 'drawn at once: four load as picture elements again');
+});
+
+test('refusals that name no time pause 1, 2, 4 … seconds; the first picture drawn after them paces the next by a second', async () => {
+  let refuse = true;
+  const { queue, advance, settle, probes } = queueWith(() => (refuse ? { kind: 'refused' } : { kind: 'bytes', url: 'blob:x' }));
+  queue.ask('a', url('a'), true);
+  queue.failed('a');
+  await settle();
+  for (const [i, pause] of [1000, 2000, 4000].entries()) {
+    advance(pause - 1);
+    queue.ask('a', url('a'), true);
+    assert.equal(probes.length, 1 + i, `paused ${pause} ms`);
+    advance(1);
+    queue.ask('a', url('a'), true);
+    await settle();
+  }
+  refuse = false;
+  advance(8000);
+  queue.ask('a', url('a'), true);
+  await settle();
+  queue.loaded('a');
+  advance(1000);
+  queue.ask('b', url('b'), true);
+  assert.equal(probes.length, 6, 'the next goes a second later, not after the last doubled pause');
 });
 
 test('a picture that is gone is broken and asked no more until it leaves the stage and comes back', async () => {
@@ -146,7 +257,7 @@ test('bytes the read brings are drawn from themselves; bytes that are no picture
 
 test('leaving frees the place of the picture it names, and only that one', () => {
   const { queue } = queueWith(() => ({ kind: 'failed' }));
-  for (const id of ['old', 'b', 'c', 'd']) queue.ask(id, url(id), true);
+  fill(queue, ['old', 'b', 'c', 'd']);
   // The object's file changed while its picture loaded: the old one leaves, the new one asks.
   queue.left('old');
   assert.equal(queue.inFlight, 3);

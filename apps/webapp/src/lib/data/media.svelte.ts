@@ -112,6 +112,7 @@ class Media {
     now: () => Date.now(),
     after: (ms, run) => { setTimeout(run, ms); },
     probe: (id, url) => this.#probe(id, url),
+    read: (id) => this.#readForPicture(id),
     changed: () => { this.#turn += 1; },
     forget: (url) => URL.revokeObjectURL(url),
   });
@@ -168,18 +169,22 @@ class Media {
 
   /**
    * Where to draw a board's picture from, once it may load: a few at a time, those in the view
-   * first, a failed one after its own rest (`PictureQueue`). Undefined is the picture's place,
-   * drawn meanwhile.
+   * first (`PictureQueue`). Its record is read when its turn comes, so the address is fresh when
+   * it is used, and a drawn picture keeps the address it was drawn from. Undefined is the
+   * picture's place, drawn meanwhile.
    */
   pictureUrl(mediaId: string | null | undefined, now: number, isInView = true): string | undefined {
     void this.#turn;
     if (!mediaId) return undefined;
-    const url = this.coverUrl(mediaId, now, isInView);
-    if (!url) {
+    const drawn = this.#pictures.drawnFrom(mediaId);
+    if (drawn) return drawn;
+    const record = this.#records[mediaId];
+    if (record && isOnItsWay(record) && now >= (this.#held.get(mediaId)?.next ?? 0) && !this.#asking.has(mediaId)) this.#ask(mediaId, this.#later);
+    if (this.#unknown.has(mediaId) || now < (this.#unreadable.get(mediaId) ?? 0) || (record && record.status !== 'READY')) {
       this.#pictures.idle(mediaId);
       return undefined;
     }
-    return this.#pictures.ask(mediaId, url, isInView);
+    return this.#pictures.ask(mediaId, downloadUrlOf(record, now), isInView);
   }
 
   /**
@@ -356,6 +361,12 @@ class Media {
     return engine.mutate<CiAttachments>('DELETE', `${ciFilesPath(ciId)}/${mediaId}`, undefined, { invalidates: [ciFilesPath(ciId), `/cis/${ciId}/history`] });
   }
 
+  /** A picture's turn came and it has no address that opens: its record is read before any other. */
+  #readForPicture(mediaId: string): void {
+    if (!this.#asking.has(mediaId)) this.#ask(mediaId, this.#soon);
+    else if (this.#later.delete(mediaId)) this.#soon.add(mediaId);
+  }
+
   #ask(mediaId: string, queue: Set<string>): void {
     this.#asking.add(mediaId);
     queue.add(mediaId);
@@ -403,6 +414,8 @@ class Media {
       this.#unknown.add(mediaId);
     } finally {
       this.#asking.delete(mediaId);
+      // A picture waiting for this address loads from it now, or gives its place up.
+      this.#pictures.arrived(mediaId, downloadUrlOf(this.#records[mediaId], Date.now()));
     }
   }
 
