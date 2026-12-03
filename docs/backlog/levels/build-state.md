@@ -198,7 +198,8 @@ entries, 200 workspaces) ran green on `8082009fc` beforehand.
   stage of the levels build, or pointed to one, now name the screen and control (26 rows) or say
   that no screen sends the operation and which door serves it (12: `DeleteLevel`, the restore and
   history of releases, sprints, time records, goals and dashboards, `ListPostHistory`), in
-  `d79a0b277`. Answered row by row in choice 975.
+  `d79a0b277`. Answered row by row in choice 975. The six history rows are now reached (choice
+  977): `38f570808`, `d4a103e05`, `8db2432c3`, `fee5b962e`.
 - **972** (premise, finding 970 corrected): the groups a *Show more groups* page brought were
   drawn with neither their heads nor their rows: the list draws a group from its rows, and the rows
   came from the first answer's groups alone. Fixed in `135772483`: the collection's rows are those
@@ -233,7 +234,40 @@ entries, 200 workspaces) ran green on `8082009fc` beforehand.
   `ListDashboardHistory`, `ListPostHistory` (concept §7.3 names *History* a base function of every
   object, but no use case check and no scene asks a screen for it; UC-LIF-01 ends with "No version
   history"; `hubctl` and MCP serve it). For the owner, if *History* in §7.3 is meant as a screen:
-  six history panels, one per kind, as `CiHistoryPart` draws an object's.
+  six history panels, one per kind, as `CiHistoryPart` draws an object's. **Revised** by the
+  steering decision of 2026-12-04: §7.3's *History* is a screen for every object, so the six
+  histories are built (choices 976-979); `DeleteLevel` stays as answered.
+- **976** (premise, false; fixed): the six histories said a field had changed when an update
+  had only recorded it as it stood. An update records every field of a sprint, a release or a time
+  record before and after, and `HistoryOutput` passed them all on: a sprint whose end moved read
+  "name changed, goal changed". Fixed in `84d58a715`: a field whose open values agree, or whose
+  sensitive fingerprints agree (both absent: empty before and after), is left out;
+  `TestAnObjectsHistoryNamesOnlyTheFieldsThatMoved` fails before the fix. `hubctl` and MCP answer
+  the same, shorter pages.
+- **977** (choice, the steering decision of 2026-12-04): one pattern for the six kinds. *History* in
+  the object's ⋯ opens `ObjectHistory` (`lib/history/`): a panel at the side, a sheet on a phone,
+  the history read only while it is open, as `CiHistoryPart` reads it, so offline it says the
+  read's failure as that part does. The ⋯ of a goal and a release, a writer's alone before, is
+  every reader's now; the server refuses whoever may not read the object, and the client asks for
+  nothing else. A post's ⋯ already held *History*, its words' versions, so its settings history is
+  *Settings history* beside it. A time record's is its row's ⋯ in the week's table, offered also
+  for a record that can no longer be changed; a phone's day lines carry no ⋯, so each has a
+  *History* button.
+- **978** (choice): the words. Every act the server records on these kinds has a sentence with a
+  *You* form, every field a word, in both catalogues (`objecthistory.test.ts` reads the Go
+  sources). A status, a release's state, a sprint's unit and a post's audience are named by their
+  words, days as the reader writes them, minutes as h:mm, a collection, a hub, a kind of work, an
+  entry, the goal a copy came from, the release open entries moved to and a corrected record by
+  what the screen knows, anything else as "something you cannot see"; a name, a goal or a
+  description only as changed. Entries moved are counted in the sentence; a step to the trash and
+  back names no field. A post's change keeps only its four settings as they now stand (the trail
+  keeps no earlier value), so the step lists them as set.
+- **979** (choice): UC-WRK-50 check 19 is added by the steering decision's word, under the
+  concept's base functions: the six histories from their ⋯ for whoever may read them. Proven by
+  the walks `goalswalk`, `sprints`, `timewalk` and `posts` (each asks for a ⋯ item no build before
+  its commit draws; not run against those builds) and,
+  for the reading rights, by the server's history tests and
+  `test/integration/object_history_refusal_test.go`; the use case stays `partial` (check 13).
 - **966** (premise): UC-DOC-07 check 6 is cited by `notesbase`'s *My notes* walk, which runs with
   Planning on and the Wiki off, and by `ModuleGate_test.go`, which holds the notes' operations to
   no product; no walk runs with every product off.
@@ -285,13 +319,28 @@ cursors page each group (*Show more in <epic> - 1 shown* brings its two other st
 five kinds. Not run: the whole `make gate-integration` (no server code changed; the new test ran
 alone), `make gate-data`, `make gate-upgrade`, the load paths (choice 974).
 
+Fifth fixer, the six histories (`84d58a715`..`fee5b962e` and this record): `make check` green on
+the tree of this record (one run over the six commits; its first run found an unchecked type
+assertion, folded into `84d58a715`); `make generate` without diff; `make locales` complete
+(`app.history` 117 of 117); `make gate-docs` green; the web app's `pnpm test` (three time zones),
+`lint` and `typecheck` green; `make e2e` of `sprints`, `goalswalk`, `timewalk` and `posts`, and
+with `RECORD=1` then `make gate-walks`, each exit 0 (7, 26, 15 and 23 walks). Live on the demo (vite on this tree, the
+server not rebuilt, so without premise 976's fix) at 1440 and 390, light, and dark sampled for the
+goal, the sprint and the time record: *History* from the ⋯ of a goal and a dashboard (`nordlicht`),
+a sprint and a release (`scrum`), and a time record (`nordlicht`, on a phone from its day line)
+reads the history (200), draws who, when and the fields by their words, and scrolls nothing
+sideways. Not run: a post's settings history live (no demo workspace holds a post, and none was
+written); the panel offline; `make gate-integration`, `make gate-data`, `make gate-upgrade` (the
+server change is one function with its unit test); the walks against the builds before each
+commit.
+
 ### Next step
 
 The steering session's full checkpoint, then the push. For the owner: choice 960 - the grouped
 list at its bounds (one collection of 200 epics × 200 stories in a database of 10⁶ entries) stays
 over budget after the three steps; ordinary sizes are within budget (gate-load baseline green);
-fewer roll-up anchors would be a design change. Also choices 974 (*Not available* shows 50) and
-975 (whether *History* of §7.3 asks six screens).
+fewer roll-up anchors would be a design change. Also choice 974 (*Not available* shows 50); choice
+975's history half is decided by the steering session and built (choices 976-979).
 
 ## Decisions
 
