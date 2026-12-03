@@ -16,7 +16,7 @@
  * assembles. The engine knows that a `POST` can be a read.
  */
 
-import { columnCards, columnRequest, reachOf, type PageReach } from './paging.ts';
+import { columnCards, columnRequest, reachOf, rowsOfGroups, type PageReach } from './paging.ts';
 import type {
   Assignment,
   AutoAssignOutcome,
@@ -146,8 +146,7 @@ const rowsOf = (state: ResourceState<ItemQueryResult> | undefined): readonly Wor
   const grouped = state.data.groups ?? [];
   if (grouped.length === 0) return state.data.data ?? [];
   // Grouped by goals an entry stands in each of its goals' groups; a list's row stands once.
-  const seen = new Set<string>();
-  return grouped.flatMap((group) => group.data).filter((item) => !seen.has(item.id) && seen.add(item.id));
+  return rowsOfGroups(grouped);
 };
 
 type ItemGroup = NonNullable<ItemQueryResult['groups']>[number];
@@ -167,9 +166,14 @@ class Items {
     return rows.filter((item) => !item.parent_id || !held.has(item.parent_id));
   }
 
-  /** The entries directly in a collection. */
+  /**
+   * The entries directly in a collection. Grouped, the rows of every page of groups read, not the
+   * first page's alone: a later page's groups are drawn from these rows.
+   */
   inCollection(containerId: string): readonly WorkItem[] {
-    return rowsOf(this.#levels[`container:${containerId}`]);
+    const state = this.#levels[`container:${containerId}`];
+    if (state?.status === 'ready' && (state.data.groups ?? []).length > 0) return rowsOfGroups(this.collectionGroups(containerId));
+    return rowsOf(state);
   }
 
   /**
@@ -210,6 +214,10 @@ class Items {
   find(itemId: string): WorkItem | undefined {
     for (const state of Object.values(this.#levels)) {
       const found = rowsOf(state).find((item) => item.id === itemId);
+      if (found) return found;
+    }
+    for (const page of Object.values(this.#groupPages).flat()) {
+      const found = rowsOfGroups(page.groups ?? []).find((item) => item.id === itemId);
       if (found) return found;
     }
     return undefined;

@@ -119,7 +119,7 @@ const withFigures = (answer, asked) => {
   return { json: { ...json, data: json.data.map((row) => rolled(row, asked)), groups: json.groups.map((each) => ({ ...each, head: each.head ? rolled(each.head, asked) : null, data: each.data.map((row) => rolled(row, asked)) })) } };
 };
 
-async function collection(t, { childrenOpen = false, width = 1440, height = 900, isMobile = false, points = false, views = [], modules = ['WORKFLOWS'], ladder, subtasks = SUBTASKS, types, workspace, locale } = {}) {
+async function collection(t, { childrenOpen = false, width = 1440, height = 900, isMobile = false, points = false, views = [], modules = ['WORKFLOWS'], ladder, subtasks = SUBTASKS, types, workspace, locale, stories } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
   const walk = await productWalk(browser, {
@@ -135,6 +135,11 @@ async function collection(t, { childrenOpen = false, width = 1440, height = 900,
       if (path === `/containers/${APP.id}` && method === 'GET') return { json: shown };
       if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [shown], items: [], page: { next_cursor: null, has_more: false } } };
       if (points && path === '/custom-fields' && query.get('collection_id') === APP.id) return { json: [POINTS] };
+      // A list of stories in pages as the server answers them: its own read for each page.
+      if (stories && path === '/items:query' && body?.scope?.container_id === APP.id && levelOf(body.filter) === 'story') {
+        reads.push(body);
+        return stories(body);
+      }
       if (points && path === '/items:query' && body?.scope?.container_id === APP.id && body.group_by?.limit_per_group !== 1) {
         reads.push(body);
         const chosen = levelOf(body.filter);
@@ -932,5 +937,46 @@ test('chromium: everything as a tree is exported as CSV at every depth, each row
   await exportList();
   assert.deepEqual(exported[1].query.scope, { container_id: APP.id, include_descendants: false }, 'one level is the level the list reads');
   assert.deepEqual(exported[1].query.filter, { field: 'level', op: 'EQ', value: 'story' }, 'the stories, by the level the line names');
+  assert.deepEqual(errors(), []);
+});
+
+// Paged groups as the server answers them (api-guidelines.md, `group_by`): at most 200 groups a
+// page, each group its first `limit_per_group` rows with its own cursor; a group is continued by
+// its key as a filter and its cursor as the cursor, a page of 50.
+const pagedEpic = (n) => entry('00', `Epic ${n}`, 'epic', { id: `01a0e2e0-0000-7000-8001-${String(n).padStart(12, '0')}`, order_key: `e${String(n).padStart(4, '0')}` });
+const pagedStory = (n, parent) => entry('00', `Story ${n}`, 'story', { id: `01a0e2e0-0000-7000-8002-${String(n).padStart(12, '0')}`, parent_id: parent.id, depth: 1, order_key: `s${String(n).padStart(4, '0')}` });
+const DONE = { next_cursor: null, has_more: false };
+const groupPage = (groups, next) => ({ json: { data: [], groups, groups_page: next ? { next_cursor: next, has_more: true } : DONE, page: DONE, total: null } });
+/** The first rows of a group, with the cursor after its last one where more follow. */
+const firstOf = (key, rows, limit, parentHead) => ({
+  key, head: parentHead, count: null, data: rows.slice(0, limit),
+  page: rows.length > limit ? { next_cursor: `${key}:${limit}`, has_more: true } : DONE,
+});
+
+// Finding 970: the groups read by *Show more groups* draw their rows under their heads, not their heads alone.
+test('chromium: stories grouped by their epic beyond 200 epics: the next groups come with their stories (UC-WRK-49 check 2)', async (t) => {
+  const epics = Array.from({ length: 202 }, (_, n) => pagedEpic(n + 1));
+  const stories = epics.map((epic, n) => pagedStory(n + 1, epic));
+  const groupOf = (epic, index) => firstOf(epic.id, [stories[index]], 50, head(epic, 0, 1));
+  const { page, reads, errors } = await collection(t, {
+    stories: (body) => {
+      if (!body.group_by) return groupPage([]);
+      if (body.group_by.groups_cursor === 'groups:200') return groupPage(epics.slice(200).map((epic, n) => groupOf(epic, n + 200)));
+      return groupPage(epics.slice(0, 200).map(groupOf), 'groups:200');
+    },
+  });
+  await showLevel(page, 'Stories');
+  await page.getByRole('group', { name: 'Group by', exact: true }).getByRole('radio', { name: 'Parent (Epic)' }).check();
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Story 200', exact: true }).waitFor({ timeout: 10_000 });
+  assert.equal(await page.getByRole('link', { name: 'Epic 201', exact: true }).count(), 0, 'the 201st epic is on the next page');
+
+  const before = reads.length;
+  await page.getByRole('button', { name: 'Show more groups - 200 shown' }).click();
+  await page.getByRole('link', { name: 'Epic 202', exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(reads.slice(before).find((body) => body.group_by)?.group_by.groups_cursor, 'groups:200', 'the next groups are asked from the cursor');
+  const order = await page.getByRole('link').evaluateAll((links) => links.map((link) => link.textContent.trim()));
+  assert.ok(order.indexOf('Story 201') > order.indexOf('Epic 201') && order.indexOf('Story 201') < order.indexOf('Epic 202'), `the story under its epic of the next page: ${order.slice(-6).join(', ')}`);
+  assert.ok(order.indexOf('Story 202') > order.indexOf('Epic 202'), 'and the last one under its own');
   assert.deepEqual(errors(), []);
 });

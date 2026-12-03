@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { columnCards, columnRequest, reachOf } from './paging.ts';
+import { columnCards, columnRequest, reachOf, rowsOfGroups } from './paging.ts';
 
 const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `i-${i}` }));
 
@@ -52,4 +52,10 @@ test('a column of 120 cards draws each of them once', () => {
   const cards = columnCards(first, more);
   assert.equal(cards.length, 120);
   assert.equal(new Set(cards.map((card) => card.id)).size, 120);
+});
+
+test('the rows of every page of groups, in the groups\' order, each once', () => {
+  const first = [{ key: 'e-1', data: [{ id: 'a' }, { id: 'b' }] }];
+  const later = [{ key: 'e-2', data: [{ id: 'c' }, { id: 'a' }] }];
+  assert.deepEqual(rowsOfGroups([...first, ...later]).map((row) => row.id), ['a', 'b', 'c']);
 });

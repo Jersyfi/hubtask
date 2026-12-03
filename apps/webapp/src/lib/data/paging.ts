@@ -66,3 +66,9 @@ export function columnCards<T extends { readonly id: string }>(first: readonly T
   const seen = new Set(first.map((card) => card.id));
   return [...first, ...more.filter((card) => !seen.has(card.id))];
 }
+
+/** The rows of grouped answers, in their groups' order, each once: an entry serving two goals stands in both groups. */
+export function rowsOfGroups<T extends { readonly id: string }>(groups: readonly { readonly data: readonly T[] }[]): readonly T[] {
+  const seen = new Set<string>();
+  return groups.flatMap((group) => group.data).filter((row) => !seen.has(row.id) && seen.add(row.id));
+}
