@@ -67,7 +67,7 @@ function pdfOf(n) {
  * see in the bytes, once; `refusePlacing` answers the nth placing from now with a problem. A placing
  * counts once per upload, as the server keeps it (`placedCount`, the board's `file_count`).
  */
-function mediaStore() {
+function mediaStore({ pictureWhenUnseen = false } = {}) {
   const objects = new Map();
   const sent = [];
   const held = new Map();
@@ -112,9 +112,9 @@ function mediaStore() {
       }
       if (bytes) {
         const o = objects.get(bytes[1]);
-        // The bytes of an upload the browser sent as a file stream do not reach the walk; a picture
-        // answers a picture all the same, for a picture that does not load is drawn as its place.
-        const body = o?.bytes?.length ? o.bytes : o?.type?.startsWith('image/') ? PNG : Buffer.alloc(0);
+        // The bytes of an upload the browser sent as a file stream do not reach the walk; a walk that
+        // looks at the drawn picture asks for a picture all the same (`pictureWhenUnseen`).
+        const body = o?.bytes?.length ? o.bytes : pictureWhenUnseen && o?.type?.startsWith('image/') ? PNG : Buffer.alloc(0);
         return route.fulfill({ status: 200, contentType: o?.type ?? 'application/octet-stream', body });
       }
       const confirm = /^\/media\/([^/:]+):confirm$/.exec(path);
@@ -265,7 +265,8 @@ const centreOf = (e) => ({ x: e.x + e.width / 2, y: e.y + e.height / 2 });
 
 test('chromium: two pictures and a HEIC dropped land in a grid at the drop point, each picture in its own proportion, as one step (UC-CNV-08 checks 5 and 6)', async (t) => {
   // An empty board: nothing at the drop point for the grid to step aside from.
-  const { page, context, failures, reads, canvas, media: store } = await open(await sharedChromium(t), { elements: [] });
+  // The walk looks at the drawn pictures, whose streamed bytes never reach it.
+  const { page, context, failures, reads, canvas, media: store } = await open(await sharedChromium(t), { elements: [], media: mediaStore({ pictureWhenUnseen: true }) });
   t.after(() => context.close());
   await canvas.focus();
   const readsBefore = reads.length;
@@ -834,7 +835,7 @@ function relay(elements) {
 
 test('chromium: a second page on the board sees a dropped picture only once the board holds its file (UC-CNV-08 check 5, §8.3)', async (t) => {
   const live = relay([NOTE]);
-  const store = mediaStore();
+  const store = mediaStore({ pictureWhenUnseen: true });
   const browser = await sharedChromium(t);
   const anna = await open(browser, { live, media: store });
   t.after(() => anna.context.close());
