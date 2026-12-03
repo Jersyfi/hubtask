@@ -268,7 +268,125 @@ func TestViewsAtScale(t *testing.T) {
 			}
 		}
 	}
+	// The roll-up's worst grouped answer (T-3): the tree reshaped so that 200 parents hold 200
+	// rows each, every row a figure under four custom keys, each key one statement over every row.
+	var rollupPaths []capacityPath
+	for _, path := range groupedRollupPaths(large.collection) {
+		if only := os.Getenv(envViewsPaths); only == "" || slices.Contains(strings.Split(only, ","), path.name) {
+			rollupPaths = append(rollupPaths, path)
+		}
+	}
+	if len(rollupPaths) > 0 {
+		if err := seedGroupedRollup(ctx, container, large); err != nil {
+			t.Fatalf("reshaping for the grouped roll-up: %v", err)
+		}
+		for _, count := range []struct{ name, sql string }{
+			{"rollup_parents", "SELECT count(DISTINCT parent_id) FROM work_item WHERE collection_id = '" + large.collection + "' AND level = 'story'"},
+			{"rollup_stories", "SELECT count(*) FROM work_item WHERE collection_id = '" + large.collection + "' AND level = 'story'"},
+			{"rollup_values", "SELECT count(*) FROM entry_field_value efv JOIN work_item wi ON wi.id = efv.entry_id WHERE wi.collection_id = '" + large.collection + "'"},
+		} {
+			value, err := psqlValue(ctx, container, oneLine(count.sql))
+			if err != nil {
+				t.Fatalf("counting %s: %v", count.name, err)
+			}
+			finding.Shape[count.name], _ = strconv.Atoi(value)
+			t.Logf("%s: %s", count.name, value)
+		}
+		finding.Budgets["group_by_parent_200_rollup"] = 40
+		first := len(finding.Paths)
+		for _, path := range rollupPaths {
+			groups, rows, err := probe(ctx, url, as, path)
+			if err != nil {
+				failedProbe(ctx, t, container, serverLog, path.name, err)
+				finding.Failed[path.name] = err.Error()
+				continue
+			}
+			measured := ViewsPath{Groups: groups, Rows: rows, LoadBefore: loadAverage()}
+			measured.CapacityPath = measurePath(t, served, as, path)
+			measured.LoadAfter = loadAverage()
+			if measured.ServerErrors > 0 || measured.Latency.Count == 0 {
+				t.Errorf("%s: %d server errors over %d answers", path.name, measured.ServerErrors, measured.Latency.Count)
+			}
+			t.Logf("%s: %d groups, %d rows; %.0f req/s, P50 %d, P95 %d, P99 %d ms; load %s, then %s",
+				path.name, groups, rows, measured.PerSecond, measured.Latency.P50, measured.Latency.P95,
+				measured.Latency.P99, measured.LoadBefore, measured.LoadAfter)
+			finding.Paths = append(finding.Paths, measured)
+		}
+		if explain {
+			grouped, err := pathStatements(ctx, container, appDSN, as, rollupPaths)
+			if err != nil {
+				t.Errorf("reading the plans: %v", err)
+			}
+			for n := first; n < len(finding.Paths); n++ {
+				finding.Paths[n].Statements = grouped[finding.Paths[n].Name]
+				for _, statement := range finding.Paths[n].Statements {
+					t.Logf("%s ×%d, slowest %.1f ms: %s\n%s", finding.Paths[n].Name, statement.Runs,
+						statement.SlowestMS, statement.Query, statement.Plan)
+				}
+			}
+		}
+	}
 	writeEvidence(t, fmt.Sprintf("views-%d.json", items), finding)
+}
+
+// groupedRollupPaths are the grouped answer at its bounds, MaxGroups parents of MaxGroupSize rows,
+// without and with MaxRollups figures over custom keys, so the second's excess is the roll-up's.
+func groupedRollupPaths(collection string) []capacityPath {
+	grouped := `{"scope":{"container_id":"` + collection + `"},"filter":{"field":"level","op":"EQ","value":"story"},` +
+		`"group_by":{"field":"parent","limit_per_group":200}`
+	figures := `,"rollup":[{"function":"SUM","field":"custom_fields.points"},{"function":"SUM","field":"custom_fields.estimate"},` +
+		`{"function":"MAX","field":"custom_fields.cost"},{"function":"MIN","field":"custom_fields.risk"}]`
+	path := func(name, body string) capacityPath {
+		return capacityPath{name: name, method: http.MethodPost,
+			path: func(tenant) string { return "/api/v1/items:query" },
+			body: func(tenant) string { return body }}
+	}
+	return []capacityPath{
+		path("group_by_parent_200", grouped+`}`),
+		path("group_by_parent_200_rollup", grouped+figures+`}`),
+	}
+}
+
+// seedGroupedRollup reshapes the largest workspace's collection, in the order of its numbers: the
+// first 200 entries epics at the root, the next 40 000 stories spread evenly under them, the rest
+// sub-tasks, one under each story from the first on, none in a column; every story and sub-task
+// holds a value of four number fields (points, estimate, cost, risk).
+func seedGroupedRollup(ctx context.Context, container *tcpostgres.PostgresContainer, at levelsPlace) error {
+	statements := []string{
+		`WITH RECURSIVE ranked AS (
+			  SELECT id, row_number() OVER (ORDER BY number, id) AS r FROM work_item WHERE collection_id = '` + at.collection + `'),
+			shaped AS (
+			  SELECT id, r, CASE WHEN r <= 200 THEN 'epic' WHEN r <= 40200 THEN 'story' ELSE 'subtask' END AS level,
+			         CASE WHEN r <= 200 THEN NULL WHEN r <= 40200 THEN (r - 201) % 200 + 1
+			              ELSE 201 + (r - 40201) % 40000 END AS parent_r
+			  FROM ranked),
+			mapped AS (SELECT s.id, s.level, p.id AS parent_id FROM shaped s LEFT JOIN shaped p ON p.r = s.parent_r),
+			tree (id, parent_id, level, path, depth) AS (
+			  SELECT id, NULL::uuid, level, '/' || id || '/', 0 FROM mapped WHERE parent_id IS NULL
+			  UNION ALL
+			  SELECT m.id, m.parent_id, m.level, t.path || m.id || '/', t.depth + 1 FROM tree t JOIN mapped m ON m.parent_id = t.id)
+			UPDATE work_item wi SET parent_id = t.parent_id, path = t.path, depth = t.depth, level = t.level, part_of_id = NULL, bucket_id = NULL,
+			  type = CASE WHEN t.level = 'subtask' THEN 'WORK_PACKAGE'::item_type ELSE 'TASK'::item_type END
+			FROM tree t WHERE wi.id = t.id`,
+		`INSERT INTO custom_field_definition (id, tenant_id, collection_id, key, kind, applies_to)
+			SELECT gen_random_uuid(), '` + at.tenant + `', '` + at.collection + `', key, 'NUMBER', '{TASK,WORK_PACKAGE}'
+			FROM unnest(ARRAY['estimate', 'cost', 'risk']) key`,
+		// The projection's trigger finds a value's definition through custom_field_refs.
+		`WITH d AS (
+			  SELECT key, id FROM custom_field_definition
+			  WHERE collection_id = '` + at.collection + `' AND key IN ('points', 'estimate', 'cost', 'risk'))
+			UPDATE work_item wi SET
+			  custom_fields = coalesce(wi.custom_fields, '{}'::jsonb) || (SELECT jsonb_object_agg(d.key, wi.number % 13 + length(d.key)) FROM d),
+			  custom_field_refs = coalesce(wi.custom_field_refs, '{}'::jsonb) || (SELECT jsonb_object_agg(d.key, d.id) FROM d)
+			WHERE wi.collection_id = '` + at.collection + `' AND wi.level <> 'epic'`,
+		"VACUUM (ANALYZE, PARALLEL 0) work_item, custom_field_definition, entry_field_value",
+	}
+	for _, statement := range statements {
+		if err := psql(ctx, container, oneLine(statement)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // seedOldViews gives every container and workspace the views List offered before 0459, so the
