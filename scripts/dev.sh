@@ -21,8 +21,8 @@
 # password is printed once at the end and kept nowhere - or, where the caller's HUBTASK_DEMO_PASSWORD
 # is set, is that one, so that `make demo-ladders` signs in with it afterwards.
 #
-# A second checkout's `make dev` beside the first takes other ports and another Compose project
-# (HUBTASK_DEV_PROJECT): both checkouts' `down` would otherwise remove the one database.
+# To run a second checkout's `make dev` beside the first, set HUBTASK_DEV_PROJECT and the four
+# HUBTASK_DEV_*_PORT variables there: both checkouts' `down` would otherwise remove the one database.
 #
 # `down` stops the two processes `up` started - a recorded process id is signalled only while it
 # still names the process that was started -, removes the Compose project with its volume, and
