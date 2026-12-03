@@ -294,8 +294,12 @@ export class PictureQueue {
   }
 }
 
-/** How far apart record reads go once the reader's budget refused one: half the default refill. */
-export const READ_PACE_MS = 200;
+/**
+ * How far apart record reads go once the reader's budget refused one: a third of the default
+ * refill (600 a minute), so that a board's last record leaves room for the next page's own reads.
+ * At half of it, a board opened again right after one of 480 pictures was refused its own read.
+ */
+export const READ_PACE_MS = 300;
 
 /**
  * When the next record read may leave. Every record read costs the bearer's budget, which the
