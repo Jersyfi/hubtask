@@ -14085,6 +14085,7 @@
   "baselines.id_required": "Say which baseline.",
   "links.timing_without_dependency": "Only a dependency has a kind and a lag; nobody waits on this link.",
   "links.part_of_level": "A parent in another place has to rank above {level}.",
+  "links.parts_rank_below": "Entries in another place name this entry as their parent; on {level} it would no longer rank above them.",
   "links.part_of_has_parent": "This entry has a parent in its own list. An entry has one parent.",
   "links.part_of_same_collection": "Both are in the same list. Place the entry under it instead.",
   "app.planning.title": "Plan",

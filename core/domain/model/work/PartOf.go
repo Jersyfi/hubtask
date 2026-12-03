@@ -45,7 +45,8 @@ func RankHolds(level, partOf string, parts []string, rank RankOrder) error {
 	}
 	for _, part := range parts {
 		if !rank.Above(level, part) {
-			return partOfLevel(part)
+			// A part may stand where the writer cannot read; its level is not named (T-36).
+			return shared.ErrValidation.WithDetail("links.parts_rank_below").WithParams(map[string]string{"level": level})
 		}
 	}
 	return nil

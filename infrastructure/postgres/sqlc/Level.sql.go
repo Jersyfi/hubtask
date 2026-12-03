@@ -305,34 +305,48 @@ func (q *Queries) LevelOfHubInCollection(ctx context.Context, arg LevelOfHubInCo
 }
 
 const listLadders = `-- name: ListLadders :many
-SELECT (tn.settings #> '{structure,settings,levels}')::jsonb AS ladder
+SELECT (tn.settings #> '{structure,settings,levels}')::jsonb AS ladder,
+       NULL::uuid AS container_id, NULL::uuid AS parent_id, ''::text AS container_type
 FROM tenant tn
 WHERE tn.id = current_tenant_id() AND jsonb_typeof(tn.settings #> '{structure,settings,levels}') = 'array'
 UNION ALL
-SELECT (c.policies #> '{structure,settings,levels}')::jsonb
+SELECT (c.policies #> '{structure,settings,levels}')::jsonb, c.id, c.parent_id, c.type::text
 FROM container c
 WHERE c.tenant_id = current_tenant_id() AND jsonb_typeof(c.policies #> '{structure,settings,levels}') = 'array'
 UNION ALL
-SELECT (p.settings #> '{levels}')::jsonb
+SELECT (p.settings #> '{levels}')::jsonb, NULL::uuid, NULL::uuid, ''::text
 FROM structure_preset p
 WHERE p.tenant_id = current_tenant_id() AND jsonb_typeof(p.settings #> '{levels}') = 'array'
 `
 
+type ListLaddersRow struct {
+	Ladder        []byte
+	ContainerID   pgtype.UUID
+	ParentID      pgtype.UUID
+	ContainerType string
+}
+
 // Every stored ladder of the workspace - its structure's, each container's and each preset's - for
-// the check of a change of rank (previewLevelChange). Bound by the workspace's containers.
-func (q *Queries) ListLadders(ctx context.Context) ([][]byte, error) {
+// the check of a change of rank (previewLevelChange), with the container that holds it, so the
+// preview counts only the ladders of places its caller reads. Bound by the workspace's containers.
+func (q *Queries) ListLadders(ctx context.Context) ([]ListLaddersRow, error) {
 	rows, err := q.db.Query(ctx, listLadders)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := [][]byte{}
+	items := []ListLaddersRow{}
 	for rows.Next() {
-		var ladder []byte
-		if err := rows.Scan(&ladder); err != nil {
+		var i ListLaddersRow
+		if err := rows.Scan(
+			&i.Ladder,
+			&i.ContainerID,
+			&i.ParentID,
+			&i.ContainerType,
+		); err != nil {
 			return nil, err
 		}
-		items = append(items, ladder)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

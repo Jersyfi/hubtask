@@ -825,7 +825,7 @@ func (w PlacementWriter) hierarchy(ctx context.Context, destination domain.Conta
 // the children of a changed level, the runs of the level reaching down, and on another ladder
 // every link below - a level it does not offer refused items.level_not_offered, never hidden. A
 // changed level still ranks below the entry's parent in another place and above its parts
-// (links.part_of_level).
+// (links.part_of_level, links.parts_rank_below).
 func (w PlacementWriter) moveOn(ctx context.Context, hierarchy service.Hierarchy, plan *placement) (service.Placement, error) {
 	item := plan.item
 	level := plan.command.TargetLevel

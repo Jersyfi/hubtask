@@ -52,7 +52,7 @@ type Levels interface {
 	OfHubInCollection(ctx context.Context, collection, hub shared.ID) (bool, error)
 
 	// Ladders answers every stored ladder of the workspace: its structure's, its containers' and
-	// its presets'.
+	// its presets', each with the container that holds it.
 	Ladders(ctx context.Context) ([]work.StoredLadder, error)
 
 	// CountPartsBrokenByRank counts, per collection, the living entries whose parent in another

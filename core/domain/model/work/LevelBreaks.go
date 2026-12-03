@@ -65,6 +65,9 @@ type LadderRung struct {
 // StoredLadder is one ladder a structure layer or a preset stores.
 type StoredLadder struct {
 	Rungs []LadderRung
+	// Place is the container whose structure holds it: its id, hub and type; zero for the
+	// workspace's ladder and a preset's.
+	Place Container
 }
 
 // Breaks reports whether the ladder would no longer stand under this order: its rungs out of rank

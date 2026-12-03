@@ -254,7 +254,7 @@ type ladderRungDocument struct {
 	Children []string `json:"children,omitempty"`
 }
 
-// Ladders answers every stored ladder of the workspace.
+// Ladders answers every stored ladder of the workspace with the container that holds it.
 func (r LevelRepository) Ladders(ctx context.Context) ([]work.StoredLadder, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
@@ -265,12 +265,23 @@ func (r LevelRepository) Ladders(ctx context.Context) ([]work.StoredLadder, erro
 		return nil, levelError(err, "reading the stored ladders")
 	}
 	ladders := make([]work.StoredLadder, 0, len(rows))
-	for _, raw := range rows {
+	for _, row := range rows {
 		var rungs []ladderRungDocument
-		if err := json.Unmarshal(raw, &rungs); err != nil {
+		if err := json.Unmarshal(row.Ladder, &rungs); err != nil {
 			return nil, fmt.Errorf("reading a stored ladder: %w", err)
 		}
-		ladder := work.StoredLadder{Rungs: make([]work.LadderRung, 0, len(rungs))}
+		place, err := optionalID(row.ContainerID)
+		if err != nil {
+			return nil, err
+		}
+		hub, err := optionalID(row.ParentID)
+		if err != nil {
+			return nil, err
+		}
+		ladder := work.StoredLadder{
+			Rungs: make([]work.LadderRung, 0, len(rungs)),
+			Place: work.Container{ID: place, ParentID: hub, Type: work.ContainerType(row.ContainerType)},
+		}
 		for _, rung := range rungs {
 			key := rung.Key
 			if key == "" {

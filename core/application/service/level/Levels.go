@@ -211,6 +211,47 @@ func (r Registry) partsBroken(ctx context.Context, actor appshared.ActorContext,
 	return true, readable, nil
 }
 
+// laddersBroken counts the stored ladders a change of rank would break, of the workspace, the
+// presets and the containers the caller may read - as partsBroken, no number of a place its
+// writer cannot read (T-36).
+func (r Registry) laddersBroken(ctx context.Context, actor appshared.ActorContext, before, after domain.RankOrder) (int, error) {
+	ladders, err := r.Levels.Ladders(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var broken []domain.StoredLadder
+	var paths [][]identity.Scope
+	for _, ladder := range ladders {
+		if !after.Breaks(ladder) || before.Breaks(ladder) {
+			continue
+		}
+		broken = append(broken, ladder)
+		if !ladder.Place.ID.IsZero() {
+			paths = append(paths, service.ContainerScopes(ladder.Place))
+		}
+	}
+	allowed := make([]bool, len(paths))
+	if r.Visibility != nil && len(paths) > 0 {
+		if allowed, err = r.Visibility.Permitted(ctx, actor, access.Request{
+			Permission: service.PermissionRead, Action: ReadAction, TokenScope: levelsRead, TargetType: Target,
+		}, paths); err != nil {
+			return 0, err
+		}
+	}
+	count, next := 0, 0
+	for _, ladder := range broken {
+		if ladder.Place.ID.IsZero() {
+			count++
+			continue
+		}
+		if next < len(allowed) && allowed[next] {
+			count++
+		}
+		next++
+	}
+	return count, nil
+}
+
 // requireRelease refuses a write an older binary cannot read right while the floor has not
 // reached the levels' migration.
 func (r Registry) requireRelease(ctx context.Context) error {

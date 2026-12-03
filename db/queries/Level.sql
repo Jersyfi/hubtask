@@ -126,16 +126,18 @@ SELECT (
 
 -- name: ListLadders :many
 -- Every stored ladder of the workspace - its structure's, each container's and each preset's - for
--- the check of a change of rank (previewLevelChange). Bound by the workspace's containers.
-SELECT (tn.settings #> '{structure,settings,levels}')::jsonb AS ladder
+-- the check of a change of rank (previewLevelChange), with the container that holds it, so the
+-- preview counts only the ladders of places its caller reads. Bound by the workspace's containers.
+SELECT (tn.settings #> '{structure,settings,levels}')::jsonb AS ladder,
+       NULL::uuid AS container_id, NULL::uuid AS parent_id, ''::text AS container_type
 FROM tenant tn
 WHERE tn.id = current_tenant_id() AND jsonb_typeof(tn.settings #> '{structure,settings,levels}') = 'array'
 UNION ALL
-SELECT (c.policies #> '{structure,settings,levels}')::jsonb
+SELECT (c.policies #> '{structure,settings,levels}')::jsonb, c.id, c.parent_id, c.type::text
 FROM container c
 WHERE c.tenant_id = current_tenant_id() AND jsonb_typeof(c.policies #> '{structure,settings,levels}') = 'array'
 UNION ALL
-SELECT (p.settings #> '{levels}')::jsonb
+SELECT (p.settings #> '{levels}')::jsonb, NULL::uuid, NULL::uuid, ''::text
 FROM structure_preset p
 WHERE p.tenant_id = current_tenant_id() AND jsonb_typeof(p.settings #> '{levels}') = 'array';
 

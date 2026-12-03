@@ -656,16 +656,8 @@ func (h PreviewLevelChange) Execute(ctx context.Context, actor appshared.ActorCo
 		if _, preview.PartsBroken, err = h.Registry.partsBroken(ctx, actor, order, after); err != nil {
 			return err
 		}
-		ladders, err := h.Registry.Levels.Ladders(ctx)
-		if err != nil {
-			return err
-		}
-		for _, ladder := range ladders {
-			if after.Breaks(ladder) && !order.Breaks(ladder) {
-				preview.LaddersBroken++
-			}
-		}
-		return nil
+		preview.LaddersBroken, err = h.Registry.laddersBroken(ctx, actor, order, after)
+		return err
 	})
 	return preview, err
 }

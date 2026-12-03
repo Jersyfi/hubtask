@@ -200,7 +200,7 @@ type LevelChange struct {
 
 // ChangeLevel judges moving an entry to another level of the same shape (D-7): the parent allows
 // it, it allows every child's level, it stands alone where it has no parent, and the rank holds
-// both ways against its parent in another place and its parts (links.part_of_level).
+// both ways against its parent in another place and its parts (links.part_of_level, links.parts_rank_below).
 func (h Hierarchy) ChangeLevel(item work.WorkItem, to string, change LevelChange) error {
 	rung, offered := h.Rung(to)
 	if !offered {

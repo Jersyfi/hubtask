@@ -14085,6 +14085,7 @@
   "baselines.id_required": "Gib an, welche Baseline.",
   "links.timing_without_dependency": "Nur eine Abhängigkeit hat Art und Versatz; auf diese Verknüpfung wartet niemand.",
   "links.part_of_level": "Ein übergeordneter Eintrag an einem anderen Ort muss über {level} stehen.",
+  "links.parts_rank_below": "Einträge an einem anderen Ort nennen diesen Eintrag als übergeordneten; auf {level} stünde er nicht mehr über ihnen.",
   "links.part_of_has_parent": "Dieser Eintrag hat schon einen übergeordneten Eintrag in seiner Liste. Ein Eintrag hat genau einen.",
   "links.part_of_same_collection": "Beide liegen in derselben Liste. Ordne den Eintrag stattdessen darunter ein.",
   "app.planning.title": "Plan",

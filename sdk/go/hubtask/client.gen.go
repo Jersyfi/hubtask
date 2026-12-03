@@ -17423,7 +17423,7 @@ type ConfigTemplatePlan struct {
 	Reach    *[]ConfigReach  `json:"reach,omitempty"`
 	Refusals []ConfigRefusal `json:"refusals"`
 
-	// Relevel Per level a ladder of the plan leaves out where entries stand, how many live entries stand on it and what the apply does with them: the level the ladder block's `removed_levels` moves them to, or null where they are hidden - every level the block names nothing for. Each moved entry keeps the rank to its parent in another place and to its parts, or the plan is refused `links.part_of_level`. Empty where no ladder changes, and where the plan also creates a level.
+	// Relevel Per level a ladder of the plan leaves out where entries stand, how many live entries stand on it and what the apply does with them: the level the ladder block's `removed_levels` moves them to, or null where they are hidden - every level the block names nothing for. Each moved entry keeps the rank to its parent in another place and to its parts, or the plan is refused `links.part_of_level` (its parent) or `links.parts_rank_below` (its parts, unnamed). Empty where no ladder changes, and where the plan also creates a level.
 	Relevel []struct {
 		Entries int    `json:"entries"`
 		From    string `json:"from"`
@@ -21764,10 +21764,10 @@ type LevelChange struct {
 
 // LevelChangePreview defines model for LevelChangePreview.
 type LevelChangePreview struct {
-	// LaddersBroken Stored ladders whose levels would no longer stand in rank order.
+	// LaddersBroken Stored ladders whose levels would no longer stand in rank order, counted for the workspace, the presets and the places the caller reads.
 	LaddersBroken int `json:"ladders_broken"`
 
-	// ParentsBroken Entries whose parent in another place would no longer rank higher.
+	// ParentsBroken Entries whose parent in another place would no longer rank higher, counted in the collections the caller reads.
 	ParentsBroken int `json:"parents_broken"`
 }
 
@@ -27473,7 +27473,7 @@ type StructureChange struct {
 	// PresetId A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other is refused with `presets.unknown`. Naming it beside `preset` is refused with `presets.both_named`.
 	PresetId *openapi_types.UUID `json:"preset_id,omitempty"`
 
-	// RemovedLevels Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the new ladder to move them to; a level not named is hidden. Hidden entries stay where they are, stored and marked, and come back when the level is put back. Moved entries take the named level, which must be of the same shape, allow the levels of their children and parents, nest as often as a run of its entries does once they moved, and keep the rank against their parents in other places and their parts; otherwise the change is refused with `levels.move_refuses_children` or `links.part_of_level` and writes nothing. A key that names no level the change leaves out, or a target outside the new ladder, is refused with `levels.unknown`. For a hub, it applies to every collection that follows it.
+	// RemovedLevels Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the new ladder to move them to; a level not named is hidden. Hidden entries stay where they are, stored and marked, and come back when the level is put back. Moved entries take the named level, which must be of the same shape, allow the levels of their children and parents, nest as often as a run of its entries does once they moved, and keep the rank against their parents in other places and their parts; otherwise the change is refused with `levels.move_refuses_children`, `links.part_of_level` or `links.parts_rank_below` and writes nothing. A key that names no level the change leaves out, or a target outside the new ladder, is refused with `levels.unknown`. For a hub, it applies to every collection that follows it.
 	RemovedLevels *map[string]string      `json:"removed_levels,omitempty"`
 	Reset         *[]StructureSettingName `json:"reset,omitempty"`
 
@@ -27603,7 +27603,7 @@ type StructurePreviewChange struct {
 	// PresetId A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other is refused with `presets.unknown`. Naming it beside `preset` is refused with `presets.both_named`.
 	PresetId *openapi_types.UUID `json:"preset_id,omitempty"`
 
-	// RemovedLevels Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the new ladder to move them to; a level not named is hidden. Hidden entries stay where they are, stored and marked, and come back when the level is put back. Moved entries take the named level, which must be of the same shape, allow the levels of their children and parents, nest as often as a run of its entries does once they moved, and keep the rank against their parents in other places and their parts; otherwise the change is refused with `levels.move_refuses_children` or `links.part_of_level` and writes nothing. A key that names no level the change leaves out, or a target outside the new ladder, is refused with `levels.unknown`. For a hub, it applies to every collection that follows it.
+	// RemovedLevels Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the new ladder to move them to; a level not named is hidden. Hidden entries stay where they are, stored and marked, and come back when the level is put back. Moved entries take the named level, which must be of the same shape, allow the levels of their children and parents, nest as often as a run of its entries does once they moved, and keep the rank against their parents in other places and their parts; otherwise the change is refused with `levels.move_refuses_children`, `links.part_of_level` or `links.parts_rank_below` and writes nothing. A key that names no level the change leaves out, or a target outside the new ladder, is refused with `levels.unknown`. For a hub, it applies to every collection that follows it.
 	RemovedLevels *map[string]string      `json:"removed_levels,omitempty"`
 	Reset         *[]StructureSettingName `json:"reset,omitempty"`
 

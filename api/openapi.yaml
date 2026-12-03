@@ -36075,11 +36075,11 @@ components:
         parents_broken:
           type: integer
           minimum: 0
-          description: Entries whose parent in another place would no longer rank higher.
+          description: Entries whose parent in another place would no longer rank higher, counted in the collections the caller reads.
         ladders_broken:
           type: integer
           minimum: 0
-          description: Stored ladders whose levels would no longer stand in rank order.
+          description: Stored ladders whose levels would no longer stand in rank order, counted for the workspace, the presets and the places the caller reads.
 
     EntryType:
       type: object
@@ -36971,7 +36971,8 @@ components:
                 stand on it and what the apply does with them: the level the ladder block's
                 `removed_levels` moves them to, or null where they are hidden - every level the
                 block names nothing for. Each moved entry keeps the rank to its parent in another
-                place and to its parts, or the plan is refused `links.part_of_level`. Empty where
+                place and to its parts, or the plan is refused `links.part_of_level` (its parent) or
+                `links.parts_rank_below` (its parts, unnamed). Empty where
                 no ladder changes, and where the plan also creates a level.
               items:
                 type: object
@@ -39143,8 +39144,8 @@ components:
             Moved entries take the named level, which must be of the same shape, allow the levels
             of their children and parents, nest as often as a run of its entries does once they
             moved, and keep the rank against their parents in other places
-            and their parts; otherwise the change is refused with `levels.move_refuses_children`
-            or `links.part_of_level` and writes nothing. A key that names no level the change
+            and their parts; otherwise the change is refused with `levels.move_refuses_children`,
+            `links.part_of_level` or `links.parts_rank_below` and writes nothing. A key that names no level the change
             leaves out, or a target outside the new ladder, is refused with `levels.unknown`. For
             a hub, it applies to every collection that follows it.
           additionalProperties: { type: string, pattern: "^[a-z][a-z0-9_]{0,49}$|^HIDE$" }

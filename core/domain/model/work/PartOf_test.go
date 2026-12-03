@@ -69,12 +69,18 @@ func TestTheRankHoldsBothWays(t *testing.T) {
 		{"an epic under an initiative, above tasks", "epic", "initiative", []string{"task"}, ""},
 		{"no parent, no parts", "task", "", nil, ""},
 		{"upwards: a level no longer below its parent", "initiative", "epic", nil, "links.part_of_level"},
-		{"downwards: a level no longer above a part", "task", "", []string{"epic"}, "links.part_of_level"},
-		{"downwards: the same level as a part", "epic", "", []string{"epic"}, "links.part_of_level"},
+		{"downwards: a level no longer above a part", "task", "", []string{"epic"}, "links.parts_rank_below"},
+		{"downwards: the same level as a part", "epic", "", []string{"epic"}, "links.parts_rank_below"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if code := levelCode(RankHolds(tc.level, tc.partOf, tc.parts, rank)); code != tc.code {
+			err := RankHolds(tc.level, tc.partOf, tc.parts, rank)
+			if code := levelCode(err); code != tc.code {
 				t.Fatalf("answered %q, want %q", code, tc.code)
+			}
+			// A part may stand in a place the writer cannot read: the refusal names only the level
+			// the writer chose (T-36).
+			if refusal := shared.AsError(err); refusal != nil && refusal.Params["level"] != tc.level {
+				t.Errorf("the refusal names %q, want only %q", refusal.Params["level"], tc.level)
 			}
 		})
 	}

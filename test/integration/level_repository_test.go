@@ -375,7 +375,8 @@ func TestTheLaddersAndThePartsARankBreaksAreTheWorkspacesOwn(t *testing.T) {
 	inTenant(t, registry.UnitOfWork, tenantC, func(ctx context.Context) error {
 		ladders, err := levels.Ladders(ctx)
 		if err != nil || len(ladders) != 1 || len(ladders[0].Rungs) != 2 ||
-			ladders[0].Rungs[0].Level != "epic" || ladders[0].Rungs[0].Children[0] != "story" || ladders[0].Rungs[1].Level != "task" {
+			ladders[0].Rungs[0].Level != "epic" || ladders[0].Rungs[0].Children[0] != "story" || ladders[0].Rungs[1].Level != "task" ||
+			ladders[0].Place.ID != hub || !ladders[0].Place.ParentID.IsZero() || ladders[0].Place.Type != domain.ContainerHub {
 			t.Errorf("ListLadders: %+v, %v", ladders, err)
 		}
 		if broken, err := levels.CountPartsBrokenByRank(ctx, []domain.LevelPair{storyUnderEpic}); err != nil || len(broken) != 1 ||

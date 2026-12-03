@@ -249,3 +249,31 @@ func TestTheLevelsListSaysWhetherOwnLevelsWaitForTheNextUpdate(t *testing.T) {
 		})
 	}
 }
+
+// ladders_broken counts only the ladders of places the caller reads, as parents_broken counts only
+// readable parts: a hub's ladder its writer cannot read leaves no number (T-36).
+func TestAPreviewCountsOnlyTheLaddersTheCallerReads(t *testing.T) {
+	ctx := context.Background()
+	store, r := epicOverStory(t)
+	breaking := []domain.LadderRung{{Level: "epic"}, {Level: "story"}, {Level: "task"}}
+	store.ladders = []domain.StoredLadder{
+		{Rungs: breaking},
+		{Rungs: breaking, Place: domain.Container{ID: hubA, Type: domain.ContainerHub}},
+		{Rungs: breaking, Place: domain.Container{ID: lena, ParentID: hubA, Type: domain.ContainerCollection}},
+	}
+	down := 1
+	count := func() int {
+		preview, err := levelservice.PreviewLevelChange{Registry: r}.Execute(ctx, member(), "epic", domain.LevelChange{Position: &down})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return preview.LaddersBroken
+	}
+	if got := count(); got != 3 {
+		t.Errorf("a reader of every place counts %d ladders, want 3", got)
+	}
+	r.Visibility = hidden{}
+	if got := count(); got != 1 {
+		t.Errorf("a reader of no hub counts %d ladders, want the workspace's 1", got)
+	}
+}

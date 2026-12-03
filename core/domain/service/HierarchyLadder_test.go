@@ -173,7 +173,7 @@ func TestAChangeOfLevelHoldsTheLadderAndTheRank(t *testing.T) {
 		{"a feature cannot stand alone", "feature", LevelChange{}, "items.parent_item_required"},
 		{"its children are not allowed below", "epic", LevelChange{ChildLevels: []string{"activity"}}, "items.level_refuses_children"},
 		{"the parent in another place must rank above", "epic", LevelChange{PartOf: "feature"}, "links.part_of_level"},
-		{"every part must rank below", "task", LevelChange{PartLevels: []string{"feature"}}, "links.part_of_level"},
+		{"every part must rank below", "task", LevelChange{PartLevels: []string{"feature"}}, "links.parts_rank_below"},
 		{"the rank holds both ways", "feature", LevelChange{Parent: epic, PartOf: "epic", PartLevels: []string{"task"}}, ""},
 	}
 	for _, tc := range cases {
@@ -326,7 +326,7 @@ func TestMoveToTakesALevelsEntriesOnlyWhereTheTargetHoldsTheirLinks(t *testing.T
 		{"a child on another moved level is judged where it lands", "feature", work.LevelLinks{Children: []string{"subtask"}}, map[string]string{"subtask": "task"}, ""},
 		{"a child on a hidden level stays hidden", "feature", work.LevelLinks{Children: []string{"subtask"}}, nil, ""},
 		{"the parent in another place must rank above", "epic", work.LevelLinks{Standalone: true, PartOf: []string{"feature"}}, nil, "links.part_of_level"},
-		{"every part must rank below", "task", work.LevelLinks{Standalone: true, Parts: []string{"epic"}}, nil, "links.part_of_level"},
+		{"every part must rank below", "task", work.LevelLinks{Standalone: true, Parts: []string{"epic"}}, nil, "links.parts_rank_below"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
