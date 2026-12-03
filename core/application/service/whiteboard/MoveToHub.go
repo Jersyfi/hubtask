@@ -96,6 +96,8 @@ func (s Studio) planHubMove(ctx context.Context, actor appshared.ActorContext, c
 	if !writes {
 		move.obstacle(shared.ErrForbidden.WithDetail("access.not_permitted"),
 			map[string]string{"permission": string(service.PermissionWriteItems), "hub_id": cmd.TargetHubID.String()})
+		// Nothing more of a hub the caller may not write: its readers, keys and room stay unsaid.
+		return move, nil
 	}
 	// The gate judged the board's hub; the target is judged here, as a create there would be.
 	ref := module.OptionRef{Module: module.Whiteboard}

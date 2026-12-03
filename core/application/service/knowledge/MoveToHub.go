@@ -98,6 +98,8 @@ func (s Space) planHubMove(ctx context.Context, actor appshared.ActorContext, cm
 	if !writes {
 		move.obstacle(shared.ErrForbidden.WithDetail("access.not_permitted"),
 			map[string]string{"permission": string(service.PermissionWriteItems), "hub_id": target.ID.String()})
+		// Nothing more of a hub the caller may not write: its readers, keys and room stay unsaid.
+		return move, nil
 	}
 	// The trashed pages under it go too, so that none is left in a space its parent has left.
 	if move.subtree, err = s.Pages.Subtree(ctx, current.ID, true, domain.MaxPagesPerHub); err != nil {

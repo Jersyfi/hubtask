@@ -84,6 +84,29 @@ func TestThePageMovePreviewNamesWhatStopsTheMove(t *testing.T) {
 	}
 }
 
+// A writer of the source alone learns nothing of a target hub it may not write: the preview stops
+// at access.not_permitted and names no reader, key or count of the target (T-36).
+func TestThePageMovePreviewTellsNothingOfAHubTheCallerMayNotWrite(t *testing.T) {
+	f := newFixture()
+	page := f.create(t, anna, hub, "", "Handbook", "")
+	for i := range domain.MaxPagesPerHub {
+		id := shared.ID("01936f2a-7c1e-7000-8000-" + time.Unix(int64(i), 0).UTC().Format("150405") + "000000")
+		f.store.pages[id] = domain.Page{ID: id, HubID: private, Title: "Full", OrderKey: "a0"}
+	}
+	preview, err := (PreviewPageMoveToHub{Space: f.space}).Execute(context.Background(), as(bert), MovePageToHubCommand{
+		PageID: page.ID, TargetHubID: private,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if codes := findingCodes(preview.Obstacles); len(codes) != 1 || codes[0] != "access.not_permitted" {
+		t.Errorf("the obstacles %v, want access.not_permitted alone", codes)
+	}
+	if len(preview.Consequences) != 0 {
+		t.Errorf("the consequences %v, want none", findingCodes(preview.Consequences))
+	}
+}
+
 // Contract §8: the preview of a restricted note with a page and a board under it names the page
 // that goes with it, the person who would no longer read it, the person its restriction names who
 // does not read the target hub, and the board that stays.

@@ -87,6 +87,30 @@ func TestTheBoardMovePreviewNamesWhatStopsTheMove(t *testing.T) {
 	}
 }
 
+// A writer of the source alone learns nothing of a target hub it may not write: the preview stops
+// at access.not_permitted, without the target's room, products or readers (T-36).
+func TestTheBoardMovePreviewTellsNothingOfAHubTheCallerMayNotWrite(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Products = products{off: map[shared.ID]bool{private: true}}
+	for i := range domain.MaxBoardsPerHub {
+		filler := shared.MustParseID(fmt.Sprintf("01936f2a-7c1e-7000-8000-%012d", 800000+i))
+		boards.boards[filler] = domain.Board{ID: filler, TenantID: tenant, HubID: private, Title: "Filler"}
+	}
+	board := drawn(t, s, boards, hub)
+	preview, err := (PreviewWhiteboardMoveToHub{Studio: s}).Execute(context.Background(), actor(bert), MoveWhiteboardToHubCommand{
+		WhiteboardID: board.ID, TargetHubID: private,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if codes := findingCodes(preview.Obstacles); len(codes) != 1 || codes[0] != "access.not_permitted" {
+		t.Errorf("the obstacles %v, want access.not_permitted alone", codes)
+	}
+	if len(preview.Consequences) != 0 {
+		t.Errorf("the consequences %v, want none", findingCodes(preview.Consequences))
+	}
+}
+
 // Contract §8: the preview of a board under a page names that it stands at the top of the target,
 // and the person who reads it here and would not read it there.
 func TestTheBoardMovePreviewNamesWhatChanges(t *testing.T) {
