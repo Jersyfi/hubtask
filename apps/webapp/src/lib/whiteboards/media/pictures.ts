@@ -11,6 +11,11 @@
  * that is gone, or bytes that are no picture, is the broken state; a server failing again and
  * again is the broken state too, still tried after each rest. A picture that leaves the stage
  * forgets all of it, so coming back tries at once.
+ *
+ * A refusal is about the budget every download shares, not about the picture: after one, no
+ * picture loads before the answer's time (a second where it names none), and one loads at a time
+ * until one is drawn. Without that, four places refilled by the next picture at once asked 358
+ * times a second against a budget of one (measured on `make dev`).
  */
 
 /** How many pictures of a board load at once: each is a request the browser makes. */
@@ -65,6 +70,9 @@ export class PictureQueue {
   readonly #pictures = new Map<string, Picture>();
   /** In the view, asked and not let load for want of a place: these go first. */
   readonly #waitingInView = new Set<string>();
+  /** After a refusal: no picture loads before this time, and one at a time until one is drawn. */
+  #pausedUntil = 0;
+  #isRefused = false;
 
   constructor(deps: PictureQueueDeps, most = LOADS_AT_ONCE) {
     this.#deps = deps;
@@ -86,7 +94,8 @@ export class PictureQueue {
     }
     if (inView) this.#waitingInView.add(id);
     else this.#waitingInView.delete(id);
-    if (this.#loading.size >= this.#most || (!inView && this.#waitingInView.size > 0)) return undefined;
+    const places = this.#isRefused ? 1 : this.#most;
+    if (this.#deps.now() < this.#pausedUntil || this.#loading.size >= places || (!inView && this.#waitingInView.size > 0)) return undefined;
     this.#waitingInView.delete(id);
     this.#loading.set(id, url);
     return url;
@@ -103,6 +112,7 @@ export class PictureQueue {
 
   loaded(id: string): void {
     if (!this.#loading.delete(id)) return;
+    this.#isRefused = false;
     this.#drawn.add(id);
     const picture = this.#pictures.get(id);
     if (picture) Object.assign(picture, { refusals: 0, failures: 0, restUntil: 0, broken: undefined });
@@ -140,6 +150,8 @@ export class PictureQueue {
     this.#pictures.clear();
     this.#waitingInView.clear();
     this.#loading.clear();
+    this.#pausedUntil = 0;
+    this.#isRefused = false;
   }
 
   #entry(id: string): Picture {
@@ -162,6 +174,7 @@ export class PictureQueue {
     const picture = this.#entry(id);
     if (answer.kind === 'bytes') {
       // It keeps its place and is drawn from the bytes read.
+      this.#isRefused = false;
       picture.bytes = answer.url;
       this.#deps.changed();
       return;
@@ -173,6 +186,12 @@ export class PictureQueue {
       const count = refused ? (picture.refusals += 1) : (picture.failures += 1);
       const rest = restAfter(count, answer.kind === 'refused' ? answer.retryAfterMs : undefined);
       if (!refused && picture.failures >= FAILURES_BEFORE_BROKEN) picture.broken = 'failing';
+      if (answer.kind === 'refused') {
+        const pause = Math.min(LONGEST_REST_MS, Math.max(FIRST_REST_MS, answer.retryAfterMs ?? FIRST_REST_MS));
+        this.#isRefused = true;
+        this.#pausedUntil = Math.max(this.#pausedUntil, this.#deps.now() + pause);
+        this.#deps.after(pause, () => this.#deps.changed());
+      }
       picture.restUntil = this.#deps.now() + rest;
       this.#deps.after(rest, () => this.#deps.changed());
     }

@@ -989,6 +989,8 @@ test('chromium: pictures refused by the address\'s budget, which no picture can 
   assert.ok(await isAllDrawn(), `${await page.locator('svg image').count()} of ${ids.length} pictures were drawn; a refused picture is tried again while it is on the board`);
   assert.ok([...refused.values()].some((n) => n > 6), 'the walk models a picture refused more often than the old six tries');
   assert.ok(most <= 4, `${most} pictures were asked for at once; four at most`);
+  const asked = [...refused.values()].reduce((sum, n) => sum + n, 0);
+  assert.ok(asked <= 400, `the spent budget was asked ${asked} times; a refusal pauses every picture for its time`);
   assert.deepEqual(failures, []);
 });
 

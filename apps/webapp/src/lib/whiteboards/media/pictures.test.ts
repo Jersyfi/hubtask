@@ -60,19 +60,33 @@ test('a picture in the view loads before one beside it, and the order follows th
   assert.equal(queue.ask('beside', url('beside'), true), url('beside'));
 });
 
-test('a refusal rests that picture as long as the answer says, and no other picture waits for it', async () => {
+test('a refusal pauses every picture as long as the answer says, then one loads at a time until one is drawn', async () => {
   const { queue, advance, settle, probes } = queueWith(() => ({ kind: 'refused', retryAfterMs: 5000 }));
-  queue.ask('a', url('a'), true);
+  for (const id of ['a', 'b', 'c', 'd']) queue.ask(id, url(id), true);
   queue.failed('a');
   await settle();
   assert.deepEqual(probes, ['a'], 'the failure is read once to learn why');
-  assert.equal(queue.inFlight, 0, 'its place is free again');
-  assert.equal(queue.ask('b', url('b'), true), url('b'), 'another picture loads meanwhile');
-  advance(4999);
-  assert.equal(queue.ask('a', url('a'), true), undefined);
-  advance(1);
-  assert.equal(queue.ask('a', url('a'), true), url('a'));
+  assert.equal(queue.inFlight, 3, 'its place is free again');
+  queue.loaded('b');
+  assert.equal(queue.ask('e', url('e'), true), undefined, 'the budget every download shares is spent: nobody loads before its time');
+  advance(5000);
+  queue.loaded('c');
+  queue.loaded('d');
+  assert.equal(queue.ask('e', url('e'), true), url('e'));
+  assert.equal(queue.ask('f', url('f'), true), url('f'), 'a picture drawn since the refusal opens the four places again');
   assert.equal(queue.isBroken('a'), false, 'a refusal is no broken picture');
+});
+
+test('while refusals go on, one picture is asked for at a time', async () => {
+  const { queue, advance, settle } = queueWith(() => ({ kind: 'refused' }));
+  queue.ask('a', url('a'), true);
+  queue.failed('a');
+  await settle();
+  advance(1000);
+  assert.equal(queue.ask('b', url('b'), true), url('b'));
+  assert.equal(queue.ask('c', url('c'), true), undefined);
+  queue.loaded('b');
+  assert.equal(queue.ask('c', url('c'), true), url('c'));
 });
 
 test('a refusal that names no time rests 1, 2, 4 … seconds, at most a minute, and the picture is never given up', async () => {
