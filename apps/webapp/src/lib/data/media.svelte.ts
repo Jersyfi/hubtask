@@ -21,10 +21,10 @@
  * when it is clicked, and a cover asks once and asks again when what it holds has expired.
  */
 
-import type { CiAttachments, CoverInput, ItemAttachments, MediaObject, MediaPage, TransportError, WorkItem } from '@hubtask/sync-engine';
+import { TransportError, type CiAttachments, type CoverInput, type ItemAttachments, type MediaObject, type MediaPage, type WorkItem } from '@hubtask/sync-engine';
 
 import { fewAtATime } from '../whiteboards/media/natural.ts';
-import { LONGEST_REST_MS, restAfter } from '../whiteboards/media/pictures.ts';
+import { LONGEST_REST_MS, PictureQueue, restAfter, type Probe } from '../whiteboards/media/pictures.ts';
 
 import { engine } from './engine.ts';
 import { etagFor } from './etag.ts';
@@ -70,9 +70,6 @@ export interface UploadOptions {
  */
 export const READS_AT_ONCE = 4;
 
-/** How long reads rest after a 429 that names no time, or less than this. */
-const REFUSED_REST_MS = 1000;
-
 /**
  * How often a record refused 429 is asked in a row. Then it rests a minute, its picture says it
  * cannot be shown, and it is asked again when something draws it after that minute.
@@ -88,15 +85,6 @@ const HELD_READS = 20;
 
 /** A record whose file is still on its way: confirmed and held by the scanner, or not yet confirmed. */
 const isOnItsWay = (record: MediaObject) => record.status === 'PENDING' || record.status === 'PENDING_SCAN';
-
-/** How many pictures of a board load at once: each is a request the browser makes. */
-export const LOADS_AT_ONCE = 4;
-
-/**
- * How often a picture that did not load is tried again. A picture element tells only that it
- * failed, not why, so a refusal of too many at once is waited out by rests that double.
- */
-const LOAD_ATTEMPTS = 6;
 
 class Media {
   /**
@@ -118,12 +106,15 @@ class Media {
   #reading = false;
   /** Until when reads rest, after the server answered 429: every read counts against one budget. */
   #restUntil = 0;
-  /** Board pictures loading, drawn, and how often each failed; a turn draws them again. */
-  #loading = new Set<string>();
-  #drawn = new Set<string>();
-  #failed = new Map<string, number>();
-  #loadRestUntil = 0;
+  /** A turn asks every board picture again: a place came free or a rest ended. */
   #turn = $state(0);
+  #pictures = new PictureQueue({
+    now: () => Date.now(),
+    after: (ms, run) => { setTimeout(run, ms); },
+    probe: (id, url) => this.#probe(id, url),
+    changed: () => { this.#turn += 1; },
+    forget: (url) => URL.revokeObjectURL(url),
+  });
 
   /** The record, when it has been read. `undefined` means "not yet" or "not for this reader". */
   recordOf(mediaId: string | null | undefined): MediaObject | undefined {
@@ -176,42 +167,48 @@ class Media {
   }
 
   /**
-   * Where to draw a board's picture from, once it may load: at most LOADS_AT_ONCE load at a time,
-   * and a picture that failed waits its rest and loads again. The board draws only what is in
-   * view, so what is in view loads first. Undefined is the picture's place, drawn meanwhile.
+   * Where to draw a board's picture from, once it may load: a few at a time, those in the view
+   * first, a failed one after its own rest (`PictureQueue`). Undefined is the picture's place,
+   * drawn meanwhile.
    */
-  pictureUrl(mediaId: string | null | undefined, now: number): string | undefined {
+  pictureUrl(mediaId: string | null | undefined, now: number, isInView = true): string | undefined {
     void this.#turn;
-    const url = this.coverUrl(mediaId, now);
-    if (!url || !mediaId) return undefined;
-    if (this.#drawn.has(mediaId) || this.#loading.has(mediaId)) return url;
-    if (this.#loading.size >= LOADS_AT_ONCE || now < this.#loadRestUntil || (this.#failed.get(mediaId) ?? 0) >= LOAD_ATTEMPTS) return undefined;
-    this.#loading.add(mediaId);
-    return url;
+    if (!mediaId) return undefined;
+    const url = this.coverUrl(mediaId, now, isInView);
+    if (!url) {
+      this.#pictures.idle(mediaId);
+      return undefined;
+    }
+    return this.#pictures.ask(mediaId, url, isInView);
   }
 
   /**
-   * A board's picture loaded, failed to, or left the view before it did; each frees its place
-   * for the next.
+   * Whether a board's picture cannot be shown: its file is gone, refused, infected or no picture,
+   * its record refused too often, or the server failing again and again. It is still tried while
+   * it stays on the stage, as each says.
    */
-  pictureLoaded(mediaId: string | null | undefined, outcome: 'loaded' | 'failed' | 'left'): void {
-    if (!mediaId || !this.#loading.delete(mediaId)) return;
-    if (outcome === 'loaded') this.#drawn.add(mediaId);
-    else if (outcome === 'failed') {
-      const failures = (this.#failed.get(mediaId) ?? 0) + 1;
-      this.#failed.set(mediaId, failures);
-      const rest = REFUSED_REST_MS * 2 ** (failures - 1);
-      this.#loadRestUntil = Math.max(this.#loadRestUntil, Date.now() + rest);
-      setTimeout(() => { this.#turn += 1; }, rest);
-    }
-    this.#turn += 1;
+  isPictureBroken(mediaId: string | null | undefined, now: number): boolean {
+    void this.#turn;
+    if (!mediaId) return false;
+    const record = this.#records[mediaId];
+    if (record && !isOnItsWay(record) && record.status !== 'READY') return true;
+    return this.#unknown.has(mediaId) || now < (this.#unreadable.get(mediaId) ?? 0) || this.#pictures.isBroken(mediaId);
   }
 
-  /** The board was left: the reads it queued are given up. */
+  /** A board's picture loaded, failed to, or left the stage; each frees its place for the next. */
+  pictureLoaded(mediaId: string | null | undefined, outcome: 'loaded' | 'failed' | 'left'): void {
+    if (!mediaId) return;
+    if (outcome === 'loaded') this.#pictures.loaded(mediaId);
+    else if (outcome === 'failed') this.#pictures.failed(mediaId);
+    else this.#pictures.left(mediaId);
+  }
+
+  /** The board was left: the reads it queued and its pictures' places are given up. */
   leaveBoard(): void {
     for (const id of [...this.#soon, ...this.#later]) this.#asking.delete(id);
     this.#soon.clear();
     this.#later.clear();
+    this.#pictures.clear();
   }
 
   /**
@@ -421,6 +418,23 @@ class Media {
     const pause = pollDelay(attempt);
     this.#held.set(mediaId, { attempt, next: Date.now() + pause });
     if (attempt < HELD_READS) setTimeout(() => { if (!this.#asking.has(mediaId)) this.#ask(mediaId, this.#later); }, pause);
+  }
+
+  /** What a picture that did not load finds when its bytes are read here, where the answer can be read. */
+  async #probe(mediaId: string, url: string): Promise<Probe> {
+    try {
+      const bytes = await engine.receive({ url, timeoutMs: transferTimeoutFor(this.#records[mediaId]?.size ?? 0) });
+      return { kind: 'bytes', url: URL.createObjectURL(bytes) };
+    } catch (cause) {
+      if (!(cause instanceof TransportError) || cause.kind !== 'problem') return { kind: 'failed' };
+      if (cause.status === 429) return { kind: 'refused', retryAfterMs: cause.retryAfterMs };
+      if (cause.status === 401 || cause.status === 403 || cause.status === 404 || cause.status === 410) {
+        // Its address no longer opens: the record is read again when the picture comes back.
+        delete this.#records[mediaId];
+        return { kind: 'gone' };
+      }
+      return { kind: 'failed' };
+    }
   }
 }
 

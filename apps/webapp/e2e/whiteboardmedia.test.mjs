@@ -11,8 +11,9 @@
 // size 48; a second page seeing a dropped picture only once the board holds its file; a reader
 // dropping nothing; a board of pictures, pages and cards left alone writing nothing; a board of
 // forty pictures read a few at a time, a picture refused 429 asked again; a picture the scanner
-// holds read again after a pause that grows and drawn once it is ready. Mouse and keyboard;
-// Chromium.
+// holds read again after a pause that grows and drawn once it is ready; pictures refused by the
+// address's budget for longer than a minute all drawn in the end, four at a time. Mouse and
+// keyboard; Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -936,6 +937,58 @@ test('chromium: a board of many pictures reads them a few at a time, and a pictu
   await page.waitForFunction((n) => document.querySelectorAll('svg image').length === n && !document.querySelector('svg g.card path.pending'), ids.length, { timeout: 30_000 });
   assert.ok(most <= 8, `${most} picture requests were in flight at once; four records and four pictures at most`);
   assert.deepEqual([asked.records.get(recordRefused), asked.bytes.get(bytesRefused)], [2, 2], 'a picture refused 429 is asked again once');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: pictures refused by the address\'s budget, which no picture can read a time from, are all drawn in the end, a few at a time', async (t) => {
+  // As a board of hundreds of pictures meets the server: every download is anonymous and counts
+  // against one bucket of the client's address (level `credential`), refused 429 once it is spent.
+  // Here it holds 4 and gains 1 a second of the page's clock, and its refusal names no time. For
+  // the first 90 seconds another tab at the same address spends every token, as a board opened a
+  // second time within the minute meets it. The page's clock is run a second at a time, so the
+  // rests pass without the walk waiting them out.
+  const store = mediaStore();
+  const ids = Array.from({ length: 40 }, (_, i) => `01a0e2e0-0000-7000-8000-0000000e${String(i).padStart(4, '0')}`);
+  for (const [i, id] of ids.entries()) store.objects.set(id, { name: `q${i}.png`, type: 'image/png', size: PNG.length, bytes: PNG, ready: true, placed: true });
+  const elements = ids.map((id, i) => ({ id: `q${i}`, kind: 'IMAGE', x: (i % 10) * 120, y: Math.floor(i / 10) * 100, width: 100, height: 80, media_id: id }));
+  const bucket = { tokens: 4, at: undefined, spentUntil: undefined };
+  let inFlight = 0;
+  let most = 0;
+  const refused = new Map();
+  const media = {
+    ...store,
+    async answer(route, path, method) {
+      const bytes = /^\/media\/([^/:]+):content$/.exec(path);
+      if (method !== 'GET' || !bytes || !ids.includes(bytes[1])) return store.answer(route, path, method);
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      try {
+        const now = await route.request().frame().page().evaluate(() => Date.now());
+        bucket.spentUntil ??= now + 90_000;
+        bucket.tokens = now < bucket.spentUntil ? 0 : Math.min(4, bucket.tokens + ((now - Math.max(bucket.at, bucket.spentUntil)) / 1000));
+        bucket.at = now;
+        if (bucket.tokens < 1) {
+          refused.set(bytes[1], (refused.get(bytes[1]) ?? 0) + 1);
+          return await route.fulfill({
+            status: 429, contentType: 'application/problem+json',
+            body: JSON.stringify({ status: 429, code: 'rate_limited', detail_code: 'access.rate_limit_exceeded', params: { level: 'credential' } }),
+          });
+        }
+        bucket.tokens -= 1;
+        return await store.answer(route, path, method);
+      } finally {
+        inFlight -= 1;
+      }
+    },
+  };
+  const { page, context, failures } = await open(await sharedChromium(t), { elements, media, clock: true });
+  t.after(() => context.close());
+  const isAllDrawn = () => page.evaluate((n) => document.querySelectorAll('svg image').length === n && !document.querySelector('svg g.card path.pending'), ids.length);
+  // Twenty minutes of the page's clock: far more than forty pictures at one a second and their rests.
+  for (let second = 0; second < 1200 && !(await isAllDrawn()); second += 1) await page.clock.runFor(1000);
+  assert.ok(await isAllDrawn(), `${await page.locator('svg image').count()} of ${ids.length} pictures were drawn; a refused picture is tried again while it is on the board`);
+  assert.ok([...refused.values()].some((n) => n > 6), 'the walk models a picture refused more often than the old six tries');
+  assert.ok(most <= 4, `${most} pictures were asked for at once; four at most`);
   assert.deepEqual(failures, []);
 });
 

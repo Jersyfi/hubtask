@@ -153,3 +153,10 @@ test('a read that answers after the picture left is dropped and its bytes freed'
   assert.deepEqual(forgotten, ['blob:late']);
   assert.equal(queue.inFlight, 0);
 });
+
+test('a picture frees the place of the file it loaded, read before its object names another', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../stage/render/Picture.svelte', import.meta.url), 'utf8');
+  assert.match(source, /\$effect\(\(\) => \{\s*const id = e\.media_id;\s*return \(\) => ctx\.coverLoaded\(id, 'left'\);\s*\}\);/u);
+  assert.doesNotMatch(source, /=> \(\) => ctx\.coverLoaded\(e\.media_id/u, 'a cleanup that reads the object reads the next file\'s id');
+});

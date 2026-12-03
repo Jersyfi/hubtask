@@ -156,6 +156,7 @@
     isInteractive: false,
     cover: (id) => media.pictureUrl(id, Date.now()),
     coverLoaded: (id, outcome) => media.pictureLoaded(id, outcome),
+    coverBroken: (id) => media.isPictureBroken(id, Date.now()),
     record: (id) => media.recordOf(id),
     fileName: (id) => media.fileNameOf(id),
     firstPage: (id) => firstPages[id],

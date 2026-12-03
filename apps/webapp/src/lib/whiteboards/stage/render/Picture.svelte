@@ -9,9 +9,15 @@
   import type { RenderContext } from './context.ts';
 
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
-  const href = $derived(ctx.cover(e.media_id));
-  // A picture that leaves the view while it loads frees its place among those loading.
-  $effect(() => () => ctx.coverLoaded(e.media_id, 'left'));
+  const isInView = $derived(ctx.inView?.(e) ?? true);
+  const href = $derived(ctx.cover(e.media_id, isInView));
+  const isBroken = $derived(!href && ctx.coverBroken(e.media_id));
+  // Leaving the stage, or taking another file, frees the place of the file it loaded: the id is
+  // read here, since the cleanup runs after the object already names the next one.
+  $effect(() => {
+    const id = e.media_id;
+    return () => ctx.coverLoaded(id, 'left');
+  });
 </script>
 
 <g class="card" class:chosen={ctx.chosen.has(e.id)} transform={turnTransform(e)}>
@@ -21,8 +27,9 @@
       <title>{ctx.wordsOf(e)}</title>
     </image>
   {:else}
-    <path d={outlinePath(e)} class="pending" />
+    <path d={outlinePath(e)} class="pending" class:broken={isBroken} />
     <text x={e.x + 12} y={e.y + 24} class="key">{ctx.fileName(e.media_id) ?? t('app.whiteboards.card_unavailable')}</text>
+    {#if isBroken}<text x={e.x + 12} y={e.y + 44} class="key broken">{t('app.whiteboards.picture_broken')}</text>{/if}
   {/if}
   {#if e.text}<text x={e.x} y={e.y + e.height + 18} class="words">{e.text}</text>{/if}
 </g>

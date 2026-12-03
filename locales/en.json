@@ -12301,6 +12301,7 @@
   "app.whiteboards.kind_link": "Web link",
   "app.whiteboards.kind_card": "Card",
   "app.whiteboards.card_unavailable": "Not available to you",
+  "app.whiteboards.picture_broken": "Cannot be shown",
   "app.whiteboards.card_open": "Open “{title}”",
   "app.whiteboards.card_tick": "“{title}” done",
   "app.whiteboards.removed": "Taken off the whiteboard.",

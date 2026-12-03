@@ -44,9 +44,14 @@ export interface RenderContext {
   detail(size: number, side: number): 'words' | 'bars' | 'none';
   card(e: Element): ReferenceTarget | undefined;
   personName(account: string): string;
-  cover(mediaId: string | undefined): string | undefined;
-  /** A picture drawn from `cover` loaded, failed to, or left before it did. */
+  /** Where a picture loads from now; one in the view (`isInView`, default true) before one beside it. */
+  cover(mediaId: string | undefined, isInView?: boolean): string | undefined;
+  /** A picture drawn from `cover` loaded, failed to, or left the stage. */
   coverLoaded(mediaId: string | undefined, outcome: 'loaded' | 'failed' | 'left'): void;
+  /** Whether a picture cannot be shown: its place says so instead of waiting without end. */
+  coverBroken(mediaId: string | undefined): boolean;
+  /** Whether an object meets the view itself, not its margin. Absent where everything is drawn. */
+  inView?(e: Element): boolean;
   record(mediaId: string | undefined): MediaObject | undefined;
   fileName(mediaId: string | undefined): string | undefined;
   firstPage(recordId: string): FirstPage | undefined;
