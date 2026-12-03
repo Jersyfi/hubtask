@@ -12,6 +12,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 
@@ -190,41 +191,103 @@ var (
 const (
 	directoryHeaderSize = 46
 	directoryEndSize    = 22
+	zip64EndSize        = 56
 	zip64LocatorSize    = 20
 )
 
-// listed counts the headers of an archive's directory where they stand, without reading them: the
-// end record names the directory's size, zip64's where it says the end record cannot, and the
-// directory lies just before them. The count the end record claims is never trusted, since the
-// reader reads every header the directory holds. 0 for no end record, which the reader refuses.
+// listed answers how many entries archive/zip will read from an archive, without reading them: it
+// finds the end record and zip64's as that reader does, then counts the directory's headers at the
+// two places the reader may read them - the offset taken from the base the end implies, and from
+// the archive's start, where the reader falls back - and answers the larger, or the count the end
+// claims where that is larger still, since the reader reserves room for it. It counts no further
+// than one past MaxZipEntries; 0 for an end the reader refuses.
 func listed(data []byte) int {
-	end := bytes.LastIndex(data[max(0, len(data)-directoryEndSize-0xffff):], directoryEnd)
+	end := endRecord(data)
 	if end < 0 {
 		return 0
 	}
-	end += max(0, len(data)-directoryEndSize-0xffff)
-	if end+directoryEndSize > len(data) {
+	record := data[end:]
+	claimed := uint64(binary.LittleEndian.Uint16(record[10:]))
+	size := uint64(binary.LittleEndian.Uint32(record[12:]))
+	offset := uint64(binary.LittleEndian.Uint32(record[16:]))
+	if claimed == 0xffff || size == 0xffffffff || offset == 0xffffffff {
+		if at := zip64At(data, end); at >= 0 {
+			if at > int64(len(data)-zip64EndSize) || !bytes.HasPrefix(data[at:], zip64End) {
+				return 0
+			}
+			record = data[at:]
+			claimed = binary.LittleEndian.Uint64(record[32:])
+			size = binary.LittleEndian.Uint64(record[40:])
+			offset = binary.LittleEndian.Uint64(record[48:])
+			end = int(at)
+		}
+	}
+	if size > math.MaxInt64 || offset > math.MaxInt64 {
 		return 0
 	}
-	size, before := uint64(binary.LittleEndian.Uint32(data[end+12:])), end
-	if locator := end - zip64LocatorSize; locator >= 0 && bytes.HasPrefix(data[locator:], zip64Locator) {
-		record := binary.LittleEndian.Uint64(data[locator+8:])
-		if record > uint64(locator) || !bytes.HasPrefix(data[record:], zip64End) || record+56 > uint64(len(data)) {
-			return 0
-		}
-		size, before = binary.LittleEndian.Uint64(data[record+40:]), int(record) //nolint:gosec // G115: record is at most locator, an int
+	base := int64(end) - int64(size) - int64(offset)
+	start := base + int64(offset)
+	if start < 0 || start >= int64(len(data)) {
+		return 0
 	}
-	if size > uint64(before) {
+	count := headersAt(data, start)
+	if base > 0 {
+		count = max(count, headersAt(data, int64(offset)))
+	}
+	return max(count, int(min(claimed, domain.MaxZipEntries+1)))
+}
+
+// endRecord finds the end record as archive/zip does: the last signature in the archive's final
+// KiB, else in its final 65 KiB, refused where the comment it names runs past the end.
+func endRecord(data []byte) int {
+	for _, window := range []int{1024, 65 * 1024} {
+		window = min(window, len(data))
+		block := data[len(data)-window:]
+		for at := len(block) - directoryEndSize; at >= 0; at-- {
+			if !bytes.HasPrefix(block[at:], directoryEnd) {
+				continue
+			}
+			if comment := int(binary.LittleEndian.Uint16(block[at+directoryEndSize-2:])); at+directoryEndSize+comment > len(block) {
+				return -1
+			}
+			return len(data) - window + at
+		}
+		if window == len(data) {
+			break
+		}
+	}
+	return -1
+}
+
+// zip64At answers where zip64's end record stands by the locator before the end record, as
+// archive/zip reads it; -1 for none, and for a place past MaxInt64, which that reader ignores.
+func zip64At(data []byte, end int) int64 {
+	locator := end - zip64LocatorSize
+	if locator < 0 || !bytes.HasPrefix(data[locator:], zip64Locator) ||
+		binary.LittleEndian.Uint32(data[locator+4:]) != 0 || binary.LittleEndian.Uint32(data[locator+16:]) != 1 {
+		return -1
+	}
+	at := binary.LittleEndian.Uint64(data[locator+8:])
+	if at > math.MaxInt64 {
+		return -1
+	}
+	return int64(at)
+}
+
+// headersAt counts the directory headers that stand one after another from at, as archive/zip
+// reads them until one is not whole.
+func headersAt(data []byte, at int64) int {
+	if at < 0 || at > int64(len(data)) {
 		return 0
 	}
 	count := 0
-	//nolint:gosec // G115: size is at most before, an int
-	for at := before - int(size); at+directoryHeaderSize <= before && bytes.HasPrefix(data[at:], directoryHeader); count++ {
-		if count > domain.MaxZipEntries {
+	for rest := data[at:]; count <= domain.MaxZipEntries && len(rest) >= directoryHeaderSize && bytes.HasPrefix(rest, directoryHeader); count++ {
+		length := directoryHeaderSize + int(binary.LittleEndian.Uint16(rest[28:])) +
+			int(binary.LittleEndian.Uint16(rest[30:])) + int(binary.LittleEndian.Uint16(rest[32:]))
+		if length > len(rest) {
 			break
 		}
-		at += directoryHeaderSize + int(binary.LittleEndian.Uint16(data[at+28:])) +
-			int(binary.LittleEndian.Uint16(data[at+30:])) + int(binary.LittleEndian.Uint16(data[at+32:]))
+		rest = rest[length:]
 	}
 	return count
 }

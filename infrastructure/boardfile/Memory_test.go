@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"fmt"
 	"runtime"
 	"strconv"
@@ -83,34 +84,70 @@ func TestAnItemOfManyLinesIsReadInLinearTime(t *testing.T) {
 	}
 }
 
-// TestAnArchiveOfTooManyEntriesIsRefusedBeforeItsDirectoryIsRead: the entries are counted from the
-// directory's headers where they stand, whatever the archive's end claims, and zip64's too.
-func TestAnArchiveOfTooManyEntriesIsRefusedBeforeItsDirectoryIsRead(t *testing.T) {
-	entries := func(n int) []byte {
-		var out bytes.Buffer
-		writer := zip.NewWriter(&out)
-		for i := range n {
-			if _, err := writer.CreateRaw(&zip.FileHeader{Name: strconv.Itoa(i), Method: zip.Store}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if err := writer.Close(); err != nil {
+// stored is an archive of n empty stored entries.
+func stored(t *testing.T, n int) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	writer := zip.NewWriter(&out)
+	for i := range n {
+		if _, err := writer.CreateRaw(&zip.FileHeader{Name: strconv.Itoa(i), Method: zip.Store}); err != nil {
 			t.Fatal(err)
 		}
-		return out.Bytes()
 	}
-	claimingOne := entries(domain.MaxZipEntries + 1)
-	end := bytes.LastIndex(claimingOne, []byte("PK\x05\x06"))
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+// endless is an archive of n entries whose only end is a plain record claiming n modulo 65,536
+// entries in a directory of no bytes, at the offset where the directory stands: archive/zip takes
+// the base the record implies, finds a header at the offset from the start, and reads from there.
+func endless(t *testing.T, n int) []byte {
+	t.Helper()
+	data := stored(t, n)
+	var offset uint64
+	if record := bytes.LastIndex(data, zip64End); record >= 0 {
+		offset = binary.LittleEndian.Uint64(data[record+48:])
+		data = data[:record]
+	} else {
+		end := bytes.LastIndex(data, directoryEnd)
+		offset = uint64(binary.LittleEndian.Uint32(data[end+16:]))
+		data = data[:end]
+	}
+	end := make([]byte, directoryEndSize)
+	copy(end, directoryEnd)
+	binary.LittleEndian.PutUint16(end[8:], uint16(n))
+	binary.LittleEndian.PutUint16(end[10:], uint16(n))
+	binary.LittleEndian.PutUint32(end[16:], uint32(offset))
+	return append(data, end...)
+}
+
+// TestAnArchiveOfTooManyEntriesIsRefusedBeforeItsDirectoryIsRead: the entries are counted where
+// archive/zip reads them, whatever the archive's end claims and wherever it says the directory
+// stands, zip64's too; an honest archive behind a stub of its own is read.
+func TestAnArchiveOfTooManyEntriesIsRefusedBeforeItsDirectoryIsRead(t *testing.T) {
+	claimingOne := stored(t, domain.MaxZipEntries+1)
+	end := bytes.LastIndex(claimingOne, directoryEnd)
 	claimingOne[end+8], claimingOne[end+9], claimingOne[end+10], claimingOne[end+11] = 1, 0, 1, 0
+	sizeless := stored(t, domain.MaxZipEntries+1)
+	end = bytes.LastIndex(sizeless, directoryEnd)
+	binary.LittleEndian.PutUint32(sizeless[end+12:], 0)
 	for _, tc := range []struct {
 		name    string
 		content []byte
 	}{
-		{"many", entries(200_000)},
+		{"many", stored(t, 200_000)},
 		{"an end claiming one", claimingOne},
-		{"zip64", entries(1<<16 + 1)},
+		{"zip64", stored(t, 1<<16+1)},
+		{"an end naming a directory of no bytes", sizeless},
+		{"an end of no zip64 claiming the count modulo 65,536", endless(t, 200_000)},
+		{"an end claiming the count modulo 65,536 of a few more than the bound", endless(t, domain.MaxZipEntries+5)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if read, err := zip.NewReader(bytes.NewReader(tc.content), int64(len(tc.content))); err == nil && len(read.File) <= domain.MaxZipEntries {
+				t.Fatalf("archive/zip reads %d entries; the case needs more than the bound", len(read.File))
+			}
 			total, got := allocated(source(tc.content))
 			if got == nil || got.DetailCode != "whiteboards.convert_too_large" || got.Params["maximum"] != strconv.Itoa(domain.MaxZipEntries) {
 				t.Fatalf("answered %v", got)
@@ -120,6 +157,14 @@ func TestAnArchiveOfTooManyEntriesIsRefusedBeforeItsDirectoryIsRead(t *testing.T
 			}
 		})
 	}
+	t.Run("an honest archive behind a stub", func(t *testing.T) {
+		board := zipOf(t, packageBoard, []byte(`{"format":"hubtask.whiteboard","version":2,"elements":[]}`))
+		named := source(append(bytes.Repeat([]byte{0x90}, 4096), board...))
+		named.Format = domain.FormatNativePackage
+		if _, err := New().Convert(context.Background(), named); err != nil {
+			t.Fatalf("refused %v", err)
+		}
+	})
 }
 
 // The memory a conversion may take, §6.5's reasoning made a number: per byte read (the source and
