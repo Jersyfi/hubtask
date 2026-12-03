@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/audit"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	port "github.com/Jersyfi/hubtask/core/port/audit"
 )
 
@@ -57,5 +59,42 @@ func TestAnObjectsHistoryAnswersNoMoreThanTheActAndItsFields(t *testing.T) {
 		if strings.Contains(text, left) {
 			t.Errorf("the answer carries %q: %s", left, text)
 		}
+	}
+}
+
+// valueFingerprints keys each value apart, as the sink's keyed fingerprint does.
+type valueFingerprints struct{}
+
+func (valueFingerprints) Fingerprint(_ shared.ID, value string) string { return "fp:" + value }
+
+// A change records every field of the object as it stood before and after; a history names only
+// those that moved: the same open value on both sides, or a sensitive one whose fingerprints agree
+// - both absent where it was empty before and after - is no step a person reads.
+func TestAnObjectsHistoryNamesOnlyTheFieldsThatMoved(t *testing.T) {
+	stored := record("0192f000-0000-7000-8000-0000000000e2", 1, func(r *repository.Record) {
+		r.Entry = port.KeyFingerprints(port.Entry{
+			TenantID: tenantID, OccurredAt: now, Action: "sprint.updated", Outcome: port.OutcomeSuccess,
+			Changes: port.Changes(
+				port.Change{Field: "name", Classification: port.Sensitive, From: "Sprint 1", To: "Sprint 1"},
+				port.Change{Field: "goal", Classification: port.Sensitive, From: "", To: ""},
+				port.Change{Field: "description", Classification: port.Sensitive, From: "Old", To: "New"},
+				port.Change{Field: "start_on", Classification: port.Open, From: "2026-11-02", To: "2026-11-02"},
+				port.Change{Field: "end_on", Classification: port.Open, From: "2026-11-13", To: "2026-11-16"},
+				port.Change{Field: "release_on", Classification: port.Open, To: "2026-12-23"},
+			),
+		}, valueFingerprints{})
+	})
+	out := HistoryOutput(Page{Records: []repository.Record{stored}})
+	steps, _ := out["data"].([]usecase.Output)
+	if len(steps) != 1 {
+		t.Fatalf("answered %d steps", len(steps))
+	}
+	changes, _ := steps[0]["changes"].([]map[string]any)
+	var named []string
+	for _, change := range changes {
+		named = append(named, change["field"].(string))
+	}
+	if got := strings.Join(named, ","); got != "description,end_on,release_on" {
+		t.Errorf("the history named %s, want description,end_on,release_on", got)
 	}
 }

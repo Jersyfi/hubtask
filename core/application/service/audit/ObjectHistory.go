@@ -5,6 +5,7 @@ package audit
 
 import (
 	"context"
+	"reflect"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/audit"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
@@ -75,10 +76,15 @@ func HistoryOutput(page Page) usecase.Output {
 		if !entry.ActorID.IsZero() {
 			actorID = entry.ActorID.String()
 		}
-		changes := changesOutput(entry.Changes)
-		for _, change := range changes {
+		changes := make([]map[string]any, 0, len(entry.Changes))
+		for _, change := range changesOutput(entry.Changes) {
+			field, _ := change["field"].(string)
+			if unchanged(change, entry.Changes[field]) {
+				continue
+			}
 			delete(change, "from_hash")
 			delete(change, "to_hash")
+			changes = append(changes, change)
 		}
 		data = append(data, usecase.Output{
 			"id": record.ID.String(), "action": string(entry.Action),
@@ -87,6 +93,22 @@ func HistoryOutput(page Page) usecase.Output {
 		})
 	}
 	return pageOutput(data, page.Info)
+}
+
+// unchanged reports a field an act recorded as it stood, since an update records every field of
+// its object: the same open value on both sides, or a sensitive one whose two fingerprints agree -
+// both absent where it was empty before and after. An unclassified field is never one: its values
+// are not kept at all.
+func unchanged(change map[string]any, stored any) bool {
+	if raw, ok := stored.(map[string]any); ok && raw["unclassified"] == true {
+		return false
+	}
+	if change["changed"] == true {
+		return reflect.DeepEqual(change["from_hash"], change["to_hash"])
+	}
+	from, hasFrom := change["from"]
+	to, hasTo := change["to"]
+	return hasFrom && hasTo && reflect.DeepEqual(from, to)
 }
 
 // HistoryFields are the inputs every history read takes besides its object.
