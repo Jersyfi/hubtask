@@ -3193,7 +3193,7 @@ func run() error {
 		}.Descriptor(),
 		identity.UpdateAccountPreferences{
 			Accounts: accounts, Authorizer: authorizer, Audit: auditSink,
-			UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+			UnitOfWork: unitOfWork, Clock: clockadapter.System{}, Floor: schemaLedger, GateMigration: levelsMigration,
 		}.Descriptor(),
 		identity.UpdateOwnAccount{
 			Accounts: accounts, Names: accounts, Audit: auditSink,

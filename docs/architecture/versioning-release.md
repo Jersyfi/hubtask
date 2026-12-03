@@ -198,7 +198,10 @@ a step that moves its writers lands one release before the drop:
   levels' release (migrations 0451-0458, the file `*_level.sql` naming the gate) writes a level of
   the workspace's own, a `TASK` level under a `TASK` level, a standalone `WORK_PACKAGE` level and a
   parent in another place only once the floor has reached 0451; until then those writes are refused
-  `levels.release_incomplete`, because a binary of the release before reads such a row wrongly. The
+  `levels.release_incomplete`, because a binary of the release before reads such a row wrongly.
+  Likewise a person's product lists (`products_seen`, `nav_products`, `nav_products_hidden`) store
+  `INSIGHT` only once the gate is open: a binary of the release before re-validates those lists
+  whole on every preference write and would refuse them. The
   following release's first migration runs the levels release's backfills again - each
   idempotent - and raises the floor to at least 0451: it reads what `schema_compatibility_floor()`
   answers and replaces it only where that is lower, because a new installation of the levels
