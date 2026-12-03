@@ -44,27 +44,108 @@ func TestColoursBecomeTheNearestLabelColour(t *testing.T) {
 	}
 }
 
-// TestCommonColoursBecomeTheLabelColourTheyLookLike: a saturated colour takes the nearest hue among
-// the label colours other than the muted one, so that a saturated blue is blue; a muted blue-grey
-// is slate; a grey is the paper or the ink.
+// commonColours are common colours - named ones, the usual palettes' 500 and 200 tints, greys warm
+// and cool, near-black and near-white - with the label colour each becomes. Where a name suggests
+// another (a yellow lime, purple magenta, pink red, sky blue teal), the colour's hue lies nearer
+// the other label colour's ink: the hue decides (build-plan.md §10).
+var commonColours = []struct{ value, name, label string }{
+	{"#ff0000", "red", "red"},
+	{"#dc2626", "red-600", "red"},
+	{"#ef4444", "red-500", "red"},
+	{"#b91c1c", "red-700", "red"},
+	{"#800000", "maroon", "red"},
+	{"#fa8072", "salmon", "red"},
+	{"#fecaca", "red-200", "red"},
+	{"#e03131", "#e03131", "red"},
+	{"#ff6600", "#ff6600", "orange"},
+	{"#f97316", "orange-500", "orange"},
+	{"#fed7aa", "orange-200", "amber"},
+	{"#ff7f50", "coral", "orange"},
+	{"#8b4513", "saddlebrown", "orange"},
+	{"#a0522d", "sienna", "orange"},
+	{"#795548", "brown", "orange"},
+	{"#5d4037", "darkbrown", "red"},
+	{"#e8590c", "#e8590c", "orange"},
+	{"#ffa500", "orange-css", "amber"},
+	{"#f59e0b", "amber-500", "amber"},
+	{"#fde68a", "amber-200", "amber"},
+	{"#ffd700", "gold", "amber"},
+	{"#eab308", "yellow-500", "amber"},
+	{"#fef08a", "yellow-200", "lime"},
+	{"#ffff00", "yellow", "lime"},
+	{"#ffeb3b", "md-yellow", "lime"},
+	{"#fff9c4", "pastel-yellow", "lime"},
+	{"#fde047", "yellow-300", "amber"},
+	{"#d2b48c", "tan", "amber"},
+	{"#84cc16", "lime-500", "lime"},
+	{"#9acd32", "yellowgreen", "lime"},
+	{"#a3e635", "lime-400", "lime"},
+	{"#d9f99d", "lime-200", "lime"},
+	{"#00ff00", "#00ff00", "green"},
+	{"#22c55e", "green-500", "green"},
+	{"#16a34a", "green-600", "green"},
+	{"#008000", "#008000", "green"},
+	{"#bbf7d0", "green-200", "green"},
+	{"#2f9e44", "#2f9e44", "green"},
+	{"#00ffff", "cyan", "teal"},
+	{"#06b6d4", "cyan-500", "teal"},
+	{"#14b8a6", "teal-500", "teal"},
+	{"#008080", "#008080", "teal"},
+	{"#99f6e4", "teal-200", "teal"},
+	{"#40e0d0", "turquoise", "teal"},
+	{"#0000ff", "#0000ff", "blue"},
+	{"#2563eb", "blue-600", "blue"},
+	{"#3366ff", "#3366ff", "blue"},
+	{"#1e90ff", "dodgerblue", "blue"},
+	{"#4169e1", "royalblue", "blue"},
+	{"#0066cc", "#0066cc", "blue"},
+	{"#1d4ed8", "#1d4ed8", "blue"},
+	{"#3b82f6", "blue-500", "blue"},
+	{"#60a5fa", "blue-400", "blue"},
+	{"#000080", "navy", "blue"},
+	{"#1e3a8a", "blue-900", "blue"},
+	{"#191970", "midnightblue", "blue"},
+	{"#bfdbfe", "blue-200", "blue"},
+	{"#87ceeb", "skyblue", "teal"},
+	{"#1971c2", "#1971c2", "blue"},
+	{"#8b5cf6", "violet-500", "violet"},
+	{"#7c3aed", "violet-600", "violet"},
+	{"#a855f7", "purple-500", "violet"},
+	{"#4b0082", "indigo", "violet"},
+	{"#800080", "purple", "magenta"},
+	{"#ee82ee", "violet-css", "magenta"},
+	{"#e9d5ff", "purple-200", "violet"},
+	{"#9c36b5", "#9c36b5", "violet"},
+	{"#ff00ff", "#ff00ff", "magenta"},
+	{"#ec4899", "pink-500", "magenta"},
+	{"#db2777", "pink-600", "magenta"},
+	{"#ff69b4", "hotpink", "magenta"},
+	{"#ff1493", "deeppink", "magenta"},
+	{"#ffc0cb", "pink", "red"},
+	{"#fbcfe8", "pink-200", "magenta"},
+	{"#64748b", "slate-500", "slate"},
+	{"#475569", "slate-600", "slate"},
+	{"#708090", "slategray", "slate"},
+	{"#9ca3af", "gray-400", "slate"},
+	{"#6b7280", "gray-500", "slate"},
+	{"#0f172a", "slate-900", "slate"},
+	{"#a8a29e", "stone-400", ""},
+	{"#78716c", "stone-500", ""},
+	{"#808080", "grey", ""},
+	{"#ffffff", "white", ""},
+	{"#fafafa", "near-white", ""},
+	{"#000000", "black", ""},
+	{"#111111", "near-black", ""},
+	{"#1e1e1e", "near-black", ""},
+}
+
+// TestCommonColoursBecomeTheLabelColourTheyLookLike: a colour takes the nearest hue among the label
+// colours other than the muted one, so that a saturated or a light blue is blue; a muted blue-grey
+// and a cool grey are slate; a grey is the paper or the ink.
 func TestCommonColoursBecomeTheLabelColourTheyLookLike(t *testing.T) {
-	want := map[string]shared.LabelToken{
-		"#0000ff": "blue", "#2563eb": "blue", "#3366ff": "blue", "#1e90ff": "blue", "#4169e1": "blue",
-		"#0066cc": "blue", "#1d4ed8": "blue", "#3b82f6": "blue", "#60a5fa": "blue", "#000080": "blue",
-		"#ff0000": "red", "#dc2626": "red", "#ef4444": "red", "#b91c1c": "red", "#ffc0cb": "red",
-		"#ff6600": "orange", "#f97316": "orange",
-		"#ffa500": "amber", "#f59e0b": "amber", "#ffd700": "amber", "#eab308": "amber",
-		"#ffff00": "lime", "#84cc16": "lime", "#9acd32": "lime",
-		"#00ff00": "green", "#22c55e": "green", "#16a34a": "green", "#008000": "green",
-		"#00ffff": "teal", "#06b6d4": "teal", "#14b8a6": "teal", "#008080": "teal",
-		"#800080": "magenta", "#ff00ff": "magenta", "#ec4899": "magenta", "#db2777": "magenta", "#ee82ee": "magenta",
-		"#8b5cf6": "violet", "#7c3aed": "violet", "#a855f7": "violet", "#4b0082": "violet",
-		"#64748b": "slate",
-		"#708090": "", "#475569": "", "#6b7280": "", "#ffffff": "", "#000000": "", "#808080": "",
-	}
-	for value, token := range want {
-		if got := colourOf(value, true).token; got != token {
-			t.Errorf("%s became %q, want %q", value, got, token)
+	for _, c := range commonColours {
+		if got := colourOf(c.value, true).token; got != shared.LabelToken(c.label) {
+			t.Errorf("%s (%s) became %q, want %q", c.value, c.name, got, c.label)
 		}
 	}
 }
@@ -90,6 +171,9 @@ func TestTheHueTableIsTheTokensOwn(t *testing.T) {
 					Fg struct {
 						Value string `json:"$value"`
 					} `json:"fg"`
+					Bg struct {
+						Value string `json:"$value"`
+					} `json:"bg"`
 				} `json:"label"`
 			} `json:"light"`
 		} `json:"semantic"`
@@ -108,9 +192,17 @@ func TestTheHueTableIsTheTokensOwn(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no hex ink", label.name)
 		}
-		chroma, hue := oklch(r, g, b)
+		_, chroma, hue := oklch(r, g, b)
 		if math.Abs(hue-label.hue) > 0.051 || math.Abs(chroma-label.chroma) > 0.00051 {
 			t.Fatalf("%s: generated %v %v, computed %v %v", label.name, label.hue, label.chroma, hue, chroma)
+		}
+		r, g, b, _, ok = hexColour(tokens.Semantic.Light.Label[label.name].Bg.Value)
+		if !ok {
+			t.Fatalf("%s: no hex paper", label.name)
+		}
+		lightness, chroma, hue := oklch(r, g, b)
+		if share := chroma / gamutChroma(lightness, hue); math.Abs(chroma-label.paperChroma) > 0.00051 || math.Abs(share-label.paperShare) > 0.00051 {
+			t.Fatalf("%s: generated paper %v %v, computed %v %v", label.name, label.paperChroma, label.paperShare, chroma, share)
 		}
 	}
 }

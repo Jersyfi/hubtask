@@ -225,21 +225,28 @@ func IsLabelToken(name string) bool {
 
 /**
  * goHuesFormat emits each label colour's hue in OKLCH degrees and its chroma, from its light `fg`,
+ * and its light `bg`'s chroma and share of the most chroma sRGB holds at that lightness and hue,
  * for the server's reading of foreign files (`docs/backlog/whiteboard/specification.md` §6.4.0): a
  * file's colour becomes the label colour of the nearest hue, the chromas telling the muted label
- * colour from the saturated ones. A hue and a chroma without a lightness are no colour a screen
- * could draw, and the names stay the only colour vocabulary of the core.
+ * colour from the saturated ones and its paper where a grey ends. A hue and a chroma without a
+ * lightness are no colour a screen could draw, and the names stay the only colour vocabulary of
+ * the core.
  */
 export const goHuesFormat = ({ dictionary }) => {
   const names = labelNames(dictionary.allTokens);
-  const hueOf = (name) => {
-    const token = dictionary.allTokens.find((t) => t.path.join('.') === `semantic.light.label.${name}.fg`);
+  const colourOf = (name, part) => {
+    const token = dictionary.allTokens.find((t) => t.path.join('.') === `semantic.light.label.${name}.${part}`);
     const value = String(token?.$value ?? token?.value ?? '');
-    if (!/^#[0-9a-fA-F]{6}$/.test(value)) throw new Error(`label ${name}: fg is not #rrggbb but ${value}`);
-    const { hue, chroma } = oklch(value);
-    return `${hue.toFixed(1)}, ${chroma.toFixed(3)}`;
+    if (!/^#[0-9a-fA-F]{6}$/.test(value)) throw new Error(`label ${name}: ${part} is not #rrggbb but ${value}`);
+    return oklch(value);
   };
-  const rows = names.map((n) => `\t{${JSON.stringify(n)}, ${hueOf(n)}},`).join('\n');
+  const rowOf = (name) => {
+    const ink = colourOf(name, 'fg');
+    const paper = colourOf(name, 'bg');
+    const share = paper.chroma / gamutChroma(paper.lightness, paper.hue);
+    return `${ink.hue.toFixed(1)}, ${ink.chroma.toFixed(3)}, ${paper.chroma.toFixed(3)}, ${share.toFixed(3)}`;
+  };
+  const rows = names.map((n) => `\t{${JSON.stringify(n)}, ${rowOf(n)}},`).join('\n');
   return `// SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
@@ -247,15 +254,41 @@ export const goHuesFormat = ({ dictionary }) => {
 
 package boardfile
 
-// labelHues is each label colour's hue in OKLCH degrees and its chroma, in the order the design
-// system declares them, taken from its light ink.
+// labelHues is each label colour's hue in OKLCH degrees and its chroma, taken from its light ink,
+// and its light paper's chroma and share of the most chroma sRGB holds at its lightness and hue,
+// in the order the design system declares them.
 var labelHues = []labelHue{
 ${rows}
 }
 `;
 };
 
-/** The hue in degrees and the chroma of an sRGB colour in OKLCH (Björn Ottosson's OKLab, 2020). */
+/**
+ * The most chroma an sRGB colour of this OKLCH lightness and hue holds, found by halving: the
+ * server's reading computes it alike (`infrastructure/boardfile/Colour.go`).
+ */
+function gamutChroma(lightness, hue) {
+  const a = Math.cos((hue * Math.PI) / 180);
+  const b = Math.sin((hue * Math.PI) / 180);
+  let low = 0;
+  let high = 0.5;
+  for (let i = 0; i < 40; i += 1) {
+    const chroma = (low + high) / 2;
+    const l = (lightness + 0.3963377774 * a * chroma + 0.2158037573 * b * chroma) ** 3;
+    const m = (lightness - 0.1055613458 * a * chroma - 0.0638541728 * b * chroma) ** 3;
+    const s = (lightness - 0.0894841775 * a * chroma - 1.291485548 * b * chroma) ** 3;
+    const rgb = [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+    ];
+    if (rgb.every((c) => c >= -1e-9 && c <= 1 + 1e-9)) low = chroma;
+    else high = chroma;
+  }
+  return low;
+}
+
+/** The lightness, the hue in degrees and the chroma of an sRGB colour in OKLCH (Björn Ottosson's OKLab, 2020). */
 function oklch(hex) {
   const linear = (at) => {
     const c = parseInt(hex.slice(at, at + 2), 16) / 255;
@@ -265,7 +298,8 @@ function oklch(hex) {
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const lightness = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
   const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
   const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-  return { hue: ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360, chroma: Math.hypot(a, bb) };
+  return { lightness, hue: ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360, chroma: Math.hypot(a, bb) };
 }

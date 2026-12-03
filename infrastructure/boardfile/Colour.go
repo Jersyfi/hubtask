@@ -17,15 +17,19 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
-// labelHue is a label colour's name, its hue in OKLCH degrees and its chroma (LabelHues.gen.go).
+// labelHue is a label colour's name, its ink's hue in OKLCH degrees and chroma, and its paper's
+// chroma and share of the most chroma sRGB holds at the paper's lightness and hue
+// (LabelHues.gen.go).
 type labelHue struct {
-	name   string
-	hue    float64
-	chroma float64
+	name        string
+	hue         float64
+	chroma      float64
+	paperChroma float64
+	paperShare  float64
 }
 
 // greyChroma is the chroma below which a colour is a grey: the paper for a fill, the ink for a
-// line (§6.4.0).
+// line (§6.4.0), unless it is as saturated as the muted label colour's paper and of its hues.
 const greyChroma = 0.04
 
 // colour is a file's colour as the board holds it: a label token, none for the kind's own, or no
@@ -54,46 +58,75 @@ func colourOf(value string, fill bool) colour {
 	if a == 0 {
 		return colour{none: fill}
 	}
-	chroma, hue := oklch(r, g, b)
-	if chroma < greyChroma {
+	token, ok := labelOf(oklch(r, g, b))
+	if !ok {
 		return colour{}
 	}
-	return colour{token: labelOf(chroma, hue), approximated: true}
+	return colour{token: token, approximated: true}
 }
 
-// labelOf is the label colour a colour of this chroma and hue looks like. The muted label colour
-// (slate, the least chroma of the ten inks) stands for muted colours only: a colour at least as
-// saturated as the least saturated of the other nine takes the nearest hue among those nine, so
-// that a saturated blue is blue though slate's hue is nearer; a muted colour takes the nearest of
-// all ten, and the muted one where that is it or its neighbour by hue (blue), so that a blue-grey
-// is slate.
-func labelOf(chroma, hue float64) shared.LabelToken {
-	muted, saturated := mutedLabel()
-	if chroma >= saturated {
-		return nearestLabel(hue, muted.name)
+// labelOf is the label colour a colour of this lightness, chroma and hue looks like; false for a
+// grey. The muted label colour (slate, the least chroma of the ten inks) stands for muted colours:
+// one whose chroma is no greater a share of what sRGB holds at its lightness and hue than the
+// muted colour's paper takes the nearest hue of all ten, and the muted one where that is it or its
+// neighbour by hue (blue), so that a blue-grey is slate; any other takes the nearest hue among the
+// nine, so that a saturated blue and a light one are blue though slate's hue is nearer. Below
+// greyChroma a colour is a grey, unless it is as saturated as the muted colour's paper and would
+// be the muted colour: a cool grey is slate.
+func labelOf(lightness, chroma, hue float64) (shared.LabelToken, bool) {
+	muted := mutedLabel()
+	slate := func() bool {
+		nearest := nearestLabel(hue, "")
+		return string(nearest) == muted.name || nearest == nearestLabel(muted.hue, muted.name)
 	}
-	nearest := nearestLabel(hue, "")
-	if string(nearest) == muted.name || nearest == nearestLabel(muted.hue, muted.name) {
-		return shared.LabelToken(muted.name)
+	if chroma < greyChroma {
+		return shared.LabelToken(muted.name), chroma >= muted.paperChroma && slate()
 	}
-	return nearest
+	if most := gamutChroma(lightness, hue); most > 0 && chroma/most > muted.paperShare {
+		return nearestLabel(hue, muted.name), true
+	}
+	if slate() {
+		return shared.LabelToken(muted.name), true
+	}
+	return nearestLabel(hue, ""), true
 }
 
-// mutedLabel answers the label colour of the least chroma, and the least chroma of the others.
-func mutedLabel() (labelHue, float64) {
+// mutedLabel answers the label colour of the least chroma.
+func mutedLabel() labelHue {
 	muted := labelHues[0]
 	for _, label := range labelHues {
 		if label.chroma < muted.chroma {
 			muted = label
 		}
 	}
-	saturated := math.Inf(1)
-	for _, label := range labelHues {
-		if label.name != muted.name {
-			saturated = math.Min(saturated, label.chroma)
+	return muted
+}
+
+// gamutChroma is the most chroma an sRGB colour of this OKLCH lightness and hue holds, found by
+// halving, as the tokens' build finds it.
+func gamutChroma(lightness, hue float64) float64 {
+	a, b := math.Cos(hue*math.Pi/180), math.Sin(hue*math.Pi/180)
+	low, high := 0.0, 0.5
+	for range 40 {
+		chroma := (low + high) / 2
+		l := math.Pow(lightness+0.3963377774*a*chroma+0.2158037573*b*chroma, 3)
+		m := math.Pow(lightness-0.1055613458*a*chroma-0.0638541728*b*chroma, 3)
+		s := math.Pow(lightness-0.0894841775*a*chroma-1.291485548*b*chroma, 3)
+		inside := true
+		for _, c := range []float64{
+			4.0767416621*l - 3.3077115913*m + 0.2309699292*s,
+			-1.2684380046*l + 2.6097574011*m - 0.3413193965*s,
+			-0.0041960863*l - 0.7034186147*m + 1.707614701*s,
+		} {
+			inside = inside && c >= -1e-9 && c <= 1+1e-9
+		}
+		if inside {
+			low = chroma
+		} else {
+			high = chroma
 		}
 	}
-	return muted, saturated
+	return low
 }
 
 // nearestLabel is the label colour of the nearest hue by circular distance, but the one named
@@ -136,9 +169,9 @@ func hexColour(value string) (r, g, b, a float64, ok bool) {
 	return float64(n>>24&0xff) / 255, float64(n>>16&0xff) / 255, float64(n>>8&0xff) / 255, float64(n&0xff) / 255, true
 }
 
-// oklch answers the chroma and the hue in degrees of an sRGB colour (Björn Ottosson's OKLab, 2020),
-// as the tokens' build computes the label colours' hues.
-func oklch(r, g, b float64) (chroma, hue float64) {
+// oklch answers the lightness, the chroma and the hue in degrees of an sRGB colour (Björn
+// Ottosson's OKLab, 2020), as the tokens' build computes the label colours'.
+func oklch(r, g, b float64) (lightness, chroma, hue float64) {
 	linear := func(c float64) float64 {
 		if c <= 0.04045 {
 			return c / 12.92
@@ -149,8 +182,9 @@ func oklch(r, g, b float64) (chroma, hue float64) {
 	l := math.Cbrt(0.4122214708*r + 0.5363325363*g + 0.0514459929*b)
 	m := math.Cbrt(0.2119034982*r + 0.6806995451*g + 0.1073969566*b)
 	s := math.Cbrt(0.0883024619*r + 0.2817188376*g + 0.6299787005*b)
+	lightness = 0.2104542553*l + 0.793617785*m - 0.0040720468*s
 	a := 1.9779984951*l - 2.428592205*m + 0.4505937099*s
 	bb := 0.0259040371*l + 0.7827717662*m - 0.808675766*s
 	hue = math.Mod(math.Atan2(bb, a)*180/math.Pi+360, 360)
-	return math.Hypot(a, bb), hue
+	return lightness, math.Hypot(a, bb), hue
 }
