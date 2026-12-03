@@ -277,7 +277,7 @@ func TestEveryItemTheRollUpChangesIsAnnouncedInAChain(t *testing.T) {
 	}
 }
 
-// A leaf twelve deep completes every ancestor (UC-WRK-47 check 4, the roll-up at depth + 1): every
+// A leaf twelve deep completes every ancestor (UC-WRK-47 check 8, the roll-up at depth + 1): every
 // roll-up completion stays at the first event's depth + 1, so the causation limit of five is never
 // reached however deep the tree.
 func TestALeafTwelveDeepCompletesEveryAncestor(t *testing.T) {

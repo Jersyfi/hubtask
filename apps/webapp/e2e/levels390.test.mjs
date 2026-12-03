@@ -12,7 +12,7 @@
 // * #s6 the stories grouped by their epic, and the tree - UC-WRK-49 checks 1 and 2;
 // * #s7 an entry opened - UC-WRK-48 check 1 and UC-WRK-49 check 4;
 // * #s8 the portfolio's list of initiatives - UC-WRK-48 check 3;
-// * #s9 the classic tree with numbers - UC-WRK-47 check 8;
+// * #s9 the classic tree with numbers - UC-WRK-49 check 1;
 // * #s10 the start, *Note* beside *Entry* - UC-DOC-19 check 1;
 // * #s10e the ＋ Add sheet and #s10f a hub's *Settings → Products* - UC-WRK-50 checks 6 and 18;
 // * #s10j a collection's *From this hub's products* - UC-WRK-50 check 7;
@@ -319,7 +319,7 @@ test('chromium: #s6 at 390×844 - everything as a tree, an epic opened into its 
   assert.deepEqual(walk.errors(), []);
 });
 
-test('chromium: #s9 at 390×844 - the tree with numbers, an epic opened, its numbers and titles on the phone (UC-WRK-47 check 8)', async (t) => {
+test('chromium: #s9 at 390×844 - the tree with numbers, an epic opened, its numbers and titles on the phone (UC-WRK-49 check 1)', async (t) => {
   const ladder = [
     { key: 'epic', shape: 'TASK', name: null, children: ['story'], standalone: true, nests: 1, board: false },
     { key: 'story', shape: 'TASK', name: null, children: ['sub_task'], standalone: true, nests: 0, board: true },
