@@ -6,6 +6,8 @@
 -- lock, and the old ones dropped; 0467 validates the new ones. A pod of the previous release
 -- writes at most nine, which both bounds take.
 -- +goose Up
+SET lock_timeout = '5s';
+
 -- +goose StatementBegin
 DO $bound$
 BEGIN
@@ -25,6 +27,8 @@ $bound$;
 -- +goose StatementEnd
 ALTER TABLE account DROP CONSTRAINT IF EXISTS account_products_seen_bound;
 ALTER TABLE account DROP CONSTRAINT IF EXISTS account_nav_bound;
+
+RESET lock_timeout;
 
 -- +goose Down
 -- +goose StatementBegin
