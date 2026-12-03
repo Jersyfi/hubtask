@@ -433,6 +433,20 @@ the grouping by ancestor met SLO-2 only with **an index of its own, built on 202
 0465: the level and the path range, the type only included) it held 189 ms P95 end to end, its
 statement 70.9 ms over 113 723 buffers, where without it the statement read 177 251 buffers and
 the grouping held 561 ms beside another session's load. Over the wide hub it held 403 ms.
+**The products' options ran at 10⁶ on 2026-11-29**
+([evidence](../evidence/levels-s3-1000000-2026-11-29.md)): migration 0460 wrote the options of 200
+workspaces and 2 199 hubs in 0.3 s; the products in use across 2 000 hubs (`hubs_using`) held P95
+23 ms end to end, P99 1 121 ms. **All of it ran again at 10⁶ on 2026-12-03**, at the build's last
+state, beside the machine's other load (load average about 10 on 14 vCPUs), P95 end to end: a page
+of one level 33 ms, with progress 43, the epics 13, with `rollup` 53; grouped by parent 141, by
+ancestor 199, by labels 204, by due bucket 27; across the wide hub by parent 279 and by ancestor
+268; the board on its level 54; `hubs_using` 25, P99 991; an option's reach 4 to 6; no path
+refused, no server error. **A grouped answer at its bounds, measured on 2026-12-03** (200 parents
+of 200 stories, four custom number fields over every story and sub-task; `make capacity`,
+`group_by_parent_200`): eight callers held P95 5 127 ms end to end without `rollup`, the grouping's
+statement 572 ms; with four `rollup` figures 8 738 ms, `DescendantFigures` 479 ms a statement under
+auto_explain, run once per key. Both are far over SLO-2 and the roll-up's 40 ms; the web app's
+list grouped by parent asks this shape (200 a group, its figures). Not bounded yet.
 The server's share there - the heads read with their progress, the rows, the
 readable collections read over 2 000 collections - is *not measured* call by call. *Without
 <level>* on an ancestor grouping's last page and the views at 10⁷ are *not measured*. A connector's reconciliation at volume is *not measured*. Every
