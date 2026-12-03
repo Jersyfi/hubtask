@@ -449,8 +449,8 @@ auto_explain, run once per key. **With every key in one statement**, measured th
 6 872 ms with `rollup`, its one statement 718 ms a call; 5 134 ms without, the grouping's statement
 531 ms, whose plan is right and whose cost is the 40 000 rows it answers. At 50 rows a group: P95
 474 ms (statement 196 ms), with `rollup` 1 579 ms (`DescendantFigures` 541 ms). All are over SLO-2
-or the roll-up's 40 ms; the web app's list grouped by parent asks 200 a group with its figures.
-Not bounded.
+or the roll-up's 40 ms; the web app's list grouped by parent asks 50 a group with its figures
+and reads a group's further rows on request. Not bounded.
 The server's share there - the heads read with their progress, the rows, the
 readable collections read over 2 000 collections - is *not measured* call by call. *Without
 <level>* on an ancestor grouping's last page and the views at 10⁷ are *not measured*. A connector's reconciliation at volume is *not measured*. Every
