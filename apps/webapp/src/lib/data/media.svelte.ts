@@ -24,7 +24,7 @@
 import { TransportError, type CiAttachments, type CoverInput, type ItemAttachments, type MediaObject, type MediaPage, type WorkItem } from '@hubtask/sync-engine';
 
 import { fewAtATime } from '../whiteboards/media/natural.ts';
-import { LONGEST_REST_MS, PictureQueue, restAfter, type Probe } from '../whiteboards/media/pictures.ts';
+import { LONGEST_REST_MS, PictureQueue, ReadPace, type Probe } from '../whiteboards/media/pictures.ts';
 
 import { engine } from './engine.ts';
 import { etagFor } from './etag.ts';
@@ -104,8 +104,8 @@ class Media {
   #soon = new Set<string>();
   #later = new Set<string>();
   #reading = false;
-  /** Until when reads rest, after the server answered 429: every read counts against one budget. */
-  #restUntil = 0;
+  /** When the next read leaves: every read counts against the budget the app's own reads share. */
+  #pace = new ReadPace();
   /** A turn asks every board picture again: a place came free or a rest ended. */
   #turn = $state(0);
   #pictures = new PictureQueue({
@@ -214,6 +214,7 @@ class Media {
     this.#soon.clear();
     this.#later.clear();
     this.#pictures.clear();
+    this.#pace.reset();
   }
 
   /**
@@ -392,7 +393,7 @@ class Media {
   async #read(mediaId: string): Promise<void> {
     try {
       for (let tries = 1; ; tries += 1) {
-        const rest = this.#restUntil - Date.now();
+        const rest = this.#pace.wait(Date.now());
         if (rest > 0) await new Promise((done) => setTimeout(done, rest));
         // The board that asked was left meanwhile.
         if (!this.#asking.has(mediaId)) return;
@@ -401,7 +402,7 @@ class Media {
         else if (state.status === 'failed' && state.error.status === 429) {
           // Too many at once is no answer about the object: every read rests as long as the server
           // asked, or a rest that doubles, and this one is asked again a few times.
-          this.#restUntil = Math.max(this.#restUntil, Date.now() + restAfter(tries, state.error.retryAfterMs));
+          this.#pace.refused(Date.now(), tries, state.error.retryAfterMs);
           if (tries < READ_TRIES) continue;
           this.#unreadable.set(mediaId, Date.now() + LONGEST_REST_MS);
           setTimeout(() => { this.#turn += 1; }, LONGEST_REST_MS);

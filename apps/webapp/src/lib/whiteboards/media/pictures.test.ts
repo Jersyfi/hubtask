@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FAILURES_BEFORE_BROKEN, LOADS_AT_ONCE, LONGEST_REST_MS, PACED_BEFORE_TRIAL, PictureQueue, restAfter, type Probe } from './pictures.ts';
+import { FAILURES_BEFORE_BROKEN, LOADS_AT_ONCE, LONGEST_REST_MS, PACED_BEFORE_TRIAL, PictureQueue, READ_PACE_MS, ReadPace, restAfter, type Probe } from './pictures.ts';
 
 function queueWith(answers: (id: string) => Probe | Promise<Probe>) {
   const clock = { now: 0 };
@@ -284,4 +284,15 @@ test('a picture frees the place of the file it loaded, read before its object na
   const source = readFileSync(new URL('../stage/render/Picture.svelte', import.meta.url), 'utf8');
   assert.match(source, /\$effect\(\(\) => \{\s*const id = e\.media_id;\s*return \(\) => ctx\.coverLoaded\(id, 'left'\);\s*\}\);/u);
   assert.doesNotMatch(source, /=> \(\) => ctx\.coverLoaded\(e\.media_id/u, 'a cleanup that reads the object reads the next file\'s id');
+});
+
+test(`record reads go at once until one is refused, then wait its time and go one per ${READ_PACE_MS} ms`, () => {
+  const pace = new ReadPace();
+  assert.deepEqual([pace.wait(0), pace.wait(0), pace.wait(0)], [0, 0, 0]);
+  pace.refused(0, 1, 1000);
+  assert.deepEqual([pace.wait(0), pace.wait(0), pace.wait(500)], [1000, 1000 + READ_PACE_MS, 500 + 2 * READ_PACE_MS]);
+  assert.equal(pace.wait(10_000), 0, 'a read long after the last waits nothing');
+  assert.equal(pace.wait(10_000), READ_PACE_MS);
+  pace.reset();
+  assert.deepEqual([pace.wait(20_000), pace.wait(20_000)], [0, 0]);
 });

@@ -293,3 +293,39 @@ export class PictureQueue {
     this.#deps.changed();
   }
 }
+
+/** How far apart record reads go once the reader's budget refused one: half the default refill. */
+export const READ_PACE_MS = 200;
+
+/**
+ * When the next record read may leave. Every record read costs the bearer's budget, which the
+ * app's own reads share: before a refusal reads go at once; after one, none before the answer's
+ * time, and then one per `READ_PACE_MS`, so the budget fills again while a board's pictures are
+ * read and the app's next page finds it.
+ */
+export class ReadPace {
+  #restUntil = 0;
+  #next = 0;
+  #isPaced = false;
+
+  /** How long the read about to leave at `now` waits first; it takes its turn. */
+  wait(now: number): number {
+    if (!this.#isPaced) return Math.max(0, this.#restUntil - now);
+    const at = Math.max(now, this.#restUntil, this.#next);
+    this.#next = at + READ_PACE_MS;
+    return at - now;
+  }
+
+  /** A read was refused 429 at `now`, the `tries`th time in a row for its record. */
+  refused(now: number, tries: number, retryAfterMs?: number): void {
+    this.#isPaced = true;
+    this.#restUntil = Math.max(this.#restUntil, now + restAfter(tries, retryAfterMs));
+  }
+
+  /** A new board: its reads go at once again until one is refused. */
+  reset(): void {
+    this.#restUntil = 0;
+    this.#next = 0;
+    this.#isPaced = false;
+  }
+}
