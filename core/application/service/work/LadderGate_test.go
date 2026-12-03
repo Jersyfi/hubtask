@@ -161,6 +161,16 @@ func TestAHubsLevelStaysInItsHub(t *testing.T) {
 	}); err != nil {
 		t.Errorf("the hub's own ladder was refused: %v", err)
 	}
+	// Outside its hub the level does not exist, whatever shape the rung gives it: the refusal tells
+	// no shape or rank of another hub's level (security-performance §3).
+	wrongShape := []any{
+		map[string]any{"key": "task", "shape": "TASK", "board": true, "children": []any{"phase"}},
+		map[string]any{"key": "phase", "shape": "TASK"},
+	}
+	_, err = registry.Invoke(context.Background(), SetWorkspaceStructureName, actor(), usecase.Input{
+		"settings": map[string]any{"ladder": wrongShape},
+	})
+	ladderRefused(t, err, "levels.unknown")
 }
 
 // The hierarchy factory reads the collection's ladder in force and the workspace's rank: an epic

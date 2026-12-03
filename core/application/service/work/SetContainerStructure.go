@@ -314,6 +314,14 @@ func (h SetContainerStructure) decide(
 		if err != nil {
 			return domain.StructureLayer{}, nil, err
 		}
+		hub, collection := container.ID, shared.ID("")
+		if container.Type == domain.ContainerCollection {
+			hub, collection = hubOf(container), container.ID
+		}
+		// Another hub's level is unknown here before any check reads its shape or rank.
+		if err := bound.LevelsAt(cmd.Settings, hub); err != nil {
+			return domain.StructureLayer{}, nil, err
+		}
 		validated, err := bound.Validate(cmd.Settings, h.Writer.Text)
 		if err != nil {
 			return domain.StructureLayer{}, nil, err
@@ -325,10 +333,6 @@ func (h SetContainerStructure) decide(
 		inForce, err := reading.Of(ctx, container)
 		if err != nil {
 			return domain.StructureLayer{}, nil, err
-		}
-		hub, collection := container.ID, shared.ID("")
-		if container.Type == domain.ContainerCollection {
-			hub, collection = hubOf(container), container.ID
 		}
 		if err := h.Ladders.check(ctx, actor, bound, cmd.Settings, validated,
 			inForce.Values.Levels, hub, collection); err != nil {

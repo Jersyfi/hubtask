@@ -266,6 +266,10 @@ func (h SetWorkspaceStructure) decide(
 		next.Layer = domain.StructureLayer{Preset: cmd.Preset, Values: values}
 	}
 	if len(cmd.Settings.Decided()) > 0 {
+		// A hub's own level is unknown here before any check reads its shape or rank.
+		if err := bound.LevelsAt(cmd.Settings, ""); err != nil {
+			return domain.WorkspaceStructure{}, err
+		}
 		validated, err := bound.Validate(cmd.Settings, h.Text)
 		if err != nil {
 			return domain.WorkspaceStructure{}, err
