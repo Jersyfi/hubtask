@@ -441,6 +441,23 @@ test('a snapshot cut short before its cursor line simply ends, and a refusal is 
   );
 });
 
+test('a refusal\'s Retry-After is read in seconds or as a date, and followed for at most a minute', async () => {
+  const now = Date.parse('2026-12-03T12:00:00Z');
+  const cases: [string, number | undefined][] = [
+    ['7', 7_000], ['0', 0], ['86400', 60_000], ['Thu, 03 Dec 2026 12:00:30 GMT', 30_000],
+    ['Thu, 03 Dec 2026 11:59:00 GMT', 0], ['Fri, 04 Dec 2026 12:00:00 GMT', 60_000], ['soon', undefined], ['-3', undefined],
+  ];
+  for (const [header, want] of cases) {
+    const { fetch } = recordingFetch(() => new Response(null, { status: 429, headers: { 'Retry-After': header } }));
+    const transport = new FetchTransport({ baseUrl: '/api/v1', fetch, clock: { now: () => now } });
+    await assert.rejects(
+      () => transport.receive({ url: 'https://files.example/a', timeoutMs: 1_000 }),
+      (error: unknown) => error instanceof TransportError && error.retryAfterMs === want,
+      `Retry-After: ${header}`,
+    );
+  }
+});
+
 test('a byte transfer sends no bearer, honours its deadline and reports progress', async () => {
   const { fetch, calls } = recordingFetch(() => new Response(null, { status: 204 }));
   const transport = new FetchTransport({ baseUrl: '/api/v1', fetch });
