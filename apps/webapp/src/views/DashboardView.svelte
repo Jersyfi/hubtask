@@ -50,6 +50,7 @@
   import { toast } from '../lib/frame/toasts.svelte.ts';
   import { page as frame } from '../lib/frame/page.svelte.ts';
   import { viewport } from '../lib/frame/viewport.svelte.ts';
+  import ObjectHistory from '../lib/history/ObjectHistory.svelte';
   import WidgetChart, { type ListEntry } from '../lib/goals/WidgetChart.svelte';
   import ProductEmpty from '../lib/product/ProductEmpty.svelte';
   import SharingPicker, { type Sharing } from '../lib/goals/SharingPicker.svelte';
@@ -348,6 +349,7 @@
   // --- By mail ----------------------------------------------------------------------------------
 
   let isDigestOpen = $state(false);
+  let isHistoryOpen = $state(false);
   let digest = $state<DashboardDigest | undefined>(undefined);
   const digestDraft = $state({ cadence: 'WEEKLY' as 'DAILY' | 'WEEKLY', weekday: '1', hour: '8' });
   $effect(() => {
@@ -680,6 +682,7 @@
       label: t('app.goals.more'),
       items: [
         { id: 'digest', label: t('app.dashboards.digest'), icon: 'mail' as const },
+        { id: 'history', label: t('app.history.show'), icon: 'clock' as const },
         ...(mayEdit ? [
           { id: 'rename', label: t('app.dashboards.rename'), icon: 'pencil' as const },
           { id: 'delete', label: t('app.dashboards.delete'), icon: 'trash' as const, isDestructive: true, hasSeparatorBefore: true },
@@ -687,6 +690,7 @@
       ],
       onselect: (id: string) => {
         if (id === 'digest') isDigestOpen = true;
+        if (id === 'history') isHistoryOpen = true;
         if (id === 'cancel') discard();
         if (id === 'rename') openSharing();
         if (id === 'delete') isDeleting = true;
@@ -858,6 +862,8 @@
       onlist={editedList ? () => { const widget = editedList; closeWidget(); if (widget) openList(widget); } : undefined} />
   </aside>
 {/snippet}
+
+{#if dashboard}<ObjectHistory kind="dashboard" id={dashboard.id} name={dashboard.name} bind:isOpen={isHistoryOpen} />{/if}
 
 {#if isDigestOpen}
   <Dialog size="m" bind:isOpen={isDigestOpen} title={t('app.dashboards.digest_title')} dismissLabel={t('app.links.cancel')}

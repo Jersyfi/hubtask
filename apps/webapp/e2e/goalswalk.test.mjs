@@ -4,7 +4,8 @@
 // Goals clicked through from an empty workspace (UC-GOL-01, UC-GOL-02, UC-GOL-04): the first
 // period, the first goal in it, its page, a check-in, its title changed, and the first dashboard -
 // with no console error and no refused or failed answer on the way. The dashboards are Insight's,
-// so a hub without Goals reports (UC-WRK-50 check 15).
+// so a hub without Goals reports (UC-WRK-50 check 15). A goal's and a dashboard's history open from
+// their ⋯ (UC-WRK-50 check 19).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -965,5 +966,66 @@ for (const locale of ['en', 'de']) {
     assert.equal(made?.body.sharing, 'GROUPS');
     assert.deepEqual(made?.body.group_ids, [SIX_GROUPS[1].id, SIX_GROUPS[5].id]);
     await page.getByRole('heading', { name: 'Leadership' }).first().waitFor({ timeout: 5_000 });
+  });
+}
+
+/** The steps of an open history, each as its sentence and its fields: what a person reads. */
+const historyRead = (list) => list.getByRole('listitem').evaluateAll((all) => all.map((each) => [
+  each.querySelector('p')?.textContent?.trim(),
+  [...each.querySelectorAll('dt')].map((term) => `${term.textContent?.trim()}: ${term.nextElementSibling?.textContent?.trim()}`),
+]));
+
+// UC-WRK-50 check 19: a goal's and a dashboard's history, from their ⋯, in words - who, the act,
+// the status and the confidence by name, the goal a copy came from by its title; on a phone a sheet.
+for (const width of [1280, 390]) {
+  test(`chromium: ${width} px - a goal's and a dashboard's history open from their ⋯ and say who did what`, async (t) => {
+    const browser = await sharedChromium(t);
+    const [goal, source] = GOALS;
+    const board = { id: '01a0e2e0-0000-7000-8000-00000000a402', name: 'Delivery', hub_id: null, owner_id: ACCOUNT.id, sharing: 'PRIVATE', group_ids: [], version: 1, widgets: [] };
+    const step = (n, action, actor, changes = []) => ({ id: `01a0e2e0-0000-7000-8000-00000000a5${String(n).padStart(2, '0')}`, action, actor: { type: 'USER', id: actor.id }, occurred_at: `2026-11-0${n}T09:00:00Z`, changes });
+    const page = (data) => ({ data, page: { next_cursor: null, has_more: false } });
+    const histories = {
+      [`/goals/${goal.id}/history`]: page([
+        step(3, 'goal.checked_in', OTHER, [{ field: 'confidence', to: '7' }, { field: 'status', to: 'ON_TRACK' }]),
+        step(2, 'goal.updated', ACCOUNT),
+        step(1, 'goal.copied', ACCOUNT, [{ field: 'source', to: source.id }]),
+      ]),
+      [`/dashboards/${board.id}/history`]: page([step(5, 'dashboard.updated', OTHER), step(4, 'dashboard.created', ACCOUNT)]),
+    };
+    const backend = goalsBackend({ seed: { periods: [PERIOD], goals: GOALS, dashboards: [board] } });
+    const asked = [];
+    const walk = await productWalk(browser, {
+      modules: ['GOALS', 'INSIGHT'], width, height: width < 600 ? 844 : 900, isMobile: width < 600,
+      answer: (method, path, ...rest) => {
+        if (method !== 'GET' || !histories[path]) return backend(method, path, ...rest);
+        asked.push(path);
+        return { json: histories[path] };
+      },
+    });
+    t.after(walk.close);
+    const at = walk.page;
+
+    await at.goto(`${served.origin}/goals/${goal.id}`);
+    await at.getByRole('button', { name: 'More', exact: true }).first().click();
+    await at.getByRole('menuitem', { name: 'History' }).click();
+    const told = at.getByRole('dialog', { name: 'History' }).getByRole('list', { name: `History of ${goal.title}` });
+    await told.waitFor({ timeout: 5_000 });
+    assert.deepEqual(await historyRead(told), [
+      ['Mara Lind checked in', ['Confidence: set to 7 of 10', 'Status: set to On track']],
+      ['You changed the goal', []],
+      ['You created the goal as a copy', [`Copied from: set to ${source.title}`]],
+    ]);
+    await at.keyboard.press('Escape');
+    await told.waitFor({ state: 'hidden', timeout: 5_000 });
+
+    await at.goto(`${served.origin}/dashboards/${board.id}`);
+    await at.getByRole('button', { name: 'More', exact: true }).first().click();
+    await at.getByRole('menuitem', { name: 'History' }).click();
+    const shown = at.getByRole('dialog', { name: 'History' }).getByRole('list', { name: `History of ${board.name}` });
+    await shown.waitFor({ timeout: 5_000 });
+    assert.deepEqual(await historyRead(shown), [['Mara Lind changed the dashboard', []], ['You created the dashboard', []]]);
+    assert.deepEqual(asked, [`/goals/${goal.id}/history`, `/dashboards/${board.id}/history`]);
+    assert.deepEqual(walk.errors(), []);
+    assert.deepEqual(walk.unstubbed(), []);
   });
 }

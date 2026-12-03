@@ -390,6 +390,8 @@ export type {
   CiAttachments,
   CiHistoryPage,
   CiHistoryStep,
+  ObjectHistoryPage,
+  ObjectHistoryStep,
   SoftwareAlias,
   SoftwareAliasList,
   SoftwareAliasDefine,

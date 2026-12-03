@@ -36,6 +36,7 @@
   import { page as frame } from '../lib/frame/page.svelte.ts';
   import { viewport } from '../lib/frame/viewport.svelte.ts';
   import { goalState, goalTone, healthMenu } from '../lib/goals/tone.ts';
+  import ObjectHistory from '../lib/history/ObjectHistory.svelte';
   import { formatDateTime } from '../lib/i18n/datetime.ts';
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
   import { isNoSuchObject, isObjectId, renderProblem } from '../lib/problem.ts';
@@ -184,6 +185,9 @@
   }
 
   let isDeleting = $state(false);
+  let isHistoryOpen = $state(false);
+  /** The goal a copy was made from, by its title where it is one of the period's. */
+  const historyName = (field: string, value: string) => (field === 'source' ? siblings.find((each) => each.id === value)?.title : undefined);
   async function remove() {
     const at = goal;
     if (!at) return;
@@ -257,14 +261,19 @@
       secondary={mayWrite ? { label: t('app.goals.change'), onclick: openChange } : undefined}
       person={{ name: personName(shown.owner_id), src: shown.owner_id ? accounts.pictureOf(shown.owner_id) : undefined }}
       trail={viewport.isCompact ? undefined : goalTrail}
-      menu={mayWrite ? {
+      menu={{
         label: t('app.goals.more'),
         items: [
-          { id: 'copy', label: t('app.copy.copy_goal'), icon: 'copy' },
-          { id: 'delete', label: t('app.goals.delete'), icon: 'trash', isDestructive: true, hasSeparatorBefore: true },
+          ...(mayWrite ? [{ id: 'copy', label: t('app.copy.copy_goal'), icon: 'copy' as const }] : []),
+          { id: 'history', label: t('app.history.show'), icon: 'clock' as const },
+          ...(mayWrite ? [{ id: 'delete', label: t('app.goals.delete'), icon: 'trash' as const, isDestructive: true, hasSeparatorBefore: true }] : []),
         ],
-        onselect: (id: string) => (id === 'copy' ? void copyGoal() : (isDeleting = true)),
-      } : undefined}
+        onselect: (id: string) => {
+          if (id === 'copy') void copyGoal();
+          if (id === 'history') isHistoryOpen = true;
+          if (id === 'delete') isDeleting = true;
+        },
+      }}
     >
       {#snippet status()}
         {#if mayWrite}
@@ -378,6 +387,8 @@
     </section>
   {/if}
 </DetailPage>
+
+{#if goal}<ObjectHistory kind="goal" id={goal.id} name={goal.title} nameOf={historyName} bind:isOpen={isHistoryOpen} />{/if}
 
 {#snippet goalTrail()}
   {#if goal}
