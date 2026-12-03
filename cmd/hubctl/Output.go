@@ -63,15 +63,17 @@ func (cli *CLI) emitTable(table Table) {
 }
 
 // escaped writes a cell's control characters as escapes: a cell holds what people wrote, which
-// may carry one, and a terminal would take it as a command, or a row would break at it.
+// may carry one, and a terminal would take it as a command, or a row would break at it. A
+// bidirectional mark, override or isolate and a character of no width are escaped too, since they
+// make words read other than they are stored.
 func escaped(cell string) string {
-	if !strings.ContainsFunc(cell, unicode.IsControl) {
+	if !strings.ContainsFunc(cell, unseen) {
 		return cell
 	}
 	var out strings.Builder
 	for _, r := range cell {
 		switch {
-		case !unicode.IsControl(r):
+		case !unseen(r):
 			out.WriteRune(r)
 		case r == '\t':
 			out.WriteString(`\t`)
@@ -86,6 +88,13 @@ func escaped(cell string) string {
 		}
 	}
 	return out.String()
+}
+
+// unseen reports a control character, or one that changes how the words around it read without
+// being seen: U+061C, U+200B-U+200F, U+202A-U+202E, U+2066-U+2069 and U+FEFF.
+func unseen(r rune) bool {
+	return unicode.IsControl(r) || r == 0x061c || (r >= 0x200b && r <= 0x200f) || (r >= 0x202a && r <= 0x202e) ||
+		(r >= 0x2066 && r <= 0x2069) || r == 0xfeff
 }
 
 func upper(columns []string) []string {

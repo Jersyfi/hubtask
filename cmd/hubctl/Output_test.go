@@ -131,3 +131,20 @@ func TestTableOutputEscapesControlCharacters(t *testing.T) {
 		t.Fatalf("the words are not shown escaped: %q", out.String())
 	}
 }
+
+// A bidirectional override or isolate, or a character of no width, would let words read in a
+// terminal other than they are stored (a name shown reversed, two names alike); a table shows them
+// escaped too.
+func TestTableOutputEscapesFormatCharacters(t *testing.T) {
+	cli, out, _ := emitter(false)
+	words := "a\u202eb\u202ac\u200bd\u200fe\u2066f\u2069g\u061ch\ufeffi"
+	if err := cli.Emit(nil, Table{Columns: []string{"title"}, Rows: [][]string{{words}}}); err != nil {
+		t.Fatalf("emitting: %v", err)
+	}
+	if strings.ContainsAny(out.String(), "\u202e\u202a\u200b\u200f\u2066\u2069\u061c\ufeff") {
+		t.Fatalf("a format character reached the terminal: %q", out.String())
+	}
+	if !strings.Contains(out.String(), `a\u202eb\u202ac\u200bd\u200fe\u2066f\u2069g\u061ch\ufeffi`) {
+		t.Fatalf("the words are not shown escaped: %q", out.String())
+	}
+}
