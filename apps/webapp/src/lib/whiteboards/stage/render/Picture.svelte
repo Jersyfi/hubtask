@@ -28,7 +28,8 @@
     </image>
   {:else}
     <path d={outlinePath(e)} class="pending" class:broken={isBroken} />
-    <text x={e.x + 12} y={e.y + 24} class="key">{ctx.fileName(e.media_id) ?? t('app.whiteboards.card_unavailable')}</text>
+    <!-- A picture waiting for its turn has no record yet: its place says nothing until it does. -->
+    <text x={e.x + 12} y={e.y + 24} class="key">{ctx.fileName(e.media_id) ?? (isBroken ? t('app.whiteboards.card_unavailable') : '')}</text>
     {#if isBroken}<text x={e.x + 12} y={e.y + 44} class="key broken">{t('app.whiteboards.picture_broken')}</text>{/if}
   {/if}
   {#if e.text}<text x={e.x} y={e.y + e.height + 18} class="words">{e.text}</text>{/if}

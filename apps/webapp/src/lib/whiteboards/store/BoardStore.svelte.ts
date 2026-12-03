@@ -1750,8 +1750,13 @@ export class BoardStore {
   }
 
   /** Opens the file viewer on one of the board's files, with every other file of the board beside it (F-1). */
-  openFile(mediaId: string | undefined): void {
+  openFile(mediaId: string | undefined, isRead = false): void {
     if (!mediaId) return;
+    // A picture's record is read only when its turn to load comes: one not drawn yet is read now.
+    if (!isRead && !media.recordOf(mediaId)) {
+      void media.downloadOf(mediaId, Date.now()).then(() => this.openFile(mediaId, true));
+      return;
+    }
     const files = this.elements
       .filter((e) => (e.kind === 'FILE' || e.kind === 'IMAGE') && e.media_id)
       .map((e) => media.recordOf(e.media_id))

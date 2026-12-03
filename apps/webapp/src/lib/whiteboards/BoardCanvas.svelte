@@ -162,8 +162,10 @@
 
   // --- Pictures and files (UC-CNV-08) -------------------------------------------------------------
 
+  // A file card's record is read at once for its name and kind; a picture's when its turn to load
+  // comes, so its address is fresh when used (`PictureQueue`).
   $effect(() => {
-    media.resolve(elements.filter((e) => e.kind === 'FILE' || e.kind === 'IMAGE').map((e) => e.media_id));
+    media.resolve(elements.filter((e) => e.kind === 'FILE').map((e) => e.media_id));
   });
 
   // A PDF card shows its first page and its page count, drawn once per file.
