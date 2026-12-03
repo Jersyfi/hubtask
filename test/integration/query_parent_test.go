@@ -8,6 +8,7 @@ package integration
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"testing"
@@ -311,5 +312,67 @@ func TestAParentSharedByItemHeadsItsGroupAndMatches(t *testing.T) {
 	}
 	if matched := queryAs(ctx, t, queries, levelWriter(tenantB, seeded.reader), seeded.away, filter, nil); len(matched.Items) != 0 {
 		t.Errorf("the reader without the share matches %v", entryIDs(matched.Items))
+	}
+}
+
+// api-guidelines.md, `group_by`, as the web app's list grouped by parent pages one group: a
+// group's cursor, with the parent as the filter, continues that group - the children in the
+// parent's own collection and the parts in another place alike - and nothing before the cursor.
+func TestAGroupByTheParentIsContinuedByTheParentAndItsCursor(t *testing.T) {
+	ctx := context.Background()
+	registry := partOfCatalogueFor(ctx, t)
+	seeded := seedReadersOfAParent(ctx, t, registry)
+	childrenOf(ctx, t, seeded.home, seeded.epic, 3)
+	for range 2 {
+		createdID(t, overREST(ctx, t, registry, http.MethodPost, "/items",
+			`{"type":"TASK","collection_id":"`+seeded.away.String()+`","part_of_id":"`+seeded.epic+`","title":"Part"}`).Body.String())
+	}
+	queries := parentQueries(ctx, t)
+	owner := levelWriter(tenantB, authorB)
+	terms, err := view.ParseSort(nil, "/sort")
+	if err != nil {
+		t.Fatal(err)
+	}
+	grouping, err := view.ParseGroupBy(map[string]any{"field": "parent", "limit_per_group": 1.0}, "/group_by")
+	if err != nil {
+		t.Fatal(err)
+	}
+	filter, err := view.ParseFilter(map[string]any{"field": "parent", "op": "EQ", "value": seeded.epic}, "/filter")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, place := range []struct {
+		name       string
+		collection shared.ID
+		rows       int
+	}{{"the children", seeded.home, 3}, {"the parts in another place", seeded.away, 3}} {
+		scope := view.Scope{ContainerID: place.collection, IncludeDescendants: true}
+		grouped, err := queries.Execute(ctx, owner, view.Spec{Scope: scope, Sort: terms, GroupBy: grouping})
+		if err != nil {
+			t.Fatalf("%s: the grouped query failed: %v", place.name, err)
+		}
+		var first repository.ItemGroup
+		for _, group := range grouped.Groups {
+			if group.Key == seeded.epic {
+				first = group
+			}
+		}
+		if len(first.Items) != 1 || !first.Info.HasMore || first.Info.NextCursor == "" {
+			t.Fatalf("%s: the epic's group holds %d rows, more %v", place.name, len(first.Items), first.Info.HasMore)
+		}
+
+		continued, err := queries.Execute(ctx, owner, view.Spec{Scope: scope, Sort: terms, Filter: filter, Cursor: first.Info.NextCursor, Size: 50})
+		if err != nil {
+			t.Fatalf("%s: continuing the group failed: %v", place.name, err)
+		}
+		if len(continued.Items) != place.rows-1 || continued.Info.HasMore {
+			t.Errorf("%s: the continuation answers %d rows, more %v; want %d", place.name, len(continued.Items), continued.Info.HasMore, place.rows-1)
+		}
+		for _, item := range continued.Items {
+			if item.ID == first.Items[0].ID {
+				t.Errorf("%s: the continuation answers the row before its cursor", place.name)
+			}
+		}
 	}
 }

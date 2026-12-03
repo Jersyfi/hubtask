@@ -1017,6 +1017,29 @@
       isLoadingGroups = false;
     }
   }
+  /** The groups reading their next rows, and those whose next rows did not arrive, by key. */
+  let groupsLoading = $state<Record<string, boolean>>({});
+  let groupFailed = $state<Record<string, boolean>>({});
+  async function loadMoreInGroup(key: string | null) {
+    const at = key ?? '';
+    if (groupsLoading[at]) return;
+    groupsLoading = { ...groupsLoading, [at]: true };
+    groupFailed = { ...groupFailed, [at]: false };
+    try {
+      await items.loadMoreInGroup(collectionId, key);
+    } catch {
+      groupFailed = { ...groupFailed, [at]: true };
+    } finally {
+      groupsLoading = { ...groupsLoading, [at]: false };
+    }
+  }
+  /** A group the server made, by its head's title or the words for the group without one. */
+  function servedGroupName(key: string | null): string {
+    if (arrangement?.grouping === 'goals') return groupName(key);
+    const head = items.collectionGroups(collectionId).find((each) => (each.key ?? null) === key)?.head;
+    if (head?.available && head.title) return head.title;
+    return key === 'UNAVAILABLE' ? t('app.view.not_available') : t('app.view.without_level', { level: groupLook?.name ?? '' });
+  }
   const failure = $derived(
     levelState?.status === 'failed' ? renderProblem(levelState.error, messages) : undefined,
   );
@@ -1843,6 +1866,21 @@
               {#each group.rows as row (row.item.id)}
                 {@render entryRow(row)}
               {/each}
+              <!-- A group the server made draws its first rows; the rest come a page at a time, as a
+                   board's column's cards do. -->
+              {#if isHeaded && arrangement && isServerGrouping(arrangement.grouping) && items.collectionGroupHasMore(collectionId, group.key)}
+                {@const at = group.key ?? ''}
+                <div class="foot" data-group-more>
+                  <LoadMore
+                    label={t('app.list.group_more', { group: servedGroupName(group.key), shown: String(items.collectionGroups(collectionId).find((each) => (each.key ?? null) === group.key)?.data.length ?? 0) })}
+                    busyLabel={t('app.entries.loading_more')}
+                    hasMore
+                    isBusy={groupsLoading[at] ?? false}
+                    {...(groupFailed[at] ? { failedLabel: t('app.entries.load_more_failed') } : {})}
+                    onLoadMore={() => void loadMoreInGroup(group.key)}
+                  />
+                </div>
+              {/if}
               <!-- "+ Entry in <column>": capture, pointed at the group's column (C-4). Only where
                    capture can place an entry in the group; the other groupings keep the one add at
                    the foot rather than an add that would land elsewhere. -->
@@ -1982,7 +2020,7 @@
         {@const spanColumn = columned.includes('due') ? 'due' : undefined}
         <!-- A parent's own head counts nothing more, its progress says how far (#s6 a); a head
              further up (#s6c) and a head without a parent say what they hold. -->
-        {#if !parent || arrangement?.grouping !== 'parent'}<span>{t('app.view.group_count', { count: String(count), name: nounInPhrase((count === 1 ? shownLook?.name : shownLook?.plural) ?? '', messages.locale) })}</span>{/if}
+        {#if !parent || arrangement?.grouping !== 'parent'}<span>{t(served?.page?.has_more ? 'app.view.group_count_shown' : 'app.view.group_count', { count: String(count), name: nounInPhrase((count === 1 ? shownLook?.name : shownLook?.plural) ?? '', messages.locale) })}</span>{/if}
         {#if figures}
           {#each figures.sums.filter((sum) => !sumColumn(sum.key)) as sum (sum.key)}{@render headSum(sum)}{/each}
           {#if !spanColumn}{@render headSpan(figures)}{/if}

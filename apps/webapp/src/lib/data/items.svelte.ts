@@ -16,7 +16,7 @@
  * assembles. The engine knows that a `POST` can be a read.
  */
 
-import { columnCards, columnRequest, reachOf, rowsOfGroups, type PageReach } from './paging.ts';
+import { columnCards, columnRequest, continuedGroup, groupLeaf, reachOf, rowsOfGroups, type PageReach } from './paging.ts';
 import type {
   Assignment,
   AutoAssignOutcome,
@@ -139,6 +139,8 @@ function board(containerId: string, query: ItemsQuery): { path: string; body: un
 }
 
 const columnKey = (containerId: string, key: string | null) => `column:${containerId}:${key ?? ''}`;
+/** A list's group continued past its first rows, by collection and key. */
+const listGroupKey = (containerId: string, key: string | null) => `group:${containerId}:${key ?? ''}`;
 
 /** A level's rows: an ungrouped answer's, else its groups' in their order. */
 const rowsOf = (state: ResourceState<ItemQueryResult> | undefined): readonly WorkItem[] => {
@@ -167,8 +169,8 @@ class Items {
   }
 
   /**
-   * The entries directly in a collection. Grouped, the rows of every page of groups read, not the
-   * first page's alone: a later page's groups are drawn from these rows.
+   * The entries directly in a collection. Grouped, the rows of every page of groups read and of
+   * every group read past its first rows: a later page's groups are drawn from these rows.
    */
   inCollection(containerId: string): readonly WorkItem[] {
     const state = this.#levels[`container:${containerId}`];
@@ -212,7 +214,7 @@ class Items {
 
   /** An entry among the levels that have been read, wherever it sits; nothing is read for it. */
   find(itemId: string): WorkItem | undefined {
-    for (const state of Object.values(this.#levels)) {
+    for (const state of [...Object.values(this.#levels), ...Object.values(this.#columns)]) {
       const found = rowsOf(state).find((item) => item.id === itemId);
       if (found) return found;
     }
@@ -229,7 +231,11 @@ class Items {
    * before the answer arrives.
    */
   openCollection(containerId: string, query: ItemsQuery = {}): () => void {
-    return this.#open(`container:${containerId}`, level({ container_id: containerId }, query));
+    const stop = this.#open(`container:${containerId}`, level({ container_id: containerId }, query));
+    return () => {
+      stop();
+      this.#closeColumns(listGroupKey(containerId, ''));
+    };
   }
 
   /**
@@ -279,7 +285,7 @@ class Items {
     const stop = this.#open(`board:${containerId}`, board(containerId, query));
     return () => {
       stop();
-      this.#closeColumns(containerId);
+      this.#closeColumns(columnKey(containerId, ''));
     };
   }
 
@@ -306,26 +312,32 @@ class Items {
    * cursor; after that it pages like any list. A reload of either keeps what was read.
    */
   async loadMoreColumn(containerId: string, key: string | null): Promise<void> {
-    const at = columnKey(containerId, key);
+    const cursor = this.boardGroups(containerId).find((group) => group.key === key)?.page?.next_cursor;
+    await this.#continueGroup(columnKey(containerId, key), this.#requests[`board:${containerId}`], key, cursor);
+  }
+
+  /**
+   * Opens a group's continuation from its cursor the first time, and pages it like any list after
+   * that: a board's column, a list's group. A reload of either keeps what was read.
+   */
+  async #continueGroup(
+    at: string, grouped: { path: string; body: unknown } | undefined, key: string | null, cursor: string | null | undefined,
+  ): Promise<void> {
     const opened = this.#columnRequests[at];
     if (opened) {
       await engine.loadMore<ItemQueryResult>(opened);
       return;
     }
-    const boardRequest = this.#requests[`board:${containerId}`];
-    const cursor = this.boardGroups(containerId).find((group) => group.key === key)?.page?.next_cursor;
-    if (!boardRequest || !cursor) return;
-    const request = {
-      path: boardRequest.path,
-      body: columnRequest(boardRequest.body as Record<string, unknown>, key, cursor),
-    };
+    const body = grouped && cursor ? columnRequest(grouped.body as Record<string, unknown>, key, cursor) : undefined;
+    if (!grouped || !body) return;
+    const request = { path: grouped.path, body };
     this.#columnRequests[at] = request;
     await new Promise<void>((resolve, reject) => {
       let arrived = false;
       const stop = engine.subscribe<ItemQueryResult>(request, (next) => {
         if (next.status === 'failed' && !arrived) {
-          // A column whose first continuation did not arrive is asked again from its group's
-          // cursor next time; a later reload that fails keeps what the column showed.
+          // A group whose first continuation did not arrive is asked again from its cursor next
+          // time; a later reload that fails keeps what the group showed.
           this.#stopColumn(at);
           reject(next.error);
           return;
@@ -354,9 +366,10 @@ class Items {
     this.#columns = rest;
   }
 
-  #closeColumns(containerId: string): void {
+  /** Stops every continuation whose key starts so: a board's columns, a list's groups. */
+  #closeColumns(prefix: string): void {
     for (const at of Object.keys(this.#columnRequests)) {
-      if (at.startsWith(`column:${containerId}:`)) this.#stopColumn(at);
+      if (at.startsWith(prefix)) this.#stopColumn(at);
     }
   }
 
@@ -391,7 +404,26 @@ class Items {
    * first's. Empty for a list grouped on the client or not at all.
    */
   collectionGroups(containerId: string): readonly ItemGroup[] {
-    return this.#groupsOf(`container:${containerId}`);
+    return this.#groupsOf(`container:${containerId}`).map((group) => {
+      const more = this.#columns[listGroupKey(containerId, group.key ?? null)];
+      return continuedGroup(group, more?.status === 'ready' ? more.data : undefined);
+    });
+  }
+
+  /**
+   * Whether a group of a list grouped by the server has rows after the ones it draws, and a leaf
+   * can name it - the parents out of sight cannot be asked for by themselves.
+   */
+  collectionGroupHasMore(containerId: string, key: string | null): boolean {
+    const field = (this.#requests[`container:${containerId}`]?.body as { group_by?: { field?: string } } | undefined)?.group_by?.field;
+    if (!field || !groupLeaf(field, key)) return false;
+    return reachOf(this.collectionGroups(containerId).find((group) => (group.key ?? null) === key)).hasMore;
+  }
+
+  /** Reads a list group's next rows, as a board's column reads its next cards. */
+  async loadMoreInGroup(containerId: string, key: string | null): Promise<void> {
+    const cursor = this.#groupsOf(`container:${containerId}`).find((group) => (group.key ?? null) === key)?.page?.next_cursor;
+    await this.#continueGroup(listGroupKey(containerId, key), this.#requests[`container:${containerId}`], key, cursor);
   }
 
   /** Whether a list grouped by a parent has groups after the ones it holds. */

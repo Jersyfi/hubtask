@@ -952,6 +952,8 @@ const firstOf = (key, rows, limit, parentHead) => ({
   key, head: parentHead, count: null, data: rows.slice(0, limit),
   page: rows.length > limit ? { next_cursor: `${key}:${limit}`, has_more: true } : DONE,
 });
+/** The leaf a continuation names its group by, beside the level. */
+const groupLeafOf = (filter) => (filter?.nodes ?? []).find((node) => node.field === 'parent');
 
 // Finding 970: the groups read by *Show more groups* draw their rows under their heads, not their heads alone.
 test('chromium: stories grouped by their epic beyond 200 epics: the next groups come with their stories (UC-WRK-49 check 2)', async (t) => {
@@ -978,5 +980,49 @@ test('chromium: stories grouped by their epic beyond 200 epics: the next groups 
   const order = await page.getByRole('link').evaluateAll((links) => links.map((link) => link.textContent.trim()));
   assert.ok(order.indexOf('Story 201') > order.indexOf('Epic 201') && order.indexOf('Story 201') < order.indexOf('Epic 202'), `the story under its epic of the next page: ${order.slice(-6).join(', ')}`);
   assert.ok(order.indexOf('Story 202') > order.indexOf('Epic 202'), 'and the last one under its own');
+  assert.deepEqual(errors(), []);
+});
+
+// Premise 969: a group with more stories than its first page offers the rest, a page at a time; the
+// parents out of sight are one group no leaf can name, so it offers none.
+test('chromium: a group of 260 stories shows its first page and *Show more* brings the next stories of that epic (UC-WRK-49 check 2)', async (t) => {
+  const many = Array.from({ length: 260 }, (_, n) => pagedStory(n + 1, CHECKOUT));
+  const hidden = Array.from({ length: 60 }, (_, n) => ({ ...pagedStory(n + 301, CHECKOUT), parent_id: HIDDEN_PARENT.parent_id }));
+  const { page, reads, errors } = await collection(t, {
+    stories: (body) => {
+      if (body.group_by) {
+        const limit = body.group_by.limit_per_group;
+        return groupPage([firstOf(CHECKOUT.id, many, limit, head(CHECKOUT, 3, 260)), { ...firstOf('UNAVAILABLE', hidden, limit, null), page: hidden.length > limit ? { next_cursor: 'hidden', has_more: true } : DONE }]);
+      }
+      // Not yet grouped, the stories' first page; then the group continued from its cursor, 50 at a time.
+      if (!body.page?.cursor) return { json: { data: many.slice(0, 200), groups: [], page: { next_cursor: 'stories:200', has_more: true }, total: null } };
+      const at = Number(body.page.cursor.split(':')[1]);
+      const rows = many.slice(at, at + body.page.size);
+      const next = at + body.page.size < many.length ? { next_cursor: `${CHECKOUT.id}:${at + body.page.size}`, has_more: true } : DONE;
+      return { json: { data: rows, groups: [], page: next, total: null } };
+    },
+  });
+  await showLevel(page, 'Stories');
+  await page.getByRole('group', { name: 'Group by', exact: true }).getByRole('radio', { name: 'Parent (Epic)' }).check();
+  await page.keyboard.press('Escape');
+  const asked = reads.filter((body) => body.group_by).at(-1);
+  const limit = asked.group_by.limit_per_group;
+  await page.getByRole('link', { name: `Story ${limit}`, exact: true }).waitFor({ timeout: 10_000 });
+  assert.equal(await page.getByRole('link', { name: `Story ${limit + 1}`, exact: true }).count(), 0, 'the group draws its first page');
+  const more = page.getByRole('button', { name: `Show more in Checkout redesign - ${limit} shown` });
+  assert.equal(await more.count(), 1, 'the group offers the rest');
+  assert.equal(await page.getByRole('button', { name: /^Show more in Not available/u }).count(), 0, 'the parents out of sight cannot be asked for by themselves');
+  assert.match(await page.getByRole('heading', { level: 2 }).filter({ hasText: 'Checkout redesign' }).textContent(), /3 of 260/u, 'the head\'s progress is the server\'s, whole');
+
+  const before = reads.length;
+  await more.click();
+  await page.getByRole('link', { name: `Story ${limit + 50}`, exact: true }).waitFor({ timeout: 5_000 });
+  const continued = reads.slice(before).find((body) => !body.group_by);
+  assert.deepEqual(groupLeafOf(continued.filter), { field: 'parent', op: 'EQ', value: CHECKOUT.id }, 'the group is asked by its parent');
+  assert.deepEqual(continued.page, { cursor: `${CHECKOUT.id}:${limit}`, size: 50 }, 'from the group\'s cursor, a page of 50');
+  assert.equal(continued.group_by, undefined, 'without the grouping');
+  const order = await page.getByRole('link').evaluateAll((links) => links.map((link) => link.textContent.trim()));
+  assert.ok(order.indexOf(`Story ${limit + 1}`) > order.indexOf(`Story ${limit}`) && order.indexOf(`Story ${limit + 1}`) < order.indexOf('Story 301'), 'the next stories stand in their epic\'s group, before Not available');
+  await page.getByRole('button', { name: `Show more in Checkout redesign - ${limit + 50} shown` }).waitFor({ timeout: 5_000 });
   assert.deepEqual(errors(), []);
 });
