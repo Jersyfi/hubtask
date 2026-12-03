@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -130,4 +131,24 @@ func TestValuesStayWithinTheirMemory(t *testing.T) {
 			t.Fatalf("recognising values allocated %.0f times", allocations)
 		}
 	})
+}
+
+// TestRecognisingStopsAtTheDeadline: the loops that recognise a text or a JSON document ask for
+// the conversion's deadline as they go, so a large file past it is not recognised to its end.
+func TestRecognisingStopsAtTheDeadline(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, tc := range []struct {
+		name    string
+		content []byte
+	}{
+		{"values", bytes.Repeat([]byte("a,b\n"), 1<<20)},
+		{"tab-separated values", bytes.Repeat([]byte("a\tb\n"), 1<<20)},
+		{"a text", bytes.Repeat([]byte("a line\n"), 1<<20)},
+		{"a JSON document", many(`{`, `"a":0`, `}`, 4<<20)},
+	} {
+		if _, err := detect(ctx, tc.content); !errors.Is(err, context.Canceled) {
+			t.Errorf("%s: recognised past the deadline, answering %v", tc.name, err)
+		}
+	}
 }
