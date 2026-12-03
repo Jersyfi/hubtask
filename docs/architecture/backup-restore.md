@@ -378,10 +378,15 @@ read `restore_run` for the result instead.
   live hash chain is a rewrite, not a restore ([audit.md](./audit.md) §3).
 * **Retention rules are not in the archive**: `EXPORT_THEN_DELETE` names an egress a restore does not
   recreate.
-* **No restore runs during a rollout.** An import lists the columns its binary knows, so a restore
-  run by a pod of the release before drops what that release does not know - an entry's `level`
-  and `part_of_id`, an entry type's `level_key`, the `level` rows. Nothing refuses such a restore:
-  the operator waits until every pod runs the new release, then restores.
+* **A restore during a rollout loses what the release before does not know.** A workspace
+  administrator starts a restore (§8.3), and any worker claims its job, a pod of the release before
+  included. An import lists the columns its binary knows, so such a pod drops the rest. In the
+  levels' rollout, with its release gate still closed, that is an entry type's `level_key`, the
+  trash columns of goals, dashboards, sprints, releases and time records (0461, 0464: a trashed goal
+  comes back live) and a jumble entry's `target_page_id`; an entry's `level` and `part_of_id` and
+  the `level` rows only once the gate has opened. Nothing refuses such a restore, and the operator
+  has no switch to hold one: the release notes ask administrators not to restore until every pod
+  runs the new release.
 
 ### 8.5 The operator procedure: point-in-time recovery
 

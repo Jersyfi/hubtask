@@ -110,7 +110,13 @@ notes, approvals and dashboards answer the products and options they now belong 
 placement; `switchBoard` sets no layout. It also says what waits for the following release: a new
 installation has the release gate open (§4), an existing one opens it with the following release,
 and until then the template gallery offers the reworked templates' previous versions with *The new
-version arrives with the next update*.
+version arrives with the next update*. Its rollback paragraph names what a pod of the release
+before does while the rollout runs and after a rollback: it lists and edits a goal, sprint, release
+or dashboard trashed on a new pod, and counts a trashed time record in its timesheets and budgets,
+because it reads no `deleted_at` on those five kinds (0461); a restore it runs drops this release's
+columns (backup-restore.md §8.4), so administrators restore only once every pod runs the new
+release; and a new installation of this release cannot run the release before it at all, because
+its floor starts at its newest migration (§4).
 
 The release notes are the changelog; there is no `CHANGELOG.md`. There is no version field in the
 code: the version is burned in through `-ldflags` and reported by `/meta/health`.
