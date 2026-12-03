@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-08, P-11, P-12]
 state: partial
 tasks: [B-10, F2-14]
-checked_by: [core/application/service/work/TrashWorkItem_test.go, core/application/service/work/TrashContainer_test.go, core/application/service/work/ReadTrash_test.go, test/integration/trash_test.go, cmd/hubctl/Trash_test.go]
+checked_by: [core/application/service/work/TrashWorkItem_test.go, apps/webapp/e2e/trash.test.mjs, core/application/service/work/TrashContainer_test.go, core/application/service/work/ReadTrash_test.go, test/integration/trash_test.go, cmd/hubctl/Trash_test.go]
 ---
 
 # Get something I deleted back from the trash

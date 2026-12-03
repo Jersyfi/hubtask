@@ -83,8 +83,19 @@ export function isContainer(kind: string): boolean {
 }
 
 /** The kinds the one trash lists, in the contract's order (user-experience.md §5.9). */
-export const TRASH_KINDS = ['CONTAINER', 'ITEM', 'PAGE', 'WHITEBOARD'] as const;
+export const TRASH_KINDS = ['CONTAINER', 'ITEM', 'PAGE', 'WHITEBOARD', 'GOAL', 'DASHBOARD', 'SPRINT', 'RELEASE', 'TIME_RECORD'] as const;
 export type TrashKind = (typeof TRASH_KINDS)[number];
+
+/** The kinds the trash puts back through their own `:restore` alone, by the path of their kind. */
+const OBJECT_PATHS: Readonly<Partial<Record<TrashKind, string>>> = {
+  GOAL: '/goals', DASHBOARD: '/dashboards', SPRINT: '/sprints', RELEASE: '/releases', TIME_RECORD: '/time-records',
+};
+
+/** The path that restores a goal, a dashboard, a sprint, a release or a time record; undefined for any other kind. */
+export function objectRestorePath(kind: string, id: string): string | undefined {
+  const at = OBJECT_PATHS[kind as TrashKind];
+  return at ? `${at}/${id}:restore` : undefined;
+}
 
 /**
  * Whether a row of the trash can be restored from it: one of the kinds whose `:restore` this

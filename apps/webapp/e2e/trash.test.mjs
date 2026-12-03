@@ -8,6 +8,9 @@
 // A deletion a legal hold keeps says so instead of counting down: the pass does not take it while the
 // hold stands, so no day is true of it (data-retention.md §4).
 //
+// A goal, a dashboard, a sprint, a release and a time record in the trash come back with Restore,
+// each through its own endpoint (UC-LIF-01 check 6).
+//
 // Chromium only: what this asserts is the sentence a reader reads.
 
 import { test } from 'node:test';
@@ -169,4 +172,57 @@ test('chromium: /trash?kind=PAGE asks for pages only and the filter says so', as
   await page.getByRole('radio', { name: 'Everything', exact: true }).check();
   await page.waitForURL((address) => address.pathname === '/trash' && !address.searchParams.has('kind'), { timeout: 5_000 });
   await page.waitForFunction(() => !document.body.innerText.includes('Old onboarding notes'), undefined, { timeout: 5_000 });
+});
+
+test('chromium: a goal, a dashboard, a sprint, a release and a time record in the trash each come back with Restore (UC-LIF-01 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  t.after(() => context.close());
+
+  const kinds = [['GOAL', 'goals', 'Ship the beta'], ['DASHBOARD', 'dashboards', 'Team health'], ['SPRINT', 'sprints', 'Sprint 14'], ['RELEASE', 'releases', 'Version 2.3'], ['TIME_RECORD', 'time-records', 'Two hours of review']];
+  let held = kinds.map(([kind, , title], n) => ({
+    kind, id: `01a0e2e0-0000-7000-8000-0000000009d${n}`, trash_batch_id: `01a0e2e0-0000-7000-8000-0000000009e${n}`,
+    deleted_at: new Date(Date.now() - DAY).toISOString(), purge_after: new Date(Date.now() + 29 * DAY).toISOString(),
+    deleted_by: { type: 'USER', id: ACCOUNT.id }, title, subtype: null,
+    hub_id: HUB.id, collection_id: kind === 'SPRINT' ? COLLECTION.id : null, parent_id: null, version: 1, held: false,
+  }));
+  const restored = [];
+  // Each restore answers its object, as the server does.
+  const at = new Date(Date.now() - 2 * DAY).toISOString();
+  const restoredAs = (segment, row) => ({
+    goals: { id: row.id, period_id: row.trash_batch_id, hub_id: HUB.id, parent_id: null, title: row.title, description: '', owner_id: ACCOUNT.id, status: 'NONE', confidence: null, grade: null, key_results: [], entries: { done: 0, total: 0 }, child_count: 0, progress: null, version: 2 },
+    dashboards: { id: row.id, hub_id: HUB.id, owner_id: ACCOUNT.id, name: row.title, sharing: 'PRIVATE', widgets: [], version: 2 },
+    sprints: { id: row.id, collection_id: COLLECTION.id, name: row.title, goal: '', start_on: '2026-11-02', end_on: '2026-11-13', state: 'PLANNED', unit: 'POINTS', committed_value: 0, committed_count: 0, completed_value: 0, completed_count: 0, started_at: null, closed_at: null, version: 2 },
+    releases: { id: row.id, hub_id: HUB.id, name: row.title, description: '', release_on: '2026-12-15', state: 'PLANNED', released_at: null, notes_page_id: null, version: 2 },
+    'time-records': { id: row.id, account_id: ACCOUNT.id, entry_id: null, work_type: 'review', day: '2026-11-30', started_at: null, minutes: 120, note: '', billable: false, source: 'MANUAL', corrects: null, created_at: at, updated_at: at, version: 2 },
+  })[segment];
+  await context.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/v1/, '');
+    if (path === '/trash' && route.request().method() === 'GET') return route.fulfill({ json: { data: held, page: { next_cursor: null, has_more: false } } });
+    const restore = /^\/(goals|dashboards|sprints|releases|time-records)\/([^/:]+):restore$/u.exec(path);
+    if (restore && route.request().method() === 'POST') {
+      restored.push(path);
+      const row = held.find((each) => each.id === restore[2]);
+      held = held.filter((each) => each.id !== restore[2]);
+      return route.fulfill({ json: restoredAs(restore[1], row) });
+    }
+    return stub(route);
+  });
+  await context.addInitScript(() => {
+    sessionStorage.setItem('hubtask.bearer', 'e2e-bearer');
+    sessionStorage.setItem('hubtask.refresh', 'e2e-refresh');
+  });
+  const page = await context.newPage();
+  await page.goto(`${served.origin}/trash`);
+  for (const [kind, segment, title] of kinds) {
+    const row = page.getByRole('row').filter({ hasText: title });
+    await row.waitFor({ timeout: 15_000 });
+    const button = row.getByRole('button', { name: 'Restore', exact: true });
+    assert.equal(await button.isDisabled(), false, `${kind} can be restored`);
+    await button.click();
+    // The trash is read again without it; the announcement still names it.
+    await row.waitFor({ state: 'detached', timeout: 5_000 });
+    assert.match(restored.at(-1), new RegExp(`^/${segment}/01a0e2e0-[^:]+:restore$`, 'u'));
+  }
+  assert.equal(restored.length, kinds.length);
 });
