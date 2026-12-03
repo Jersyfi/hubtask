@@ -103,6 +103,8 @@
     acts?: Snippet;
     /** Words that replace the post's body through the live document: a template's start. */
     replaceWith?: { body: string };
+    /** Opens the post's own settings history; the page's *History* keeps its words' versions. */
+    onSettingsHistory?: () => void;
   }
 
   const { hubId: hubFromRoute, pageId, onnavigate, onreplace, isCreateAsked = false, isCreateUnder = false, startWith, post }: Props = $props();
@@ -609,6 +611,7 @@
   // The page's menu: what is not the head's one row, the destructive item last (§5.9).
   const pageMenu = $derived(current && post ? [
     { id: 'history', label: t('app.pages.side_history'), icon: 'clock' as const },
+    ...(post.onSettingsHistory ? [{ id: 'post-history', label: t('app.history.post_settings'), icon: 'clock' as const }] : []),
     ...(current.writable ? [{ id: 'trash', label: t('app.pages.to_trash'), icon: 'trash' as const, isDestructive: true, hasSeparatorBefore: true }] : []),
   ] : current && !isWiki ? [
     // A note's acts stand in its row (#s12 *Before*); the menu keeps what the row does not.
@@ -634,6 +637,7 @@
     else if (id === 'move-hub') isMovingHub = true;
     else if (id === 'make-entry') { entryCollection = hubCollections[0]?.value ?? ''; isMakingEntry = true; }
     else if (id === 'trash') void trash();
+    else if (id === 'post-history') post?.onSettingsHistory?.();
     else if (id === 'history' || id === 'backlinks' || id === 'details') side = id;
   }
 

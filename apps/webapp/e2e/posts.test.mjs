@@ -25,7 +25,8 @@
 //
 // Every walk here runs in a hub that uses Posts and not the Wiki: Posts needs nothing but the base's
 // notes (UC-WRK-50 check 5, UC-DOC-17 check 8, UC-DOC-18 check 7), with Posts_test.go proving the
-// server's half.
+// server's half. A reader opens a post's settings history from the page's ⋯ (UC-WRK-50 check 19),
+// PostHistory_test.go proving that only those the post is for read it.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -71,7 +72,7 @@ function hubPosts() {
  * A tab whose server keeps the hub's posts. `writer` decides whether the reader writes in the hub,
  * `wide` whether every member of the workspace reads it.
  */
-async function opened(browser, { width = 1280, isPhone = false, modulesOn = ['POSTS'], writer = false, wide = false, rows = hubPosts(), replies = [], words = {}, media = () => undefined } = {}) {
+async function opened(browser, { width = 1280, isPhone = false, modulesOn = ['POSTS'], writer = false, wide = false, rows = hubPosts(), replies = [], words = {}, media = () => undefined, histories = {} } = {}) {
   const written = [];
   const kept = new Map(rows.map((each) => [each.page_id, structuredClone(each)]));
   const bodies = new Map(Object.entries(words));
@@ -140,6 +141,7 @@ async function opened(browser, { width = 1280, isPhone = false, modulesOn = ['PO
         if (!writer) return route.fulfill({ status: 403, contentType: 'application/problem+json', body: JSON.stringify({ status: 403, code: 'forbidden', detail_code: 'posts.writers_only' }) });
         return route.fulfill({ json: { confirmed: 21, audience: 45, confirm_by: one.confirm_by, may_remind: true, overdue: false, confirmed_ids: [OTHER.id] } });
       }
+      if (below === 'history' && method === 'GET') return route.fulfill({ json: histories[one.page_id] ?? empty });
       if (below === 'replies' && method === 'GET') return route.fulfill({ json: { data: thread } });
       if (below === 'replies' && method === 'POST') {
         const reply = { id: id(60 + thread.length), page_id: one.page_id, author_id: ACCOUNT.id, created_at: new Date().toISOString(), deleted: false, reactions: [], parent_id: null, ...request.postDataJSON() };
@@ -838,6 +840,43 @@ test('with posts off there is no Posts row and its home says so (UC-INS-21/4)', 
     await page.locator('[data-module-off-note]').waitFor({ timeout: 15_000 });
     assert.deepEqual(failures, []);
     await close();
+  } finally {
+    await browser.close();
+  }
+});
+
+// UC-WRK-50 check 19: a reader who does not write opens the post's settings history from the
+// page's ⋯ - who made, changed and published it, the audience and the days by their words.
+test('a reader opens a post\'s settings history from the page\'s menu, in words', async () => {
+  const browser = await chromium.launch();
+  try {
+    const [shown] = hubPosts();
+    const step = (n, action, actor, changes) => ({ id: id(80 + n), action, actor: { type: 'USER', id: actor.id }, occurred_at: ago(n), changes });
+    const confirmBy = '2026-12-18T12:00:00Z';
+    const histories = { [shown.page_id]: { data: [
+      step(1, 'post.published', OTHER, [{ field: 'audience', to: 'GROUPS' }, { field: 'confirm_by', to: confirmBy }, { field: 'featured_until', to: null }, { field: 'publish_at', to: null }]),
+      step(2, 'post.created', OTHER, [{ field: 'audience', to: 'HUB' }, { field: 'confirm_by', to: null }, { field: 'featured_until', to: null }, { field: 'publish_at', to: null }]),
+    ], page: { next_cursor: null, has_more: false } } };
+    const { page, failures, close } = await opened(browser, { histories });
+    try {
+      await page.goto(`${served.origin}/posts/${shown.page_id}`);
+      await page.getByRole('button', { name: 'More for this page' }).click();
+      await page.getByRole('menuitem', { name: 'Settings history' }).click();
+      const told = page.getByRole('dialog', { name: 'Settings history' }).getByRole('list', { name: `History of ${shown.title}` });
+      await told.waitFor({ timeout: 10_000 });
+      const steps = await told.getByRole('listitem').evaluateAll((all) => all.map((each) => [
+        each.querySelector('p')?.textContent?.trim(),
+        [...each.querySelectorAll('dt')].map((term) => `${term.textContent?.trim()}: ${term.nextElementSibling?.textContent?.trim()}`),
+      ]));
+      const day = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(confirmBy));
+      assert.deepEqual(steps, [
+        ['Mara Lind published the post', ['Who sees it: set to Selected groups', `Confirm by: set to ${day}`]],
+        ['Mara Lind created the post', [`Who sees it: set to Everyone who reads ${HUB.name}`]],
+      ]);
+      assert.deepEqual(failures, []);
+    } finally {
+      await close();
+    }
   } finally {
     await browser.close();
   }

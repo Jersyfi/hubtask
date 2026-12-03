@@ -23,6 +23,7 @@
   import { isBlankBody } from '../lib/pages/starts.ts';
   import PostDiscussion from '../lib/posts/PostDiscussion.svelte';
   import PostPublish from '../lib/posts/PostPublish.svelte';
+  import ObjectHistory from '../lib/history/ObjectHistory.svelte';
   import { renderProblem } from '../lib/problem.ts';
   import PagesView from './PagesView.svelte';
 
@@ -64,6 +65,10 @@
   const audienceName = $derived(
     !post ? '' : post.audience === 'GROUPS' ? t('app.posts.audience_groups') : post.everyone_in_workspace || isWorkspaceWide ? t('app.posts.audience_workspace') : t('app.posts.audience_hub', { hub: hub?.name ?? '' }),
   );
+
+  let isHistoryOpen = $state(false);
+  /** *Everyone who reads <hub>* rather than the hub's readers in general. */
+  const historyName = (field: string, value: string) => (field === 'audience' && value === 'HUB' && hub ? t('app.posts.audience_hub', { hub: hub.name }) : undefined);
 
   let isPublishing = $state(false);
   let isBusy = $state(false);
@@ -231,7 +236,9 @@
 {:else}
   <VisuallyHidden>{t(isWriting ? 'app.posts.writing' : 'app.posts.reading')}</VisuallyHidden>
   <PagesView pageId={post.page_id} {onnavigate}
-    post={{ trail: { label: t('app.posts.title'), href: `/hubs/${post.hub_id}/posts` }, kicker, head, band, foot, aside, acts, replaceWith }} />
+    post={{ trail: { label: t('app.posts.title'), href: `/hubs/${post.hub_id}/posts` }, kicker, head, band, foot, aside, acts, replaceWith, onSettingsHistory: () => (isHistoryOpen = true) }} />
+  <ObjectHistory kind="post" id={post.page_id} name={page.state.status === 'ready' ? page.state.data.title : t('app.posts.post')} title={t('app.history.post_settings')}
+    nameOf={historyName} bind:isOpen={isHistoryOpen} />
 {/if}
 
 <style>
