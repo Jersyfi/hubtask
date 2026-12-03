@@ -349,6 +349,9 @@ test('chromium 1280 px: Today offers the products that are off, and hides them f
   await more.waitFor({ timeout: 10_000 });
   const names = (await more.locator('.offer-name').allTextContents()).map((name) => name.trim());
   assert.deepEqual(names, ['Planning', 'Posts', 'Whiteboards', 'Service desk', 'Assets', 'Time', 'Goals', 'Insight', 'Agents'], JSON.stringify(names));
+  // A product has one colour wherever it stands: each offer's tile wears its sidebar row's.
+  const colours = await more.getByRole('listitem').locator('[data-token]').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-token')));
+  assert.deepEqual(colours, ['orange', 'red', 'amber', 'magenta', 'slate', 'lime', 'green', 'blue', 'violet'], JSON.stringify(colours));
   // Each product says the line its card says everywhere (#s10g, the catalogue rule).
   const planning = more.getByRole('listitem').filter({ hasText: 'Planning' });
   assert.equal((await planning.locator('.offer-what').textContent())?.trim(), 'Projects with dates, sprints or both.');

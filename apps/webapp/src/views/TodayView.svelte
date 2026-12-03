@@ -27,7 +27,7 @@
   import { untrack } from 'svelte';
 
   import type { AgentList, AgentRequest, AgentRequestList, ApprovalList, ConfigTemplate, ConfigTemplateList, EntrySlaList, ItemQueryResult, MySprintList, SprintDetail, TimesheetWeek, TimeTimer, UnreadPostList, WorkItem } from '@hubtask/sync-engine';
-  import { Button, Checkbox, Dialog, Disclosure, EmptyState, Icon, IconButton, Kbd, PageHeader, Skeleton, Stack, Tabs, TaskRow, UnreadDot, Widget, WidgetStrip, WorkPage } from '@hubtask/design-system/components';
+  import { Button, Checkbox, Dialog, Disclosure, EmptyState, Icon, IconButton, Kbd, PageHeader, ProductTile, Skeleton, Stack, Tabs, TaskRow, UnreadDot, Widget, WidgetStrip, WorkPage } from '@hubtask/design-system/components';
   import FailureState from '../lib/frame/FailureState.svelte';
 
   import { announcer } from '../lib/announce.svelte.ts';
@@ -989,7 +989,7 @@
               {/each}
               {#each inUseProducts as product (product.id)}
                 <li>
-                  <span class="offer-mark" aria-hidden="true"><Icon name={product.icon} size="sm" /></span>
+                  <ProductTile icon={product.icon} color={product.color} size="lg" />
                   <span class="offer-words">
                     <a class="offer-name" href={product.path}>{t(product.code)}</a>
                     <span class="offer-what">{t(productCodes(product.module).about)}</span>
@@ -1009,7 +1009,7 @@
               {#each moreProducts as product (product.id)}
                 <li>
                   <button type="button" class="offer" onclick={() => tryProduct(product)}>
-                    <span class="offer-mark" aria-hidden="true"><Icon name={product.icon} size="sm" /></span>
+                    <ProductTile icon={product.icon} color={product.color} size="lg" />
                     <span class="offer-words">
                       <span class="offer-name">{t(product.code)}</span>
                       <span class="offer-what">{t(productCodes(product.module).about)}</span>
