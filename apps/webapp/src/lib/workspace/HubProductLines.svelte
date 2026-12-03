@@ -33,6 +33,7 @@
   import { formatShortDay, formatWeekdayShort } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { sprintDaysLeft } from '../today.ts';
+  import { PRODUCTS } from '../navigation.ts';
   import { boardsChangedSince, goalsStanding, nextReleaseOf, pagesChangedSince, sprintsRunning } from '../product/home.ts';
 
   import type { CmdbHealth, GoalList, HubQueueList, ItemQueryResult, PageList, PostList, ReleaseList, SprintList, TimeReport, WhiteboardList } from '@hubtask/sync-engine';
@@ -124,6 +125,8 @@
   let posts = $state<PostList['data'] | undefined>(undefined);
   follow<PostList>(() => (posting ? hubPostsPath(hubId) : undefined), (data) => (posts = data.data));
 
+  /** A product's tile wears its sidebar row's colour: one colour per product wherever it stands. */
+  const colourOf = (module: string): string => PRODUCTS.find((row) => row.module === module)?.color ?? 'slate';
   interface Tile {
     readonly id: string; readonly icon: IconName; readonly color: string; readonly product: string; readonly href: string;
     /** The one figure and the word after it: *6 Tage* *bis Sprintende*. */
@@ -140,7 +143,7 @@
       const next = nextReleaseOf({ [hubId]: releases ?? [] }, hubId);
       const release = next ? t('app.hub_overview.release_on', { name: next.name, day: formatShortDay(next.release_on, messages.locale) }) : undefined;
       said.push({
-        id: 'plan', icon: 'gantt', color: 'orange', product: t('app.nav.tool_plan'), href: `/hubs/${hubId}/plan`,
+        id: 'plan', icon: 'gantt', color: colourOf('PLANNING'), product: t('app.nav.tool_plan'), href: `/hubs/${hubId}/plan`,
         figure: sprint ? t('app.hub_overview.days', { count: String(sprintDaysLeft(sprint.end_on, today)) }) : '–',
         unit: sprint ? t('app.hub_overview.to_sprint_end') : t('app.hub_overview.no_sprint'),
         lines: [...(sprint ? [sprint.name] : []), ...(release ? [release] : []), ...(!sprint && !release ? [t('app.hub_overview.plan_quiet')] : [])],
@@ -148,19 +151,19 @@
     }
     if (deskIds.length > 0 && deskOpen !== undefined && deskBreaching !== undefined) {
       said.push({
-        id: 'desk', icon: 'headset', color: 'magenta', product: t('app.nav.tool_queues'), href: `/hubs/${hubId}/desk`,
+        id: 'desk', icon: 'headset', color: colourOf('SERVICE_DESK'), product: t('app.nav.tool_queues'), href: `/hubs/${hubId}/desk`,
         figure: String(deskOpen), unit: t('app.hub_overview.unit_open'),
         lines: deskBreaching > 0 ? [t('app.desk_home.breaching', { count: String(deskBreaching) })] : [],
       });
     }
     if (timing && minutes !== undefined) {
-      said.push({ id: 'time', icon: 'clock', color: 'lime', product: t('app.nav.tool_time'), href: `/hubs/${hubId}/time`, figure: minutesText(minutes), unit: t('app.hub_overview.this_week'), picture: 'week' });
+      said.push({ id: 'time', icon: 'clock', color: colourOf('TIME'), product: t('app.nav.tool_time'), href: `/hubs/${hubId}/time`, figure: minutesText(minutes), unit: t('app.hub_overview.this_week'), picture: 'week' });
     }
     if (aiming && goals !== undefined) {
       const standing = goalsStanding(goals);
       const worst = goals.find((goal) => goal.status === 'OFF_TRACK') ?? goals.find((goal) => goal.status === 'AT_RISK');
       said.push({
-        id: 'goals', icon: 'flag', color: 'green', product: t('app.nav.tool_goals'), href: `/hubs/${hubId}/goals`,
+        id: 'goals', icon: 'flag', color: colourOf('GOALS'), product: t('app.nav.tool_goals'), href: `/hubs/${hubId}/goals`,
         figure: String(standing.atRisk > 0 ? standing.atRisk : standing.open),
         unit: standing.atRisk > 0 ? t('app.hub_overview.unit_at_risk') : t('app.hub_overview.unit_goals_open'),
         ...(worst ? { picture: 'progress' as const, goal: { title: worst.title, progress: worst.progress ?? 0, status: worst.status } } : {}),
@@ -168,7 +171,7 @@
     }
     if (assets && health !== undefined) {
       said.push({
-        id: 'assets', icon: 'box', color: 'slate', product: t('app.nav.tool_inventory'), href: `/hubs/${hubId}/inventory`,
+        id: 'assets', icon: 'box', color: colourOf('ASSETS'), product: t('app.nav.tool_inventory'), href: `/hubs/${hubId}/inventory`,
         figure: String(health.total), unit: t('app.hub_overview.unit_items'),
         lines: health.total === 0 ? [t('app.hub_overview.assets_none')] : health.problems.length > 0 ? [t('app.assets.figure_wanting', { count: health.problems.length })] : [],
       });
@@ -177,7 +180,7 @@
     if (posting && posts !== undefined) {
       const newest = sectionPosts(posts, 1)[0];
       said.push({
-        id: 'posts', icon: 'megaphone', color: 'blue', product: t('app.posts.nav_section'), href: `/hubs/${hubId}/posts`,
+        id: 'posts', icon: 'megaphone', color: colourOf('POSTS'), product: t('app.posts.nav_section'), href: `/hubs/${hubId}/posts`,
         figure: String(unreadCount(posts)), unit: t('app.hub_overview.unit_unread'),
         lines: [newest ? newest.title : t('app.hub_overview.posts_none')],
       });

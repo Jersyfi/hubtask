@@ -215,6 +215,8 @@ test("a hub's overview has its posts' tile where posts are on, and none where th
     await tile.waitFor({ timeout: 15_000 });
     assert.match(await tile.innerText(), /^Posts\s+1\s+unread\s+Monday release$/u);
     assert.equal(await tile.locator('a').getAttribute('href'), `/hubs/${HUB.id}/posts`);
+    // A product has one colour wherever it stands: the posts' tile wears their sidebar row's red.
+    assert.equal(await tile.locator('[data-token]').first().getAttribute('data-token'), 'red', 'the posts\' tile is not drawn in their sidebar row\'s colour');
     assert.deepEqual(on.failures, []);
     await on.close();
 
