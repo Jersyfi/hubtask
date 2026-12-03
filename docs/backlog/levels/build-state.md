@@ -77,10 +77,146 @@ Never two full verification runs at once; nothing runs beside `make gate-selftes
 | S13 Coherence pass | closed (checkpoint green, both reviews fixed) | in the record | The coherence pass: part A builds what earlier stages carried (A1-A9, OKR's view by goal after its own design brief), the demo content per ladder (choice 840, `make demo-ladders`), part B the fresh reviewer's walk; the record is [`stages/s13.md`](./stages/s13.md). |
 | S14 Presentation | open | | |
 
-**Next step (S14):** the final runs before the push (concept coverage; role reviews — architect,
+**Next step (S14):** the open items of *Final runs*, "What is left", below; then the rest of the final runs before the push (concept coverage; role reviews — architect,
 DevOps, operations, security — each finding fixed; UI/UX with full and empty content; functional and
 performance tests), then the push, one draft pull request and one CI run, then S14, as
 [`specification/build.md`](./specification/build.md) §3 "S14" cuts it.
+
+## Final runs
+
+After S13, before the push. Four read-only role reviews of `8082009fc` found 27 findings, none
+high: architect and concept coverage (A-1 to A-6), security (S-1 to S-6), security, second half
+(T-1 to T-3), DevOps and operations (D-1 to D-12). `make gate-load` and `make capacity` (10⁶
+entries, 200 workspaces) ran green on `8082009fc` beforehand.
+
+| # | Weight | Finding | Answer |
+|---|---|---|---|
+| A-1 | medium | fourteen use cases' `state:` and *Today* describe closed stages as future work | **open**, see *What is left* |
+| A-2 | low | specification README §7 names twelve test files that do not exist | **open**, see *What is left* |
+| A-3 | low | 0453 builds two board indexes that 0458 drops again | fixed in `075a8387b` (choice 956) |
+| A-4 | low | data.md says 0460/0463 take `ROW EXCLUSIVE` only | fixed in `ad678f3b8` |
+| A-5 | medium | UC-WRK-47 check 8 has no correctly cited proof, no rule reacts to a rolled-up completion | **open**, see *What is left* |
+| A-6 | low | `CapabilityProfile.go` comment says `MaxDepth` governs depth | **open**, see *What is left* |
+| S-1 | low | `goals` grouping and filter read goals where Goals is off | fixed in `c6b697750` |
+| S-2 | medium | `GET /levels` `position` shows gaps for a private hub's own levels | fixed in `2a6af83b0` |
+| S-3 | low | `levels.shape_order` / `rank_order` name another hub's level | fixed in `2a6af83b0` (`levels.order_hidden`) |
+| S-4 | low | `expand=parts_in` `others` counts unreadable hubs; T-36 does not name the exception | **open**, see *What is left* |
+| S-5 | low | a change of an entry's level names a part's level the writer may not read | fixed in `4aa2b47f0` (`links.parts_rank_below`) |
+| S-6 | medium | the move-to-hub previews probe a target hub the caller may not write | fixed in `bfbe81b03` |
+| T-1 | low | a structure write tells shape and rank of another hub's level before `levels.unknown` | fixed in `92d7bbd27` |
+| T-2 | low | `ladders_broken` counts ladders of places the caller cannot read | fixed in `4aa2b47f0` |
+| T-3 | medium | roll-ups take every row of a paged grouping as anchors, unmeasured | **open**, see *What is left* |
+| D-1 | medium | `INSIGHT` in a person's product lists breaks preference writes on an old pod | fixed in `0ab84f19c` (choice 957) |
+| D-2 | low | old pods do not filter the new trash of five kinds | fixed in `134c43548` (release notes paragraph) |
+| D-3 | low | 0466 without `lock_timeout` | fixed in `00d64386b` |
+| D-4 | low | the following release "replaces the floor with 0451" would lower a new installation's | fixed in `ad678f3b8` |
+| D-5 | medium | `queue.LevelMove`'s dedupe key grows past the btree tuple bound | fixed in `f50d16e71` |
+| D-6 | low | nothing ties the templates' `requires_floor` to the gate's number | fixed in `48739c354` |
+| D-7 | low | deployment.md §5 does not say a fresh installation cannot roll back | fixed in `134c43548` |
+| D-8 | low | CONTRIBUTING lacks the second checkout, the demo password, `make demo-ladders` | fixed in `0b7ab04a1` |
+| D-9 | low | = A-3 | fixed in `075a8387b` |
+| D-10 | low | backup-restore.md §8.4 gives the wait to the operator, lists the wrong columns | fixed in `134c43548` |
+| D-11 | low | UC-WRK-50 links into `build-state.md`, removed when the pull request opens | **open**, see *What is left* |
+| D-12 | low | the options run's evidence is cited only from `stages/s3.md` | **open**, see *What is left* |
+
+### Premises and choices
+
+- **956** (choice): 0458 keeps its two `DROP INDEX CONCURRENTLY IF EXISTS` though 0453 no longer
+  builds the indexes, against the steering word "and their drop from 0458": a development
+  database migrated from an earlier draft of 0453 (the demo stack among them) still holds them,
+  and everywhere else the two statements find nothing. The comment says so.
+- **957** (choice): while the levels' release gate is closed, `UpdateAccountPreferences` stores the
+  three product lists without `INSIGHT`. The effect a person sees until the following release:
+  Insight's first-visit mark can show again, and Insight's place in a reordered sidebar is not
+  kept. `scripts/upgrade-session.sh` cannot carry the case: neither release's `hubctl` writes
+  preferences. `TestInsightWaitsInThePreferenceListsForTheReleaseGate` proves both sides.
+- **958** (premise): the move-to-hub previews were the only place that planned against a target
+  the caller may not write; the real moves ask the target first and are unchanged.
+- **959** (choice): a refusal of the rank order that would name another hub's own level answers
+  `levels.order_hidden` naming only the level written; a create's and a move's `position` now
+  count the levels `GET /levels?hub_id=<the level's hub>` answers, so `position` equals `rank` for
+  a level in use. Tests changed on purpose: `TestAHubsOwnLevelIsListedToItsReaders` asserted the
+  gap (position 1), now 0; `PartOf_test.go`'s two "downwards" cases now expect
+  `links.parts_rank_below`, as do `HierarchyLadder_test.go`'s two "every part must rank below" cases.
+
+### Load and capacity on `8082009fc`
+
+End to end through the binary at 10⁶ entries, 200 workspaces, P95 in ms, measured beside the
+machine's other load (load average about 10 on 14 vCPUs); the budgets are database time, so an
+end-to-end figure is an upper bound: views `list_level` 33, `progress_page` 43, `list_epics` 13,
+`rollup_page` 53, `group_by_parent` 141, `group_by_ancestor` 199, `group_by_labels` 204,
+`group_by_due` 27, `group_by_parent_wide` 279, `group_by_ancestor_wide` 268; levels
+`board_on_level` 54; options `hubs_using` 25, `option_reach_*` 4-6. No path refused, no server
+error. Raw JSON: kept by the steering session (scratchpad `final/cap/`).
+
+### Gates of this pass
+
+`make check` green on `075a8387b`..`ad678f3b8` (one run on the three), `f50d16e71`, `2a6af83b0`
+and on the tree of `92d7bbd27`..`4aa2b47f0` (one run; its first run found two domain-service tests expecting the old code, updated in `4aa2b47f0`); `make generate` without diff; `make locales`
+complete. Not run yet: `make gate-integration`, `make gate-data`, `make gate-upgrade`, the new
+roll-up load path, `make gate-docs` separately (part of `make check`).
+
+### What is left (next worker)
+
+1. **T-3 roll-up**: add the grouped worst case to `test/load/views_test.go` (`viewsPaths`):
+   `group_by parent`, `limit_per_group 200`, three or four `rollup` fields, over a shape with
+   up to 200 groups of 200 rows (the views seed's parents hold few children; widen it or choose a
+   grouping whose groups are large), measure with `make capacity`, compare with the roll-up budget
+   (`rollup_page` 40 ms database time, security-performance.md §3, observability-reliability.md
+   §13.2); keep or bound (roll-ups on the page's first 200 rows, or refuse `rollup` with a paged
+   grouping), record the figure.
+2. **A-5**: re-cite `TestALeafTwelveDeepCompletesEveryAncestor`
+   (`core/application/service/work/CompleteWorkItem_test.go`) as UC-WRK-47 check 8; add a test,
+   test first, in which a rule on "completed" runs for the twelfth ancestor; fix
+   `apps/webapp/e2e/levels390.test.mjs`'s "check 8" comment to the check it walks.
+3. **A-1**: move the use cases, per the read-only research of this pass (gate rules in
+   `tools/checkdocs/usecases.go`: `verified` needs every check cited by a file in its own
+   `checked_by`; `built`/`verified` have no *Today*; `built` counts uncited checks against the
+   ratchet `uncitedBuiltAtMost`, so a use case goes to `verified` or stays `partial`):
+   - UC-WRK-47 → verified: add to `checked_by` LadderGate_test.go, level_repository_test.go,
+     levels_doors_test.go, e2e/levels.test.mjs, src/lib/data/levelorder.test.ts,
+     ladder_change_test.go, board_level_change_test.go, level/Preview_test.go,
+     cmd/hubctl/ItemLevel_test.go, config/Levels_test.go, work/Level_test.go, work/Ladder_test.go,
+     work/CompleteWorkItem_test.go; cite "UC-WRK-47 check 3" in Ladder_test.go (:48/56), "check 9"
+     at Level_test.go:222/230/324, Ladder_test.go:48-49/:181, level_repository_test.go:142;
+     levels_doors_test.go:163 to "UC-WRK-47 checks 2, 10, 12 and 14"; delete the 14 *Today* lines.
+     Check 9's server-side lock of the `levels` setting has no test of its own (only `views`,
+     container_structure_test.go:367) — add one or keep the line.
+   - UC-WRK-48 → verified (all six cited). UC-PLN-06, UC-FLW-01 → verified (cited; delete the
+     *Today* line; cite PLN-06/2 in levelviews.test.mjs:678 and Sprints_test.go:499, FLW-01/1 in
+     EntryTypeLevelKey_test.go:38, entry_type_level_key_test.go:25, levels.test.mjs:273).
+   - UC-DOC-17, UC-DOC-18 → verified: cite "UC-DOC-17 check 8, UC-DOC-18 check 7" at
+     e2e/posts.test.mjs:26.
+   - UC-SVC-09 → verified: cite check 7 in approvalsinbox.test.mjs and navigation.test.ts:134,
+     add navigation.test.ts to `checked_by`. UC-GOL-04 → verified: cite check 24 at
+     goalswalk.test.mjs:202 and Insight_test.go:45. UC-DOC-07 → verified: add
+     setting/ModuleGate_test.go (:413) and e2e/notesbase.test.mjs (:201-222) with check 6.
+   - Stay partial, *Today* reworded without a stage: UC-WRK-50/13 (web half; add
+     e2e/moduleswitch.test.mjs to `checked_by`), UC-DOC-19/7 (portal requester), UC-SVC-08/7
+     (StepDialog.svelte offers an approval regardless of *Approvals*), UC-SVC-10/3
+     (ProfileView.svelte offers delegation only with the desk), UC-CNV-05/5, UC-CNV-09/7
+     (BoardCanvas.svelte has no option check), UC-GOL-03/11 (roadmap has no level choice),
+     UC-WRK-23/11 (AddViewMenu offers every layout), UC-WRK-05/2, 9; delete UC-WRK-05/11, 13 and
+     UC-WRK-17/2, 3 (proofs: boardlevels.test.mjs, freeviews.test.mjs, placeViews.test.ts,
+     boarddrops.test.mjs), keep UC-WRK-17/6.
+   Each line checked against the code before it moves; the research did not run the gate.
+4. **A-2**: specification README §7 (lines ~193-380): point each "Proven by" at the file that
+   exists (s1.md premise 80 and s4.md:43-62, 468, 1006 name eight; `ladder_change_test.go`,
+   `config/Plan_test.go:266-289`, `level_repository_test.go:31`, `config/Levels_test.go:232-243`
+   for the other four, found by the architect).
+5. **A-6**: `core/domain/model/work/CapabilityProfile.go:64` to "stored and answered for API
+   compatibility, not read for placement (L-3)".
+6. **S-4**: name the `expand=parts_in` `others` count as a decided exception in security.md T-36
+   and security-performance.md §3.
+7. **D-11**: move what UC-WRK-50 needs of the inventory into the use case or the specification,
+   repoint `UC-WRK-50…md:69`; grep every link from lasting documents into `docs/backlog/levels/`
+   that `build-state.md`'s removal or `stages/`'s would break.
+8. **D-12**: one sentence in observability-reliability.md §13.2 for the options run
+   (`docs/evidence/levels-s3-1000000-2026-11-29.md`: 0460 in 0.3 s, `hubs_using` P95 23 ms, P99
+   1 121 ms) and the `8082009fc` figures above.
+9. Then, one after another in the background: `make gate-integration` (the changed
+   `ListLadders` repository method is covered by `test/integration/level_repository_test.go`,
+   not yet run), `make gate-data`, `make gate-upgrade`, the roll-up load path.
 
 ## Decisions
 
