@@ -22,6 +22,8 @@ package queue
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"time"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -657,18 +659,20 @@ func LevelMove(tenant, layer shared.ID, steps []LevelMoveStep, boards []shared.I
 	for _, id := range boards {
 		placing = append(placing, id.String())
 	}
-	key := tenant.String() + "/" + layer.String()
+	// The steps are hashed: the key lands in a unique btree, whose tuples PostgreSQL bounds, and a
+	// workspace change can move hundreds of collections.
+	digest := sha256.New()
 	for _, step := range steps {
 		moves = append(moves, map[string]any{
 			"collection": step.Collection.String(), "shape": step.Shape, "from": step.From, "to": step.To,
 			"board": step.Board,
 		})
-		key += "/" + step.Collection.String() + ":" + step.Shape + ":" + step.From + ">" + step.To
+		digest.Write([]byte(step.Collection.String() + ":" + step.Shape + ":" + step.From + ">" + step.To + "/"))
 	}
 	return Request{
 		Kind: KindLevelMove, TenantID: tenant,
 		Payload:   map[string]any{"layer": layer.String(), "moves": moves, "boards": placing},
-		DedupeKey: key,
+		DedupeKey: tenant.String() + "/" + layer.String() + "/" + hex.EncodeToString(digest.Sum(nil)),
 	}
 }
 
