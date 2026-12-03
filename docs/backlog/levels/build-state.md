@@ -91,14 +91,13 @@ governs, and named here.
 **Triage of 2026-11-29** (every choice marked for the owner up to S4 P12, each checked against the
 code, the specification, the concept and the use cases):
 
-- *For the owner* (open): S9 choice 711, the product colours: seven products (Planning,
-  Whiteboards, the desk, Posts, Time, Insight, Agents) draw a different colour in #s10g than in the
-  navigation concept that `product.*` in tokens.json aliases. Proposed: the navigation concept's
-  colours everywhere, so a product reads the same on its card and its sidebar row. On the
-  decision page since 2026-11-30.
 - *Decided by the steering session* on 2026-12-01: the Wiki draws Lucide `book`, Agents `bot`
   (Lucide is already a dependency); Whiteboards keeps `frame`, Workflows `git-branch`.
 - *Answered by the owner* on 2026-11-29, each carried as stated:
+  - S9 choice 711, the product colours, answered on 2026-12-01 (decision page): the proposal,
+    the navigation concept's colours everywhere, so a product has one colour on its row, its card,
+    its head band and every tile. Landed in `879172ff7`, `333a97963`, `5958981ec` and `fbc8318fb`;
+    s9.md choice 711 names what changed.
   - S9 premise 376, answered on 2026-11-30: the proposal; design-system.md §11's D-2 holds, and
     *From this hub's products* stays a settings section of its own, not #s10j's one *Customise*
     panel; built so.
