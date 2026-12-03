@@ -1880,16 +1880,19 @@ and UC-CNV-03 check 10, and §11.1's `TestAPackageOfFiveHundredPicturesConvertsI
 `test/integration/whiteboard_convert_test.go`; REST leaves out an element's member that is null, and
 the door test reads the two alike.
 
-**As F-1 built it, the first fix round.** The JSON token walk of §6.5 also counts each list a
-reader decodes and refuses one past its bound before anything is unmarshalled: a native
-document's `elements` (5,000), a stroke's `points` (2,000 numbers), a table's `cells` (100 rows of
-20) and `col_widths` (20), the `files` (500, `convert_too_many_files`); XMind's sheets and its
-attached and detached topics (2,500) and relationships (5,000), its markers and labels counted
-without being decoded. Detection reads a JSON document's top level without decoding what it does
-not judge, and a text line by line and record by record, keeping nothing; values keep only the
-records a board can hold and count the rest. An archive's entries are counted from its directory's
-headers, by the size its end record or zip64's names, before the directory is read; a refused
-entry names the bound that applies. Words are cleaned in one pass and shortened by byte index on a
+**As F-1 built it, the first fix round.** Every JSON reader reads its document value by value
+(`infrastructure/boardfile/Json.go`): a member's name is matched exactly, in that one place; a
+member the reader does not name, or names a second time, is scanned and never decoded; each list
+is counted as it is read and refused the moment it passes its bound: a native document's
+`elements` (5,000, counted on to the end for `found`), a stroke's `points` (2,000 numbers), a
+table's `cells` (100 rows of 20) and `col_widths` (20), the `files` (500,
+`convert_too_many_files`); XMind's sheets and all its topics (2,500) and relationships (5,000), its
+markers and labels counted without being decoded. Nesting past 64 is refused as it is read.
+Detection reads a JSON document's top level without decoding what it does not judge, matching the
+same names, and a text line by line and values field by field, allocating nothing; values keep
+only the cells a board can hold and count the rest. An archive's entries are counted where
+`archive/zip` will read them before it reads them (the second fix round); a refused entry names the
+bound that applies. Words are cleaned in one pass and shortened by byte index on a
 character's boundary, and a chain below the deepest level is flattened in linear memory. The
 colour rule and the media ceiling of step 8 depart from §6.4.0 and §6.6 (`build-plan.md` §10).
 The result is judged (step 7) before anything is stored (step 8). A file a native file names that
@@ -1901,6 +1904,24 @@ four at a time, the ones it draws before the ones it only names and a record rea
 both, and waits a 429's `Retry-After` before asking again; its pictures load four at a time, and
 one that fails loads again after a rest that doubles, up to six times, since a picture element
 tells nothing of why it failed.
+
+**As F-1 built it, the second fix round.** A JSON document is also held to totals derived from
+what a stored scene holds (`MaxSceneBytes`): at most 2,097,152 numbers in its lists, each stored
+as at least a digit and a separator, and 1,398,101 table cells, each at least `"",`; past either it
+is refused `convert_too_large` while it is read. Values are read by a scanner of the converter's
+own, the RFC 4180 `encoding/csv` reads with `LazyQuotes` off, field by field, so that no record is
+built (`build-plan.md` §10). An archive's end record and zip64's are found as `archive/zip` finds
+them, the directory's headers counted at both places that reader may read them (from the base the
+end implies, and from the archive's start) and the larger taken; an end claiming more entries than
+the bound is refused, since the reader reserves room for its claim. Every reader is held to a
+peak heap of at most four times the bytes it reads and 128 MiB, and an allocation in all of at most
+eight times and 256 MiB (`TestEveryReaderStaysWithinItsMemory`, `TestValuesStayWithinTheirMemory`):
+at the largest upload, 64 MiB, at most 384 MiB at once, §6.5's figure. The scene left after an
+infected or unreadable picture is taken out (§6.6 step 8) needs no second judgement: only IMAGE
+and FILE objects go, a connector's end at one is freed, and `CheckScene` relates objects only by a
+connector's ends. A picture converted from an upload staged as an import is stored again as an
+attachment, and until the media reconciliation reclaims the import (§6.7) the workspace counts
+both.
 
 ---
 
