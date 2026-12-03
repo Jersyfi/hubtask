@@ -17465,6 +17465,7 @@
   "levels.bound": "Diese Installation erlaubt hier höchstens {maximum}.",
   "levels.shape_order": "{child_level} kann nicht unter {level} stehen: Eine Ebene darunter trägt nicht mehr als die darüber, und unter einem Schritt steht nichts.",
   "levels.rank_order": "{child_level} steht in diesem Arbeitsbereich über {level} und kann deshalb nicht darunter stehen.",
+  "levels.order_hidden": "{level} kann nicht an dieser Stelle stehen: Daneben steht in der Rangfolge des Arbeitsbereichs eine Ebene eines Hubs, den du nicht siehst. Wähle eine andere Stelle.",
   "levels.rank_breaks_parents": "Diese Reihenfolge stellte {count, plural, one {# übergeordneten Eintrag} other {# übergeordnete Einträge}} unter das, was sie enthalten. Ändere diese zuerst.",
   "levels.release_incomplete": "Das geht, sobald jeder Server dieser Installation die neue Version ausführt.",
   "levels.move_refuses_children": "{level} erlaubt die Einträge darunter nicht. Blende sie stattdessen aus oder wähle eine andere Ebene.",

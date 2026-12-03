@@ -35999,7 +35999,7 @@ components:
         translations: { $ref: "#/components/schemas/LevelTranslations" }
         icon: { type: string, pattern: "^[a-z][a-z0-9-]{0,39}$" }
         rank: { type: integer, minimum: 0, description: "Position in the workspace's rank order among the levels the caller may read, 0 highest; on a list." }
-        position: { type: integer, minimum: 0, description: "Place among every level in use, hubs' own included, 0 highest: the number a create's and a change's position count. On a list, absent for an archived level." }
+        position: { type: integer, minimum: 0, description: "Place among the levels in use the list answers, 0 highest: the number a create's and a change's position count. Another hub's own levels are not counted. On a list, absent for an archived level." }
         children: { type: array, maxItems: 30, items: { type: string }, description: "Level keys allowed directly under it - the workspace's answer; a ladder may decide differently for its place." }
         standalone: { type: boolean }
         nests: { type: integer, minimum: 0, maximum: 11, description: "How many times it may stand under its own level; 0 is not at all." }
@@ -36028,7 +36028,7 @@ components:
         plural_name: { type: string, minLength: 1, maxLength: 60 }
         translations: { $ref: "#/components/schemas/LevelTranslations" }
         icon: { type: string, pattern: "^[a-z][a-z0-9-]{0,39}$" }
-        position: { type: integer, minimum: 0, description: "The rank to insert at among the levels in use: above, between or below." }
+        position: { type: integer, minimum: 0, description: "The rank to insert at among the levels in use the list answers with this level's hub_id, as position counts them: above, between or below. Another hub's own levels keep their places; a place next to one of them is refused with levels.order_hidden." }
         children: { type: array, maxItems: 30, items: { type: string } }
         standalone: { type: boolean, default: false }
         nests: { type: integer, minimum: 0, maximum: 11, default: 0 }
@@ -39315,7 +39315,7 @@ components:
         properties:
           key: { type: string, pattern: "^[a-z][a-z0-9_]{0,49}$" }
           shape: { type: string, enum: [TASK, WORK_PACKAGE, ACTIVITY] }
-          position: { type: integer, minimum: 0, description: "The rank to insert at among the levels in use, 0 highest." }
+          position: { type: integer, minimum: 0, description: "The rank to insert at among the levels in use the list answers with this level's hub_id, 0 highest, as position counts them. Another hub's own levels keep their places; a place next to one of them is refused with levels.order_hidden." }
           children:
             type: array
             maxItems: 30

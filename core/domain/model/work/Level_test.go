@@ -335,3 +335,37 @@ func TestAPlannedLevelIsPlacedAsItsCreateWouldPlaceIt(t *testing.T) {
 		t.Errorf("past the bound: answered %v", err)
 	}
 }
+
+// A position the writer counts among the levels it sees lands next to those levels; another hub's
+// own levels, unseen, keep their places and take no number.
+func TestAPositionAmongTheSeenLevels(t *testing.T) {
+	hub, other := shared.ID("hub"), shared.ID("other")
+	order := NewRankOrder([]LevelDefinition{
+		{Key: "theme", Shape: ItemTask, Rank: "a0", HubID: other},
+		{Key: "epic", Shape: ItemTask, Rank: "a1"},
+		{Key: "mine", Shape: ItemTask, Rank: "a2", HubID: hub},
+		{Key: "hidden", Shape: ItemTask, Rank: "a3", HubID: other},
+		{Key: "story", Shape: ItemTask, Rank: "a4"},
+		{Key: "late", Shape: ItemTask, Rank: "a5", HubID: other},
+	})
+	sees := func(l LevelDefinition) bool { return l.HubID.IsZero() || l.HubID == hub }
+	cases := []struct {
+		name string
+		at   int
+		key  string
+		want int
+	}{
+		{"the top: below the unseen level above every seen one", 0, "new", 1},
+		{"above the second seen level", 1, "new", 2},
+		{"above the third seen level, past an unseen one", 2, "new", 4},
+		{"past every seen level: just below the last", 3, "new", 5},
+		{"far past the end", 9, "new", 5},
+		{"a negative position counts as the top", -1, "new", 1},
+		{"the level that moves counts in neither", 1, "epic", 3},
+	}
+	for _, c := range cases {
+		if got := order.Seen(c.at, c.key, sees); got != c.want {
+			t.Errorf("%s: %d, want %d", c.name, got, c.want)
+		}
+	}
+}

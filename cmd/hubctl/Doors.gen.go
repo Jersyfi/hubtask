@@ -1933,7 +1933,7 @@ var generatedCommands = []door{
 			{Name: "name", Kind: "string", Help: "", Required: true},
 			{Name: "nests", Kind: "integer", Help: "", Required: false},
 			{Name: "plural_name", Kind: "string", Help: "", Required: false},
-			{Name: "position", Kind: "integer", Help: "The rank to insert at among the levels in use: above, between or below", Required: false},
+			{Name: "position", Kind: "integer", Help: "The rank to insert at among the levels in use the list answers with this level's hub_id, as …", Required: false},
 			{Name: "shape", Kind: "string", Help: "Extensible; /meta/capabilities returns the valid values", Required: true},
 			{Name: "standalone", Kind: "boolean", Help: "", Required: false},
 			{Name: "translations", Kind: "json", Help: "The name and plural in further languages by BCP 47 tag", Required: false},

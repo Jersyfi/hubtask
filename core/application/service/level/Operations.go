@@ -107,9 +107,8 @@ const (
 	MaxLevelPage     = 100
 )
 
-// Listed is one level and its position among the levels the reader may read; Placed is its place
-// among every level in use, the number a create's and a change's position count, -1 for an archived
-// level.
+// Listed is one level and its position among the levels the list answers; Placed is the same place
+// for a level in use, the number a create's and a change's position count, -1 for an archived one.
 type Listed struct {
 	Level  domain.LevelDefinition
 	Rank   int
@@ -204,7 +203,8 @@ func (h ListLevels) Execute(ctx context.Context, actor appshared.ActorContext, q
 			if !shown(l) || (l.Archived() && !query.IncludeArchived) {
 				continue
 			}
-			rank, placed := order.Position(l.Key, inUse), order.Position(l.Key, func(l domain.LevelDefinition) bool { return !l.Archived() })
+			rank := order.Position(l.Key, inUse)
+			placed := rank
 			if l.Archived() {
 				rank, placed = order.Position(l.Key, shown), -1
 			}
@@ -242,9 +242,9 @@ func (h ListLevels) Descriptor() usecase.Descriptor {
 		Name: ListLevelsName,
 		Summary: "Lists the workspace's levels in rank order: the three system levels (task, " +
 			"work_package, activity) and its own, and with hub_id that hub's own where the caller may " +
-			"read it. rank is the position among the levels the caller may read, 0 highest; position " +
-			"the place among every level in use, hubs' own included, that a create's and a change's " +
-			"position count. Archived levels only with include_archived.",
+			"read it. rank is the position among the levels the list answers, 0 highest; position the " +
+			"same place for a level in use, the number a create's and a change's position count. " +
+			"Archived levels only with include_archived.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  levelsRead,
 		ReadOnly:    true,
@@ -347,9 +347,10 @@ func (h CreateLevel) Execute(ctx context.Context, actor appshared.ActorContext, 
 		if err != nil {
 			return err
 		}
-		placed, err := order.Insert(made, cmd.Position, bound, service.OrderKeyBetween)
+		sees := writerSees(made.HubID)
+		placed, err := order.Insert(made, order.Seen(cmd.Position, made.Key, sees), bound, service.OrderKeyBetween)
 		if err != nil {
-			return err
+			return conceal(err, order, made.Key, sees)
 		}
 		if !stored {
 			system, err := h.Registry.writeSystemRows(ctx, actor, now)
@@ -380,7 +381,7 @@ func placementFields() []usecase.Field {
 	return []usecase.Field{
 		{Name: "plural_name", Kind: usecase.KindString, Description: "Up to 60 characters, on one line."},
 		{Name: "translations", Kind: usecase.KindObject, Description: "The name and plural in further languages by BCP 47 tag, at most 20; replaces the ones before."},
-		{Name: "position", Kind: usecase.KindInt, Description: "The rank to insert at among the levels in use, 0 highest: above, between or below."},
+		{Name: "position", Kind: usecase.KindInt, Description: "The rank to insert at among the levels in use the list answers with this level's hub_id, 0 highest: above, between or below."},
 		{Name: "children", Kind: usecase.KindList, Description: "The keys of the levels allowed directly under it, each of an equal or smaller shape and ranked below."},
 		{Name: "standalone", Kind: usecase.KindBool, Description: "Its entries may stand without a parent."},
 		{Name: "nests", Kind: usecase.KindInt, Description: "How many times it may stand under its own level, 0 to 11."},

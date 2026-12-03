@@ -98,6 +98,24 @@ func (r RankOrder) Position(key string, readable func(LevelDefinition) bool) int
 	return -1
 }
 
+// Seen turns a position counted among the levels in use a writer sees into one among every level
+// in use: just above the seen level at that position, or just below the last seen one. key, the
+// level that moves, counts in neither. A level the writer does not see keeps its place.
+func (r RankOrder) Seen(at int, key string, seen func(LevelDefinition) bool) int {
+	others := slices.DeleteFunc(r.InUse(), func(l LevelDefinition) bool { return l.Key == key })
+	counted, below := 0, 0
+	for i, l := range others {
+		if !seen(l) {
+			continue
+		}
+		if counted >= at {
+			return i
+		}
+		counted, below = counted+1, i+1
+	}
+	return below
+}
+
 // Insert places a new level at a position among the levels in use - above, between or below -
 // and gives it a key between its new neighbours' (L-9). It checks the bounds: at most
 // MaxWorkspaceLevels in use, and the installation's bound where tighter (levels.bound); at most

@@ -21726,7 +21726,7 @@ type Level struct {
 	Nests      int     `json:"nests"`
 	PluralName *string `json:"plural_name"`
 
-	// Position Place among every level in use, hubs' own included, 0 highest: the number a create's and a change's position count. On a list, absent for an archived level.
+	// Position Place among the levels in use the list answers, 0 highest: the number a create's and a change's position count. Another hub's own levels are not counted. On a list, absent for an archived level.
 	Position *int `json:"position,omitempty"`
 
 	// Rank Position in the workspace's rank order among the levels the caller may read, 0 highest; on a list.
@@ -21782,7 +21782,7 @@ type LevelCreate struct {
 	Nests      *int                `json:"nests,omitempty"`
 	PluralName *string             `json:"plural_name,omitempty"`
 
-	// Position The rank to insert at among the levels in use: above, between or below.
+	// Position The rank to insert at among the levels in use the list answers with this level's hub_id, as position counts them: above, between or below. Another hub's own levels keep their places; a place next to one of them is refused with levels.order_hidden.
 	Position *int `json:"position,omitempty"`
 
 	// Shape Extensible; /meta/capabilities returns the valid values.
@@ -24349,7 +24349,7 @@ type PlannedLevels = []struct {
 	Key   string              `json:"key"`
 	Nests *int                `json:"nests,omitempty"`
 
-	// Position The rank to insert at among the levels in use, 0 highest.
+	// Position The rank to insert at among the levels in use the list answers with this level's hub_id, 0 highest, as position counts them. Another hub's own levels keep their places; a place next to one of them is refused with levels.order_hidden.
 	Position   *int               `json:"position,omitempty"`
 	Shape      PlannedLevelsShape `json:"shape"`
 	Standalone *bool              `json:"standalone,omitempty"`

@@ -25,6 +25,7 @@ import (
 var (
 	tenant = shared.MustParseID("018f0000-0000-7000-8000-000000000001")
 	hubA   = shared.MustParseID("018f0000-0000-7000-8000-000000000002")
+	hubB   = shared.MustParseID("018f0000-0000-7000-8000-000000000003")
 	lena   = shared.MustParseID("018f0000-0000-7000-8000-0000000000a1")
 )
 
@@ -137,8 +138,8 @@ func (allow) Permitted(_ context.Context, _ appshared.ActorContext, _ access.Req
 type hubs struct{}
 
 func (hubs) Find(_ context.Context, id shared.ID) (domain.Container, error) {
-	if id == hubA {
-		return domain.Container{ID: hubA, TenantID: tenant, Type: domain.ContainerHub}, nil
+	if id == hubA || id == hubB {
+		return domain.Container{ID: id, TenantID: tenant, Type: domain.ContainerHub}, nil
 	}
 	return domain.Container{}, shared.ErrNotFound
 }

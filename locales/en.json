@@ -17465,6 +17465,7 @@
   "levels.bound": "This installation allows at most {maximum} here.",
   "levels.shape_order": "{child_level} cannot stand under {level}: a level below carries no more than the one above, and nothing stands under a step.",
   "levels.rank_order": "{child_level} ranks above {level} in this workspace, so it cannot stand under it.",
+  "levels.order_hidden": "{level} cannot stand at this place: a level of a hub you cannot see stands next to it in the workspace's rank order. Choose another place.",
   "levels.rank_breaks_parents": "This order would put {count, plural, one {# parent} other {# parents}} below what they hold. Change those first.",
   "levels.release_incomplete": "This works once every server of this installation runs the new release.",
   "levels.move_refuses_children": "{level} does not allow the entries below them. Hide them instead, or choose another level.",

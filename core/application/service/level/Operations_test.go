@@ -5,6 +5,7 @@ package level_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
@@ -210,16 +211,16 @@ func TestAHubsOwnLevelIsListedToItsReaders(t *testing.T) {
 	if got := keys(r, hubA); slices.Contains(got, "theme") {
 		t.Errorf("to a reader who may not read the hub: %v", got)
 	}
-	// The theme stands at the top, above the workspace's epic: the epic's rank leaves it out, its
-	// position - what a create's position counts - does not.
+	// The theme stands at the top, above the workspace's epic: neither the epic's rank nor its
+	// position leaves a gap for it, so a reader outside the hub learns nothing of it.
 	r.Visibility = nil
 	page, err := levelservice.ListLevels{Registry: r}.Execute(ctx, member(), levelservice.ListLevelsQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, l := range page.Levels {
-		if l.Level.Key == "epic" && (l.Rank != 0 || l.Placed != 1) {
-			t.Errorf("the epic's rank %d and position %d, want 0 and 1", l.Rank, l.Placed)
+		if l.Level.Key == "epic" && (l.Rank != 0 || l.Placed != 0) {
+			t.Errorf("the epic's rank %d and position %d, want 0 and 0", l.Rank, l.Placed)
 		}
 	}
 	if _, err := (levelservice.CreateLevel{Registry: r}).Execute(ctx, member(), levelservice.CreateLevelCommand{
@@ -481,5 +482,73 @@ func TestTheHandlersReadTheContractsFields(t *testing.T) {
 	}
 	if _, err := store.Find(ctx, "theme"); err == nil {
 		t.Error("the handler left the level stored")
+	}
+}
+
+// A create's and a move's position count the levels the list answers the writer - the workspace's
+// and the level's own hub's - so another hub's own levels leave no gap and stay where they stand.
+func TestAPositionCountsOnlyTheLevelsTheWriterSees(t *testing.T) {
+	ctx := context.Background()
+	_, r := epicOverStory(t)
+	create := func(key string, shape domain.ItemType, hub shared.ID, at int) error {
+		_, err := (levelservice.CreateLevel{Registry: r}).Execute(ctx, member(), levelservice.CreateLevelCommand{
+			Key: key, Shape: shape, Name: key, Icon: "layers", Hub: hub, Position: at,
+		})
+		return err
+	}
+	order := func(hub shared.ID) []string {
+		page, err := levelservice.ListLevels{Registry: r}.Execute(ctx, member(), levelservice.ListLevelsQuery{Hub: hub})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for i, l := range page.Levels {
+			if l.Placed != i || l.Rank != i {
+				t.Errorf("%s stands %d in the list, rank %d, position %d", l.Level.Key, i, l.Rank, l.Placed)
+			}
+			out = append(out, l.Level.Key)
+		}
+		return out
+	}
+	if err := create("theme", domain.ItemTask, hubA, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := create("initiative", domain.ItemTask, "", 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := order(""); !slices.Equal(got[:3], []string{"initiative", "epic", "story"}) {
+		t.Errorf("the workspace's order: %v", got)
+	}
+	if got := order(hubA); !slices.Equal(got[:3], []string{"theme", "initiative", "epic"}) {
+		t.Errorf("hub A's order: %v", got)
+	}
+	down := 1
+	if _, err := (levelservice.ChangeLevel{Registry: r}).Execute(ctx, member(), levelservice.ChangeLevelCommand{
+		Key: "initiative", Change: domain.LevelChange{Position: &down},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := order(hubA); !slices.Equal(got[:4], []string{"theme", "epic", "initiative", "story"}) {
+		t.Errorf("hub A's order after the initiative moved down: %v", got)
+	}
+	// A refusal names no level the writer does not see: hub B's own work package stands above the
+	// workspace's activity, where a new task-shaped level cannot go.
+	if err := create("bundle", domain.ItemWorkPackage, hubB, 5); err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range []int{5, 6} {
+		err := create("late", domain.ItemTask, "", at)
+		var refusal *shared.Error
+		if !errors.As(err, &refusal) {
+			t.Fatalf("a task-shaped level at %d below the work packages: %v", at, err)
+		}
+		if at == 5 && refusal.DetailCode != "levels.order_hidden" {
+			t.Errorf("just below hub B's work package: %s, want levels.order_hidden", refusal.DetailCode)
+		}
+		for name, key := range refusal.Params {
+			if key == "bundle" {
+				t.Errorf("at %d the refusal %s names hub B's level in %s", at, refusal.DetailCode, name)
+			}
+		}
 	}
 }

@@ -57038,7 +57038,7 @@
           "position": {
             "type": "integer",
             "minimum": 0,
-            "description": "Place among every level in use, hubs' own included, 0 highest: the number a create's and a change's position count. On a list, absent for an archived level."
+            "description": "Place among the levels in use the list answers, 0 highest: the number a create's and a change's position count. Another hub's own levels are not counted. On a list, absent for an archived level."
           },
           "children": {
             "type": "array",
@@ -57131,7 +57131,7 @@
           "position": {
             "type": "integer",
             "minimum": 0,
-            "description": "The rank to insert at among the levels in use: above, between or below."
+            "description": "The rank to insert at among the levels in use the list answers with this level's hub_id, as position counts them: above, between or below. Another hub's own levels keep their places; a place next to one of them is refused with levels.order_hidden."
           },
           "children": {
             "type": "array",
@@ -63268,7 +63268,7 @@
             "position": {
               "type": "integer",
               "minimum": 0,
-              "description": "The rank to insert at among the levels in use, 0 highest."
+              "description": "The rank to insert at among the levels in use the list answers with this level's hub_id, 0 highest, as position counts them. Another hub's own levels keep their places; a place next to one of them is refused with levels.order_hidden."
             },
             "children": {
               "type": "array",

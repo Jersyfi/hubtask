@@ -121,9 +121,10 @@ func (r Registry) proposed(
 		return domain.LevelDefinition{}, nil, domain.RankOrder{}, err
 	}
 	if change.Position != nil {
-		moved, err := order.Move(current.Key, *change.Position, service.OrderKeyBetween)
+		sees := writerSees(current.HubID)
+		moved, err := order.Move(current.Key, order.Seen(*change.Position, current.Key, sees), service.OrderKeyBetween)
 		if err != nil {
-			return domain.LevelDefinition{}, nil, domain.RankOrder{}, err
+			return domain.LevelDefinition{}, nil, domain.RankOrder{}, conceal(err, order, current.Key, sees)
 		}
 		if moved.Rank != current.Rank {
 			next.Rank = moved.Rank
@@ -382,4 +383,26 @@ func SyncRecord(l domain.LevelDefinition) map[string]any {
 	delete(record, "rank")
 	record["rank_key"] = l.Rank
 	return record
+}
+
+// writerSees answers which levels a write of a level of hub - zero for the workspace - counts and
+// names: the system levels, the workspace's own and that hub's own, as the list answers them with
+// hub_id. Another hub's own levels keep their places unseen (security-performance §3).
+func writerSees(hub shared.ID) func(domain.LevelDefinition) bool {
+	return func(l domain.LevelDefinition) bool { return l.HubID.IsZero() || l.HubID == hub }
+}
+
+// conceal keeps a refusal of the rank order from naming a level the writer does not see: it
+// becomes levels.order_hidden, naming only the level written.
+func conceal(err error, order domain.RankOrder, key string, sees func(domain.LevelDefinition) bool) error {
+	refusal := shared.AsError(err)
+	if refusal == nil {
+		return err
+	}
+	for _, name := range []string{"level", "child_level"} {
+		if l, ok := order.Find(refusal.Params[name]); ok && !sees(l) {
+			return shared.ErrValidation.WithDetail("levels.order_hidden").WithParams(map[string]string{"level": key})
+		}
+	}
+	return err
 }
