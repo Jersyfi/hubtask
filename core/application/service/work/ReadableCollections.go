@@ -5,12 +5,14 @@ package work
 
 import (
 	"context"
+	"errors"
 	"strconv"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -59,7 +61,7 @@ type GoalPlaces interface {
 // readableGoalPlaces are the places holding a goal where the reader reads goals: READ at the
 // goal's place, the goals module's rule (visibleGoals). Unwired, it refuses the field.
 func (h QueryItems) readableGoalPlaces(ctx context.Context, actor appshared.ActorContext) (view.GoalPlaces, error) {
-	if h.GoalPlaces == nil || h.Reader == nil {
+	if h.GoalPlaces == nil || h.Reader == nil || h.GoalsInUse == nil {
 		return view.GoalPlaces{}, shared.ErrValidation.WithDetail("query.key_not_here").
 			WithParams(map[string]string{"field": view.FieldGoals})
 	}
@@ -94,11 +96,36 @@ func (h QueryItems) readableGoalPlaces(ctx context.Context, actor appshared.Acto
 	}
 	for i, hub := range hubs {
 		if i < len(allowed) && allowed[i] {
-			readable.Hubs = append(readable.Hubs, hub)
+			on, err := h.goalsOn(ctx, actor, hub)
+			if err != nil {
+				return view.GoalPlaces{}, err
+			}
+			if on {
+				readable.Hubs = append(readable.Hubs, hub)
+			}
 		}
 	}
-	readable.Workspace = workspace && len(allowed) > len(hubs) && allowed[len(hubs)]
+	if workspace && len(allowed) > len(hubs) && allowed[len(hubs)] {
+		if readable.Workspace, err = h.goalsOn(ctx, actor, ""); err != nil {
+			return view.GoalPlaces{}, err
+		}
+	}
 	return readable, nil
+}
+
+// goalsOn answers whether Goals is in use at a goal's hub, or at the workspace for "": where it is
+// off its goals are read by nothing (T-35). A refusal that is not the reader's fails the read.
+func (h QueryItems) goalsOn(ctx context.Context, actor appshared.ActorContext, hub shared.ID) (bool, error) {
+	err := h.GoalsInUse.RequireOption(ctx, actor, hub, "", module.OptionRef{Module: module.Goals})
+	var refusal *shared.Error
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.As(err, &refusal) && refusal.Category != shared.CategoryUnavailable && refusal.Category != shared.CategoryInternal:
+		return false, nil
+	default:
+		return false, err
+	}
 }
 
 // collectionsPage is the largest page the adapter answers in one statement: the readable collections

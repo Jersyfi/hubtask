@@ -69,6 +69,9 @@ type QueryItems struct {
 	// GoalPlaces answers where the goals a `goals` leaf or grouping reads stand; with Reader it
 	// decides which the reader reads. Unwired, `goals` is refused.
 	GoalPlaces GoalPlaces
+	// GoalsInUse answers whether Goals is in use at a goal's place; a goal where it is off is read
+	// by no grouping or filter. Unwired, it refuses the field as GoalPlaces does.
+	GoalsInUse EstimateOptions
 }
 
 // Execute answers the query.
