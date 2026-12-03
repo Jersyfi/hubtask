@@ -595,23 +595,28 @@ type ItemParts interface {
 }
 
 // DescendantFigure is what the entries below one entry hold together (data.md §8.2): over the first
-// view.MaxRollupDescendants of them in tree order. Sum, Min and Max are of the one custom field
-// asked, each a decimal as the database spells it, so that an amount keeps its digits; a figure
-// nothing below holds is nil.
+// view.MaxRollupDescendants of them in tree order. Keys holds the figures of each custom field
+// asked that something below holds; a date nothing below holds is nil.
 type DescendantFigure struct {
 	Truncated                          bool
-	Sum, Min, Max                      *string
+	Keys                               map[string]KeyFigure
 	StartMin, StartMax, DueMin, DueMax *time.Time
+}
+
+// KeyFigure is one custom field's sum and bounds below an entry, each a decimal as the database
+// spells it, so that an amount keeps its digits.
+type KeyFigure struct {
+	Sum, Min, Max *string
 }
 
 // ItemFigures adds up what lies below entries in the tree. Its own interface for ItemBatch's
 // reason; like Items, it judges nothing.
 type ItemFigures interface {
 	// DescendantFigures answers, for each of ids, the figures over the entries below it, neither
-	// archived nor trashed, that lie in one of the whole collections or are among readable. key is
-	// the custom field the sum and its bounds read, empty for the dates alone. An entry with
-	// nothing below it is absent.
-	DescendantFigures(ctx context.Context, ids, whole, readable []shared.ID, key string) (map[shared.ID]DescendantFigure, error)
+	// archived nor trashed, that lie in one of the whole collections or are among readable, in one
+	// statement. keys are the custom fields the sums and their bounds read, none for the dates
+	// alone. An entry with nothing below it is absent.
+	DescendantFigures(ctx context.Context, ids, whole, readable []shared.ID, keys []string) (map[shared.ID]DescendantFigure, error)
 }
 
 // PartsOfPurged clears the parent in another place of every part naming an entry about to be

@@ -1141,8 +1141,9 @@ GROUP BY wi.part_of_id, wi.collection_id;
 -- What lies below each entry of a page in the tree, neither archived nor trashed, that the reader
 -- may read - inside the whole collections or among readable (data.md §8.2): the path range, which
 -- wi_path_idx serves where a LIKE on a computed prefix could not. The first 10 000 in tree order
--- are added up; below counts up to 10 001, so more says the figure was cut. key is the custom
--- field added up, under the read projection's visibility; empty reads the dates alone.
+-- are added up; below counts up to 10 001, so more says the figure was cut. keys are the custom
+-- fields added up, under the read projection's visibility, all in the one pass over the subtree:
+-- per entry one row of the dates (whole) and one row per key something below holds.
 -- The range's top is a column of the page: computed in the condition, left() and || are no
 -- index condition under row-level security, and the range would run to the workspace's last
 -- path (known-traps.md, "A function under row-level security").
@@ -1151,7 +1152,7 @@ WITH a AS MATERIALIZED (
   FROM work_item p
   WHERE p.tenant_id = current_tenant_id() AND p.id = ANY(sqlc.arg('ids')::uuid[])
 )
-SELECT a.id::uuid AS id,
+SELECT a.id::uuid AS id, f.whole::boolean AS whole, coalesce(f.key, '')::text AS key,
        f.below::int AS below, f.valued::int AS valued,
        -- Zero where valued is: sqlc reads a cast as never null. Numeric to the end, so that an
        -- amount keeps its digits as aggregateItems keeps them.
@@ -1161,7 +1162,10 @@ SELECT a.id::uuid AS id,
        f.min_due::timestamptz AS min_due, f.max_due::timestamptz AS max_due
 FROM a
 CROSS JOIN LATERAL (
-  SELECT max(s.n) AS below,
+  -- A row below holding several keys stands once per key: the whole row's max and min do not
+  -- change by it, and each key's row counts its own values alone.
+  SELECT grouping(v.key) = 1 AS whole, v.key,
+         max(s.n) AS below,
          count(v.num) FILTER (WHERE s.n <= 10000) AS valued,
          sum(v.num) FILTER (WHERE s.n <= 10000) AS sum_num,
          min(v.num) FILTER (WHERE s.n <= 10000) AS min_num,
@@ -1188,16 +1192,17 @@ CROSS JOIN LATERAL (
     ) x
   ) s
   LEFT JOIN LATERAL (
-    SELECT efv.num
+    SELECT cfd.key, efv.num
     FROM entry_field_value efv
     JOIN custom_field_definition cfd ON cfd.tenant_id = efv.tenant_id AND cfd.id = efv.definition_id
-    WHERE sqlc.arg('key')::text <> ''
+    WHERE cardinality(sqlc.arg('keys')::text[]) > 0
       AND efv.tenant_id = current_tenant_id() AND efv.entry_id = s.id AND efv.num IS NOT NULL
-      AND cfd.key = sqlc.arg('key')::text AND cfd.deleted_at IS NULL
+      AND cfd.key = ANY(sqlc.arg('keys')::text[]) AND cfd.deleted_at IS NULL
       AND (cfd.collection_id = s.collection_id OR cfd.collection_id IS NULL)
   ) v ON true
+  GROUP BY GROUPING SETS ((), (v.key))
 ) f
-WHERE f.below IS NOT NULL;
+WHERE f.below IS NOT NULL AND (f.whole OR f.key IS NOT NULL);
 
 -- name: ListWorkItemParts :many
 -- The parts naming one entry in the collections the reader may read, neither archived nor trashed,

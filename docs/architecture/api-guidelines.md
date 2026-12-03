@@ -343,7 +343,7 @@ are the head's subtree read by its path range. Each group's first rows come by a
 `UNAVAILABLE` and the group without a value follow at the positions after the heads, read only
 when at most `MaxGroups` heads remain. The heads' entries and their progress are read after the
 statement, one batch a page. A `rollup` is no compiled statement: `DescendantFigures` is a sqlc
-query, one a custom key a page, over each entry's path range in the paths' byte order, at most
+query, one a page for the dates and every custom key asked, over each entry's path range in the paths' byte order, at most
 10 001 rows an entry, the reader's sight bound as the collections read whole and the entries
 shared with the reader.
 

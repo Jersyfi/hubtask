@@ -673,7 +673,7 @@ func (r PartsReading) AddsUp() bool { return r.Wired() && r.Figures != nil }
 
 // Rollups gives the rows of a page and its groups' heads the figures asked over what lies below
 // each (contract §5, data.md §8.2): the reader's bound per collection as progress counts it
-// (readableChildren), and one statement per custom key asked - one for the dates alone.
+// (readableChildren), and one statement for the dates and every custom key asked.
 func (r PartsReading) Rollups(
 	ctx context.Context, actor appshared.ActorContext, rollups []view.Rollup, items []domain.WorkItem, out usecase.Output,
 ) (usecase.Output, error) {
@@ -702,24 +702,14 @@ func (r PartsReading) Rollups(
 		}
 		readable = append(readable, bound...)
 	}
-	keys := view.RollupKeys(rollups)
-	if len(keys) == 0 {
-		keys = []string{""}
-	}
-	figures := make(map[string]map[shared.ID]repository.DescendantFigure, len(keys))
+	var figures map[shared.ID]repository.DescendantFigure
 	if err := r.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		for _, key := range keys {
-			read, err := r.Figures.DescendantFigures(ctx, ids, whole, readable, key)
-			if err != nil {
-				return err
-			}
-			figures[key] = read
-		}
-		return nil
+		var err error
+		figures, err = r.Figures.DescendantFigures(ctx, ids, whole, readable, view.RollupKeys(rollups))
+		return err
 	}); err != nil {
 		return nil, err
 	}
-	dates := figures[keys[0]]
 	stamp := func(rows []usecase.Output) {
 		for _, row := range rows {
 			id, _ := row["id"].(string)
@@ -727,13 +717,13 @@ func (r PartsReading) Rollups(
 			for _, rollup := range rollups {
 				key, custom := view.CustomField(rollup.Field)
 				if custom {
-					answered[rollup.Name()] = customFigure(figures[key][shared.ID(id)], rollup.Function)
+					answered[rollup.Name()] = customFigure(figures[shared.ID(id)].Keys[key], rollup.Function)
 					continue
 				}
-				answered[rollup.Name()] = dateFigure(dates[shared.ID(id)], rollup)
+				answered[rollup.Name()] = dateFigure(figures[shared.ID(id)], rollup)
 			}
 			row["rollup"] = answered
-			row["rollup_truncated"] = dates[shared.ID(id)].Truncated
+			row["rollup_truncated"] = figures[shared.ID(id)].Truncated
 		}
 	}
 	if rows, ok := out["data"].([]usecase.Output); ok {
@@ -775,7 +765,7 @@ func headsAnswered(out usecase.Output) []domain.WorkItem {
 	return heads
 }
 
-func customFigure(figure repository.DescendantFigure, function view.RollupFunction) any {
+func customFigure(figure repository.KeyFigure, function view.RollupFunction) any {
 	value := figure.Sum
 	switch function {
 	case view.RollupMin:

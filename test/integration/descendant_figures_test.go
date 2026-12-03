@@ -21,14 +21,17 @@ import (
 // The repository test and the cross-tenant negative for DescendantFigures (data.md §8.2): B's epic
 // holds two children and a grandchild estimated 3, 5 and 2, an archived child and a trashed one
 // that do not count, and a root beside it that is not below it. B adds up the three, bounded to
-// one child where the collection is not whole, and the dates alone without a key; tenant A, naming
-// B's epic and collection, adds up nothing.
+// one child where the collection is not whole, and the dates alone without a key. A second key,
+// costed 40 on the second child alone, is added up in the same statement apart from the first;
+// tenant A, naming B's epic and collection, adds up nothing.
 func TestDescendantFiguresAddUpWhatLiesBelow(t *testing.T) {
 	ctx := context.Background()
 	seedContainerTenants(ctx, t)
 	home := collectionFor(ctx, t, tenantB, authorB)
 	key := "estimate_" + shortSuffix(t)
 	definedField(ctx, t, tenantB, home, key, work.CustomFieldNumber)
+	cost := "cost_" + shortSuffix(t)
+	definedField(ctx, t, tenantB, home, cost, work.CustomFieldNumber)
 	repo := itemRepo()
 
 	epicID, firstID, secondID, grandID, archivedID, trashedID, besideID :=
@@ -62,6 +65,7 @@ func TestDescendantFiguresAddUpWhatLiesBelow(t *testing.T) {
 	for id, value := range map[shared.ID]float64{firstID: 3, secondID: 5, grandID: 2, archivedID: 100, trashedID: 1000, besideID: 7} {
 		setKey(ctx, t, tenantB, id, key, value)
 	}
+	setKey(ctx, t, tenantB, secondID, cost, 40)
 	// The insert writes no due date; a due date is written by its own use case.
 	for id, due := range map[shared.ID]time.Time{firstID: early, secondID: late} {
 		if _, err := adminPool(ctx, t).Exec(ctx, `UPDATE work_item SET due_at = $2 WHERE id = $1`, id.String(), due); err != nil {
@@ -71,12 +75,12 @@ func TestDescendantFiguresAddUpWhatLiesBelow(t *testing.T) {
 	stampColumn(ctx, t, archivedID, "archived_at")
 	stampColumn(ctx, t, trashedID, "deleted_at")
 
-	figuresOf := func(tenant shared.ID, whole, readable []shared.ID, key string) map[shared.ID]repository.DescendantFigure {
+	figuresOf := func(tenant shared.ID, whole, readable []shared.ID, keys ...string) map[shared.ID]repository.DescendantFigure {
 		t.Helper()
 		var figures map[shared.ID]repository.DescendantFigure
 		if err := read(ctx, t, tenant, func(ctx context.Context) error {
 			var err error
-			figures, err = repo.DescendantFigures(ctx, []shared.ID{epicID, besideID}, whole, readable, key)
+			figures, err = repo.DescendantFigures(ctx, []shared.ID{epicID, besideID}, whole, readable, keys)
 			return err
 		}); err != nil {
 			t.Fatalf("adding up: %v", err)
@@ -89,8 +93,19 @@ func TestDescendantFiguresAddUpWhatLiesBelow(t *testing.T) {
 	if !held || len(all) != 1 {
 		t.Fatalf("the figures %+v, want the epic's alone", all)
 	}
-	if !equalFigure(figure.Sum, "10") || !equalFigure(figure.Min, "2") || !equalFigure(figure.Max, "5") || figure.Truncated {
-		t.Errorf("the epic adds up to %v, %v, %v, truncated %v; want 10, 2, 5", deref(figure.Sum), deref(figure.Min), deref(figure.Max), figure.Truncated)
+	estimate := figure.Keys[key]
+	if !equalFigure(estimate.Sum, "10") || !equalFigure(estimate.Min, "2") || !equalFigure(estimate.Max, "5") || figure.Truncated {
+		t.Errorf("the epic adds up to %v, %v, %v, truncated %v; want 10, 2, 5", deref(estimate.Sum), deref(estimate.Min), deref(estimate.Max), figure.Truncated)
+	}
+	both := figuresOf(tenantB, []shared.ID{home}, nil, key, cost)[epicID]
+	if summed, costed := both.Keys[key], both.Keys[cost]; !equalFigure(summed.Sum, "10") || !equalFigure(summed.Min, "2") ||
+		!equalFigure(summed.Max, "5") || !equalFigure(costed.Sum, "40") || !equalFigure(costed.Min, "40") ||
+		!equalFigure(costed.Max, "40") || len(both.Keys) != 2 {
+		t.Errorf("two keys at once: %v %v %v and %v %v %v, want 10 2 5 and 40 40 40", deref(summed.Sum), deref(summed.Min),
+			deref(summed.Max), deref(costed.Sum), deref(costed.Min), deref(costed.Max))
+	}
+	if !sameInstant(both.StartMin, start) || !sameInstant(both.DueMin, early) || !sameInstant(both.DueMax, late) || both.Truncated {
+		t.Errorf("the dates beside two keys: %v %v %v, truncated %v", both.StartMin, both.DueMin, both.DueMax, both.Truncated)
 	}
 	if !sameInstant(figure.StartMin, start) || !sameInstant(figure.StartMax, start) ||
 		!sameInstant(figure.DueMin, early) || !sameInstant(figure.DueMax, late) {
@@ -98,15 +113,15 @@ func TestDescendantFiguresAddUpWhatLiesBelow(t *testing.T) {
 	}
 
 	shown := figuresOf(tenantB, nil, []shared.ID{secondID}, key)[epicID]
-	if !equalFigure(shown.Sum, "5") || !sameInstant(shown.DueMin, late) || shown.StartMin != nil {
-		t.Errorf("bounded to one child: %v, due %v, start %v", deref(shown.Sum), shown.DueMin, shown.StartMin)
+	if !equalFigure(shown.Keys[key].Sum, "5") || !sameInstant(shown.DueMin, late) || shown.StartMin != nil {
+		t.Errorf("bounded to one child: %v, due %v, start %v", deref(shown.Keys[key].Sum), shown.DueMin, shown.StartMin)
 	}
-	dates := figuresOf(tenantB, []shared.ID{home}, nil, "")[epicID]
-	if dates.Sum != nil || !sameInstant(dates.DueMax, late) {
-		t.Errorf("the dates alone: sum %v, due %v", deref(dates.Sum), dates.DueMax)
+	dates := figuresOf(tenantB, []shared.ID{home}, nil)[epicID]
+	if len(dates.Keys) != 0 || !sameInstant(dates.DueMax, late) {
+		t.Errorf("the dates alone: keys %v, due %v", dates.Keys, dates.DueMax)
 	}
 
-	if stolen := figuresOf(tenantA, []shared.ID{home}, []shared.ID{firstID}, key); len(stolen) != 0 {
+	if stolen := figuresOf(tenantA, []shared.ID{home}, []shared.ID{firstID}, key, cost); len(stolen) != 0 {
 		t.Errorf("tenant A added up B's entries: %+v", stolen)
 	}
 }
@@ -162,7 +177,7 @@ func TestDescendantFiguresStopAtTenThousand(t *testing.T) {
 		var figures map[shared.ID]repository.DescendantFigure
 		if err := read(ctx, t, tenant, func(ctx context.Context) error {
 			var err error
-			figures, err = itemRepo().DescendantFigures(ctx, []shared.ID{root}, []shared.ID{collection}, nil, "")
+			figures, err = itemRepo().DescendantFigures(ctx, []shared.ID{root}, []shared.ID{collection}, nil, nil)
 			return err
 		}); err != nil {
 			t.Fatalf("adding up: %v", err)

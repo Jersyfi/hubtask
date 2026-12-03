@@ -160,21 +160,21 @@ var (
 )
 
 // descendantStore adds up what lies below entries as DescendantFigures does: by path, neither archived
-// nor trashed, inside the whole collections or among readable. It keeps each key it was asked.
+// nor trashed, inside the whole collections or among readable. It keeps the keys of each statement.
 type descendantStore struct {
 	items  *items
 	values map[shared.ID]float64
-	keys   []string
+	reads  [][]string
 }
 
 func (f *descendantStore) DescendantFigures(
-	_ context.Context, ids, whole, readable []shared.ID, key string,
+	_ context.Context, ids, whole, readable []shared.ID, keys []string,
 ) (map[shared.ID]repository.DescendantFigure, error) {
-	f.keys = append(f.keys, key)
+	f.reads = append(f.reads, keys)
 	out := map[shared.ID]repository.DescendantFigure{}
 	for _, id := range ids {
 		anchor := f.items.stored[id]
-		var figure repository.DescendantFigure
+		figure := repository.DescendantFigure{Keys: map[string]repository.KeyFigure{}}
 		held := false
 		for _, below := range f.items.stored {
 			if below.ID == id || !strings.HasPrefix(below.Path, anchor.Path) || below.DeletedAt != nil || below.ArchivedAt != nil {
@@ -184,14 +184,20 @@ func (f *descendantStore) DescendantFigures(
 				continue
 			}
 			held = true
-			if value, ok := f.values[below.ID]; ok && key != "" {
+			for _, key := range keys {
+				value, ok := f.values[below.ID]
+				if !ok {
+					continue
+				}
+				keyed := figure.Keys[key]
 				sum := value
-				if figure.Sum != nil {
-					held, _ := strconv.ParseFloat(*figure.Sum, 64)
+				if keyed.Sum != nil {
+					held, _ := strconv.ParseFloat(*keyed.Sum, 64)
 					sum += held
 				}
 				spelled := strconv.FormatFloat(sum, 'f', -1, 64)
-				figure.Sum = &spelled
+				keyed.Sum = &spelled
+				figure.Keys[key] = keyed
 			}
 			if below.Due != nil && (figure.DueMax == nil || below.Due.At.After(*figure.DueMax)) {
 				due := below.Due.At
@@ -256,7 +262,7 @@ func TestARollupSumsOnlyWhatTheReaderReads(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h.authorizer.shares = tc.shares
-			figures.keys = nil
+			figures.reads = nil
 			out, err := handler.invoke(t.Context(), actor(), in)
 			if err != nil {
 				t.Fatal(err)
@@ -269,15 +275,15 @@ func TestARollupSumsOnlyWhatTheReaderReads(t *testing.T) {
 			if row["rollup_truncated"] != false {
 				t.Errorf("rollup_truncated %v", row["rollup_truncated"])
 			}
-			if len(figures.keys) != 1 {
-				t.Errorf("%d statements for one key, want 1", len(figures.keys))
+			if len(figures.reads) != 1 {
+				t.Errorf("%d statements for one key, want 1", len(figures.reads))
 			}
 		})
 	}
 }
 
-// One statement per custom key asked on a page, the dates read beside the first; unasked, no row
-// answers a figure.
+// One statement for every custom key asked on a page, each key once, the dates read in it; unasked,
+// no row answers a figure.
 func TestARollupReadsOnceAKey(t *testing.T) {
 	_, figures, handler := rollupHarness()
 	handler.Fields.(*customFieldStore).stored[titleFieldID] = domain.CustomFieldDefinition{
@@ -291,15 +297,15 @@ func TestARollupReadsOnceAKey(t *testing.T) {
 	)); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(figures.keys, []string{"estimate", "cost"}) {
-		t.Errorf("the keys read %v, want estimate and cost once each", figures.keys)
+	if len(figures.reads) != 1 || !slices.Equal(figures.reads[0], []string{"estimate", "cost"}) {
+		t.Errorf("the statements read %v, want one with estimate and cost once each", figures.reads)
 	}
-	figures.keys = nil
+	figures.reads = nil
 	if _, err := handler.invoke(t.Context(), actor(), rollupInput(map[string]any{"function": "MIN", "field": "due_at"})); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(figures.keys, []string{""}) {
-		t.Errorf("the dates alone read %v, want one statement without a key", figures.keys)
+	if len(figures.reads) != 1 || len(figures.reads[0]) != 0 {
+		t.Errorf("the dates alone read %v, want one statement without a key", figures.reads)
 	}
 	out, err := handler.invoke(t.Context(), actor(), usecase.Input{"scope_container_id": collectionID.String()})
 	if err != nil {
@@ -319,8 +325,8 @@ func TestARollupRefusesWhatCannotBeAddedUp(t *testing.T) {
 		if !isDetail(err, "query.rollup_field_invalid") {
 			t.Errorf("%s: err %v, want query.rollup_field_invalid", field, err)
 		}
-		if len(figures.keys) != 0 {
-			t.Errorf("%s: read %v before refusing", field, figures.keys)
+		if len(figures.reads) != 0 {
+			t.Errorf("%s: read %v before refusing", field, figures.reads)
 		}
 	}
 	_, _, handler := rollupHarness()

@@ -252,7 +252,7 @@ func (r TrashRepository) ClearPartsOfPurged(ctx context.Context, ids []shared.ID
 
 // DescendantFigures adds up, for each of ids, what lies below it as the reader may read it.
 func (r ItemRepository) DescendantFigures(
-	ctx context.Context, ids, whole, readable []shared.ID, key string,
+	ctx context.Context, ids, whole, readable []shared.ID, keys []string,
 ) (map[shared.ID]repository.DescendantFigure, error) {
 	figures := map[shared.ID]repository.DescendantFigure{}
 	if len(ids) == 0 || (len(whole) == 0 && len(readable) == 0) {
@@ -262,7 +262,7 @@ func (r ItemRepository) DescendantFigures(
 	if err != nil {
 		return nil, err
 	}
-	keys, err := uuidsOf(ids)
+	anchors, err := uuidsOf(ids)
 	if err != nil {
 		return nil, err
 	}
@@ -280,8 +280,11 @@ func (r ItemRepository) DescendantFigures(
 	if shown == nil {
 		shown = []pgtype.UUID{}
 	}
+	if keys == nil {
+		keys = []string{}
+	}
 	rows, err := queries.DescendantFigures(ctx, sqlc.DescendantFiguresParams{
-		Whole: collections, Readable: shown, Key: key, Ids: keys,
+		Whole: collections, Readable: shown, Keys: keys, Ids: anchors,
 	})
 	if err != nil {
 		return nil, shared.ErrUnavailable.
@@ -293,22 +296,27 @@ func (r ItemRepository) DescendantFigures(
 		if err != nil {
 			return nil, err
 		}
-		figure := repository.DescendantFigure{
-			Truncated: int(row.Below) > view.MaxRollupDescendants,
-			StartMin:  optionalTime(row.MinStart), StartMax: optionalTime(row.MaxStart),
-			DueMin: optionalTime(row.MinDue), DueMax: optionalTime(row.MaxDue),
-		}
-		if row.Valued > 0 {
+		figure := figures[id]
+		if row.Whole {
+			figure.Truncated = int(row.Below) > view.MaxRollupDescendants
+			figure.StartMin, figure.StartMax = optionalTime(row.MinStart), optionalTime(row.MaxStart)
+			figure.DueMin, figure.DueMax = optionalTime(row.MinDue), optionalTime(row.MaxDue)
+		} else if row.Valued > 0 {
+			var keyed repository.KeyFigure
 			for _, figured := range []struct {
 				into  **string
 				value pgtype.Numeric
-			}{{&figure.Sum, row.SumNum}, {&figure.Min, row.MinNum}, {&figure.Max, row.MaxNum}} {
+			}{{&keyed.Sum, row.SumNum}, {&keyed.Min, row.MinNum}, {&keyed.Max, row.MaxNum}} {
 				spelled, err := decimalOf(figured.value)
 				if err != nil {
 					return nil, queryFailed("reading a figure below an entry", err)
 				}
 				*figured.into = &spelled
 			}
+			if figure.Keys == nil {
+				figure.Keys = map[string]repository.KeyFigure{}
+			}
+			figure.Keys[row.Key] = keyed
 		}
 		figures[id] = figure
 	}
