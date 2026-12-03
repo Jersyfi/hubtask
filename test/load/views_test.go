@@ -269,7 +269,7 @@ func TestViewsAtScale(t *testing.T) {
 		}
 	}
 	// The roll-up's worst grouped answer (T-3): the tree reshaped so that 200 parents hold 200
-	// rows each, every row a figure under four custom keys, each key one statement over every row.
+	// rows each, every row a figure under four custom keys, all four in one statement over every row.
 	var rollupPaths []capacityPath
 	for _, path := range groupedRollupPaths(large.collection) {
 		if only := os.Getenv(envViewsPaths); only == "" || slices.Contains(strings.Split(only, ","), path.name) {
@@ -293,6 +293,7 @@ func TestViewsAtScale(t *testing.T) {
 			t.Logf("%s: %s", count.name, value)
 		}
 		finding.Budgets["group_by_parent_200_rollup"] = 40
+		finding.Budgets["group_by_parent_50_rollup"] = 40
 		first := len(finding.Paths)
 		for _, path := range rollupPaths {
 			groups, rows, err := probe(ctx, url, as, path)
@@ -330,10 +331,13 @@ func TestViewsAtScale(t *testing.T) {
 }
 
 // groupedRollupPaths are the grouped answer at its bounds, MaxGroups parents of MaxGroupSize rows,
-// without and with MaxRollups figures over custom keys, so the second's excess is the roll-up's.
+// without and with MaxRollups figures over custom keys, so the second's excess is the roll-up's;
+// and the same with 50 rows a group, a smaller first page a client may ask.
 func groupedRollupPaths(collection string) []capacityPath {
-	grouped := `{"scope":{"container_id":"` + collection + `"},"filter":{"field":"level","op":"EQ","value":"story"},` +
-		`"group_by":{"field":"parent","limit_per_group":200}`
+	grouped := func(rows int) string {
+		return `{"scope":{"container_id":"` + collection + `"},"filter":{"field":"level","op":"EQ","value":"story"},` +
+			`"group_by":{"field":"parent","limit_per_group":` + strconv.Itoa(rows) + `}`
+	}
 	figures := `,"rollup":[{"function":"SUM","field":"custom_fields.points"},{"function":"SUM","field":"custom_fields.estimate"},` +
 		`{"function":"MAX","field":"custom_fields.cost"},{"function":"MIN","field":"custom_fields.risk"}]`
 	path := func(name, body string) capacityPath {
@@ -342,8 +346,10 @@ func groupedRollupPaths(collection string) []capacityPath {
 			body: func(tenant) string { return body }}
 	}
 	return []capacityPath{
-		path("group_by_parent_200", grouped+`}`),
-		path("group_by_parent_200_rollup", grouped+figures+`}`),
+		path("group_by_parent_200", grouped(200)+`}`),
+		path("group_by_parent_200_rollup", grouped(200)+figures+`}`),
+		path("group_by_parent_50", grouped(50)+`}`),
+		path("group_by_parent_50_rollup", grouped(50)+figures+`}`),
 	}
 }
 
