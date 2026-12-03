@@ -24,9 +24,11 @@
 import type { CiAttachments, CoverInput, ItemAttachments, MediaObject, MediaPage, TransportError, WorkItem } from '@hubtask/sync-engine';
 
 import { fewAtATime } from '../whiteboards/media/natural.ts';
+import { LONGEST_REST_MS, restAfter } from '../whiteboards/media/pictures.ts';
 
 import { engine } from './engine.ts';
 import { etagFor } from './etag.ts';
+import { pollDelay } from './jobs.ts';
 import { downloadUrlOf, transferTimeoutFor } from './media.ts';
 import { touchesOf } from './touches.ts';
 
@@ -71,6 +73,22 @@ export const READS_AT_ONCE = 4;
 /** How long reads rest after a 429 that names no time, or less than this. */
 const REFUSED_REST_MS = 1000;
 
+/**
+ * How often a record refused 429 is asked in a row. Then it rests a minute, its picture says it
+ * cannot be shown, and it is asked again when something draws it after that minute.
+ */
+const READ_TRIES = 6;
+
+/**
+ * How often a record the scanner still holds is read again by itself, each after a pause that
+ * grows as a job's polls do (`pollDelay`, to 15 s): about four minutes. After that only a screen
+ * that draws it asks again, at most once per longest pause.
+ */
+const HELD_READS = 20;
+
+/** A record whose file is still on its way: confirmed and held by the scanner, or not yet confirmed. */
+const isOnItsWay = (record: MediaObject) => record.status === 'PENDING' || record.status === 'PENDING_SCAN';
+
 /** How many pictures of a board load at once: each is a request the browser makes. */
 export const LOADS_AT_ONCE = 4;
 
@@ -81,17 +99,24 @@ export const LOADS_AT_ONCE = 4;
 const LOAD_ATTEMPTS = 6;
 
 class Media {
-  /** Records already read, by identifier. A record is not something a screen watches change. */
+  /**
+   * Records already read, by identifier. Written by key and only when the record changed, so a read
+   * moves only what draws that record.
+   */
   #records = $state<Record<string, MediaObject>>({});
   /** Being read or waiting to be, so two rows asking for one object make one request. */
   #asking = new Set<string>();
   /** Refused or gone: asked once, never again. */
   #unknown = new Set<string>();
+  /** Refused 429 too often in a row: not asked again before this time. */
+  #unreadable = new Map<string, number>();
+  /** Read and still on its way: how often, and not asked again before `next`. */
+  #held = new Map<string, { readonly attempt: number; readonly next: number }>();
   /** Waiting to be read: what is drawn now first, what a screen only names after it. */
   #soon = new Set<string>();
   #later = new Set<string>();
   #reading = false;
-  /** Until when reads rest, after the server answered 429. */
+  /** Until when reads rest, after the server answered 429: every read counts against one budget. */
   #restUntil = 0;
   /** Board pictures loading, drawn, and how often each failed; a turn draws them again. */
   #loading = new Set<string>();
@@ -127,19 +152,26 @@ class Media {
   /**
    * Where to draw a cover from, asking for the record if there is none or if its target expired.
    *
-   * Safe on every render: an object being asked for is not asked for again, and one that was
-   * refused is never asked for again at all — a cover the reader may not see is a card without
-   * one, not a request per frame.
+   * Safe on every render: an object being asked for is not asked for again, one that was refused
+   * is never asked for again at all — a cover the reader may not see is a card without one, not a
+   * request per frame — and one still on its way is read again after its pause, not per render.
+   * `isDrawnNow` false is a picture beside the view: read after those in it.
    */
-  coverUrl(mediaId: string | null | undefined, now: number): string | undefined {
+  coverUrl(mediaId: string | null | undefined, now: number, isDrawnNow = true): string | undefined {
     if (!mediaId) return undefined;
-    const url = downloadUrlOf(this.#records[mediaId], now);
+    const record = this.#records[mediaId];
+    const url = downloadUrlOf(record, now);
     if (url) return url;
-    // A cover asked for is drawn now: it goes before what a screen only named. One read already,
-    // expired or not ready yet, is read again behind the first reads, or it starves them.
-    const read = mediaId in this.#records;
-    if (!read && this.#later.delete(mediaId)) this.#soon.add(mediaId);
-    else if (!this.#unknown.has(mediaId) && !this.#asking.has(mediaId)) this.#ask(mediaId, read ? this.#later : this.#soon);
+    if (this.#unknown.has(mediaId)) return undefined;
+    if (this.#asking.has(mediaId)) {
+      // Waiting for its first read: it moves to where it is drawn now.
+      if (!record && isDrawnNow && this.#later.delete(mediaId)) this.#soon.add(mediaId);
+      else if (!record && !isDrawnNow && this.#soon.delete(mediaId)) this.#later.add(mediaId);
+      return undefined;
+    }
+    if (now < (this.#unreadable.get(mediaId) ?? 0) || now < (this.#held.get(mediaId)?.next ?? 0)) return undefined;
+    // One read already, expired or not ready yet, is read again behind the first reads, or it starves them.
+    this.#ask(mediaId, record || !isDrawnNow ? this.#later : this.#soon);
     return undefined;
   }
 
@@ -175,6 +207,13 @@ class Media {
     this.#turn += 1;
   }
 
+  /** The board was left: the reads it queued are given up. */
+  leaveBoard(): void {
+    for (const id of [...this.#soon, ...this.#later]) this.#asking.delete(id);
+    this.#soon.clear();
+    this.#later.clear();
+  }
+
   /**
    * A download target, minted now.
    *
@@ -192,7 +231,7 @@ class Media {
     const state = await engine.refresh<MediaObject>({ path: mediaPath(mediaId) });
     if (state.status === 'failed') return { failure: state.error };
     if (state.status !== 'ready') return {};
-    this.#records = { ...this.#records, [mediaId]: state.data };
+    this.#keep(mediaId, state.data);
     return { url: downloadUrlOf(state.data, now) };
   }
 
@@ -248,7 +287,7 @@ class Media {
       undefined,
       { idempotencyKey: options.idempotencyKey, invalidates: options.invalidates },
     );
-    this.#records = { ...this.#records, [sealed.id]: sealed };
+    this.#keep(sealed.id, sealed);
     return sealed;
   }
 
@@ -344,16 +383,20 @@ class Media {
 
   async #read(mediaId: string): Promise<void> {
     try {
-      for (;;) {
+      for (let tries = 1; ; tries += 1) {
         const rest = this.#restUntil - Date.now();
         if (rest > 0) await new Promise((done) => setTimeout(done, rest));
+        // The board that asked was left meanwhile.
+        if (!this.#asking.has(mediaId)) return;
         const state = await engine.refresh<MediaObject>({ path: mediaPath(mediaId) });
-        if (state.status === 'ready') this.#records = { ...this.#records, [mediaId]: state.data };
+        if (state.status === 'ready') this.#keep(mediaId, state.data);
         else if (state.status === 'failed' && state.error.status === 429) {
           // Too many at once is no answer about the object: every read rests as long as the server
-          // asked, and this one is asked again.
-          this.#restUntil = Date.now() + Math.max(state.error.retryAfterMs ?? 0, REFUSED_REST_MS);
-          continue;
+          // asked, or a rest that doubles, and this one is asked again a few times.
+          this.#restUntil = Math.max(this.#restUntil, Date.now() + restAfter(tries, state.error.retryAfterMs));
+          if (tries < READ_TRIES) continue;
+          this.#unreadable.set(mediaId, Date.now() + LONGEST_REST_MS);
+          setTimeout(() => { this.#turn += 1; }, LONGEST_REST_MS);
         } else this.#unknown.add(mediaId);
         return;
       }
@@ -364,6 +407,20 @@ class Media {
     } finally {
       this.#asking.delete(mediaId);
     }
+  }
+
+  /** Keeps a record read; one still on its way is read again by itself after a pause that grows. */
+  #keep(mediaId: string, record: MediaObject): void {
+    if (JSON.stringify(this.#records[mediaId]) !== JSON.stringify(record)) this.#records[mediaId] = record;
+    this.#unreadable.delete(mediaId);
+    if (!isOnItsWay(record)) {
+      this.#held.delete(mediaId);
+      return;
+    }
+    const attempt = (this.#held.get(mediaId)?.attempt ?? -1) + 1;
+    const pause = pollDelay(attempt);
+    this.#held.set(mediaId, { attempt, next: Date.now() + pause });
+    if (attempt < HELD_READS) setTimeout(() => { if (!this.#asking.has(mediaId)) this.#ask(mediaId, this.#later); }, pause);
   }
 }
 

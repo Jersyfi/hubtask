@@ -10,7 +10,8 @@
 // plain text pasted as one note per line, and past the board's room said; the emoji from Insert at
 // size 48; a second page seeing a dropped picture only once the board holds its file; a reader
 // dropping nothing; a board of pictures, pages and cards left alone writing nothing; a board of
-// forty pictures read a few at a time, a picture refused 429 asked again. Mouse and keyboard;
+// forty pictures read a few at a time, a picture refused 429 asked again; a picture the scanner
+// holds read again after a pause that grows and drawn once it is ready. Mouse and keyboard;
 // Chromium.
 
 import { test } from 'node:test';
@@ -935,5 +936,40 @@ test('chromium: a board of many pictures reads them a few at a time, and a pictu
   await page.waitForFunction((n) => document.querySelectorAll('svg image').length === n && !document.querySelector('svg g.card path.pending'), ids.length, { timeout: 30_000 });
   assert.ok(most <= 8, `${most} picture requests were in flight at once; four records and four pictures at most`);
   assert.deepEqual([asked.records.get(recordRefused), asked.bytes.get(bytesRefused)], [2, 2], 'a picture refused 429 is asked again once');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a picture whose file the scanner still holds is read again after a pause that grows, and drawn once it is ready', async (t) => {
+  const store = mediaStore();
+  const id = '01a0e2e0-0000-7000-8000-0000000f0001';
+  store.objects.set(id, { name: 'held.png', type: 'image/png', size: PNG.length, bytes: PNG, ready: true, placed: true });
+  const elements = [{ id: 'h0', kind: 'IMAGE', x: 0, y: 0, width: 100, height: 80, media_id: id }];
+  let isHeld = true;
+  // When each read arrived; the fifth read lets the walk go on.
+  const reads = [];
+  let fifth;
+  const fiveReads = new Promise((resolve) => (fifth = resolve));
+  const media = {
+    ...store,
+    async answer(route, path, method) {
+      if (method === 'GET' && path === `/media/${id}`) {
+        reads.push(Date.now());
+        if (reads.length === 5) fifth();
+        if (isHeld) {
+          return route.fulfill({ json: { id, usage: 'ATTACHMENT', status: 'PENDING_SCAN', file_name: 'held.png', content_type: 'image/png', size: PNG.length, ref_count: 1, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z' } });
+        }
+      }
+      return store.answer(route, path, method);
+    },
+  };
+  const { page, context, failures } = await open(await sharedChromium(t), { elements, media });
+  t.after(() => context.close());
+  await Promise.race([fiveReads, new Promise((resolve) => page.waitForEvent('close', { timeout: 30_000 }).catch(resolve))]);
+  const gaps = reads.slice(1).map((at, i) => at - reads[i]);
+  assert.ok(reads.length >= 5, `the held record was read ${reads.length} times in 30 seconds; it is read again while it is held`);
+  assert.ok(gaps.every((gap, i) => gap >= 300 && (i === 0 || gap >= gaps[i - 1] * 0.9)), `the pauses between reads (${gaps.join(', ')} ms) do not grow`);
+  assert.ok(reads.filter((at) => at - reads[0] <= 10_000).length <= 7, 'a held record is read at most seven times in ten seconds');
+  isHeld = false;
+  await page.waitForFunction((m) => [...document.querySelectorAll('svg image')].some((image) => image.getAttribute('href')?.includes(m)), id, { timeout: 20_000 });
   assert.deepEqual(failures, []);
 });

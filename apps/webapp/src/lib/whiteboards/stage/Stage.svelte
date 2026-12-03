@@ -129,6 +129,8 @@
   }
   // A board left while a finger is held: its timers would run on a stage that is gone.
   onDestroy(stopTimers);
+  // The board left: the picture reads it queued wait for nobody.
+  onDestroy(() => media.leaveBoard());
   function startTimers(event: PointerEvent) {
     stopTimers();
     holdTimer = setTimeout(() => { router = held(router); store.gesture = router.gesture; }, HOLD_MS);
