@@ -260,9 +260,9 @@ func CleanWords(words string) string {
 	var out strings.Builder
 	out.Grow(len(words))
 	for i := 0; i < len(words); i++ {
-		switch c := words[i]; {
-		case c == 0:
-		case c == '\r':
+		switch c := words[i]; c {
+		case 0:
+		case '\r':
 			out.WriteByte('\n')
 			next := i + 1
 			for next < len(words) && words[next] == 0 {

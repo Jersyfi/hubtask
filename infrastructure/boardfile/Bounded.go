@@ -107,7 +107,8 @@ func walkJSON(ctx context.Context, data []byte, format domain.Format, bounds []j
 		if n := len(open); n > 0 {
 			parent := &open[n-1]
 			if parent.naming {
-				key, parent.naming = token.(string), false
+				key, _ = token.(string)
+				parent.naming = false
 				continue
 			}
 			if parent.array {
@@ -299,12 +300,13 @@ func listed(data []byte) int {
 		if record > uint64(locator) || !bytes.HasPrefix(data[record:], zip64End) || record+56 > uint64(len(data)) {
 			return 0
 		}
-		size, before = binary.LittleEndian.Uint64(data[record+40:]), int(record)
+		size, before = binary.LittleEndian.Uint64(data[record+40:]), int(record) //nolint:gosec // G115: record is at most locator, an int
 	}
 	if size > uint64(before) {
 		return 0
 	}
 	count := 0
+	//nolint:gosec // G115: size is at most before, an int
 	for at := before - int(size); at+directoryHeaderSize <= before && bytes.HasPrefix(data[at:], directoryHeader); count++ {
 		if count > domain.MaxZipEntries {
 			break
