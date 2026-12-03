@@ -296,3 +296,27 @@ func TestCheckSceneSizeHoldsTheLimit(t *testing.T) {
 		})
 	}
 }
+
+// TestAFullTableIsJudgedWithoutAnAllocationPerCell: judging a table of 100 rows of 20 cells
+// allocates its rows and words once, never a refusal's parameters for a cell that is valid - a
+// board of hundreds of full tables, read from a file or saved, stays within its memory.
+func TestAFullTableIsJudgedWithoutAnAllocationPerCell(t *testing.T) {
+	cells := make([][]string, whiteboard.MaxTableRows)
+	for r := range cells {
+		cells[r] = make([]string, whiteboard.MaxTableCols)
+		for c := range cells[r] {
+			cells[r][c] = "cell"
+		}
+	}
+	scene := whiteboard.Scene{Elements: []whiteboard.Element{{
+		ID: "t", Kind: whiteboard.KindTable, Width: 3200, Height: 4000,
+		Rows: whiteboard.MaxTableRows, Cols: whiteboard.MaxTableCols, Cells: cells,
+	}}}
+	if _, err := whiteboard.CheckScene(scene, asWritten{}); err != nil {
+		t.Fatal(err)
+	}
+	allocations := testing.AllocsPerRun(10, func() { _, _ = whiteboard.CheckScene(scene, asWritten{}) })
+	if most := float64(2 * whiteboard.MaxTableRows); allocations > most {
+		t.Fatalf("judging a full table allocated %.0f times; the bound is %.0f", allocations, most)
+	}
+}

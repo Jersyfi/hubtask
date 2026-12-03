@@ -865,17 +865,20 @@ func checkTable(e Element, path string, form text.Normalizer) (Element, error) {
 	for r, row := range e.Cells {
 		cells[r] = make([]string, len(row))
 		for c, cell := range row {
-			at := map[string]string{"row": strconv.Itoa(r + 1), "col": strconv.Itoa(c + 1)}
+			at := func() map[string]string {
+				return map[string]string{"row": strconv.Itoa(r + 1), "col": strconv.Itoa(c + 1)}
+			}
 			words, err := shared.NFC(cell, form)
 			if err != nil {
 				return Element{}, err
 			}
 			if utf8.RuneCountInString(words) > MaxTextLength {
-				at["maximum"] = strconv.Itoa(MaxTextLength)
-				return Element{}, invalid(path+"/cells", "whiteboards.table_cell_too_long").WithParams(at)
+				too := at()
+				too["maximum"] = strconv.Itoa(MaxTextLength)
+				return Element{}, invalid(path+"/cells", "whiteboards.table_cell_too_long").WithParams(too)
 			}
 			if !utf8.ValidString(words) || strings.ContainsRune(words, 0) {
-				return Element{}, invalid(path+"/cells", "whiteboards.table_cell_malformed").WithParams(at)
+				return Element{}, invalid(path+"/cells", "whiteboards.table_cell_malformed").WithParams(at())
 			}
 			cells[r][c] = words
 		}
