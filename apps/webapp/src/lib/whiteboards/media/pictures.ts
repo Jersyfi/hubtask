@@ -302,6 +302,8 @@ export class PictureQueue {
   }
 
   async #probe(id: string, url: string): Promise<void> {
+    // The place, not its address: one given anew for the same address has a read of its own.
+    const started = this.#places.get(id);
     let answer: Probe;
     try {
       answer = await this.#deps.probe(id, url);
@@ -309,7 +311,7 @@ export class PictureQueue {
       answer = { kind: 'failed' };
     }
     const place = this.#places.get(id);
-    if (place?.url !== url) {
+    if (!place || place !== started || place.url !== url) {
       if (answer.kind === 'bytes') this.#deps.forget(answer.url);
       return;
     }

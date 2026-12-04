@@ -312,6 +312,25 @@ test('a read that answers after the picture left is dropped and its bytes freed'
   assert.equal(queue.inFlight, 0);
 });
 
+test('a read started before the picture left and came back is dropped, though its address is the same', async () => {
+  const answers: ((probe: Probe) => void)[] = [];
+  const { queue, settle, forgotten } = queueWith(() => new Promise<Probe>((done) => answers.push(done)));
+  queue.ask('a', url('a'), true);
+  queue.failed('a');
+  await settle();
+  queue.left('a');
+  assert.equal(queue.ask('a', url('a'), true), url('a'));
+  queue.failed('a');
+  await settle();
+  assert.equal(answers.length, 2);
+  answers[1]?.({ kind: 'bytes', url: 'blob:second' });
+  await settle();
+  answers[0]?.({ kind: 'bytes', url: 'blob:first' });
+  await settle();
+  assert.deepEqual(forgotten, ['blob:first'], 'the earlier read\'s bytes are freed');
+  assert.equal(queue.ask('a', url('a'), true), 'blob:second', 'drawn from the read of its present place');
+});
+
 test('a picture frees the place of the file it loaded, read before its object names another', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../stage/render/Picture.svelte', import.meta.url), 'utf8');
