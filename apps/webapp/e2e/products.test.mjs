@@ -414,8 +414,8 @@ test('chromium: Back to the standard set asks first where an option in use would
   assert.deepEqual(walk.errors(), []);
 });
 
-// A hub switches a product on in its *Settings → Products*, never from the sidebar (owner's
-// decision, feedback round 1): UC-WRK-50 checks 6 and 9. The workspace allows five products; the
+// A hub switches a product on in its *Settings → Products*, never from the sidebar: UC-WRK-50
+// checks 6 and 9. The workspace allows five products; the
 // hub uses Time alone; the plan locks Whiteboards and the workspace has the Wiki off.
 const WORKSPACE_ON = ['WORKFLOWS', 'PLANNING', 'POSTS', 'SERVICE_DESK', 'TIME'];
 

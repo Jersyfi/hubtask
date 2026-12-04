@@ -665,7 +665,6 @@
     onnavigate(path);
   }
 
-
   /**
    * The areas this build leaves to the web app (UC-SYN-07 check 7): their rows stay where they
    * are, name the address the area lives at, and open it in the system's browser.

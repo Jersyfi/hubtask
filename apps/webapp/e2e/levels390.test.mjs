@@ -438,7 +438,7 @@ test('chromium: #s8 at 390×844 - the portfolio\'s initiatives with their progre
   assert.deepEqual(walk.errors(), []);
 });
 
-// #s10f, #s10e, #s10j - the products (products.test.mjs).
+// #s10f, #s10j - the products (products.test.mjs).
 const HOUSE = '01a0e2e0-0000-7000-8000-000000000002';
 const KITCHEN = '01a0e2e0-0000-7000-8000-000000000003';
 const productOption = (module, key, value, extra = {}) => ({
