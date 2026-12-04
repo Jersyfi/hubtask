@@ -396,7 +396,8 @@ test('a conversion names the kind of file as the import dialog names it, not by 
 });
 
 // The format may be the one the request named (REST, MCP, hubctl), not one recognised by content:
-// the sentence claims neither, and every format the server can name is said by the dialog's name.
+// the sentence claims neither, and every format the server can name is said by the dialog's name,
+// after a colon, so a name with an article ("A picture", "Ein Bild") reads as well as one without.
 test('a file that does not read as its format is said neutrally, the format by its name in both languages', () => {
   const contract = readFileSync(new URL('../../../../api/openapi.yaml', import.meta.url), 'utf8');
   const listed = /WhiteboardConvertFormat:[\s\S]*?enum: \[([^\]]*)\]/u.exec(contract)?.[1] ?? '';
@@ -409,9 +410,11 @@ test('a file that does not read as its format is said neutrally, the format by i
     assert.ok(messages.has(`app.whiteboards.import_format_${format.toLowerCase()}`), `a name for ${format}`);
     const malformed = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_file_malformed', params: { format } });
     const unsupported = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_format_unsupported', params: { format } });
-    assert.equal(renderProblem(malformed, messages).sentence, `This file cannot be read as ${named(messages)}.`);
-    assert.equal(renderProblem(malformed, german).sentence, `Diese Datei lässt sich nicht als ${named(german)} lesen.`);
-    for (const said of [renderProblem(malformed, messages).sentence, renderProblem(unsupported, messages).sentence, renderProblem(unsupported, german).sentence]) {
+    assert.equal(renderProblem(malformed, messages).sentence, `This file cannot be read in this format: ${named(messages)}.`);
+    assert.equal(renderProblem(malformed, german).sentence, `Diese Datei lässt sich in diesem Format nicht lesen: ${named(german)}.`);
+    assert.equal(renderProblem(unsupported, messages).sentence, `This kind of file cannot be brought in yet: ${named(messages)}.`);
+    assert.equal(renderProblem(unsupported, german).sentence, `Diese Art von Datei lässt sich noch nicht einlesen: ${named(german)}.`);
+    for (const said of [renderProblem(malformed, messages).sentence, renderProblem(malformed, german).sentence, renderProblem(unsupported, messages).sentence, renderProblem(unsupported, german).sentence]) {
       assert.doesNotMatch(said ?? '', /\b[A-Z]+_[A-Z0-9_]+\b/u, `no raw code in "${said}"`);
     }
   }
