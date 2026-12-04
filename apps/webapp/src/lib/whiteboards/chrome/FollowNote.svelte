@@ -12,8 +12,20 @@
   import type { Presence } from '../store/presence.svelte.ts';
 
   /** `isAfterSession`: the session bar stands under the islands too, so this stands under it. */
-  const { presence, isAfterSession }: { presence: Presence; isAfterSession: boolean } = $props();
+  /** `end`: where the note ends, from the top of what holds it; 0 while nobody is followed. */
+  let { presence, isAfterSession, end = $bindable(0) }: { presence: Presence; isAfterSession: boolean; end?: number } = $props();
   let stop = $state<HTMLElement | null>(null);
+  let note = $state<HTMLElement | null>(null);
+  $effect(() => {
+    const element = note;
+    void isAfterSession;
+    if (!element) { end = 0; return; }
+    const measure = () => (end = element.offsetTop + element.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  });
 
   $effect(() => {
     if (presence.brought === 0) return;
@@ -28,7 +40,7 @@
 </script>
 
 {#if presence.followed}
-  <CanvasIsland corner="top-center" class={['follow-bar', isAfterSession && 'after-session']} label={t('app.whiteboards.following_label')} data-board-following>
+  <CanvasIsland corner="top-center" class={['follow-bar', isAfterSession && 'after-session']} label={t('app.whiteboards.following_label')} bind:element={note} data-board-following>
     <Avatar name={presence.followed.name} size="sm" />
     <span class="words">{t('app.whiteboards.following_note', { name: firstName(presence.followed.name) })}</span>
     <span class="stop" bind:this={stop}><Button size="sm" onclick={() => (presence.following = undefined)}>{t('app.whiteboards.follow_stop')}</Button></span>

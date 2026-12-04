@@ -96,6 +96,8 @@
     inset: 0;
     overflow-y: auto;
     padding: calc(var(--sp-600) + var(--sp-200)) var(--sp-300) calc(var(--sp-600) + var(--sp-300));
+    /* Below the session bar where it stands under the islands (`--room-start`, the board's). */
+    padding-block-start: max(calc(var(--sp-600) + var(--sp-200)), calc(var(--room-start, var(--sp-600)) + var(--sp-200)));
     background: var(--bg-surface);
     display: grid;
     align-content: start;

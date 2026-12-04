@@ -120,6 +120,10 @@
   let sessionRoom = $state(0);
   /** Where the session bar ends, from the board's top: what stands under it starts there. */
   let sessionEnd = $state(0);
+  /** Where *You follow …* ends, from the board's top. */
+  let followEnd = $state(0);
+  /** Where the selection's room starts: below the session bar and the follow note where they stand lower than the islands (§11.2). */
+  const roomStart = $derived(Math.max(sessionEnd, followEnd));
   /** The new board's sheet (scene wnew): open on a board just made and still empty. */
   store.isBeginning = untrack(() => isNew) && writable && saved.length === 0;
 
@@ -211,7 +215,7 @@
   let menuRoom = $state<HTMLElement | null>(null);
 </script>
 
-<div class="board" data-board data-page-kind="work" data-presenting={presenting.isOn ? '' : undefined} bind:this={boardElement} style:--session-end={sessionEnd > 0 ? `${sessionEnd}px` : undefined}>
+<div class="board" data-board data-page-kind="work" data-presenting={presenting.isOn ? '' : undefined} bind:this={boardElement} style:--session-end={sessionEnd > 0 ? `${sessionEnd}px` : undefined} style:--room-start={roomStart > 0 ? `${roomStart}px` : undefined}>
   <!-- The drag's events on the whole frame, so a file let go on an island lands on the board (§8.2). -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
@@ -255,7 +259,7 @@
 
     <PeopleIsland {store} {presence} {sessionState} onpresent={() => void presenting.start(boardElement)} />
 
-    <FollowNote {presence} isAfterSession={!isSessionLevel && (!!sessionState.remaining || !!sessionState.voting || !!sessionState.privacy)} />
+    <FollowNote {presence} bind:end={followEnd} isAfterSession={!isSessionLevel && (!!sessionState.remaining || !!sessionState.voting || !!sessionState.privacy)} />
 
     <BoardNotes {store} />
 
@@ -308,13 +312,15 @@
   .menu-room {
     position: absolute;
     inset-inline: var(--sp-100);
-    inset-block-start: calc(var(--sp-200) + var(--density-control-md-min));
+    inset-block-start: max(calc(var(--sp-200) + var(--density-control-md-min)), var(--room-start, calc(var(--sp-200) + var(--density-control-md-min))));
     inset-block-end: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-300));
     pointer-events: none;
   }
   .menu-room[data-beside-pane] { inset-inline-end: calc(var(--sp-200) + min(var(--layout-pane-width), 100% - 2 * var(--sp-200)) + var(--sp-100)); }
   .session-room { position: absolute; inset-inline: var(--sp-200); block-size: 0; pointer-events: none; }
   .session-room[data-beside-pane] { inset-inline-end: calc(3 * var(--sp-200) + min(var(--layout-pane-width), calc(100% - 2 * var(--sp-200)))); }
+  /* An open pane stands over the list's end: its rows and their *Show* end before it. */
+  .stage[data-sheet] :global([data-board-list]) { padding-inline-end: calc(var(--sp-200) + min(var(--layout-pane-width), 100% - 2 * var(--sp-200)) + var(--sp-300)); }
   /* Following someone: a frame in their colour round the board (W-5). */
   .stage.following { box-shadow: inset 0 0 0 var(--bw-ring) var(--follow); }
 
@@ -334,6 +340,8 @@
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
     .session-room { inset-inline: var(--sp-100); }
+    /* A phone's pane is a sheet from the foot: the list keeps its width. */
+    .stage[data-sheet] :global([data-board-list]) { padding-inline-end: var(--sp-300); }
     .board :global(.top-left) { max-inline-size: calc(100% - 2 * var(--sp-100) - var(--sp-1600)); }
     .board :global(.bottom-left) { display: none; }
   }

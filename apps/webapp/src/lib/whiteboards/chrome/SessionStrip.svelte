@@ -35,8 +35,12 @@
   let bar = $state<HTMLElement | null>(null);
   $effect(() => {
     const element = bar;
+    // Standing level or below moves the bar without resizing it: measured again then too.
+    void isLevel; void isBeside;
     if (!element) { end = 0; return; }
-    const observer = new ResizeObserver(() => (end = element.offsetTop + element.offsetHeight));
+    const measure = () => (end = element.offsetTop + element.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   });

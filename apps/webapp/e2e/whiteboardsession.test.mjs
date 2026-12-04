@@ -129,6 +129,15 @@ async function chooseNote(page, id) {
 }
 const marks = (page, kind) => page.getByRole('application').locator(`[data-board-votes=${kind}]`);
 const sessionBar = (page) => page.locator('[data-board-session]');
+/** Chooses the note at the board's top and asserts that its bar stands clear of the session bar. */
+async function chosenClearOf(page, sessionBarOf) {
+  await chooseNote(page, 's1');
+  const chosenBar = page.locator('[data-board-bar]');
+  await chosenBar.locator('[data-bar]').first().waitFor({ timeout: 5_000 });
+  const [a, b] = [await chosenBar.boundingBox(), await sessionBarOf.boundingBox()];
+  const apart = a.y >= b.y + b.height || a.y + a.height <= b.y || a.x >= b.x + b.width || a.x + a.width <= b.x;
+  assert.ok(apart, `the selection's bar (${JSON.stringify(a)}) lies on the session bar (${JSON.stringify(b)})`);
+}
 const close = (people) => Promise.all(people.map(({ context }) => context.close()));
 /** The acts, the clock and the bold words of a bar that stand past its edge or are cut short. */
 const cutIn = (bar) => bar.evaluate((element) => {
@@ -218,6 +227,34 @@ test('chromium: at 820 beside the open pane the session bar cuts none of a timer
   assert.deepEqual(await cutIn(bar), [], 'the session bar cuts these');
   const [paneBox, barBox] = [await pane.boundingBox(), await bar.boundingBox()];
   assert.ok(barBox.x + barBox.width <= paneBox.x, 'the session bar stands under the pane');
+  await chosenClearOf(page, bar);
+  await page.keyboard.press('Escape');
+  // As a list, the first frame's heading starts under the session bar and every *Show* ends before the pane.
+  await page.locator('[data-board-menu]').click();
+  await page.getByRole('menuitem', { name: 'Show as a list' }).click();
+  const heading = page.getByRole('heading', { name: /^Went well/u });
+  await heading.waitFor({ timeout: 5_000 });
+  const [head, under] = [await heading.boundingBox(), await bar.boundingBox()];
+  assert.ok(head.y >= under.y + under.height, `the list's first heading (from ${head.y}) lies under the session bar (to ${under.y + under.height})`);
+  const shows = await page.locator('[data-board-list]').getByRole('button', { name: 'Show' }).evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().right));
+  const paneStart = (await pane.boundingBox()).x;
+  assert.ok(shows.length > 0 && shows.every((right) => right <= paneStart), `a row's Show lies under the pane (${shows.join(', ')} past ${paneStart})`);
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+test('chromium: at 1440 with the pane open, a chosen note\'s bar stands clear of the session bar under the islands (UC-CNV-05 check 5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }]);
+  t.after(() => close(people));
+  const [{ page }] = people;
+  await page.locator('[data-board-sheet=session]').click();
+  const pane = page.locator('[data-board-part=session]');
+  await pane.getByRole('button', { name: 'Start the timer' }).click();
+  await pane.getByRole('button', { name: 'Start a vote' }).click();
+  await pane.getByRole('switch', { name: 'Cover new notes for others' }).check();
+  const bar = sessionBar(page);
+  await bar.getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
+  await chosenClearOf(page, bar);
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
