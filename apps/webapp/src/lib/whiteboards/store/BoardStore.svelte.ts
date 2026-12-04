@@ -63,7 +63,7 @@ import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
 import { landAside, landingPoint, placed } from './placing.ts';
-import { coveredOut } from './cover.ts';
+import { coveredOut, coveredFor } from './cover.ts';
 import { fitShown } from './reveal.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
@@ -116,7 +116,8 @@ export class BoardStore {
   /** Who put each note on the board, by account, as the live document knows it (`Board.makerOf`). */
   makers = $state.raw<ReadonlyMap<string, string>>(new Map());
   /** The objects private mode covers for this person: put while it was on, by someone else (§10.2). */
-  covered = $state.raw<ReadonlySet<string>>(new Set());
+  // Derived, not set with a change: the account can arrive after the board (§10.2).
+  covered = $derived<ReadonlySet<string>>(coveredFor(this.elements, this.model, actor.account?.id));
   selected = $state<string[]>([]);
   status = $state<LiveStatus | 'reading'>('connecting');
   failedAttempts = $state(0);
@@ -631,8 +632,6 @@ export class BoardStore {
       const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
       return by ? [[e.id, by] as const] : [];
     }));
-    const me = actor.account?.id;
-    this.covered = new Set(this.elements.filter((e) => model.isCovered(e.id) && model.makerOf(e.id) !== me).map((e) => e.id));
     this.#wasSaver = this.writable && this.isLive && this.#isSaver();
     if (this.#wasSaver && this.model.seeder === undefined) this.#schedule();
   }

@@ -242,6 +242,14 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   assert.equal(await moderator.getByRole('application').getByText('Secret plan').count(), 0, 'a duplicate shows covered words');
   await moderator.keyboard.press('Escape');
 
+  // On a reload the account may answer after the board stands: until it does, every covered note
+  // stays covered, and then the maker's own show their words.
+  const held = (route) => participant.getByRole('application').locator('[data-board-covered]').first().waitFor({ timeout: 20_000 }).then(() => route.fallback());
+  await people[1].context.route('**/api/v1/accounts/me', held);
+  await participant.reload();
+  await participant.getByRole('application').getByText('Secret plan').waitFor({ timeout: 20_000 });
+  await people[1].context.unroute('**/api/v1/accounts/me', held);
+
   await sessionBar(moderator).getByRole('button', { name: 'Reveal' }).click();
   await participant.getByText('Revealed. Every note shows its words.').first().waitFor({ timeout: 10_000 });
   for (const page of [moderator, reader]) await page.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
