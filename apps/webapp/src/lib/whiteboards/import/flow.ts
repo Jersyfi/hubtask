@@ -18,9 +18,18 @@ export type Step = 'source' | 'file' | 'converting' | 'preview' | 'failed';
 export type ValuesAs = 'TABLE' | 'NOTE_PER_ROW' | 'NOTE_PER_CELL';
 /** Where the objects go: on the board the dialog was opened from, or on a new board of its hub. */
 export type Target = 'this' | 'new';
-/** The tiles of the first step: a file, or a tool without an open format and the way out of it. */
-export const TILES = ['file', 'whiteboard', 'notes', 'table'] as const;
-export type Tile = (typeof TILES)[number];
+/** The first step's tiles for the files Hubtask reads (scene import), each with the endings it carries. */
+export const FORMAT_TILES = {
+  native: ['.json'],
+  excalidraw: ['.excalidraw'],
+  drawio: ['.drawio', '.xml'],
+  tldraw: ['.tldr'],
+  canvas: ['.canvas'],
+  outline: ['.opml', '.mm'],
+} as const satisfies Record<string, readonly string[]>;
+/** The tiles for a tool without an open format, each with the way out of it. */
+export const TOOL_TILES = ['whiteboard', 'notes', 'table'] as const;
+export type Tile = keyof typeof FORMAT_TILES | (typeof TOOL_TILES)[number];
 
 /**
  * Pictures drawn by themselves and a PDF are the board's to place. An SVG is read by the server:
@@ -32,6 +41,18 @@ export function placesItself(type: string): boolean {
 
 /** Whether the file's kind asks how its values arrive (*a table*, *one note per row*, *one note per cell*). */
 export const isValues = (format: string | undefined) => format === 'CSV' || format === 'TSV';
+
+/** A failure as the dialog says it; `tooMany` where the file makes more objects than a board holds. */
+export interface Failure { text: string; canRetry: boolean; tooMany?: { found: number; room: number } }
+
+/** The numbers of a file refused for making more objects than a board holds, read from its refusal. */
+export function tooManyOf(error: unknown): Failure['tooMany'] {
+  const refusal = error as { detailCode?: string; params?: Readonly<Record<string, string>> } | undefined;
+  if (refusal?.detailCode !== 'whiteboards.convert_too_many_elements') return undefined;
+  const found = Number(refusal.params?.found ?? Number.NaN);
+  const room = Number(refusal.params?.room ?? Number.NaN);
+  return Number.isInteger(found) && Number.isInteger(room) ? { found, room } : undefined;
+}
 
 /** What a board still holds: objects, and pictures and files. */
 export interface Room { objects: number; files: number }
@@ -93,7 +114,7 @@ export interface FlowHost {
   /** The objects put on this board, or made a board of; answers whether it was done. */
   put(conversion: WhiteboardConversion, target: Target, fileName: string): Promise<boolean>;
   /** A failure in the reader's words, and whether trying again can pass. */
-  failure(error: unknown): { text: string; canRetry: boolean };
+  failure(error: unknown): Failure;
   /** The flow's own refusals before a byte leaves. */
   words: { empty: string; tooLarge: (limit: number) => string; held: string };
   changed(): void;
@@ -101,7 +122,8 @@ export interface FlowHost {
 
 export interface FlowState {
   step: Step;
-  tile: Tile;
+  /** The tile chosen in the first step, if any: the file step says its way. */
+  tile: Tile | undefined;
   file?: File;
   phase: 'upload' | 'read';
   sent: number;
@@ -109,7 +131,7 @@ export interface FlowState {
   conversion?: WhiteboardConversion;
   valuesAs: ValuesAs;
   target: Target;
-  failure?: { text: string; canRetry: boolean };
+  failure?: Failure;
   isPutting: boolean;
   isClosed: boolean;
 }
@@ -124,7 +146,7 @@ export class ImportFlow {
 
   constructor(host: FlowHost, target: Target = 'this') {
     this.#host = host;
-    this.state = { step: 'source', tile: 'file', phase: 'upload', sent: 0, total: 0, valuesAs: 'TABLE', target, isPutting: false, isClosed: false };
+    this.state = { step: 'source', tile: undefined, phase: 'upload', sent: 0, total: 0, valuesAs: 'TABLE', target, isPutting: false, isClosed: false };
   }
 
   #set(patch: Partial<FlowState>): void {
@@ -132,8 +154,8 @@ export class ImportFlow {
     this.#host.changed();
   }
 
-  /** A tile chosen and *Next*: the file step, with the tile's way. */
-  next(tile: Tile): void {
+  /** *Next*, with the tile chosen if one is: the file step, with that tile's way. */
+  next(tile: Tile | undefined): void {
     this.#set({ tile, step: 'file' });
   }
 

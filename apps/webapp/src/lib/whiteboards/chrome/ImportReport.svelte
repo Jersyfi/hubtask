@@ -8,16 +8,12 @@
 
   import { messages, t } from '../../i18n/i18n.svelte.ts';
   import type { Report } from '../import/flow.ts';
+  import { kindWords } from '../import/kinds.ts';
 
   const { report }: { report: Report } = $props();
 
   /** A number as a message's parameter: the message writes it as the reader's locale writes numbers. */
   const count = (n: number) => n;
-  /** A kind this build does not name is counted as objects from a newer Hubtask. */
-  const kindWords = (kind: string, n: number) => {
-    const code = `app.whiteboards.import_count_${kind.toLowerCase()}`;
-    return messages.has(code) ? t(code, { count: count(n) }) : t('app.whiteboards.import_count_unknown', { count: count(n) });
-  };
   /** A row's sentence; a code this build does not know is said by its count alone, never left out. */
   const rowWords = (row: { code: string; count: number; sources?: readonly string[] }) => {
     const code = `app.whiteboards.import_report_${row.code}`;
@@ -30,7 +26,7 @@
 
 <div class="report" data-board-import-report>
   <Callout tone="success" icon="check" title={t('app.whiteboards.import_brought', { count: count(report.brought) })}>
-    <p class="words">{report.counts.map((each) => kindWords(each.kind, each.count)).join(t('app.whiteboards.import_list_joiner'))}</p>
+    <p class="words">{t('app.whiteboards.import_brought_words', { list: report.counts.map((each) => kindWords(messages, each.kind, each.count)).join(t('app.whiteboards.import_list_joiner')) })}</p>
   </Callout>
   {#if report.approximated.length > 0}
     <Callout tone="warning" icon="triangle-alert" title={t('app.whiteboards.import_approximated', { count: count(approximated) })}>

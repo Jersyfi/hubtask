@@ -5,11 +5,12 @@
   // from, the file, read by the server once uploaded, its objects drawn small with their counts and
   // the report before anything is made, then put on this board as one step or made a new board.
   // Pictures and a PDF leave for the board's own placing. The states live in `import/flow.ts`.
-  import { Banner, Button, ChoiceCards, Dialog, ProgressBar, StepBar, UploadField, ViewSwitcher, type DialogAction } from '@hubtask/design-system/components';
+  import { Badge, Banner, Button, ChoiceCards, Dialog, Icon, ProgressBar, StepBar, UploadField, ViewSwitcher, type DialogAction } from '@hubtask/design-system/components';
   import { MAX_ELEMENTS, type Element } from '@hubtask/whiteboard';
   import { untrack } from 'svelte';
 
   import { manifest } from '../../../data/capabilities.svelte.ts';
+  import { containers } from '../../../data/containers.svelte.ts';
   import { engine } from '../../../data/engine.ts';
   import { mediaPath, media } from '../../../data/media.svelte.ts';
   import { uploadLimitOf } from '../../../data/media.ts';
@@ -18,7 +19,8 @@
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
   import FailureNote from '../../../frame/FailureNote.svelte';
   import { renderProblem } from '../../../problem.ts';
-  import { ImportFlow, TILES, isValues, reportOf, type FlowState, type Tile, type ValuesAs } from '../../import/flow.ts';
+  import { FORMAT_TILES, ImportFlow, TOOL_TILES, isValues, reportOf, titleOf, tooManyOf, type FlowState, type Tile, type ValuesAs } from '../../import/flow.ts';
+  import { kindIcon, kindWords } from '../../import/kinds.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
   import { limitsOf } from '../../store/size.ts';
   import ImportPreview from '../ImportPreview.svelte';
@@ -52,7 +54,8 @@
       failure: (error) => {
         const rendered = renderProblem(error as never, messages);
         const e = error as { detailCode?: string; kind?: string; status?: number };
-        return { text: rendered.message, canRetry: RETRIED.has(e.detailCode ?? '') || (e.kind !== undefined && e.kind !== 'problem') || (e.status ?? 0) >= 500 };
+        const tooMany = tooManyOf(error);
+        return { text: rendered.message, canRetry: RETRIED.has(e.detailCode ?? '') || (e.kind !== undefined && e.kind !== 'problem') || (e.status ?? 0) >= 500, ...(tooMany ? { tooMany } : {}) };
       },
       words: {
         empty: t('app.whiteboards.upload_empty'),
@@ -63,7 +66,7 @@
     });
   let shown = $state<FlowState>({ ...flow.state });
 
-  let tile = $state<Tile>('file');
+  let tile = $state<Tile | undefined>(undefined);
   const steps = $derived([
     { id: 'source', label: t('app.whiteboards.import_step_source') },
     { id: 'file', label: t('app.whiteboards.import_step_file') },
@@ -71,12 +74,18 @@
     { id: 'done', label: t('app.whiteboards.import_step_done') },
   ]);
   const current = $derived(shown.step === 'source' ? 'source' : shown.step === 'preview' ? 'preview' : 'file');
-  const tiles = $derived(TILES.map((value) => ({
+  const tileOf = (value: Tile) => ({
     value,
     label: t(`app.whiteboards.import_tile_${value}`),
-    description: t(`app.whiteboards.import_tile_${value}_about`),
-    icon: ({ file: 'file', whiteboard: 'frame', notes: 'sticky-note', table: 'table' } as const)[value],
-  })));
+    ...(messages.has(`app.whiteboards.import_tile_${value}_about`) ? { description: t(`app.whiteboards.import_tile_${value}_about`) } : {}),
+    summary: t(`app.whiteboards.import_tile_${value}_arrives`),
+  });
+  const tileGroups = $derived([
+    { label: t('app.whiteboards.import_formats'), options: (Object.entries(FORMAT_TILES) as [Tile, readonly string[]][]).map(([value, endings]) => ({ ...tileOf(value), icon: 'file' as const, chips: endings })) },
+    { label: t('app.whiteboards.import_tools'), options: TOOL_TILES.map((value) => ({ ...tileOf(value), icon: ({ whiteboard: 'frame', notes: 'sticky-note', table: 'table' } as const)[value] })) },
+  ]);
+  /** The way the file step says for the tile chosen: a tool's way out of it, a format's what arrives. */
+  const wayOf = (value: Tile) => t((TOOL_TILES as readonly string[]).includes(value) ? `app.whiteboards.import_tile_${value}_way` : `app.whiteboards.import_tile_${value}_arrives`);
   const hint = $derived(limit === undefined ? t('app.whiteboards.import_file_hint') : t('app.whiteboards.import_file_hint_limit', { limit: size(limit) }));
 
   const conversion = $derived(shown.conversion);
@@ -92,6 +101,8 @@
   ]);
   const valuesChoices = $derived((['TABLE', 'NOTE_PER_ROW', 'NOTE_PER_CELL'] as const).map((id) => ({ id, label: t(`app.whiteboards.import_values_${id.toLowerCase()}`) })));
   const putLabel = $derived(shown.target === 'new' ? t('app.whiteboards.import_make') : t('app.whiteboards.import_put_button', { count: count(conversion?.elements.length ?? 0) }));
+
+  const tooMany = $derived(shown.step === 'failed' ? shown.failure?.tooMany : undefined);
 
   $effect(() => {
     if (shown.isClosed) untrack(() => { store.isImporting = false; });
@@ -111,25 +122,26 @@
           ...(overflowWords ? { disabledReason: overflowWords } : (conversion?.elements.length ?? 0) === 0 ? { disabledReason: t('app.whiteboards.import_nothing') } : {}),
         }
       : shown.step === 'failed' && shown.failure?.canRetry ? { label: t('app.whiteboards.import_retry'), onclick: (): void => flow.retry() }
-        : undefined,
+        : shown.step === 'failed' ? { label: t('app.whiteboards.import_close'), onclick: (): void => { store.isImporting = false; } }
+          : undefined,
   );
 </script>
 
-<Dialog size="l" bind:isOpen={store.isImporting} title={t('app.whiteboards.import_title')} dismissLabel={t('app.links.cancel')} onClose={() => flow.close()} {primary}>
+<Dialog size="l" bind:isOpen={store.isImporting} title={tooMany ? t('app.whiteboards.import_too_big_title') : t('app.whiteboards.import_title')} dismissLabel={t('app.links.cancel')} onClose={() => flow.close()} {primary}>
   <div class="body" data-board-import={shown.step}>
-    <StepBar label={t('app.whiteboards.import_steps')} {steps} {current} doneLabel={t('app.whiteboards.import_step_done_said')} />
+    {#if !tooMany}<StepBar label={t('app.whiteboards.import_steps')} {steps} {current} doneLabel={t('app.whiteboards.import_step_done_said')} />{/if}
     {#if shown.step === 'source' || shown.step === 'file'}
-      {#if shown.step === 'file' && shown.tile !== 'file'}
-        <Banner tone="info" title={t(`app.whiteboards.import_tile_${shown.tile}`)}>{t(`app.whiteboards.import_tile_${shown.tile}_way`)}</Banner>
+      {#if shown.step === 'file' && shown.tile}
+        <Banner tone="info" title={t(`app.whiteboards.import_tile_${shown.tile}`)}>{wayOf(shown.tile)}</Banner>
       {/if}
       <UploadField variant="target" label={t('app.whiteboards.import_file')} {hint} chooseLabel={t('app.whiteboards.import_choose')} dropLabel={t('app.whiteboards.import_drop_here')} onChoose={(file) => flow.choose(file)} />
       {#if shown.step === 'source'}
-        <ChoiceCards label={t('app.whiteboards.import_from')} options={tiles} layout="grid" size="sm" mark="dot" bind:value={() => tile, (value) => (tile = value as Tile)} />
+        <ChoiceCards label={t('app.whiteboards.import_from')} isLabelHidden groups={tileGroups} layout="grid" size="sm" mark="dot" bind:value={() => tile ?? '', (value) => (tile = value as Tile)} />
       {/if}
     {:else if shown.step === 'converting'}
       <div class="file">
-        <span class="name" dir="auto">{shown.file?.name}</span>
-        <span class="quiet">{size(shown.file?.size ?? 0)}</span>
+        <span class="glyph" aria-hidden="true"><Icon name="file" /></span>
+        <span class="named"><span class="name" dir="auto">{shown.file?.name}</span><span class="quiet">{size(shown.file?.size ?? 0)}</span></span>
       </div>
       {#if shown.phase === 'upload'}
         <ProgressBar label={t('app.whiteboards.import_uploading')} value={shown.total > 0 ? Math.round((shown.sent / shown.total) * 100) : 0} valueLabel={t('app.whiteboards.import_sent', { sent: size(shown.sent), total: size(shown.total) })} />
@@ -140,18 +152,25 @@
       <div class="preview">
         <div class="left">
           <ImportPreview elements={conversion.elements as Element[]} label={t('app.whiteboards.import_preview_said', { count: count(conversion.elements.length), name: shown.file?.name ?? '' })} />
-          <p class="quiet">{t('app.whiteboards.import_recognised', { format: t(`app.whiteboards.import_format_${conversion.format.toLowerCase()}`) })}</p>
+          <div class="chips" data-board-import-chips>
+            <Badge tone="success" size="sm">{t('app.whiteboards.import_recognised', { format: t(`app.whiteboards.import_format_${conversion.format.toLowerCase()}`) })}</Badge>
+            {#each report.counts as each (each.kind)}<Badge size="sm" icon={kindIcon(each.kind)}>{kindWords(messages, each.kind, each.count)}</Badge>{/each}
+          </div>
           {#if isValues(conversion.format)}
             <div class="ask"><span class="caption" aria-hidden="true">{t('app.whiteboards.import_values')}</span>
               <ViewSwitcher label={t('app.whiteboards.import_values')} views={valuesChoices} selected={shown.valuesAs} onselect={(id) => flow.valuesAs(id as ValuesAs)} /></div>
           {/if}
           <div class="ask"><span class="caption" aria-hidden="true">{t('app.whiteboards.import_target')}</span>
-            <ViewSwitcher label={t('app.whiteboards.import_target')} views={targets} selected={shown.target} onselect={(id) => flow.target(id as 'this' | 'new')} /></div>
+            <ViewSwitcher label={t('app.whiteboards.import_target')} views={targets} selected={shown.target} onselect={(id) => flow.target(id as 'this' | 'new')} />
+            {#if shown.target === 'new'}<span class="quiet">{t('app.whiteboards.import_target_new_where', { hub: containers.find(store.board.hub_id)?.name ?? '', title: titleOf(conversion.title, shown.file?.name ?? '') })}</span>{/if}</div>
           {#if overflowWords}<FailureNote problem={`${overflowWords} ${t('app.whiteboards.import_nothing_cut')}`} />{/if}
           {#if shown.failure}<FailureNote problem={shown.failure.text} />{/if}
         </div>
         <ImportReport {report} />
       </div>
+    {:else if tooMany}
+      <Banner tone="danger" title={t('app.whiteboards.import_too_big_found', { count: tooMany.found })}>{t('app.whiteboards.import_too_big_body', { count: tooMany.found, name: shown.file?.name ?? '', room: tooMany.room })}</Banner>
+      <p class="quiet">{t('app.whiteboards.import_too_big_hint')}</p>
     {:else if shown.step === 'failed' && shown.failure}
       <p class="name" dir="auto">{t('app.whiteboards.import_failed', { name: shown.file?.name ?? '' })}</p>
       <FailureNote problem={shown.failure.text} />
@@ -165,7 +184,18 @@
 
 <style>
   .body { display: grid; gap: var(--sp-200); }
-  .file { display: flex; gap: var(--sp-100); align-items: baseline; }
+  .file {
+    display: flex;
+    gap: var(--sp-200);
+    align-items: center;
+    padding: var(--sp-200);
+    border: var(--bw-hairline) solid var(--border-subtle);
+    border-radius: var(--r-lg);
+    background: var(--bg-surface);
+  }
+  .glyph { display: inline-grid; place-items: center; inline-size: var(--sp-500); block-size: var(--sp-500); border-radius: var(--r-md); background: var(--bg-surface-sunken); color: var(--text-secondary); }
+  .named { display: grid; gap: var(--sp-050); min-inline-size: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--sp-050); }
   .name { margin: 0; font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
   .quiet { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
   .grow { flex: 1; }

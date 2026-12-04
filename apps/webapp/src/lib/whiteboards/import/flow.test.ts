@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import type { WhiteboardConversion } from '@hubtask/sync-engine';
 import type { Element } from '@hubtask/whiteboard';
 
-import { ImportFlow, overflowOf, placedAt, placesItself, reportOf, titleOf, type FlowHost, type Target, type ValuesAs } from './flow.ts';
+import { ImportFlow, overflowOf, placedAt, placesItself, reportOf, titleOf, tooManyOf, type FlowHost, type Target, type ValuesAs } from './flow.ts';
 
 const conversion = (elements: number, extra: Partial<WhiteboardConversion> = {}): WhiteboardConversion => ({
   format: 'EXCALIDRAW', title: null, width: 400, height: 200, files: [],
@@ -194,4 +194,21 @@ test('a new board is named by the file\'s own title, else by the file\'s name', 
   assert.equal(titleOf(undefined, 'Plan.whiteboard.zip'), 'Plan');
   assert.equal(titleOf(undefined, 'v1.2 plan.drawio'), 'v1.2 plan');
   assert.equal(titleOf('', '.canvas'), '.canvas');
+});
+
+// UC-CNV-11 check 5: a file past what a board holds is said with its numbers, as scene import draws it.
+test('a refusal for too many objects gives its numbers; any other refusal gives none', () => {
+  assert.deepEqual(tooManyOf({ detailCode: 'whiteboards.convert_too_many_elements', params: { found: '7412', room: '5000', maximum: '5000' } }), { found: 7412, room: 5000 });
+  assert.equal(tooManyOf({ detailCode: 'whiteboards.convert_too_many_files', params: { found: '600', maximum: '500' } }), undefined);
+  assert.equal(tooManyOf({ detailCode: 'whiteboards.convert_too_many_elements', params: {} }), undefined);
+  assert.equal(tooManyOf(new Error('offline')), undefined);
+});
+
+test('Next without a tile chosen leads to the file step with no way said', () => {
+  const { host } = hostOf();
+  const flow = new ImportFlow(host);
+  assert.equal(flow.state.tile, undefined);
+  flow.next(undefined);
+  assert.equal(flow.state.step, 'file');
+  assert.equal(flow.state.tile, undefined);
 });

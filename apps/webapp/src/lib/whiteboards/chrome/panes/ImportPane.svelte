@@ -13,7 +13,7 @@
 </script>
 
 <p class="quiet">{t(imported.target === 'new' ? 'app.whiteboards.import_pane_new' : 'app.whiteboards.import_pane_this', { when: formatDateTime(imported.at, messages.locale), count: total })}</p>
-{#if imported.unplaced > 0}<p class="quiet">{t('app.whiteboards.carried_unplaced', { count: String(imported.unplaced) })}</p>{/if}
+{#if imported.unplaced > 0}<p class="quiet">{t('app.whiteboards.carried_unplaced', { count: imported.unplaced })}</p>{/if}
 <ImportReport report={imported.report} />
 
 <style>

@@ -1737,7 +1737,7 @@ export class BoardStore {
     const carried = new Set(next.flatMap((e) => ((e.kind === 'IMAGE' || e.kind === 'FILE') && e.media_id ? [e.media_id] : [])));
     const unplaced = await placeCarried(next, (id) => whiteboards.placeMedia(this.board.id, id));
     this.fileCount += carried.size - unplaced.length;
-    const said = t('app.whiteboards.import_put', { count: String(next.length) });
+    const said = t('app.whiteboards.import_put', { count: next.length });
     this.history.stopCapturing();
     const isPut = this.putAll(next, said, true);
     this.history.stopCapturing();
@@ -1749,7 +1749,7 @@ export class BoardStore {
     this.imported = { name: fileName, at, target, report, ids: next.map((e) => e.id), unplaced: unplaced.length };
     void this.openPane('import');
     toast.show({ text: said, tone: 'success', undo: () => this.undo() });
-    if (unplaced.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: String(unplaced.length) }), tone: 'warning' });
+    if (unplaced.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: unplaced.length }), tone: 'warning' });
     return true;
   }
 
@@ -1761,7 +1761,7 @@ export class BoardStore {
     this.model.remove(ids);
     this.history.stopCapturing();
     this.selected = this.selected.filter((id) => !ids.includes(id));
-    toast.show({ text: t('app.whiteboards.import_taken_back', { count: String(ids.length) }), tone: 'info', undo: () => this.undo() });
+    toast.show({ text: t('app.whiteboards.import_taken_back', { count: ids.length }), tone: 'info', undo: () => this.undo() });
   }
 
   /** A board point in the window's pixels: where a small menu opens for it. */

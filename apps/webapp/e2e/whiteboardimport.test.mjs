@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// The import on the screen (specification-client.md §9.1, §15.2): UC-CNV-11 checks 1, 3 and 10.
-// *Insert* › *Import …* opens the dialog, by the keyboard too; a file chosen is uploaded once as an
-// import and read by the server, its objects drawn small with their number by kind and the report
+// The import on the screen (specification-client.md §9.1, §15.2): UC-CNV-11 checks 1, 3, 5 and 10.
+// *Insert* › *Import …* opens the dialog, by the keyboard too; its first step offers the files
+// Hubtask reads and the tools without an open file, and a tile and Next say its way; a file chosen
+// is uploaded once as an import and read by the server, its objects drawn small with their number
+// by kind and the report
 // before anything is made; *Bring in* puts them on the open board as one step one undo takes back,
 // the report kept in the pane; a picture and a PDF leave for the board's own placing; values read
 // again as one note per row; a busy server said with Try again, which reads the upload again
 // without sending its bytes; a refusal said in the board's words; a file past the open board's
-// room offers no *Bring in* and is made a new board; a reader is offered no *Import …*. The files
+// room offers no *Bring in* and is made a new board; a file past what any board holds is refused
+// with its numbers as the reader writes them; a reader is offered no *Import …*. The files
 // are the converter's own test files; what the server answers for them is stubbed, as every walk's
 // answer is (e2e/AGENTS.md), and the conversion itself is proven against the server by
 // test/integration/whiteboard_convert_test.go. Mouse and keyboard; Chromium.
@@ -187,8 +190,12 @@ test('chromium: Import … reads a file, shows it small with its counts and repo
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Bring a board in' });
   await dialog.waitFor({ timeout: 5_000 });
-  // Step one: where the board comes from, the tools without an open format with their honest way.
-  assert.match(await dialog.textContent(), /Another online whiteboard.*There: Export → PDF, one frame per page/u);
+  // Step one: where the board comes from, the files Hubtask reads with what arrives, and the tools
+  // without an open format with their honest way.
+  const first = (await dialog.textContent()).replace(/\s+/gu, ' ');
+  assert.match(first, /Files Hubtask reads.*draw\.io.*Compressed or not.*Shapes, connectors with their labels, one frame per page.*\.drawio.*\.xml/u);
+  assert.match(first, /From a tool without an open file.*Another online whiteboard.*There: Export → PDF, one frame per page/u);
+  assert.equal(await dialog.getByRole('radio').count(), 9, 'six files Hubtask reads and three tools');
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
   await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });
   // Uploaded once as an import, read once by its upload, for no board: nothing is placed before Put.
@@ -198,7 +205,10 @@ test('chromium: Import … reads a file, shows it small with its counts and repo
   assert.deepEqual(Object.keys(converts[0][2]), ['media_id']);
   const text = (await dialog.textContent()).replace(/\s+/gu, ' ');
   assert.match(text, /Recognised from its content: draw\.io/u);
-  assert.match(text, /Brought in · 9 5 shapes, 2 connectors, 2 frames/u);
+  // The kind recognised and the counts by kind as chips under the drawing, then the report's three parts.
+  const chips = (await dialog.locator('[data-board-import-chips]').innerText()).replace(/\s+/gu, ' ');
+  assert.match(chips, /Recognised from its content: draw\.io 5 shapes 2 connectors 2 frames/u);
+  assert.match(text, /Brought in · 9 5 shapes, 2 connectors, 2 frames\./u);
   assert.match(text, /Approximated · 5 2 outlines the board lacks became rectangles; their words stay\. \(bpmn\.task\)/u);
   assert.match(text, /1 connector lost its bends and runs by its route\./u);
   assert.match(text, /Left out · 1 1 object's own attributes or tags\./u);
@@ -254,7 +264,7 @@ test('chromium: values are read again as one note per row from the same upload',
   await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });
   assert.match(await dialog.textContent(), /1 table/u);
   await dialog.getByRole('radio', { name: 'One note per row' }).click();
-  await dialog.getByText('2 notes').waitFor({ timeout: 10_000 });
+  await dialog.getByText('2 notes', { exact: true }).waitFor({ timeout: 10_000 });
   const converts = server.sent.filter(([what]) => what === 'convert');
   assert.deepEqual(converts.map(([, , body]) => body.values_as ?? 'TABLE'), ['TABLE', 'NOTE_PER_ROW']);
   assert.equal(new Set(converts.map(([, , body]) => body.media_id)).size, 1, 'the same upload is read again');
@@ -305,6 +315,35 @@ test('chromium: a file past the open board\'s room offers no Bring in; nothing i
   assert.deepEqual(server.sent.filter(([what]) => what === 'make'), [['make', 'Anmeldefluss', 9]]);
   await page.locator('[data-board-side]').getByText('Import · flow.drawio').waitFor({ timeout: 10_000 });
   assert.match(await page.locator('[data-board-side]').textContent(), /9 objects onto the new whiteboard/u);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a tile and Next say the tile\'s way above the file field', async (t) => {
+  const { page, context, failures } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await dialog.getByRole('radio', { name: /^Outline/u }).check();
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await dialog.locator('[data-board-import="file"]').waitFor({ timeout: 5_000 });
+  assert.match((await dialog.textContent()).replace(/\s+/gu, ' '), /Outline A tree, laid out to the right/u);
+  await dialog.getByRole('button', { name: 'Choose a file' }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a file past what any board holds is refused with its numbers as the reader writes them; nothing is cut (UC-CNV-11 check 5)', async (t) => {
+  const server = serverOf({ 'drawing.excalidraw': [problem(422, 'whiteboards.convert_too_many_elements', { found: '7412', room: '5000', maximum: '5000' })] });
+  const { page, context, failures } = await open(await sharedChromium(t), { server });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('drawing.excalidraw', ''));
+  const refusal = page.getByRole('dialog', { name: 'This file is too large for a whiteboard' });
+  await refusal.waitFor({ timeout: 10_000 });
+  const text = (await refusal.textContent()).replace(/\s+/gu, ' ');
+  assert.match(text, /7,412 objects are in “drawing\.excalidraw”\. A whiteboard holds 5,000\. Nothing was brought in\./u);
+  assert.match(text, /Split the drawing into two files and bring each in on a whiteboard of its own\. Nothing is cut\./u);
+  await refusal.getByRole('button', { name: 'Close' }).last().waitFor({ timeout: 5_000 });
+  await refusal.getByRole('button', { name: 'Choose another file' }).click();
+  await page.getByRole('dialog', { name: 'Bring a board in' }).getByRole('button', { name: 'Choose a file' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 
