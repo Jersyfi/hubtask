@@ -1803,7 +1803,8 @@ export class BoardStore {
     this.history.stopCapturing();
     this.selected = this.selected.filter((id) => !ids.includes(id));
     this.#importGone();
-    toast.show({ text: t('app.whiteboards.import_taken_back', { count: ids.length }), tone: 'info', undo: () => this.undo() });
+    // On a phone the sheet says it ("None of these objects …"), where a toast would cover its words.
+    if (!viewport.isCompact) toast.show({ text: t('app.whiteboards.import_taken_back', { count: ids.length }), tone: 'info', undo: () => this.undo() });
   }
 
   /** A board point in the window's pixels: where a small menu opens for it. */
