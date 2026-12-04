@@ -20,6 +20,7 @@
   import { formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import BoardCard from './BoardCard.svelte';
+  import { coveredFor, savedCovers } from './store/cover.ts';
   import BoardTemplates, { STARTS, type BoardStart } from './BoardTemplates.svelte';
 
   type Comment = WhiteboardCommentList['data'][number];
@@ -67,15 +68,15 @@
   });
 
   /** The objects of the boards a comment names the reader on, for the words of the object it is pinned to. */
-  let wordsAt = $state<Record<string, Record<string, { kind: string; text: string }>>>({});
+  let wordsAt = $state<Record<string, Record<string, { id: string; kind: string; text: string; covered_by?: string }>>>({});
   const named = $derived([...new Set(toYou.filter((each) => each.thread.element_id).map((each) => each.board.id))].join(','));
   $effect(() => {
     const ids = named === '' ? [] : named.split(',');
     return untrack(() => {
       const stops = ids.map((id) => engine.subscribe<WhiteboardRead>({ path: boardPath(id) }, (next) => {
         if (next.status !== 'ready') return;
-        const objects = (next.data.elements ?? []) as readonly { id: string; kind: string; text?: string | null }[];
-        wordsAt = { ...wordsAt, [id]: Object.fromEntries(objects.map((e) => [e.id, { kind: e.kind, text: e.text ?? '' }])) };
+        const objects = (next.data.elements ?? []) as readonly { id: string; kind: string; text?: string | null; covered_by?: string }[];
+        wordsAt = { ...wordsAt, [id]: Object.fromEntries(objects.map((e) => [e.id, { id: e.id, kind: e.kind, text: e.text ?? '', covered_by: e.covered_by }])) };
       }));
       return () => stops.forEach((stop) => stop());
     });
@@ -84,7 +85,8 @@
   const short = (words: string) => (words.length > 40 ? `${words.slice(0, 39).trimEnd()} …` : words);
   function whereOf(each: ToYou<Comment> & { board: Whiteboard }): string {
     const object = each.thread.element_id ? wordsAt[each.board.id]?.[each.thread.element_id] : undefined;
-    if (!object?.text) return each.board.title;
+    // A note private mode covers for the reader names its board alone, as the board draws it (§10.2).
+    if (!object?.text || coveredFor([object], savedCovers([object]), actor.account?.id).size > 0) return each.board.title;
     return t(object.kind === 'FRAME' ? 'app.product_home.boards_comment_in' : 'app.product_home.boards_comment_on', { board: each.board.title, words: short(object.text) });
   }
   const peopleOf = (board: Whiteboard) =>
