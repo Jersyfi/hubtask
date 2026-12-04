@@ -71,7 +71,7 @@ test('chromium: a level is inserted between two others with the shapes the rank 
   const table = page.getByRole('table', { name: 'Levels' });
   await table.getByRole('row').filter({ hasText: 'Epic' }).waitFor({ timeout: 10_000 });
   assert.deepEqual(
-    (await table.getByRole('row').locator('[role="cell"]:nth-child(3)').allInnerTexts()).map((text) => text.toLowerCase()),
+    (await table.getByRole('row').filter({ has: page.getByRole('cell') }).evaluateAll((rows) => rows.map((row) => row.cells[1].innerText))).map((text) => text.toLowerCase()),
     ['epic', 'task\nhubtask\'s own', 'work package\nhubtask\'s own', 'activity\nhubtask\'s own'],
     'the levels in rank order, the system ones marked',
   );
@@ -80,7 +80,7 @@ test('chromium: a level is inserted between two others with the shapes the rank 
   await nav.waitFor({ timeout: 5_000 });
 
   // Below Task the rank allows Work and Part: Task is a Work level, Work package a Part one. By the
-  // keyboard: the grip's menu inserts, and the new name field takes the focus.
+  // keyboard: the row's ⋯ menu inserts, and the new name field takes the focus.
   await table.getByRole('row').filter({ hasText: 'Task' }).getByRole('button', { name: 'More for Task' }).focus();
   await page.keyboard.press('Enter');
   const below = page.getByRole('menuitem', { name: 'Insert a level below' });
@@ -100,7 +100,32 @@ test('chromium: a level is inserted between two others with the shapes the rank 
   await table.getByRole('row').filter({ hasText: 'Story' }).waitFor({ timeout: 5_000 });
   const sent = written.find((each) => each.method === 'POST' && each.path === '/levels');
   assert.deepEqual(sent?.body, { key: 'story', name: 'Story', shape: 'TASK', icon: 'task', position: 2, standalone: false, nests: 0, board: false });
-  assert.equal(await table.getByRole('row').nth(3).locator('[role="cell"]').nth(1).innerText(), '3', 'Story stands third');
+  assert.equal(await table.getByRole('row').nth(3).getByRole('cell').first().innerText(), '3', 'Story stands third');
+  assert.deepEqual(errors(), []);
+});
+
+// The levels are drawn as every list of records in the settings is (feedback round 1): the same
+// head, rows and hover as the Entry types beside them.
+test('chromium: the levels table looks as the Entry types table does', async (t) => {
+  const { page, errors } = await editor(t);
+  const look = async (name) => {
+    const table = page.getByRole('table', { name, exact: true });
+    await table.getByRole('row').nth(1).waitFor({ timeout: 10_000 });
+    return table.evaluate((element) => {
+      const of = (node, ...keys) => Object.fromEntries(keys.map((key) => [key, getComputedStyle(node)[key]]));
+      const head = element.querySelector('th');
+      const cell = element.querySelector('tbody td');
+      return {
+        head: of(head, 'fontSize', 'fontWeight', 'textTransform', 'color', 'backgroundColor', 'paddingInlineStart'),
+        cell: of(cell, 'paddingInlineStart', 'borderBlockEndWidth', 'borderBlockEndColor'),
+        table: of(element, 'borderCollapse'),
+      };
+    });
+  };
+  const levels = await look('Levels');
+  await page.goto(page.url().replace('/administration/levels', '/administration/types'));
+  const types = await look('Entry types');
+  assert.deepEqual(levels, types, 'the levels table is drawn otherwise than the Entry types table');
   assert.deepEqual(errors(), []);
 });
 

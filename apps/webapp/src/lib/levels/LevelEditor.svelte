@@ -19,8 +19,8 @@
 
   import { tick, untrack } from 'svelte';
   import {
-    Button, Callout, Checkbox, EmptyState, Icon, IconButton, Input, LevelChip, Menu, Select, Spinner,
-    StateLozenge, Switch, type MenuItem,
+    Button, Callout, Checkbox, DataTable, EmptyState, Icon, IconButton, Input, LevelChip, Menu, Select, Spinner,
+    StateLozenge, Switch, type DataColumn, type MenuItem,
   } from '@hubtask/design-system/components';
   import { labelTokens } from '@hubtask/design-system';
   import type { IconName } from '@hubtask/design-system/icons';
@@ -93,6 +93,22 @@
   let newName = $state('');
   let newShape = $state('TASK');
   const offeredShapes = $derived(inserting === undefined ? [] : shapesAt(levels, inserting));
+
+  /** The design system's table of records: the levels in rank order, the insert row where it opens. */
+  const INSERT = '__insert';
+  type Row = { readonly key: string; readonly index: number; readonly level?: Level };
+  const tableRows = $derived.by<Row[]>(() => {
+    const rows: Row[] = levels.map((level, index) => ({ key: level.key, index, level }));
+    if (inserting !== undefined) rows.splice(inserting, 0, { key: INSERT, index: inserting });
+    return rows;
+  });
+  // The rank stands at a phone row's end, the shape under its name; the types give way first.
+  const columns = $derived<DataColumn[]>([
+    { id: 'rank', label: t('app.levels.column_rank'), priority: 2, isStatus: true },
+    { id: 'level', label: t('app.levels.column_level'), priority: 1 },
+    { id: 'shape', label: t('app.levels.column_shape'), priority: 2 },
+    { id: 'types', label: t('app.levels.column_types'), priority: 3 },
+  ]);
 
   /** The insert row opens and its name field takes the focus, from the foot and from a grip's menu alike. */
   async function insertAt(position: number) {
@@ -227,30 +243,39 @@
     {/if}
     <div class="duo" data-panel={current && draft && isMine(current) ? '' : undefined}>
       <div class="list">
-        <div class="tbl" role="table" aria-label={t('app.levels.title')} data-shaping={mayShape && !isWaiting ? '' : undefined}>
-          <div class="tr th" role="row">
-            {#if mayShape && !isWaiting}<span role="columnheader"></span>{/if}
-            <span role="columnheader">{t('app.levels.column_rank')}</span>
-            <span role="columnheader">{t('app.levels.column_level')}</span>
-            <span role="columnheader">{t('app.levels.column_shape')}</span>
-            <span role="columnheader" class="types">{t('app.levels.column_types')}</span>
-            {#if mayShape && !isWaiting}<span role="columnheader"></span>{/if}
-          </div>
-          {#each levels as level, index (level.key)}
-            {#if inserting === index}{@render insertRow()}{/if}
-            <div class="tr" role="row" data-level={level.key} data-selected={selected === level.key ? '' : undefined}>
-              {#if mayShape && !isWaiting && !isMine(level)}<span role="cell"></span>{/if}
-              {#if isMine(level)}
-                <!-- The grip is the keyboard's way to what a drag would do: its menu
-                     inserts beside the level and moves it within its shape. -->
-                <span role="cell" class="grip">
-                  <Menu label={t('app.page.more_for', { name: labelOf(level) })} items={rowMenu(level)} onselect={(id) => onRowMenu(level, index, id)}>
-                    {#snippet trigger(props)}<IconButton icon="grip-vertical" size="sm" tone="subtle" label={t('app.page.more_for', { name: labelOf(level) })} {...props} />{/snippet}
-                  </Menu>
+        <DataTable
+          label={t('app.levels.title')}
+          {columns}
+          rows={tableRows}
+          key={(row: Row) => row.key}
+          rowLabel={(row: Row) => (row.level ? labelOf(row.level) : t('app.levels.new_tag'))}
+          selected={selected ? [selected] : inserting !== undefined ? [INSERT] : []}
+          menu={(row: Row) => (row.level && isMine(row.level) ? { label: t('app.page.more_for', { name: labelOf(row.level) }), items: rowMenu(row.level) } : undefined)}
+          onmenu={(row: Row, id: string) => { if (row.level) onRowMenu(row.level, row.index, id); }}
+          actionsLabel={t('app.page.row_actions')}
+          sheetDismissLabel={t('app.page.sheet_close')}
+          sheetGrabLabel={t('app.page.sheet_grab')}
+        >
+          {#snippet cell(row: Row, column: DataColumn)}
+            {@const level = row.level}
+            {#if !level}
+              {#if column.id === 'rank'}<StateLozenge shape="tag" label={t('app.levels.new_tag')} />
+              {:else if column.id === 'level'}
+                <!-- The acts stand with the name: a phone's row keeps its title cell, not a row's verb. -->
+                <span class="tt insert">
+                  <Icon name={DEFAULT_ICON[newShape] ?? 'tag'} size="sm" />
+                  <Input label={t('app.levels.new_name')} isLabelHidden bind:value={newName} data-level-new onkeydown={(event: KeyboardEvent) => { if (event.key === 'Enter') void add(); if (event.key === 'Escape') inserting = undefined; }} />
+                  <span class="acts">
+                    <Button tone="primary" size="sm" isBusy={isAdding} busyLabel={t('app.levels.add_here')} disabledReason={newName.trim() === '' ? t('app.levels.new_name_needed') : undefined} onclick={add}>{t('app.levels.add_here')}</Button>
+                    <Button size="sm" onclick={() => (inserting = undefined)}>{t('app.levels.cancel')}</Button>
+                  </span>
                 </span>
+              {:else if column.id === 'shape'}
+                <Select label={t('app.levels.column_shape')} isLabelHidden options={offeredShapes.map((shape) => ({ value: shape, label: t(SHAPE_WORD[shape] ?? '') }))} bind:value={newShape} />
               {/if}
-              <span role="cell" class="num">{index + 1}</span>
-              <span role="cell" class="tt">
+            {:else if column.id === 'rank'}<span class="num">{row.index + 1}</span>
+            {:else if column.id === 'level'}
+              <span class="tt">
                 <span class="ti" data-token={colourOf(level)} aria-hidden="true"><Icon name={iconOf(level)} size="sm" /></span>
                 {#if isMine(level)}
                   <button type="button" class="name" onclick={() => (selected = level.key)} aria-expanded={selected === level.key}>{labelOf(level)}</button>
@@ -260,19 +285,17 @@
                 {#if level.system}<StateLozenge shape="tag" icon="lock" label={t('app.levels.system')} />{/if}
                 {#if hubId && level.hub_id === hubId}<StateLozenge shape="tag" label={t('app.levels.hub_own')} />{/if}
               </span>
-              <span role="cell" class="shape"><span class="sh" data-shape={level.shape} aria-hidden="true"></span>{t(SHAPE_WORD[level.shape] ?? 'app.level.shape_task')}</span>
-              <span role="cell" class="types">
+            {:else if column.id === 'shape'}
+              <span class="shape"><span class="sh" data-shape={level.shape} aria-hidden="true"></span>{t(SHAPE_WORD[level.shape] ?? 'app.level.shape_task')}</span>
+            {:else}
+              <span class="types">
                 {#each typesOn(level) as type (type.key)}
                   <span class="pc"><span class="ti" data-token={type.color_token?.replace(/^label\./, '') || colourOf(level)} aria-hidden="true"><Icon name={(type.icon ?? iconOf(level)) as IconName} size="sm" /></span>{type.name ?? labelOf(level)}</span>
                 {:else}<span class="dim" aria-hidden="true">—</span>{/each}
               </span>
-              {#if isMine(level)}
-                <span role="cell" class="more" aria-hidden="true"><Icon name="chevron-right" size="sm" /></span>
-              {:else if mayShape && !isWaiting}<span role="cell"></span>{/if}
-            </div>
-          {/each}
-          {#if inserting === levels.length}{@render insertRow()}{/if}
-        </div>
+            {/if}
+          {/snippet}
+        </DataTable>
 
         {#if mayShape}
           <div class="foot">
@@ -375,23 +398,6 @@
   {/if}
 {/snippet}
 
-{#snippet insertRow()}
-  <div class="tr insert" role="row">
-    <span role="cell" aria-hidden="true"><Icon name="plus" size="sm" /></span>
-    <span role="cell"><StateLozenge shape="tag" label={t('app.levels.new_tag')} /></span>
-    <span role="cell" class="tt">
-      <Icon name={DEFAULT_ICON[newShape] ?? 'tag'} size="sm" />
-      <Input label={t('app.levels.new_name')} isLabelHidden bind:value={newName} data-level-new onkeydown={(event: KeyboardEvent) => { if (event.key === 'Enter') void add(); if (event.key === 'Escape') inserting = undefined; }} />
-    </span>
-    <span role="cell"><Select label={t('app.levels.column_shape')} isLabelHidden options={offeredShapes.map((shape) => ({ value: shape, label: t(SHAPE_WORD[shape] ?? '') }))} bind:value={newShape} /></span>
-    <span role="cell" class="acts">
-      <Button tone="primary" size="sm" isBusy={isAdding} busyLabel={t('app.levels.add_here')} disabledReason={newName.trim() === '' ? t('app.levels.new_name_needed') : undefined} onclick={add}>{t('app.levels.add_here')}</Button>
-      <Button size="sm" onclick={() => (inserting = undefined)}>{t('app.levels.cancel')}</Button>
-    </span>
-    <span role="cell"></span>
-  </div>
-{/snippet}
-
 <style>
   .quiet { margin: 0; color: var(--text-secondary); }
   .intro { max-inline-size: 70ch; }
@@ -406,19 +412,7 @@
     .duo[data-panel] { grid-template-columns: minmax(0, 1fr) var(--layout-rail); }
   }
 
-  .tbl { border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-lg); background: var(--bg-surface); overflow: hidden; }
-  .tr {
-    display: grid; grid-template-columns: var(--sp-400) minmax(0, 1.3fr) var(--layout-field-xs) minmax(0, 1fr);
-    gap: var(--sp-150); align-items: center; min-block-size: var(--sp-500);
-    padding-inline: var(--sp-200); border-block-end: var(--bw-hairline) solid var(--border-subtle);
-  }
-  .tbl[data-shaping] .tr { grid-template-columns: var(--sp-200) var(--sp-400) minmax(0, 1.3fr) var(--layout-field-xs) minmax(0, 1fr) var(--sp-400); }
-  .tr:last-child { border-block-end: 0; }
-  .th { min-block-size: var(--sp-400); background: var(--bg-surface-sunken); color: var(--text-subtle); font-size: var(--fs-050); font-weight: var(--fw-semibold); text-transform: uppercase; }
-  .tr[data-selected] { background: var(--accent-primary-subtle); }
-  .insert { min-block-size: var(--sp-600); background: var(--accent-primary-subtle); box-shadow: inset 0 var(--bw-thick) 0 var(--accent-primary); }
   .num { color: var(--text-subtle); font-variant-numeric: tabular-nums; }
-  .grip, .dim { color: var(--text-subtle); }
   .tt { display: inline-flex; align-items: center; gap: var(--sp-100); min-inline-size: 0; }
   .name { font: inherit; font-weight: var(--fw-semibold); color: var(--text-primary); background: none; border: 0; padding: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button.name:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); border-radius: var(--r-xs); }
@@ -433,8 +427,7 @@
   .pc .ti { inline-size: var(--sp-200); block-size: var(--sp-200); border-radius: var(--r-xs); }
   .pc .ti :global(svg) { inline-size: var(--sp-150); block-size: var(--sp-150); }
   .acts { display: inline-flex; gap: var(--sp-100); }
-  .more { justify-self: end; display: inline-flex; color: var(--text-subtle); }
-  .tr[data-selected] .more { color: var(--text-primary); }
+  .insert { flex-wrap: wrap; row-gap: var(--sp-100); }
 
   .foot { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-150); margin-block-start: var(--sp-150); }
   .foot .why { flex: 1 1 var(--layout-field-sm); margin-block-start: var(--sp-100); }
@@ -477,12 +470,7 @@
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
-    .tr, .tbl[data-shaping] .tr { grid-template-columns: var(--sp-300) minmax(0, 1fr) auto; padding-inline: var(--sp-150); }
-    .tbl[data-shaping] .tr { grid-template-columns: var(--sp-300) var(--sp-200) minmax(0, 1fr) auto var(--sp-200); }
-    .types { display: none; }
     .tt { flex-wrap: wrap; row-gap: var(--sp-025); padding-block: var(--sp-100); }
-    /* One cell a line, while shaping too: the shaping columns left the acts 16 px (#s3 at 390). */
-    .insert, .tbl[data-shaping] .insert { grid-template-columns: minmax(0, 1fr); padding-block: var(--sp-100); }
-    .insert .acts { flex-wrap: wrap; }
+    .acts { flex-wrap: wrap; }
   }
 </style>
