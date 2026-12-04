@@ -24,10 +24,9 @@ test('the glide runs from one view to the next', () => {
   assert.deepEqual(between(from, to, 1), to);
 });
 
-test('while presenting the board\'s own keys reach nothing; Tab, a modifier, a function key and Enter on the counter do', () => {
-  for (const key of ['/', '?', 'q', 's', 'c', 'Delete', 'Enter']) assert.equal(passesWhilePresenting(key, false), false, key);
-  for (const key of ['Tab', 'Shift', 'Meta', 'F11']) assert.equal(passesWhilePresenting(key, false), true, key);
-  assert.equal(passesWhilePresenting('Enter', true), true, 'Enter on the counter\'s button');
+test('while presenting the board\'s own keys reach nothing; Tab, a modifier and a function key do', () => {
+  for (const key of ['/', '?', 'q', 's', 'c', 'Delete', 'Enter']) assert.equal(passesWhilePresenting(key), false, key);
+  for (const key of ['Tab', 'Shift', 'Meta', 'F11']) assert.equal(passesWhilePresenting(key), true, key);
 });
 
 test('a frame deleted while presenting: the next one is shown in its place, the last where it was the last; none left ends presenting', () => {

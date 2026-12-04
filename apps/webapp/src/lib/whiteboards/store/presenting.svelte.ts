@@ -107,11 +107,14 @@ export class Presenting {
 
   #key(event: KeyboardEvent): void {
     if (this.at === undefined) return;
+    const isOnTheBar = event.target instanceof Element && !!event.target.closest('[data-board-presenting]');
+    // A focused button of the counter takes its own Space and Enter: Space on ‹ goes back.
+    if (isOnTheBar && (event.key === ' ' || event.key === 'Enter')) return;
     const next = presentKey(event.key, this.at, this.#store.frames.length);
     const isModified = event.ctrlKey || event.metaKey || event.altKey;
     if (next === undefined || isModified) {
       // The board's own keys do nothing while presenting; the browser keeps its combinations.
-      if (passesWhilePresenting(event.key, event.target instanceof Element && !!event.target.closest('[data-board-presenting]'))) return;
+      if (passesWhilePresenting(event.key)) return;
       if (!isModified) event.preventDefault();
       event.stopPropagation();
       return;

@@ -16,13 +16,12 @@ export function presentKey(key: string, at: number, count: number): number | 'en
 }
 
 /**
- * Whether a key that is not presenting's own reaches anything while presenting: Tab and a press on
- * the counter's own buttons, a modifier alone and the browser's function keys; never the board's keys.
+ * Whether a key that is not presenting's own reaches anything while presenting: Tab, a modifier
+ * alone and the browser's function keys; never the board's keys.
  */
-export function passesWhilePresenting(key: string, isOnTheBar: boolean): boolean {
+export function passesWhilePresenting(key: string): boolean {
   if (key === 'Tab' || key === 'Shift' || key === 'Control' || key === 'Alt' || key === 'Meta') return true;
-  if (/^F\d{1,2}$/u.test(key)) return true;
-  return isOnTheBar && key === 'Enter';
+  return /^F\d{1,2}$/u.test(key);
 }
 
 /** Where presenting stands once the frames changed: the same place, the last frame where it was past the end, or the end where no frame is left. */

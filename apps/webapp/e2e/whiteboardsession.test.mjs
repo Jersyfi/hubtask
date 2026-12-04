@@ -502,6 +502,12 @@ test('chromium: Present shows the frames without the chrome, stepped by its keys
   await counter.getByText('1 / 2').waitFor({ timeout: 5_000 });
   await presenter.keyboard.press('End');
   await counter.getByText('2 / 2').waitFor({ timeout: 5_000 });
+  // Space on a focused ‹ presses ‹, not the next frame.
+  await counter.getByRole('button', { name: 'Previous frame' }).focus();
+  await presenter.keyboard.press(' ');
+  await counter.getByText('1 / 2').waitFor({ timeout: 5_000 });
+  await presenter.keyboard.press('End');
+  await counter.getByText('2 / 2').waitFor({ timeout: 5_000 });
   // The frame shown stands in the middle of the board.
   await presenter.waitForFunction(async () => {
     const frame = document.querySelector('[data-id=f2]')?.getBoundingClientRect();
