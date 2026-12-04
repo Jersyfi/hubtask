@@ -47,9 +47,13 @@ export class SessionState {
   constructor(session: Facilitation) {
     this.session = session;
     this.changed();
-    // The account can arrive after the live document: the counts shown are this person's once it does.
+    // The account can arrive after the live document: the counts shown are this person's once it
+    // does. The first run finds the account read just above and reads nothing again.
+    let account = actor.account?.id;
     $effect(() => {
-      void actor.account?.id;
+      const now = actor.account?.id;
+      if (now === account) return;
+      account = now;
       untrack(() => this.changed());
     });
     $effect(() => {
