@@ -150,10 +150,9 @@ procedure (no other product's name in the implementation).
 ## 5. The same thing without an agent
 
 The administration's *Changes* group shows versions, compares two, and offers *View as file* on
-every settings page whose part a door imports - `hubctl config apply`, `POST /config:apply` or the
-installation's file - so the document is never a hidden second representation. A page whose values
-no door imports (*Products*, whose shape `/config:plan` refuses) shows no file: it could not be
-used anywhere (owner's decision, 2026-12-04). A change made
+every settings page - *Products* its `modules` section, each product's switch and the options the
+workspace decides - so the document is never a hidden second representation, and each part plans
+back through `hubctl config apply` or `POST /config:apply`. A change made
 outside a plan - on a screen, through REST or `hubctl` - since a scope's latest version becomes a
 version of its own before the next apply (actor kind `DIRECT`, its counts against that version, the
 sections the applier reads; who made each change is the audit trail's), so an apply's version holds

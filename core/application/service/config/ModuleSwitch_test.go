@@ -6,6 +6,7 @@ package config
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -181,5 +182,31 @@ func TestAModulesBlockCarriesTheOptionsThePlaceDecides(t *testing.T) {
 		if out["valid"] != false || !refusedAt(out, path) {
 			t.Errorf("%s: %v", path, out)
 		}
+	}
+}
+
+// Administration → Products shows the document's modules section and Planning's settings as its
+// file: that file, planned back as it was shown, is accepted and changes nothing.
+func TestTheProductsFilePlansBackUnchanged(t *testing.T) {
+	f := newFixture()
+	f.world.moduleOptions = []any{
+		map[string]any{"module": "WORKFLOWS", "option": "approvals", "kind": "CHOICE", "value": "AVAILABLE", "source": "WORKSPACE"},
+		map[string]any{"module": "WORKFLOWS", "option": "own_levels", "kind": "CHOICE", "value": "ON", "source": "WORKSPACE"},
+	}
+	document := invoke(t, ExportConfig{f.desk}.Descriptor(), person, nil)["document"].(map[string]any)
+	settings := map[string]any{}
+	all, _ := document["settings"].(map[string]any)
+	for key, value := range all {
+		if strings.HasPrefix(key, "planning.") {
+			settings[key] = value
+		}
+	}
+	file := map[string]any{"modules": document["modules"], "settings": settings}
+	plan := invoke(t, PlanConfig{f.desk}.Descriptor(), person, usecase.Input{"document": file, "mode": "MERGE"})
+	if refusals, _ := plan["refusals"].([]usecase.Output); len(refusals) != 0 {
+		t.Fatalf("the Products file is refused: %v", refusals)
+	}
+	if changes, _ := plan["changes"].([]usecase.Output); len(changes) != 0 {
+		t.Errorf("the Products file planned back changes %v", changes)
 	}
 }
