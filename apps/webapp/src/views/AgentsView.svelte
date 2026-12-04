@@ -44,6 +44,7 @@
   import { renderProblem } from '../lib/problem.ts';
   import ProductEmpty from '../lib/product/ProductEmpty.svelte';
   import { homeTabs, recentRuns } from '../lib/product/home.ts';
+  import { optionsAnywhere } from '../lib/data/optionsanywhere.svelte.ts';
 
   interface Props {
     /** The tab the address names (`?tab=`); the agents where it names none or an unknown one. */
@@ -226,7 +227,7 @@
   // --- The head and the strip -------------------------------------------------------------------
 
   const tabs = $derived<ViewLink[]>(
-    homeTabs('AGENTS').filter((each) => administers || each.id !== 'settings').map((each) => ({
+    homeTabs('AGENTS', optionsAnywhere.on).filter((each) => administers || each.id !== 'settings').map((each) => ({
       id: each.id,
       label: t(each.code),
       href: hrefOf(each.id),

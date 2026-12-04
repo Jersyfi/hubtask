@@ -132,11 +132,12 @@ test('capture is an act in the primary group, drawn only where asked, between Se
 });
 
 // UC-SVC-09 checks 1 and 7, UC-WRK-50 check 15: what waits for the reader's yes is a place of the column
-// where Workflows is on, with or without the service desk, and the drawer's on a phone.
+// where Workflows is on and a hub uses its option Approvals, with or without the service desk, and the drawer's on a phone.
 test('the approvals are a place where Workflows is on, without the service desk', () => {
   assert.ok(!primary({ hasJumble: true }).some((destination) => destination.id === 'approvals'));
   assert.ok(!primary({ hasJumble: true, modulesOn: ['SERVICE_DESK'] }).some((destination) => destination.id === 'approvals'), 'the desk alone carries the approvals');
-  assert.deepEqual(primary({ hasJumble: true, modulesOn: ['WORKFLOWS'] }).map((destination) => destination.id), ['workspace', 'search', 'jumble', 'approvals']);
+  assert.deepEqual(primary({ hasJumble: true, modulesOn: ['WORKFLOWS'], optionsOn: ['workflows.approvals'] }).map((destination) => destination.id), ['workspace', 'search', 'jumble', 'approvals']);
+  assert.ok(!primary({ hasJumble: true, modulesOn: ['WORKFLOWS'], optionsOn: [] }).some((destination) => destination.id === 'approvals'), 'no hub uses Approvals');
   assert.ok(!bar({ hasJumble: true }).some((destination) => destination.id === 'approvals'), 'the bar carries the approvals');
 });
 
@@ -474,10 +475,10 @@ test('a detail screen keeps the level it was opened from until it names its plac
 });
 
 test('For you is Today, the inbox and what waits for a yes - never Search or Capture (§2.2)', () => {
-  assert.deepEqual(forYou({ hasJumble: true, modulesOn: ['WORKFLOWS'] }).map((row) => row.id), ['workspace', 'jumble', 'approvals']);
+  assert.deepEqual(forYou({ hasJumble: true, modulesOn: ['WORKFLOWS'], optionsOn: ['workflows.approvals'] }).map((row) => row.id), ['workspace', 'jumble', 'approvals']);
   assert.deepEqual(forYou({ hasJumble: false, modulesOn: [] }).map((row) => row.id), ['workspace']);
   // On compact the bottom bar carries Today and Inbox; the drawer keeps what it does not.
-  assert.deepEqual(forYou({ hasJumble: true, modulesOn: ['WORKFLOWS'], besideBar: true }).map((row) => row.id), ['approvals']);
+  assert.deepEqual(forYou({ hasJumble: true, modulesOn: ['WORKFLOWS'], optionsOn: ['workflows.approvals'], besideBar: true }).map((row) => row.id), ['approvals']);
 });
 
 test('the foot is Administration where reached, then Archive and Trash (§2.5)', () => {

@@ -134,6 +134,7 @@
   import { isDueByTonight, productBandsOf, sprintDaysLeft, todayRowCountOf } from '../today.ts';
   import { webAppAddress, webAppHost } from '../webApp.ts';
   import type { Resolution } from '../router.ts';
+  import { optionsAnywhere } from '../data/optionsanywhere.svelte.ts';
 
   interface Props {
     route: Resolution;
@@ -157,7 +158,7 @@
 
   const workspaceOn = $derived(manifest.value?.modules_on);
   const hasJumble = $derived(holdsHere('READ') === true);
-  const topRows = $derived(forYou({ hasJumble, modulesOn: workspaceOn, besideBar: !hasForYou || step !== undefined }));
+  const topRows = $derived(forYou({ hasJumble, modulesOn: workspaceOn, optionsOn: optionsAnywhere.on, besideBar: !hasForYou || step !== undefined }));
   const footRows = $derived(foot({ isAdministrationReachable: reachesAdministrationArea() === true }));
 
   // What waits for the reader's yes - approvals, held agent acts, page reviews (§2.2).

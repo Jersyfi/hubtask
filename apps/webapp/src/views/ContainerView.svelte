@@ -995,7 +995,7 @@
       ? []
       : container.type === 'HUB'
         ? []
-        : collectionViews({ id: container.id, modulesOn, isDesk, runsSprints: sprintsRun, sprintName })
+        : collectionViews({ id: container.id, modulesOn, optionsOn: placeOptions, isDesk, runsSprints: sprintsRun, sprintName })
           .filter(isOwnPage)
           .map((tab) => ({
             id: `page:tab-${tab.id}`,

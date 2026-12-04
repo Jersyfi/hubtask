@@ -11,6 +11,7 @@
 import type { IconName } from '@hubtask/design-system/components';
 
 import { HUB_TOOLS, hubTools, toolPath } from '../navigation.ts';
+import { isUnlocked, isViewUnlocked, type GatedView } from '../product/optionGates.ts';
 
 export interface PlaceView {
   readonly id: string;
@@ -24,6 +25,8 @@ export interface ToolInput {
   readonly mayCost?: boolean;
   /** Whether a collection of the hub runs sprints: *Plan*'s *Sprints* only then (§2.4, §6.3). */
   readonly runsSprints?: boolean;
+  /** The options in use at the hub (`options_on`): a tab an option brings only where it is (`optionGates.ts`). */
+  readonly optionsOn?: readonly string[];
 }
 
 /**
@@ -33,6 +36,10 @@ export interface ToolInput {
  * the workload and, for whoever manages costs, the budget; *Goals* and *Insight* none of their own.
  */
 export function toolViews(hubId: string, tool: string, input: ToolInput = {}): readonly PlaceView[] {
+  return toolTabs(hubId, tool, input).filter((view) => isUnlocked(`tool:${tool}/${view.id}`, input.optionsOn));
+}
+
+function toolTabs(hubId: string, tool: string, input: ToolInput): readonly PlaceView[] {
   const base = `/hubs/${hubId}`;
   switch (tool) {
     case 'plan':
@@ -60,6 +67,8 @@ export interface CollectionInput {
   readonly id: string;
   /** The modules on at the collection: the workspace's, narrowed by its hub. */
   readonly modulesOn: readonly string[];
+  /** The options in use at the collection (`options_on`): a view an option brings only where it is (`optionGates.ts`). */
+  readonly optionsOn?: readonly string[];
   /** The layouts the collection offers (`layoutsOffered`); the list is one view whichever value. */
   readonly layouts?: readonly string[];
   /** Whether it acts as a desk (UC-SVC-05): its views are the list, the board and the saved ones. */
@@ -69,7 +78,7 @@ export interface CollectionInput {
   /** The running sprint's name, which its view carries; *Sprint* while none runs. */
   readonly sprintName?: string;
   /** The collection's saved views, in their order, each with the layout it is drawn in. */
-  readonly saved?: readonly { readonly id: string; readonly name: string; readonly layout?: string }[];
+  readonly saved?: readonly ({ readonly id: string; readonly name: string; readonly layout?: string } & GatedView)[];
 }
 
 /** A collection's view as the bar names it: a code to translate, or a saved view's own name. */
@@ -86,6 +95,10 @@ export interface CollectionView extends Omit<PlaceView, 'code'> {
  * and the sprint; a desk keeps to the list, the board and its saved views.
  */
 export function collectionViews(input: CollectionInput): readonly CollectionView[] {
+  return collectionTabs(input).filter((view) => isUnlocked(`collection:${view.id}`, input.optionsOn));
+}
+
+function collectionTabs(input: CollectionInput): readonly CollectionView[] {
   const on = (module: string) => input.modulesOn.includes(module);
   const base = `/collections/${input.id}`;
   const layouts = input.layouts ?? ['LIST_COLLAPSED', 'KANBAN', 'TIMELINE'];
@@ -104,7 +117,7 @@ export function collectionViews(input: CollectionInput): readonly CollectionView
       ]
     : [];
   const time: CollectionView[] = on('TIME') ? [{ id: 'time', code: 'app.nav.view_time', icon: 'clock', href: `${base}/time` }] : [];
-  const saved: CollectionView[] = (input.saved ?? []).map((view) => ({ id: `view:${view.id}`, name: view.name, icon: iconOfLayout(view.layout), href: `${base}?view=${view.id}` }));
+  const saved: CollectionView[] = (input.saved ?? []).filter((view) => isViewUnlocked(view, input.optionsOn)).map((view) => ({ id: `view:${view.id}`, name: view.name, icon: iconOfLayout(view.layout), href: `${base}?view=${view.id}` }));
   if (input.isDesk && on('SERVICE_DESK')) return [list, ...board, ...saved];
   if (sprint.length > 0) return [...board, ...sprint, list, ...timeline, ...time, ...saved];
   return [list, ...board, ...timeline, ...time, ...saved];

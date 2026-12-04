@@ -10,6 +10,7 @@
 import { PRODUCTS, type ProductRow } from '../navigation.ts';
 import { modulesHere } from '../data/modules.ts';
 import { postMoment } from '../data/posts.ts';
+import { isUnlocked } from './optionGates.ts';
 
 export interface HomeTab {
   readonly id: string;
@@ -19,10 +20,16 @@ export interface HomeTab {
 
 /**
  * A home's views, the shared vocabulary of the products' homes (user-experience.md §2.2, §5.1):
- * *For you* first where the product holds the reader's own work, *Settings* last. A tab a reader
- * may not open is left out by the screen that draws it (P-05), not here.
+ * *For you* first where the product holds the reader's own work, *Settings* last. A tab an option
+ * brings is drawn only where `optionsOn` - the options in use in any hub, `undefined` before they
+ * are read - hold it (`optionGates.ts`); a tab a reader may not open is left out by the screen that
+ * draws it (P-05), not here.
  */
-export function homeTabs(module: string): readonly HomeTab[] {
+export function homeTabs(module: string, optionsOn: readonly string[] | undefined): readonly HomeTab[] {
+  return allTabs(module).filter((tab) => isUnlocked(`home:${module}/${tab.id}`, optionsOn));
+}
+
+function allTabs(module: string): readonly HomeTab[] {
   const forYou = (path: string): HomeTab => ({ id: 'foryou', code: 'app.product_home.tab_for_you', path });
   switch (module) {
     case 'PLANNING':

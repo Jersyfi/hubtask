@@ -156,14 +156,26 @@ export const CHILDREN = {
  * walks that count the hub's collections are not disturbed. Its done entries are relative to now:
  * two ticked minutes ago (*In the trolley*), two days ago and earlier (*Recently*, by use).
  */
+/** Every option of a product, as `options_on` names it (module/Option.go's catalogue). */
+const OPTIONS_OF = {
+  WORKFLOWS: ['types_forms', 'approvals', 'own_levels'],
+  PLANNING: ['estimates', 'sprints', 'releases', 'baselines'],
+  KNOWLEDGE: ['comments', 'drafts', 'verification', 'public_links', 'translations', 'help_articles'],
+  WHITEBOARD: ['comments', 'sessions'],
+  SERVICE_DESK: ['promises', 'reply_templates', 'satisfaction', 'public_forms', 'organisations'],
+  ASSETS: ['discovery', 'attestation', 'register', 'software'],
+  TIME: ['timesheets', 'capacity', 'rates_budgets'],
+  GOALS: ['portfolios', 'public_roadmaps'],
+  AGENTS: ['approve_every_act'],
+};
 /**
- * What `GET /containers/{id}/modules` answers for a place with `modulesOn`: Planning's options in
- * use with it, as a hub of a workspace that switched none of them off answers. The web app asks a
- * sprint, a release or a baseline only where its option is in `options_on`.
+ * What `GET /containers/{id}/modules` answers for a place with `modulesOn`: every option of each,
+ * as a hub of a workspace that uses them all answers. The web app draws a view an option brings,
+ * and asks a sprint, a release or a baseline, only where its option is in `options_on`.
  */
 export const modulesAt = (modulesOn) => ({
   modules_on: modulesOn,
-  options_on: modulesOn.includes('PLANNING') ? ['planning.estimates', 'planning.sprints', 'planning.releases', 'planning.baselines'] : [],
+  options_on: modulesOn.flatMap((module) => (OPTIONS_OF[module] ?? []).map((option) => `${module.toLowerCase()}.${option}`)),
 });
 
 export const GROCERY_LABELS = [

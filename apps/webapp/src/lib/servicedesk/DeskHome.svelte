@@ -17,6 +17,7 @@
   import { viewport } from '../frame/viewport.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
   import { homeTabs } from '../product/home.ts';
+  import { optionsAnywhere } from '../data/optionsanywhere.svelte.ts';
   import { holdsHere } from '../data/capability.svelte.ts';
   import ProductEmpty from '../product/ProductEmpty.svelte';
   import { markOf } from '../workspace/look.ts';
@@ -41,7 +42,7 @@
 
   const name = $derived(t('app.nav.desk'));
   // The report is the workspace's, read by a holder of STRUCTURE there (P-05), as its section was.
-  const homeViews = $derived<ViewLink[]>(homeTabs('SERVICE_DESK').filter((each) => each.id !== 'reports' || holdsHere('STRUCTURE') === true).map((each) => ({ id: each.id, label: t(each.code), href: each.path })));
+  const homeViews = $derived<ViewLink[]>(homeTabs('SERVICE_DESK', optionsAnywhere.on).filter((each) => each.id !== 'reports' || holdsHere('STRUCTURE') === true).map((each) => ({ id: each.id, label: t(each.code), href: each.path })));
   const current = $derived(homeViews.some((each) => each.id === tab) ? (tab as string) : 'foryou');
 
   const hubKey = $derived(hubs.map((hub) => hub.id).join(','));

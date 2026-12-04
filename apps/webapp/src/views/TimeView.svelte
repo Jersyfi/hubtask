@@ -25,6 +25,7 @@
 
   import { create } from '../lib/create/create.svelte.ts';
   import { homeTabs } from '../lib/product/home.ts';
+  import { optionsAnywhere } from '../lib/data/optionsanywhere.svelte.ts';
   import ObjectHistory from '../lib/history/ObjectHistory.svelte';
   import { untrack } from 'svelte';
 
@@ -75,7 +76,7 @@
 
   // The time's tabs are the home's (the shared vocabulary, `homeTabs`): Settings last, for whoever
   // may change one of the kinds of work, the lock and the rates (user-experience.md §5.1, §8.2).
-  const TABS = homeTabs('TIME');
+  const TABS = $derived(homeTabs('TIME', optionsAnywhere.on));
   const maySetUp = $derived(
     holdsHere('STRUCTURE') === true || holdsHere('APPROVE_TIME') === true || holdsHere('MANAGE_COSTS') === true || holdsHere('MANAGE_MEMBERS') === true,
   );

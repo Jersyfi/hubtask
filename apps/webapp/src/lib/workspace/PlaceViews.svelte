@@ -43,19 +43,21 @@
 
   const place = $derived(containers.find(placeId));
   let placeModules = $state<readonly string[] | undefined>(undefined);
-  // Whether the place uses sprints: their read is refused where the option is off, so not asked.
-  let usesSprints = $state(false);
+  // The options in use at the place: a view an option brings is drawn only where it is (`optionGates.ts`).
+  let placeOptions = $state<readonly string[]>([]);
   $effect(() => {
     const at = placeId;
     placeModules = undefined;
-    usesSprints = false;
+    placeOptions = [];
     if (!at) return;
     return untrack(() => modules.here(at, (next) => {
       if (next.status !== 'ready') return;
       placeModules = next.data.modules_on;
-      usesSprints = (next.data.options_on ?? []).includes('planning.sprints');
+      placeOptions = next.data.options_on ?? [];
     }));
   });
+  // Whether the place uses sprints: their read is refused where the option is off, so not asked.
+  const usesSprints = $derived(placeOptions.includes('planning.sprints'));
 
   const modulesOn = $derived(modulesHere(manifest.value?.modules_on, placeModules));
   const isCollection = $derived(place?.type === 'COLLECTION');
@@ -104,11 +106,11 @@
       ? []
       : isCollection
         ? collectionViews({
-            id: placeId, modulesOn, isDesk, layouts: layouts.length > 0 ? layouts : undefined,
+            id: placeId, modulesOn, optionsOn: placeOptions, isDesk, layouts: layouts.length > 0 ? layouts : undefined,
             runsSprints: sprintsRun || current === 'sprint' || current === 'backlog', sprintName,
-            saved: viewsOfPlace(savedViews.of(placeId), placeId, place.parent_id).map((view) => ({ id: view.id, name: view.name, layout: view.layout })),
+            saved: viewsOfPlace(savedViews.of(placeId), placeId, place.parent_id).map((view) => ({ id: view.id, name: view.name, layout: view.layout, query: view.query, grouping: view.grouping })),
           })
-        : toolViews(placeId, tool ?? '', { mayCost, runsSprints: hubRunsSprints || current === 'sprints' }),
+        : toolViews(placeId, tool ?? '', { mayCost, optionsOn: placeOptions, runsSprints: hubRunsSprints || current === 'sprints' }),
   );
   const views = $derived(entries.map((entry) => ({ id: entry.id, label: entry.id === 'list' && listName ? listName : 'code' in entry && entry.code ? t(entry.code) : ('name' in entry ? (entry.name ?? '') : ''), href: entry.href, icon: entry.icon, ...(changed && entry.id === current ? { changed } : {}) })));
 </script>

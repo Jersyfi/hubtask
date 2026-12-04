@@ -9,17 +9,20 @@ import { PRODUCTS } from '../navigation.ts';
 import { ROUTES } from '../routes.ts';
 import { resolve } from '../router.ts';
 import { continueReading, daysOverdue, pagesFigures, verifiedBySpace, collectionScreenOf, createAt, createOf, CREATE_ASKED, isUnused, recentRuns, homeTabs, hubScreenOf, inventorySummary, moreInHubtask, pagesToReview, recentBoards, recentPages, recentPosts, releasesDue, placesByUse, placesToCreate, writableHubs, nextReleaseOf, hubsWithAssetsFirst, inventoryByClass, sprintsRunning, pagesChangedSince, boardsChangedSince, goalsStanding, phasesOf, attentionAcross, planCounts } from './home.ts';
+import { OPTION_GATES } from './optionGates.ts';
+
+const OPTIONS = Object.values(OPTION_GATES);
 
 // user-experience.md §2.2: every product's home leads somewhere - to a hub's screen of it or to a
 // workspace-wide screen it already has - and every address resolves to a route.
 test('every product home has a way in, and every address it offers is a route', () => {
   for (const row of PRODUCTS) {
     const hub = hubScreenOf(row.module, '01a0e2e0-0000-7000-8000-000000000002');
-    assert.ok(hub !== undefined || homeTabs(row.module).length > 0, `${row.module}'s home leads nowhere`);
-    for (const path of [...(hub ? [hub] : []), ...homeTabs(row.module).map((tab) => tab.path)]) {
+    assert.ok(hub !== undefined || homeTabs(row.module, OPTIONS).length > 0, `${row.module}'s home leads nowhere`);
+    for (const path of [...(hub ? [hub] : []), ...homeTabs(row.module, OPTIONS).map((tab) => tab.path)]) {
       assert.ok(resolve(ROUTES, path).name, `${row.module} offers ${path}, which is no route`);
     }
-    for (const code of homeTabs(row.module).map((tab) => tab.code)) {
+    for (const code of homeTabs(row.module, OPTIONS).map((tab) => tab.code)) {
       assert.ok(code in SOURCE, code);
     }
   }
@@ -28,7 +31,7 @@ test('every product home has a way in, and every address it offers is a route', 
 // user-experience.md §2.2, §5.1 (the navigation concept's §4): one vocabulary for every home, For
 // you first where the product holds the reader's own work, Settings last.
 test('every product home draws the shared vocabulary of tabs, For you first and Settings last', () => {
-  const ids = (module: string) => homeTabs(module).map((tab) => tab.id);
+  const ids = (module: string) => homeTabs(module, OPTIONS).map((tab) => tab.id);
   assert.deepEqual(ids('PLANNING'), ['foryou', 'sprints', 'releases', 'roadmaps']);
   assert.deepEqual(ids('KNOWLEDGE'), ['foryou', 'spaces', 'notes']);
   assert.deepEqual(ids('POSTS'), ['foryou', 'all']);
@@ -41,15 +44,15 @@ test('every product home draws the shared vocabulary of tabs, For you first and 
   assert.deepEqual(ids('AGENTS'), ['agents', 'requests', 'runs', 'settings']);
   assert.deepEqual(ids('WORKFLOWS'), []);
   for (const row of PRODUCTS) {
-    const tabs = homeTabs(row.module);
+    const tabs = homeTabs(row.module, OPTIONS);
     assert.equal(tabs[0]?.path, row.path, `${row.module}'s first tab is not its home`);
     if (tabs.some((tab) => tab.id === 'settings')) assert.equal(tabs.at(-1)?.id, 'settings', `${row.module}'s Settings is not last`);
   }
 });
 
 test('My notes keeps its own address, and the assets their settings at the home', () => {
-  assert.equal(homeTabs('KNOWLEDGE').find((tab) => tab.id === 'notes')?.path, '/notes');
-  assert.deepEqual(homeTabs('ASSETS').map((tab) => tab.path), ['/assets', '/assets/classes', '/assets/sources', '/assets/settings']);
+  assert.equal(homeTabs('KNOWLEDGE', OPTIONS).find((tab) => tab.id === 'notes')?.path, '/notes');
+  assert.deepEqual(homeTabs('ASSETS', OPTIONS).map((tab) => tab.path), ['/assets', '/assets/classes', '/assets/sources', '/assets/settings']);
 });
 
 // user-experience.md §3.3: the switched-off products are offered to whoever may switch one on, and

@@ -7,8 +7,10 @@ import assert from 'node:assert/strict';
 import { ADDABLE_LAYOUTS, collectionViews, freeName, viewsOfPlace, hubPlaceOf, hubPlaces, layoutOfView, newViewOf, toolViews, viewOfLayout } from './placeViews.ts';
 import { placeMenu } from './placeMenu.ts';
 import { HUB_TOOLS } from '../navigation.ts';
+import { OPTION_GATES } from '../product/optionGates.ts';
 
 const ALL = ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'TIME', 'GOALS', 'AGENTS'];
+const OPTIONS = Object.values(OPTION_GATES);
 const ids = (views: readonly { id: string }[]) => views.map((view) => view.id);
 
 test('a collection draws one view bar: list, board, timeline, time and its saved views (UC-WRK-36 check 9)', () => {
@@ -52,13 +54,13 @@ test('a board added to a list without columns is grouped by open and done; with 
 
 // UC-PLN-02 check 10: what a collection runs decides its views, as it decides the hub plan's Sprints.
 test('a collection that runs sprints opens with the board and the sprint; a desk keeps to its lists', () => {
-  assert.deepEqual(ids(collectionViews({ id: 'c', modulesOn: ALL, runsSprints: true })), ['board', 'sprint', 'backlog', 'list', 'timeline', 'time']);
+  assert.deepEqual(ids(collectionViews({ id: 'c', modulesOn: ALL, optionsOn: OPTIONS, runsSprints: true })), ['board', 'sprint', 'backlog', 'list', 'timeline', 'time']);
   // The sprint view names the running sprint (the mockup's *Sprint 42*), the backlog a view of its own.
-  const named = collectionViews({ id: 'c', modulesOn: ALL, runsSprints: true, sprintName: 'Sprint 42' });
+  const named = collectionViews({ id: 'c', modulesOn: ALL, optionsOn: OPTIONS, runsSprints: true, sprintName: 'Sprint 42' });
   assert.equal(named.find((view) => view.id === 'sprint')?.name, 'Sprint 42');
   assert.equal(named.find((view) => view.id === 'sprint')?.code, undefined);
   assert.equal(named.find((view) => view.id === 'backlog')?.href, '/collections/c/backlog');
-  assert.equal(collectionViews({ id: 'c', modulesOn: ALL, runsSprints: true }).find((view) => view.id === 'sprint')?.code, 'app.nav.view_sprint');
+  assert.equal(collectionViews({ id: 'c', modulesOn: ALL, optionsOn: OPTIONS, runsSprints: true }).find((view) => view.id === 'sprint')?.code, 'app.nav.view_sprint');
   assert.deepEqual(ids(collectionViews({ id: 'c', modulesOn: ALL.filter((each) => each !== 'PLANNING'), runsSprints: true })), ['list', 'board', 'timeline', 'time']);
   assert.deepEqual(ids(collectionViews({ id: 'c', modulesOn: ALL, isDesk: true, saved: [{ id: 'v', name: 'Mine' }] })), ['list', 'board', 'view:v']);
   assert.equal(viewOfLayout('LIST_EXPANDED'), 'list');
@@ -68,13 +70,13 @@ test('a collection that runs sprints opens with the board and the sprint; a desk
 });
 
 test('a hub tool with tabs of its own holds them in one bar; a hub itself has none', () => {
-  assert.deepEqual(ids(toolViews('h', 'plan')), ['schedule', 'table', 'dependencies', 'releases']);
-  assert.deepEqual(ids(toolViews('h', 'plan', { runsSprints: true })), ['schedule', 'table', 'dependencies', 'releases', 'sprints']);
-  assert.deepEqual(ids(toolViews('h', 'time')), ['actuals', 'workload']);
-  assert.deepEqual(ids(toolViews('h', 'time', { mayCost: true })), ['actuals', 'workload', 'budget']);
+  assert.deepEqual(ids(toolViews('h', 'plan', { optionsOn: OPTIONS })), ['schedule', 'table', 'dependencies', 'releases']);
+  assert.deepEqual(ids(toolViews('h', 'plan', { runsSprints: true, optionsOn: OPTIONS })), ['schedule', 'table', 'dependencies', 'releases', 'sprints']);
+  assert.deepEqual(ids(toolViews('h', 'time', { optionsOn: OPTIONS })), ['actuals', 'workload']);
+  assert.deepEqual(ids(toolViews('h', 'time', { mayCost: true, optionsOn: OPTIONS })), ['actuals', 'workload', 'budget']);
   assert.deepEqual(ids(toolViews('h', 'goals')), ['goals'], 'the dashboards are Insight\'s');
   assert.deepEqual(ids(toolViews('h', 'insight')), []);
-  assert.deepEqual(toolViews('h', 'plan', { runsSprints: true }).map((view) => view.href), ['/hubs/h/plan', '/hubs/h/plan/table', '/hubs/h/plan/dependencies', '/hubs/h/plan/releases', '/hubs/h/plan/sprints']);
+  assert.deepEqual(toolViews('h', 'plan', { runsSprints: true, optionsOn: OPTIONS }).map((view) => view.href), ['/hubs/h/plan', '/hubs/h/plan/table', '/hubs/h/plan/dependencies', '/hubs/h/plan/releases', '/hubs/h/plan/sprints']);
   assert.deepEqual(ids(toolViews('h', 'overview')), []);
 });
 

@@ -76,6 +76,7 @@
   import { deviceList } from '../data/devicelist.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
   import { containers } from '../data/containers.svelte.ts';
+  import { optionsAnywhere } from '../data/optionsanywhere.svelte.ts';
   import { figures } from '../data/figures.svelte.ts';
   import { recents } from '../recents.svelte.ts';
   import { session } from '../session.svelte.ts';
@@ -138,6 +139,13 @@
   $effect(() => {
     if (!session.isSignedIn) return;
     return containers.start();
+  });
+  // The options in use in any hub, which decide the workspace-wide places an option brings
+  // (`optionGates.ts`): the approvals, a product home's tabs.
+  const optionHubs = $derived(session.isSignedIn ? containers.hubs.map((hub) => hub.id).join(',') : '');
+  $effect(() => {
+    const ids = optionHubs === '' ? [] : optionHubs.split(',');
+    return untrack(() => optionsAnywhere.watch(ids));
   });
 
   // What counts in each collection, kept to the reader's day: a figure counted for yesterday is read

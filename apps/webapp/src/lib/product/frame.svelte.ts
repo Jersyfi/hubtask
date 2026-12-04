@@ -13,6 +13,7 @@ import { holdsHere, reachesAdministrationArea } from '../data/capability.svelte.
 import { t } from '../i18n/i18n.svelte.ts';
 import { agentsTrail, AGENTS_HOME } from '../agents/trail.ts';
 import { homeTabs } from './home.ts';
+import { optionsAnywhere } from '../data/optionsanywhere.svelte.ts';
 
 const NAME: Readonly<Record<string, string>> = {
   SERVICE_DESK: 'app.nav.desk',
@@ -34,7 +35,7 @@ function mayOpen(module: string, id: string): boolean {
 }
 
 export function productViews(module: string): ViewLink[] {
-  return homeTabs(module).filter((each) => mayOpen(module, each.id)).map((each) => ({ id: each.id, label: t(each.code), href: each.path }));
+  return homeTabs(module, optionsAnywhere.on).filter((each) => mayOpen(module, each.id)).map((each) => ({ id: each.id, label: t(each.code), href: each.path }));
 }
 
 export function productName(module: string): string {

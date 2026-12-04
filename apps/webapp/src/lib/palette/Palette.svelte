@@ -70,6 +70,7 @@
   import { viewport } from '../frame/viewport.svelte.ts';
   import { DRAWABLE } from '../entries/layouts.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
+  import { optionsAnywhere } from '../data/optionsanywhere.svelte.ts';
 
   interface Props {
     host: 'bar' | 'dialog';
@@ -120,6 +121,7 @@
     hasSeveralPeople: workspace.workspace?.several_people === true,
     modulesOn: manifest.value?.modules_on,
     optionsOn: levelRows.optionsOn,
+    optionsAnywhere: optionsAnywhere.on,
   });
 
   const pathOf = (container: Container) => ({ hubId: container.parent_id ?? undefined, collectionId: container.id });

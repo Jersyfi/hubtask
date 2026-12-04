@@ -24,6 +24,7 @@
   import { defaultName, messages, t } from '../lib/i18n/i18n.svelte.ts';
   import { productOf } from '../lib/navigation.ts';
   import { attentionAcross, continueReading, daysOverdue, isVerified, pagesFigures, verifiedBySpace, phasesOf, planCounts, createAt, createOf, homeTabs, placesByUse, writableHubs, isUnused, hubScreenOf, hubsWithAssetsFirst, inventoryByClass, inventorySummary, nextReleaseOf, pagesToReview, recentBoards, recentPages, recentPosts, releasesDue, sprintsRunning } from '../lib/product/home.ts';
+  import { optionsAnywhere } from '../lib/data/optionsanywhere.svelte.ts';
   import CollectionFigure from '../lib/entries/CollectionFigure.svelte';
   import { releasePath, releasesPath } from '../lib/data/releases.svelte.ts';
   import { sprintPath, sprintsPath } from '../lib/data/sprints.svelte.ts';
@@ -71,7 +72,7 @@
   // roadmaps are the portfolios', which are the goals' product.
   const ADMINISTERED = ['classes', 'sources', 'settings'];
   const homeViews = $derived<ViewLink[]>(
-    homeTabs(module)
+    homeTabs(module, optionsAnywhere.on)
       .filter((each) => !(module === 'ASSETS' && ADMINISTERED.includes(each.id)) || reachesAdministrationArea() === true)
       .filter((each) => each.id !== 'roadmaps' || (manifest.value?.modules_on ?? []).includes('GOALS'))
       .map((each) => ({ id: each.id, label: t(each.code), href: each.path })),
