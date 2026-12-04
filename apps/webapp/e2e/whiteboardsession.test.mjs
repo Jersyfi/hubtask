@@ -460,6 +460,11 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   const answered = new Promise((resolve) => { answer = resolve; });
   const held = (route) => answered.then(() => route.fallback());
   await people[1].context.route('**/api/v1/accounts/me', held);
+  // The page that is left says so, fired by hand as above: else the others count it among the
+  // writers until the awareness timeout, and where it was the lowest and the reloaded page is not,
+  // nobody saves the step below in time.
+  await participant.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  await moderator.waitForFunction((name) => !(document.querySelector('[data-board-here]')?.textContent ?? '').includes(name), OTHER.display_name, { timeout: 2_000 });
   await participant.reload();
   await participant.getByRole('application').locator('[data-board-covered]').first().waitFor({ timeout: 20_000 });
   await sessionBar(participant).waitFor({ timeout: 20_000 });
