@@ -467,7 +467,7 @@ async function addInSettings(browser, { width } = {}) {
   return walk;
 }
 
-/** The cards of each row and their heights: a row's cards stand equally tall (feedback round 1). */
+/** The cards of each row and their heights: a row's cards stand equally tall. */
 const rowsOfCards = (page) => page.getByRole('article').evaluateAll((cards) => {
   const grids = [...new Set(cards.map((card) => card.parentElement.closest('.grid')))];
   const rows = new Map();
@@ -496,7 +496,7 @@ test('chromium: the hub\'s sidebar offers no ＋ Add; its Settings → Products 
   assert.equal(await isShown(card('SERVICE_DESK').getByRole('switch', { name: 'On in this hub' }), 10_000), true, 'the desk is not offered');
   const offered = await page.getByRole('article').filter({ hasText: 'Not in use here' }).getByRole('heading', { level: 3 }).allTextContents();
   assert.deepEqual([...offered].sort(), ['Planning', 'Posts', 'Service desk', 'Workflows'], 'the settings offer a product in use, a locked one or one the workspace has off');
-  // One order for every product, in use or not: the desk's switch moves no card (feedback round 1).
+  // One order for every product, in use or not: the desk's switch moves no card.
   const products = () => page.locator('[data-module]').evaluateAll((cards) => cards.map((each) => each.getAttribute('data-module')));
   const before = await products();
   const deskAt = await card('SERVICE_DESK').boundingBox();

@@ -479,8 +479,8 @@ test('chromium: the tree numbers the outline from the level that nests, and a le
   assert.deepEqual(errors(), []);
 });
 
-// A numbered row is one line of a table (feedback round 1): its number, its marks and a one-line
-// title stand on the row's middle, and the row's tint under the pointer covers the number too.
+// A numbered row is one line of a table: its number, its marks and a one-line title stand on the
+// row's middle, and the row's tint under the pointer covers the number too.
 test('chromium: a numbered row stands centred, and its tint under the pointer covers its number (#s9)', async (t) => {
   const ladder = [
     { key: 'epic', shape: 'TASK', name: null, children: ['sub_task'], standalone: true, nests: 1, board: false },

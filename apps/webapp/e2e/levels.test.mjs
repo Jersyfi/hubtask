@@ -104,8 +104,8 @@ test('chromium: a level is inserted between two others with the shapes the rank 
   assert.deepEqual(errors(), []);
 });
 
-// The levels are drawn as every list of records in the settings is (feedback round 1): the same
-// head, rows and hover as the Entry types beside them.
+// The levels are drawn as every list of records in the settings is: the same head, rows and hover
+// as the Entry types beside them.
 test('chromium: the levels table looks as the Entry types table does', async (t) => {
   const { page, errors } = await editor(t);
   const look = async (name) => {
