@@ -212,9 +212,13 @@
       </ul>
     </section>
 
-    <div class="ok" role="status" data-bundle-overwrites>
-      <Icon name="check" size="sm" />
-      <span>{[t('app.bundles.overwrites_nothing'), ...(sheet.kept > 0 ? [t('app.bundles.kept', { count: sheet.kept })] : [])].join(' ')}</span>
+    <!-- An option the hub had switched off itself and the bundle turns on is a change, said as one. -->
+    <div class={sheet.overrides.length > 0 ? 'turns' : 'ok'} role="status" data-bundle-overwrites>
+      <Icon name={sheet.overrides.length > 0 ? 'info' : 'check'} size="sm" />
+      <span>{[
+        sheet.overrides.length > 0 ? t('app.bundles.turns_on_own_off', { names: list(sheet.overrides.map((each) => optionName(each.module, each.option))) }) : t('app.bundles.overwrites_nothing'),
+        ...(sheet.kept > 0 ? [t('app.bundles.kept', { count: sheet.kept })] : []),
+      ].join(' ')}</span>
     </div>
     <p class="quiet from-narrow">{t('app.bundles.from', { template: nameOf(chosen) })}</p>
   </div>
@@ -292,7 +296,8 @@
     color: var(--text-secondary);
     font-size: var(--fs-065);
   }
-  .ok {
+  .ok,
+  .turns {
     display: flex;
     gap: var(--sp-100);
     align-items: flex-start;
@@ -302,6 +307,7 @@
     background: var(--status-success-surface);
     color: var(--status-success-text);
   }
+  .turns { background: var(--status-info-surface); color: var(--status-info-text); }
   .quiet { margin: 0; color: var(--text-secondary); }
   /* Where the dialog is full screen its foot goes, and with it the note beside Cancel. */
   .from-narrow { display: none; font-size: var(--fs-075); }

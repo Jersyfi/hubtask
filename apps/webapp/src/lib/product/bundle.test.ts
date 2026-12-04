@@ -47,7 +47,7 @@ test('a bundle says what becomes of existing entries and how many of this hub\'s
 
 test('a bundle that adds nothing lists nothing', () => {
   const sheet = bundleSheet({ changes: [], document: {}, relevel: [], upgrade: [] });
-  assert.deepEqual(sheet, { products: [], ladder: [], workflows: [], views: [], pages: [], others: [], already: [], relevel: [], kept: 0 });
+  assert.deepEqual(sheet, { products: [], ladder: [], workflows: [], views: [], pages: [], others: [], already: [], relevel: [], kept: 0, overrides: [] });
 });
 
 test('the bundle a product came from is named by its template, or by its key where the list does not hold it', () => {
@@ -100,4 +100,10 @@ test('a big bundle is summed up: its ladder\'s types colour its levels, its work
     { section: 'rules', names: ['Acknowledge', 'Close resolved incidents'] },
     { section: 'roles', names: ['agent'] },
   ]);
+});
+
+test('an option the hub had switched off on purpose and the bundle turns on is said, never "overwrites nothing" (UC-WRK-50 check 12)', () => {
+  assert.deepEqual(bundleSheet(plan).overrides, [], 'an option the hub left to the workspace is no override');
+  const own = { ...plan, changes: [change('modules', 'workflows', 'CHANGE', { switch: 'ON', options: { own_levels: 'OFF' } }, { switch: 'ON', options: { own_levels: 'ON' } })] };
+  assert.deepEqual(bundleSheet(own).overrides, [{ module: 'WORKFLOWS', option: 'own_levels' }]);
 });

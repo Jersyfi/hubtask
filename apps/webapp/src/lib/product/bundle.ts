@@ -34,9 +34,12 @@ export interface BundleSheet {
   readonly already: readonly Module[];
   readonly relevel: ConfigTemplatePlan['relevel'];
   readonly kept: number;
+  /** The options the hub had switched off itself and the bundle turns on: a change, never "overwrites nothing". */
+  readonly overrides: readonly { readonly module: Module; readonly option: string }[];
 }
 
 const isOn = (value: unknown): boolean => value === 'ON' || value === true;
+const isOff = (value: unknown): boolean => value === 'OFF' || value === false;
 const optionsOf = (block: Block): Readonly<Record<string, unknown>> =>
   (block?.['options'] && typeof block['options'] === 'object' ? block['options'] : {}) as Readonly<Record<string, unknown>>;
 
@@ -49,6 +52,7 @@ export function bundleSheet(plan: Plan): BundleSheet {
   const pages: string[] = [];
   const others: Change[] = [];
   const workflows: string[] = [];
+  const overrides: { module: Module; option: string }[] = [];
   let ladder: { key: string; name?: string; entryTypes?: readonly string[] }[] = [];
   for (const change of plan.changes) {
     if (change.section === 'modules') {
@@ -57,6 +61,7 @@ export function bundleSheet(plan: Plan): BundleSheet {
       // A product switched on brings every option on in it; one already on, only those it turns on.
       const options = Object.entries(optionsOf(change.after)).filter(([key, value]) => isOn(value) && (switchedOn || !isOn(before[key]))).map(([key]) => key);
       if (switchedOn || options.length > 0) products.push({ module: change.key.toUpperCase() as Module, options });
+      for (const option of options) if (isOff(before[option])) overrides.push({ module: change.key.toUpperCase() as Module, option });
     } else if (change.section === 'structure' && change.key === 'ladder') {
       const rungs = Array.isArray(change.after?.['value']) ? (change.after['value'] as readonly { key?: unknown; name?: unknown; entry_types?: unknown }[]) : [];
       ladder = rungs.flatMap((rung) => {
@@ -95,6 +100,7 @@ export function bundleSheet(plan: Plan): BundleSheet {
     products, ladder, workflows, views, pages, others, already,
     relevel: plan.relevel,
     kept: plan.upgrade.filter((row) => row.state === 'KEPT').length,
+    overrides,
   };
 }
 

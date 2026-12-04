@@ -6483,6 +6483,7 @@
   "app.bundles.pages": "{count, plural, one {# Seite} other {# Seiten}}",
   "app.bundles.already_here": "Schon da",
   "app.bundles.overwrites_nothing": "Überschreibt nichts.",
+  "app.bundles.turns_on_own_off": "Schaltet ein, was dieser Hub ausgeschaltet hatte: {names}.",
   "app.bundles.kept": "{count, plural, one {Dieser Hub behält # eigenen Wert, wie er ist.} other {Dieser Hub behält # eigene Werte, wie sie sind.}}",
   "app.bundles.from": "Einstellungen → Produkte nennt danach {template} als Herkunft jedes Produkts.",
   "app.bundles.apply": "Hinzufügen",

@@ -4868,6 +4868,7 @@
   "app.bundles.pages": "{count, plural, one {# page} other {# pages}}",
   "app.bundles.already_here": "Already here",
   "app.bundles.overwrites_nothing": "Overwrites nothing.",
+  "app.bundles.turns_on_own_off": "Turns on what this hub had switched off: {names}.",
   "app.bundles.kept": "{count, plural, one {This hub keeps # value of its own as it is.} other {This hub keeps # values of its own as they are.}}",
   "app.bundles.from": "Settings → Products will name {template} as where each came from.",
   "app.bundles.apply": "Add",
