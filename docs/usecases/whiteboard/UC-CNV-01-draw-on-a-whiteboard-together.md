@@ -92,7 +92,7 @@ The team's retrospective runs on a board in the team's hub. Anna draws three fra
 
 ## Today
 
-* Check 11: not met — not every key and tooltip this check names is built; the whiteboard concept builds it in stages F4 and A.1 (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 11: not met — Ctrl or ⌘ with F finds nothing on the board yet; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 23: not met — there is no find on the board; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 25: not met — search does not find a board by its words; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
 * Check 26: not met — with the module off, *Contents* still offers the templates; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).

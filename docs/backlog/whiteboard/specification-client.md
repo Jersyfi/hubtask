@@ -1907,6 +1907,27 @@ browsers' rule on sound without a gesture), an `OscillatorNode` at a fixed pitch
 envelope; no sound file. Its lengths come from a token (§16, O-5). *Mute* in the session pane is
 kept on the device (`localStorage`, `hubtask.board.timer-sound`).
 
+**As G built it.** The pane is `chrome/panes/SessionPane.svelte`, the bar the design system's
+`SessionBar` drawn by `chrome/SessionStrip.svelte`; the vote's state, private mode and the sound
+are `store/sessionstate.svelte.ts`, presenting `store/presenting.svelte.ts` with its keys and glide
+in `store/present.ts`, *Bring everyone to me* and the trail `store/presence.svelte.ts` with
+`peers.ts`. "12 people voted" counts against the writers here, this person among them, never
+fewer than have voted (`eligibleVoters`). While a vote runs its *show at the end* and *anonymous*
+stand in the pane as switches that cannot change, with the reason. A covered object's words open
+in no field but its maker's; the list view, the embed's words and the CSV say "Covered" in their
+place, and the picture exports and the package carry them as one block per character
+(`store/cover.ts`).
+Copying a covered object to the clipboard still carries its words. *Reveal* keeps no name, so the
+toast says "Revealed. Every note shows its words." without one. The trail goes out with the cursor
+and once more, emptied, when the pointer has rested 600 ms, so no trail stays behind; another
+client's trail is read only as at most 48 numbers in pairs. The sound's `AudioContext` is made or
+resumed at any press or key inside the board's frame, its islands and pane included. *Present*
+stands in the top-right island for everyone, as an icon at the tablet's widths and not on a phone
+(scene present: a phone follows, it does not present), in the palette, and as *Present from here*
+in a frame's ⋯ and at the frames pane's foot; on a board without frames it is unavailable with
+its reason. Presenting fits each frame with a margin of `sp-1000` and veils the rest of the board
+in the canvas's colour (scene present).
+
 ---
 
 ## 11. Chrome and the design system

@@ -5,9 +5,9 @@ context: whiteboard
 actors: [PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-05, P-18]
-state: partial
+state: verified
 tasks: []
-checked_by: [packages/whiteboard/test/tools.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/src/lib/whiteboards/peers.test.ts, presentation/realtime/Handler_test.go, apps/webapp/e2e/whiteboardpeers.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs]
+checked_by: [packages/whiteboard/test/tools.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/src/lib/whiteboards/peers.test.ts, presentation/realtime/Handler_test.go, apps/webapp/e2e/whiteboardpeers.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs, packages/whiteboard/test/facilitation.test.ts, apps/webapp/src/lib/whiteboards/store/votes.test.ts, apps/webapp/src/lib/whiteboards/store/cover.test.ts, apps/webapp/src/lib/whiteboards/store/present.test.ts, apps/webapp/src/lib/whiteboards/store/sound.test.ts, apps/webapp/e2e/whiteboardsession.test.mjs]
 ---
 
 # Run a session on a whiteboard
@@ -42,11 +42,3 @@ Bert opens the retro board; the cursors of Anna and Carla move across it with th
 * No visitors by link, reactions or polls - the research's *Should* and *Later* rows. Private mode
   is a courtesy of the screen, not a secret.
 * Votes and the timer live with the board's live drawing, not in its saved objects or its history.
-
-## Today
-
-* Check 5: not met — a vote has no *show at the end*; the whiteboard concept builds it in stage G (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 6: not met — there is no private mode; the whiteboard concept builds it in stage G (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 7: not met — there is no *Present*; the whiteboard concept builds it in stage G (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 8: not met — there is no *Bring everyone to me*; the whiteboard concept builds it in stage G (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 9: not met — the timer plays no sound; the whiteboard concept builds it in stage G (`docs/backlog/whiteboard/build-plan.md` §4).
