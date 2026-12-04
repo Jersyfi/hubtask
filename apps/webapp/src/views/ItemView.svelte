@@ -360,15 +360,14 @@
     item ? (collection?.structure?.settings.ladder ?? []).filter((rung) => rung.shape === item?.type && rung.key !== item?.level).map((rung) => ({ id: rung.key, label: levelLooksHere.get(rung.key)?.name ?? rung.key })) : [],
   );
   const levelOffline = $derived(live.state === 'offline' ? t('app.level.change_offline') : undefined);
-  let levelFailure = $state<string | undefined>(undefined);
+  // A refusal is said as the menu's other refused acts say theirs, not under the Level row.
   async function changeLevel(key: string) {
     if (!item || levelOffline) return;
-    levelFailure = undefined;
     try {
       await items.setLevel(item.id, key, item.version);
       announcer.say(t('app.level.changed', { level: levelLooksHere.get(key)?.name ?? key }));
     } catch (error) {
-      levelFailure = renderProblem(withLevelNames(error as never, (level: string) => levelLooksHere.get(level)?.name), messages).message;
+      toast.show({ text: renderProblem(withLevelNames(error as never, (level: string) => levelLooksHere.get(level)?.name), messages).message, tone: 'danger' });
     }
   }
   /*
@@ -2141,7 +2140,6 @@
 {#snippet levelField()}
   {#if item && levelLook}
     <LevelChip name={levelLook.name} shape={item.type} colorToken={levelLook.colorToken} />
-    {#if levelFailure}<p class="failure" role="alert">{levelFailure}</p>{/if}
   {/if}
 {/snippet}
 {#snippet parentPanel()}

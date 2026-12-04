@@ -271,9 +271,11 @@ test('chromium: a level change refused names the levels, not their keys (UC-WRK-
   await levelRow(page);
   const menu = await entryMenuOf(page, STORY.title);
   await menu.getByRole('menuitem', { name: 'Change level to Epic' }).click();
-  const alert = page.getByRole('alert').filter({ hasText: 'below it' });
-  await alert.waitFor({ timeout: 5_000 }).catch(() => {});
-  assert.match(await alert.textContent().catch(() => ''), /^Epic does not allow Sub-task below it/, 'the refusal in the levels\' names');
+  // Said where the menu's other refused acts say theirs, not under the Level row away from the menu.
+  const said = page.getByText(/^Epic does not allow Sub-task below it/).filter({ visible: true });
+  await said.first().waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.ok(await said.count() > 0, 'the refusal is not said in the levels\' names');
+  assert.equal(await page.locator('[data-detail="level"]').getByText(/below it/).count(), 0, 'the refusal stands under the Level row, away from the menu');
 });
 
 test('chromium: offline Change level is disabled and says why; nothing is sent (UC-WRK-47 check 11, scene #s7)', async (t) => {
