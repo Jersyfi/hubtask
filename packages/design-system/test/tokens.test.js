@@ -184,3 +184,15 @@ test('every layout token is a dimension declared on :root', () => {
   };
   walk(source.layout, []);
 });
+
+// A sound's lengths (the whiteboard's timer): durations in milliseconds on `:root`, read by the
+// caller at run time, so a tone's length lives here and nowhere else (rule 15).
+test('every sound token is a duration in milliseconds declared on :root', () => {
+  const css = read(packageRoot, 'dist', 'tokens.css');
+  const root = css.slice(css.indexOf(':root {'), css.indexOf('\n}', css.indexOf(':root {')));
+  for (const [name, value] of Object.entries(source.sound.tone)) {
+    if (name.startsWith('$')) continue;
+    assert.equal(value.$type, 'duration', `sound.tone.${name} is not a duration`);
+    assert.match(root, new RegExp(`--sound-tone-${name}: \\d+ms;`), `:root declares --sound-tone-${name} in milliseconds`);
+  }
+});

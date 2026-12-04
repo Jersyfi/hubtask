@@ -37,6 +37,7 @@ const isPrimitive = (t) => t.path[0] === 'primitive';
 const inMode = (mode) => (t) => t.path[0] === 'semantic' && t.path[1] === mode;
 const isMotion = (t) => t.path[0] === 'motion';
 const isLayout = (t) => t.path[0] === 'layout';
+const isSound = (t) => t.path[0] === 'sound';
 const inDensity = (mode) => (t) => t.path[0] === 'density' && t.path[1] === mode;
 
 /** The density modes, in the order the stylesheet declares them. `comfortable` is also the default. */
@@ -47,7 +48,7 @@ function declarations(tokens, indent = '  ') {
 }
 
 /**
- * cssFormat writes the primitives and the motion roles to `:root`, each semantic mode to its own
+ * cssFormat writes the primitives, the motion roles, the sounds' lengths and the layout to `:root`, each semantic mode to its own
  * `[data-theme]` block, and each density mode to its own `[data-density]` block - exactly the
  * structure tokens.json declares.
  *
@@ -62,7 +63,7 @@ export const cssFormat = ({ dictionary }) => {
   const all = dictionary.allTokens;
   const [defaultDensity] = DENSITY_MODES;
   const blocks = [
-    `:root {\n${declarations([...all.filter(isPrimitive), ...all.filter(isMotion), ...all.filter(isLayout)])}\n}`,
+    `:root {\n${declarations([...all.filter(isPrimitive), ...all.filter(isMotion), ...all.filter(isSound), ...all.filter(isLayout)])}\n}`,
     ...['light', 'dark'].map(
       (mode) => `[data-theme="${mode}"] {\n${declarations(all.filter(inMode(mode)))}\n}`,
     ),
@@ -126,6 +127,9 @@ export const tsFormat = ({ dictionary }) => {
     '',
     '/** What a movement is for. A component names a role; the duration and easing behind it are decided once. */',
     `export const motion = ${literal(nest(all.filter(isMotion), varOf, 1))} as const;`,
+    '',
+    '/** The lengths of a sound the product makes: a timer\'s end. */',
+    `export const sound = ${literal(nest(all.filter(isSound), varOf, 1))} as const;`,
     '',
     '/** The measures of the shell (ADR-0061): a bar, a navigation, a pane, the content cap. */',
     `export const layout = ${literal(nest(all.filter(isLayout), varOf, 1))} as const;`,

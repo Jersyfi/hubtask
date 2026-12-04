@@ -894,6 +894,9 @@ below it.
    first eight of one arrival a `--dur-stagger` apart), a keyed card travels to its new place
    (`animate:flip`), an opened section's content is revealed; each reads its role's custom
    properties at run time and does nothing under reduced motion.
+   A sound's lengths are `sound.*` tokens beside the motion roles (`--sound-tone-duration`,
+   `--sound-tone-gap`), read at run time by the one caller that makes a sound, the whiteboard's
+   timer; a sound is made in the browser, never loaded from a file.
 
 **The surfaces and levels** (page-system §4.2, PS-16). Two levels of containment at most in the
 content: the canvas and one region.
