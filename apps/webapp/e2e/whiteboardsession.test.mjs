@@ -298,6 +298,16 @@ test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and
   await moderator.locator('[data-board-part=session]').getByRole('switch', { name: 'Cover new notes for others' }).check();
   await sessionBar(phone).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 10_000 });
   await phone.waitForFunction(() => document.querySelector('[data-board-session]')?.hasAttribute('data-stacked'), null, { timeout: 5_000 });
+  // Stacked, the part alone wraps narrower than one row: the bar stays stacked, it does not flip.
+  const flips = await sessionBar(phone).evaluate((bar) => new Promise((resolve) => {
+    let count = 0;
+    const watching = new MutationObserver((changes) => { count += changes.length; });
+    watching.observe(bar, { attributes: true, attributeFilter: ['data-stacked'] });
+    let frames = 0;
+    const next = () => { if (++frames < 120) requestAnimationFrame(next); else { watching.disconnect(); resolve(count); } };
+    requestAnimationFrame(next);
+  }));
+  assert.ok(flips <= 1, `the phone's bar of private mode alone changed between stacked and a row ${flips} times in 120 frames`);
   assert.deepEqual(await cutIn(sessionBar(phone)), [], 'the phone\'s bar of private mode alone cuts these');
   await moderator.locator('[data-board-part=session]').getByRole('button', { name: 'Start a vote' }).click();
   await sessionBar(phone).getByText('3 of 3 votes left').waitFor({ timeout: 10_000 });
