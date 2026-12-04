@@ -24,7 +24,7 @@
 import { TransportError, type CiAttachments, type CoverInput, type ItemAttachments, type MediaObject, type MediaPage, type WorkItem } from '@hubtask/sync-engine';
 
 import { fewAtATime } from '../whiteboards/media/natural.ts';
-import { LONGEST_REST_MS, PictureQueue, ReadPace, isPictureType, type Probe } from '../whiteboards/media/pictures.ts';
+import { LONGEST_REST_MS, PictureQueue, ReadPace, boardHolders, isPictureType, type Probe } from '../whiteboards/media/pictures.ts';
 
 import { engine } from './engine.ts';
 import { etagFor } from './etag.ts';
@@ -108,6 +108,9 @@ class Media {
   #pace = new ReadPace();
   /** A turn asks every board picture again: a place came free or a rest ended. */
   #turn = $state(0);
+  /** Which board is drawn: a read started for one that was left does not go on. */
+  #board = 0;
+  #holders = boardHolders(() => this.#left());
   #pictures = new PictureQueue({
     now: () => Date.now(),
     after: (ms, run) => { setTimeout(run, ms); },
@@ -208,8 +211,17 @@ class Media {
     else this.#pictures.left(mediaId);
   }
 
-  /** The board was left: the reads it queued and its pictures' places are given up. */
-  leaveBoard(): void {
+  /**
+   * A board is drawn, on its stage or in a page: its pictures share the queue and the reads until
+   * every board drawn is left. Answers how this one is left.
+   */
+  openBoard(): () => void {
+    return this.#holders();
+  }
+
+  /** The last board drawn was left: the reads it queued or started and its pictures' places are given up. */
+  #left(): void {
+    this.#board += 1;
     for (const id of [...this.#soon, ...this.#later]) this.#asking.delete(id);
     this.#soon.clear();
     this.#later.clear();
@@ -391,12 +403,13 @@ class Media {
   }
 
   async #read(mediaId: string): Promise<void> {
+    const board = this.#board;
     try {
       for (let tries = 1; ; tries += 1) {
         const rest = this.#pace.wait(Date.now());
         if (rest > 0) await new Promise((done) => setTimeout(done, rest));
         // The board that asked was left meanwhile.
-        if (!this.#asking.has(mediaId)) return;
+        if (board !== this.#board || !this.#asking.has(mediaId)) return;
         const state = await engine.refresh<MediaObject>({ path: mediaPath(mediaId) });
         if (state.status === 'ready') this.#keep(mediaId, state.data);
         else if (state.status === 'failed' && state.error.status === 429) {
@@ -431,7 +444,8 @@ class Media {
     const attempt = (this.#held.get(mediaId)?.attempt ?? -1) + 1;
     const pause = pollDelay(attempt);
     this.#held.set(mediaId, { attempt, next: Date.now() + pause });
-    if (attempt < HELD_READS) setTimeout(() => { if (!this.#asking.has(mediaId)) this.#ask(mediaId, this.#later); }, pause);
+    const board = this.#board;
+    if (attempt < HELD_READS) setTimeout(() => { if (board === this.#board && !this.#asking.has(mediaId)) this.#ask(mediaId, this.#later); }, pause);
   }
 
   /** What a picture that did not load finds when its bytes are read here, where the answer can be read. */

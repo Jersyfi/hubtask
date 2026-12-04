@@ -62,6 +62,25 @@ export function isPictureType(type: string): boolean {
   return PICTURE_TYPES.has((type.split(';')[0] ?? '').trim().toLowerCase());
 }
 
+/**
+ * Who draws a board's pictures now: the stage of a board, or the boards a page embeds. Each holds
+ * what they share while it is drawn; it is given up when the last of them is left, so that one
+ * leaving never takes what another still draws.
+ */
+export function boardHolders(lastLeft: () => void): () => () => void {
+  let held = 0;
+  return () => {
+    held += 1;
+    let isHeld = true;
+    return () => {
+      if (!isHeld) return;
+      isHeld = false;
+      held -= 1;
+      if (held === 0) lastLeft();
+    };
+  };
+}
+
 /** The rest after the `count`th refusal or failure: the answer's time where it names one, capped. */
 export function restAfter(count: number, retryAfterMs?: number): number {
   const asked = retryAfterMs ?? FIRST_REST_MS * 2 ** Math.max(0, count - 1);

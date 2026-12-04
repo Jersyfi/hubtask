@@ -6,7 +6,7 @@
   // as they draw it. A reader who may not read the board sees why, never the board. Drawing happens
   // on the board itself, which the view opens.
 
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { tokens } from '@hubtask/design-system';
   import { Button } from '@hubtask/design-system/components';
   import { LiveDocument, type LiveSocket } from '@hubtask/editor';
@@ -84,6 +84,8 @@
   const viewBox = $derived(`${view.x} ${view.y} ${view.width} ${view.height}`);
 
   // Pictures and files as the board asks for them (§8.6): their records, and each PDF card's first page.
+  // The board is drawn here while the view stands; the last board drawn gives the picture queue up.
+  onDestroy(media.openBoard());
   const mediaIds = $derived(elements.filter((e) => e.kind === 'FILE' || e.kind === 'IMAGE').map((e) => e.media_id).join(','));
   $effect(() => {
     const ids = mediaIds;

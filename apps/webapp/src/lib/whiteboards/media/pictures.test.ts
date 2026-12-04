@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FAILURES_BEFORE_BROKEN, LOADS_AT_ONCE, LONGEST_REST_MS, PACED_BEFORE_TRIAL, PictureQueue, READ_PACE_MS, ReadPace, isPictureType, restAfter, type Probe } from './pictures.ts';
+import { FAILURES_BEFORE_BROKEN, LOADS_AT_ONCE, LONGEST_REST_MS, PACED_BEFORE_TRIAL, PictureQueue, READ_PACE_MS, ReadPace, boardHolders, isPictureType, restAfter, type Probe } from './pictures.ts';
 
 function queueWith(answers: (id: string) => Probe | Promise<Probe>) {
   const clock = { now: 0 };
@@ -328,6 +328,39 @@ test(`record reads go at once until one is refused, then wait its time and go on
   assert.equal(pace.wait(10_000), READ_PACE_MS);
   pace.reset();
   assert.deepEqual([pace.wait(20_000), pace.wait(20_000)], [0, 0]);
+});
+
+test('what boards share is given up when the last board drawn is left, once', () => {
+  let given = 0;
+  const hold = boardHolders(() => { given += 1; });
+  const stage = hold();
+  const embedded = hold();
+  embedded();
+  assert.equal(given, 0, 'one leaving takes nothing another still draws');
+  embedded();
+  assert.equal(given, 0, 'leaving twice is leaving once');
+  stage();
+  assert.equal(given, 1);
+  hold()();
+  assert.equal(given, 2, 'a board drawn again is left again');
+});
+
+test('every board that draws pictures holds the queue while it is drawn, and nothing else gives it up', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  for (const path of ['../stage/Stage.svelte', '../BoardView.svelte']) {
+    assert.match(read(path), /onDestroy\(media\.openBoard\(\)\)/u, path);
+  }
+  const store = read('../../data/media.svelte.ts');
+  assert.doesNotMatch(store, /^ {2}leaveBoard\(/mu, 'no board gives the queue up by itself');
+});
+
+test('reads started for a board end when it is left: a record on its way is read no more, a refused one asked no more', async () => {
+  const { readFileSync } = await import('node:fs');
+  const store = readFileSync(new URL('../../data/media.svelte.ts', import.meta.url), 'utf8');
+  assert.match(store, /#left\(\): void \{[^}]*this\.#board \+= 1;/u, 'leaving starts a new board');
+  assert.match(store, /const board = this\.#board;\s*\n\s*if \(attempt < HELD_READS\) setTimeout\(\(\) => \{ if \(board === this\.#board/u, 'a record on its way is read again only for the board that read it');
+  assert.match(store, /if \(board !== this\.#board \|\| !this\.#asking\.has\(mediaId\)\) return;/u, 'a refused read is asked again only for the board that asked');
 });
 
 test('only the types a board\'s picture is stored as are drawn from bytes read', () => {
