@@ -1949,6 +1949,29 @@ key and only when it changed; leaving a board gives up its queued reads. What th
 change is the server's budget for downloads: each is anonymous and counts against the address's
 bucket (`build-plan.md` §11).
 
+**As F-1 built it, the third fix round.** An XML document is counted before it is decoded, without
+allocating, and refused `convert_too_large` past 200,000 elements, past 1,000,000 parts (elements,
+attributes, comments, processing instructions and character data sections) or past 1,000
+attributes on one element (`withinParts`, `build-plan.md` §10). A run of text stands between two
+parts, so it is bounded too. Recognising an SVG and reading the board it carries walk the document
+without a tree. OPML and FreeMind keep only the elements, attributes and text their readers read,
+adjacent text joined, and an outline past 2,500 nodes is refused before its tree is built. Names
+are taken as written: the SVG reader resolves the board's namespace itself, so no namespace map
+grows with the document. A label's HTML, an OPML outline's `text` or a FreeMind node's rich
+content, is read to its first MiB; past it, its words are reported `text_shortened`. Rich content
+is read back as HTML with only `&` and `<` escaped. The second fix round's sentence on memory now
+holds for the XML readers too: `TestEveryXMLReaderStaysWithinItsMemory` reads each hostile shape
+with the most parts the bounds let through, and at 24 MiB, where the bounds refuse it, it is
+refused with less than 1 MiB allocated; a shape the bounds let through is read at 8 and 24 MiB and
+its growth held to the same multiples. `TestEveryReaderStaysWithinItsMemory` reads the JSON shapes
+at 1 and 4 MiB in the same way. At 64 MiB the largest peaks measured are an OPML outline's `text`
+of HTML (270 MiB at once, 334 MiB in all) and an SVG element's name (256 and 320 MiB). `hubctl`
+also escapes, in a table cell, a backslash, U+00AD, U+180E, U+2028 to U+202E and U+2060 to U+2064.
+In the web app a picture drawn from bytes read keeps them until the board is left, and bytes of a
+type other than PNG, JPEG, GIF, WebP or SVG are the picture that cannot be shown. Every board
+drawn, on its stage or embedded in a page, holds the picture queue while it stands; when the last
+is left, a record on its way is read no more and a refused read is asked no more.
+
 ---
 
 ## 7. Templates and administration
