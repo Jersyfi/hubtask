@@ -1862,8 +1862,7 @@ The test names are in §10.3.
 **As F-1 built it.** The readers are in `infrastructure/boardfile/` as §6.1 lists them, with
 `Outline.go` (a tree's objects and the extra connectors of a mind map) beside them; `Html.go`
 writes an OPML text's or a FreeMind node's HTML as §2.4's words and is the one F-2 extends. The
-diagram formats are recognised by §6.2 and refused `convert_format_unsupported` until F-2 reads
-them. A text format named in the request (`MARKDOWN`, `CSV`, `TSV`, `PLAIN_TEXT`) is refused
+diagram formats are read since F-2 (below). A text format named in the request (`MARKDOWN`, `CSV`, `TSV`, `PLAIN_TEXT`) is refused
 `convert_file_malformed` when its bytes are not UTF-8, which the fuzz tests found. A colour that is
 no hex, `transparent` or `none` is the kind's own and counted `colour_nearest`. The departures from
 this section are in `build-plan.md` §10.
@@ -1976,6 +1975,50 @@ In the web app a picture drawn from bytes read keeps them until the board is lef
 type other than PNG, JPEG, GIF, WebP or SVG are the picture that cannot be shown. Every board
 drawn, on its stage or embedded in a page, holds the picture queue while it stands; when the last
 is left, a record on its way is read no more and a refused read is asked no more.
+
+**As F-2 built it.** The four diagram formats are read by `Excalidraw.go` (a file and its
+clipboard), `Drawio.go`, `Tldraw.go` with `RichText.go` (a rich text document to §2.4's words) and
+`JsonCanvas.go`; what they share (a line's width, a turn, a text size, strokes split at 1,000
+points, frames first in drawing order, pages side by side 200 apart, a connector's end freed where
+it names no object) is in `Diagram.go`. Each reads its document through `Json.go` or
+`walkXML`, one element or record at a time into a scratch value, keeping at most twice a board's
+objects (an object and its label) and counting the rest for `found`; a deleted element, a record a
+conversion does not read and a type that makes nothing are never kept. Positions and sizes are left
+to `PlaceAt` (§6.6 step 6); the converter's tests judge a result as the use case does, placed first.
+`Html.go` keeps a link to an http or https address as a board's link (§2.4), `(` and `)` of its address
+written `%28` and `%29`, in an OPML outline's text too; any other address is its words, counted
+`rich_text_plain`.
+
+* Excalidraw: a label's font is counted `font_dropped` as a free text's is; a picture's `dataURL`
+  that is no `data:` address is `remote_picture_left_out`; a file's `files` past 500 are refused
+  `convert_too_many_files`; an arrow bound to an element that made no object, or to an arrow, is
+  free at its point; a polygon is a closed stroke; every element is ordered by its `index` where
+  each has one.
+* draw.io: a style writes a picture's data address without `;base64`, since `;` parts the style;
+  its payload is read as base64. `default` and `inherit` as a colour are the kind's own. A file of
+  one diagram takes the diagram's name as its title. A vertex inside an edge is that edge's label
+  whatever its style. A compressed model is inflated by `compress/flate` and percent-decoded by
+  the reader itself (`build-plan.md` §10).
+* tldraw: a shape's identifier is kept without its `shape:` prefix. `color` is a geo shape's
+  outline and, where it is filled, its fill; `semi` is a fill of paper. A turn about the top left
+  is made a turn about the middle; a drawing's and a line's points are turned with the shape, so
+  they keep their turn. A text's height, which tldraw does not keep, is estimated as lines × size ×
+  1.4, which the client corrects. A shape no page holds stands on the first page. An arrow's older
+  `start.boundShapeId` is read as a binding. A member of another kind reads as absent
+  (`build-plan.md` §10).
+* JSON Canvas: a link whose address a board's link may not carry is `embed_left_out` (§10); an
+  edge to a node left out (a file of the vault) is free at that node's middle; presets map by the
+  table and are not counted, a hex colour by §6.4.0.
+
+Every reader is in `TestEveryReaderStaysWithinItsMemory` or `TestEveryXMLReaderStaysWithinItsMemory`
+with the hostile shapes of its format, and the compressed draw.io in
+`TestACompressedDrawioStaysWithinItsMemory` and `TestACompressedDrawioIsBoundedByWhatItInflatesTo`.
+A picture's base64 is decoded into one buffer of the most it can yield. One string of the most a
+carried document yields (a picture's data in Excalidraw or tldraw) is held to the bound at that
+size alone: the JSON decoder's buffer grows by doubling while it reads one value, measured 86 MiB
+at once for 15 MiB, about 5.6 times; at the largest upload, 64 MiB, that is about 360 MiB, within
+§6.5's 384. `TestAFileOfFiveThousandObjectsConvertsInFiveSeconds` reads an Excalidraw drawing of
+2,500 shapes with their labels and 2,500 arrows between them.
 
 ---
 
