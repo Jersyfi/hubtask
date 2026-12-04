@@ -68,6 +68,8 @@
   import EntryMark from './EntryMark.svelte';
   import { chipOf, markOf } from './statechip.ts';
 
+  import { actor } from '../data/account.svelte.ts';
+  import { deviceStore, foldedLanesOf, rememberFoldedLanes } from './layoutmemory.ts';
   import { announcer } from '../announce.svelte.ts';
   import { celebration } from '../celebration.svelte.ts';
   import CelebrationSlot from './CelebrationSlot.svelte';
@@ -177,6 +179,11 @@
     workflow?: WorkflowShape;
     /** Every workflow a type runs here: a lane's parent runs its own type's, not the cards'. */
     placeWorkflow?: WorkflowShape;
+    /**
+     * The board takes the rest of the page's height and is its one scroller, both ways: the
+     * columns' heads stay at its top and the lanes' heads at its start (F25, research §5).
+     */
+    fills?: boolean;
   }
 
   const {
@@ -205,6 +212,7 @@
     columnsCarry,
     columnName,
     cardLook,
+    fills = false,
   }: Props = $props();
   /** Whether the cards carry their parent and progress: in a place with levels. */
   const withParents = $derived(cardLook !== undefined);
@@ -569,8 +577,14 @@
       isLoadingLanes = false;
     }
   }
-  /** The lanes the reader folded, by key. */
-  let foldedLanes = $state<Record<string, boolean>>({});
+  /** The lanes the reader folded, by key, as this device keeps them (design-system.md §11.10). */
+  let foldedLanes = $state<Record<string, boolean>>(untrack(() => foldedLanesOf(deviceStore(), actor.account?.id, collectionId)));
+  function foldLanes(next: Record<string, boolean>) {
+    foldedLanes = next;
+    rememberFoldedLanes(deviceStore(), actor.account?.id, collectionId, next);
+  }
+  /** Whether every lane is folded: the one control then shows them all again. */
+  const isEveryLaneFolded = $derived(laneKeys.every((lane) => foldedLanes[lane]));
   /** The name a lane by parent goes by: the parent's title, *Not available* or *Without <level>*. */
   function parentLaneName(lane: string): string {
     const head = laneGroups.find((group) => (group.key ?? '') === lane)?.head;
@@ -1032,8 +1046,13 @@
 
   /** Whether columns lie past the board's start and end edge, for the shadows that say so. */
   let edges = $state({ start: false, end: false });
+  /** The row of the columns' heads, which a lane's head stands under while the board scrolls. */
+  let heads = $state<HTMLElement | null>(null);
+  /** Measured, not designed: the heads' height and the board's visible width, for the sticky lane heads. */
+  let sticky = $state<{ readonly heads: string; readonly view: string; readonly isScrolled: boolean } | undefined>(undefined);
 
   function measureEdges() {
+    sticky = fills && board ? { heads: `${heads?.offsetHeight ?? 0}px`, view: `${board.clientWidth}px`, isScrolled: board.scrollTop > 0 } : undefined;
     if (!board || isOneColumn) {
       edges = { start: false, end: false };
       return;
@@ -1050,6 +1069,7 @@
     const observer = new ResizeObserver(measureEdges);
     observer.observe(watched);
     for (const child of watched.children) observer.observe(child);
+    if (heads) observer.observe(heads);
     measureEdges();
     return () => observer.disconnect();
   });
@@ -1250,15 +1270,24 @@
     </div>
   {/if}
 
+  {#if byParent && laneKeys.length > 1}
+    <!-- Every lane folded or shown at once, kept on this device like each lane's own twist. -->
+    <div class="lane-tools">
+      <Button tone="subtle" size="sm" icon={isEveryLaneFolded ? 'chevrons-up-down' : 'fold-vertical'}
+        onclick={() => foldLanes(isEveryLaneFolded ? {} : Object.fromEntries(laneKeys.map((lane) => [lane, true])))}>
+        {t(isEveryLaneFolded ? 'app.board.unfold_lanes' : 'app.board.fold_lanes')}
+      </Button>
+    </div>
+  {/if}
   <!-- The edges say there are more columns past them: a shadow over the board, not behind it,
        so the columns cannot cover it. -->
-  <div class="frame" data-more-start={edges.start ? '' : undefined} data-more-end={edges.end ? '' : undefined}>
+  <div class="frame" data-fills={fills && !isOneColumn ? '' : undefined} data-more-start={edges.start ? '' : undefined} data-more-end={edges.end ? '' : undefined}>
   <!-- design-system-lint-ignore: the gap is the carried card's measured height, not a design value. -->
-  <div class="board" data-one-column={isOneColumn ? '' : undefined} data-lanes={isSplit ? '' : undefined} data-one-row={isSplit && !lanesBy ? '' : undefined} bind:this={board} onscroll={measureEdges} style:--drag-gap={dragGap}>
+  <div class="board" data-one-column={isOneColumn ? '' : undefined} data-lanes={isSplit ? '' : undefined} data-one-row={isSplit && !lanesBy ? '' : undefined} data-scrolled={sticky?.isScrolled ? '' : undefined} bind:this={board} onscroll={measureEdges} style:--drag-gap={dragGap} style:--board-heads={sticky?.heads} style:--board-view={sticky?.view}>
     {#if isSplit}
       <!-- In lanes the columns' heads stand once above the lanes, and each lane holds only cells
            (scene #s5); the grid gives every column an equal share, so a head stands over its cells. -->
-      <div class="lanes-head">
+      <div class="lanes-head heads" bind:this={heads}>
         {#each shownBuckets as bucket (bucket?.id ?? 'none')}
           {@const bucketId = bucket?.id ?? null}
           {@const shown = bucket ? (bucket.statuses ?? []) : unmapped}
@@ -1284,7 +1313,15 @@
     <div class="lane-row" data-lane={lanesBy ? lane : undefined}>
     {#if byParent}{#if laneGroups.length > 0}{@render parentHead(lane)}{/if}
     {:else if lanesBy}<p class="lane-head"><b>{laneTitle(lane)}</b> <span>{entriesOfLane(lane)}</span></p>{/if}
-    {#if !(byParent && foldedLanes[lane])}
+    {#if byParent && foldedLanes[lane]}
+      <!-- A folded lane is one line of counts, each under its column, so the board stays scannable. -->
+      <div class="lane-counts">
+        {#each shownBuckets as bucket (bucket?.id ?? 'none')}
+          {@const count = zoneCards(zoneOf(bucket?.id ?? 'none', lane)).length}
+          <span aria-label={t('app.board.column_with_count', { name: bucket?.name ?? noColumnName, count: String(count) })} data-empty={count === 0 ? '' : undefined}>{count}</span>
+        {/each}
+      </div>
+    {:else}
     <div class="lane-columns">
     {#each shownBuckets as bucket (bucket?.id ?? 'none')}
       {@const bucketId = bucket?.id ?? null}
@@ -1655,7 +1692,7 @@
       progressLabel={parent?.progress ? t('app.view.progress', { done: String(parent.progress.done), total: String(parent.progress.total) }) : undefined}
       isExpanded={!foldedLanes[lane]}
       toggleLabel={t(foldedLanes[lane] ? 'app.list.unfold_group' : 'app.list.fold_group', { group: title })}
-      onToggle={() => (foldedLanes = { ...foldedLanes, [lane]: !foldedLanes[lane] })}
+      onToggle={() => foldLanes({ ...foldedLanes, [lane]: !foldedLanes[lane] })}
     >
       {#snippet status()}
         {#if parent}
@@ -1884,6 +1921,34 @@
   }
   .add-column:hover { border-color: var(--accent-primary); color: var(--text-brand); }
   .add-column:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+
+  /* The board that takes the rest of the page (F25, research §5) is its one scroller both ways, so
+     what sticks sticks to it and never has to know the app bar's height. In lanes a column keeps
+     the board column's width and the board scrolls sideways rather than squeezing the cards. */
+  .frame[data-fills] { display: flex; flex-direction: column; flex: 1; min-block-size: 0; }
+  .frame[data-fills] > .board { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
+  .frame[data-fills] .board[data-lanes]:not([data-one-row]) :is(.lanes-head, .lane-columns, .lane-counts) { grid-auto-columns: minmax(var(--layout-board-column), 1fr); }
+  .frame[data-fills] .board[data-lanes]:not([data-one-row]) > * { min-inline-size: min-content; }
+  /* The columns' heads stay at the top, opaque over the cards passing under them, raised once the
+     board has scrolled; each carries its column's count across every lane. */
+  .frame[data-fills] .heads { position: sticky; inset-block-start: calc(-1 * var(--sp-100)); z-index: var(--z-sticky); margin-block-start: calc(-1 * var(--sp-100)); padding-block: var(--sp-100); background: var(--bg-canvas); }
+  .frame[data-fills] .board[data-scrolled] .heads { box-shadow: var(--shadow-raised); }
+  /* A lane's head stays under the columns' heads while its lane is in view, and at the board's
+     start while the columns scroll sideways: as wide as the board shows, never as the lane. */
+  .frame[data-fills] :is(.parent-lane, .lane-head) {
+    position: sticky;
+    inset-block-start: calc(var(--board-heads, 0px) - var(--sp-100));
+    inset-inline-start: 0;
+    z-index: var(--z-raised);
+    box-sizing: border-box;
+    max-inline-size: calc(var(--board-view, 100%) - 2 * var(--sp-100));
+    background: var(--bg-canvas);
+  }
+
+  /* A folded lane: its head and one line of counts, each under its column. */
+  .lane-counts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-100); padding-inline: var(--sp-150); font-size: var(--fs-075); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+  .lane-counts [data-empty] { color: var(--text-subtle); }
+  .lane-tools { display: flex; justify-content: flex-end; margin-block-end: var(--sp-100); }
 
   /* One column on a phone: it takes the width, and the strip above says which and how many. */
   .board[data-one-column] { flex-direction: column; align-items: stretch; overflow-x: visible; }

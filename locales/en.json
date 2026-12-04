@@ -7048,6 +7048,8 @@
   "app.board.takes_no_drop": "Takes no drop",
   "app.board.no_columns_done": "This list has no columns of its own. The board shows whether an entry is done.",
   "app.board.lane_cell": "{column} in {lane}",
+  "app.board.fold_lanes": "Fold every lane",
+  "app.board.unfold_lanes": "Show every lane",
   "app.board.lane_none": "Without a value",
   "app.board.lane_unavailable": "The {level} cannot be put under an entry you may not read.",
   "app.board.lane_ancestor": "The {level} stays under its {parent}: lanes by {lanes} change no parent. Open it to choose another {parent}.",

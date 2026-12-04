@@ -1226,6 +1226,9 @@
   /** A grouping's words: the client's own, the parent by its level, a level further up by its name. */
   /** Lanes by the parent or a level further up (UC-WRK-49 check 2), and that level where the shown one has it above. */
   const isLaneByLevel = $derived(lanesBy === 'parent' || lanesBy.startsWith('ancestor.'));
+  /** A board in lanes takes the rest of the page and scrolls on its own, from `medium` (F25). */
+  const boardFills = $derived(container?.type === 'COLLECTION' && layout === 'KANBAN' && lanesBy !== '' && !viewport.isCompact);
+  $effect(() => (boardFills ? page.fill('medium') : undefined));
   const laneLevel = $derived(isLaneByLevel ? aboveShown.find((key) => key === groupingLevel(lanesBy, aboveShown)) : undefined);
   function groupingLabel(grouping: ListGrouping): string {
     if (!isParentGrouping(grouping)) return t(`app.list.group_${grouping}`);
@@ -1700,7 +1703,7 @@
       </button>
     {/snippet}
   <!-- From `expanded` the panel *Ansicht* stands beside the page, which narrows (scene viewcfg). -->
-  <div class="beside-pane">
+  <div class="beside-pane" data-fills={boardFills ? '' : undefined}>
   <WorkPage>
     {#snippet top()}
     {#if container.type === 'COLLECTION'}
@@ -1864,6 +1867,7 @@
               {levelOfType}
               showsKey={arrangement?.fields.includes('key') ?? false}
               lanesBy={isLaneByLevel && !laneLevel ? undefined : lanesBy || undefined}
+              fills={boardFills}
               laneName={(value) => laneName(lanesBy, value)}
               parentLanes={laneLevel ? { parentLook: looks.get(laneLevel), shownLook: shownKey ? looks.get(shownKey) : undefined, ...(lanesBy === 'parent' ? {} : { betweenLook: looks.get(aboveShown[0] ?? '') }), lookOf: (key) => looks.get(key) } : undefined}
               {showsLimits}
@@ -2133,6 +2137,20 @@
   .split { display: flex; align-items: flex-start; gap: var(--sp-300); min-width: 0; }
 
   .entries { flex: 1; min-width: 0; }
+
+  /* A filled page (`page.fill`) draws its own edges: the frame's padding and measure, here, and
+     a column down to the board, which takes what is left and scrolls on its own (F25). */
+  .beside-pane[data-fills] {
+    box-sizing: border-box;
+    block-size: 100%;
+    max-inline-size: var(--layout-content-max);
+    margin-inline: auto;
+    padding: var(--sp-300);
+    align-items: stretch;
+  }
+  .beside-pane[data-fills] > :global(.page) { min-block-size: 0; }
+  .beside-pane[data-fills] .split { flex: 1; min-block-size: 0; align-items: stretch; }
+  .beside-pane[data-fills] .entries { display: flex; flex-direction: column; min-block-size: 0; }
 
 
 

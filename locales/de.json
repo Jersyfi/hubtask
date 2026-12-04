@@ -7048,6 +7048,8 @@
   "app.board.takes_no_drop": "Nimmt keine Karte an",
   "app.board.no_columns_done": "Diese Liste hat keine eigenen Spalten. Das Board zeigt, ob ein Eintrag erledigt ist.",
   "app.board.lane_cell": "{column} in {lane}",
+  "app.board.fold_lanes": "Alle Bahnen einklappen",
+  "app.board.unfold_lanes": "Alle Bahnen zeigen",
   "app.board.lane_none": "Ohne Wert",
   "app.board.lane_unavailable": "{level} kann nicht unter einen Eintrag gelegt werden, den du nicht lesen darfst.",
   "app.board.lane_ancestor": "Bahnen nach {lanes} ändern kein übergeordnetes Element: {level} bleibt unter {parent}. Öffne den Eintrag, um ein anderes zu wählen.",

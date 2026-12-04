@@ -54,10 +54,16 @@ const head = (parent, done, total, status = null) => ({
 });
 const done = { next_cursor: null, has_more: false };
 const group = (key, rows, parentHead = null) => ({ key, head: parentHead, count: rows.length, data: rows, page: done });
+/** More epics, each with a story in every column: a board with enough lanes to scroll (F25). */
+let moreEpics = [];
+const manyEpics = (n) => Array.from({ length: n }, (_, at) => entry(String(30 + at), `Epic number ${at + 1}`, 'epic'));
+const storiesOf = (epics) => epics.flatMap((epic, at) => BUCKETS.map((bucket, b) => entry(`${String(60 + at)}${b}`.padStart(2, '0'), `Story ${b + 1} of ${epic.title}`, 'story', {
+  id: `01a0e2e0-0000-7000-8000-00000006${String(at).padStart(2, '0')}${b}0`, parent_id: epic.id, depth: 1, bucket_id: bucket.id, order_key: `b${at}${b}`, progress: { done: 0, total: 0 },
+})));
 /** The server's lanes: the epics in its order, then Not available, then Without Epic. */
 function lanes(rows, status = null) {
   const groups = [];
-  for (const [epic, progress] of [[CHECKOUT, [5, 8]], [OFFLINE, [2, 6]]]) {
+  for (const [epic, progress] of [[CHECKOUT, [5, 8]], [OFFLINE, [2, 6]], ...moreEpics.map((each) => [each, [0, 3]])]) {
     const held = rows.filter((row) => row.parent_id === epic.id);
     if (held.length > 0) groups.push(group(epic.id, held, head(epic, ...progress, status)));
   }
@@ -95,10 +101,12 @@ const levelOf = (filter) => {
 };
 
 /** The collection's board, its stories laned by their epic through the view panel. */
-async function board(t, { width = 1440, height = 900, isMobile = false, refuse, empty = false, show = 'Stories', lanes: laned = true, pagedParents = false, place = APP, workflows, epicStatus = null, views, atAddress = false } = {}) {
+async function board(t, { width = 1440, height = 900, isMobile = false, refuse, empty = false, show = 'Stories', lanes: laned = true, pagedParents = false, place = APP, workflows, epicStatus = null, views, atAddress = false, epics = 0 } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
-  const rows = empty ? [] : stories();
+  moreEpics = manyEpics(epics);
+  t.after(() => { moreEpics = []; });
+  const rows = empty ? [] : [...stories(), ...storiesOf(moreEpics)];
   const parts = empty ? [] : subTasks();
   const walk = await productWalk(browser, {
     modules: ['WORKFLOWS'], width, height, isMobile,
@@ -505,3 +513,64 @@ for (const [name, field, expected] of [['Board by parent', 'parent', [CHECKOUT.i
     assert.deepEqual(errors(), []);
   });
 }
+
+
+/** The board's own box and where its sticky parts stand, as the reader sees them. */
+const placed = (page) => page.evaluate(() => {
+  const box = (element) => { const rect = element.getBoundingClientRect(); return { x: Math.round(rect.x), y: Math.round(rect.y), bottom: Math.round(rect.bottom) }; };
+  const board = document.querySelector('.board');
+  const heads = document.querySelector('.heads');
+  const under = [...document.querySelectorAll('[data-lane]')].find((lane) => { const rect = lane.getBoundingClientRect(); return rect.top < heads.getBoundingClientRect().bottom && rect.bottom > heads.getBoundingClientRect().bottom + 40; });
+  return { board: box(board), heads: box(heads), firstHead: box(heads.firstElementChild), lane: under?.getAttribute('data-lane'), laneHead: under ? box(under.querySelector('.parent-lane')) : undefined };
+});
+const settled = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+// F25 of the owner's feedback (research §5): laned by epic, the board is the one scroller both ways.
+test('chromium: 1024 × 768, laned by epic — the columns\' heads stay at the top with their totals, a lane\'s head under them and at the start, while the board scrolls both ways (UC-WRK-49 check 2)', async (t) => {
+  const { page, rows, errors } = await board(t, { epics: 12, width: 1024, height: 768 });
+  await page.keyboard.press('Escape');
+  const scroller = page.locator('.board');
+  const sizes = await scroller.evaluate((element) => ({ high: element.scrollHeight - element.clientHeight, wide: element.scrollWidth - element.clientWidth, page: document.scrollingElement.scrollHeight - innerHeight }));
+  assert.ok(sizes.high > 600 && sizes.wide > 100, `the board scrolls both ways: ${JSON.stringify(sizes)}`);
+  assert.ok(sizes.page <= 1, `the page itself does not scroll: ${JSON.stringify(sizes)}`);
+  assert.match(await page.locator('.heads > *').first().textContent(), new RegExp(`\\b${rows.filter((row) => row.bucket_id === TODO.id).length}\\b`), 'a column\'s head counts it across every lane');
+
+  await scroller.evaluate((element) => { element.scrollTop = 900; });
+  await settled(page);
+  const down = await placed(page);
+  assert.ok(Math.abs(down.heads.y - down.board.y) <= 1, `the columns' heads stay at the board's top: ${JSON.stringify(down)}`);
+  assert.ok(down.lane && Math.abs(down.laneHead.y - down.heads.bottom) <= 1, `the head of the lane in view stands under them: ${JSON.stringify(down)}`);
+  await scroller.evaluate((element) => { element.scrollTop = 1500; });
+  await settled(page);
+  const further = await placed(page);
+  assert.ok(Math.abs(further.heads.y - down.heads.y) <= 1 && further.lane !== down.lane && Math.abs(further.laneHead.y - further.heads.bottom) <= 1, `further down the next lane's head takes its place: ${JSON.stringify(further)}`);
+
+  const moved = await scroller.evaluate((element) => { element.scrollLeft = 150; return element.scrollLeft; });
+  await settled(page);
+  const across = await placed(page);
+  assert.ok(moved > 50 && Math.abs(across.firstHead.x - (further.firstHead.x - moved)) <= 1, `the columns move sideways: ${JSON.stringify({ further, across })}`);
+  assert.ok(Math.abs(across.laneHead.x - further.laneHead.x) <= 1 && Math.abs(across.heads.y - further.heads.y) <= 1, `the lane's head stays at the start, the heads at the top: ${JSON.stringify({ further, across })}`);
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: laned by epic, every lane folds to one line of counts under its columns, kept on this device (UC-WRK-49 check 2)', async (t) => {
+  const { page, errors } = await board(t, { epics: 3, width: 1440, height: 900 });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Fold every lane' }).click();
+  await page.getByRole('button', { name: 'Show every lane' }).waitFor({ timeout: 5_000 });
+  assert.equal(await page.locator('[data-lane] [data-card]').count(), 0, 'no card stands in a folded lane');
+  const epic = page.locator('[data-lane]').filter({ hasText: 'Epic number 1' });
+  assert.deepEqual(await epic.locator('.lane-counts > *').evaluateAll((counts) => counts.map((count) => [count.getAttribute('aria-label'), count.textContent.trim()])), BUCKETS.map((bucket) => [`${bucket.name} · 1`, '1']), 'each count under its column');
+  const [count, column] = [await epic.locator('.lane-counts > *').nth(1).boundingBox(), await page.locator('.heads > *').nth(1).boundingBox()];
+  assert.ok(count.x >= column.x - 1 && count.x + count.width <= column.x + column.width + 1, `a count stands under its column: ${JSON.stringify({ count, column })}`);
+  assert.deepEqual(JSON.parse(await page.evaluate(() => Object.entries(localStorage).find(([key]) => key.startsWith('hubtask.lanes.'))?.[1] ?? '[]')).length, (await laneTitles(page)).length, 'the folded lanes are kept on this device');
+
+  // Drawn again, the board opens with them folded.
+  await chooseView(page, 'List');
+  await chooseView(page, 'Board');
+  await page.getByRole('button', { name: 'Show every lane' }).waitFor({ timeout: 5_000 });
+  assert.equal(await page.locator('[data-lane] [data-card]').count(), 0);
+  await page.getByRole('button', { name: 'Show every lane' }).click();
+  await page.locator('[data-lane] [data-card]').first().waitFor({ timeout: 5_000 });
+  assert.deepEqual(errors(), []);
+});
