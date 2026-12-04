@@ -4,7 +4,7 @@
   // What runs in a canvas's session, the same for everyone (the whiteboard's W-5): a timer, a vote
   // and a mode such as private, each its own part with a seam between, on a `CanvasIsland` at the
   // top centre. Level with the top islands where it clears them; `isBelow` puts it under them. On a
-  // phone it spans the top. The caller draws each part; the clock in its timer is `role="timer"`.
+  // phone it spans the width, under the islands. The caller draws each part; the clock in its timer is `role="timer"`.
   // Where one row is wider than `room`, the parts stand one under another, so no act is cut.
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
@@ -65,12 +65,13 @@
   .session-part { display: inline-flex; flex: none; align-items: center; gap: var(--sp-100); }
   :global(.canvas-island.session-bar[data-stacked]) { flex-direction: column; align-items: flex-start; padding-block: var(--sp-050); }
   :global(.canvas-island.session-bar[data-stacked] > [data-bar-seam]) { inline-size: auto; block-size: var(--bw-hairline); margin-inline: 0; }
+  /* A part wider than the room alone keeps its acts and wraps its words. */
+  :global(.canvas-island.session-bar[data-stacked]) > .session-part { max-inline-size: 100%; min-inline-size: 0; white-space: normal; }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
     :global(.canvas-island.session-bar[data-corner]) { inset-inline: var(--sp-100); inline-size: auto; max-inline-size: none; }
-    :global(.canvas-island.session-bar[data-below]) { inset-block-start: var(--sp-100); }
-    .session-part { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; }
-    .session-part:last-child { flex: 1 1 auto; }
+    /* Under the top islands, a target and the island's padding and edge high (`CanvasIsland` on a phone). */
+    :global(.canvas-island.session-bar[data-below]) { inset-block-start: calc(2 * var(--sp-100) + var(--layout-target) + 2 * (var(--sp-050) + var(--bw-hairline))); }
   }
 </style>
