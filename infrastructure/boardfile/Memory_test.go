@@ -604,6 +604,9 @@ func xmlShapes() []xmlShape {
 		{"draw.io: a style of distinct keys", numbered(drawio+`<mxCell vertex="1" parent="1" style="`, `k%d=;`, `"/>`+drawioEnd), ""},
 		{"draw.io: cells of styles of distinct keys", repeated(drawio, `<mxCell vertex="1" parent="1" style="`+distinctKeys+`"/>`, drawioEnd), ""},
 		{"draw.io: an edge's points", whole(drawio+`<mxCell edge="1" parent="1"><mxGeometry><Array as="points">`, "<mxPoint/>", `</Array></mxGeometry></mxCell>`+drawioEnd), ""},
+		{"draw.io: diagrams", repeated(`<mxfile>`, `<diagram/>`, `</mxfile>`), tooMany},
+		{"draw.io: named diagrams", repeated(`<mxfile>`, `<diagram name="`+strings.Repeat("n", 64)+`"/>`, `</mxfile>`), tooMany},
+		{"draw.io: diagrams of a model each", repeated(`<mxfile>`, `<diagram><mxGraphModel/></diagram>`, `</mxfile>`), tooMany},
 		{"draw.io: a diagram's text of the whole size", whole(`<mxfile><diagram>`, "A", `</diagram></mxfile>`), malformed},
 		{"a document type of the whole size", whole(`<!DOCTYPE svg [<!-- `, "v", ` -->]>`+svg+`</svg>`), "whiteboards.convert_file_unsafe"},
 	}

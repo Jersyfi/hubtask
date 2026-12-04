@@ -25,19 +25,29 @@ type drawioCell struct {
 }
 
 // drawioPage is one diagram of a file: its name, its cells, and its model's text where it is
-// compressed.
+// compressed. A page past the board's bound is counted and passed over: nothing of it is kept.
 type drawioPage struct {
-	name       string
-	cells      []drawioCell
-	compressed []byte
-	inline     bool
+	name             string
+	cells            []drawioCell
+	compressed       []byte
+	inline, passedBy bool
 }
 
 // drawioDocument is what the cells of a file come to as they are read: the pages, how many cells
-// make an object (found), and how many are kept.
+// make an object (found), how many are kept, and how many diagrams the file holds.
 type drawioDocument struct {
-	pages       []*drawioPage
-	found, kept int
+	pages                 []*drawioPage
+	found, kept, diagrams int
+	passedBy              drawioPage
+}
+
+// objects is how many objects the file makes: its cells' and, where it holds more than one
+// diagram, a frame for each.
+func (d *drawioDocument) objects() int {
+	if d.diagrams > 1 {
+		return d.found + d.diagrams
+	}
+	return d.found
 }
 
 // drawio reads a draw.io file (§6.4.4): each diagram's cells, a compressed diagram inflated within
@@ -46,6 +56,9 @@ func (r *reading) drawio(data []byte) error {
 	var document drawioDocument
 	if err := r.drawioCells(data, &document, nil); err != nil {
 		return err
+	}
+	if document.objects() > domain.MaxElements {
+		return tooMany(document.objects())
 	}
 	all := newBudget(domain.MaxDrawingsYield)
 	for _, page := range document.pages {
@@ -61,8 +74,8 @@ func (r *reading) drawio(data []byte) error {
 			return err
 		}
 	}
-	if document.found > domain.MaxElements || document.kept > 2*domain.MaxElements {
-		return tooMany(max(document.found, document.kept))
+	if document.objects() > domain.MaxElements || document.kept > 2*domain.MaxElements {
+		return tooMany(max(document.objects(), document.kept))
 	}
 	pictures := &drawioPictures{refs: map[string]string{}, all: newBudget(domain.MaxArchiveYield)}
 	var pages []page
@@ -168,6 +181,11 @@ func (r *reading) drawioCells(data []byte, document *drawioDocument, into *drawi
 			case depth == 0 && (name != "mxfile" || into != nil):
 				return domain.ConvertMalformed(domain.FormatDrawio)
 			case depth == 1 && name == "diagram":
+				if document.diagrams++; document.diagrams > domain.MaxElements {
+					document.passedBy = drawioPage{passedBy: true}
+					page = &document.passedBy
+					break
+				}
 				page = &drawioPage{name: attrOf(t.Attr, "name")}
 				document.pages = append(document.pages, page)
 			case depth == 2 && name == "mxGraphModel" && parent == "diagram":
@@ -215,7 +233,7 @@ func (r *reading) drawioCells(data []byte, document *drawioDocument, into *drawi
 						document.found++
 					}
 				}
-				if document.kept++; document.kept <= 2*domain.MaxElements {
+				if document.kept++; document.kept <= 2*domain.MaxElements && !page.passedBy {
 					page.cells = append(page.cells, *cell)
 				}
 				cell, cellDepth = nil, -1
@@ -223,7 +241,7 @@ func (r *reading) drawioCells(data []byte, document *drawioDocument, into *drawi
 				objectDepth = -1
 			}
 		case xml.CharData:
-			if page != nil && !page.inline && depth == 2 && names[1] == "diagram" {
+			if page != nil && !page.inline && !page.passedBy && depth == 2 && names[1] == "diagram" {
 				page.compressed = append(page.compressed, t...)
 			}
 		}

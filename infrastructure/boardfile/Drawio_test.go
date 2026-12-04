@@ -178,6 +178,30 @@ func TestDrawiosPagesBecomeFrames(t *testing.T) {
 	}
 }
 
+// Each diagram of a file of several is a frame, so it counts against the board's bound with the
+// cells' objects; a file past it is refused with all it holds.
+func TestDrawiosDiagramsCountAsObjects(t *testing.T) {
+	cells := strings.Repeat(`<mxCell vertex="1" parent="1"/>`, domain.MaxElements-1)
+	for _, tc := range []struct {
+		name, content string
+		found         int
+	}{
+		{"empty diagrams", `<mxfile>` + strings.Repeat(`<diagram/>`, 3*domain.MaxElements) + `</mxfile>`, 3 * domain.MaxElements},
+		{"two diagrams beside the cells", `<mxfile><diagram><mxGraphModel><root>` + cells + `</root></mxGraphModel></diagram><diagram/></mxfile>`, domain.MaxElements + 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := refusal(t, source([]byte(tc.content)))
+			if got.DetailCode != "whiteboards.convert_too_many_elements" || got.Params["found"] != fmt.Sprint(tc.found) {
+				t.Fatalf("got %v", got)
+			}
+		})
+	}
+	one := `<mxfile><diagram><mxGraphModel><root>` + cells + `<mxCell vertex="1" parent="1"/></root></mxGraphModel></diagram></mxfile>`
+	if converted := convert(t, source([]byte(one))); len(converted.Scene.Elements) != domain.MaxElements {
+		t.Fatalf("one diagram of the most objects: %d", len(converted.Scene.Elements))
+	}
+}
+
 // TestACompressedDrawioStaysWithinItsMemory reads diagrams that inflate to the most a diagram
 // yields, held to the memory every reader is held to for what it read and inflated: many cells,
 // refused for their number, and one cell's words.
