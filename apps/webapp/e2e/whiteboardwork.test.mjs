@@ -7,10 +7,9 @@
 // status and tick, a new board that opens with its templates as a sheet, the home's comments to
 // the reader, and on a tablet the pen that draws while a finger moves the board.
 //
-// The realtime socket is played by the test. Most walks get an empty drawing and no state vector,
-// so a writer never turns live and the saved objects are what the board draws; the walk of opening
-// without a save gets the server's whole hand-out, a drawing and its state vector, so the board is
-// live. Chromium only: what this asserts is the rendered board.
+// The realtime socket is played by the test. Most walks get an empty drawing and its state vector,
+// so a writer turns live and seeds the saved objects; the walks of a saved drawing and of an object
+// a newer client wrote get that drawing. Chromium only: what this asserts is the rendered board.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -193,7 +192,9 @@ test('chromium: an object of a kind the board does not know is drawn as its plac
     id: 't1', kind: 'TIMELINE', x: 0, y: 500, width: 320, height: 80, color_token: null, locked: false, text_size: 14, text_align: 'LEFT',
     lanes: 1, steps: 2, items: [['Risk', 'Owner']],
   };
-  const { page, context, failures } = await open(browser, { elements: [...ELEMENTS.filter((e) => e.kind !== 'CARD'), later] });
+  // A newer client writes it into the live document: this release's server answers no such kind.
+  const known = ELEMENTS.filter((e) => e.kind !== 'CARD');
+  const { page, context, failures } = await open(browser, { elements: known, drawing: drawingOf([...known, later]) });
   t.after(() => context.close());
   const canvas = page.getByRole('application');
   const place = canvas.locator('g.unknown[data-unknown-kind=TIMELINE]');
