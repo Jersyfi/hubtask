@@ -313,6 +313,9 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   // Every writer, the one who switched it on too, reads the same sentence: anyone of them reveals.
   for (const page of [moderator, participant]) await sessionBar(page).getByText('New notes are covered for others until someone reveals them.').waitFor({ timeout: 10_000 });
   await sessionBar(reader).getByText('New notes are covered until someone reveals them.').waitFor({ timeout: 10_000 });
+  // The reader's bar, without an act, stands in the islands' row as high as they do.
+  const [title, level] = [await reader.locator('[data-board-island=title]').boundingBox(), await sessionBar(reader).boundingBox()];
+  assert.deepEqual([level.y, level.height].map(Math.round), [title.y, title.height].map(Math.round), 'the reader\'s bar does not stand level with the islands');
   assert.ok((await pane.textContent()).includes('Switching it off reveals every note.'), 'the switch does not say that off reveals');
 
   // The participant puts a note and writes in it: on their screen the words, on everyone else's bars.

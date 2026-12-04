@@ -330,6 +330,8 @@
      hints are FloatingBars placed here. */
   .board :global(.island) { position: absolute; }
   .board :global(.top-left) { max-inline-size: calc(50% - var(--sp-300)); }
+  /* In the islands' row the bar is as high as an island with its small controls: it stands level with them. */
+  .board :global(.canvas-island.session-bar:not([data-below], [data-stacked])) { min-block-size: calc(var(--density-control-sm-min) + 2 * (var(--sp-050) + var(--bw-hairline))); }
   /* Below the islands an open pane stands at the same height: the bar centres in the room beside it. */
   .board :global(.session-bar.beside) {
     inset-inline-end: calc(var(--sp-200) + min(var(--layout-pane-width), calc(100% - 2 * var(--sp-200))) + var(--sp-200));
