@@ -48,6 +48,7 @@
   import RestoreDialog from './chrome/dialogs/RestoreDialog.svelte';
   import TemplateDialog from './chrome/dialogs/TemplateDialog.svelte';
   import EmojiDialog from './chrome/dialogs/EmojiDialog.svelte';
+  import ImportDialog from './chrome/dialogs/ImportDialog.svelte';
   import MediaLayer from './chrome/MediaLayer.svelte';
   import DropOutline from './chrome/DropOutline.svelte';
   import { dragLeave, dragOver, dropped } from './media/drop.ts';
@@ -263,6 +264,7 @@
 {#if store.restoring && store.isRestoreAsked}<RestoreDialog {store} asked={store.restoring} />{/if}
 {#if store.isTemplating}<TemplateDialog {store} />{/if}
 {#if store.isPickingEmoji}<EmojiDialog {store} />{/if}
+{#if store.isImporting}<ImportDialog {store} />{/if}
 {#if store.picking}<ConnectDialog {store} picking={store.picking} />{/if}
 {#if store.isLinking}<AddressDialog {store} />{/if}
 
