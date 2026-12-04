@@ -87,9 +87,14 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
         // As the server does, a page hears the others only after the drawing's hand-out.
         for (const [other, socket] of sockets.entries()) if (other !== index) void handedOut[other]?.then(() => socket?.send(message));
       });
-      // `held`: the socket answers once the walk lets it, as a slow or a refused connection.
-      handedOut[index] = (held ?? Promise.resolve()).then(() => {
-        for (const message of drawing) ws.send(message);
+      // `held`: the socket answers once the walk lets it, as a slow or a refused connection. As a
+      // function it is asked at each connection: `'down'` closes it at once, as a lost network.
+      const gate = typeof held === 'function' ? held() : held;
+      if (gate === 'down') { ws.close(); return; }
+      // `drawing` as a function is asked at each connection too: the server may hold another by then.
+      const handOut = typeof drawing === 'function' ? drawing() : drawing;
+      handedOut[index] = (gate ?? Promise.resolve()).then(() => {
+        for (const message of handOut) ws.send(message);
         for (const [other, message] of told.entries()) if (other !== index && message) ws.send(message);
       });
     });
@@ -114,6 +119,8 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
   if (people.length > 1 && !held) for (const { page } of opened) await page.locator('[data-board-here]').waitFor({ timeout: 10_000 });
   // A writer not among the pages: its update reaches every page, as the server relays it.
   opened.relay = (update) => { for (const socket of sockets) socket?.send(Buffer.from([0, 2, ...varUint(update.length), ...update])); };
+  /** Closes a person's socket, as the network drops it. */
+  opened.drop = (index) => sockets[index]?.close();
   return opened;
 }
 
@@ -520,11 +527,28 @@ test('chromium: before the live document arrives, a covered note shows its words
     assert.equal((await page.content()).includes('Secret plan'), false, 'a covered word stands in the page before the live document');
   }
   await maker.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
-  // A copy made before the live document is covered as its original is, by the saved scene's maker.
+  // Before the live document the board takes no change (§3): neither Ctrl+D nor an Alt-drag puts a
+  // copy, and Ctrl+C copies none of the covered words.
+  await people[0].context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
+  const objects = writer.getByRole('application').locator('g.object');
+  const count = await objects.count();
   await chooseNote(writer, 'c1');
   await writer.keyboard.press('ControlOrMeta+d');
-  await writer.getByRole('application').locator('g.object.chosen:not([data-id=c1])').waitFor({ timeout: 10_000 });
-  assert.equal((await writer.content()).includes('Secret plan'), false, 'a copy made before the live document shows covered words');
+  const at = await objects.and(writer.locator('[data-id=c1]')).boundingBox();
+  await writer.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await writer.keyboard.down('Alt');
+  await writer.mouse.down();
+  await writer.mouse.move(at.x + at.width / 2 + 120, at.y + at.height / 2 + 80, { steps: 5 });
+  await writer.mouse.up();
+  await writer.keyboard.up('Alt');
+  assert.equal(await objects.count(), count, 'a copy was put before the live document arrived');
+  assert.deepEqual(await objects.and(writer.locator('[data-id=c1]')).boundingBox(), at, 'the Alt-drag moved the note before the live document arrived');
+  await writer.getByRole('application').focus();
+  await writer.keyboard.press('ControlOrMeta+c');
+  await writer.waitForFunction(async () => (await navigator.clipboard.readText()).includes('hubtask.whiteboard'), null, { timeout: 5_000 });
+  const clipped = await writer.evaluate(() => navigator.clipboard.readText());
+  assert.ok(!clipped.includes('Secret plan') && !clipped.includes('█'), `the clipboard carries a covered note: ${clipped}`);
+  assert.equal((await writer.content()).includes('Secret plan'), false, 'a covered word stands in the page before the live document');
 
   // The live document arrives, holding the note covered while private mode is on.
   release();
@@ -534,33 +558,62 @@ test('chromium: before the live document arrives, a covered note shows its words
     await coveredOn(page).waitFor({ timeout: 10_000 });
     assert.equal((await page.content()).includes('Secret plan'), false, 'a covered word stands in the page after the live document');
   }
-  await maker.getByRole('application').getByText('Secret plan').nth(1).waitFor({ timeout: 10_000 });
+  await maker.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
   assert.equal(await coveredOn(maker).count(), 0, 'the maker sees their own note covered');
-  for (const { failures } of people) assert.deepEqual(failures, []);
-});
-
-test('chromium: a writer who copies a covered note before the live document arrives, on a board whose live document the server holds empty, keeps the saved scene, its covers and private mode (UC-CNV-05 check 6)', async (t) => {
-  const browser = await sharedChromium(t);
-  const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan', covered_by: OTHER.id };
-  let release;
-  const held = new Promise((resolve) => { release = resolve; });
-  // The server's hand-out of a document it holds nothing of: no snapshot, no update, its empty state vector.
-  const [writerOf] = await session(browser, [{ account: ACCOUNT, writable: true }], { saved: [...ELEMENTS, secret], drawing: [Buffer.from([0, 0, 1, 0])], held });
-  t.after(() => close([writerOf]));
-  const writer = writerOf.page;
-  // Frames are drawn beneath, not as one of these.
-  const objects = writer.getByRole('application').locator('g.object');
-
-  await writer.getByRole('application').locator('g.object[data-id=c1] [data-board-covered]').waitFor({ timeout: 10_000 });
+  // Once it has arrived the copy is put, covered as its original is, for the same maker.
   await chooseNote(writer, 'c1');
   await writer.keyboard.press('ControlOrMeta+d');
   await writer.getByRole('application').locator('g.object.chosen:not([data-id=c1])').waitFor({ timeout: 10_000 });
-  const copyId = await writer.getByRole('application').locator('g.object.chosen').getAttribute('data-id');
+  assert.equal(await objects.count(), count + 1);
+  assert.equal(await writer.getByRole('application').locator('g.object.chosen [data-board-covered]').count(), 1, 'the copy is not covered');
+  assert.equal((await writer.content()).includes('Secret plan'), false, 'a copy shows covered words');
+  await maker.getByRole('application').getByText('Secret plan').nth(1).waitFor({ timeout: 10_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+test('chromium: a writer whose copy of a covered note was kept on the device offline, on a board whose live document the server holds empty, keeps the saved scene, its covers and private mode (UC-CNV-05 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan' };
+  // The connection: answered, then lost, then held back on the next visit until the walk lets it.
+  let network = 'up';
+  let release;
+  const back = new Promise((resolve) => { release = resolve; });
+  const held = () => (network === 'down' ? 'down' : network === 'held' ? back : undefined);
+  // On the first visit the server holds the note covered while private mode is on; by the next it
+  // holds nothing: no snapshot, no update, its empty state vector.
+  const drawing = () => (network === 'up' ? drawingOf(ELEMENTS, [{ element: secret, by: OTHER.id }]) : [Buffer.from([0, 0, 1, 0])]);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }], { saved: [...ELEMENTS, { ...secret, covered_by: OTHER.id }], drawing, held });
+  const [{ context, page: first }] = people;
+  t.after(() => context.close());
+
+  // An earlier visit: live, then offline. An open board is drawn on offline, and the copy waits on the device.
+  await sessionBar(first).waitFor({ timeout: 10_000 });
+  network = 'down';
+  people.drop(0);
+  await first.waitForFunction(() => /Not connected|cannot connect/u.test(document.querySelector('[data-board-status]')?.textContent ?? ''), null, { timeout: 10_000 });
+  await chooseNote(first, 'c1');
+  await first.keyboard.press('ControlOrMeta+d');
+  await first.getByRole('application').locator('g.object.chosen:not([data-id=c1])').waitFor({ timeout: 10_000 });
+  const copyId = await first.getByRole('application').locator('g.object.chosen').getAttribute('data-id');
+  await first.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('not sent yet'), null, { timeout: 5_000 });
+
+  // The next visit on this device, the connection held back: the saved scene stays drawn with the kept copy on top, both covered.
+  network = 'held';
+  const writer = await context.newPage();
+  await first.close();
+  await writer.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  // Frames are drawn beneath, not as one of these.
+  const objects = writer.getByRole('application').locator('g.object');
+  const ids = ['s1', 's2', 's3', 'c1', copyId];
+  for (const id of ids) await objects.and(writer.locator(`[data-id="${id}"]`)).waitFor({ timeout: 10_000 });
+  assert.deepEqual((await objects.evaluateAll((all) => all.map((g) => g.getAttribute('data-id')))).sort(), [...ids].sort(), 'the kept copy hid the saved scene');
+  for (const id of ['c1', copyId]) assert.equal(await objects.and(writer.locator(`[data-id="${id}"]`)).locator('[data-board-covered]').count(), 1, `${id} is not covered before the live document`);
+  assert.equal((await writer.content()).includes('Secret plan'), false, 'a covered word stands in the page');
+
   const saving = writer.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID), { timeout: 20_000 });
   release();
   // Private mode's part of the session bar stands: the seed started it from the saved scene's covers.
   await sessionBar(writer).waitFor({ timeout: 10_000 });
-  const ids = ['s1', 's2', 's3', 'c1', copyId];
   for (const id of ids) await objects.and(writer.locator(`[data-id="${id}"]`)).waitFor({ timeout: 10_000 });
   assert.deepEqual((await objects.evaluateAll((all) => all.map((g) => g.getAttribute('data-id')))).sort(), [...ids].sort(), 'the board lost objects of its saved scene');
   for (const id of ['c1', copyId]) assert.equal(await objects.and(writer.locator(`[data-id="${id}"]`)).locator('[data-board-covered]').count(), 1, `${id} is not covered`);
@@ -570,7 +623,7 @@ test('chromium: a writer who copies a covered note before the live document arri
   const sent = (await saving).postDataJSON().elements ?? [];
   assert.deepEqual(sent.map((e) => e.id).sort(), [...ELEMENTS.map((e) => e.id), 'c1', copyId].sort(), 'the save does not hold the saved scene and the copy');
   for (const id of ['c1', copyId]) assert.equal(sent.find((e) => e.id === id)?.covered_by, OTHER.id, `${id} is saved uncovered`);
-  assert.deepEqual(writerOf.failures, []);
+  assert.deepEqual(people[0].failures, []);
 });
 
 test('chromium: Present shows the frames without the chrome, stepped by its keys with a counter, the pointer\'s trail reaching the others, and Esc ends it (UC-CNV-05 check 7)', async (t) => {

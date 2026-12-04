@@ -17,8 +17,9 @@ export function dragOver(store: BoardStore, event: DragEvent): void {
   if (!isFiles(event)) return;
   // Taken from a reader too, who puts nothing: a file let go on the board never opens in the tab.
   event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = store.writable ? 'copy' : 'none';
-  if (!store.writable) return;
+  const takes = store.writable && !store.isConnecting;
+  if (event.dataTransfer) event.dataTransfer.dropEffect = takes ? 'copy' : 'none';
+  if (!takes) return;
   if (store.filesOver) return;
   // A browser names a dragged file's type before the drop, never its name.
   const kinds = [...(event.dataTransfer?.items ?? [])].filter((item) => item.kind === 'file').map((item) => kindOfFile(item.type));
@@ -36,7 +37,7 @@ export function dropped(store: BoardStore, event: DragEvent): void {
   store.filesOver = undefined;
   if (!isFiles(event)) return;
   event.preventDefault();
-  if (!store.writable) return;
+  if (!store.writable || store.isConnecting) return;
   const rect = store.parts.surface?.getBoundingClientRect();
   const at = { x: store.view.x + (event.clientX - (rect?.left ?? 0)) / store.view.zoom, y: store.view.y + (event.clientY - (rect?.top ?? 0)) / store.view.zoom };
   store.putFiles([...(event.dataTransfer?.files ?? [])], at);

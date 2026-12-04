@@ -57,6 +57,16 @@ export function leavesCoveredOut(store: BoardStore): boolean {
  * *Remove*, which a locked object would refuse.
  */
 export function actsOf(store: BoardStore): MenuItem[] {
+  const reason = store.connectingReason;
+  const acts = allActsOf(store);
+  // Before the live document arrives every act that would change the board says why it waits (§3).
+  return reason ? acts.map((item) => (LOOKS.has(item.id) ? item : { ...item, disabledReason: t(reason) })) : acts;
+}
+
+/** The acts that change nothing on the board: they stay while the live document is awaited. */
+const LOOKS: ReadonlySet<string> = new Set(['copy', 'comment', 'add', 'open', 'file']);
+
+function allActsOf(store: BoardStore): MenuItem[] {
   const { chosen, byId } = store;
   const all = store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e);
   const isGrouped = all.some((e) => !!e.group);

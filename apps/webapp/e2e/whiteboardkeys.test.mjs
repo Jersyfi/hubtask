@@ -40,10 +40,19 @@ const CARD_TARGET = {
   status_name: 'To do', status_category: 'TODO', start_at: null, due_at: null,
 };
 
-async function open(browser, { writable = true, elements = ELEMENTS } = {}) {
+/**
+ * The board opened and live, as a person sees it: drawn, and its title says it is saved (or read only).
+ * `held`: the socket answers only once it settles, and the walk goes on while the board says it is connecting.
+ */
+async function open(browser, { writable = true, elements = ELEMENTS, held = undefined } = {}) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
   const saved = [];
-  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0])); });
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    ws.onMessage(() => {});
+    const answer = () => { ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0])); };
+    if (held) void held.then(answer);
+    else answer();
+  });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const at = new URL(route.request().url()).pathname;
@@ -60,6 +69,8 @@ async function open(browser, { writable = true, elements = ELEMENTS } = {}) {
   });
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
+  // Before the live document arrives a writer's board takes no change (§3): a person acts once the title says so.
+  if (!held) await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), writable ? 'Saved' : 'Read only', { timeout: 10_000 });
   return { page, context, failures, saved };
 }
 
@@ -501,6 +512,64 @@ test('chromium: Ctrl or ⌘ with Shift+L locks the chosen and unlocks it; the lo
   await page.keyboard.press('ControlOrMeta+Shift+L');
   await canvas.getByRole('img', { name: 'Locked' }).waitFor({ state: 'detached', timeout: 5_000 });
   await page.waitForResponse((response) => response.request().method() === 'PATCH' && (response.request().postData() ?? '').includes('"s1"') && !(response.request().postData() ?? '').includes('"locked":true'), { timeout: 10_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: before the live document arrives a writer\'s board stays the saved scene and takes no change, and its menu says why; once it arrives the lock key locks and the save holds it (§3, §11.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  let release = () => {};
+  const held = new Promise((resolve) => { release = resolve; });
+  const { page, context, failures, saved } = await open(browser, { held });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  const drawn = () => canvas.locator('g.object').evaluateAll((all) => all.map((g) => g.getAttribute('data-id')));
+  const status = page.locator('[data-board-status]').first();
+  assert.match(await status.textContent(), /Connecting/u);
+  assert.deepEqual(await drawn(), ['s1', 't1']);
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  await canvas.locator('g.object.chosen[data-id=s1]').waitFor({ timeout: 5_000 });
+  const before = await canvas.locator('g.object[data-id=s1]').boundingBox();
+
+  // The lock key, an arrow, Delete, N and a paste: each does nothing, and the saved scene stays drawn.
+  await page.keyboard.press('ControlOrMeta+Shift+L');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('n');
+  await page.evaluate(() => {
+    const transfer = new DataTransfer();
+    transfer.setData('text/plain', 'Pasted early');
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+  });
+  assert.deepEqual(await drawn(), ['s1', 't1'], 'an act before the live document changed the board or hid the saved scene');
+  assert.equal(await canvas.getByRole('img', { name: 'Locked' }).count(), 0, 'the lock key locked before the live document arrived');
+  assert.deepEqual(await canvas.locator('g.object[data-id=s1]').boundingBox(), before, 'the arrow moved the note');
+  assert.equal(await page.getByRole('textbox', { name: 'Words' }).count(), 0, 'N opened a field');
+  assert.match(await status.textContent(), /Connecting/u);
+
+  // The object's menu says why a change waits.
+  await canvas.focus();
+  await page.keyboard.press('Shift+F10');
+  const lock = page.getByRole('menu').getByRole('menuitem', { name: /Lock in place/u });
+  await lock.waitFor({ timeout: 5_000 });
+  assert.equal(await lock.getAttribute('aria-disabled'), 'true');
+  assert.match(await lock.textContent(), /Connecting…/u);
+  await page.keyboard.press('Escape');
+  await page.getByRole('menu').waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(saved.length, 0, 'a save left before the live document arrived');
+
+  // The live document arrives: the same key locks, and the save holds the lock and nothing of before.
+  release();
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  await canvas.focus();
+  if (await canvas.locator('g.object.chosen[data-id=s1]').count() === 0) await page.keyboard.press('Tab');
+  await page.keyboard.press('ControlOrMeta+Shift+L');
+  await canvas.getByRole('img', { name: 'Locked' }).waitFor({ timeout: 5_000 });
+  await page.waitForResponse((response) => response.request().method() === 'PATCH' && (response.request().postData() ?? '').includes('"locked":true'), { timeout: 10_000 });
+  const kept = saved.at(-1).elements;
+  assert.deepEqual(kept.map((e) => e.id).sort(), ['s1', 't1'], 'the save holds an object put before the live document arrived');
+  assert.equal(kept.find((e) => e.id === 's1')?.locked, true);
+  assert.equal(kept.find((e) => e.id === 's1')?.x, 0, 'the save holds the arrow\'s move from before');
   assert.deepEqual(failures, []);
 });
 

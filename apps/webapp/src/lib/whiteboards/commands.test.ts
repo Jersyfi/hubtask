@@ -31,6 +31,16 @@ test('every tool of the dock is a command with the dock\'s key, a name and a few
   }
 });
 
+test('before the live document arrives undo and redo say why they wait, and the palette offers neither; every tool is still offered', () => {
+  const connecting = host({ canUndo: true, canRedo: true, connectingReason: 'app.whiteboards.status_connecting' });
+  assert.equal(command('history.undo').reason?.(connecting), 'app.whiteboards.status_connecting');
+  assert.equal(command('history.redo').reason?.(connecting), 'app.whiteboards.status_connecting');
+  assert.equal(command('history.undo').reason?.(host({ canUndo: false, connectingReason: 'app.whiteboards.status_unreachable' })), 'app.whiteboards.status_unreachable');
+  const ids = offeredActs(connecting, (code) => code).map((each) => each.id);
+  assert.ok(!ids.includes('history.undo') && !ids.includes('history.redo'), ids.join());
+  assert.equal(COMMANDS.filter((each) => each.id.startsWith('tool.') && each.applies(connecting)).length, DOCK.flatMap((group) => group.tools).length, 'the dock keeps its tools: nothing shifts');
+});
+
 test('a reader is offered what only looks: select and hand (§11.6)', () => {
   const reader = host({ writable: false });
   const offered = COMMANDS.filter((each) => each.id.startsWith('tool.') && each.applies(reader)).map((each) => each.id);

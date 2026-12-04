@@ -38,6 +38,8 @@ export interface KeyContext {
   chosen: ElementKind | string | undefined;
   tool: string;
   isVoting: boolean;
+  /** A writer's board whose live document has not arrived: the keys that change it do nothing yet. */
+  isConnecting?: boolean;
 }
 
 /**
@@ -80,8 +82,18 @@ export type KeyAct =
   /** A key the board takes from the browser and that does nothing here. */
   | { id: 'none' };
 
+/** The acts that change the board: before the live document has arrived they do nothing, the key still the board's. */
+const CHANGES: ReadonlySet<KeyAct['id']> = new Set<KeyAct['id']>([
+  'history.undo', 'history.redo', 'duplicate', 'lock', 'order', 'group', 'ungroup', 'move.by', 'resize.by', 'remove', 'edit', 'vote.give', 'vote.take', 'note.put',
+]);
+
 /** What a key does, and whether the browser's own act for it is kept from happening; undefined: nothing. */
 export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: boolean } | undefined {
+  const asked = actOf(key, s);
+  return asked && s.isConnecting && CHANGES.has(asked.act.id) ? { act: { id: 'none' }, prevents: asked.prevents } : asked;
+}
+
+function actOf(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: boolean } | undefined {
   if (s.isEditing) return undefined;
   const does = (act: KeyAct, prevents = true) => ({ act, prevents });
   if (key.key === 'Tab') {

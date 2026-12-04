@@ -55,7 +55,9 @@ function varUint(n) {
   out.push(n);
   return out;
 }
-const EMPTY_DRAWING = Buffer.from([0, 1, ...varUint(2), 0, 0]);
+// The server's hand-out of a document it holds nothing of: an empty update, then its empty state
+// vector, which a writer answers and so turns live, seeding the saved scene.
+const EMPTY_DRAWING = [Buffer.from([0, 1, ...varUint(2), 0, 0]), Buffer.from([0, 0, 1, 0])];
 
 // The Yjs the board package draws with, as its own module: a second copy would not read its documents.
 const Y = await import(pathToFileURL(createRequire(import.meta.resolve('@hubtask/whiteboard')).resolve('yjs').replace(/\.cjs$/, '.mjs')).href);
@@ -123,6 +125,8 @@ async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, 
 }
 
 const box = (locator) => locator.boundingBox();
+/** Before its live document arrives a writer's board takes no change (§3): a person acts once the title says it is saved. */
+const whenLive = (page) => page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
 /** Where a board point is on the screen, read from the canvas's viewBox. */
 async function screenOf(page, x, y) {
   const canvas = page.getByRole('application');
@@ -468,7 +472,7 @@ test('chromium: the dock answers its keys, a placing tool springs back, a double
   t.after(() => context.close());
   const canvas = page.getByRole('application');
   await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
-  await page.locator('[data-board-status] svg, [data-board-status]').first().waitFor();
+  await whenLive(page);
 
   // Every tool shows its key.
   for (const [tool, key] of [['select', 'V'], ['HAND', 'H'], ['STICKY', 'N'], ['SHAPE', 'R'], ['TEXT', 'T'], ['CONNECTOR', 'L'], ['FRAME', 'F'], ['STROKE', 'P'], ['HIGHLIGHTER', 'M'], ['ERASER', 'E'], ['COMMENT', 'C']]) {
@@ -550,6 +554,7 @@ test('chromium: a timer started from Moderate is one bar at the top centre, leve
   const { page, context, failures } = await open(browser);
   t.after(() => context.close());
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
+  await whenLive(page);
   await page.locator('[data-board-sheet=session]').click();
   const side = page.locator('[data-board-part=session]');
   await side.waitFor({ timeout: 5_000 });
@@ -594,6 +599,7 @@ test('chromium: a board just made opens with its templates as a sheet and the fi
   t.after(() => context.close());
   const sheet = page.locator('[data-board-begin]');
   await sheet.waitFor({ timeout: 20_000 });
+  await whenLive(page);
   assert.equal(await sheet.locator('[data-board-start]').count(), 8, 'the sheet does not offer the eight starts');
   await page.locator('[data-board-first-use]').waitFor();
   assert.deepEqual(await page.locator('[data-board-first-use] kbd').allTextContents(), ['N', 'Double click', 'Space']);
@@ -693,6 +699,7 @@ test('chromium: a picture or file from the insert menu opens the platform\'s cho
   const { page, context, failures } = await open(browser);
   t.after(() => context.close());
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
+  await whenLive(page);
   assert.equal(await page.locator('input[type=file]').count(), 0, 'the board draws a file control of its own');
   await page.locator('[data-board-insert]:visible').click();
   const chooser = page.waitForEvent('filechooser', { timeout: 5_000 });
@@ -778,6 +785,7 @@ test('chromium: on a tablet a finger moves the board and a pen draws (UC-CNV-04 
   t.after(() => context.close());
   const canvas = page.getByRole('application');
   await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
+  await whenLive(page);
   const area = await canvas.boundingBox();
   const start = { x: area.x + area.width * 0.7, y: area.y + area.height * 0.75 };
 

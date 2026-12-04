@@ -34,6 +34,8 @@ import { actor } from '../../data/account.svelte.ts';
 import { accounts } from '../../data/accounts.svelte.ts';
 import { engine } from '../../data/engine.ts';
 import { items } from '../../data/items.svelte.ts';
+import { live as stream } from '../../data/live.svelte.ts';
+import { isLiveUnreachable } from '../../data/liveunreachable.ts';
 import { resolveRequest } from '../../data/links.svelte.ts';
 import { media } from '../../data/media.svelte.ts';
 import { unsentDocuments } from '../../data/unsentdocs.ts';
@@ -132,6 +134,22 @@ export class BoardStore {
   /** Why the server refused the last save, where it said; empty where it failed for no reason given. */
   saveFailedReason = $state('');
   isLive = $state(false);
+
+  /**
+   * A writer's board whose live document has not arrived: it is read from the saved scene and
+   * takes no change, so nothing the person does is lost or hides the scene (`specification-client.md`
+   * §3). A board that was live and lost its connection is not: it is drawn on and merges later.
+   */
+  get isConnecting(): boolean {
+    return this.writable && !this.isLive;
+  }
+
+  /** Why a change waits while connecting, a message code: the words the title island says then. */
+  get connectingReason(): string | undefined {
+    if (!this.isConnecting) return undefined;
+    return isLiveUnreachable(this.status, this.failedAttempts, stream.state) ? 'app.whiteboards.status_unreachable' : 'app.whiteboards.status_connecting';
+  }
+
   canUndo = $state(false);
   canRedo = $state(false);
 
@@ -833,6 +851,7 @@ export class BoardStore {
    * from what it would stand on.
    */
   put(kind: ElementKind, at: Point, extra: Partial<Element> = {}, aside = false): string | undefined {
+    if (this.isConnecting) return undefined;
     const frames = this.elements.filter((e) => e.kind === 'FRAME').length;
     const element = placed(kind, at, { shape: this.shape, isGridOn: this.isGridOn, frameName: t('app.whiteboards.frame_name', { n: String(frames + 1) }) }, extra);
     const landed = aside ? this.#aside(box(element), kind === 'FRAME') : undefined;
@@ -856,6 +875,7 @@ export class BoardStore {
    * overflow. Put by an act (`aside`), they step aside together. Answers whether they were put.
    */
   putAll(next0: Element[], said: string, aside = false, covers?: ReadonlyMap<string, string>): boolean {
+    if (this.isConnecting) return false;
     const area = aside ? bounds(next0) : undefined;
     const { dx, dy, view } = area ? this.#aside(area, next0.some((e) => e.kind === 'FRAME')) : { dx: 0, dy: 0, view: undefined };
     const next = dx === 0 && dy === 0 ? next0 : next0.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
@@ -891,6 +911,7 @@ export class BoardStore {
 
   /** Takes the chosen objects off the board as one step, and offers the way back; a locked one stays, and the toast says how many (W-10). */
   remove(): void {
+    if (this.isConnecting) return;
     const { history } = this;
     const stayed = this.selected.filter((id) => this.byId.get(id)?.locked).length;
     if (stayed > 0 && stayed === this.selected.length) { this.refuse(); return; }
@@ -924,12 +945,14 @@ export class BoardStore {
 
   /** Moves the choice by a distance, as one step, a chosen frame with what it holds; a locked one stays. */
   moveChoice(dx: number, dy: number): void {
+    if (this.isConnecting) return;
     if (this.selected.length > 0 && this.chosenAll().every((e) => e.locked)) { this.refuse(); return; }
     this.model.move(this.carried(this.selected), dx, dy);
   }
 
   /** Turns the chosen notes, shapes, texts and pictures by degrees about their centres, as one step (§5.1). */
   turnBy(degrees: number): void {
+    if (this.isConnecting) return;
     const turning = this.chosenAll().filter((e) => TURNING.has(e.kind));
     if (turning.length > 0 && turning.every((e) => e.locked)) { this.refuse(); return; }
     this.#step(() => {
@@ -942,6 +965,7 @@ export class BoardStore {
 
   /** Orders the choice within its layer (§5.6): each in turn, so several keep their order among them. */
   order(how: Order): void {
+    if (this.isConnecting) return;
     const all = this.chosenAll();
     if (all.length > 0 && all.every((e) => e.locked)) { this.refuse(); return; }
     const rank = (e: Element) => this.elements.indexOf(e);
@@ -980,6 +1004,7 @@ export class BoardStore {
 
   /** Aligns the chosen to one edge or centre of the choice's box; a locked one stays and still counts in the box (§5.7). */
   align(how: Align): void {
+    if (this.isConnecting) return;
     const items = this.#items();
     if (items.length > 0 && items.every((e) => e.locked)) { this.refuse(); return; }
     const moves = alignBoxes(items, how);
@@ -989,6 +1014,7 @@ export class BoardStore {
 
   /** Lays the chosen out with equal gaps across or down; the first and the last stay. */
   distributeAll(axis: 'x' | 'y'): void {
+    if (this.isConnecting) return;
     const items = this.#items();
     if (items.length > 0 && items.every((e) => e.locked)) { this.refuse(); return; }
     const moves = distribute(items, axis);
@@ -998,6 +1024,7 @@ export class BoardStore {
 
   /** Lays the chosen out in a grid, in reading order, a gap of 24 between (§5.7); frames and locked ones stay. */
   tidyGrid(): void {
+    if (this.isConnecting) return;
     const notes = readingOrder(this.chosenAll().filter((e) => e.kind !== 'CONNECTOR' && e.kind !== 'FRAME' && !e.locked));
     this.#arrange(tidyGrid(notes.map((e) => ({ id: e.id, box: box(e) })), 24));
   }
@@ -1012,6 +1039,7 @@ export class BoardStore {
 
   /** Puts a frame at a place in the frames' order, as a dragged row does: every `slide` in one step. */
   placeFrame(id: string, to: number): void {
+    if (this.isConnecting) return;
     const order = this.frames.slice();
     const at = order.findIndex((e) => e.id === id);
     const frame = order[at];
@@ -1024,12 +1052,14 @@ export class BoardStore {
 
   /** Takes back this device's last change, for everyone drawing. */
   undo(): void {
+    if (this.isConnecting) return;
     this.selected = [];
     announcer.say(t(this.history.undo() ? 'app.whiteboards.undone' : 'app.whiteboards.nothing_to_undo'));
     this.#importGone();
   }
 
   redo(): void {
+    if (this.isConnecting) return;
     this.selected = [];
     announcer.say(t(this.history.redo() ? 'app.whiteboards.redone' : 'app.whiteboards.nothing_to_redo'));
   }
@@ -1146,6 +1176,7 @@ export class BoardStore {
 
   /** Grows or shrinks the chosen objects that may change, as one step; at least a handle's side. */
   resizeBy(dw: number, dh: number): void {
+    if (this.isConnecting) return;
     const { history, model } = this;
     history.stopCapturing();
     model.doc.transact(() => {
@@ -1285,6 +1316,7 @@ export class BoardStore {
   // --- Words, edited in their field ---------------------------------------------------------------
 
   edit(id: string): void {
+    if (this.isConnecting) return;
     // The object as drawn - a reader's live document may hold it before the scene is seeded - or,
     // for a writer, the one just put, which is drawn with the next frame.
     const e = this.wordedNow(id);
@@ -1364,6 +1396,7 @@ export class BoardStore {
    * each worded object as tall as its lines (§4.4, W-8) - a text exactly, the others at least.
    */
   placeBoxes(boxes: readonly { id: string; x: number; y: number; width: number; height: number; points?: number[]; text_size?: number }[]): void {
+    if (this.isConnecting) return;
     this.model.doc.transact(() => {
       for (const { id, text_size: size, ...placed } of boxes) {
         const e = this.byId.get(id);
@@ -1385,6 +1418,7 @@ export class BoardStore {
 
   /** Sets the words' size of objects as one step, keeping their width; each grows to its lines (§4.4). */
   sizeWords(ids: readonly string[], size: number): void {
+    if (this.isConnecting) return;
     const all = this.#worded(ids);
     if (all.length > 0 && all.every((e) => e.locked)) { this.refuse(); return; }
     const whole = wholeSize(size);
@@ -1399,6 +1433,7 @@ export class BoardStore {
 
   /** Sets how the words of objects stand, as one step. */
   alignWords(ids: readonly string[], align: TextAlign): void {
+    if (this.isConnecting) return;
     const all = this.#worded(ids);
     if (all.length > 0 && all.every((e) => e.locked)) { this.refuse(); return; }
     this.#step(() => { for (const e of all) if (!e.locked) this.model.update(e.id, { text_align: align === (e.kind === 'SHAPE' ? 'CENTER' : 'LEFT') ? undefined : align }); });
@@ -1409,6 +1444,7 @@ export class BoardStore {
    * it where every word has it; every line becomes a bulleted item, or a plain line again.
    */
   markWords(ids: readonly string[], mark: 'bold' | 'italic' | 'list'): void {
+    if (this.isConnecting) return;
     const all = this.#worded(ids).filter((e) => !!e.text);
     if (all.length > 0 && all.every((e) => e.locked)) { this.refuse(); return; }
     const on = !all.every((e) => hasMark(e.text ?? '', mark));
@@ -1450,6 +1486,7 @@ export class BoardStore {
    * at a press, or with the rows and columns of a rectangle dragged with *Insert*'s table (§2.5).
    */
   putTable(at?: Point, drawn?: { x: number; y: number; width: number; height: number }): void {
+    if (this.isConnecting) return;
     const { id: _, x: __, y: ___, ...table } = drawn ? tableInBox('', drawn) : newTable('', at ?? { x: 0, y: 0 });
     const height = Math.ceil(this.#tableLayout({ id: '', x: 0, y: 0, ...table }).height);
     // Where it was pointed: the dragged rectangle's corner, or centred on the press; else where things land, aside.
@@ -1485,6 +1522,7 @@ export class BoardStore {
 
   /** Opens a cell's words in the field; a character typed on the chosen cell comes first (§7.3). */
   editCell(id: string, cell: Cell, typed = ''): void {
+    if (this.isConnecting) return;
     const table = this.tableOf(id);
     if (!this.writable || !table) return;
     if (table.locked) { this.refuse(); return; }
@@ -1538,6 +1576,7 @@ export class BoardStore {
    * (W-10), a change past the bounds is refused and said before anything is written.
    */
   changeTable(id: string, change: (e: Element) => Reshaped | Partial<Element> | undefined, limit: 'rows' | 'cols' | 'least' | 'none' = 'none'): boolean {
+    if (this.isConnecting) return false;
     const table = this.tableOf(id);
     if (!table || !this.writable) return false;
     if (table.locked) { this.refuse(); return false; }
@@ -1592,6 +1631,7 @@ export class BoardStore {
 
   /** A column's width while its line is dragged: written at once, one step with the drag's others (the caller ends the step). */
   dragWidth(id: string, col: number, width: number): void {
+    if (this.isConnecting) return;
     const table = this.tableOf(id);
     if (!table || table.locked) return;
     this.#writeTable(table, withWidth(table, col, width));
@@ -1608,6 +1648,7 @@ export class BoardStore {
 
   /** The chosen cells emptied as one step (Delete, §7.3). */
   clearCells(): void {
+    if (this.isConnecting) return;
     const cells = this.chosenCells;
     if (!cells) return;
     const grid = gridOf(this.tableOf(cells.id) ?? { rows: 1, cols: 1 });
@@ -1631,6 +1672,7 @@ export class BoardStore {
    * within its bounds; on the empty board the paste's small menu asks how they land.
    */
   pasteValues(values: string[][], at: Point, client: Point): void {
+    if (this.isConnecting) return;
     if (values.length === 0) return;
     // A paste past a reading bound is offered nothing: its cells' lengths are not read.
     if (!isPastReading(values) && !valuesFit(values)) { this.refuseLength(); return; }
@@ -1647,6 +1689,7 @@ export class BoardStore {
 
   /** The paste's small menu chose how the values land (§7.5): a table, a note per row or a note per cell. */
   pasteValuesAs(how: ValuesAs): void {
+    if (this.isConnecting) return;
     const pasting = this.pastingValues;
     this.pastingValues = undefined;
     if (!pasting) return;
@@ -1679,6 +1722,7 @@ export class BoardStore {
    * connector to it changes nothing it holds (§5.4).
    */
   grow(of: Element, how: 'child' | 'sibling' | Side): void {
+    if (this.isConnecting) return;
     if (!this.writable) return;
     const all = this.elements;
     const childrenOf = (e: Element) => all.filter((c) => c.kind === 'CONNECTOR' && c.from === e.id && c.to).map((c) => this.byId.get(c.to ?? '')).filter((k): k is Element => !!k && k.kind !== 'CONNECTOR');
@@ -1723,6 +1767,7 @@ export class BoardStore {
    * says how many stayed; where every object that would move is locked, nothing moves (§5.4, §5.6).
    */
   tidyTree(direction: TreeDirection): void {
+    if (this.isConnecting) return;
     const root = this.chosen;
     if (!root) return;
     const isLocked = (id: string) => !!this.byId.get(id)?.locked;
@@ -1785,6 +1830,7 @@ export class BoardStore {
 
   /** Opens the web link's dialog for a link at a board point; put by an act (`aside`), it steps aside. */
   askLink(at: Point, aside = false): void {
+    if (this.isConnecting) return;
     this.linkAt = at;
     this.isLinkAside = aside;
     this.linkDraft = '';
@@ -1798,6 +1844,7 @@ export class BoardStore {
    * point, each uploading at its place. A reader puts nothing.
    */
   putFiles(files: readonly File[], at: Point = this.landing()): void {
+    if (this.isConnecting) return;
     if (!this.writable || files.length === 0) return;
     void this.uploads.putFiles(files, at, this.clientOf(at));
   }
@@ -1810,6 +1857,7 @@ export class BoardStore {
    * made a new board of in this board's hub, which then opens. The report stays in the pane.
    */
   async putImport(conversion: WhiteboardConversion, target: Target, fileName: string, placed: Set<string>): Promise<boolean> {
+    if (this.isConnecting) return false;
     const elements = conversion.elements as Element[];
     const report = reportOf(conversion);
     const at = new Date().toISOString();
@@ -1867,6 +1915,7 @@ export class BoardStore {
 
   /** The import's objects that still stand taken off the board, as one step that *Undo* brings back. */
   takeBackImport(): void {
+    if (this.isConnecting) return;
     const ids = this.importLeft();
     if (ids.length === 0) return;
     this.history.stopCapturing();
@@ -1889,6 +1938,7 @@ export class BoardStore {
    * (user-experience.md §5.10), several at once and of any type, so a phone offers the camera and the photos (§8.2).
    */
   chooseFile(): void {
+    if (this.isConnecting) return;
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
@@ -1901,6 +1951,7 @@ export class BoardStore {
    * board's room or a line past the words' bound put nothing and say so, as a table's paste does (W-8).
    */
   pasteLines(plain: string): void {
+    if (this.isConnecting) return;
     const room = MAX_ELEMENTS - this.elements.length;
     const lines = linesOf(plain, room);
     if (lines.length === 0) return;
@@ -1977,6 +2028,7 @@ export class BoardStore {
 
   /** Draws a connector between two objects, as dragging from one to the other does. */
   connectTo(from: string, to: string, announce = true): void {
+    if (this.isConnecting) return;
     if (!to || to === from) return;
     // A connector may be drawn to a locked object, which does not change (§5.4).
     this.model.add({ id: elementId(), kind: 'CONNECTOR', from, to, route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 });
@@ -1989,6 +2041,7 @@ export class BoardStore {
    * tool, the line is chosen, so its bar is at hand.
    */
   addLine(line: { from: string | null; fromSide: Side | null; fromAt: Point; to: string | null; toSide: Side | null; toAt: Point; announce: boolean }, then?: Element): string | undefined {
+    if (this.isConnecting) return undefined;
     const from = line.from ? this.byId.get(line.from) : undefined;
     const to = line.to ? this.byId.get(line.to) : undefined;
     const id = elementId();
@@ -2013,6 +2066,7 @@ export class BoardStore {
    * Decided on the objects drawn.
    */
   reattach(id: string, end: 'from' | 'to', to: string | null, side: Side | null, at: Point): void {
+    if (this.isConnecting) return;
     const c = this.byId.get(id);
     if (!c || c.kind !== 'CONNECTOR') return;
     if (c.locked) { this.refuse(); return; }
@@ -2027,6 +2081,7 @@ export class BoardStore {
    * field open, as one step with the line; or the line alone with a free end.
    */
   dropPut(what: 'STICKY' | 'SHAPE' | 'TEXT' | 'COPY' | 'LINE'): void {
+    if (this.isConnecting) return;
     const drop = this.dropping;
     this.dropping = undefined;
     const of = drop ? this.byId.get(drop.from) : undefined;
@@ -2073,11 +2128,13 @@ export class BoardStore {
   }
 
   duplicate(): void {
+    if (this.isConnecting) return;
     this.#copyHere(this.selected, 24);
   }
 
   /** The chosen objects copied where they stand and chosen (Alt and a drag); answers each original's copy. */
   copyInPlace(ids: readonly string[]): Map<string, string> {
+    if (this.isConnecting) return new Map();
     return this.#copyHere(ids, 0);
   }
 
@@ -2102,17 +2159,20 @@ export class BoardStore {
   }
 
   group(): void {
+    if (this.isConnecting) return;
     if (this.chosenAll().every((e) => e.locked)) { this.refuse(); return; }
     this.model.group(this.selected, elementId());
     announcer.say(t('app.whiteboards.grouped', { count: String(this.selected.length) }));
   }
 
   ungroup(): void {
+    if (this.isConnecting) return;
     this.model.group(this.selected, null);
     announcer.say(t('app.whiteboards.ungrouped'));
   }
 
   colourAll(chosen: readonly Element[], colour: (typeof BOARD_COLOURS)[number]): void {
+    if (this.isConnecting) return;
     if (chosen.every((e) => e.locked)) { this.refuse(); return; }
     for (const e of chosen) if (!e.locked) this.model.update(e.id, { color_token: colour });
   }
@@ -2123,6 +2183,7 @@ export class BoardStore {
    * toast says so (W-10).
    */
   restyle(patch: Partial<Omit<Element, 'id' | 'kind'>>): void {
+    if (this.isConnecting) return;
     const all = this.chosenAll();
     if (all.length > 0 && all.every((e) => e.locked)) { this.refuse(); return; }
     this.#step(() => { for (const e of all) if (!e.locked) this.model.update(e.id, patch); });
@@ -2133,6 +2194,7 @@ export class BoardStore {
    * other way, and its heads, which belong to its start and its end, now point at the other object.
    */
   swapEnds(c: Element): void {
+    if (this.isConnecting) return;
     if (c.locked) { this.refuse(); return; }
     const [a, b] = ends(c, this.byId);
     this.#step(() => this.model.update(c.id, {
@@ -2141,6 +2203,7 @@ export class BoardStore {
   }
 
   lockAll(chosen: readonly Element[]): void {
+    if (this.isConnecting) return;
     const locking = chosen.some((e) => !e.locked);
     for (const e of chosen) this.model.update(e.id, { locked: locking });
     announcer.say(t(locking ? 'app.whiteboards.locked' : 'app.whiteboards.unlocked'));
@@ -2163,6 +2226,7 @@ export class BoardStore {
 
   /** Makes each note an entry of the collection, of the type given, and the note its card (UC-CNV-02). */
   async makeEntries(notes: readonly Element[], collectionId: string, kind: EntryKind): Promise<void> {
+    if (this.isConnecting) return;
     if (!collectionId) return;
     if (notes.length === 0 || notes.every((note) => !(note.text ?? '').trim())) {
       toast.show({ text: t('app.whiteboards.entry_needs_words'), tone: 'warning' });
@@ -2192,6 +2256,7 @@ export class BoardStore {
   /** A template's objects where things land, in the putter's words, and the view fitted to them (research §4.3). */
   putTemplate(name: TemplateName): void {
     this.isTemplating = false;
+    if (this.isConnecting) return;
     const next = template(name, { at: this.landing(), words: (word) => t(`app.whiteboards.word_${word}`), newId: () => elementId() });
     this.putAll(next, t('app.whiteboards.template_put', { name: t(`app.whiteboards.template_${name.toLowerCase()}`) }), true);
     const area = bounds(this.selected.map((id) => this.byId.get(id) ?? this.model.get(id)).filter((e): e is Element => !!e));

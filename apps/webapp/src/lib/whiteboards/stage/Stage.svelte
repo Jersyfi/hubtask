@@ -120,8 +120,9 @@
     };
   }
 
+  // Before the live document arrives a writer's press only chooses and moves the view, as a reader's (§3).
   const world = (): World => ({
-    tool: store.tool, isWritable: store.writable, spaceHeld: store.spaceHeld, isGridOn: store.isGridOn, view: store.view, selected: store.selected, shown,
+    tool: store.tool, isWritable: store.writable && !store.isConnecting, spaceHeld: store.spaceHeld, isGridOn: store.isGridOn, view: store.view, selected: store.selected, shown,
     hitAt: (at) => store.hitAt(at), get: (id) => store.model.get(id), all: () => store.elements, carried: (ids) => store.carried(ids),
   });
 
@@ -287,7 +288,7 @@
 
   /** A double click: a table's cell opens its field there (§5.3); everything else as the tools say. */
   function doubled(event: MouseEvent) {
-    const under = store.writable && store.tool === 'select' ? cellUnder(pointOf(event)) : undefined;
+    const under = store.writable && !store.isConnecting && store.tool === 'select' ? cellUnder(pointOf(event)) : undefined;
     if (under) { store.editCell(under.table.id, under.cell); return; }
     run({ state: router, effects: doubleClicked(pointerOf(event), world()) }, event);
   }
@@ -326,6 +327,7 @@
 
   /** A handle of the selection's box pressed: a grip sizes the choice, a quick handle draws an arrow or puts a neighbour; a connector's end re-attaches. */
   function handleStart(event: PointerEvent, handle: HandleId | LineHandle) {
+    if (store.isConnecting) return;
     const chosenAll = store.selected.map((id) => store.model.get(id)).filter((e): e is Element => !!e);
     run(handleDown(router, pointerOf(event), handle, chosenAll), event);
   }
@@ -343,7 +345,7 @@
   function key(event: KeyboardEvent) {
     if (presenting.isOn) return;
     const cells = store.editing ? undefined : store.chosenCells;
-    const asCell = cells ? cellKeyAct({ key: event.key, code: event.code, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey }, store.writable) : undefined;
+    const asCell = cells ? cellKeyAct({ key: event.key, code: event.code, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey }, store.writable && !store.isConnecting) : undefined;
     if (cells && asCell) {
       event.preventDefault();
       cellAct(asCell, cells.id, cells.focus);
@@ -352,7 +354,7 @@
     const order = elements.filter((e) => e.kind !== 'CONNECTOR');
     const asked = keyAct(
       { key: event.key, code: event.code, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey },
-      { isWritable: store.writable, isEditing: !!store.editing, order: order.map((e) => e.id), selected: store.selected, chosen: chosen?.kind, tool: store.tool, isVoting: !!sessionState.voting?.open },
+      { isWritable: store.writable, isConnecting: store.isConnecting, isEditing: !!store.editing, order: order.map((e) => e.id), selected: store.selected, chosen: chosen?.kind, tool: store.tool, isVoting: !!sessionState.voting?.open },
     );
     if (!asked) return;
     if (asked.prevents) event.preventDefault();
@@ -426,14 +428,14 @@
       event.clipboardData.setData('text/plain', tsvOf(values));
       event.clipboardData.setData('text/html', htmlTableOf(values));
       announcer.say(t('app.whiteboards.table_copied', { count: String(values.reduce((n, row) => n + row.length, 0)) }));
-      if (cut && store.writable) store.clearCells();
+      if (cut && store.writable && !store.isConnecting) store.clearCells();
       return;
     }
     event.clipboardData.setData('text/plain', JSON.stringify(store.copied(store.selected)));
     // With nothing copied, only the note that covered objects were left out speaks.
     const count = copiedCount(store.chosenAll(), store.covered);
     if (count > 0) announcer.say(t('app.whiteboards.copied', { count: String(count) }));
-    if (cut && store.writable) store.remove();
+    if (cut && store.writable && !store.isConnecting) store.remove();
   }
 
   /**
@@ -441,7 +443,7 @@
    * spreadsheet's values (§7.5), into the chosen cell or the paste's small menu; then plain text, one note per line.
    */
   function pasted(event: ClipboardEvent) {
-    if (!focused() || !store.writable) return;
+    if (!focused() || !store.writable || store.isConnecting) return;
     const files = [...(event.clipboardData?.files ?? [])];
     if (files.length > 0) {
       event.preventDefault();

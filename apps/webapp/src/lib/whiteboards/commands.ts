@@ -21,6 +21,8 @@ export interface CommandHost {
   readonly writable: boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
+  /** Why a change waits for the live document, a message code; none once it may change (§3). */
+  readonly connectingReason?: string | undefined;
   readonly isMapShown: boolean;
   pickTool(tool: DockTool, byKeyboard: boolean, hold?: boolean): void;
   undo(): void;
@@ -82,11 +84,11 @@ export const COMMANDS: readonly Command[] = [
   ...TOOLS,
   {
     id: 'history.undo', label: 'app.whiteboards.undo', icon: 'undo-2', ...keysOf('history.undo'),
-    applies: (s) => s.writable, reason: (s) => (s.canUndo ? undefined : 'app.whiteboards.nothing_to_undo'), run: (s) => s.undo(),
+    applies: (s) => s.writable, reason: (s) => s.connectingReason ?? (s.canUndo ? undefined : 'app.whiteboards.nothing_to_undo'), run: (s) => s.undo(),
   },
   {
     id: 'history.redo', label: 'app.whiteboards.redo', icon: 'redo-2', ...keysOf('history.redo'),
-    applies: (s) => s.writable, reason: (s) => (s.canRedo ? undefined : 'app.whiteboards.nothing_to_redo'), run: (s) => s.redo(),
+    applies: (s) => s.writable, reason: (s) => s.connectingReason ?? (s.canRedo ? undefined : 'app.whiteboards.nothing_to_redo'), run: (s) => s.redo(),
   },
   { id: 'view.zoom_in', label: 'app.whiteboards.zoom_in', icon: 'plus', ...keysOf('view.zoom_in'), applies: () => true, run: (s) => s.zoomBy(ZOOM_STEP) },
   { id: 'view.zoom_out', label: 'app.whiteboards.zoom_out', icon: 'minus', ...keysOf('view.zoom_out'), applies: () => true, run: (s) => s.zoomBy(1 / ZOOM_STEP) },

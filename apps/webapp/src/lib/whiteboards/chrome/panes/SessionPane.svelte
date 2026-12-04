@@ -22,6 +22,8 @@
   const remaining = $derived(sessionState.remaining);
   const resultsShown = $derived(topResults(results.counts, store.byId));
   const eligible = $derived(eligibleVoters(results.voters, presence.peers.filter((peer) => peer.writes).length + 1));
+  /** Before the live document arrives nothing is started: each start says why it waits (§3). */
+  const waits = $derived(store.connectingReason ? t(store.connectingReason) : undefined);
   const timerWord = $derived(!remaining ? '' : remaining.running ? 'running' : remaining.left === 0 ? 'up' : 'paused');
 </script>
 
@@ -51,7 +53,7 @@
     {:else}
       <div class="row end">
         <Select size="sm" label={t('app.whiteboards.timer_minutes')} bind:value={sessionState.timerMinutes} options={['1', '3', '5', '10', '15', '30'].map((n) => ({ value: n, label: n }))} />
-        <Button size="sm" tone="secondary" icon="timer" onclick={() => session.startTimer(Number(sessionState.timerMinutes) * 60 * 1000, Date.now())}>{t('app.whiteboards.timer_start')}</Button>
+        <Button size="sm" tone="secondary" icon="timer" disabledReason={waits} onclick={() => session.startTimer(Number(sessionState.timerMinutes) * 60 * 1000, Date.now())}>{t('app.whiteboards.timer_start')}</Button>
       </div>
     {/if}
     <Switch label={t('app.whiteboards.timer_sound')} hint={t('app.whiteboards.timer_sound_hint')} checked={sessionState.isSoundOn} onchange={(event) => sessionState.setSound(event.currentTarget.checked)} />
@@ -79,13 +81,13 @@
       <Select size="sm" label={t('app.whiteboards.votes_per_person')} bind:value={sessionState.votesPerPerson} options={['1', '2', '3', '5', '10'].map((n) => ({ value: n, label: n }))} />
       <Switch label={t('app.whiteboards.voting_shown_at_end')} hint={t('app.whiteboards.voting_shown_at_end_hint')} bind:checked={sessionState.isShownAtEnd} />
       <Switch label={t('app.whiteboards.anonymous')} bind:checked={sessionState.isAnonymous} />
-      <div><Button size="sm" tone="secondary" icon="vote" onclick={() => sessionState.startVoting()}>{t('app.whiteboards.voting_start')}</Button></div>
+      <div><Button size="sm" tone="secondary" icon="vote" disabledReason={waits} onclick={() => sessionState.startVoting()}>{t('app.whiteboards.voting_start')}</Button></div>
     {/if}
   </section>
 
   <section class="section" data-session-section="private">
     {@render head('eye-off', t('app.whiteboards.private'), sessionState.privacy ? t('app.whiteboards.session_running') : undefined)}
-    <Switch label={t('app.whiteboards.private_switch')} hint={t('app.whiteboards.private_switch_hint')} checked={!!sessionState.privacy} onchange={(event) => sessionState.setPrivate(event.currentTarget.checked, store.model)} />
+    <Switch label={t('app.whiteboards.private_switch')} hint={t('app.whiteboards.private_switch_hint')} checked={!!sessionState.privacy} disabledReason={waits} onchange={(event) => sessionState.setPrivate(event.currentTarget.checked, store.model)} />
     <p class="quiet small">{t('app.whiteboards.private_honest')}</p>
   </section>
 
