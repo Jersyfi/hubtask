@@ -7,20 +7,16 @@
   import { t } from '../../../i18n/i18n.svelte.ts';
 
   import type { RenderContext } from './context.ts';
+  import { CoverHold } from './coverhold.ts';
 
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
   const isInView = $derived(ctx.inView?.(e) ?? true);
   const href = $derived(ctx.cover(e.media_id, isInView));
   const isBroken = $derived(!href && ctx.coverBroken(e.media_id));
-  // Leaving the stage, or taking another file, frees the place of the file it loaded: the id is
-  // read here, since the cleanup runs after the object already names the next one. Only the id is
-  // followed: the object arrives anew with every change of the board, and a place freed then was
-  // given again to the same element, whose load or failure had already been said.
-  const mediaId = $derived(e.media_id);
-  $effect(() => {
-    const id = mediaId;
-    return () => ctx.coverLoaded(id, 'left');
-  });
+  // Leaving the stage, or taking another file, frees the place of the file it loaded (`CoverHold`).
+  const hold = new CoverHold((id) => ctx.coverLoaded(id, 'left'));
+  $effect(() => hold.follow(e.media_id));
+  $effect(() => () => hold.leave());
 </script>
 
 <g class="card" class:chosen={ctx.chosen.has(e.id)} transform={turnTransform(e)}>
