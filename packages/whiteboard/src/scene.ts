@@ -19,7 +19,7 @@ import * as Y from 'yjs';
 
 import { normalised, normaliseMembers } from './normal.ts';
 import { MAX_COLS, MAX_ROWS, NEW_COL_WIDTH, TABLE_EDIT, columnWidth, gridOf, tableShape, type TableEdit } from './table.ts';
-import { isPrivateOn } from './facilitation.ts';
+import { Facilitation, isPrivateOn } from './facilitation.ts';
 import { freedEnds } from './route.ts';
 import { SceneIndex, type Ranked } from './sceneindex.ts';
 import type { Side } from './sides.ts';
@@ -530,9 +530,9 @@ export class Board {
    * that no update reaches the server's 1 MiB bound (`specification.md` §2.6). An object is never
    * split; one larger than a part goes alone.
    */
-  seed(elements: readonly Element[]): boolean {
+  seed(elements: readonly Element[], now = 0): boolean {
     if (this.#map.size > 0 || elements.length === 0) return false;
-    this.#seedParts(elements, false);
+    this.#seedParts(elements, false, now);
     return true;
   }
 
@@ -556,18 +556,22 @@ export class Board {
    * A seed whose seeder left before its last part: the saved scene seeded again in its place,
    * replacing the parts that arrived and whatever was written over them meanwhile.
    */
-  reseed(elements: readonly Element[]): boolean {
+  reseed(elements: readonly Element[], now = 0): boolean {
     if (elements.length === 0) return false;
-    this.#seedParts(elements, true);
+    this.#seedParts(elements, true, now);
     return true;
   }
 
   /**
    * The seed's parts, each its own update; where there are several, the first sets this client's
-   * marker and the last takes it away, so a document that holds only some of them says so.
+   * marker and the last takes it away, so a document that holds only some of them says so. A saved
+   * scene that names covered objects (`covered_by`) seeds them covered by their makers, with private
+   * mode on from the first part, before any covered object is written (§10.2).
    */
-  #seedParts(elements: readonly Element[], over: boolean): void {
+  #seedParts(elements: readonly Element[], over: boolean, now: number): void {
     const all = elements.slice(0, MAX_ELEMENTS);
+    const coverOf = (e: Element) => (COVERED_KINDS.has(e.kind) && typeof e.covered_by === 'string' && e.covered_by !== '' ? e.covered_by : undefined);
+    const firstMaker = all.map(coverOf).find((by) => by !== undefined);
     const encoder = new TextEncoder();
     const sizeOf = (value: unknown) => encoder.encode(JSON.stringify(value)).byteLength;
     const parts: (() => void)[] = [];
@@ -596,6 +600,8 @@ export class Board {
           const stored = new Y.Map<unknown>();
           write(stored, element);
           stored.set('z', index);
+          const maker = coverOf(element);
+          if (maker) { stored.set(MAKER, maker); stored.set(COVER, true); }
           this.#map.set(element.id, stored);
         }
       });
@@ -608,6 +614,7 @@ export class Board {
           if (over) for (const id of [...this.#map.keys()]) this.#map.delete(id);
           if (marked) this.#seeding.set(SEEDER, this.doc.clientID);
           else if (over) this.#seeding.delete(SEEDER);
+          if (firstMaker && !isPrivateOn(this.doc)) new Facilitation(this.doc).startPrivate(firstMaker, now);
         }
         part();
         if (marked && index === parts.length - 1) this.#seeding.delete(SEEDER);

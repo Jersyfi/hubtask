@@ -140,12 +140,30 @@ test('UC-CNV-05 check 6: private mode covers the notes, shapes and texts put whi
   assert.deepEqual(coverOf(there.scene()), { before: undefined, n1: undefined, s1: undefined, l1: undefined }, 'the save after reveal kept a cover');
 });
 
-test('a scene\'s covered_by is never written into an object of the live document', () => {
+test('a pasted object\'s covered_by is never written into an object of the live document', () => {
   const board = new Board(new Y.Doc());
-  board.seed([{ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'mine', covered_by: 'ana' }]);
   board.add({ id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'pasted', covered_by: 'ana' }, 'bo');
   assert.equal(JSON.stringify(board.scene()).includes('covered_by'), false);
+  assert.equal(board.get('n2')?.extra, undefined);
+});
+
+test('UC-CNV-05 check 6: a board seeded from a saved scene keeps its covers and private mode', () => {
+  const doc = new Y.Doc();
+  const board = new Board(doc);
+  board.seed([
+    { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'mine', covered_by: 'ana' },
+    { id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'open' },
+    { id: 'l1', kind: 'LINK', x: 0, y: 0, width: 100, height: 100, url: 'https://example.org', covered_by: 'ana' },
+  ], 5);
+  assert.deepEqual(new Facilitation(doc).private, { by: 'ana', since: 5 });
+  assert.deepEqual([board.isCovered('n1'), board.makerOf('n1'), board.isCovered('n2'), board.isCovered('l1')], [true, 'ana', false, false]);
   assert.equal(board.get('n1')?.extra, undefined);
+  const saved = Object.fromEntries(board.scene().map((e) => [e.id, e.covered_by]));
+  assert.deepEqual(saved, { n1: 'ana', n2: undefined, l1: undefined }, 'the next save lost a cover');
+  // A scene without covers starts no private mode.
+  const plain = new Y.Doc();
+  new Board(plain).seed([{ id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'open' }], 5);
+  assert.equal(new Facilitation(plain).private, undefined);
 });
 
 test('UC-CNV-05 check 6: nobody undoes Reveal, and a cover an undo brings back covers nothing once private mode ended', () => {

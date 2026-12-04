@@ -510,7 +510,7 @@ export class BoardStore {
         if (this.isLive) return;
         this.isLive = true;
         // A board with a saved scene and no live document yet: the first writer seeds it.
-        if (writable) model.seed(this.#saved);
+        if (writable) model.seed(this.#saved, Date.now());
         this.#syncedAt = Date.now();
         this.#changed();
         options.onSynced();
@@ -664,7 +664,7 @@ export class BoardStore {
     if (states.has(seeder)) this.#seederSeen = true;
     if (!seedLeft(seeder, states, this.#seederSeen || Date.now() - this.#syncedAt >= AWARENESS_TIMEOUT_MS) || !this.#isSaver()) return;
     this.#seederSeen = false;
-    this.model.reseed(this.#saved);
+    this.model.reseed(this.#saved, Date.now());
   }
 
   #schedule(): void {
