@@ -21726,7 +21726,7 @@ type Level struct {
 	Nests      int     `json:"nests"`
 	PluralName *string `json:"plural_name"`
 
-	// Position Place among the levels in use the list answers, 0 highest: the number a create's and a change's position count. Another hub's own levels are not counted. On a list, absent for an archived level.
+	// Position The number a change of this level counts, 0 highest: its place among the levels in use of its own hub and the workspace, or of the workspace alone for a workspace level, so a list asked with hub_id may differ from rank. Another hub's own levels are not counted. Sent back unchanged, the level stays where it is. On a list, absent for an archived level.
 	Position *int `json:"position,omitempty"`
 
 	// Rank Position in the workspace's rank order among the levels the caller may read, 0 highest; on a list.
@@ -21755,8 +21755,10 @@ type LevelChange struct {
 	Name       *string   `json:"name,omitempty"`
 	Nests      *int      `json:"nests,omitempty"`
 	PluralName *string   `json:"plural_name,omitempty"`
-	Position   *int      `json:"position,omitempty"`
-	Standalone *bool     `json:"standalone,omitempty"`
+
+	// Position The rank to move to, counted as the level's listed position counts it. Another hub's own levels keep their places; a place where the shape order or a level's children would break against one of them is refused with levels.order_hidden.
+	Position   *int  `json:"position,omitempty"`
+	Standalone *bool `json:"standalone,omitempty"`
 
 	// Translations The name and plural in further languages by BCP 47 tag.
 	Translations *LevelTranslations `json:"translations,omitempty"`
@@ -21782,7 +21784,7 @@ type LevelCreate struct {
 	Nests      *int                `json:"nests,omitempty"`
 	PluralName *string             `json:"plural_name,omitempty"`
 
-	// Position The rank to insert at among the levels in use the list answers with this level's hub_id, as position counts them: above, between or below. Another hub's own levels keep their places; a place next to one of them is refused with levels.order_hidden.
+	// Position The rank to insert at among the levels in use the list answers with this level's hub_id, as position counts them: above, between or below. Another hub's own levels keep their places; a place where the shape order or a level's children would break against one of them is refused with levels.order_hidden.
 	Position *int `json:"position,omitempty"`
 
 	// Shape Extensible; /meta/capabilities returns the valid values.
@@ -24349,7 +24351,7 @@ type PlannedLevels = []struct {
 	Key   string              `json:"key"`
 	Nests *int                `json:"nests,omitempty"`
 
-	// Position The rank to insert at among the levels in use the list answers with this level's hub_id, 0 highest, as position counts them. Another hub's own levels keep their places; a place next to one of them is refused with levels.order_hidden.
+	// Position The rank to insert at among the levels in use the list answers with this level's hub_id, 0 highest, as position counts them. Another hub's own levels keep their places; a place where the shape order or a level's children would break against one of them is refused with levels.order_hidden.
 	Position   *int               `json:"position,omitempty"`
 	Shape      PlannedLevelsShape `json:"shape"`
 	Standalone *bool              `json:"standalone,omitempty"`

@@ -168,8 +168,9 @@ func ladderInput(change domain.BlockChange) usecase.Input {
 // child, else directly above the highest level its own rung names as a child, else directly below
 // the rung before its own, which a ladder ranks above it, among the levels in use and those placed
 // before it. One the ladders anchor nowhere keeps the template's position.
-// Each new level's position counts every level in use, hubs' own included, as CreateLevel's does,
-// so the plan, which runs them by position, inserts each where it was placed.
+// Each new level's position counts the levels in use a workspace level's create counts - the
+// workspace's, hubs' own left out -, so the plan, which runs them by position, inserts each where
+// it was placed.
 func placedByLadder(document domain.Document, now current, ladders ...domain.Document) domain.Document {
 	levels := document[sectionLevels]
 	if len(levels) == 0 {

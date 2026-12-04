@@ -235,6 +235,49 @@ func TestAHubsOwnLevelIsListedToItsReaders(t *testing.T) {
 	}
 }
 
+// A level's listed position is the number its change counts, whichever hub the list was asked
+// for: each level of a hub's list, its listed position sent back unchanged, stays where it is.
+func TestAListedPositionSentBackLeavesTheLevelInPlace(t *testing.T) {
+	ctx := context.Background()
+	_, r := epicOverStory(t)
+	if _, err := (levelservice.CreateLevel{Registry: r}).Execute(ctx, member(), levelservice.CreateLevelCommand{
+		Key: "feature", Shape: domain.ItemTask, Name: "Feature", Icon: "layers", Hub: hubA, Position: 1,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	order := func() []string {
+		page, err := levelservice.ListLevels{Registry: r}.Execute(ctx, member(), levelservice.ListLevelsQuery{Hub: hubA})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, l := range page.Levels {
+			out = append(out, l.Level.Key)
+		}
+		return out
+	}
+	before := order()
+	if !slices.Equal(before[:3], []string{"epic", "feature", "story"}) {
+		t.Fatalf("the hub's list: %v", before)
+	}
+	page, err := levelservice.ListLevels{Registry: r}.Execute(ctx, member(), levelservice.ListLevelsQuery{Hub: hubA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, listed := range page.Levels {
+		at := listed.Placed
+		if _, err := (levelservice.ChangeLevel{Registry: r}).Execute(ctx, member(), levelservice.ChangeLevelCommand{
+			Key: listed.Level.Key, Change: domain.LevelChange{Position: &at}, ExpectedVersion: listed.Level.Version,
+		}); err != nil {
+			t.Errorf("%s sent back at %d: %v", listed.Level.Key, at, err)
+			continue
+		}
+		if after := order(); !slices.Equal(after, before) {
+			t.Errorf("%s sent back at %d moved the order to %v, from %v", listed.Level.Key, at, after, before)
+		}
+	}
+}
+
 // An archive is refused while a ladder names the level; one that goes through is audited as an
 // archive and drops the level from the levels in use; bringing it back is held to the bound.
 func TestArchivingAndBringingBackALevel(t *testing.T) {
@@ -485,8 +528,9 @@ func TestTheHandlersReadTheContractsFields(t *testing.T) {
 	}
 }
 
-// A create's and a move's position count the levels the list answers the writer - the workspace's
-// and the level's own hub's - so another hub's own levels leave no gap and stay where they stand.
+// A create's and a move's position count the levels the writer sees - the workspace's and the
+// level's own hub's - so another hub's own levels leave no gap and stay where they stand; the list
+// answers each level's position as its change counts it.
 func TestAPositionCountsOnlyTheLevelsTheWriterSees(t *testing.T) {
 	ctx := context.Background()
 	_, r := epicOverStory(t)
@@ -503,8 +547,15 @@ func TestAPositionCountsOnlyTheLevelsTheWriterSees(t *testing.T) {
 		}
 		var out []string
 		for i, l := range page.Levels {
-			if l.Placed != i || l.Rank != i {
-				t.Errorf("%s stands %d in the list, rank %d, position %d", l.Level.Key, i, l.Rank, l.Placed)
+			// A workspace level's position counts the workspace's levels alone, as its change does.
+			placed := 0
+			for _, above := range page.Levels[:i] {
+				if above.Level.HubID.IsZero() || above.Level.HubID == l.Level.HubID {
+					placed++
+				}
+			}
+			if l.Placed != placed || l.Rank != i {
+				t.Errorf("%s stands %d in the list, rank %d, position %d, want %d", l.Level.Key, i, l.Rank, l.Placed, placed)
 			}
 			out = append(out, l.Level.Key)
 		}

@@ -107,8 +107,9 @@ const (
 	MaxLevelPage     = 100
 )
 
-// Listed is one level and its position among the levels the list answers; Placed is the same place
-// for a level in use, the number a create's and a change's position count, -1 for an archived one.
+// Listed is one level and its position among the levels the list answers; Placed is the number a
+// change of that level counts - among the levels in use of its own hub, or the workspace's for a
+// workspace level -, -1 for an archived one.
 type Listed struct {
 	Level  domain.LevelDefinition
 	Rank   int
@@ -204,7 +205,10 @@ func (h ListLevels) Execute(ctx context.Context, actor appshared.ActorContext, q
 				continue
 			}
 			rank := order.Position(l.Key, inUse)
-			placed := rank
+			// The number a change of this level counts: the levels its writer sees, which leave a
+			// hub's own out of a workspace level's count.
+			sees := writerSees(l.HubID)
+			placed := order.Position(l.Key, func(x domain.LevelDefinition) bool { return sees(x) && !x.Archived() })
 			if l.Archived() {
 				rank, placed = order.Position(l.Key, shown), -1
 			}
@@ -243,7 +247,8 @@ func (h ListLevels) Descriptor() usecase.Descriptor {
 		Summary: "Lists the workspace's levels in rank order: the three system levels (task, " +
 			"work_package, activity) and its own, and with hub_id that hub's own where the caller may " +
 			"read it. rank is the position among the levels the list answers, 0 highest; position the " +
-			"same place for a level in use, the number a create's and a change's position count. " +
+			"number a change of that level counts, among the levels in use of its own hub, or the " +
+			"workspace's for a workspace level. " +
 			"Archived levels only with include_archived.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  levelsRead,

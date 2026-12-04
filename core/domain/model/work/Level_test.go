@@ -362,6 +362,8 @@ func TestAPositionAmongTheSeenLevels(t *testing.T) {
 		{"far past the end", 9, "new", 5},
 		{"a negative position counts as the top", -1, "new", 1},
 		{"the level that moves counts in neither", 1, "epic", 3},
+		{"a level sent to its own place stays past the unseen level above it", 2, "story", 4},
+		{"a level sent to its own place stays above the unseen level below it", 1, "mine", 2},
 	}
 	for _, c := range cases {
 		if got := order.Seen(c.at, c.key, sees); got != c.want {
