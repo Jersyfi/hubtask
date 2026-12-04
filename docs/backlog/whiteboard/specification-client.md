@@ -1922,8 +1922,11 @@ board and the CSV leave another person's covered objects out and say so once, an
 leaves a covered note out and says so too; the maker's own covered objects go along with their
 words. A covered note's bar offers no bold, italic, list or alignment to whom it is covered. The
 saved scene carries each covered object's maker (`covered_by`), so whatever draws it before the
-live document covers it too, and a board seeded from it keeps its covers and private mode. *Reveal* is nobody's to undo, and a cover
-counts only while private mode is on. Until the person's account is known every covered object is
+live document covers it too, and a board seeded from it keeps its covers and private mode. A
+version brought back while private mode is on is covered as its scene says (`covered_by`), an
+object it names without one uncovered; with private mode off it brings back no cover. *Reveal* is
+nobody's to undo, and a cover counts only while private mode is on; starting private mode takes
+off any cover an undo brought back since, and nobody undoes that either. Until the person's account is known every covered object is
 covered, the person's own too. *Reveal* keeps no name, so the
 toast says "Revealed. Every note shows its words." without one. The trail goes out with the cursor,
 in one awareness message with the view, starts again at each frame and goes once more, emptied,
@@ -1939,8 +1942,8 @@ stands in the top-right island for everyone, as an icon at the tablet's widths a
 in a frame's ⋯ and at the frames pane's foot; on a board without frames it is unavailable with
 its reason. Presenting fits each frame with a margin of `sp-1000` and veils the rest of the board
 in the canvas's colour (scene present). It starts with the focus on ›; while it runs no other key of
-the board or the app acts; a removed frame's place shows the next one, and presenting ends with the
-last; at its end the board stands where it stood before. *You follow …* names the first name, and a
+the board or the app acts; a frame added, removed or moved elsewhere leaves the frame shown in
+view, the shown frame removed shows the next one in its place, and presenting ends with the last; at its end the board stands where it stood before. *You follow …* names the first name, and a
 call leaves a field, a dialog or a menu its focus. The results are cleared in the pane; the bar names
 a tie as the number of notes that share the most votes.
 

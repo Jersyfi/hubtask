@@ -207,6 +207,27 @@ test('UC-CNV-05 check 6: a cover an undo brought back after Reveal covers nothin
   assert.equal(board.get('n2'), undefined, 'an undo brought the old cover back');
 });
 
+test('UC-CNV-06: a version brought back while private mode is on is covered as its scene says; with private mode off nothing is', () => {
+  const doc = new Y.Doc();
+  const board = new Board(doc);
+  const session = new Facilitation(doc);
+  session.startPrivate(board, 'ana', 1);
+  board.add({ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'secret' }, 'bo', true);
+  board.add({ id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'now covered' }, 'cy', true);
+  const version = [
+    { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'secret', covered_by: 'bo' },
+    { id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'open then' },
+  ] as const;
+  board.replace(version.map((e) => ({ ...e })));
+  assert.deepEqual([board.isCovered('n1'), board.makerOf('n1'), board.isCovered('n2'), board.makerOf('n2')], [true, 'bo', false, 'cy']);
+  assert.deepEqual(board.scene().map((e) => e.covered_by), ['bo', undefined]);
+
+  session.reveal(board);
+  board.replace(version.map((e) => ({ ...e })));
+  assert.deepEqual([board.isCovered('n1'), JSON.stringify(board.scene()).includes('covered_by')], [false, false]);
+  assert.equal(board.carriesCover('n1'), false, 'a version brought back with private mode off left a cover behind');
+});
+
 test('a copy of a covered object put with its maker stays covered for the same people', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);

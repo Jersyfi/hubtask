@@ -237,6 +237,11 @@ const COVER = 'covered';
 /** The kinds private mode covers: the ones whose words are a person's thought (§10.2). */
 const COVERED_KINDS: ReadonlySet<string> = new Set(['STICKY', 'SHAPE', 'TEXT']);
 
+/** The maker a saved scene names for a covered object (`covered_by`), where its kind may be covered. */
+function coverOf(e: Element): string | undefined {
+  return COVERED_KINDS.has(e.kind) && typeof e.covered_by === 'string' && e.covered_by !== '' ? e.covered_by : undefined;
+}
+
 /** Changes this close together are one step to undo: a drag or a typed word, not every frame of it. */
 const CAPTURE_MS = 500;
 
@@ -510,11 +515,13 @@ export class Board {
 
   /**
    * Puts a whole scene in place of what stands, in one change everyone sees at once: an older
-   * version brought back (UC-CNV-06). An object still standing keeps who made it. Past the board's
-   * limit nothing changes.
+   * version brought back (UC-CNV-06). An object still standing keeps who made it. While private
+   * mode is on, an object the scene names covered (`covered_by`) is covered by that maker, as a seed
+   * covers it; with private mode off no cover is written. Past the board's limit nothing changes.
    */
   replace(elements: readonly Element[]): boolean {
     if (elements.length > MAX_ELEMENTS) return false;
+    const isPrivate = isPrivateOn(this.doc);
     this.doc.transact(() => {
       const makers = new Map<string, string>();
       for (const id of this.#map.keys()) {
@@ -526,8 +533,10 @@ export class Board {
         const stored = new Y.Map<unknown>();
         write(stored, element);
         stored.set('z', index);
-        const by = makers.get(element.id);
+        const cover = isPrivate ? coverOf(element) : undefined;
+        const by = cover ?? makers.get(element.id);
         if (by) stored.set(MAKER, by);
+        if (cover) stored.set(COVER, true);
         this.#map.set(element.id, stored);
       });
     });
@@ -580,7 +589,6 @@ export class Board {
    */
   #seedParts(elements: readonly Element[], over: boolean, now: number): void {
     const all = elements.slice(0, MAX_ELEMENTS);
-    const coverOf = (e: Element) => (COVERED_KINDS.has(e.kind) && typeof e.covered_by === 'string' && e.covered_by !== '' ? e.covered_by : undefined);
     const firstMaker = all.map(coverOf).find((by) => by !== undefined);
     const encoder = new TextEncoder();
     const sizeOf = (value: unknown) => encoder.encode(JSON.stringify(value)).byteLength;
