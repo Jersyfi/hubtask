@@ -8,7 +8,7 @@
  */
 
 import type { MenuItem } from '@hubtask/design-system/components';
-import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, TURNING, copy, hasHead, isKnownKind, tableShape, type Align, type Element, type Order, type TreeDirection } from '@hubtask/whiteboard';
+import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, TURNING, hasHead, isKnownKind, tableShape, type Align, type Element, type Order, type TreeDirection } from '@hubtask/whiteboard';
 
 /** A route's glyph in the object's menu. */
 const ROUTE_GLYPHS = { STRAIGHT: 'move-up-right', ELBOW: 'corner-down-right', CURVED: 'spline' } as const;
@@ -35,8 +35,8 @@ export function keys(id: string): MenuItem['shortcut'] {
 /** The notes *Task from it* turns: a chosen frame's, or the chosen notes and shapes that carry words. */
 export function taskNotes(store: BoardStore): Element[] {
   const { chosen, byId } = store;
-  if (chosen?.kind === 'FRAME') return notesInFrame(store.elements, chosen);
-  return store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e && !e.locked && (e.kind === 'STICKY' || e.kind === 'SHAPE') && !!(e.text ?? '').trim());
+  if (chosen?.kind === 'FRAME') return notesInFrame(store.elements, chosen).filter((e) => !store.covered.has(e.id));
+  return store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e && !e.locked && (e.kind === 'STICKY' || e.kind === 'SHAPE') && !!(e.text ?? '').trim() && !store.covered.has(e.id));
 }
 
 /**
@@ -177,7 +177,7 @@ export const DISTRIBUTE_ICONS = { x: 'align-horizontal-distribute-center', y: 'a
 export function runAct(store: BoardStore, id: string): void {
   const one = store.chosen;
   if (id === 'copy') {
-    const text = JSON.stringify(copy(store.elements, store.selected));
+    const text = JSON.stringify(store.copied(store.selected));
     void navigator.clipboard?.writeText(text).then(() => announcer.say(t('app.whiteboards.copied', { count: String(store.selected.length) })));
   } else if (id === 'comment') store.commentHere();
   else if (id === 'lock') store.lockAll(store.selected.map((each) => store.byId.get(each)).filter((e): e is Element => !!e));

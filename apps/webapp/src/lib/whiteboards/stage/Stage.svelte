@@ -15,7 +15,7 @@
   import { VisuallyHidden, type HandleId } from '@hubtask/design-system/components';
   import {
     cellAt, htmlTableOf, stepCell, tsvOf, visibleBox,
-    BOX_ONLY_PX, FAR_OUT_PX, routeOf, turnOf, MAX_TEXT_SIZE, MEMBER_DEFAULTS, MIN_TEXT_SIZE, bounds, textSizeOf, box, copy, elementId, fit, paste, readCopied, strokesOf, toBoard,
+    BOX_ONLY_PX, FAR_OUT_PX, routeOf, turnOf, MAX_TEXT_SIZE, MEMBER_DEFAULTS, MIN_TEXT_SIZE, bounds, textSizeOf, box, elementId, fit, paste, readCopied, strokesOf, toBoard,
     type Cell, type Element, type Pen, type Point,
   } from '@hubtask/whiteboard';
 
@@ -428,7 +428,7 @@
       if (cut && store.writable) store.clearCells();
       return;
     }
-    event.clipboardData.setData('text/plain', JSON.stringify(copy(elements, store.selected)));
+    event.clipboardData.setData('text/plain', JSON.stringify(store.copied(store.selected)));
     announcer.say(t('app.whiteboards.copied', { count: String(store.selected.length) }));
     if (cut && store.writable) store.remove();
   }

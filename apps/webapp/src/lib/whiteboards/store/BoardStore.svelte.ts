@@ -25,7 +25,7 @@ import {
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
   MAX_COLS, MAX_ROWS, WIDTH_STEP, cellLayout, columnWidth, filled, gridOf, insertCol, insertRow, newTable, nextCell, tableInBox, rangeOf, removeCol, removeRow, stepCell, tableLayout, tableShape, valuesAs,
   isPastReading, valuesCount, valuesFit, widthsOf, withWidth, wordsOfValue, MAX_ELEMENTS, tableText,
-  type Cell, type Reshaped, type ValuesAs,
+  type Cell, type Copied, type Reshaped, type ValuesAs,
   type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type Side, type TemplateName, type TextAlign, type TextLayout, type TreeDirection, type Viewport,
 } from '@hubtask/whiteboard';
 
@@ -63,6 +63,7 @@ import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
 import { landAside, landingPoint, placed } from './placing.ts';
+import { coveredOut } from './cover.ts';
 import { fitShown } from './reveal.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
@@ -2010,8 +2011,17 @@ export class BoardStore {
       .map((e) => ({ value: e.id, label: `${t(`app.whiteboards.kind_${e.kind.toLowerCase()}`)}: ${this.wordsOf(e)}` }));
   }
 
+  /**
+   * The objects as a copy, the clipboard's and a duplicate's, takes them: another person's covered
+   * words as blocks, so a copy shows them nowhere (§10.2).
+   */
+  copied(ids: readonly string[]): Copied {
+    const copied = copy(this.elements, ids);
+    return { ...copied, elements: coveredOut(copied.elements, this.covered) };
+  }
+
   duplicate(): void {
-    const copied = copy(this.elements, this.selected);
+    const copied = this.copied(this.selected);
     const area = bounds(copied.elements);
     if (!area) return;
     const pasted = paste(copied, { x: (area.left + area.right) / 2 + 24, y: (area.top + area.bottom) / 2 + 24 }, () => elementId());
@@ -2020,7 +2030,7 @@ export class BoardStore {
 
   /** The chosen objects copied where they stand and chosen (Alt and a drag); answers each original's copy. */
   copyInPlace(ids: readonly string[]): Map<string, string> {
-    const copied = copy(this.elements, ids);
+    const copied = this.copied(ids);
     const area = bounds(copied.elements);
     if (!area) return new Map();
     const pasted = paste(copied, { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 }, () => elementId());

@@ -227,6 +227,21 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   // An earlier note stays readable.
   assert.equal(await moderator.getByRole('application').getByText('Pairing worked').count(), 1);
 
+  // Copied or duplicated by someone else, a covered note carries no words: not on the clipboard,
+  // not in the copy on the board, which is the copier's own and so drawn with its words.
+  await people[0].context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
+  const hidden = moderator.getByRole('application').locator('g.object:has([data-board-covered])');
+  const box = await hidden.boundingBox();
+  await moderator.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await moderator.getByRole('application').locator('g.object.chosen:has([data-board-covered])').waitFor({ timeout: 5_000 });
+  await moderator.keyboard.press('ControlOrMeta+c');
+  await moderator.waitForFunction(async () => (await navigator.clipboard.readText()).includes('STICKY'), null, { timeout: 5_000 });
+  assert.equal((await moderator.evaluate(() => navigator.clipboard.readText())).includes('Secret plan'), false, 'the clipboard carries covered words');
+  await moderator.keyboard.press('ControlOrMeta+d');
+  await moderator.getByRole('application').locator('g.object.sticky').nth(3).waitFor({ timeout: 5_000 });
+  assert.equal(await moderator.getByRole('application').getByText('Secret plan').count(), 0, 'a duplicate shows covered words');
+  await moderator.keyboard.press('Escape');
+
   await sessionBar(moderator).getByRole('button', { name: 'Reveal' }).click();
   await participant.getByText('Revealed. Every note shows its words.').first().waitFor({ timeout: 10_000 });
   for (const page of [moderator, reader]) await page.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
