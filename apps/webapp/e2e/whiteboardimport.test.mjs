@@ -424,7 +424,11 @@ test('chromium: a file past the open board\'s room offers no Bring in; nothing i
   await pane.getByText('Import · flow.drawio').waitFor({ timeout: 10_000 });
   assert.match(await pane.textContent(), /9 objects onto the new whiteboard/u);
   // The new board says the put as this board's put does (scene import, step 4): the toast itself.
-  await page.locator('[role="presentation"]', { hasText: '9 objects brought in.' }).waitFor({ timeout: 5_000 });
+  // Its action takes the import back, so it carries the pane's word, not Undo (Ctrl+Z does the opposite).
+  const newSaid = page.locator('[role="presentation"]', { hasText: '9 objects brought in.' });
+  await newSaid.waitFor({ timeout: 5_000 });
+  assert.equal(await newSaid.getByRole('button', { name: 'Take back' }).count(), 1, 'the new board\'s toast offers Take back');
+  assert.equal(await newSaid.getByRole('button', { name: 'Undo' }).count(), 0, 'the new board\'s toast offers no Undo');
   // Another pane over the report gives way to it again when it closes; a page load keeps it.
   await page.getByRole('button', { name: 'Comments' }).click();
   await pane.getByText('Import · flow.drawio').waitFor({ state: 'detached', timeout: 5_000 });
@@ -490,6 +494,9 @@ test('chromium: the report stays until its own pane is closed; Take back takes t
   // The toast itself, not the announcer's record of what it said.
   const toastSaid = page.locator('[role="presentation"]', { hasText: '9 objects brought in.' });
   await toastSaid.first().waitFor({ timeout: 5_000 });
+  // On this board the toast's action is the undo of the put, and says so.
+  assert.equal(await toastSaid.first().getByRole('button', { name: 'Undo' }).count(), 1, 'this board\'s toast offers Undo');
+  assert.equal(await toastSaid.first().getByRole('button', { name: 'Take back' }).count(), 0, 'this board\'s toast offers no Take back');
   // Comments open over the report; closed, the report shows again.
   await page.getByRole('button', { name: 'Comments' }).click();
   await pane.getByText('Import · flow.drawio').waitFor({ state: 'detached', timeout: 5_000 });

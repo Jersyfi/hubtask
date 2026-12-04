@@ -189,7 +189,7 @@ export class BoardStore {
   isImporting = $state(false);
   /** The last import's report, kept in the import pane until it is closed (§9.1). */
   imported = $state.raw<Imported | undefined>(undefined);
-  /** The toast that said the last import was put, while its *Undo* still has something to take back. */
+  /** The toast that said the last import was put, while its *Undo* (*Take back* on a new board) still has something to take back. */
   #putSaid: ToastHandle | undefined;
   isLinking = $state(false);
   linkDraft = $state('');
@@ -413,11 +413,12 @@ export class BoardStore {
     const handed = handedTo(handing(), board.id);
     this.imported = handed;
     if (handed) this.pane = 'import';
-    // Its first opening says the put, as this board's put does; *Undo* here is *Take back*, since the
-    // objects came with the board and no step of this screen put them.
+    // Its first opening says the put, as this board's put does, but offers the pane's *Take back*, not
+    // *Undo*: the objects came with the board, no step of this screen put them, and the board's undo
+    // (Ctrl+Z) would not take them off.
     if (handed?.isUnsaid) {
       handTo(handing(), board.id, { ...handed, isUnsaid: false });
-      if (!viewport.isCompact) this.#putSaid = toast.show({ text: t('app.whiteboards.import_put', { count: handed.ids.length }), tone: 'success', undo: () => this.takeBackImport() });
+      if (!viewport.isCompact) this.#putSaid = toast.show({ text: t('app.whiteboards.import_put', { count: handed.ids.length }), tone: 'success', action: { label: t('app.whiteboards.import_take_back'), run: () => this.takeBackImport() } });
     }
   }
 

@@ -1659,7 +1659,8 @@ drawn small; the pane's part is `chrome/panes/ImportPane.svelte`.
   the server counts it, before the objects are put (`bringIn`). *A new whiteboard* makes a board of
   the objects in this board's hub, named by the file's title or its name, places its pictures and
   opens it with the report in its pane and, at its first opening, the same toast, whose *Undo* there
-  is *Take back*.
+  is *Take back*: its action carries the pane's word (*Zurücknehmen*), since it takes the import off,
+  which the board's undo afterwards brings back; Ctrl+Z does not press it.
 * **The pane** keeps the report until its own pane is closed: another pane opened over it gives way
   to it again when it closes. A new board's report waits for it in the tab's session storage under
   the account that brought the file in (`import/imported.ts`), shown to that account only and
