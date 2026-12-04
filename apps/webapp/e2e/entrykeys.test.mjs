@@ -49,7 +49,10 @@ test('a row, a card and the panel draw the key with the prefix, or the handle wh
       const card = page.locator(`[data-card="${ITEMS[0].id}"]`);
       await card.locator('[data-entry-key]').getByText(key, { exact: true }).waitFor({ timeout: 15_000 });
       await page.goto(`${served.origin}/items/${ITEMS[0].id}`);
-      await page.getByRole('button', { name: `Copy the key ${key}` }).waitFor({ timeout: 10_000 });
+      // The key stands above the title (UC-JUM-12 check 1); the head offers no copy of it (F14).
+      await page.getByRole('heading', { name: ITEMS[0].title }).first().waitFor({ timeout: 10_000 });
+      await page.getByText(key, { exact: true }).first().waitFor({ timeout: 10_000 });
+      assert.equal(await page.getByRole('button', { name: /^Copy the key/ }).count(), 0, 'no copy of the key');
       assert.deepEqual(failures, []);
       await close();
     }

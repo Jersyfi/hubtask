@@ -404,10 +404,6 @@
   /** The entry's ticket key, `EINKAUF-42` (ADR-0094): what a mail subject quotes to reach it. */
   const ticketKey = $derived(ticketKeyOf(collection, item?.number));
 
-  async function copyTicketKey(key: string) {
-    await navigator.clipboard.writeText(key);
-    announcer.say(t('app.entries.ticket_key_copied', { key }));
-  }
   /** Whether the collection's structure in force gives this entry an amount (UC-WRK-25 check 2). */
   const offersAmount = $derived(
     item ? (collection?.structure?.settings?.fields?.[item.type]?.capabilities ?? []).includes('AMOUNT') : false,
@@ -748,7 +744,6 @@
           : each.id === 'copy-link'
           ? [
               each,
-              ...(phoneKeyCopy ? [{ id: 'copy-key', label: t('app.entries.ticket_key', { key: phoneKeyCopy }) }] : []),
               // A note about the entry (UC-DOC-19 check 6), after its links and before what puts it away:
               // where the reader writes in its hub; it does not write the entry.
               ...(mayWriteNote ? [{ id: 'write-note', label: t('app.notes.write_note_about') }] : []),
@@ -756,8 +751,6 @@
           : [each]))
       : [],
   );
-  /** On a phone the key's copy is a row of the bar's ⋯ (the `deskentry` phone scene draws no icons under the head). */
-  const phoneKeyCopy = $derived(viewport.isCompact && !isInPane ? ticketKey : undefined);
   let actions = $state<EntryActions | undefined>(undefined);
   // The moves need the entry's level, which a page does not otherwise hold. It is read when the
   // reader reaches for the menu - its trigger in the head, the pane or the bar - as search reads a
@@ -838,7 +831,6 @@
   function chooseFromMenu(chosen: string) {
     if (chosen === 'write-note' && item) void writeNote(item.id);
     else if (chosen.startsWith('level:')) void changeLevel(chosen.slice('level:'.length));
-    else if (chosen === 'copy-key' && phoneKeyCopy) void copyTicketKey(phoneKeyCopy);
     else if (item) void actions?.run(item, chosen);
   }
 
@@ -1975,10 +1967,6 @@
   {#snippet headTools()}
     {#if hasAi}<AiAsk {item} place="title" mayChange={isWritable} standing={standingAt('title')} ontranslate={() => (isTranslating = true)} />{/if}
     <IconButton icon="link" label={t('app.entry_menu.copy_link')} size="sm" tone="subtle" data-copy-link onclick={() => chooseFromMenu('copy-link')} />
-    {#if ticketKey}
-      {@const key = ticketKey}
-      <IconButton icon="copy" label={t('app.entries.ticket_key', { key })} size="sm" tone="subtle" onclick={() => void copyTicketKey(key)} />
-    {/if}
     <!-- The panel's switch, the way back: where an entry could open beside its list, *Side panel*
          opens this one there and every one after it (design-system.md §11.8). -->
     {#if !isInPane && viewport.isLarge && item?.collection_id}

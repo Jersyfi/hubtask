@@ -11634,8 +11634,6 @@
   "app.voice.invocation_hint_more": "German joins two nouns into one; an adjective with a noun stays apart.",
   "app.voice.invocation_now": "Invocation name",
   "voice.invocation_invalid": "An invocation name has two words at least and at most 50 characters, starts with a letter and holds only letters and spaces. Not allowed: \"Alexa\", \"Echo\", \"skill\", \"app\", launch words such as \"open\" or \"ask\", connecting words such as \"to\", \"with\" or \"for\", and an article as the second word.",
-  "app.entries.ticket_key": "Copy the key {key}",
-  "app.entries.ticket_key_copied": "{key} copied.",
   "app.entries.presence.here": "{name} has this open",
   "app.entries.presence.replying": "{name} is writing a reply",
   "app.retention.kind.MAIL_RECEIPT": "Mail intake log",
