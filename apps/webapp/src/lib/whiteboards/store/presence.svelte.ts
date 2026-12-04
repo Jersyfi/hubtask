@@ -59,7 +59,8 @@ export class Presence {
     this.peers = next;
     this.following = stillFollowing(next, this.following);
     const caller = summoner(next, this.#seen);
-    if (caller) {
+    // A person presenting is not pulled away from their own presentation.
+    if (caller && !this.#presenting) {
       this.following = caller.id;
       this.brought += 1;
       announcer.say(t('app.whiteboards.following_note', { name: firstName(caller.name) }));

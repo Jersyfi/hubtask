@@ -46,6 +46,10 @@ test('UC-CNV-05 check 8: a writer\'s rising call brings this device to them; a f
   assert.equal(summoner(at(3), later), undefined);
   assert.equal(summoner(at(4), later)?.name, 'Ada');
   assert.equal(summoner(at(5, false), later), undefined, 'a reader brought someone');
+  // A call seen once does not bring again when the caller's state comes back after a gap (a reconnect).
+  assert.equal(summoner(at(undefined), later), undefined);
+  assert.equal(summoner(at(5), later), undefined, 'a call already seen brought this device again');
+  assert.equal(summoner(at(6), later)?.name, 'Ada');
 });
 
 test('UC-CNV-05 check 7: the trail is the last 600 ms of the pointer, at most 24 positions, oldest first', () => {

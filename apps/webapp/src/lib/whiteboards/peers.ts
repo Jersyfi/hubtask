@@ -74,14 +74,15 @@ export function viewCentre(view: Viewport): PeerView {
 /**
  * The writer whose *Bring everyone to me* rose since it was last seen (§10.4), whom this device
  * then follows; `seen` keeps each person's last count. A count first seen is only noted: one who
- * joins after the call is not brought. A reader's count brings nobody.
+ * joins after the call is not brought. A reader's count brings nobody. The highest count seen is
+ * kept, so a call that comes back with the caller's state after a gap brings nobody again.
  */
 export function summoner(peers: readonly Peer[], seen: Map<number, number>): Peer | undefined {
   let caller: Peer | undefined;
   for (const peer of peers) {
     const now = peer.summon ?? 0;
     const was = seen.get(peer.id);
-    seen.set(peer.id, now);
+    seen.set(peer.id, Math.max(was ?? 0, now));
     if (was !== undefined && now > was && peer.writes) caller = peer;
   }
   return caller;
