@@ -582,8 +582,7 @@ the mark the bar carries; how the product uses them is §11.
   and an "open as a page", and a slot. Below `large` it renders nothing and the caller navigates. An
   `aside` landmark with its own heading; it takes no focus and is not a dialog.
 * **`MainPanel`** — a chooser opened from the sidebar, drawn by the frame where the page would be:
-  the surface raised as an overlay, a head with its heading and a close, and a slot (scene #s10e,
-  the hub's ＋ Add). A region with its heading, not a dialog: the sidebar beside it stays usable,
+  the surface raised as an overlay, a head with its heading and a close, and a slot. A region with its heading, not a dialog: the sidebar beside it stays usable,
   nothing is inert and there is no scrim. Its first field takes the focus once it is drawn, and
   until then, or where none comes, its heading holds it; `Escape` closes it as the weakest layer,
   and the focus goes back to what opened it, or, where that is gone, to the control `returnTo`

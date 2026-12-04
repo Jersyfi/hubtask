@@ -21,8 +21,8 @@ wants, in any order, and loses nothing by leaving one out.
 
 Lena's new workspace holds one hub with a list and a note; she sees no product's vocabulary. She
 adds a board beside her list for herself, grouped by due date, and drops a card on *Today*. Her
-brother's consultancy adds Planning to the "Clients" hub from *＋ Add* and leaves out *Baselines*;
-later it adds the Service desk, whose tile said "Also adds Workflows". A year on it switches
+brother's consultancy switches Planning on in the "Clients" hub's settings and leaves out *Baselines*;
+later it adds the Service desk, whose card said "Also adds Workflows". A year on it switches
 *Sprints* off in one hub: the sprints are hidden, nothing is deleted, and switched on again they
 are there.
 
@@ -42,10 +42,11 @@ are there.
 4. Columns are added to a collection and taken away again; the list and every other view stay.
 5. A hub adds Posts and nothing else, and the posts are written, published, read, confirmed and
    answered.
-6. A hub adds a product from *＋ Add* and gets the workspace's standard set of its options; it adds
-   or leaves out each option in *Settings → Products*; an option or product that needs another
-   adds that one and says so first - the Service desk's tile says "Also adds Workflows" -, and the
-   needed one is not taken away while used (`module.needed`).
+6. A hub switches a product on in its *Settings → Products*, never from a row of its sidebar, and
+   gets the workspace's standard set of its options; it adds or leaves out each option there; an
+   option or product that needs another adds that one and says so first - the Service desk's card
+   says "Also adds Workflows" -, and the needed one is not taken away while used
+   (`module.needed`). (Owner's decision, feedback round 1, 2026-12-04.)
 7. A collection leaves out an option marked *collection* that its hub uses, and never uses one its
    hub does not (`module.option_not_in_hub`).
 8. Switching a product or option off hides what it held and deletes nothing, and asks first with
@@ -57,9 +58,9 @@ are there.
 10. The workspace's administrator changes a product's standard set in the block *Standard set for
     new hubs* and saves it; the *Allowed* switches above it act at once. A hub switching the
     product on afterwards gets the changed set; no hub using it changes.
-11. A person without the right to shape a place sees, for it, no *＋ Add*, no switch in *Settings
-    → Products*, no *For everyone* under the view bar's ＋ and no *Customise*, and no product or
-    option greyed.
+11. A person without the right to shape a place sees, for it, no switch in *Settings → Products*,
+    no *For everyone* under the view bar's ＋ and no *Customise*, and no product or option greyed.
+    (Owner's decision, feedback round 1, 2026-12-04: the sidebar's *＋ Add* is gone.)
 12. A bundle added to an existing hub lists what it adds, adds only what is missing and overwrites
     nothing; afterwards *Settings → Products* names the bundle each product came from.
 13. A hub or a workspace that had a module on before this release works afterwards as before: every
@@ -79,9 +80,9 @@ are there.
     `goals.public_roadmaps`, and *Verification* is an option of its own; a value stored before this
     release is in force afterwards, and a hub that held *Drafts and verification* holds both.
 18. *Administration → Products* and *Settings → Products* show Lists and Notes first, *Always on*,
-    without a switch, and the ＋ Add sheet does not list them. A note and a board are exported,
-    copied and moved to another hub after a pre-check that names what would change; an object is
-    exported and copied, a goal copied; an export of notes, boards, objects and time records works
+    without a switch (owner's decision, feedback round 1, 2026-12-04: the ＋ Add sheet is gone). A
+    note and a board are exported, copied and moved to another hub after a pre-check that names
+    what would change; an object is exported and copied, a goal copied; an export of notes, boards, objects and time records works
     while their product is off, within the reader's rights.
 19. A goal, a dashboard, a sprint, a release, a time record and a post show their history from
     their ⋯ - a post's settings beside its words' versions - to whoever may read them: who acted,

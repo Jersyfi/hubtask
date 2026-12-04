@@ -1508,11 +1508,6 @@
         {@render firstOne('touch', t('app.posts.create_first'), () => void writePost())}
       </NavGroup>
     {/if}
-    {#if mayStructure && !reordering}
-      <ul class="card-list" data-add-product>
-        <NavItem label={t('app.products.add.row')} icon="plus" size="touch" isCurrent={addPanel.hub?.id === hub.id} onnavigate={() => addPanel.open(hub)} />
-      </ul>
-    {/if}
   {:else if hub && step.kind === 'queues'}
     <ul class="card-list" aria-label={t('app.nav.queues_of', { hub: hub.name })}>
       {#each queueList as row (row.id)}
@@ -1820,11 +1815,6 @@
         <NavGroup label={t('app.posts.nav_section')} add={postsAdd}>
           {@render firstOne('md', t('app.posts.create_first'), () => void writePost())}
         </NavGroup>
-      {/if}
-      {#if mayStructure}
-        <ul class="plain" data-add-product>
-          <NavItem label={t('app.products.add.row')} icon="plus" isCurrent={addPanel.hub?.id === hub.id} onnavigate={() => addPanel.open(hub)} />
-        </ul>
       {/if}
     </NavLevel>
   {:else}

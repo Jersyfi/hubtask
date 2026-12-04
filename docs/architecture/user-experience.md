@@ -236,19 +236,19 @@ allowlist of brand words (*Hubtask*).
 Lists and Notes are the base: every hub has them, no switch reaches them, and every products
 screen shows them first with *Always on* ([UC-WRK-50](../usecases/work/UC-WRK-50-start-with-lists-and-notes-and-add-the-products-we-need.md)
 check 18). The eleven products stand on three screens as one card each - its mark, its name, one
-line, *Core: …* and its options: *Administration → Products*, a hub's *Settings → Products* and
-the hub's ＋ Add.
+line, *Core: …* and its options: *Administration → Products* and a hub's *Settings → Products*.
+A hub takes a product only in its *Settings → Products*; its sidebar offers no row to add one.
 
-* **The product's card after it is added** answers in place, not with a toast alone: *Added* on
-  the card, then a note with *Find it here* (the product's row in the hub, or its home, which
+* **The product's card after it is added** answers in place, not with a toast alone: a note
+  under its switch, *<Product> is on*, with *Find it here* (the product's row in the hub, or its home, which
   carries a quiet *new* mark until it is first visited), *Start with…* (the templates that use the
   product, one press each) and the one or two settings it still needs (the desk's intake address,
-  its working hours). The same card for every product, after ＋ Add in a hub and after a switch
-  on *Administration → Products* or in the starter.
-* **Added from the hub's ＋ Add**, the last row of the hub's level for whoever may shape the hub:
-  the products not yet in use and allowed, *Most used* first, each with what it adds to the
-  sidebar and what it also adds (*Also adds Workflows* on the Service desk), said before *Add*
-  acts. The hub gets the workspace's standard set of the product's options.
+  its working hours). The same card for every product, after a switch in a hub's *Settings →
+  Products*, on *Administration → Products* or in the starter.
+* **Switched on in a hub's *Settings → Products***, by whoever may shape the hub: the products
+  in use first, then under *Not in use here* those the levels above allow, each saying what it
+  also adds (*Also adds Workflows* on the Service desk) before its switch acts. The hub gets the
+  workspace's standard set of the product's options.
 * **On *Administration → Products***, a product is allowed or not for the workspace, at once;
   *Options* unfolds each option's own *Allowed* switch and the block *Standard set for new hubs*,
   which saves on its own. What the installation or a plan locks says the level that decided it.

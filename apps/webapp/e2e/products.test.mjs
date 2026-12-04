@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// The products and their options as a person shapes them (scenes #s10h, #s10f and #s10e):
+// The products and their options as a person shapes them (scenes #s10h and #s10f):
 // UC-WRK-50 checks 6, 7, 8, 9, 10, 11, 16 and 18. On *Administration → Products*: Lists and Notes first, *Always on*,
 // without a switch; each product with how many hubs use it and the lock above with its reason as
 // words; an option's own *Allowed* switch acting at once; the block *Standard set for new hubs*
 // saved with its own *Save*. In a hub's *Settings → Products*: where it started, the base first,
 // each product in use with its options, a need said before the switch acts, *Hide <option>?* with
 // what it holds there before anything is saved, an option not allowed greyed with its reason, and
-// the way back to the standard set. From the hub's ＋ Add: the products it may add, *Most used*
-// first, what each brings along before *Add* acts, and no ＋ Add and no switch in the settings for a
-// person who may not shape the hub. The backends below keep the options as the server does; the server's halves are
+// the way back to the standard set, the products it may add with what each brings along, no row
+// in the sidebar to add one, and no switch in the settings for a person who may not shape the hub.
+// The backends below keep the options as the server does; the server's halves are
 // setting/Modules_test.go, setting/StandardSet_test.go, setting/ModuleOptions_test.go,
 // setting/PreviewModuleOptionReach_test.go, config/HubTemplate_test.go,
 // test/integration/standard_set_test.go, test/integration/option_lock_doors_test.go,
@@ -414,8 +414,9 @@ test('chromium: Back to the standard set asks first where an option in use would
   assert.deepEqual(walk.errors(), []);
 });
 
-// The hub's ＋ Add (scene #s10e): UC-WRK-50 checks 6, 9, 11 and 18. The workspace allows five
-// products; the hub uses Time alone; the plan locks Whiteboards and the workspace has the Wiki off.
+// A hub switches a product on in its *Settings → Products*, never from the sidebar (owner's
+// decision, feedback round 1): UC-WRK-50 checks 6 and 9. The workspace allows five products; the
+// hub uses Time alone; the plan locks Whiteboards and the workspace has the Wiki off.
 const WORKSPACE_ON = ['WORKFLOWS', 'PLANNING', 'POSTS', 'SERVICE_DESK', 'TIME'];
 
 function addBackend() {
@@ -441,157 +442,48 @@ function addBackend() {
   return { states, answer };
 }
 
-async function addSheet(browser, { role = 'OWNER', width, isEverythingInUse = false } = {}) {
+async function addInSettings(browser, { width } = {}) {
   const backend = addBackend();
-  if (isEverythingInUse) for (const each of backend.states) if (WORKSPACE_ON.includes(each.module)) each.on = true;
   const walk = await productWalk(browser, {
     modules: WORKSPACE_ON,
     ...(width ? { width } : {}),
     placeModules: () => backend.states.filter((each) => each.on).map((each) => each.module),
-    answer: (method, path, query, body) => {
-      if (path === '/memberships' && role !== 'OWNER') {
-        const rows = query.get('scope_type') === 'TENANT' ? [{ id: 'm0', scope_type: 'TENANT', account_id: ACCOUNT.id, role }] : [];
-        return { json: { ...PAGE, data: rows, grantable_roles: [] } };
-      }
-      return backend.answer(method, path, query, body);
-    },
+    answer: backend.answer,
   });
-  // The reader's roles decide whether the row is drawn: the walk goes on once they are read.
-  const roles = walk.page.waitForResponse((response) => response.url().includes('/api/v1/memberships'));
-  await walk.page.goto(`${served.origin}/hubs/${HOUSE}`);
-  await roles;
-  assert.equal(await isShown(walk.page.getByRole('link', { name: 'Overview', exact: true }).first(), 10_000), true, 'the link Overview is not shown');
   return walk;
 }
 
-// The row's list has no name of its own; the level holds other buttons named Add.
-const addRow = (page) => page.locator('[data-add-product]').getByRole('button', { name: 'Add', exact: true });
 /** Whether the locator comes into sight, so a walk fails on its assertion rather than a timeout. */
 const isShown = (locator, timeout = 5_000) => locator.waitFor({ timeout }).then(() => true, () => false);
 
-test('chromium: the hub\'s ＋ Add lists the products it does not use and may add, Most used first, without Lists and Notes (UC-WRK-50 checks 6, 9 and 18)', async (t) => {
-  const walk = await addSheet(await sharedChromium(t), { width: 1440 });
+test('chromium: the hub\'s sidebar offers no ＋ Add; its Settings → Products offers what the hub may add, the desk saying Also adds Workflows (UC-WRK-50 checks 6 and 9)', async (t) => {
+  const walk = await addInSettings(await sharedChromium(t), { width: 1440 });
   t.after(walk.close);
   const { page } = walk;
-  assert.equal(await isShown(addRow(page)), true, 'the hub\'s last row offers no ＋ Add');
-  await addRow(page).click();
-  // A panel over the main area beside a sidebar that stays usable (#s10e), not a dialog over a scrim.
-  const sheet = page.getByRole('region', { name: 'Add to House' });
-  assert.equal(await isShown(sheet), true, 'the ＋ Add is not a panel over the main area');
-  assert.equal(await page.getByRole('dialog').count(), 0, 'the ＋ Add opens a dialog');
-  assert.equal(await isShown(sheet.getByRole('heading', { name: 'Most used' })), true, 'the heading Most used is not shown');
-  assert.equal(await addRow(page).getAttribute('aria-current'), 'page', 'the row does not say the panel is open');
-  assert.equal(await sheet.getByRole('searchbox', { name: 'Search products' }).evaluate((field) => field === document.activeElement), true, 'the search is not focused when the panel opens');
-  const names = await sheet.getByRole('article').getByRole('heading').allTextContents();
-  assert.deepEqual(names, ['Posts', 'Planning', 'Workflows', 'Service desk'], 'the sheet offers a product in use, a locked one, one the workspace has off, or the base');
-  assert.equal(await isShown(sheet.getByText('Lists and Notes are already in every hub.', { exact: true })), true, '“Lists and Notes are already in every hub.” is not shown');
-  const card = (name) => sheet.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
-  assert.equal(await card('Service desk').getByText('Also adds Workflows', { exact: true }).count(), 1, 'the desk does not say it also adds Workflows');
-  assert.equal(await card('Posts').getByText('Needs nothing more', { exact: true }).count(), 1, 'the focal card does not say it needs nothing more');
-  assert.match(await card('Posts').locator('footer').innerText(), /Adds to the sidebar:\s+Posts/);
-  // A product has one colour wherever it stands: Posts' card draws its sidebar row's red.
-  assert.equal(await card('Posts').locator('header [data-token]').getAttribute('data-token'), 'red', 'Posts\' card is not drawn in its sidebar row\'s colour');
-  // Each card names the product it adds to the sidebar, Workflows included (#s10e).
-  for (const name of ['Planning', 'Workflows', 'Service desk']) {
-    assert.match(await card(name).locator('footer').innerText(), new RegExp(`Adds to the sidebar:\\s+${name}`), `${name}'s sidebar line`);
-  }
-  // At the panel's width a card of More products keeps Add beside its sidebar line (#s10e).
-  const [line, add] = await Promise.all([card('Service desk').locator('footer').getByText('Adds to the sidebar:').boundingBox(), card('Service desk').getByRole('button', { name: 'Add', exact: true }).boundingBox()]);
-  assert.ok(Math.abs((line.y + line.height / 2) - (add.y + add.height / 2)) < add.height / 2, 'Add stands under the sidebar line');
-  const edges = await Promise.all(['Posts', 'Planning'].map((name) => card(name).evaluate((each) => getComputedStyle(each).borderTopColor)));
-  assert.notEqual(edges[0], edges[1], 'Posts is not the focal card');
-  await sheet.getByRole('searchbox', { name: 'Search products' }).fill('desk');
-  assert.deepEqual(await sheet.getByRole('article').getByRole('heading').allTextContents(), ['Service desk']);
-  assert.deepEqual(walk.written.filter((each) => each.method === 'PUT'), [], 'something was switched before Add');
-  assert.deepEqual(walk.errors(), []);
-});
-
-test('chromium: Add switches the product on in this hub, by the keyboard, and says where to find it (UC-WRK-50 check 6)', async (t) => {
-  const walk = await addSheet(await sharedChromium(t));
-  t.after(walk.close);
-  const { page } = walk;
-  assert.equal(await isShown(addRow(page)), true, 'the hub\'s last row offers no ＋ Add');
-  await addRow(page).focus();
-  await page.keyboard.press('Enter');
-  const sheet = page.getByRole('region', { name: 'Add to House' });
-  assert.equal(await isShown(sheet), true, 'the ＋ Add is not a panel over the main area');
-  const desk = sheet.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Service desk', exact: true }) });
-  await desk.getByRole('button', { name: 'Add', exact: true }).focus();
-  await page.keyboard.press('Enter');
-  assert.equal(await isShown(desk.getByText('Added', { exact: true })), true, '“Added” is not shown');
+  const roles = page.waitForResponse((response) => response.url().includes('/api/v1/memberships'));
+  await page.goto(`${served.origin}/hubs/${HOUSE}`);
+  await roles;
+  assert.equal(await isShown(page.getByRole('link', { name: 'Overview', exact: true }).first(), 10_000), true, 'the link Overview is not shown');
+  assert.equal(await page.getByRole('region', { name: 'House', exact: true }).getByRole('button', { name: 'Add', exact: true }).count(), 0, 'the hub\'s sidebar offers ＋ Add');
+  await page.goto(`${served.origin}/hubs/${HOUSE}/settings/modules`);
+  const notInUse = page.locator('[data-not-in-use]');
+  assert.equal(await isShown(notInUse.locator('[data-module="SERVICE_DESK"]').getByRole('switch', { name: 'On in this hub' }), 10_000), true, 'the desk is not offered under Not in use here');
+  const offered = await notInUse.getByRole('article').getByRole('heading', { level: 3 }).allTextContents();
+  assert.deepEqual([...offered].sort(), ['Planning', 'Posts', 'Service desk', 'Workflows'], 'the settings offer a product in use, a locked one or one the workspace has off');
+  const card = (module) => page.locator(`[data-module="${module}"]`);
+  assert.equal(await card('SERVICE_DESK').getByText('Also adds Workflows', { exact: true }).count(), 1, 'the desk does not say it also adds Workflows');
+  assert.equal(await card('POSTS').getByText(/Also adds/).count(), 0, 'Posts says it adds something');
+  assert.deepEqual(walk.written.filter((each) => each.method === 'PUT'), [], 'something was switched before the switch');
+  // By the keyboard: the switch acts at once in a hub, and the server adds Workflows with it.
+  await card('SERVICE_DESK').getByRole('switch', { name: 'On in this hub' }).focus();
+  await page.keyboard.press('Space');
+  assert.equal(await isShown(page.locator('[data-in-use] [data-module="WORKFLOWS"]')), true, 'Workflows is not in use after the desk');
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]), [['/tenant/modules/SERVICE_DESK', { switch: 'ON', hub_id: HOUSE }]]);
-  assert.match(await sheet.locator('[data-product-added]').innerText(), /Service desk is in House\./);
-  // What it brought along is in use now and no longer offered.
-  assert.equal(await sheet.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Workflows', exact: true }) }).count(), 0, 'Workflows is still offered');
-  // Escape leaves the panel, and the focus goes back to the row that opened it.
-  await page.keyboard.press('Escape');
-  assert.equal(await sheet.count(), 0, 'Escape does not close the panel');
-  assert.equal(await addRow(page).evaluate((row) => row === document.activeElement), true, 'the focus does not go back to ＋ Add');
+  assert.equal(await card('SERVICE_DESK').getByText('Also adds Workflows', { exact: true }).count(), 0, 'the desk in use still says it also adds Workflows');
   assert.deepEqual(walk.errors(), []);
 });
 
-/** The hub's step of the phone's Browse, at 390×844, which ends in ＋ Add. */
-async function addSheetOnPhone(browser) {
-  const backend = addBackend();
-  const walk = await productWalk(browser, {
-    modules: WORKSPACE_ON, width: 390, height: 844, isMobile: true,
-    placeModules: () => backend.states.filter((each) => each.on).map((each) => each.module),
-    answer: backend.answer,
-  });
-  await walk.page.goto(`${served.origin}/hubs/${HOUSE}`);
-  await walk.page.getByRole('link', { name: 'Browse', exact: true }).click();
-  await walk.page.getByRole('link', { name: 'House', exact: true }).last().click();
-  return walk;
-}
-
-const isFocused = (locator) => locator.evaluate((element) => element === document.activeElement);
-
-test('chromium: at 390×844 the focus moves into the ＋ Add panel, and back to ＋ Add once it closes (UC-WRK-50 check 6)', async (t) => {
-  const walk = await addSheetOnPhone(await sharedChromium(t));
-  t.after(walk.close);
-  const { page } = walk;
-  assert.equal(await isShown(addRow(page)), true, 'the phone\'s hub step does not end in ＋ Add');
-  await addRow(page).focus();
-  await page.keyboard.press('Enter');
-  const sheet = page.getByRole('region', { name: 'Add to House' });
-  const search = sheet.getByRole('searchbox', { name: 'Search products' });
-  assert.equal(await isShown(search), true, 'the panel offers no search');
-  assert.equal(await isFocused(search), true, 'the focus does not move into the panel when it opens');
-  await page.keyboard.press('Escape');
-  assert.equal(await sheet.count(), 0, 'Escape does not close the panel');
-  assert.equal(await isShown(addRow(page)), true, 'the hub\'s step is not back after the panel');
-  assert.equal(await isFocused(addRow(page)), true, 'the focus is lost when the panel closes');
-  assert.deepEqual(walk.errors(), []);
-});
-
-test('chromium: with nothing to offer, the ＋ Add panel still takes the focus and says so (UC-WRK-50 check 6)', async (t) => {
-  // Every product the workspace allows is in use in the hub.
-  const walk = await addSheet(await sharedChromium(t), { width: 1440, isEverythingInUse: true });
-  t.after(walk.close);
-  const { page } = walk;
-  assert.equal(await isShown(addRow(page)), true, 'the hub\'s last row offers no ＋ Add');
-  await addRow(page).focus();
-  await page.keyboard.press('Enter');
-  const sheet = page.getByRole('region', { name: 'Add to House' });
-  const said = sheet.getByRole('status').getByText('Every product this workspace allows is in use in House.', { exact: true });
-  assert.equal(await isShown(said), true, 'the panel does not say that nothing is offered');
-  assert.equal(await sheet.getByRole('searchbox').count(), 0, 'a search is drawn where nothing is offered');
-  assert.equal(await isFocused(sheet.getByRole('heading', { name: 'Add to House', exact: true })), true, 'the panel does not take the focus');
-  await page.keyboard.press('Escape');
-  assert.equal(await isFocused(addRow(page)), true, 'the focus does not go back to ＋ Add');
-  assert.deepEqual(walk.errors(), []);
-});
-
-test('chromium: a person who may not shape the hub sees no ＋ Add (UC-WRK-50 check 11)', async (t) => {
-  const walk = await addSheet(await sharedChromium(t), { role: 'MEMBER' });
-  t.after(walk.close);
-  const { page } = walk;
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(undefined))));
-  assert.equal(await addRow(page).count(), 0, 'a member is offered ＋ Add');
-  assert.deepEqual(walk.errors(), []);
-});
-
-test('chromium: at 390 px a hub with every product in use stands, and its step in Browse ends in ＋ Add (UC-WRK-50 check 6)', async (t) => {
+test('chromium: at 390 px a hub with every product in use stands, and its step in Browse offers no ＋ Add (UC-WRK-50 check 6)', async (t) => {
   const every = ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'TIME', 'GOALS', 'INSIGHT', 'AGENTS'];
   const states = every.map((module) => ({ module, on: true, source: 'HUB', options: [] }));
   const walk = await productWalk(await sharedChromium(t), {
@@ -608,7 +500,8 @@ test('chromium: at 390 px a hub with every product in use stands, and its step i
   assert.equal(await page.getByText('This screen stopped working').count(), 0, 'the hub stopped working');
   await page.getByRole('link', { name: 'Browse', exact: true }).click();
   await page.getByRole('link', { name: 'House', exact: true }).last().click();
-  assert.equal(await isShown(addRow(page)), true, 'the phone\'s hub step does not end in ＋ Add');
+  assert.equal(await isShown(page.getByRole('link', { name: 'Overview', exact: true }).last()), true, 'the phone\'s hub step does not stand');
+  assert.equal(await page.getByRole('button', { name: 'Add', exact: true }).count(), 0, 'the phone\'s hub step offers ＋ Add');
   assert.equal(await page.getByText('This screen stopped working').count(), 0, 'the phone\'s hub step stopped working');
   assert.deepEqual(walk.errors(), []);
 });

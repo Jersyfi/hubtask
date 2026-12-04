@@ -14,7 +14,7 @@
 // * #s8 the portfolio's list of initiatives - UC-WRK-48 check 3;
 // * #s9 the classic tree with numbers - UC-WRK-49 check 1;
 // * #s10 the start, *Note* beside *Entry* - UC-DOC-19 check 1;
-// * #s10e the ＋ Add sheet and #s10f a hub's *Settings → Products* - UC-WRK-50 checks 6 and 18;
+// * #s10f a hub's *Settings → Products* - UC-WRK-50 checks 6 and 18;
 // * #s10j a collection's *From this hub's products* - UC-WRK-50 check 7;
 // * #s12 a note in a hub without the Wiki - UC-DOC-19 check 3.
 //
@@ -490,46 +490,6 @@ test('chromium: #s10f at 390×844 - a hub\'s Settings → Products, the base fir
     'the Wiki\'s 2 changes': wikiCard.getByText('2 changes', { exact: true }),
     'Back to the standard set': wikiCard.getByRole('button', { name: 'Back to the standard set', exact: true }),
     'Goals under Not in use here': page.locator('[data-not-in-use] [data-module="GOALS"]').getByRole('switch', { name: 'On in this hub' }),
-  });
-  assert.deepEqual(walk.errors(), []);
-});
-
-test('chromium: #s10e at 390×844 - the ＋ Add sheet from the hub\'s step in Browse, its products and Add, on the phone (UC-WRK-50 checks 6 and 18)', async (t) => {
-  const states = [
-    { module: 'WORKFLOWS', on: false, source: 'WORKSPACE', options: [] },
-    { module: 'PLANNING', on: false, source: 'WORKSPACE', options: [] },
-    { module: 'KNOWLEDGE', on: false, source: 'WORKSPACE', options: [] },
-    { module: 'POSTS', on: false, source: 'WORKSPACE', options: [] },
-    { module: 'WHITEBOARD', on: false, source: 'PLAN', locked_by: 'PLAN', options: [] },
-    { module: 'SERVICE_DESK', on: false, source: 'WORKSPACE', options: [] },
-    { module: 'TIME', on: true, source: 'HUB', options: [] },
-  ];
-  const walk = await productWalk(await sharedChromium(t), {
-    modules: ['WORKFLOWS', 'PLANNING', 'POSTS', 'SERVICE_DESK', 'TIME'], ...PHONE,
-    placeModules: () => states.filter((each) => each.on).map((each) => each.module),
-    answer: (method, path) => (path === '/tenant/modules' && method === 'GET' ? { json: { modules: states } } : undefined),
-  });
-  t.after(walk.close);
-  const { page } = walk;
-  await page.goto(`${served.origin}/hubs/${HOUSE}`);
-  await page.getByRole('link', { name: 'Browse', exact: true }).click();
-  await page.getByRole('link', { name: 'House', exact: true }).last().click();
-  // The row's list has no name of its own, and the level holds other buttons named Add.
-  const addRow = page.locator('[data-add-product]').getByRole('button', { name: 'Add', exact: true });
-  await fitsThePhone(page, '#s10e Browse', { '＋ Add': addRow });
-  await addRow.click();
-  const sheet = page.getByRole('region', { name: 'Add to House' });
-  const card = (name) => sheet.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
-  await fitsThePhone(page, '#s10e', {
-    'the heading Add to House': sheet.getByRole('heading', { name: 'Add to House', exact: true }),
-    'Search products': sheet.getByRole('searchbox', { name: 'Search products' }),
-    'Most used': sheet.getByRole('heading', { name: 'Most used' }),
-    'the card Posts': card('Posts'),
-    'Posts\' Add': card('Posts').getByRole('button', { name: 'Add', exact: true }),
-    'the card Service desk': card('Service desk'),
-    'Also adds Workflows': card('Service desk').getByText('Also adds Workflows', { exact: true }),
-    'Service desk\'s Add': card('Service desk').getByRole('button', { name: 'Add', exact: true }),
-    'Lists and Notes are already in every hub.': sheet.getByText('Lists and Notes are already in every hub.', { exact: true }),
   });
   assert.deepEqual(walk.errors(), []);
 });
