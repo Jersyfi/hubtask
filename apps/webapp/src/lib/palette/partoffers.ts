@@ -21,7 +21,7 @@ import type { Offer, Translate } from './sources.ts';
 
 type Module = ModuleState['module'];
 
-/** What the reader may add where they stand, as the hub's ＋ Add and *Settings → Products* ask it. */
+/** What the reader may add where they stand, as *Settings → Products* asks it. */
 export interface PartReach {
   /** The hub the reader stands in. */
   readonly hub: Container | undefined;

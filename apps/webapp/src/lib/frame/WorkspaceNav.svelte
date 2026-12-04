@@ -52,7 +52,6 @@
   import FailureState from './FailureState.svelte';
   import ReplicaMark from './ReplicaMark.svelte';
   import CreateCollectionDialog from '../workspace/CreateCollectionDialog.svelte';
-  import { addPanel } from '../workspace/addpanel.svelte.ts';
   import { createHubPath } from '../workspace/createHub.ts';
   import { DEFAULT_TILE, chosenSymbol, markOf } from '../workspace/look.ts';
   import { placeActions } from '../workspace/placeActions.ts';
@@ -225,8 +224,7 @@
   );
   const hubId = $derived(level.kind === 'hub' ? level.hubId : undefined);
   const hub = $derived(hubId ? containers.find(hubId) : undefined);
-  // While the hub's ＋ Add stands where the page was, its row is the one current (#s10e).
-  const tool = $derived(addPanel.hub ? undefined : toolOf(route));
+  const tool = $derived(toolOf(route));
 
   // Every hub's level is read, as the tree always did: a collection's hub is then known on a deep
   // link, and a starred collection has its name.
@@ -367,7 +365,7 @@
   let isQueuesOpen = $state(true);
   let isAllQueues = $state(false);
   const queueName = (row: { name: string | null; key: string }) => row.name ?? t(`app.desk_queues.${row.key}`);
-  const currentQueue = $derived(route.name === 'hub-desk' && !addPanel.hub ? route.query['queue'] : undefined);
+  const currentQueue = $derived(route.name === 'hub-desk' ? route.query['queue'] : undefined);
 
   // The content tree: the hub's notes and boards, one read each (§2.4 part 3, the limits). Notes
   // are the base's, read in every hub whatever is switched on (UC-DOC-19 check 1); the Wiki only
@@ -414,7 +412,7 @@
     unreadLabel: post.seen ? undefined : t('app.posts.nav_unread'),
   })));
   const mayWritePosts = $derived(!!hubId && postList?.may_write === true);
-  const currentPost = $derived((route.name === 'post' || route.name === 'post-write') && !addPanel.hub ? route.params['id'] : undefined);
+  const currentPost = $derived(route.name === 'post' || route.name === 'post-write' ? route.params['id'] : undefined);
   const allPosts = () => hubId && onnavigate(`/hubs/${hubId}/posts`);
   let isWritingPost = $state(false);
   async function writePost() {
@@ -561,7 +559,7 @@
           onselect: (act) => void contentAct(id, act ?? 'move'),
         }
       : undefined;
-  const currentContent = $derived((route.name === 'page' || route.name === 'whiteboard') && !addPanel.hub ? route.params['id'] : undefined);
+  const currentContent = $derived(route.name === 'page' || route.name === 'whiteboard' ? route.params['id'] : undefined);
   let expanded = $state<string[]>([]);
   // The current page's ancestors open (§2.6).
   $effect(() => {
@@ -711,7 +709,7 @@
   const productNodes = $derived(productSets.shown.map(productNode));
   const hiddenProductNodes = $derived(productSets.more.map(productNode));
   const productPaths = $derived(Object.fromEntries(productSets.all.map((row) => [row.module, row.path])));
-  const currentProduct = $derived(addPanel.hub ? undefined : productSets.all.find((row) => productCurrent(row))?.module);
+  const currentProduct = $derived(productSets.all.find((row) => productCurrent(row))?.module);
   async function placeProduct(module: string, afterId: string | null, isUndo = false): Promise<boolean> {
     const before: string[] = productSets.all.map((row) => row.module);
     const at = before.indexOf(module);
@@ -1011,7 +1009,6 @@
     }),
   );
   const currentCollection = $derived.by(() => {
-    if (addPanel.hub) return undefined;
     const name = route.name ?? '';
     if (name.startsWith('collection')) return route.params['id'];
     if (name === 'item') return located ?? undefined;

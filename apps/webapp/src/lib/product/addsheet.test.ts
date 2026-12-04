@@ -6,27 +6,17 @@ import assert from 'node:assert/strict';
 
 import type { ModuleState } from '@hubtask/sync-engine';
 
-import { alsoAdds, isOffered, sheetGroups } from './addsheet.ts';
+import { alsoAdds, isOffered } from './addsheet.ts';
 
 const state = (module: ModuleState['module'], on: boolean, extra: Partial<ModuleState> = {}): ModuleState => ({ module, on, source: 'WORKSPACE', ...extra });
 const WORKSPACE_ON = ['WORKFLOWS', 'PLANNING', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'TIME', 'GOALS'];
 
-test('the sheet offers what the hub does not use and the levels above allow (UC-WRK-50 checks 6 and 9)', () => {
+test('a hub is offered what it does not use and the levels above allow (UC-WRK-50 checks 6 and 9)', () => {
   assert.equal(isOffered(state('POSTS', false), WORKSPACE_ON), true);
   assert.equal(isOffered(state('TIME', true), WORKSPACE_ON), false, 'a product in use is offered');
   assert.equal(isOffered(state('WHITEBOARD', false, { locked_by: 'PLAN' }), WORKSPACE_ON), false, 'a product the plan locks is offered');
   assert.equal(isOffered(state('KNOWLEDGE', false), WORKSPACE_ON), false, 'a product the workspace has off is offered');
   assert.equal(isOffered(state('POSTS', false), undefined), false, 'before the workspace is read, something is offered');
-});
-
-test('Most used is the fixed order Posts, Whiteboards, Planning; the rest follow in the catalogue order (UC-WRK-50 check 6)', () => {
-  const groups = sheetGroups(['GOALS', 'PLANNING', 'SERVICE_DESK', 'POSTS', 'WORKFLOWS'], () => true);
-  assert.deepEqual(groups, { mostUsed: ['POSTS', 'PLANNING'], more: ['WORKFLOWS', 'SERVICE_DESK', 'GOALS'] });
-});
-
-test('a search narrows both groups by the name a reader sees', () => {
-  const groups = sheetGroups(['POSTS', 'PLANNING', 'SERVICE_DESK'], (module) => module === 'SERVICE_DESK');
-  assert.deepEqual(groups, { mostUsed: [], more: ['SERVICE_DESK'] });
 });
 
 test('the desk also adds Workflows while the hub does not use it, and nothing once it does (UC-WRK-50 check 6)', () => {

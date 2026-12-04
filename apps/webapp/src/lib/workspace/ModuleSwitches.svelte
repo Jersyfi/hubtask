@@ -425,7 +425,7 @@
           {@render hubCard(state)}
         {/each}
       </div>
-      <!-- What the workspace does not allow is not offered here, as on ＋ Add (UC-WRK-50 check 9, P-05). -->
+      <!-- What the workspace does not allow is not offered here (UC-WRK-50 check 9, P-05). -->
       {@const notInUse = all.filter((state) => isOffered(state, manifest.value?.modules_on))}
       {#if notInUse.length > 0}
         <p class="label" id="not-in-use">{t('app.products.not_in_use')}</p>

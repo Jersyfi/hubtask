@@ -58,8 +58,6 @@
   import { homeModuleOf } from '../product/producttour.ts';
   import SyncLine from './SyncLine.svelte';
   import WorkspaceNav from './WorkspaceNav.svelte';
-  import AddProducts from '../workspace/AddProducts.svelte';
-  import { addPanel } from '../workspace/addpanel.svelte.ts';
   import PortalFrameBar from './PortalFrameBar.svelte';
   import { isOutsider } from '../portal/portal.ts';
   import PhoneBar from './PhoneBar.svelte';
@@ -664,19 +662,9 @@
 
   function go(path: string) {
     isDrawerOpen = false;
-    addPanel.close();
     onnavigate(path);
   }
 
-  // The hub's ＋ Add stands where the page would be (#s10e): opening it puts the drawer away, and
-  // any change of address - the sidebar, a link, the browser's Back - leaves it.
-  $effect(() => {
-    if (addPanel.hub) untrack(() => (isDrawerOpen = false));
-  });
-  $effect(() => {
-    void route.path;
-    untrack(() => addPanel.close());
-  });
 
   /**
    * The areas this build leaves to the web app (UC-SYN-07 check 7): their rows stay where they
@@ -1064,8 +1052,6 @@
         {#if areaStep && section}
           <!-- An area's groups as a step of the phone's Browse stack (§9). -->
           <AreaNav label={section.label} groups={section.groups} backLabel={section.backLabel} figures={sectionFigures} size="touch" onnavigate={go} />
-        {:else if addPanel.hub}
-          <AddProducts hubId={addPanel.hub.id} hubName={addPanel.hub.name} onclose={() => addPanel.close()} onnavigate={go} />
         {:else}
           {@render children()}
         {/if}
