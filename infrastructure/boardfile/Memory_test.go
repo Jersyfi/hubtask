@@ -286,6 +286,7 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 	tooMany, tooLarge, malformed := "whiteboards.convert_too_many_elements", "whiteboards.convert_too_large", "whiteboards.convert_file_malformed"
 	const excalidraw = `{"type":"excalidraw",`
 	const tldraw = `{"tldrawFileFormatVersion":1,"records":[{"typeName":"page","id":"page:a"},`
+	const canvas = `{"nodes":[`
 	// A shape's content is as many bytes long as it is asked to be; yields is what an archive or a
 	// carried board yields of it.
 	type shape struct {
@@ -397,6 +398,12 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 			`{"type":"bold"}`, `]}}}]}`)), ""},
 		shape{"tldraw: nested lists", alone(sized(tldraw+`{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{"type":"doc","content":[`,
 			strings.Repeat(`{"type":"bulletList","content":[`, 20)+`{"type":"text","text":"x"}`+strings.Repeat(`]}`, 20), `]}}}]}`)), ""},
+		shape{"JSON Canvas: nodes of nothing", alone(sized(canvas, `{}`, `]}`)), ""},
+		shape{"JSON Canvas: Nodes", alone(sized(`{"Nodes":[`, `{"type":"text"}`, `]}`)), ""},
+		shape{"JSON Canvas: notes", alone(sized(canvas, `{"type":"text"}`, `]}`)), tooMany},
+		shape{"JSON Canvas: files", alone(sized(canvas, `{"type":"file"}`, `]}`)), ""},
+		shape{"JSON Canvas: edges", alone(sized(canvas+`],"edges":[`, `{}`, `]}`)), tooMany},
+		shape{"JSON Canvas: a note's words", alone(sized(canvas+`{"type":"text","text":"`, `ab`, `"}]}`)), ""},
 		shape{"tldraw: a picture of the most a document yields", alone(fixed(func() []byte {
 			return []byte(tldraw + `{"typeName":"shape","parentId":"page:a","type":"image","props":{"assetId":"i"}},` +
 				`{"typeName":"asset","id":"i","props":{"src":"data:image/png;base64,` + strings.Repeat("AAAA", large/4) + `"}}]}`)

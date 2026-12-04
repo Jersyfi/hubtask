@@ -69,6 +69,8 @@ func (Converter) Convert(ctx context.Context, source repository.ConvertSource) (
 		err = r.drawio(data)
 	case domain.FormatTldraw:
 		err = r.tldraw(data)
+	case domain.FormatJSONCanvas:
+		err = r.jsonCanvas(data)
 	case domain.FormatCSV, domain.FormatTSV:
 		err = r.values(data)
 	case domain.FormatPlainText:
@@ -78,7 +80,6 @@ func (Converter) Convert(ctx context.Context, source repository.ConvertSource) (
 	case domain.FormatPDF:
 		err = r.pdf(data)
 	default:
-		// The diagram formats are recognised and read by a later stage of the build (§6.4.3–§6.4.6).
 		err = domain.ConvertUnsupported(string(format))
 	}
 	if err != nil {

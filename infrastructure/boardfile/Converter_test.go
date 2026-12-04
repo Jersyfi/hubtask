@@ -506,7 +506,7 @@ func TestTheKindIsRecognisedFromTheContent(t *testing.T) {
 		{"Excalidraw", []byte(`{"type":"excalidraw","elements":[]}`), domain.FormatExcalidraw, ""},
 		{"Excalidraw's clipboard", []byte(`{"type":"excalidraw/clipboard","elements":[]}`), domain.FormatExcalidrawClipboard, ""},
 		{"tldraw", []byte(`{"tldrawFileFormatVersion":1,"records":[]}`), domain.FormatTldraw, ""},
-		{"JSON Canvas", []byte(`{"nodes":[],"edges":[]}`), "", "whiteboards.convert_format_unsupported"},
+		{"JSON Canvas", []byte(`{"nodes":[],"edges":[]}`), domain.FormatJSONCanvas, ""},
 		{"a DOCTYPE", fixture(t, "doctype.opml"), "", "whiteboards.convert_file_unsafe"},
 		{"draw.io", []byte(`<mxfile><diagram/></mxfile>`), domain.FormatDrawio, ""},
 		{"OPML", fixture(t, "outline.opml"), domain.FormatOpml, ""},

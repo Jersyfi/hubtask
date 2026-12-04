@@ -116,6 +116,11 @@ func FuzzTldraw(f *testing.F) {
 		[]byte(`{"tldrawFileFormatVersion":1,"records":[{"typeName":"shape","id":"a","parentId":"b","type":"group","rotation":1e300},{"typeName":"shape","id":"b","parentId":"a","type":"arrow","props":{"start":{"boundShapeId":"b"}}},{"typeName":"shape","type":"line","props":{"points":[]}},{"typeName":"asset","id":"i","props":{"src":"data:,x"}},{"typeName":"shape","type":"image","props":{"assetId":"i","w":-5}}]}`))
 }
 
+func FuzzJsonCanvas(f *testing.F) {
+	fuzzConvert(f, domain.FormatJSONCanvas, fixture(f, "project.canvas"),
+		[]byte(`{"nodes":[{"id":"a","type":"text","x":1e300,"width":-1e300},{"id":"a","type":"group"}],"edges":[{"id":"a","fromNode":"a","toNode":"a","toEnd":"x"}]}`))
+}
+
 func FuzzMarkdown(f *testing.F) {
 	fuzzConvert(f, domain.FormatMarkdown, fixture(f, "outline.md"), []byte(strings.Repeat("  ", 40)+"- deep\n# a\n"))
 }
