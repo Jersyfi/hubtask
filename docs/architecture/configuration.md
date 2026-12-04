@@ -328,7 +328,8 @@ from.
 * **A bundle on an existing hub.** Taking a template into a hub that has things of its own may add
   only what the hub lacks (`add_only`): a change to a value the hub has, or a removal, is left out
   of the plan and answered `KEPT`, and a product the template switches on counts as lacking and is
-  added. The plan names what it adds by section and key (`adds`) and, per level its ladder leaves
+  added. So does, at a hub, a product option the template switches on: it hides nothing, and the
+  template's parts may need it at the apply (a ladder of own levels needs *Own levels*). The plan names what it adds by section and key (`adds`) and, per level its ladder leaves
   out where entries stand, where those entries go (`relevel`), each keeping its rank to a parent in
   another place and to its parts or the plan is refused `links.part_of_level`. Afterwards a hub's
   modules name the template whose part switched each product on (`bundle`).

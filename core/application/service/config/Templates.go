@@ -477,7 +477,7 @@ func (h PlanConfigTemplate) Descriptor() usecase.Descriptor {
 			{Name: "take", Kind: usecase.KindList, Description: "Key paths of the upgrade's changes to take; omitted takes every TAKE and leaves every CONFLICT."},
 			{Name: "answers", Kind: usecase.KindObject, Description: "The template's questions answered, by key: an answer takes the place of its mark, an open question its default; a block naming an open question with no default is left out."},
 			{Name: "samples", Kind: usecase.KindBool, Description: "True takes the template's sample entries into the hub, marked; only when the hub first takes the template, since an upgrade neither adds nor removes them."},
-			{Name: "add_only", Kind: usecase.KindBool, Description: "True adds what the place lacks and overwrites nothing: a change to a value the place has, or a removal, is left out and answered KEPT; a product it switches on is added."},
+			{Name: "add_only", Kind: usecase.KindBool, Description: "True adds what the place lacks and overwrites nothing: a change to a value the place has, or a removal, is left out and answered KEPT; a product it switches on is added, and at a hub an option it switches on."},
 		},
 		Audit:    usecase.AuditDeclaration{Action: PlannedAction, TargetType: target, Severity: audit.SeverityInfo},
 		Activity: usecase.ActivityDeclaration{Exempt: "a plan changes nothing."},
@@ -680,7 +680,7 @@ func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hu
 		}
 		if options.addOnly {
 			var kept []usecase.Output
-			document, kept = addedOnly(d.planOf(now, document, domain.ModeMerge).Changes, document)
+			document, kept = addedOnly(d.planOf(now, document, domain.ModeMerge).Changes, document, !hub.IsZero())
 			upgrades = append(upgrades, kept...)
 		}
 		p := d.planOf(now, document, domain.ModeMerge)
@@ -824,7 +824,7 @@ func (t TakenTemplates) leftBy(ctx context.Context, place shared.ID, label strin
 // addedOnly is a bundle's document that adds what the place lacks and overwrites nothing (concept
 // §7.8): each value the place has goes back to the place's own and its change is answered KEPT,
 // and nothing is removed. Switching a product on adds it, so that change stays.
-func addedOnly(changes []domain.BlockChange, document domain.Document) (domain.Document, []usecase.Output) {
+func addedOnly(changes []domain.BlockChange, document domain.Document, atHub bool) (domain.Document, []usecase.Output) {
 	out := domain.Document{}
 	for name, section := range document {
 		out[name] = maps.Clone(section)
@@ -843,7 +843,7 @@ func addedOnly(changes []domain.BlockChange, document domain.Document) (domain.D
 			delete(out[change.Section], change.Key)
 			keep()
 		case change.Section == sectionModules:
-			block, overwrites := moduleAddedOnly(change)
+			block, overwrites := moduleAddedOnly(change, atHub)
 			out[change.Section][change.Key] = block
 			if overwrites {
 				keep()
@@ -868,8 +868,10 @@ func addedOnly(changes []domain.BlockChange, document domain.Document) (domain.D
 
 // moduleAddedOnly is a module's block that adds what the place lacks: a switch ON
 // stays, another switch goes back to the place's own, and the options are the place's with only
-// those it lacks added. It reports whether the template set anything the place has differently.
-func moduleAddedOnly(change domain.BlockChange) (domain.Block, bool) {
+// those it lacks added - at a hub also those the template switches on, which hide nothing and
+// which its parts need at the apply (a ladder of own levels, Own levels). It reports whether the
+// template set anything the place has differently.
+func moduleAddedOnly(change domain.BlockChange, atHub bool) (domain.Block, bool) {
 	block := maps.Clone(change.After)
 	overwrites := false
 	if had, held := change.Before[switchAttribute]; held && had != nil && slices.Contains(change.Fields, switchAttribute) &&
@@ -884,7 +886,7 @@ func moduleAddedOnly(change domain.BlockChange) (domain.Block, bool) {
 		options = map[string]any{}
 	}
 	for key, value := range after {
-		if had, held := before[key]; held {
+		if had, held := before[key]; held && (!atHub || text(value) != module.ValueOn) {
 			overwrites = overwrites || text(had) != text(value)
 			continue
 		}

@@ -59123,7 +59123,7 @@
           "add_only": {
             "type": "boolean",
             "default": false,
-            "description": "Adds what the place lacks and overwrites nothing: a change to a value the place has, or a removal, is left out of the plan and answered in `upgrade` with `state: KEPT`. A product the template switches on is something the place lacks, and is added.\n"
+            "description": "Adds what the place lacks and overwrites nothing: a change to a value the place has, or a removal, is left out of the plan and answered in `upgrade` with `state: KEPT`. A product the template switches on is something the place lacks, and is added; so is, at a hub, an option the template switches on, which its parts may need.\n"
           }
         }
       },

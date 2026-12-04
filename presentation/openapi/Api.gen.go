@@ -17437,7 +17437,7 @@ type ConfigTemplatePlanMode string
 
 // ConfigTemplatePlanRequest defines model for ConfigTemplatePlanRequest.
 type ConfigTemplatePlanRequest struct {
-	// AddOnly Adds what the place lacks and overwrites nothing: a change to a value the place has, or a removal, is left out of the plan and answered in `upgrade` with `state: KEPT`. A product the template switches on is something the place lacks, and is added.
+	// AddOnly Adds what the place lacks and overwrites nothing: a change to a value the place has, or a removal, is left out of the plan and answered in `upgrade` with `state: KEPT`. A product the template switches on is something the place lacks, and is added; so is, at a hub, an option the template switches on, which its parts may need.
 	AddOnly *bool `json:"add_only,omitempty"`
 
 	// Answers The template's questions answered, by key. An open question takes its default; on an upgrade the answers are given again, so an answer that did not change is no change.

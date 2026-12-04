@@ -749,3 +749,57 @@ func TestTakingATemplateKeepsTheOptionsItDoesNotName(t *testing.T) {
 		t.Errorf("Planning's options are %v, want releases and sprints ON at the workspace", held)
 	}
 }
+
+// UC-WRK-50 check 12: every shipped template with a hub part adds to a hub made plain, as the
+// hub's *Add a package* takes it - the workspace's part first, naming the hub, then the hub's own
+// part planned with add_only and applied - without a refusal. The options its parts need are
+// switched on by the take itself; the hub had none of them.
+func TestEveryShippedBundleAddsToAPlainHub(t *testing.T) {
+	ctx := context.Background()
+	registry := shippedTemplateCatalogue(ctx, t)
+	for _, file := range shippedFiles(t, shippedDir) {
+		if !file.forHubs() {
+			continue
+		}
+		t.Run(file.Key, func(t *testing.T) {
+			g := newGallery(ctx, t, registry)
+			hub := g.plainHub(ctx, t, "Plain "+file.Key)
+			taken := fmt.Sprintf("%s v%d", file.Key, file.Version)
+			if len(file.Document) > 0 {
+				reportRefusals(t, taken+" for the workspace", g.take(ctx, file.Key, 0, "", hub))
+			}
+			if t.Failed() {
+				return
+			}
+			reportRefusals(t, taken+" added to the hub", g.add(ctx, file.Key, hub))
+		})
+	}
+}
+
+// add plans the template's hub part for the hub with add_only, as a bundle is planned, and
+// applies the plan; it answers every refusal of either.
+func (g gallery) add(ctx context.Context, key, hub string) []string {
+	plan, err := g.registry.Invoke(ctx, configservice.PlanConfigTemplateName, g.actor,
+		usecase.Input{"key": key, "hub_id": hub, "add_only": true})
+	if err != nil {
+		return takeRefusals("plan", err)
+	}
+	if refusals, _ := plan["refusals"].([]usecase.Output); len(refusals) > 0 {
+		out := make([]string, 0, len(refusals))
+		for _, r := range refusals {
+			out = append(out, fmt.Sprintf("plan refused %v at %v %v", r["code"], r["path"], r["params"]))
+		}
+		return out
+	}
+	applied, err := g.registry.Invoke(ctx, configservice.ApplyConfigName, g.actor, usecase.Input{
+		"document": plan["document"], "mode": plan["mode"], "plan_hash": plan["plan_hash"],
+		"template": plan["template"], "acknowledge": true, "hub_id": hub,
+	})
+	if err != nil {
+		return takeRefusals("apply", err)
+	}
+	if applied["state"] != "APPLIED" {
+		return []string{fmt.Sprintf("apply answered %v", applied["state"])}
+	}
+	return nil
+}

@@ -175,3 +175,50 @@ func TestAnUpgradeTakesAnOptionTheHubWasGiven(t *testing.T) {
 		}
 	}
 }
+
+// Configuration.md, a bundle on an existing hub: a bundle switches on the options its hub part
+// names ON, as it switches on a product - an option switched on hides nothing -, so a ladder of
+// own levels finds Own levels in use at the apply. An option it names OFF where the hub holds it
+// ON stays the hub's, answered KEPT.
+func TestABundleSwitchesOnTheOptionsItNames(t *testing.T) {
+	f := hubFixture()
+	invoke(t, PublishConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{
+		"key": "levels", "name": "Levels", "document": map[string]any{},
+		"hub_document": map[string]any{"modules": map[string]any{"workflows": map[string]any{
+			"switch": "ON", "options": map[string]any{"own_levels": "ON", "approvals": "OFF"},
+		}}},
+	})
+	f.world.hubModuleOptions = []any{
+		map[string]any{"option": "own_levels", "value": "OFF", "source": "HUB"},
+		map[string]any{"option": "approvals", "value": "ON", "source": "HUB"},
+	}
+	plan := invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": "levels", "hub_id": supportHub, "add_only": true})
+	block, _ := plan["document"].(map[string]any)["modules"].(map[string]any)["workflows"].(map[string]any)
+	options, _ := block["options"].(map[string]any)
+	if options["own_levels"] != "ON" || options["approvals"] != "ON" {
+		t.Fatalf("added only at the hub, the Workflows options are %v, want Own levels switched on and approvals the hub's", options)
+	}
+	var kept []any
+	for _, row := range plan["upgrade"].([]usecase.Output) {
+		if row["state"] == "KEPT" {
+			kept = append(kept, row["path"])
+		}
+	}
+	if !slices.Equal(kept, []any{"modules.workflows"}) {
+		t.Errorf("kept %v, want the Workflows block once, for approvals", kept)
+	}
+	applied := invoke(t, ApplyConfig{f.desk}.Descriptor(), person, usecase.Input{
+		"document": plan["document"], "plan_hash": plan["plan_hash"], "template": plan["template"],
+		"mode": plan["mode"], "hub_id": supportHub, "acknowledge": true,
+	})
+	if applied["state"] != "APPLIED" {
+		t.Fatalf("not applied: %v", applied)
+	}
+	written := map[string]string{}
+	for _, in := range f.world.inputs["SetModuleOption"] {
+		written[in.String("option")] = in.String("value")
+	}
+	if len(written) != 1 || written["own_levels"] != "ON" {
+		t.Errorf("the options written are %v, want Own levels ON alone", written)
+	}
+}
