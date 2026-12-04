@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+/**
+ * The import dialog's states and what moves between them (`specification-client.md` §9.1):
+ * a file chosen, uploaded once and read by the server, its objects and report shown before
+ * anything is made, then put on this board or made a board of. Pictures and a PDF leave for the
+ * board's own placing (§8.2–§8.4). Pure, so every state and refusal is tested without a browser;
+ * the dialog draws `ImportFlow.state` and the host does the requests.
+ */
+
+import { paste, type Element, type Point } from '@hubtask/whiteboard';
+import type { WhiteboardConversion, WhiteboardReportRow } from '@hubtask/sync-engine';
+
+import { PICTURE_TYPES } from '../media/place.ts';
+
+export type Step = 'source' | 'file' | 'converting' | 'preview' | 'failed';
+export type ValuesAs = 'TABLE' | 'NOTE_PER_ROW' | 'NOTE_PER_CELL';
+/** Where the objects go: on the board the dialog was opened from, or on a new board of its hub. */
+export type Target = 'this' | 'new';
+/** The tiles of the first step: a file, or a tool without an open format and the way out of it. */
+export const TILES = ['file', 'whiteboard', 'notes', 'table'] as const;
+export type Tile = (typeof TILES)[number];
+
+/**
+ * Pictures drawn by themselves and a PDF are the board's to place. An SVG is read by the server:
+ * Hubtask's own carries its board (§9.5), and any other comes back as a picture.
+ */
+export function placesItself(type: string): boolean {
+  return (PICTURE_TYPES.has(type) && type !== 'image/svg+xml') || type === 'application/pdf';
+}
+
+/** Whether the file's kind asks how its values arrive (*a table*, *one note per row*, *one note per cell*). */
+export const isValues = (format: string | undefined) => format === 'CSV' || format === 'TSV';
+
+/** What a board still holds: objects, and pictures and files. */
+export interface Room { objects: number; files: number }
+/** A result past the room: nothing is cut, the import offers no *Put* (§9.1, W-8). */
+export interface Overflow { kind: 'objects' | 'files'; found: number; room: number }
+
+export function overflowOf(conversion: Pick<WhiteboardConversion, 'elements' | 'files'>, room: Room): Overflow | undefined {
+  if (conversion.elements.length > room.objects) return { kind: 'objects', found: conversion.elements.length, room: Math.max(0, room.objects) };
+  if (conversion.files.length > room.files) return { kind: 'files', found: conversion.files.length, room: Math.max(0, room.files) };
+  return undefined;
+}
+
+/** The report as the screen groups it: what came in by kind, then what was approximated and what was left out. */
+export interface Report {
+  brought: number;
+  counts: readonly { kind: string; count: number }[];
+  approximated: readonly WhiteboardReportRow[];
+  leftOut: readonly WhiteboardReportRow[];
+}
+
+export function reportOf(conversion: Pick<WhiteboardConversion, 'counts' | 'report'>): Report {
+  const counts = conversion.counts.filter((each) => each.count > 0);
+  return {
+    brought: counts.reduce((sum, each) => sum + each.count, 0),
+    counts,
+    approximated: conversion.report.approximated,
+    leftOut: conversion.report.left_out,
+  };
+}
+
+/** The objects as they are put: new identifiers, centred on the point things land at (§8.1). */
+export function placedAt(elements: readonly Element[], at: Point, newId: () => string): Element[] {
+  return paste({ format: 'hubtask.whiteboard', version: 2, elements: [...elements] }, at, newId);
+}
+
+/** A new board's name: the file's own title, else the file's name without its extension (a package's two). */
+export function titleOf(title: string | null | undefined, fileName: string): string {
+  const own = title?.trim();
+  if (own) return own;
+  const base = fileName.replace(/\.whiteboard\.zip$/iu, '').replace(/\.[^.]*$/u, '').trim();
+  return base || fileName;
+}
+
+/** An upload as the flow needs it. */
+export interface Uploaded { id: string; status: string }
+
+/** What the flow asks of the screen: the requests and the board's own acts. */
+export interface FlowHost {
+  /** The installation's largest upload, where it names one. */
+  fileLimit(): number | undefined;
+  /** What the target can still take. */
+  room(target: Target): Room;
+  upload(file: File, signal: AbortSignal, progress: (sent: number, total: number) => void): Promise<Uploaded>;
+  /** An upload's state read again: a file the scanner held may be cleared since. */
+  statusOf(mediaId: string): Promise<string>;
+  convert(mediaId: string, valuesAs: ValuesAs | undefined, signal: AbortSignal): Promise<WhiteboardConversion>;
+  /** Pictures and a PDF handed to the board's placing. */
+  place(files: File[]): void;
+  /** The objects put on this board, or made a board of; answers whether it was done. */
+  put(conversion: WhiteboardConversion, target: Target, fileName: string): Promise<boolean>;
+  /** A failure in the reader's words, and whether trying again can pass. */
+  failure(error: unknown): { text: string; canRetry: boolean };
+  /** The flow's own refusals before a byte leaves. */
+  words: { empty: string; tooLarge: (limit: number) => string; held: string };
+  changed(): void;
+}
+
+export interface FlowState {
+  step: Step;
+  tile: Tile;
+  file?: File;
+  phase: 'upload' | 'read';
+  sent: number;
+  total: number;
+  conversion?: WhiteboardConversion;
+  valuesAs: ValuesAs;
+  target: Target;
+  failure?: { text: string; canRetry: boolean };
+  isPutting: boolean;
+  isClosed: boolean;
+}
+
+export class ImportFlow {
+  readonly state: FlowState;
+  readonly #host: FlowHost;
+  #upload: Uploaded | undefined;
+  #controller: AbortController | undefined;
+  /** The run under way; an answer of an earlier run is let fall. */
+  #run = 0;
+
+  constructor(host: FlowHost, target: Target = 'this') {
+    this.#host = host;
+    this.state = { step: 'source', tile: 'file', phase: 'upload', sent: 0, total: 0, valuesAs: 'TABLE', target, isPutting: false, isClosed: false };
+  }
+
+  #set(patch: Partial<FlowState>): void {
+    Object.assign(this.state, patch);
+    this.#host.changed();
+  }
+
+  /** A tile chosen and *Next*: the file step, with the tile's way. */
+  next(tile: Tile): void {
+    this.#set({ tile, step: 'file' });
+  }
+
+  /** A file chosen or dropped, in the first step or the second. */
+  choose(file: File): void {
+    if (placesItself(file.type)) {
+      this.#host.place([file]);
+      this.#set({ isClosed: true });
+      return;
+    }
+    const limit = this.#host.fileLimit();
+    const refused = file.size === 0 ? this.#host.words.empty : limit !== undefined && file.size > limit ? this.#host.words.tooLarge(limit) : undefined;
+    this.#upload = undefined;
+    if (refused) {
+      this.#set({ file, step: 'failed', conversion: undefined, failure: { text: refused, canRetry: false } });
+      return;
+    }
+    this.#set({ file, step: 'converting', phase: 'upload', sent: 0, total: file.size, conversion: undefined, failure: undefined, valuesAs: 'TABLE' });
+    void this.#go();
+  }
+
+  /** The upload, where it has not been made, then the conversion. */
+  async #go(): Promise<void> {
+    const run = ++this.#run;
+    const file = this.state.file;
+    if (!file) return;
+    const controller = new AbortController();
+    this.#controller = controller;
+    try {
+      if (!this.#upload) {
+        this.#upload = await this.#host.upload(file, controller.signal, (sent, total) => { if (run === this.#run) this.#set({ sent, total }); });
+      } else if (this.#upload.status === 'PENDING_SCAN') {
+        this.#upload = { ...this.#upload, status: await this.#host.statusOf(this.#upload.id) };
+      }
+      if (run !== this.#run) return;
+      // A file the installation's scanner still holds cannot be read yet: said so, and tried again.
+      if (this.#upload.status === 'PENDING_SCAN') {
+        this.#set({ step: 'failed', failure: { text: this.#host.words.held, canRetry: true } });
+        return;
+      }
+      this.#set({ phase: 'read' });
+      const conversion = await this.#host.convert(this.#upload.id, this.state.valuesAs === 'TABLE' ? undefined : this.state.valuesAs, controller.signal);
+      if (run !== this.#run) return;
+      this.#set({ step: 'preview', conversion, target: this.state.target });
+    } catch (error) {
+      if (run !== this.#run || controller.signal.aborted) return;
+      this.#set({ step: 'failed', failure: this.#host.failure(error) });
+    }
+  }
+
+  /** *Try again*: a busy server's conversion, or a held file's state, asked again; the bytes are not sent again. */
+  retry(): void {
+    if (!this.state.file) return;
+    this.#set({ step: 'converting', phase: this.#upload ? 'read' : 'upload', failure: undefined });
+    void this.#go();
+  }
+
+  /** Values read again as the person chose: a table, a note per row or a note per cell. */
+  valuesAs(next: ValuesAs): void {
+    if (!this.#upload || next === this.state.valuesAs) return;
+    this.#set({ valuesAs: next, step: 'converting', phase: 'read' });
+    void this.#go();
+  }
+
+  target(next: Target): void {
+    this.#set({ target: next });
+  }
+
+  /** What stands in the way of putting: past the target's room, nothing is put. */
+  overflow(): Overflow | undefined {
+    const conversion = this.state.conversion;
+    return conversion ? overflowOf(conversion, this.#host.room(this.state.target)) : undefined;
+  }
+
+  /** *Put on the board* or *Make the board*. */
+  async put(): Promise<void> {
+    const { conversion, file } = this.state;
+    if (!conversion || !file || this.state.isPutting || this.overflow()) return;
+    this.#set({ isPutting: true });
+    try {
+      if (await this.#host.put(conversion, this.state.target, file.name)) this.#set({ isClosed: true });
+    } catch (error) {
+      this.#set({ failure: this.#host.failure(error) });
+    } finally {
+      this.#set({ isPutting: false });
+    }
+  }
+
+  /** Stops an upload or a reading under way; the file step stands again. */
+  cancel(): void {
+    this.#run += 1;
+    this.#controller?.abort();
+    this.#upload = undefined;
+    this.#set({ step: 'file', conversion: undefined, failure: undefined, sent: 0 });
+  }
+
+  /** *Back* from the preview, and *Choose another file*: the file step, nothing made. */
+  back(): void {
+    this.cancel();
+  }
+
+  /** The dialog closed: what runs stops. */
+  close(): void {
+    this.#run += 1;
+    this.#controller?.abort();
+  }
+}

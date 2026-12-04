@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import type { WhiteboardConversion } from '@hubtask/sync-engine';
+import type { Element } from '@hubtask/whiteboard';
+
+import { ImportFlow, overflowOf, placedAt, placesItself, reportOf, titleOf, type FlowHost, type Target, type ValuesAs } from './flow.ts';
+
+const conversion = (elements: number, extra: Partial<WhiteboardConversion> = {}): WhiteboardConversion => ({
+  format: 'EXCALIDRAW', title: null, width: 400, height: 200, files: [],
+  elements: Array.from({ length: elements }, (_, i) => ({ id: `e${i}`, kind: 'SHAPE', x: i * 10, y: 0, width: 10, height: 10 })) as never,
+  counts: [{ kind: 'SHAPE', count: elements }],
+  report: { approximated: [{ code: 'outline_replaced', count: 2 }], left_out: [{ code: 'embed_left_out', count: 1 }] },
+  ...extra,
+});
+
+/** A host that answers as the walk's server would, and writes down what was asked. */
+function hostOf(over: Partial<FlowHost> = {}) {
+  const asked: string[] = [];
+  const placed: string[] = [];
+  const host: FlowHost = {
+    fileLimit: () => 1000,
+    room: (target: Target) => (target === 'this' ? { objects: 10, files: 1 } : { objects: 5000, files: 500 }),
+    upload: async (file) => { asked.push(`upload ${file.name}`); return { id: 'm1', status: 'READY' }; },
+    statusOf: async () => { asked.push('status'); return 'READY'; },
+    convert: async (id, valuesAs?: ValuesAs) => { asked.push(`convert ${id}${valuesAs ? ` ${valuesAs}` : ''}`); return conversion(3); },
+    place: (files) => placed.push(...files.map((f) => f.name)),
+    put: async (_c, target) => { asked.push(`put ${target}`); return true; },
+    failure: (error) => ({ text: String((error as Error).message), canRetry: (error as Error).message === 'busy' }),
+    words: { empty: 'empty', tooLarge: (limit) => `over ${limit}`, held: 'held' },
+    changed: () => {},
+    ...over,
+  };
+  return { host, asked, placed };
+}
+
+const file = (name: string, type = '', size = 10) => new File([new Uint8Array(size)], name, { type });
+const settled = () => new Promise((done) => setTimeout(done, 0));
+
+test('a picture and a PDF leave for the board\'s placing; an SVG and every other file are read by the server', () => {
+  for (const type of ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf']) assert.equal(placesItself(type), true, type);
+  for (const type of ['image/svg+xml', '', 'application/json', 'text/csv', 'application/zip', 'image/heic']) assert.equal(placesItself(type), false, type);
+  const { host, asked, placed } = hostOf();
+  const flow = new ImportFlow(host);
+  flow.choose(file('photo.png', 'image/png'));
+  assert.deepEqual(placed, ['photo.png']);
+  assert.equal(flow.state.isClosed, true);
+  assert.deepEqual(asked, [], 'nothing is uploaded or converted for it');
+});
+
+test('a file is uploaded once and read; the preview holds its objects', async () => {
+  const { host, asked } = hostOf();
+  const flow = new ImportFlow(host);
+  assert.equal(flow.state.step, 'source');
+  flow.next('notes');
+  assert.equal(flow.state.step, 'file');
+  assert.equal(flow.state.tile, 'notes');
+  flow.choose(file('flow.excalidraw'));
+  assert.equal(flow.state.step, 'converting');
+  await settled();
+  assert.equal(flow.state.step, 'preview');
+  assert.equal(flow.state.conversion?.elements.length, 3);
+  assert.deepEqual(asked, ['upload flow.excalidraw', 'convert m1']);
+  await flow.put();
+  assert.deepEqual(asked, ['upload flow.excalidraw', 'convert m1', 'put this']);
+  assert.equal(flow.state.isClosed, true);
+});
+
+test('an empty file and one past the installation\'s limit are refused before a byte leaves, with no Try again', () => {
+  const { host, asked } = hostOf();
+  const flow = new ImportFlow(host);
+  flow.choose(file('empty.json', 'application/json', 0));
+  assert.deepEqual(flow.state.failure, { text: 'empty', canRetry: false });
+  flow.choose(file('big.json', 'application/json', 1001));
+  assert.equal(flow.state.step, 'failed');
+  assert.deepEqual(flow.state.failure, { text: 'over 1000', canRetry: false });
+  assert.deepEqual(asked, []);
+});
+
+test('a busy server is said with Try again, which reads the upload again without sending its bytes', async () => {
+  let busy = true;
+  const { host, asked } = hostOf({
+    convert: async (id) => { asked.push(`convert ${id}`); if (busy) { busy = false; throw new Error('busy'); } return conversion(3); },
+  });
+  const flow = new ImportFlow(host);
+  flow.choose(file('flow.drawio'));
+  await settled();
+  assert.equal(flow.state.step, 'failed');
+  assert.deepEqual(flow.state.failure, { text: 'busy', canRetry: true });
+  flow.retry();
+  await settled();
+  assert.equal(flow.state.step, 'preview');
+  assert.deepEqual(asked, ['upload flow.drawio', 'convert m1', 'convert m1']);
+});
+
+test('a file the scanner holds is said held, not read; Try again asks its state and reads it once cleared', async () => {
+  const { host, asked } = hostOf({ upload: async () => { asked.push('upload'); return { id: 'm1', status: 'PENDING_SCAN' }; } });
+  const flow = new ImportFlow(host);
+  flow.choose(file('board.json', 'application/json'));
+  await settled();
+  assert.deepEqual(flow.state.failure, { text: 'held', canRetry: true });
+  assert.deepEqual(asked, ['upload']);
+  flow.retry();
+  await settled();
+  assert.equal(flow.state.step, 'preview');
+  assert.deepEqual(asked, ['upload', 'status', 'convert m1']);
+});
+
+test('a refusal of the server is the failed state with its words; Choose another file goes back to the file', async () => {
+  const { host } = hostOf({ convert: async () => { throw new Error('unknown kind'); } });
+  const flow = new ImportFlow(host);
+  flow.choose(file('notes.bin'));
+  await settled();
+  assert.deepEqual(flow.state.failure, { text: 'unknown kind', canRetry: false });
+  flow.back();
+  assert.equal(flow.state.step, 'file');
+  assert.equal(flow.state.failure, undefined);
+});
+
+test('values are read again as the person chooses, from the same upload', async () => {
+  const { host, asked } = hostOf({ convert: async (id, valuesAs) => { asked.push(`convert ${id} ${valuesAs ?? 'TABLE'}`); return conversion(2, { format: 'CSV' }); } });
+  const flow = new ImportFlow(host);
+  flow.choose(file('retro.csv', 'text/csv'));
+  await settled();
+  flow.valuesAs('NOTE_PER_ROW');
+  assert.equal(flow.state.step, 'converting');
+  await settled();
+  assert.equal(flow.state.step, 'preview');
+  assert.equal(flow.state.valuesAs, 'NOTE_PER_ROW');
+  assert.deepEqual(asked, ['upload retro.csv', 'convert m1 TABLE', 'convert m1 NOTE_PER_ROW']);
+});
+
+test('Cancel stops the upload or the reading, and an answer that arrives later is let fall', async () => {
+  let release!: () => void;
+  const { host } = hostOf({ convert: (_id, _v, signal) => new Promise((done, fail) => { release = () => done(conversion(3)); signal.addEventListener('abort', () => fail(new Error('aborted'))); }) });
+  const flow = new ImportFlow(host);
+  flow.choose(file('flow.tldr'));
+  await settled();
+  assert.equal(flow.state.phase, 'read');
+  flow.cancel();
+  release();
+  await settled();
+  assert.equal(flow.state.step, 'file');
+  assert.equal(flow.state.conversion, undefined);
+  assert.equal(flow.state.failure, undefined);
+});
+
+test('a result past the target\'s room offers no Put: nothing is cut, and a new board may still take it', async () => {
+  const { host, asked } = hostOf({ convert: async () => conversion(11) });
+  const flow = new ImportFlow(host);
+  flow.choose(file('big.excalidraw'));
+  await settled();
+  assert.deepEqual(flow.overflow(), { kind: 'objects', found: 11, room: 10 });
+  await flow.put();
+  assert.equal(flow.state.isClosed, false);
+  assert.ok(!asked.some((each) => each.startsWith('put')));
+  flow.target('new');
+  assert.equal(flow.overflow(), undefined);
+  await flow.put();
+  assert.ok(asked.includes('put new'));
+  assert.deepEqual(overflowOf({ elements: [], files: [{}, {}] as never }, { objects: 5, files: 1 }), { kind: 'files', found: 2, room: 1 });
+  assert.deepEqual(overflowOf({ elements: [{}] as never, files: [] }, { objects: -3, files: 1 }), { kind: 'objects', found: 1, room: 0 });
+});
+
+test('the report groups what came in by kind, what was approximated and what was left out', () => {
+  const report = reportOf({ counts: [{ kind: 'SHAPE', count: 18 }, { kind: 'CONNECTOR', count: 14 }, { kind: 'TEXT', count: 0 }], report: { approximated: [{ code: 'outline_replaced', count: 3 }], left_out: [] } });
+  assert.equal(report.brought, 32);
+  assert.deepEqual(report.counts.map((each) => each.kind), ['SHAPE', 'CONNECTOR']);
+  assert.equal(report.approximated.length, 1);
+  assert.equal(report.leftOut.length, 0);
+});
+
+test('the objects put get new identifiers, keep their connectors and groups, and stand centred where things land', () => {
+  const elements = [
+    { id: 'a', kind: 'SHAPE', x: 0, y: 0, width: 100, height: 100, group: 'g' },
+    { id: 'b', kind: 'SHAPE', x: 200, y: 0, width: 100, height: 100, group: 'g' },
+    { id: 'c', kind: 'CONNECTOR', from: 'a', to: 'b', x: 0, y: 0, width: 0, height: 0 },
+  ] as Element[];
+  let n = 0;
+  const put = placedAt(elements, { x: 1000, y: 500 }, () => `n${(n += 1)}`);
+  assert.deepEqual(put.map((e) => e.id), ['n1', 'n2', 'n3']);
+  assert.equal(put[2]!.from, 'n1');
+  assert.equal(put[2]!.to, 'n2');
+  assert.equal(put[0]!.group, put[1]!.group);
+  assert.notEqual(put[0]!.group, 'g');
+  assert.deepEqual([put[0]!.x, put[0]!.y, put[1]!.x], [850, 450, 1050]);
+});
+
+test('a new board is named by the file\'s own title, else by the file\'s name', () => {
+  assert.equal(titleOf(' Anmeldefluss ', 'x.drawio'), 'Anmeldefluss');
+  assert.equal(titleOf(null, 'Roadmap-2026.excalidraw'), 'Roadmap-2026');
+  assert.equal(titleOf(undefined, 'Plan.whiteboard.zip'), 'Plan');
+  assert.equal(titleOf(undefined, 'v1.2 plan.drawio'), 'v1.2 plan');
+  assert.equal(titleOf('', '.canvas'), '.canvas');
+});
