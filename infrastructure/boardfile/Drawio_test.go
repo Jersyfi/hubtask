@@ -104,9 +104,15 @@ func TestDrawioIsRead(t *testing.T) {
 // base64.
 func compressed(t testing.TB, model string) string {
 	t.Helper()
+	return deflated(t, strings.ReplaceAll(url.QueryEscape(model), "+", "%20"))
+}
+
+// deflated is a model as a diagram's text without its percent escapes, as long inflated as it is.
+func deflated(t testing.TB, model string) string {
+	t.Helper()
 	var deflated bytes.Buffer
 	writer, _ := flate.NewWriter(&deflated, flate.BestCompression)
-	_, _ = writer.Write([]byte(strings.ReplaceAll(url.QueryEscape(model), "+", "%20")))
+	_, _ = writer.Write([]byte(model))
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -154,6 +160,37 @@ func TestACompressedDrawioIsBoundedByWhatItInflatesTo(t *testing.T) {
 				t.Fatalf("allocated %d MiB; the bound is %d MiB", total>>20, limit>>20)
 			}
 			t.Logf("refused after allocating %d MiB", total>>20)
+		})
+	}
+}
+
+// TestDrawiosDiagramsShareTheXMLBounds: the bounds on an XML document's elements and parts hold for
+// the whole file, its compressed diagrams together, so that diagrams each within them are refused
+// once their sum passes, within the memory every reader is held to for what it read and inflated.
+func TestDrawiosDiagramsShareTheXMLBounds(t *testing.T) {
+	for _, tc := range []struct {
+		name, unit string
+		each       int
+		maximum    int
+	}{
+		{"elements", `<a/>`, domain.MaxXMLElements - 1_000, domain.MaxXMLElements},
+		{"parts", `<a b="" c="" d="" e="" f=""/>`, domain.MaxXMLParts / 6, domain.MaxXMLParts},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			model := `<mxGraphModel><root>` + strings.Repeat(tc.unit, tc.each) + `</root></mxGraphModel>`
+			if withinParts([]byte(model), false) != nil {
+				t.Fatal("one diagram passes the bounds alone; the case needs each within them")
+			}
+			diagrams := domain.MaxDrawingsYield / len(model)
+			content := `<mxfile>` + strings.Repeat(`<diagram>`+deflated(t, model)+`</diagram>`, diagrams) + `</mxfile>`
+			total, got := allocated(source([]byte(content)))
+			if got == nil || got.DetailCode != "whiteboards.convert_too_large" || got.Params["maximum"] != fmt.Sprint(tc.maximum) {
+				t.Fatalf("%d diagrams answered %v", diagrams, got)
+			}
+			if limit := totalPerByte*uint64(len(content)+2*len(model)) + 2*sceneHeap; total > limit {
+				t.Fatalf("allocated %d MiB; the bound is %d MiB", total>>20, limit>>20)
+			}
+			t.Logf("%d diagrams of %d KiB refused after allocating %d MiB", diagrams, len(model)>>10, total>>20)
 		})
 	}
 }

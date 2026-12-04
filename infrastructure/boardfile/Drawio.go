@@ -54,7 +54,8 @@ func (d *drawioDocument) objects() int {
 // §6.5's bounds, several diagrams as frames side by side.
 func (r *reading) drawio(data []byte) error {
 	var document drawioDocument
-	if err := r.drawioCells(data, &document, nil); err != nil {
+	budget := newXMLBudget()
+	if err := r.drawioCells(data, &document, nil, budget); err != nil {
 		return err
 	}
 	if document.objects() > domain.MaxElements {
@@ -70,7 +71,7 @@ func (r *reading) drawio(data []byte) error {
 			return err
 		}
 		page.compressed = nil
-		if err := r.drawioCells(model, &document, page); err != nil {
+		if err := r.drawioCells(model, &document, page, budget); err != nil {
 			return err
 		}
 	}
@@ -155,15 +156,15 @@ func percentDecoded(text []byte) ([]byte, bool) {
 
 // drawioCells reads a document's cells into its pages: a file whose root is `mxfile` holds a page
 // per `diagram`, one whose root is `mxGraphModel` is one page, into where it is a compressed
-// diagram's model. A cell is kept while the document holds no more than a board's objects twice
+// diagram's model; every document of a file takes its parts from one budget. A cell is kept while the document holds no more than a board's objects twice
 // over (an object and its label); what an object wrapping a cell carries besides its label is
 // counted left out as it is read.
-func (r *reading) drawioCells(data []byte, document *drawioDocument, into *drawioPage) error {
+func (r *reading) drawioCells(data []byte, document *drawioDocument, into *drawioPage, budget *xmlBudget) error {
 	var names []string
 	var cell *drawioCell
 	var object struct{ id, label string }
 	page, cellDepth, objectDepth, points := into, -1, -1, false
-	return walkXML(r.ctx, data, domain.FormatDrawio, func(token xml.Token, depth int) error {
+	return walkXMLWithin(r.ctx, data, domain.FormatDrawio, budget, func(token xml.Token, depth int) error {
 		switch t := token.(type) {
 		case xml.StartElement:
 			name, parent := t.Name.Local, ""

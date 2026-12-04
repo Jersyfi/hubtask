@@ -112,8 +112,21 @@ func declaresTypes(data []byte) bool {
 // are built whole before it answers. With root it
 // counts up to the first element's start. It stops at a declaration, which the reader refuses where
 // it meets it.
-func withinParts(data []byte, root bool) error {
+func withinParts(data []byte, root bool) error { return newXMLBudget().take(data, root) }
+
+// xmlBudget is what a file's XML documents may still hold of the elements and parts withinParts
+// bounds: a file of several documents, such as draw.io's compressed diagrams, is held to the bounds
+// as one.
+type xmlBudget struct{ elements, parts int }
+
+func newXMLBudget() *xmlBudget {
+	return &xmlBudget{elements: domain.MaxXMLElements, parts: domain.MaxXMLParts}
+}
+
+// take counts a document as withinParts does against what is left, and takes what it holds.
+func (b *xmlBudget) take(data []byte, root bool) error {
 	elements, parts := 0, 0
+	defer func() { b.elements, b.parts = b.elements-elements, b.parts-parts }()
 	for at := 0; ; {
 		found := bytes.IndexByte(data[at:], '<')
 		if found < 0 {
@@ -143,10 +156,10 @@ func withinParts(data []byte, root bool) error {
 			elements, parts, element = elements+1, parts+attributes, true
 		}
 		parts++
-		if elements > domain.MaxXMLElements {
+		if elements > b.elements {
 			return domain.ConvertTooLarge(domain.MaxXMLElements)
 		}
-		if parts > domain.MaxXMLParts {
+		if parts > b.parts {
 			return domain.ConvertTooLarge(domain.MaxXMLParts)
 		}
 		if end < 0 || (root && element) {
@@ -193,10 +206,15 @@ func startTag(tag []byte) (attributes, end int) {
 // during its call. Names are as written: a reader that needs a name's space resolves it itself, so
 // that no namespace map grows with the document.
 func walkXML(ctx context.Context, data []byte, format domain.Format, visit func(token xml.Token, depth int) error) error {
+	return walkXMLWithin(ctx, data, format, newXMLBudget(), visit)
+}
+
+// walkXMLWithin is walkXML with the document's parts taken from a file's budget.
+func walkXMLWithin(ctx context.Context, data []byte, format domain.Format, budget *xmlBudget, visit func(token xml.Token, depth int) error) error {
 	if declaresTypes(data) {
 		return domain.ConvertUnsafe()
 	}
-	if err := withinParts(data, false); err != nil {
+	if err := budget.take(data, false); err != nil {
 		return err
 	}
 	decoder := xml.NewDecoder(bytes.NewReader(data))
