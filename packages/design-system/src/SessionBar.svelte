@@ -39,9 +39,9 @@
 {/if}
 
 <style>
-  :global(.session-bar) { gap: var(--sp-100); padding-inline: var(--sp-150); white-space: normal; }
+  :global(.session-bar) { gap: var(--sp-100); padding-inline: var(--sp-150); }
   :global(.canvas-island.session-bar[data-below]) { inset-block-start: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-200)); }
-  .session-part { display: inline-flex; align-items: center; gap: var(--sp-100); min-inline-size: 0; }
+  .session-part { display: inline-flex; align-items: center; gap: var(--sp-100); min-inline-size: 0; overflow: hidden; }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {

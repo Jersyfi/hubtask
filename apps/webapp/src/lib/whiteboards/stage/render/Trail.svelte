@@ -23,6 +23,7 @@
 
 <style>
   .trail { pointer-events: none; }
-  .trail line { stroke: currentColor; stroke-linecap: round; }
+  /* Butt ends: round ends overlap where two fading segments meet and draw beads. */
+  .trail line { stroke: currentColor; stroke-linecap: butt; }
   .trail circle { fill: currentColor; }
 </style>

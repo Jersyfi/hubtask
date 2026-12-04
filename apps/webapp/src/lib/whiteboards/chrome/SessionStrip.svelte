@@ -110,7 +110,8 @@
 />
 
 <style>
-  .vote-words { display: grid; line-height: var(--lh-tight); }
+  .vote-words { display: grid; min-inline-size: 0; line-height: var(--lh-tight); }
+  .vote-words > * { overflow: hidden; text-overflow: ellipsis; }
   .quiet { color: var(--text-secondary); }
   .small { font-size: var(--fs-075); }
   .clock { font-family: var(--font-mono); font-size: var(--fs-200); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; color: var(--text-primary); }
