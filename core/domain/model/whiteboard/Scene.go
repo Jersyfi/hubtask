@@ -690,9 +690,7 @@ func checkElement(e Element, kindOf map[string]Kind, path string, form text.Norm
 		e.Points, e.Pen = nil, ""
 	}
 	if e.Kind == KindLink {
-		address, err := url.Parse(e.URL)
-		if err != nil || len(e.URL) > MaxURLLength || (address.Scheme != "https" && address.Scheme != "http") || address.Host == "" ||
-			strings.ContainsAny(e.URL, " \t\r\n") {
+		if !WebAddress(e.URL) {
 			return Element{}, invalid(path+"/url", "whiteboards.link_url_invalid")
 		}
 	} else {
@@ -725,6 +723,14 @@ func checkElement(e Element, kindOf map[string]Kind, path string, form text.Norm
 		e.Target = reference.Reference{}
 	}
 	return checkSecond(e, path, form)
+}
+
+// WebAddress reports whether an address is one a web link may carry: http or https with a host, no
+// whitespace, at most MaxURLLength.
+func WebAddress(address string) bool {
+	parsed, err := url.Parse(address)
+	return err == nil && len(address) <= MaxURLLength && (parsed.Scheme == "https" || parsed.Scheme == "http") &&
+		parsed.Host != "" && !strings.ContainsAny(address, " \t\r\n")
 }
 
 // cardTargets are what a card may draw.
