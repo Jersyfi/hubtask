@@ -16,8 +16,9 @@
   // `layers.ts` was written before this component to make possible.
   //
   // The one other thing it does not get right is where the focus lands. `showModal` focuses the
-  // first focusable descendant, which in this layout is the dismiss control in the header - so a
-  // dialog whose whole purpose is to be answered opened with the caret on its close button. Where
+  // first focusable descendant, which in this layout is the head's ✕ where it draws one, else the
+  // body's first control or the foot's - so a dialog whose whole purpose is to be answered could
+  // open with the caret on a way out. Where
   // the body holds a field, the focus goes into the field instead; where it holds none, the
   // browser's own answer stands, because focusing a destructive button for somebody would be
   // worse than focusing nothing. While it is open the focus never falls out to the page: a control
@@ -44,7 +45,8 @@
   // beside it does not close it: what interrupts on purpose is answered, or closed by ✕ or Escape.
   //
   // ✕ or *Cancel*, not both: a dialog whose foot draws a way out (`actions`: *Cancel*, *Close*,
-  // *Keep mine*) draws no ✕ in its head; Escape and a click on the backdrop still close it. A foot
+  // *Keep mine*) draws no ✕ in its head; Escape still closes it, and so does a click on the
+  // backdrop unless it is an alert (`isAlert`, above). A foot
   // that draws no button besides the primary keeps the ✕; one whose only other button is an act
   // forward (*Discard*, *Open the hub*) keeps it by `hasCloseControl`. A full-screen M or L keeps
   // its bar's ✕, since its foot goes.
