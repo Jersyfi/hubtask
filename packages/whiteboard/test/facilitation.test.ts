@@ -166,6 +166,28 @@ test('UC-CNV-05 check 6: a board seeded from a saved scene keeps its covers and 
   assert.equal(new Facilitation(plain).private, undefined);
 });
 
+test('UC-CNV-05 check 6: a seed after the server handed out nothing keeps what this device put before, and seeds the saved scene, its covers and private mode beside it', () => {
+  const doc = new Y.Doc();
+  const board = new Board(doc);
+  const history = board.history();
+  // A copy of the saved covered note, put before the live document arrived: covered by its maker.
+  board.add({ id: 'copy', kind: 'STICKY', x: 24, y: 24, width: 100, height: 100, text: 'secret' }, 'ana', true);
+  history.stopCapturing();
+  assert.equal(board.seed([{ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'kept' }], 5), false, 'a seed over a document that holds objects');
+  const saved = [
+    { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'kept' },
+    { id: 'c1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'secret', covered_by: 'ana' },
+    { id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'last' },
+  ] as const;
+  assert.equal(board.seed(saved, 5, true), true);
+  assert.deepEqual(new Facilitation(doc).private, { by: 'ana', since: 5 });
+  assert.deepEqual([board.isCovered('c1'), board.isCovered('copy'), board.makerOf('copy'), board.isCovered('n1')], [true, true, 'ana', false]);
+  assert.deepEqual(board.scene().map((e) => [e.id, e.covered_by]), [['n1', undefined], ['c1', 'ana'], ['n2', undefined], ['copy', 'ana']], 'the next save lost the saved scene, a cover or the copy on top');
+  // The seed is nobody's step: an undo takes back the copy alone.
+  assert.equal(history.undo(), true);
+  assert.deepEqual(board.scene().map((e) => e.id), ['n1', 'c1', 'n2']);
+});
+
 test('UC-CNV-05 check 6: nobody undoes Reveal, and a cover an undo brings back covers nothing once private mode ended', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);

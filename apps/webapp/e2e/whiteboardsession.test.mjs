@@ -508,6 +508,40 @@ test('chromium: before the live document arrives, a covered note shows its words
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: a writer who copies a covered note before the live document arrives, on a board whose live document the server holds empty, keeps the saved scene, its covers and private mode (UC-CNV-05 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan', covered_by: OTHER.id };
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  // The server's hand-out of a document it holds nothing of: no snapshot, no update, its empty state vector.
+  const [writerOf] = await session(browser, [{ account: ACCOUNT, writable: true }], { saved: [...ELEMENTS, secret], drawing: [Buffer.from([0, 0, 1, 0])], held });
+  t.after(() => close([writerOf]));
+  const writer = writerOf.page;
+  // Frames are drawn beneath, not as one of these.
+  const objects = writer.getByRole('application').locator('g.object');
+
+  await writer.getByRole('application').locator('g.object[data-id=c1] [data-board-covered]').waitFor({ timeout: 10_000 });
+  await chooseNote(writer, 'c1');
+  await writer.keyboard.press('ControlOrMeta+d');
+  await writer.getByRole('application').locator('g.object.chosen:not([data-id=c1])').waitFor({ timeout: 10_000 });
+  const copyId = await writer.getByRole('application').locator('g.object.chosen').getAttribute('data-id');
+  const saving = writer.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID), { timeout: 20_000 });
+  release();
+  // Private mode's part of the session bar stands: the seed started it from the saved scene's covers.
+  await sessionBar(writer).waitFor({ timeout: 10_000 });
+  const ids = ['s1', 's2', 's3', 'c1', copyId];
+  for (const id of ids) await objects.and(writer.locator(`[data-id="${id}"]`)).waitFor({ timeout: 10_000 });
+  assert.deepEqual((await objects.evaluateAll((all) => all.map((g) => g.getAttribute('data-id')))).sort(), [...ids].sort(), 'the board lost objects of its saved scene');
+  for (const id of ['c1', copyId]) assert.equal(await objects.and(writer.locator(`[data-id="${id}"]`)).locator('[data-board-covered]').count(), 1, `${id} is not covered`);
+  assert.equal((await writer.content()).includes('Secret plan'), false, 'a covered word stands in the page');
+
+  // What the save sends: the whole saved scene with the copy, both covered by the note's maker.
+  const sent = (await saving).postDataJSON().elements ?? [];
+  assert.deepEqual(sent.map((e) => e.id).sort(), [...ELEMENTS.map((e) => e.id), 'c1', copyId].sort(), 'the save does not hold the saved scene and the copy');
+  for (const id of ['c1', copyId]) assert.equal(sent.find((e) => e.id === id)?.covered_by, OTHER.id, `${id} is saved uncovered`);
+  assert.deepEqual(writerOf.failures, []);
+});
+
 test('chromium: Present shows the frames without the chrome, stepped by its keys with a counter, the pointer\'s trail reaching the others, and Esc ends it (UC-CNV-05 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);

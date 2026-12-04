@@ -1922,7 +1922,11 @@ board and the CSV leave another person's covered objects out and say so once, an
 leaves a covered note out and says so too; the maker's own covered objects go along with their
 words. A covered note's bar offers no bold, italic, list or alignment to whom it is covered. The
 saved scene carries each covered object's maker (`covered_by`), so whatever draws it before the
-live document covers it too, and a board seeded from it keeps its covers and private mode. A
+live document covers it too, and a board seeded from it keeps its covers and private mode. Whether
+a writer seeds is decided by the server's hand-out, not by what this device holds: where the
+server handed out nothing (`LiveDocument.handedEmpty`), the saved scene, its covers and private
+mode are seeded beside what this device put before the answer, which stays on top with its own
+cover (`Board.seed`, `besideOwn`); where it handed out anything, nothing is seeded. A
 version brought back while private mode is on is covered as its scene says (`covered_by`), an
 object it names without one uncovered; with private mode off it brings back no cover. *Reveal* is
 nobody's to undo, and a cover counts only while private mode is on; starting private mode takes

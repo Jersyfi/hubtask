@@ -115,6 +115,28 @@ test('a reader sends no update, and a writer answers the server\'s request for a
   writer.destroy();
 });
 
+test('a writer knows whether the server handed out nothing, whatever it put before the answer', async () => {
+  const empty = new FakeSocket();
+  const doc = new Y.Doc();
+  const live = new LiveDocument(doc, { open: () => empty, writable: true });
+  await flush();
+  empty.open();
+  doc.getText('t').insert(0, 'put before the answer');
+  empty.push(serverStep1());
+  assert.equal(live.handedEmpty, true);
+  live.destroy();
+
+  const held = new Y.Doc();
+  held.getText('t').insert(0, 'the server\'s');
+  const socket = new FakeSocket();
+  const other = new LiveDocument(new Y.Doc(), { open: () => socket, writable: true });
+  await flush();
+  socket.open();
+  for (const message of serverOpening(Y.encodeStateAsUpdate(held))) socket.push(message);
+  assert.equal(other.handedEmpty, false);
+  other.destroy();
+});
+
 /** The server's opening of a connection: its snapshot as sync step two, then its empty state vector. */
 function serverOpening(state: Uint8Array): Uint8Array[] {
   const encoder = encoding.createEncoder();

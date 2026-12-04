@@ -563,10 +563,11 @@ export class Board {
    * Writes a saved scene into an empty document - the first writer's job, which nobody undoes. It
    * is written in parts of at most `SEED_PART_BYTES` of the objects' JSON, each its own update, so
    * that no update reaches the server's 1 MiB bound (`specification.md` §2.6). An object is never
-   * split; one larger than a part goes alone.
+   * split; one larger than a part goes alone. `besideOwn`: the server handed out nothing, and what
+   * the document holds is this device's own, put before - it stays, over the saved scene.
    */
-  seed(elements: readonly Element[], now = 0): boolean {
-    if (this.#map.size > 0 || elements.length === 0) return false;
+  seed(elements: readonly Element[], now = 0, besideOwn = false): boolean {
+    if ((this.#map.size > 0 && !besideOwn) || elements.length === 0) return false;
     this.#seedParts(elements, false, now);
     return true;
   }
@@ -604,7 +605,8 @@ export class Board {
    * mode on from the first part, before any covered object is written (§10.2).
    */
   #seedParts(elements: readonly Element[], over: boolean, now: number): void {
-    const all = elements.slice(0, MAX_ELEMENTS);
+    const own = over ? [] : [...this.#map.values()];
+    const all = elements.filter((e) => over || !this.#map.has(e.id)).slice(0, MAX_ELEMENTS - own.length);
     const firstMaker = all.map(coverOf).find((by) => by !== undefined);
     const encoder = new TextEncoder();
     const sizeOf = (value: unknown) => encoder.encode(JSON.stringify(value)).byteLength;
@@ -648,7 +650,11 @@ export class Board {
           if (over) for (const id of [...this.#map.keys()]) this.#map.delete(id);
           if (marked) this.#seeding.set(SEEDER, this.doc.clientID);
           else if (over) this.#seeding.delete(SEEDER);
+          // Private mode's start takes off every cover; a copy put covered before keeps its own.
+          const covered = own.filter((stored) => stored.get(COVER) === true);
           if (firstMaker && !isPrivateOn(this.doc)) new Facilitation(this.doc).startPrivate(this, firstMaker, now);
+          for (const stored of covered) stored.set(COVER, true);
+          for (const stored of own) stored.set('z', Number(stored.get('z') ?? 0) + all.length);
         }
         part();
         if (marked && index === parts.length - 1) this.#seeding.delete(SEEDER);

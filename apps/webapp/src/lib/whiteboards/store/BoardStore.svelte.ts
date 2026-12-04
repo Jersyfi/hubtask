@@ -533,8 +533,9 @@ export class BoardStore {
       onSynced: () => {
         if (this.isLive) return;
         this.isLive = true;
-        // A board with a saved scene and no live document yet: the first writer seeds it.
-        if (writable) model.seed(this.#saved, Date.now());
+        // A board with a saved scene and no live document yet: the first writer seeds it, beside
+        // what this device put before the server answered.
+        if (writable && this.connection?.handedEmpty) model.seed(this.#saved, Date.now(), true);
         this.#syncedAt = Date.now();
         this.#changed();
         options.onSynced();

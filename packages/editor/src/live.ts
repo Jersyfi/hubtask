@@ -114,6 +114,7 @@ export class LiveDocument {
   /** The server's snapshot and log on this connection, until its state vector arrives. */
   #held: Uint8Array[] = [];
   #answered = false;
+  #handedEmpty = false;
   /** Local changes made while no answered connection carried them, merged into one update. */
   #unsent: Uint8Array[] = [];
   #unsentCount = 0;
@@ -167,6 +168,14 @@ export class LiveDocument {
    */
   get failedAttempts(): number {
     return this.#attempt;
+  }
+
+  /**
+   * Whether the server handed out nothing before its state vector on the last connection a writer
+   * answered: a document the server holds no update of, whatever this device put meanwhile.
+   */
+  get handedEmpty(): boolean {
+    return this.#handedEmpty;
   }
 
   /** Whether the server's state has arrived on the current connection. */
@@ -311,6 +320,7 @@ export class LiveDocument {
     if (Y.decodeStateVector(vector).size === 0 && this.#held.length > 0) {
       vector = Y.encodeStateVectorFromUpdate(Y.mergeUpdates(this.#held));
     }
+    this.#handedEmpty = Y.decodeStateVector(vector).size === 0;
     this.#held = [];
     this.#answered = true;
     const encoder = encoding.createEncoder();
