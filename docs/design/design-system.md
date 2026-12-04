@@ -637,7 +637,7 @@ otherwise.
 `StateLozenge` · `StatusButton` · `StateMark` · `ObjectHead` · `Property` · `PropertyRail` · `JumpMarks` ·
 `StepBar` · `FoldingSection` · `ProductBand` · `Card` · `Widget` · `WidgetStrip` · `SummaryStrip` · `Composer` · `QueryLine` · `PriorityMark` ·
 `DeadlineBar` · `DeadlineList` · `DensitySwitch` · `TrustLine` · `PageOutline` · `FloatingBar` · `FloatingToolbar` ·
-`BlockHandle` · `BoxPopover` · `InsertList` · `LiveBlock` · `Dock` · `CanvasIsland` · `CanvasPane` · `BarSeam` · `ContextMenu` ·
+`BlockHandle` · `BoxPopover` · `InsertList` · `LiveBlock` · `Dock` · `CanvasIsland` · `CanvasPane` · `SessionBar` · `BarSeam` · `ContextMenu` ·
 `SwatchGroup` · `HandleSet` · `DrawnIcon`
 
 The shared blocks of the work-surface concept ([`docs/backlog/work-surface/`](../backlog/work-surface/README.md)
@@ -793,7 +793,9 @@ bar - at `r-lg` on `bg-raised`.
   by the `raised` layer, never by a `z-index` at the call site. `CanvasPane` is the one pane beside
   the canvas: a complementary region named by its heading, the opening control's glyph before it,
   under the top islands, focus on the heading when it opens, `Escape` inside it closing it; not modal, because the canvas beside it
-  stays live; below `medium` a sheet from the foot with its grabber. A `MenuItem` with a
+  stays live; below `medium` a sheet from the foot with its grabber. `SessionBar` is what runs in
+  a canvas's session, a `CanvasIsland` at the top centre: its timer, vote and mode, each the caller's
+  part with a seam between, level with the top islands or below them, across the top on a phone. A `MenuItem` with a
   `shortcut` draws its keys at its end and names them in `aria-keyshortcuts`. `BarSeam` is the
   hairline between the groups of a raised strip; `FloatingBar`'s thumb target leaves it a hairline
   on a coarse pointer and below `medium`. A `Dock` narrower than its tools scrolls inside its bar,

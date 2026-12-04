@@ -295,6 +295,7 @@ export { default as FloatingToolbar } from './FloatingToolbar.svelte';
 export { default as Dock, type DockGroup, type DockTool, type DockPick } from './Dock.svelte';
 export { default as CanvasIsland, type CanvasCorner } from './CanvasIsland.svelte';
 export { default as CanvasPane } from './CanvasPane.svelte';
+export { default as SessionBar } from './SessionBar.svelte';
 export { default as BlockHandle } from './BlockHandle.svelte';
 export { default as BoxPopover } from './BoxPopover.svelte';
 export { default as ContextMenu } from './ContextMenu.svelte';
