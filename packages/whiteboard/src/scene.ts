@@ -368,7 +368,12 @@ export class Board {
   }
 
   isCovered(id: string): boolean {
-    return this.#map.get(id)?.get(COVER) === true && isPrivateOn(this.doc);
+    return this.carriesCover(id) && isPrivateOn(this.doc);
+  }
+
+  /** Whether the object was put covered, whether private mode is on in this document or not. */
+  carriesCover(id: string): boolean {
+    return this.#map.get(id)?.get(COVER) === true;
   }
 
   /** Takes private mode's cover off every object that carries one. */

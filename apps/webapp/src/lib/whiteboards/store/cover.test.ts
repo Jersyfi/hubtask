@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { coverWords, coveredFor, coveredOut, leftOut, savedCovers } from './cover.ts';
+import { beforeLive, coverWords, coveredFor, coveredOut, leftOut, savedCovers } from './cover.ts';
 
 test('UC-CNV-05 check 6: a covered object\'s words leave as blocks, the others as they are', () => {
   assert.equal(coverWords('Flaky **tests**\nnow'), '█████ █████████\n███');
@@ -25,6 +25,14 @@ test('UC-CNV-05 check 6: before the live document, the saved scene covers what i
   const saved = [{ id: 'mine', covered_by: 'me' }, { id: 'theirs', covered_by: 'ada' }, { id: 'plain' }];
   assert.deepEqual([...coveredFor(saved, savedCovers(saved), 'me')], ['theirs']);
   assert.deepEqual([...coveredFor(saved, savedCovers(saved), undefined)], ['mine', 'theirs']);
+});
+
+test('UC-CNV-05 check 6: before the live document, a copy put covered is covered by its original\'s maker, though this document knows no private mode', () => {
+  const saved = savedCovers([{ id: 'theirs', covered_by: 'ada' }]);
+  const doc = { carriesCover: (id: string) => id === 'copy', makerOf: (id: string) => (id === 'copy' ? 'ada' : undefined) };
+  const covers = beforeLive(saved, doc);
+  assert.deepEqual([...coveredFor([{ id: 'copy' }, { id: 'own' }], covers, 'me')], ['copy']);
+  assert.deepEqual([...coveredFor([{ id: 'copy' }], covers, 'ada')], []);
 });
 
 test('a board without a cover answers one and the same empty set, so nothing that reads it is drawn again', () => {

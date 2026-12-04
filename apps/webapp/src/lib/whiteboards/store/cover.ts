@@ -37,6 +37,19 @@ export function savedCovers(elements: readonly Pick<Element, 'id' | 'covered_by'
 }
 
 /**
+ * The covers while a writer's own changes stand before the live document has arrived: the saved
+ * scene's, and a copy of a covered object put since, covered by its original's maker. This
+ * document does not know private mode yet, so its own `isCovered` covers nothing.
+ */
+export function beforeLive(saved: Covers, board: Pick<Covers, 'makerOf'> & { carriesCover(id: string): boolean }): Covers {
+  return {
+    isCovered: (id) => saved.isCovered(id) || board.carriesCover(id),
+    makerOf: (id) => saved.makerOf(id) ?? board.makerOf(id),
+    mayCover: saved.mayCover,
+  };
+}
+
+/**
  * The objects whose words this person does not see: covered, and made by someone else. Before the
  * person's account is known every covered object is, so no words show at opening.
  */

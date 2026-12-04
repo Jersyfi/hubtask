@@ -436,6 +436,11 @@ test('chromium: before the live document arrives, a covered note shows its words
     assert.equal((await page.content()).includes('Secret plan'), false, 'a covered word stands in the page before the live document');
   }
   await maker.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
+  // A copy made before the live document is covered as its original is, by the saved scene's maker.
+  await chooseNote(writer, 'c1');
+  await writer.keyboard.press('ControlOrMeta+d');
+  await writer.getByRole('application').locator('g.object.chosen:not([data-id=c1])').waitFor({ timeout: 10_000 });
+  assert.equal((await writer.content()).includes('Secret plan'), false, 'a copy made before the live document shows covered words');
 
   // The live document arrives, holding the note covered while private mode is on.
   release();
@@ -445,7 +450,7 @@ test('chromium: before the live document arrives, a covered note shows its words
     await coveredOn(page).waitFor({ timeout: 10_000 });
     assert.equal((await page.content()).includes('Secret plan'), false, 'a covered word stands in the page after the live document');
   }
-  await maker.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
+  await maker.getByRole('application').getByText('Secret plan').nth(1).waitFor({ timeout: 10_000 });
   assert.equal(await coveredOn(maker).count(), 0, 'the maker sees their own note covered');
   for (const { failures } of people) assert.deepEqual(failures, []);
 });

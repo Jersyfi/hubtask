@@ -63,7 +63,7 @@ import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
 import { landAside, landingPoint, placed } from './placing.ts';
-import { coveredFor, savedCovers, type Covers } from './cover.ts';
+import { beforeLive, coveredFor, savedCovers, type Covers } from './cover.ts';
 import { fitShown } from './reveal.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
@@ -380,7 +380,8 @@ export class BoardStore {
     this.#measure = measure;
     this.#navigate = navigate;
     this.writable = board.writable;
-    this.#saved = (board.elements ?? []) as Element[];
+    // Plain objects, not the page's reactive ones: a copy made before the live document clones them.
+    this.#saved = $state.snapshot(board.elements ?? []) as Element[];
     this.#savedCovers = savedCovers(this.#saved);
     this.scene = new LiveScene(this.#saved, !this.writable);
     this.elements = this.scene.elements;
@@ -435,9 +436,13 @@ export class BoardStore {
     return this.scene.model;
   }
 
-  /** Where the covers are read: the saved scene while it is drawn, then the live document. */
+  /**
+   * Where the covers are read: the saved scene while it is drawn, the saved scene and the copies put
+   * since while only this writer's changes are drawn, then the live document.
+   */
   get #covers(): Covers {
-    return this.scene.holdsSaved ? this.#savedCovers : this.model;
+    if (this.scene.holdsSaved) return this.#savedCovers;
+    return this.isLive ? this.model : beforeLive(this.#savedCovers, this.model);
   }
 
   get history() {
@@ -2051,7 +2056,7 @@ export class BoardStore {
     const pasted = paste(copied, { x: (area.left + area.right) / 2 + offset, y: (area.top + area.bottom) / 2 + offset }, () => elementId());
     const covers = new Map<string, string>();
     copied.elements.forEach((e, i) => {
-      const maker = this.covered.has(e.id) ? this.model.makerOf(e.id) : undefined;
+      const maker = this.covered.has(e.id) ? this.#covers.makerOf(e.id) : undefined;
       const made = pasted[i];
       if (maker && made) covers.set(made.id, maker);
     });
