@@ -99,6 +99,16 @@ export function summoner(peers: readonly Peer[], seen: Map<number, number>): Pee
   return caller;
 }
 
+/**
+ * Whom a call brings this device to: the `summoner`, unless this device presents, which no call
+ * pulls from its own presentation (§10.4). The call is noted all the same, so it brings nobody
+ * once presenting ends.
+ */
+export function broughtTo(peers: readonly Peer[], seen: Map<number, number>, isPresenting: boolean): Peer | undefined {
+  const caller = summoner(peers, seen);
+  return isPresenting ? undefined : caller;
+}
+
 /** A person as the board's lines name them: the first word of their name, as the bar and a note's foot do. */
 export function firstName(name: string): string {
   return name.trim().split(/\s+/u)[0] ?? name;

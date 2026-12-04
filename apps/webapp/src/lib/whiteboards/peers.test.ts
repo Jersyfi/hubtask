@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, firstName, followedViewport, toldState, peersOf, stillFollowing, summoner, trailOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedViewport, toldState, peersOf, stillFollowing, summoner, trailOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -50,6 +50,15 @@ test('UC-CNV-05 check 8: a writer\'s rising call brings this device to them; a f
   assert.equal(summoner(at(undefined), later), undefined);
   assert.equal(summoner(at(5), later), undefined, 'a call already seen brought this device again');
   assert.equal(summoner(at(6), later)?.name, 'Ada');
+});
+
+test('UC-CNV-05 check 8: a call does not pull a presenting device away, and brings it no more once it stops presenting', () => {
+  const seen = new Map<number, number>();
+  const at = (seq: number) => peersOf(new Map<number, unknown>([[1, {}], [2, { name: 'Ada', writes: 2, summon: { seq } }]]), 1, 'Someone');
+  assert.equal(broughtTo(at(1), seen, false), undefined);
+  assert.equal(broughtTo(at(2), seen, true), undefined, 'a call pulled the presenting device away');
+  assert.equal(broughtTo(at(2), seen, false), undefined, 'a call made while presenting brought the device once it stopped');
+  assert.equal(broughtTo(at(3), seen, false)?.name, 'Ada');
 });
 
 test('UC-CNV-05 check 7: the trail is the last 600 ms of the pointer, at most 24 positions, oldest first', () => {

@@ -12,7 +12,7 @@ import type { Point, Viewport } from '@hubtask/whiteboard';
 
 import { t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
-import { TRAIL_MS, firstName, followedViewport, peersOf, stillFollowing, summoner, toldState, trailOf, viewCentre, type Peer, type TrailPoint } from '../peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedViewport, peersOf, stillFollowing, toldState, trailOf, viewCentre, type Peer, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -58,9 +58,8 @@ export class Presence {
     const next = peersOf(live.awareness.getStates(), this.#self, t('app.whiteboards.someone'));
     this.peers = next;
     this.following = stillFollowing(next, this.following);
-    const caller = summoner(next, this.#seen);
-    // A person presenting is not pulled away from their own presentation.
-    if (caller && !this.#presenting) {
+    const caller = broughtTo(next, this.#seen, !!this.#presenting);
+    if (caller) {
       this.following = caller.id;
       this.brought += 1;
       announcer.say(t('app.whiteboards.following_note', { name: firstName(caller.name) }));
