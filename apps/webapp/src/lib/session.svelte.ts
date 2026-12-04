@@ -43,6 +43,7 @@ import { renderProblem, type RenderedProblem } from './problem.ts';
 import { recents } from './recents.svelte.ts';
 import { forgetHubVisits } from './data/offlinehubs.ts';
 import { forgetBoardsOpened } from './whiteboards/opened.ts';
+import { forgetAllHanded } from './whiteboards/import/imported.ts';
 import { forgetPagesRead } from './pages/reading.ts';
 import { search } from './data/search.svelte.ts';
 import { recoveryNote } from './data/recoverynote.svelte.ts';
@@ -739,6 +740,8 @@ class Session {
     search.forget();
     forgetHubVisits(account);
     forgetBoardsOpened(account);
+    // An import's report waiting for the board made of its file names the file and what it held.
+    forgetAllHanded();
     forgetPagesRead(account);
     // A trip to the provider and the grant it earned belong to the session that is ending too.
     stepUp.forget();

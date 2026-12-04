@@ -23,6 +23,8 @@
 
   const { store, sessionState, presence }: { store: BoardStore; sessionState: SessionState; presence: Presence } = $props();
   const chosen = $derived(store.chosen);
+  /** How many of the last import's objects still stand: *Take back* has nothing to take once none does. */
+  const importLeft = $derived(store.imported ? store.importLeft().length : 0);
   // The export's choice lives while its part is open, so its body and its foot act on one: made
   // once on opening, never again for what the board chooses meanwhile (`choice.svelte.ts`).
   const exporting = $derived(store.pane === 'export' ? untrack(() => new Exporting(store)) : undefined);
@@ -41,7 +43,7 @@
 {/snippet}
 
 {#snippet importFoot()}
-  <Button size="sm" icon="undo-2" onclick={() => store.takeBackImport()}>{t('app.whiteboards.import_take_back')}</Button>
+  <Button size="sm" icon="undo-2" disabledReason={importLeft === 0 ? t('app.whiteboards.import_none_left') : undefined} onclick={() => store.takeBackImport()}>{t('app.whiteboards.import_take_back')}</Button>
   <Button size="sm" onclick={() => store.closePane()}>{t('app.whiteboards.sheet_close')}</Button>
 {/snippet}
 
@@ -80,7 +82,7 @@
     {:else if store.pane === 'export'}
       {#if exporting}<ExportPane {store} {exporting} />{/if}
     {:else if store.pane === 'import'}
-      {#if store.imported}<ImportPane imported={store.imported} />{/if}
+      {#if store.imported}<ImportPane imported={store.imported} left={importLeft} />{/if}
     {/if}
   </div>
 </CanvasPane>

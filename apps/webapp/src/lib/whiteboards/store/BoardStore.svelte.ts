@@ -41,7 +41,7 @@ import { liveKeeper } from '../../data/unsentkeeper.ts';
 import { manifest } from '../../data/capabilities.svelte.ts';
 import { BOARD_COLOURS, cardEntries, chipLabel, entryOfNote, linkAddress, pinOf, placeCarried, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
 import type { WhiteboardConversion } from '@hubtask/sync-engine';
-import { toast } from '../../frame/toasts.svelte.ts';
+import { toast, type ToastHandle } from '../../frame/toasts.svelte.ts';
 import { hasMark, withMark } from './marks.ts';
 import { viewport } from '../../frame/viewport.svelte.ts';
 import { firstPageOf, type FirstPage } from '../../files/firstPage.ts';
@@ -182,6 +182,8 @@ export class BoardStore {
   isImporting = $state(false);
   /** The last import's report, kept in the import pane until it is closed (§9.1). */
   imported = $state.raw<Imported | undefined>(undefined);
+  /** The toast that said the last import was put, while its *Undo* still has something to take back. */
+  #putSaid: ToastHandle | undefined;
   isLinking = $state(false);
   linkDraft = $state('');
   linkAt = $state<Point | undefined>(undefined);
@@ -401,8 +403,15 @@ export class BoardStore {
       },
     });
     // A board just made of a file opens with that import's report in its pane.
-    this.imported = handedTo(board.id);
-    if (this.imported) this.pane = 'import';
+    const handed = handedTo(actor.account?.id, board.id);
+    this.imported = handed;
+    if (handed) this.pane = 'import';
+    // Its first opening says the put, as this board's put does; *Undo* here is *Take back*, since the
+    // objects came with the board and no step of this screen put them.
+    if (handed?.isUnsaid) {
+      handTo(actor.account?.id, board.id, { ...handed, isUnsaid: false });
+      if (!viewport.isCompact) this.#putSaid = toast.show({ text: t('app.whiteboards.import_put', { count: handed.ids.length }), tone: 'success', undo: () => this.takeBackImport() });
+    }
   }
 
   get model() {
@@ -959,6 +968,7 @@ export class BoardStore {
   undo(): void {
     this.selected = [];
     announcer.say(t(this.history.undo() ? 'app.whiteboards.undone' : 'app.whiteboards.nothing_to_undo'));
+    this.#importGone();
   }
 
   redo(): void {
@@ -1021,9 +1031,13 @@ export class BoardStore {
   private paneOpener: HTMLElement | undefined;
 
   async togglePane(next: Pane, opener?: HTMLElement | null): Promise<void> {
+    const was = this.pane;
     this.pane = this.pane === next ? undefined : next;
     this.paneOpener = this.pane ? opener ?? undefined : undefined;
-    if (!this.pane) return;
+    if (!this.pane) {
+      this.#paneClosed(was);
+      return;
+    }
     if (this.pane === 'history' && !this.versions) void this.openHistory();
     if (this.pane === 'links' && !this.backlinks) void this.openBacklinks();
     await tick();
@@ -1101,15 +1115,22 @@ export class BoardStore {
   closePane(): void {
     const was = this.pane;
     this.pane = undefined;
-    // The import's report is kept until its pane is closed (§9.1).
-    if (was === 'import') {
-      this.imported = undefined;
-      forgetHanded(this.board.id);
-    }
+    this.#paneClosed(was);
     const opener = (this.paneOpener?.isConnected ? this.paneOpener : undefined) ?? document.querySelector<HTMLElement>(`[data-board-sheet="${was}"]`);
     this.paneOpener = undefined;
     if (opener) opener.focus();
     else this.parts.surface?.focus();
+  }
+
+  /**
+   * The import's report stays until its own pane is closed (§9.1): another pane opened over it
+   * gives way to it again when it closes, so the report is never lost unseen.
+   */
+  #paneClosed(was: Pane | undefined): void {
+    if (was === 'import') {
+      this.imported = undefined;
+      forgetHanded(actor.account?.id, this.board.id);
+    } else if (this.imported) this.pane = 'import';
   }
 
   // --- Comments pinned to objects and places (UC-CNV-09) -----------------------------------------
@@ -1733,7 +1754,7 @@ export class BoardStore {
     if (target === 'new') {
       const made = await whiteboards.create(this.board.hub_id, { title: titleOf(conversion.title, fileName), elements: elements as never });
       const unplaced = await placeCarried(elements, (id) => whiteboards.placeMedia(made.id, id));
-      handTo(made.id, { name: fileName, at, target, report, ids: elements.map((e) => e.id), unplaced: unplaced.length });
+      handTo(actor.account?.id, made.id, { name: fileName, at, target, report, ids: elements.map((e) => e.id), unplaced: unplaced.length, isUnsaid: true });
       this.#navigate(`/whiteboards/${made.id}`);
       return true;
     }
@@ -1741,12 +1762,13 @@ export class BoardStore {
     const next = placedAt(elements, this.landing(), () => elementId());
     const carried = new Set(next.flatMap((e) => ((e.kind === 'IMAGE' || e.kind === 'FILE') && e.media_id ? [e.media_id] : [])));
     const unplaced = await placeCarried(next, (id) => whiteboards.placeMedia(this.board.id, id));
-    this.fileCount += carried.size - unplaced.length;
     const said = t('app.whiteboards.import_put', { count: next.length });
     this.history.stopCapturing();
     const isPut = this.putAll(next, said, true);
     this.history.stopCapturing();
     if (!isPut) return false;
+    // Counted once the objects that hold them stand: a put refused leaves the board's room as it was.
+    this.fileCount += carried.size - unplaced.length;
     this.selected = [];
     this.imported = { name: fileName, at, target, report, ids: next.map((e) => e.id), unplaced: unplaced.length };
     // Fitted to what came in, where it stands after stepping aside, in the room the pane leaves.
@@ -1754,19 +1776,33 @@ export class BoardStore {
     await tick();
     const area = bounds(next.map((e) => this.byId.get(e.id) ?? e));
     if (area) this.view = fitShown(this.view, area, this.room());
-    toast.show({ text: said, tone: 'success', undo: () => this.undo() });
+    // On a phone the pane is a sheet from the foot, where a toast would cover its words; it says the same.
+    if (!viewport.isCompact) this.#putSaid = toast.show({ text: said, tone: 'success', undo: () => this.undo() });
     if (unplaced.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: unplaced.length }), tone: 'warning' });
     return true;
   }
 
+  /** The last import's objects that still stand on the board: what *Take back* would take off. */
+  importLeft(): string[] {
+    return (this.imported?.ids ?? []).filter((id) => this.byId.has(id));
+  }
+
+  /** The put's toast goes once nothing of the import stands: its *Undo* would undo something else. */
+  #importGone(): void {
+    if (!this.#putSaid || (this.imported && this.importLeft().length > 0)) return;
+    this.#putSaid.dismiss();
+    this.#putSaid = undefined;
+  }
+
   /** The import's objects that still stand taken off the board, as one step that *Undo* brings back. */
   takeBackImport(): void {
-    const ids = (this.imported?.ids ?? []).filter((id) => this.byId.has(id));
+    const ids = this.importLeft();
     if (ids.length === 0) return;
     this.history.stopCapturing();
     this.model.remove(ids);
     this.history.stopCapturing();
     this.selected = this.selected.filter((id) => !ids.includes(id));
+    this.#importGone();
     toast.show({ text: t('app.whiteboards.import_taken_back', { count: ids.length }), tone: 'info', undo: () => this.undo() });
   }
 
