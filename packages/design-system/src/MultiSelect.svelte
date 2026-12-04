@@ -783,8 +783,8 @@
     inline-size: var(--sp-250);
     block-size: var(--sp-250);
     margin-block-start: calc((1lh - var(--sp-250)) / 2);
-    border: var(--bw-thick) solid var(--border-strong);
-    border-radius: var(--r-xs);
+    border: var(--bw-thick) solid var(--border-default);
+    border-radius: var(--r-sm);
     background: var(--bg-surface);
     color: var(--text-inverse);
   }

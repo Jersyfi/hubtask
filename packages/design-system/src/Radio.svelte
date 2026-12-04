@@ -158,7 +158,7 @@
     display: inline-block;
     width: var(--sp-250);
     height: var(--sp-250);
-    border: var(--bw-thick) solid var(--border-strong);
+    border: var(--bw-thick) solid var(--border-default);
     border-radius: var(--r-full);
     background: var(--bg-surface);
     transition: box-shadow var(--motion-state-duration) var(--motion-state-easing);
@@ -171,9 +171,15 @@
     box-shadow: inset 0 0 0 var(--sp-050) var(--accent-primary);
   }
 
+  /* Rule 5, as a field's: the dot's own border takes the focus colour, no ring a gap outside it;
+     chosen, a hairline of the surface parts the border from the fill. */
   .native:focus-visible + .dot {
-    outline: var(--bw-ring) solid var(--focus-ring);
-    outline-offset: var(--sp-025);
+    border-color: var(--focus-ring);
+    box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
+  }
+
+  .native:focus-visible:checked + .dot {
+    box-shadow: inset 0 0 0 var(--bw-hairline) var(--bg-surface), inset 0 0 0 var(--sp-050) var(--accent-primary);
   }
 
   .native:hover:not(:disabled) + .dot { border-color: var(--accent-primary); }

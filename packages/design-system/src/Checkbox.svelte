@@ -119,9 +119,9 @@
         {#if isBusy}
           <Spinner size="sm" />
         {:else if isIndeterminate}
-          <Icon name="minus" size="sm" />
+          <span class="mark"><Icon name="minus" size="sm" /></span>
         {:else if checked}
-          <Icon name="check" size="sm" />
+          <span class="mark"><Icon name="check" size="sm" /></span>
         {/if}
       </span>
       {#if busyId}
@@ -165,13 +165,17 @@
     white-space: nowrap;
   }
 
+  /* The box's side per size: md the field's companion, sm a quiet option at a form's foot. */
+  .checkbox { --box: var(--sp-250); }
+  .checkbox:has(> .row[data-size='sm']) { --box: var(--sp-200); }
+
   .control {
     position: relative;
     display: inline-flex;
     flex: none;
     /* Centred on the first line of the label rather than on the block, so a label that wraps
        does not drag the box down with it - and a label of one line stands centred beside it. */
-    margin-block-start: calc((1lh - var(--sp-250)) / 2);
+    margin-block-start: calc((1lh - var(--box)) / 2);
   }
 
   /* On top and transparent, never `display: none`: the input is what the keyboard and the
@@ -195,13 +199,26 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: var(--sp-250);
-    height: var(--sp-250);
-    border: var(--bw-thick) solid var(--border-strong);
-    border-radius: var(--r-xs);
+    width: var(--box);
+    height: var(--box);
+    /* The default border, not the strong one: an empty box is an offer, not a wall. */
+    border: var(--bw-thick) solid var(--border-default);
+    border-radius: var(--r-sm);
     background: var(--bg-surface);
     color: var(--text-inverse);
-    transition: background-color var(--motion-state-duration) var(--motion-state-easing);
+    transition:
+      background-color var(--motion-state-duration) var(--motion-state-easing),
+      border-color var(--motion-state-duration) var(--motion-state-easing);
+  }
+
+  .row[data-size='sm'] .box { border-radius: var(--r-xs); }
+
+  /* The tick springs in when it appears; transform and opacity only (rule 6). */
+  .mark { display: inline-flex; animation: tick-in var(--motion-emphasis-duration) var(--motion-emphasis-easing); }
+
+  @keyframes tick-in {
+    from { opacity: 0; transform: scale(0.5); }
+    to { opacity: 1; transform: scale(1); }
   }
 
   .native:checked + .box,
@@ -210,10 +227,16 @@
     border-color: var(--accent-primary);
   }
 
-  /* Rule 5. The ring is on the painted box, because the input it belongs to is invisible. */
+  /* Rule 5, as a field's: the box's own border takes the focus colour and doubles inward - no
+     ring a gap outside it. On the painted box, because the input it belongs to is invisible. */
   .native:focus-visible + .box {
-    outline: var(--bw-ring) solid var(--focus-ring);
-    outline-offset: var(--sp-025);
+    border-color: var(--focus-ring);
+    box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
+  }
+
+  .native:focus-visible:checked + .box,
+  .native:focus-visible:indeterminate + .box {
+    box-shadow: inset 0 0 0 var(--bw-hairline) var(--bg-surface);
   }
 
   .native:hover:not([aria-disabled='true']) + .box { border-color: var(--accent-primary); }
@@ -243,7 +266,7 @@
     max-width: 60ch;
     margin: 0;
     /* Under the label, not under the box: the text is what it explains. */
-    margin-inline-start: calc(var(--sp-250) + var(--sp-100));
+    margin-inline-start: calc(var(--box) + var(--sp-100));
     color: var(--text-subtle);
     font-size: var(--fs-075);
     text-align: start;
@@ -253,9 +276,16 @@
 
   .native[aria-invalid='true'] + .box { border-color: var(--status-danger-border); background: var(--status-danger-surface); }
 
+  /* A thumb's target (§7): the transparent input reaches past the painted box, centred on it. */
+  @media (pointer: coarse) {
+    .native { inset: calc((var(--box) - var(--layout-target)) / 2); width: auto; height: auto; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .box { transition-duration: var(--dur-instant); }
+    .mark { animation: none; }
   }
 
   :global([data-motion='reduced']) .box { transition-duration: var(--dur-instant); }
+  :global([data-motion='reduced']) .mark { animation: none; }
 </style>

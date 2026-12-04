@@ -896,8 +896,10 @@ takes the field's size (`apps/webapp/src/lib/coherence.test.ts` fails a row that
    and a screen with several has misread it.
 4. **Everything grows by 40 %.** German, Finnish and Russian break any layout measured against
    English. No fixed widths outside genuine exceptions.
-5. **Focus is always visible.** 2 px ring, 2 px offset, `--focus-ring`; a text field, a select and a
-   search field instead turn their own border into the 2 px focus colour, the edge the person sees.
+5. **Focus is always visible.** 2 px ring, 2 px offset, `--focus-ring`; a control with a border of
+   its own — a text field, a select, a search field, a checkbox, a radio and a segment of a segmented
+   control — instead turns that border into the 2 px focus colour, the edge the person sees, with no
+   ring a gap outside it (the owner's word, feedback round 1).
    The app is fully operable by keyboard. A box sized in percent is `border-box`, and a scroll container keeps a gutter no
    narrower than the focus ring, or the container cuts the ring.
 6. **Motion only in `opacity` and `transform`.** Layout is never animated. A component animates

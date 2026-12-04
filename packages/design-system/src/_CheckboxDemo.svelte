@@ -6,7 +6,7 @@
   import Stack from './Stack.svelte';
 
   interface Props {
-    mode?: 'states' | 'unavailable' | 'row' | 'table' | 'busy' | 'invalid' | 'more';
+    mode?: 'states' | 'sizes' | 'unavailable' | 'row' | 'table' | 'busy' | 'invalid' | 'more';
     isLong?: boolean;
   }
 
@@ -61,6 +61,15 @@
       hint="Fetches the last anchor from the backup target and compares it with the chain here."
       more="A read of another machine, so it is asked for rather than always done."
     />
+  {:else if mode === 'sizes'}
+    {#each ['md', 'sm'] as const as density (density)}
+      <Stack gap="100">
+        <Checkbox {density} checked label="Done" />
+        <Checkbox {density} label="Not yet" />
+        <Checkbox {density} isIndeterminate label="Some of the steps" />
+        <Checkbox {density} checked disabledReason="Archived entries cannot be ticked." label="Archived" />
+      </Stack>
+    {/each}
   {:else}
     <Checkbox bind:checked={on} label={label} />
     <Checkbox bind:checked={off} label="Include archived entries" hint="Archived entries stay searchable either way." />
