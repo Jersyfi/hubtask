@@ -1915,11 +1915,14 @@ in `store/present.ts`, *Bring everyone to me* and the trail `store/presence.svel
 fewer than have voted (`eligibleVoters`). While a vote runs its *show at the end* and *anonymous*
 stand in the pane as switches that cannot change, with the reason. A covered object's words open
 in no field but its maker's; the list view, the embed's words and the CSV say "Covered" in their
-place, and the picture exports and the package carry them as one block per character
-(`store/cover.ts`).
-A copy by someone else - the clipboard's, a duplicate's, an Alt-drag's - carries them as blocks too,
-and *Task from it* leaves a covered note out. Until the person's account is known every covered
-object is covered, the person's own too. *Reveal* keeps no name, so the
+place; the picture exports draw them as one block per character without the maker's name
+(`store/cover.ts`). On the board a duplicate or an Alt-drag copy by someone else keeps the words,
+covered for the same people and made by the same person; the clipboard, the package, an SVG's carried
+board and the CSV leave another person's covered objects out and say so once, and *Task from it*
+leaves a covered note out. The saved scene carries each covered object's maker (`covered_by`), so
+whatever draws it before the live document covers it too. *Reveal* is nobody's to undo, and a cover
+counts only while private mode is on. Until the person's account is known every covered object is
+covered, the person's own too. *Reveal* keeps no name, so the
 toast says "Revealed. Every note shows its words." without one. The trail goes out with the cursor
 and once more, emptied, when the pointer has rested 600 ms, so no trail stays behind; another
 client's trail is read only as at most 48 numbers in pairs. The sound's `AudioContext` is made or
