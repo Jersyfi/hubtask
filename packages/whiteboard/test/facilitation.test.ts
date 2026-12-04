@@ -127,7 +127,9 @@ test('UC-CNV-05 check 6: private mode covers the notes, shapes and texts put whi
   sync();
   const there = new Board(b);
   assert.deepEqual(['before', 'n1', 's1', 'l1'].map((id) => there.isCovered(id)), [false, true, true, false]);
-  assert.equal(JSON.stringify(there.scene()).includes('covered'), false, 'the cover reached the saved scene');
+  const coverOf = (scene: readonly { id: string; covered_by?: string }[]) => Object.fromEntries(scene.map((e) => [e.id, e.covered_by]));
+  // The saved scene names the maker of each covered object, so it is drawn covered before the live document arrives.
+  assert.deepEqual(coverOf(there.scene()), { before: undefined, n1: 'ana', s1: 'ana', l1: undefined });
   let changes = 0;
   b.on('update', () => { changes += 1; });
   session.reveal(board);
@@ -135,4 +137,13 @@ test('UC-CNV-05 check 6: private mode covers the notes, shapes and texts put whi
   assert.equal(changes, 1, 'reveal reached the other device as more than one change');
   assert.deepEqual(['n1', 's1'].map((id) => there.isCovered(id)), [false, false]);
   assert.equal(new Facilitation(b).private, undefined);
+  assert.deepEqual(coverOf(there.scene()), { before: undefined, n1: undefined, s1: undefined, l1: undefined }, 'the save after reveal kept a cover');
+});
+
+test('a scene\'s covered_by is never written into an object of the live document', () => {
+  const board = new Board(new Y.Doc());
+  board.seed([{ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'mine', covered_by: 'ana' }]);
+  board.add({ id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'pasted', covered_by: 'ana' }, 'bo');
+  assert.equal(JSON.stringify(board.scene()).includes('covered_by'), false);
+  assert.equal(board.get('n1')?.extra, undefined);
 });

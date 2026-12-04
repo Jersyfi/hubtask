@@ -97,6 +97,11 @@ export interface Element {
   col_widths?: number[] | null;
   head?: boolean;
   /**
+   * The account that put a covered note, shape or text, in the saved scene only (`Board.scene`):
+   * what draws the saved scene before the live document covers it as the live document does.
+   */
+  covered_by?: string;
+  /**
    * The members this client does not know, as the live document holds them: written back as they
    * are, never changed here.
    */
@@ -195,7 +200,13 @@ const TABLE_MEMBERS: ReadonlySet<string> = new Set(['rows', 'cols', 'col_widths'
 /** The keys of the live document alone, never in the saved scene: order, maker, private mode's cover. */
 const LIVE_ONLY: ReadonlySet<string> = new Set(['z', 'by', 'covered']);
 
-const KNOWN: ReadonlySet<string> = new Set(['id', 'extra', ...FIELDS]);
+/**
+ * Private mode's cover as the saved scene carries it (`Board.scene`): the live document holds it as
+ * `covered` and `by`, so a scene's or a paste's `covered_by` is never written into an object.
+ */
+const COVERED_BY = 'covered_by';
+
+const KNOWN: ReadonlySet<string> = new Set(['id', 'extra', COVERED_BY, ...FIELDS]);
 
 type Stored = Y.Map<unknown>;
 
@@ -336,10 +347,14 @@ export class Board {
 
   /**
    * The projection the board saves: the objects in drawing order, in the contract's shape, the
-   * members this client does not know among them.
+   * members this client does not know among them, and a covered object's maker as `covered_by`, so
+   * the cover is in the same save as the words and gone in the save after *Reveal*.
    */
   scene(): Element[] {
-    return this.elements().map(wire);
+    return this.elements().map((element) => {
+      const by = this.isCovered(element.id) ? this.makerOf(element.id) : undefined;
+      return by ? { ...wire(element), [COVERED_BY]: by } : wire(element);
+    });
   }
 
   /** Whether private mode covers the object's words for everyone but its maker. */
