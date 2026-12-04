@@ -166,3 +166,12 @@ test('UC-CNV-05 check 6: nobody undoes Reveal, and a cover an undo brings back c
   assert.deepEqual([board.isCovered('n1'), board.isCovered('n2'), session.private], [false, false, undefined]);
   assert.equal(JSON.stringify(board.scene()).includes('covered_by'), false);
 });
+
+test('a copy of a covered object put with its maker stays covered for the same people', () => {
+  const doc = new Y.Doc();
+  const board = new Board(doc);
+  new Facilitation(doc).startPrivate('ana', 1);
+  board.addAll([{ id: 'c', kind: 'STICKY', x: 0, y: 0, width: 10, height: 10, text: 'theirs' }, { id: 'd', kind: 'STICKY', x: 0, y: 0, width: 10, height: 10, text: 'mine' }], 'bo', false, new Map([['c', 'ana']]));
+  assert.deepEqual([board.isCovered('c'), board.makerOf('c'), board.get('c')?.text], [true, 'ana', 'theirs']);
+  assert.deepEqual([board.isCovered('d'), board.makerOf('d')], [false, 'bo']);
+});

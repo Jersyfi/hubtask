@@ -50,10 +50,10 @@ export function withGroups(elements: readonly Element[], ids: readonly string[])
 /**
  * The chosen objects as copied: themselves and the connectors between two of them, in drawing
  * order. A chosen connector's end whose object is not copied is copied free, at the point it is
- * drawn at.
+ * drawn at. `leaveOut`: objects never copied, not even as a group's members.
  */
-export function copy(elements: readonly Element[], ids: readonly string[]): Copied {
-  const chosen = new Set(withGroups(elements, ids));
+export function copy(elements: readonly Element[], ids: readonly string[], leaveOut: ReadonlySet<string> = new Set()): Copied {
+  const chosen = new Set(withGroups(elements, ids).filter((id) => !leaveOut.has(id)));
   const out = elements.filter((e) =>
     e.kind === 'CONNECTOR' ? chosen.has(e.id) || (chosen.has(e.from ?? '') && chosen.has(e.to ?? '')) : chosen.has(e.id),
   );

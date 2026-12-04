@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { coverWords, coveredFor, coveredOut, savedCovers } from './cover.ts';
+import { coverWords, coveredFor, coveredOut, leftOut, savedCovers } from './cover.ts';
 
 test('UC-CNV-05 check 6: a covered object\'s words leave as blocks, the others as they are', () => {
   assert.equal(coverWords('Flaky **tests**\nnow'), '█████ █████████\n███');
@@ -23,4 +23,14 @@ test('UC-CNV-05 check 6: before the live document, the saved scene covers what i
   const saved = [{ id: 'mine', covered_by: 'me' }, { id: 'theirs', covered_by: 'ada' }, { id: 'plain' }];
   assert.deepEqual([...coveredFor(saved, savedCovers(saved), 'me')], ['theirs']);
   assert.deepEqual([...coveredFor(saved, savedCovers(saved), undefined)], ['mine', 'theirs']);
+});
+
+test('UC-CNV-05 check 6: what leaves the board leaves another person\'s covered objects out, the connectors to them too, and no cover', () => {
+  const elements = [
+    { id: 'a', kind: 'STICKY', text: 'mine', covered_by: 'me' },
+    { id: 'b', kind: 'STICKY', text: 'theirs', covered_by: 'ada' },
+    { id: 'l', kind: 'CONNECTOR', from: 'a', to: 'b' },
+    { id: 'm', kind: 'CONNECTOR', from: 'a' },
+  ];
+  assert.deepEqual(leftOut(elements, new Set(['b'])), [{ id: 'a', kind: 'STICKY', text: 'mine' }, { id: 'm', kind: 'CONNECTOR', from: 'a' }]);
 });

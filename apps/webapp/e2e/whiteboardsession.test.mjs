@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, dirname } from 'node:path';
+import { readFile } from 'node:fs/promises';
 
 import { Board, Doc, Facilitation } from '@hubtask/whiteboard';
 
@@ -283,32 +284,56 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   // An earlier note stays readable.
   assert.equal(await moderator.getByRole('application').getByText('Pairing worked').count(), 1);
 
-  // Copied or duplicated by someone else, a covered note carries no words: not on the clipboard,
-  // not in the copy on the board, which is the copier's own and so drawn with its words.
+  // Copied by someone else, a covered note stays out of the clipboard, and they are told why; no
+  // block character ever becomes words.
   await people[0].context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
   const hidden = moderator.getByRole('application').locator('g.object:has([data-board-covered])');
   const box = await hidden.boundingBox();
   await moderator.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await moderator.getByRole('application').locator('g.object.chosen:has([data-board-covered])').waitFor({ timeout: 5_000 });
   await moderator.keyboard.press('ControlOrMeta+c');
-  await moderator.waitForFunction(async () => (await navigator.clipboard.readText()).includes('STICKY'), null, { timeout: 5_000 });
-  assert.equal((await moderator.evaluate(() => navigator.clipboard.readText())).includes('Secret plan'), false, 'the clipboard carries covered words');
+  await moderator.getByText('Covered notes of others were left out.', { exact: false }).first().waitFor({ timeout: 5_000 });
+  await moderator.waitForFunction(async () => (await navigator.clipboard.readText()).includes('hubtask.whiteboard'), null, { timeout: 5_000 });
+  const clipped = await moderator.evaluate(() => navigator.clipboard.readText());
+  assert.ok(!clipped.includes('Secret plan') && !clipped.includes('STICKY') && !clipped.includes('█'), `the clipboard carries a covered note: ${clipped}`);
+  // Duplicated on the board, the copy keeps the words and stays covered for the same people.
   await moderator.keyboard.press('ControlOrMeta+d');
   await moderator.getByRole('application').locator('g.object.sticky').nth(4).waitFor({ timeout: 5_000 });
+  assert.equal(await moderator.getByRole('application').locator('[data-board-covered]').count(), 2, 'the duplicate is not covered');
   assert.equal(await moderator.getByRole('application').getByText('Secret plan').count(), 0, 'a duplicate shows covered words');
+  await canvas.getByText('Secret plan').nth(1).waitFor({ timeout: 10_000 });
   await moderator.keyboard.press('Escape');
+
+  // A picture of the board draws a covered note as the screen does: no words and no maker's name;
+  // the board it carries leaves it out.
+  const pictured = async () => {
+    await moderator.locator('[data-board-menu]').first().click();
+    await moderator.getByRole('menuitem', { name: 'Export …' }).click();
+    const exporting = moderator.getByRole('complementary', { name: 'Export' });
+    await exporting.getByRole('radio', { name: 'SVG' }).check();
+    const downloading = moderator.waitForEvent('download', { timeout: 20_000 });
+    await exporting.getByRole('button', { name: /^Export SVG/u }).click();
+    const markup = (await readFile(await (await downloading).path())).toString('utf8');
+    await exporting.getByRole('button', { name: 'Close' }).first().click();
+    const carried = Buffer.from(/<hubtask-board xmlns="urn:hubtask:whiteboard" version="2">([^<]+)<\/hubtask-board>/u.exec(markup)?.[1] ?? '', 'base64').toString('utf8');
+    return { markup, carried };
+  };
+  const covering = await pictured();
+  assert.ok(!covering.markup.includes('Secret plan') && !covering.markup.includes('>Mara<'), 'the picture carries a covered note\'s words or maker');
+  assert.ok(covering.carried.includes('Pairing worked') && !covering.carried.includes('█') && !covering.carried.includes('Secret plan'), 'the carried board holds a covered note');
 
   // On a reload the account may answer after the board stands: until it does, every covered note
   // stays covered, and then the maker's own show their words.
   const held = (route) => participant.getByRole('application').locator('[data-board-covered]').first().waitFor({ timeout: 20_000 }).then(() => route.fallback());
   await people[1].context.route('**/api/v1/accounts/me', held);
   await participant.reload();
-  await participant.getByRole('application').getByText('Secret plan').waitFor({ timeout: 20_000 });
+  await participant.getByRole('application').getByText('Secret plan').first().waitFor({ timeout: 20_000 });
   await people[1].context.unroute('**/api/v1/accounts/me', held);
 
   await sessionBar(moderator).getByRole('button', { name: 'Reveal' }).click();
   await participant.getByText('Revealed. Every note shows its words.').first().waitFor({ timeout: 10_000 });
-  for (const page of [moderator, reader]) await page.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
+  for (const page of [moderator, reader]) await page.getByRole('application').getByText('Secret plan').first().waitFor({ timeout: 10_000 });
+  assert.ok((await pictured()).markup.includes('>Mara<'), 'a revealed note\'s picture names no maker: the check before proves nothing');
   // Undo after Reveal takes back the moderator's own last step, never Reveal: nothing is covered again.
   await moderator.getByRole('application').focus();
   await moderator.keyboard.press('ControlOrMeta+z');

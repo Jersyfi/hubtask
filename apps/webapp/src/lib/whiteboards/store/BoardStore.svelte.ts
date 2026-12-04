@@ -63,7 +63,7 @@ import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
 import { landAside, landingPoint, placed } from './placing.ts';
-import { coveredOut, coveredFor, savedCovers, type Covers } from './cover.ts';
+import { coveredFor, savedCovers, type Covers } from './cover.ts';
 import { fitShown } from './reveal.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
@@ -825,12 +825,12 @@ export class BoardStore {
    * Puts several objects at once, chooses them and says `said`; nothing where the board would
    * overflow. Put by an act (`aside`), they step aside together. Answers whether they were put.
    */
-  putAll(next0: Element[], said: string, aside = false): boolean {
+  putAll(next0: Element[], said: string, aside = false, covers?: ReadonlyMap<string, string>): boolean {
     const area = aside ? bounds(next0) : undefined;
     const { dx, dy, view } = area ? this.#aside(area, next0.some((e) => e.kind === 'FRAME')) : { dx: 0, dy: 0, view: undefined };
     const next = dx === 0 && dy === 0 ? next0 : next0.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
     if (next.length === 0) return false;
-    if (!this.model.addAll(next, actor.account?.id, this.isPrivate)) {
+    if (!this.model.addAll(next, actor.account?.id, this.isPrivate, covers)) {
       toast.show({ text: this.fullText(), tone: 'danger' });
       return false;
     }
@@ -2021,29 +2021,41 @@ export class BoardStore {
   }
 
   /**
-   * The objects as a copy, the clipboard's and a duplicate's, takes them: another person's covered
-   * words as blocks, so a copy shows them nowhere (§10.2).
+   * The objects as the clipboard takes them out of the board: another person's covered objects
+   * left out, and the person told once (§10.2).
    */
   copied(ids: readonly string[]): Copied {
-    const copied = copy(this.elements, ids);
-    return { ...copied, elements: coveredOut(copied.elements, this.covered) };
+    const copied = copy(this.elements, ids, this.covered);
+    if (copy(this.elements, ids).elements.length > copied.elements.length) toast.show({ text: t('app.whiteboards.covered_left_out') });
+    return copied;
   }
 
   duplicate(): void {
-    const copied = this.copied(this.selected);
-    const area = bounds(copied.elements);
-    if (!area) return;
-    const pasted = paste(copied, { x: (area.left + area.right) / 2 + 24, y: (area.top + area.bottom) / 2 + 24 }, () => elementId());
-    this.putAll(pasted, t('app.whiteboards.pasted', { count: String(pasted.length) }));
+    this.#copyHere(this.selected, 24);
   }
 
   /** The chosen objects copied where they stand and chosen (Alt and a drag); answers each original's copy. */
   copyInPlace(ids: readonly string[]): Map<string, string> {
-    const copied = this.copied(ids);
+    return this.#copyHere(ids, 0);
+  }
+
+  /**
+   * A copy that stays on this board, `offset` from the originals: the words as they are, and a copy
+   * of another person's covered object covered for the same people, made by the same person (§10.2).
+   * Answers each original's copy.
+   */
+  #copyHere(ids: readonly string[], offset: number): Map<string, string> {
+    const copied = copy(this.elements, ids);
     const area = bounds(copied.elements);
     if (!area) return new Map();
-    const pasted = paste(copied, { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 }, () => elementId());
-    this.putAll(pasted, t('app.whiteboards.pasted', { count: String(pasted.length) }));
+    const pasted = paste(copied, { x: (area.left + area.right) / 2 + offset, y: (area.top + area.bottom) / 2 + offset }, () => elementId());
+    const covers = new Map<string, string>();
+    copied.elements.forEach((e, i) => {
+      const maker = this.covered.has(e.id) ? this.model.makerOf(e.id) : undefined;
+      const made = pasted[i];
+      if (maker && made) covers.set(made.id, maker);
+    });
+    this.putAll(pasted, t('app.whiteboards.pasted', { count: String(pasted.length) }), false, covers);
     return new Map(copied.elements.map((e, i) => [e.id, pasted[i]?.id ?? e.id]));
   }
 

@@ -26,7 +26,7 @@ import { platform } from '../../platform/index.ts';
 import { renderProblem } from '../../problem.ts';
 import { faceWeights, measurer } from '../stage/measure.ts';
 import type { BoardStore } from '../store/BoardStore.svelte.ts';
-import { coveredOut } from '../store/cover.ts';
+import { coveredOut, leftOut } from '../store/cover.ts';
 import { packageLimitsOf, packageRefusal, type PackageRefusal } from './bound.ts';
 import { pictureBytes, type Pictures } from './pictures.ts';
 import { isDrawable, smallerScale, type Size } from './size.ts';
@@ -124,7 +124,8 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
   const weights = faceWeights();
   const chip = (ref: Parameters<BoardStore['chipName']>[0]) => store.chipName(ref);
   const ids = new Set(part.map((e) => e.id));
-  const board = carries ? carriedBoard(store.board.title, new Date().toISOString(), coveredOut(store.model.scene().filter((e) => ids.has(e.id)), store.covered)) : undefined;
+  const board = carries ? carriedBoard(store.board.title, new Date().toISOString(), leftOut(store.model.scene().filter((e) => ids.has(e.id)), store.covered)) : undefined;
+  if (carries) tellLeftOut(store, part);
   return toSvg(part, {
     title: store.board.title,
     colours: pictureColours(choice.background === 'dark' ? 'dark' : 'light'),
@@ -306,10 +307,16 @@ async function nativeOf(store: BoardStore, what: What) {
   await savedFirst(store);
   const native = await nativeAsked(store, what);
   const ids = narrowed(store, what);
-  if (!ids) return { ...native, elements: coveredOut(native.elements, store.covered) };
-  const elements = coveredOut(native.elements.filter((e) => ids.has(e.id)), store.covered);
+  tellLeftOut(store, ids ? native.elements.filter((e) => ids.has(e.id)) : native.elements);
+  if (!ids) return { ...native, elements: leftOut(native.elements, store.covered) };
+  const elements = leftOut(native.elements.filter((e) => ids.has(e.id)), store.covered);
   const named = new Set(elements.flatMap((e) => (e.media_id ? [e.media_id] : [])));
   return { ...native, elements, ...(native.files ? { files: native.files.filter((f) => named.has(f.media_id)) } : {}) };
+}
+
+/** Says once that another person's covered objects stay out of what leaves the board (§10.2). */
+function tellLeftOut(store: BoardStore, elements: readonly Pick<Element, 'id'>[]): void {
+  if (elements.some((e) => store.covered.has(e.id))) toast.show({ text: t('app.whiteboards.covered_left_out') });
 }
 
 /** A package the installation could not read back (`bound.ts`): nothing is saved. */
@@ -373,7 +380,9 @@ async function csvOf(store: BoardStore, what: What): Promise<Blob> {
   await savedFirst(store);
   const native = await nativeAsked(store, what);
   const colour = (token?: string | null) => (token && (BOARD_COLOURS as readonly string[]).includes(token) ? t(`app.colour.${token}`) : '');
-  const rows = notesOf(native.elements as Element[], narrowed(store, what)).map(({ note, frame }) => ({ words: store.wordsOf(note), colour: colour(note.color_token), frame }));
+  const ids = narrowed(store, what);
+  tellLeftOut(store, ids ? native.elements.filter((e) => ids.has(e.id)) : native.elements);
+  const rows = notesOf(leftOut(native.elements as Element[], store.covered), ids).map(({ note, frame }) => ({ words: store.wordsOf(note), colour: colour(note.color_token), frame }));
   const head = { words: t('app.whiteboards.export_csv_words'), colour: t('app.whiteboards.export_csv_colour'), frame: t('app.whiteboards.export_csv_frame') };
   return new Blob([notesCsv(head, rows)], { type: 'text/csv;charset=utf-8' });
 }

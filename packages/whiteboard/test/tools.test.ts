@@ -75,6 +75,11 @@ test('a selection with its group and connectors is copied and pasted with new id
   assert.deepEqual(withGroups(elements, ['a']), ['a', 'b'], 'choosing one of a group chooses the group');
   const copied = copy(elements, ['a']);
   assert.deepEqual(copied.elements.map((e) => e.id), ['a', 'b', 'l']);
+  // An object left out stays out though its group is copied; the connector to it is copied free.
+  const without = copy(elements, ['a'], new Set(['b']));
+  assert.deepEqual(without.elements.map((e) => e.id), ['a']);
+  const freed = copy(elements, ['a', 'l'], new Set(['b'])).elements.find((e) => e.id === 'l');
+  assert.deepEqual([freed?.from, freed?.to], ['a', undefined]);
   const again = readCopied(JSON.stringify(copied));
   assert.ok(again, 'the clipboard words read back');
   assert.equal(readCopied('{"format":"other"}'), undefined);

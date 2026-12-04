@@ -39,7 +39,22 @@ export function coveredFor(elements: readonly Pick<Element, 'id'>[], board: Cove
   return new Set(elements.filter((e) => board.isCovered(e.id) && (me === undefined || board.makerOf(e.id) !== me)).map((e) => e.id));
 }
 
-/** The objects with the covered ones' words as blocks; the others as they are. */
+/**
+ * What leaves the board as objects - the clipboard's words, a package, an SVG's carried board, a
+ * CSV: the objects covered for this person left out with the connectors attached to them, and no
+ * object's cover, so no block ever becomes another board's words.
+ */
+export function leftOut<T extends Pick<Element, 'id' | 'kind' | 'from' | 'to' | 'covered_by'>>(elements: readonly T[], covered: ReadonlySet<string>): T[] {
+  const isOut = (e: T) => covered.has(e.id) || (e.kind === 'CONNECTOR' && (covered.has(e.from ?? '') || covered.has(e.to ?? '')));
+  return elements.filter((e) => !isOut(e)).map((e) => {
+    if (e.covered_by === undefined) return e;
+    const kept = { ...e };
+    delete kept.covered_by;
+    return kept;
+  });
+}
+
+/** The objects with the covered ones' words as blocks, for a picture drawn as the screen draws them. */
 export function coveredOut<T extends Pick<Element, 'id' | 'text'>>(elements: readonly T[], covered: ReadonlySet<string>): T[] {
   return elements.map((e) => (covered.has(e.id) && e.text ? { ...e, text: coverWords(e.text) } : e));
 }

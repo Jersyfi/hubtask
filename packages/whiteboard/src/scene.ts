@@ -401,8 +401,12 @@ export class Board {
     return true;
   }
 
-  /** Puts several objects on top of the others in one change, in their order, as `add` puts one. */
-  addAll(elements: readonly Element[], by?: string, covered = false): boolean {
+  /**
+   * Puts several objects on top of the others in one change, in their order, as `add` puts one.
+   * `covers`: copies of covered objects by their id, each with the maker of its original, covered
+   * for the same people as the original (§10.2).
+   */
+  addAll(elements: readonly Element[], by?: string, covered = false, covers: ReadonlyMap<string, string> = new Map()): boolean {
     if (this.#map.size + elements.length > MAX_ELEMENTS || elements.some((e) => this.#map.has(e.id))) return false;
     this.doc.transact(() => {
       let z = this.#top();
@@ -410,8 +414,9 @@ export class Board {
         const stored = new Y.Map<unknown>();
         write(stored, element);
         stored.set('z', (z += 1));
-        if (by) stored.set(MAKER, by);
-        if (covered && COVERED_KINDS.has(element.kind)) stored.set(COVER, true);
+        const maker = covers.get(element.id) ?? by;
+        if (maker) stored.set(MAKER, maker);
+        if ((covered || covers.has(element.id)) && COVERED_KINDS.has(element.kind)) stored.set(COVER, true);
         this.#map.set(element.id, stored);
       }
     });
