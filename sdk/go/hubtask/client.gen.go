@@ -28817,6 +28817,9 @@ type WhiteboardElement struct {
 	// Cols A table's columns.
 	Cols *int `json:"cols,omitempty"`
 
+	// CoveredBy A sticky note's, shape's or text's cover in private mode: the account that put it while private mode was on. Clients draw its words for that account only, until someone reveals them. It is a courtesy of the screen, not a permission: the words are stored and returned to every reader. Absent when not covered.
+	CoveredBy *openapi_types.UUID `json:"covered_by,omitempty"`
+
 	// End A connector's end head; ARROW when not sent.
 	End *WhiteboardElementEnd `json:"end,omitempty"`
 

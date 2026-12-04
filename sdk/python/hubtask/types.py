@@ -7434,6 +7434,7 @@ WhiteboardElement = TypedDict("WhiteboardElement", {
     "col_widths": list[float],
     "head": bool,
     "slide": int,
+    "covered_by": str,
 }, total=False)
 
 class WhiteboardCreate(TypedDict, total=False):
