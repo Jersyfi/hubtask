@@ -86,7 +86,7 @@
   import { chosenColour, markOf } from '../lib/workspace/look.ts';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
   import { modules } from '../lib/data/modules.svelte.ts';
-  import { entryMark, levelColourIn, levelLooks, portfolioLevelOf, showChoices, showLine, shownLevel } from '../lib/entries/viewshow.ts';
+  import { entryMark, levelColourIn, partMark, levelLooks, portfolioLevelOf, showChoices, showLine, shownLevel } from '../lib/entries/viewshow.ts';
   import { partsOfEach } from '../lib/data/entryparts.svelte.ts';
   import { partDays, spanOfParts } from '../lib/planning/partbars.ts';
   import { labelTokens } from '@hubtask/design-system';
@@ -509,7 +509,7 @@
         isDone: setup.bars.progress && (part.completion?.is_completed ?? false),
         place: placeOfPart(part),
         // A part wears its type's tile, its bar solid in that colour (#s8: the epic's).
-        ...pick(entryMark(entryTypes.all, part, workspaceLooks.get(part.level ?? ''))),
+        ...pick(partMark(entryTypes.all, part, workspaceLooks.get(part.level ?? ''))),
       }))
     : []);
   const foldOf = (id: string, title: string) => ({ isOpen: !folded.includes(id), foldLabel: t('app.planview.fold_parts', { title }) });

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import type { LadderLevel, Level } from '@hubtask/sync-engine';
 
 import type { EntryType } from '@hubtask/sync-engine';
-import { boardColumnsBy, boardReadLevel, childRungsOf, columnsOf, entryMark, estimateSum, hasLevelAbove, levelColourIn, outlineLevelsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, portfolioLevelOf, showChoices, showLine, shownLevel } from './viewshow.ts';
+import { boardColumnsBy, boardReadLevel, childRungsOf, columnsOf, entryMark, partMark, estimateSum, hasLevelAbove, levelColourIn, outlineLevelsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, portfolioLevelOf, showChoices, showLine, shownLevel } from './viewshow.ts';
 
 const t = (code: string, params?: Record<string, string>) => `${code}${params ? JSON.stringify(params) : ''}`;
 const rung = (key: string, shape: LadderLevel['shape'], extra: Partial<LadderLevel> = {}): LadderLevel => ({ key, shape, ...extra });
@@ -234,4 +234,11 @@ test('an entry\'s mark is its type\'s own where the type has one, else its level
   assert.deepEqual(entryMark([initiativeType, taskType], { type: 'TASK', entry_type: null }, look), { icon: 'compass', colorToken: 'violet' }, 'the level\'s own type marks nothing');
   assert.deepEqual(entryMark([{ ...initiativeType, color_token: 'label.amber' }], { type: 'TASK', entry_type: 'initiative' }, look), { icon: 'rocket', colorToken: 'amber' });
   assert.equal(entryMark([initiativeType], { type: 'TASK', entry_type: 'initiative' }, undefined), undefined, 'a place without levels draws none');
+});
+
+test('a timeline part whose level has no look at hand still wears its own type\'s tile', () => {
+  const look = { name: 'Initiative', plural: 'Initiatives', icon: 'compass' as const, colorToken: 'violet' };
+  assert.deepEqual(partMark([initiativeType], { type: 'TASK', entry_type: 'initiative' }, undefined), { icon: 'rocket', colorToken: 'violet' });
+  assert.equal(partMark([initiativeType], { type: 'TASK', entry_type: null }, undefined), undefined, 'a part of the level\'s own type with no look draws none');
+  assert.deepEqual(partMark([initiativeType], { type: 'TASK', entry_type: null }, look), { icon: 'compass', colorToken: 'violet' });
 });

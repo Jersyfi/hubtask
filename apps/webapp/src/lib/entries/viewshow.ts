@@ -169,6 +169,19 @@ export function entryMark(
 }
 
 /**
+ * A part's mark on a timeline (#s8): `entryMark` by its level's look, else - its level has none
+ * among the looks at hand - its own type's tile alone, so a part never loses the mark its type gives it.
+ */
+export function partMark(
+  types: readonly EntryType[],
+  entry: { readonly type: string; readonly entry_type?: string | null },
+  look: MarkLook | undefined,
+): MarkLook | undefined {
+  const own = rowMarkOf(types, entry.type, entry.entry_type ?? undefined);
+  return entryMark(types, entry, look) ?? (own ? { icon: own.icon, colorToken: own.colorToken.replace(/^label\./, '') || undefined } : undefined);
+}
+
+/**
  * The rungs an entry of this level may hold here, by the place's ladder (#s6: *Add sub-task* only
  * under a story); `undefined` where the ladder does not hold the level or names no children, so
  * the caller keeps the shapes' answer.
