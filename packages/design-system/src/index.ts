@@ -191,7 +191,7 @@ export { anchorTo, positionArea, raiseToTopLayer, type Alignment, type Placement
 export { isCompactWidth, setCloseLabel, setHelpName } from './media.ts';
 export { watchScrollbars } from './scrollbars.ts';
 export { escapeHandler, focusFirst, focusReturn, focusables, rovingIndex, typeAheadIndex } from './focus.ts';
-export { arrive, arrivals, enter, flip, isMotionReduced, leave, reveal } from './motion.ts';
+export { arrive, arrivals, enter, flip, isMotionReduced, leave, parseDuration, parseEasing, reveal } from './motion.ts';
 
 export { openOverlay, type MenuItem, type OverlayOptions } from './overlay.ts';
 
