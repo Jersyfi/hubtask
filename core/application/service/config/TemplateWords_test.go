@@ -99,7 +99,7 @@ func TestATemplateIsPlannedInTheWorkspacesLanguageWhereTheAccountSetsNone(t *tes
 }
 
 // A template's level is planned with its plural in the applying person's language too: a German
-// workspace reads its RAID log by a German word (S13's coherence review, finding 27).
+// workspace reads its RAID log by a German word.
 func TestATemplatesLevelIsLocalizedWithItsPlural(t *testing.T) {
 	shipped := domain.Template{Key: "classic_project", Origin: domain.OriginHubtask, Document: domain.Document{
 		"levels": domain.Section{"log_entry": domain.Block{"shape": "TASK", "name": "Log entry", "plural_name": "RAID log"}},

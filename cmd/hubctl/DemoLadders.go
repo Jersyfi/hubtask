@@ -235,7 +235,8 @@ var storyRunning = []string{"plan", "start"}
 // epicDone are the steps of the epic's workflow to done; scaled agile's story takes the same.
 var epicDone = []string{"start", "finish"}
 
-// epicRunning starts an epic whose parts run (premise 861); scaled agile's epic takes the same.
+// epicRunning starts an epic whose parts run, so it stands in progress as they do; scaled agile's
+// epic takes the same.
 var epicRunning = []string{"start"}
 
 // featureRunning and featureDone are scaled agile's feature, implementing and done.

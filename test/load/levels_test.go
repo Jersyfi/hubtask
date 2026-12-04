@@ -77,7 +77,7 @@ type LevelsStatement struct {
 	P99     float64 `json:"p99_ms"`
 }
 
-// TestLevelsAtScale is stage S1's measurement of the levels (UC-WRK-47): it skips unless
+// TestLevelsAtScale measures the levels at scale (UC-WRK-47, data.md §9): it skips unless
 // HUBTASK_LOAD_CAPACITY is set, like the capacity run beside it.
 func TestLevelsAtScale(t *testing.T) {
 	if os.Getenv(envCapacity) == "" {

@@ -30,9 +30,9 @@ import (
 // stops before it, gives every container and workspace the old List value, and times it over them.
 const viewsBackfill = 459
 
-// ViewsFinding is stage S2's run (data.md §9): 0459's duration over every container, and each view
-// path held through the real binary - its statements run as the application's role under row-level
-// security - with the plans of its statements where HUBTASK_LOAD_EXPLAIN is set.
+// ViewsFinding is the views' run at scale (data.md §9): 0459's duration over every container, and
+// each view path held through the real binary - its statements run as the application's role under
+// row-level security - with the plans of its statements where HUBTASK_LOAD_EXPLAIN is set.
 type ViewsFinding struct {
 	Test     string    `json:"test"`
 	RanAt    time.Time `json:"ran_at"`
@@ -95,7 +95,7 @@ func viewsPaths(collection string) []capacityPath {
 	}
 }
 
-// TestViewsAtScale is stage S2's measurement of the levels' views (UC-WRK-47): it skips unless
+// TestViewsAtScale measures the levels' views (UC-WRK-47): it skips unless
 // HUBTASK_LOAD_CAPACITY is set, like the capacity run beside it.
 func TestViewsAtScale(t *testing.T) {
 	if os.Getenv(envCapacity) == "" {

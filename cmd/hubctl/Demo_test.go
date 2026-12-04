@@ -772,7 +772,7 @@ func TestTheDemoRefusesAContentItDoesNotKnow(t *testing.T) {
 	}
 }
 
-// Premise 861, choice 885: an epic, a feature or an initiative stands in its workflow's status as
+// An epic, a feature or an initiative stands in its workflow's status as
 // its parts do - running ones started, done ones finished -, and the roadmaps' epics carry dates.
 func TestTheLaddersParentsStandAsTheirPartsDo(t *testing.T) {
 	for _, c := range []struct {

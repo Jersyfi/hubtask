@@ -29,12 +29,13 @@ import (
 const optionsBackfill = 460
 
 // optionsWideHubs is how many hubs the largest workspace is given for hubs_using and the walk's
-// switches: no ceiling of a workspace's hubs is written, so S2's wide hub of 2 000 collections.
+// switches: no ceiling of a workspace's hubs is written, so the views run's wide hub of 2 000
+// collections.
 const optionsWideHubs = 2000
 
-// OptionsFinding is stage S3's run (data.md §9): 0460's duration, hubs_using and option_reach held
-// through the real binary, and the walk's switches pages, with the statements of each path where
-// HUBTASK_LOAD_EXPLAIN is set.
+// OptionsFinding is the options' run at scale (data.md §9): 0460's duration, hubs_using and
+// option_reach held through the real binary, and the walk's switches pages, with the statements
+// of each path where HUBTASK_LOAD_EXPLAIN is set.
 type OptionsFinding struct {
 	Test     string    `json:"test"`
 	RanAt    time.Time `json:"ran_at"`
@@ -89,7 +90,7 @@ func optionsPaths(hub string) []capacityPath {
 	}
 }
 
-// TestOptionsAtScale is stage S3's measurement of the products' options (UC-WRK-50): it skips
+// TestOptionsAtScale measures the products' options (UC-WRK-50): it skips
 // unless HUBTASK_LOAD_CAPACITY is set, like the capacity run beside it.
 func TestOptionsAtScale(t *testing.T) {
 	if os.Getenv(envCapacity) == "" {
