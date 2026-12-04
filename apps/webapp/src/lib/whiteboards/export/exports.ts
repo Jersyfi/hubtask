@@ -140,7 +140,8 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
         mark: record ? markOf(record) : undefined, line: store.fileLineOf(id),
       };
     },
-    maker: (e) => store.makerName(e),
+    // A covered note is drawn as on this person's screen: without its maker's name (§10.2).
+    maker: (e) => (store.covered.has(e.id) ? '' : store.makerName(e)),
     glyph: glyph(),
     // The screen's lines (`specification-client.md` §4.6): laid out by the measurer the board draws with.
     layout: (e) => layoutOf(e, measurer, chip),
