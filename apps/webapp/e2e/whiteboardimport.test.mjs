@@ -163,7 +163,7 @@ function serverOf(convert = {}) {
   };
 }
 
-async function open(browser, { elements = [NOTE], writable = true, server = serverOf(), width = 1440, height = 900, made = [] } = {}) {
+async function open(browser, { elements = [NOTE], writable = true, server = serverOf(), width = 1440, height = 900, made = [], locale = 'en' } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
@@ -178,6 +178,7 @@ async function open(browser, { elements = [NOTE], writable = true, server = serv
       if (path === `/whiteboards/${id}`) return route.fulfill({ json: boardOf(id, shown, id === BOARD_ID ? writable : true, id === MADE_ID ? 'Anmeldefluss' : 'Import') });
       if (path === `/whiteboards/${id}/comments`) return route.fulfill({ json: { data: [] } });
     }
+    if (path === '/accounts/me' && method === 'GET' && locale !== 'en') return route.fulfill({ json: { ...ACCOUNT, locale } });
     if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(path)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if ((await server.answer(route, path, method)) === false) return stub(route);
@@ -186,7 +187,8 @@ async function open(browser, { elements = [NOTE], writable = true, server = serv
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
   const canvas = page.getByRole('application');
   await canvas.waitFor({ timeout: 20_000 });
-  await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), writable ? 'Saved' : 'Read only', { timeout: 10_000 });
+  const status = locale === 'de' ? (writable ? 'Gespeichert' : 'Nur lesen') : writable ? 'Saved' : 'Read only';
+  await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), status, { timeout: 10_000 });
   return { page, context, failures, canvas, server };
 }
 
@@ -194,6 +196,9 @@ async function open(browser, { elements = [NOTE], writable = true, server = serv
 function saveWhere(page, accepts) {
   return page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID) && accepts(request.postDataJSON().elements ?? []), { timeout: 20_000 });
 }
+
+/** Whether the dialog's title stands on one line in its bar: two lines are twice its line's height, less a rounding. */
+const isOneLine = (dialog) => dialog.locator('h2').first().evaluate((h) => h.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(h).lineHeight));
 
 /** *Insert* › *Import …*, by the mouse. */
 async function openImport(page) {
@@ -574,8 +579,7 @@ test('chromium: on a phone Import … is under ＋, and the dialog fills the scr
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
   // On a phone the primary stands in the bar beside the title: its short label keeps the title on one line.
   await dialog.getByRole('button', { name: 'Bring in', exact: true }).waitFor({ timeout: 10_000 });
-  const title = await dialog.getByRole('heading', { name: 'Bring a board in' }).evaluate((h) => h.getClientRects().length === 1 && h.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(h).lineHeight));
-  assert.equal(title, true, 'the title stays on one line');
+  assert.equal(await isOneLine(dialog), true, 'the title stays on one line');
   await dialog.getByText('Nothing is made until you bring it in.').filter({ visible: true }).waitFor({ timeout: 5_000 });
   // A full-screen dialog has no foot: the way back of the step stands in its body.
   await dialog.getByRole('button', { name: 'Back', exact: true }).click();
@@ -592,5 +596,45 @@ test('chromium: on a phone Import … is under ＋, and the dialog fills the scr
   await sheet.getByRole('button', { name: 'Take back' }).click();
   await sheet.getByRole('paragraph').filter({ hasText: 'None of these objects are on the board any more.' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(await page.locator('[role="presentation"]').allInnerTexts(), [], 'no toast over the sheet');
+  assert.deepEqual(failures, []);
+});
+
+// The bar holds the title and the step's primary: in German, whose words run longest, no primary
+// the dialog can put there breaks the title onto a second line.
+test('chromium: on a phone in German the title keeps one line beside every primary of the bar', async (t) => {
+  const server = serverOf({
+    'flow.drawio': [BUSY, DRAWIO],
+    'values.csv': [problem(422, 'whiteboards.convert_table_too_large', { rows: '1200', cols: '3', max_rows: '1000', max_cols: '100' })],
+    'doctype.opml': [problem(422, 'whiteboards.convert_file_unsafe')],
+  });
+  const { page, context, failures } = await open(await sharedChromium(t), { server, width: 390, height: 844, locale: 'de' });
+  t.after(() => context.close());
+  await page.getByRole('button', { name: 'Einfügen' }).click();
+  await page.getByRole('menuitem', { name: /^Importieren/u }).click();
+  const dialog = page.getByRole('dialog', { name: 'Whiteboard importieren' });
+  await dialog.waitFor({ timeout: 5_000 });
+  // The bar's primary: the first of its buttons; the ✕ follows it and is drawn first.
+  const primary = dialog.locator('header').getByRole('button').first();
+  const said = [];
+  const at = async (step) => {
+    await dialog.locator(`[data-board-import="${step}"]`).waitFor({ timeout: 10_000 });
+    said.push([(await primary.innerText()).trim(), await isOneLine(dialog)]);
+  };
+  await at('source');
+  await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
+  await at('failed');
+  await primary.click();
+  await at('preview');
+  await dialog.getByRole('radio', { name: 'Ein neues Whiteboard' }).click();
+  await dialog.getByText(/^Im Hub /u).waitFor({ timeout: 5_000 });
+  await at('preview');
+  await dialog.getByRole('button', { name: 'Zurück', exact: true }).click();
+  await choose(page, dialog, fixture('values.csv', 'text/csv'));
+  await at('failed');
+  await dialog.getByRole('button', { name: 'Andere Datei wählen', exact: true }).click();
+  await choose(page, dialog, fixture('doctype.opml', 'text/x-opml'));
+  await dialog.getByText(/doctype\.opml/u).first().waitFor({ timeout: 10_000 });
+  await at('failed');
+  assert.deepEqual(said, [['Weiter', true], ['Wiederholen', true], ['Übernehmen', true], ['Anlegen', true], ['Als Notizen', true], ['Schließen', true]]);
   assert.deepEqual(failures, []);
 });

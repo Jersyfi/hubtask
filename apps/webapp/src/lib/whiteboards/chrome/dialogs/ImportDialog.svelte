@@ -114,7 +114,7 @@
   ]);
   const valuesChoices = $derived((['TABLE', 'NOTE_PER_ROW', 'NOTE_PER_CELL'] as const).map((id) => ({ value: id, label: t(`app.whiteboards.import_values_${id.toLowerCase()}`) })));
   // On a phone the primary stands in the bar beside the title, which a long label would break.
-  const putLabel = $derived(shown.target === 'new' ? t('app.whiteboards.import_make')
+  const putLabel = $derived(shown.target === 'new' ? t(viewport.isCompact ? 'app.whiteboards.import_make_short' : 'app.whiteboards.import_make')
     : viewport.isCompact ? t('app.whiteboards.import_put_short') : t('app.whiteboards.import_put_button', { count: conversion?.elements.length ?? 0 }));
 
   const tooMany = $derived(shown.step === 'failed' ? shown.failure?.tooMany : undefined);
@@ -137,8 +137,8 @@
           label: putLabel, onclick: (): void => void flow.put(), isBusy: shown.isPutting, busyLabel: t('app.whiteboards.import_putting'),
           ...(overflowWords ? { disabledReason: overflowWords } : (conversion?.elements.length ?? 0) === 0 ? { disabledReason: t('app.whiteboards.import_nothing') } : {}),
         }
-      : shown.step === 'failed' && shown.failure?.canRetry ? { label: t('app.whiteboards.import_retry'), onclick: (): void => flow.retry() }
-        : shown.step === 'failed' && shown.failure?.asNotes ? { label: t('app.whiteboards.import_as_notes'), onclick: (): void => flow.asNotes() }
+      : shown.step === 'failed' && shown.failure?.canRetry ? { label: t(viewport.isCompact ? 'app.whiteboards.import_retry_short' : 'app.whiteboards.import_retry'), onclick: (): void => flow.retry() }
+        : shown.step === 'failed' && shown.failure?.asNotes ? { label: t(viewport.isCompact ? 'app.whiteboards.import_as_notes_short' : 'app.whiteboards.import_as_notes'), onclick: (): void => flow.asNotes() }
         : shown.step === 'failed' ? { label: t('app.whiteboards.import_close'), onclick: (): void => { store.isImporting = false; } }
           : undefined,
   );
