@@ -198,6 +198,29 @@ test('chromium: 1280 px — the chosen colour is ringed inside its swatch, and t
   assert.deepEqual(failures, []);
 });
 
+// A swatch's focus ring, drawn outside its edge, keeps clear of the next swatch: the swatches stand
+// further apart than the ring reaches.
+test('chromium: 1280 px — a focused swatch\'s ring touches no neighbour', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await at(browser, 1280, `/hubs/${LOOK_HUB.id}/settings/general`);
+  t.after(() => context.close());
+  const colours = page.locator('[data-place-general]').getByRole('group', { name: 'Colour' });
+  await colours.getByRole('radio').first().waitFor({ state: 'attached', timeout: 10_000 });
+  await colours.getByRole('radio').first().focus();
+  await page.keyboard.press('ArrowRight');
+  const reach = await colours.evaluate((group) => {
+    const focused = group.querySelector('label:has(input:focus-visible)');
+    const style = getComputedStyle(focused);
+    const out = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const box = focused.getBoundingClientRect();
+    const next = focused.nextElementSibling.getBoundingClientRect();
+    return { out, gap: next.left - box.right };
+  });
+  assert.ok(reach.out > 0, 'the focused swatch draws no ring');
+  assert.ok(reach.gap > reach.out, `the ring reaches ${reach.out}px into a ${reach.gap}px gap`);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: 1280 px — Today and search say where each entry lives, in the place’s colour', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await at(browser, 1280, '/');

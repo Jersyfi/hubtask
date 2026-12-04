@@ -92,7 +92,8 @@
     font-weight: var(--fw-medium);
   }
 
-  .options { display: flex; flex-wrap: wrap; gap: var(--sp-050); margin-block-start: var(--sp-050); }
+  /* Further apart than a focus ring reaches (its width and offset), so no ring touches a neighbour. */
+  .options { display: flex; flex-wrap: wrap; gap: var(--sp-100); margin-block-start: var(--sp-050); }
 
   .option {
     box-sizing: border-box;
