@@ -149,14 +149,19 @@ func TestTableOutputEscapesFormatCharacters(t *testing.T) {
 	}
 }
 
-// A line or paragraph separator, a joiner or an invisible operator, the Mongolian vowel separator
-// and a soft hyphen are as unseen as the characters above; a backslash is escaped as well, so that
-// a cell holding the text of an escape never reads like the character it names.
+// A line or paragraph separator and every other format character (a joiner, an invisible operator,
+// the Mongolian vowel separator, a soft hyphen, an interlinear annotation, a tag) are as unseen as
+// the characters above. One beyond U+FFFF is written with eight digits, so that the digit after it
+// is never read into it; a backslash is escaped as well, so that a cell holding the text of an
+// escape never reads like the character it names.
 func TestEscapedCellsReadOneWayOnly(t *testing.T) {
 	for _, tc := range []struct{ cell, want string }{
 		{"a\u2028b\u2029c", `a\u2028b\u2029c`},
 		{"a\u2060b\u2061c\u2062d\u2063e\u2064f", `a\u2060b\u2061c\u2062d\u2063e\u2064f`},
 		{"a\u180eb\u00adc", `a\u180eb\u00adc`},
+		{"a\u206ab\u206fc", `a\u206ab\u206fc`},
+		{"a\ufff9b\ufffbc", `a\ufff9b\ufffbc`},
+		{"a\U000e0001b\U000e0020c\U000e007f1", `a\U000e0001b\U000e0020c\U000e007f1`},
 		{`a\tb`, `a\\tb`},
 		{"a\tb", `a\tb`},
 		{`a\u202eb`, `a\\u202eb`},

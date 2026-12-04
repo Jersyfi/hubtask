@@ -86,19 +86,20 @@ func escaped(cell string) string {
 			out.WriteString(`\r`)
 		case r < 0x80:
 			fmt.Fprintf(&out, `\x%02x`, r)
-		default:
+		case r <= 0xffff:
 			fmt.Fprintf(&out, `\u%04x`, r)
+		default:
+			fmt.Fprintf(&out, `\U%08x`, r)
 		}
 	}
 	return out.String()
 }
 
-// unseen reports a control character, or one that changes how the words around it read without
-// being seen: U+00AD, U+061C, U+180E, U+200B-U+200F, U+2028-U+202E, U+2060-U+2064, U+2066-U+2069
-// and U+FEFF.
+// unseen reports a control character, a format character (Cf: a bidirectional mark, a character of
+// no width, a tag), which changes how the words around it read without being seen, and the line
+// and paragraph separators U+2028 and U+2029.
 func unseen(r rune) bool {
-	return unicode.IsControl(r) || r == 0x00ad || r == 0x061c || r == 0x180e || (r >= 0x200b && r <= 0x200f) ||
-		(r >= 0x2028 && r <= 0x202e) || (r >= 0x2060 && r <= 0x2064) || (r >= 0x2066 && r <= 0x2069) || r == 0xfeff
+	return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == 0x2028 || r == 0x2029
 }
 
 func upper(columns []string) []string {

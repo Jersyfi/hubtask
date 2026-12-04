@@ -1966,7 +1966,8 @@ refused with less than 1 MiB allocated; a shape the bounds let through is read a
 its growth held to the same multiples. `TestEveryReaderStaysWithinItsMemory` reads the JSON shapes
 at 1 and 4 MiB in the same way. At 64 MiB the largest peaks measured are an OPML outline's `text`
 of HTML (270 MiB at once, 334 MiB in all) and an SVG element's name (256 and 320 MiB). `hubctl`
-also escapes, in a table cell, a backslash, U+00AD, U+180E, U+2028 to U+202E and U+2060 to U+2064.
+also escapes, in a table cell, a backslash, every format character (Cf, U+E0001 and the tags
+included, written `\U` with eight digits past U+FFFF) and U+2028 and U+2029.
 In the web app a picture drawn from bytes read keeps them until the board is left, and bytes of a
 type other than PNG, JPEG, GIF, WebP or SVG are the picture that cannot be shown. Every board
 drawn, on its stage or embedded in a page, holds the picture queue while it stands; when the last
