@@ -96,10 +96,9 @@
         {:else if top}<span class="quiet small">{t('app.whiteboards.vote_bar_most', { words: shortWords(store.wordsOf(top.element)) || t(`app.whiteboards.kind_${top.element.kind.toLowerCase()}`), count: String(top.count) })}</span>{/if}
       {/if}
     </span>
+    <!-- The results are cleared in the pane alone: the scene's bar holds no act after the end. -->
     {#if writable && voting.open && !isPhone}
       <Button size="sm" tone="primary" onclick={() => sessionState.session.endVoting()}>{t('app.whiteboards.vote_show')}</Button>
-    {:else if writable && !voting.open && !isPhone}
-      <Button size="sm" tone="subtle" onclick={() => sessionState.session.clearVoting()}>{t('app.whiteboards.voting_clear')}</Button>
     {/if}
   {/if}
 {/snippet}
