@@ -401,9 +401,9 @@
     <FailureNote problem={readRefusal} />
   {:else}
     {#if hubId}
-      <!-- A hub's Settings → Products (scene #s10f): where it started, the base first, each product
-           in use a card with its options, then those not in use and allowed, which the inventory
-           switched here. -->
+      <!-- A hub's Settings → Products (scene #s10f): where it started, the base first, then every
+           product in use or allowed here in the catalogue's one order, each card saying whether the
+           hub uses it. Not two groups: switching would move the card to the other one. -->
       {#if started}
         <div data-started-from>
           <Callout tone="neutral" icon="layers">
@@ -420,21 +420,12 @@
           </ProductCard>
         {/each}
       </div>
-      <div class="grid products" data-in-use>
-        {#each all.filter((state) => state.on) as state (state.module)}
+      <!-- What the workspace does not allow is not offered here (UC-WRK-50 check 9, P-05). -->
+      <div class="grid products">
+        {#each inProductOrder(all.filter((state) => state.on || isOffered(state, manifest.value?.modules_on))) as state (state.module)}
           {@render hubCard(state)}
         {/each}
       </div>
-      <!-- What the workspace does not allow is not offered here (UC-WRK-50 check 9, P-05). -->
-      {@const notInUse = all.filter((state) => isOffered(state, manifest.value?.modules_on))}
-      {#if notInUse.length > 0}
-        <p class="label" id="not-in-use">{t('app.products.not_in_use')}</p>
-        <div class="grid products" role="group" aria-labelledby="not-in-use" data-not-in-use>
-          {#each notInUse as state (state.module)}
-            {@render hubCard(state)}
-          {/each}
-        </div>
-      {/if}
     {:else}
       <!-- Administration → Products (scene #s10h): the base first, then a card per product. -->
       {#if !shapes}<p class="quiet" data-may-not-shape>{t('app.products.may_not_shape')}</p>{/if}
@@ -650,7 +641,8 @@
       footNote={changes > 0 ? undefined : bundleNote(state)} footAct={changes > 0 ? backAct : resets(state) && state.on ? resetAct : undefined}>
       {#snippet status()}
         {#if state.on && changes > 0}<StateLozenge label={t('app.products.changes', { count: changes })} tone="warning" shape="tag" />
-        {:else if state.on && (state.options?.length ?? 0) > 0}<StateLozenge label={t('app.products.standard_set')} tone="success" shape="tag" />{/if}
+        {:else if state.on && (state.options?.length ?? 0) > 0}<StateLozenge label={t('app.products.standard_set')} tone="success" shape="tag" />
+        {:else if !state.on}<StateLozenge label={t('app.products.not_in_use')} shape="tag" />{/if}
       {/snippet}
       {#snippet children()}
         <div class="allowed">
@@ -707,13 +699,14 @@
 
   /* Administration → Products (#s10h): the base two abreast, the products in a grid that unfolds
      one card across its whole width. */
-  .grid { display: grid; gap: var(--sp-150); align-items: start; }
+  /* A row's cards stand equally tall, each card filling its cell, its foot at the bottom. */
+  .grid { display: grid; gap: var(--sp-150); align-items: stretch; }
+  .grid > .module { display: grid; }
   .grid.base { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--layout-field-lg)), 1fr)); }
   /* Dense, so the cards after an unfolded one fill the row it left, as #s10h draws Planning. */
   .grid.products { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--layout-board-column)), 1fr)); grid-auto-flow: row dense; }
   .grid .module + .module { border-block-start: 0; }
   .grid .wide { grid-column: 1 / -1; }
-  .label { margin: var(--sp-050) 0 0; color: var(--text-subtle); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
   .allowed { display: flex; flex-direction: column; gap: var(--sp-050); }
   .foot-note { margin-inline-start: var(--sp-100); }
   .state { display: flex; flex-direction: column; margin: 0; }

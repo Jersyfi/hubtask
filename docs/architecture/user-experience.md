@@ -247,8 +247,9 @@ the product's own page while it is off there; its sidebar offers no row to add o
   its working hours). The same card for every product, after a switch in a hub's *Settings →
   Products*, on *Administration → Products* or in the starter.
 * **Switched on in a hub's *Settings → Products***, by whoever may shape the hub: the products
-  in use first, then under *Not in use here* those the levels above allow, each saying what it
-  also adds (*Also adds Workflows* on the Service desk) before its switch acts. The hub gets the
+  in use and those the levels above allow in the catalogue's one order, so a switch never moves a
+  card; one not in use is tagged *Not in use here* and says what it also adds (*Also adds
+  Workflows* on the Service desk) before its switch acts. The cards of a row stand equally tall. The hub gets the
   workspace's standard set of the product's options.
 * **On *Administration → Products***, a product is allowed or not for the workspace, at once;
   *Options* unfolds each option's own *Allowed* switch and the block *Standard set for new hubs*,

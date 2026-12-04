@@ -100,6 +100,15 @@ test('chromium: Administration → Products shows Lists and Notes first, Always 
   assert.deepEqual(walk.errors(), []);
 });
 
+test('chromium: Administration → Products draws the cards of a row equally tall', async (t) => {
+  const walk = await products(await sharedChromium(t));
+  t.after(walk.close);
+  const rows = await rowsOfCards(walk.page);
+  assert.ok(rows.some((row) => row.length > 1), `no row holds two cards: ${JSON.stringify(rows)}`);
+  for (const row of rows) assert.equal(new Set(row).size, 1, `a row's cards differ in height: ${JSON.stringify(rows)}`);
+  assert.deepEqual(walk.errors(), []);
+});
+
 test('chromium: each product says how many hubs use it, and a lock says its level and reason in words (UC-WRK-50 check 9)', async (t) => {
   const walk = await products(await sharedChromium(t));
   t.after(walk.close);
@@ -270,7 +279,8 @@ test('chromium: a hub\'s Settings → Products says where it started, Lists and 
   assert.equal(await page.getByRole('heading', { level: 2, name: 'Products', exact: true }).count(), 1, 'the section has no heading');
   assert.deepEqual(await regionOf(page, 'Lists'), { border: '0px', background: 'rgba(0, 0, 0, 0)' }, 'the cards stand in a framed region');
   const names = await page.getByRole('article').getByRole('heading', { level: 3 }).allTextContents();
-  assert.deepEqual(names.slice(0, 5), ['Lists', 'Notes', 'Workflows', 'Planning', 'Wiki'], 'the base does not stand first, or a product not in use stands among those in use');
+  // One order, the catalogue's, whether a product is in use or not, so switching never moves a card.
+  assert.deepEqual(names, ['Lists', 'Notes', 'Workflows', 'Wiki', 'Planning', 'Goals'], 'the base does not stand first, or the products leave the catalogue\'s order');
   const base = page.locator('[data-base]');
   assert.equal(await base.getByText('Always on', { exact: true }).count(), 2);
   assert.equal(await base.getByRole('switch').count(), 0, 'the base offers a switch');
@@ -287,8 +297,11 @@ test('chromium: a hub\'s Settings → Products says where it started, Lists and 
   const back = await wiki.getByRole('button', { name: 'Back to the standard set', exact: true }).boundingBox();
   const note = await wiki.getByText('From Kanban team', { exact: true }).boundingBox();
   assert.ok(back.x < note.x, 'Back to the standard set does not stand at the foot\'s start');
-  const goals = page.locator('[data-not-in-use] [data-module="GOALS"]').getByRole('switch', { name: 'On in this hub' });
-  assert.equal(await isShown(goals), true, 'a product the workspace allows is not offered under Not in use here');
+  const goalsCard = page.locator('[data-module="GOALS"]');
+  assert.equal(await isShown(goalsCard.getByText('Not in use here', { exact: true })), true, 'a product not in use does not say so on its card');
+  assert.equal(await planning.getByText('Not in use here', { exact: true }).count(), 0, 'a product in use says it is not');
+  const goals = goalsCard.getByRole('switch', { name: 'On in this hub' });
+  assert.equal(await goals.isChecked(), false, 'a product not in use stands switched on');
   assert.equal(await goals.getAttribute('aria-disabled'), null, 'a product the workspace allows cannot be switched on here');
   assert.deepEqual(walk.errors(), []);
 });
@@ -299,8 +312,9 @@ test('chromium: a product switched off here and allowed by the workspace offers 
   const walk = await hubProducts(await sharedChromium(t), { goalsOffHere: true });
   t.after(walk.close);
   const { page } = walk;
-  const goals = page.locator('[data-not-in-use] [data-module="GOALS"]');
-  assert.equal(await isShown(goals.getByRole('switch', { name: 'On in this hub' })), true, 'Goals is not offered under Not in use here');
+  const goals = page.locator('[data-module="GOALS"]');
+  assert.equal(await isShown(goals.getByRole('switch', { name: 'On in this hub' })), true, 'Goals is not offered');
+  assert.equal(await goals.getByRole('switch', { name: 'On in this hub' }).isChecked(), false, 'Goals stands switched on');
   assert.equal(await goals.getByRole('button', { name: 'Reset', exact: true }).count(), 0, 'a product not in use offers Reset, which only switches it on');
   assert.deepEqual(walk.errors(), []);
 });
@@ -309,9 +323,9 @@ test('chromium: a hub\'s Settings → Products does not offer a product the work
   const walk = await hubProducts(await sharedChromium(t));
   t.after(walk.close);
   const { page } = walk;
-  assert.equal(await isShown(page.locator('[data-not-in-use] [data-module="GOALS"]')), true, '[data-not-in-use] [data-module="GOALS"] is not shown');
+  assert.equal(await isShown(page.locator('[data-module="GOALS"]').getByText('Not in use here', { exact: true })), true, 'Goals is not offered as not in use here');
   const names = await page.getByRole('article').getByRole('heading', { level: 3 }).allTextContents();
-  assert.deepEqual(names, ['Lists', 'Notes', 'Workflows', 'Planning', 'Wiki', 'Goals'], 'a product off at the workspace or locked by the plan is offered in the hub');
+  assert.deepEqual(names, ['Lists', 'Notes', 'Workflows', 'Wiki', 'Planning', 'Goals'], 'a product off at the workspace or locked by the plan is offered in the hub');
   assert.equal(await page.locator('[data-module="TIME"], [data-module="WHITEBOARD"]').count(), 0, 'a product the workspace does not allow is drawn in the hub');
   assert.deepEqual(walk.errors(), []);
 });
@@ -453,6 +467,18 @@ async function addInSettings(browser, { width } = {}) {
   return walk;
 }
 
+/** The cards of each row and their heights: a row's cards stand equally tall (feedback round 1). */
+const rowsOfCards = (page) => page.getByRole('article').evaluateAll((cards) => {
+  const grids = [...new Set(cards.map((card) => card.parentElement.closest('.grid')))];
+  const rows = new Map();
+  for (const card of cards) {
+    const box = card.getBoundingClientRect();
+    const key = `${grids.indexOf(card.parentElement.closest('.grid'))}:${Math.round(box.top)}`;
+    rows.set(key, [...(rows.get(key) ?? []), Math.round(box.height)]);
+  }
+  return [...rows.values()];
+});
+
 /** Whether the locator comes into sight, so a walk fails on its assertion rather than a timeout. */
 const isShown = (locator, timeout = 5_000) => locator.waitFor({ timeout }).then(() => true, () => false);
 
@@ -466,18 +492,26 @@ test('chromium: the hub\'s sidebar offers no ＋ Add; its Settings → Products 
   assert.equal(await isShown(page.getByRole('link', { name: 'Overview', exact: true }).first(), 10_000), true, 'the link Overview is not shown');
   assert.equal(await page.getByRole('region', { name: 'House', exact: true }).getByRole('button', { name: 'Add', exact: true }).count(), 0, 'the hub\'s sidebar offers ＋ Add');
   await page.goto(`${served.origin}/hubs/${HOUSE}/settings/modules`);
-  const notInUse = page.locator('[data-not-in-use]');
-  assert.equal(await isShown(notInUse.locator('[data-module="SERVICE_DESK"]').getByRole('switch', { name: 'On in this hub' }), 10_000), true, 'the desk is not offered under Not in use here');
-  const offered = await notInUse.getByRole('article').getByRole('heading', { level: 3 }).allTextContents();
-  assert.deepEqual([...offered].sort(), ['Planning', 'Posts', 'Service desk', 'Workflows'], 'the settings offer a product in use, a locked one or one the workspace has off');
   const card = (module) => page.locator(`[data-module="${module}"]`);
+  assert.equal(await isShown(card('SERVICE_DESK').getByRole('switch', { name: 'On in this hub' }), 10_000), true, 'the desk is not offered');
+  const offered = await page.getByRole('article').filter({ hasText: 'Not in use here' }).getByRole('heading', { level: 3 }).allTextContents();
+  assert.deepEqual([...offered].sort(), ['Planning', 'Posts', 'Service desk', 'Workflows'], 'the settings offer a product in use, a locked one or one the workspace has off');
+  // One order for every product, in use or not: the desk's switch moves no card (feedback round 1).
+  const products = () => page.locator('[data-module]').evaluateAll((cards) => cards.map((each) => each.getAttribute('data-module')));
+  const before = await products();
+  const deskAt = await card('SERVICE_DESK').boundingBox();
   assert.equal(await card('SERVICE_DESK').getByText('Also adds Workflows', { exact: true }).count(), 1, 'the desk does not say it also adds Workflows');
   assert.equal(await card('POSTS').getByText(/Also adds/).count(), 0, 'Posts says it adds something');
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT'), [], 'something was switched before the switch');
   // By the keyboard: the switch acts at once in a hub, and the server adds Workflows with it.
   await card('SERVICE_DESK').getByRole('switch', { name: 'On in this hub' }).focus();
   await page.keyboard.press('Space');
-  assert.equal(await isShown(page.locator('[data-in-use] [data-module="WORKFLOWS"]')), true, 'Workflows is not in use after the desk');
+  await card('WORKFLOWS').getByText('Not in use here', { exact: true }).waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await card('WORKFLOWS').getByRole('switch', { name: 'On in this hub' }).isChecked(), true, 'Workflows is not in use after the desk');
+  assert.deepEqual(await products(), before, 'switching the desk on moved a card');
+  const deskNow = await card('SERVICE_DESK').boundingBox();
+  assert.equal(deskNow.x, deskAt.x, 'the desk\'s card moved to another column when it was switched on');
+  for (const row of await rowsOfCards(page)) assert.equal(new Set(row).size, 1, 'a row\'s cards differ in height');
   assert.deepEqual(walk.written.filter((each) => each.method === 'PUT').map((each) => [each.path, each.body]), [['/tenant/modules/SERVICE_DESK', { switch: 'ON', hub_id: HOUSE }]]);
   assert.equal(await card('SERVICE_DESK').getByText('Also adds Workflows', { exact: true }).count(), 0, 'the desk in use still says it also adds Workflows');
   assert.deepEqual(walk.errors(), []);

@@ -488,7 +488,7 @@ test('chromium: #s10f at 390×844 - a hub\'s Settings → Products, the base fir
     'Needs Estimates.': planningCard.getByText('Needs Estimates.', { exact: true }),
     'the Wiki\'s 2 changes': wikiCard.getByText('2 changes', { exact: true }),
     'Back to the standard set': wikiCard.getByRole('button', { name: 'Back to the standard set', exact: true }),
-    'Goals under Not in use here': page.locator('[data-not-in-use] [data-module="GOALS"]').getByRole('switch', { name: 'On in this hub' }),
+    'Goals, Not in use here': page.locator('[data-module="GOALS"]').getByText('Not in use here', { exact: true }),
   });
   assert.deepEqual(walk.errors(), []);
 });
