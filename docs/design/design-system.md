@@ -1871,8 +1871,11 @@ fields in at most three titled groups, or one list to choose from with search, o
 beside a short form. *Create page* — more, or steps, or a table, or anything a person may leave
 and come back to. *Record page* — an existing object with lists of its own, opened by its row,
 whose head's *Edit* is a Dialog M of its own fields. A dialog holds no table, no tabs, no second
-dialog except *Discard changes?* and at most one `Disclosure`; M and L are full screen below
-`medium`, with ✕ at the start and the primary in its bar; one that is a step of the page under it
+dialog except *Discard changes?* and at most one `Disclosure`; ✕ or *Cancel*, never both: a
+dialog whose foot holds a way out (*Cancel*, *Close*) draws no ✕, and Escape still closes it; a
+sentence about the answer is the foot's `footnote`, at its start, wrapping and centred on the
+buttons, which stay side by side; M and
+L are full screen below `medium`, with ✕ at the start and the primary in its bar; one that is a step of the page under it
 (`isStep`: a choice made there is the page's at once) has *‹* named in words instead of ✕. A dialog is for doing, a page for
 having. A row carries one quiet verb and a ⋯ menu, destructive acts only there, in a Dialog S or
 a `DangerZone` (PS-6); a long list continues at its foot and says what is shown — *Showing 50 of

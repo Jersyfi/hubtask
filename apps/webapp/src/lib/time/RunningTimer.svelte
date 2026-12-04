@@ -167,7 +167,7 @@
 {/if}
 
 {#if isRecordingUntil}
-  <Dialog bind:isOpen={isRecordingUntil} title={t('app.time.record_until_title')} dismissLabel={t('app.links.cancel')} size="s"
+  <Dialog hasCloseControl bind:isOpen={isRecordingUntil} title={t('app.time.record_until_title')} dismissLabel={t('app.links.cancel')} size="s"
     primary={{ label: t('app.time.record'), isBusy, busyLabel: t('app.time.record'), onclick: () => void recordUntil() }}>
     <Stack gap="150">
       <p class="quiet">{t('app.time.record_until_hint', { day: formatPlainDay(startDay ?? '', messages.locale), start: startClock ?? '' })}</p>

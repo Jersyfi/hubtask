@@ -61,7 +61,8 @@
   }: Props = $props();
 </script>
 
-<Dialog bind:isOpen {title} {dismissLabel} onClose={onKeep}>
+<!-- ✕ is a third answer here, not *Keep*: closing leaves the text unsaved and asks again. -->
+<Dialog bind:isOpen hasCloseControl {title} {dismissLabel} onClose={onKeep}>
   {#snippet actions()}
     <Button onclick={onKeep}>{keepLabel}</Button>
     <Button tone="primary" onclick={onRewrite} disabledReason={rewriteDisabledReason}>{rewriteLabel}</Button>

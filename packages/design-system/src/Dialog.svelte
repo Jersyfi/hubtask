@@ -43,6 +43,12 @@
   // never in a field and never on the destructive primary (`safeAnswer` in focus.ts). A click
   // beside it does not close it: what interrupts on purpose is answered, or closed by ✕ or Escape.
   //
+  // ✕ or *Cancel*, not both: a dialog whose foot draws a way out (`actions`: *Cancel*, *Close*,
+  // *Keep mine*) draws no ✕ in its head; Escape and a click on the backdrop still close it. A foot
+  // that draws no button besides the primary keeps the ✕; one whose only other button is an act
+  // forward (*Discard*, *Open the hub*) keeps it by `hasCloseControl`. A full-screen M or L keeps
+  // its bar's ✕, since its foot goes.
+  //
   // `onDismiss` is asked before the close control, Escape or the backdrop close it. Answering
   // `false` keeps it open, and the caller then opens its *Discard changes?* Dialog S - the one
   // dialog allowed over another. A close by an action never asks.
@@ -77,6 +83,11 @@
      * actions are the way out.
      */
     dismissLabel?: string;
+    /**
+     * Whether the head draws ✕ beside a foot: only where `actions` holds no way out. Without
+     * `actions` the ✕ is drawn wherever `dismissLabel` is.
+     */
+    hasCloseControl?: boolean;
     /** Ran when it closes, however it closed. */
     onClose?: () => void;
     /** A dialog worked in rather than answered - capture - takes the wide measure. Before `size`. */
@@ -101,6 +112,11 @@
     isAlert?: boolean;
     /** The buttons that answer it - *Cancel*; the primary goes into `primary` where there is one. */
     actions?: Snippet;
+    /**
+     * A sentence about the answer - what it records, where it is found afterwards - at the foot's
+     * start, beside the buttons: it wraps and stands centred on them, and the buttons stay side by side.
+     */
+    footnote?: Snippet;
     children: Snippet;
   }
 
@@ -108,6 +124,7 @@
     title,
     isOpen = $bindable(false),
     dismissLabel,
+    hasCloseControl,
     onClose,
     isWide = false,
     size,
@@ -117,6 +134,7 @@
     hangsFrom,
     isAlert = false,
     actions,
+    footnote,
     children,
   }: Props = $props();
 
@@ -292,18 +310,30 @@
           <!-- Not ✕ and not the overlays' one name: leaving a step abandons nothing. -->
           <span class="dismiss"><IconButton icon="chevron-left" label={dismissLabel} size="sm" onclick={() => dismiss()} /></span>
         {:else}
-          <span class="dismiss"><IconButton icon="x" label={closeName() ?? dismissLabel} size="sm" onclick={() => dismiss()} /></span>
+          <span class="dismiss" data-foot-exit={actions && !hasCloseControl ? '' : undefined}><IconButton icon="x" label={closeName() ?? dismissLabel} size="sm" onclick={() => dismiss()} /></span>
         {/if}
       {/if}
     </header>
     <div class="frame"><div class="body" id={bodyId} bind:this={body} {@attach scrollEdges}>{@render children()}</div></div>
     {#if actions || primary}
-      <footer class="actions" bind:this={foot}>
-        {@render actions?.()}
-        {#if primary}
-          <Button tone={primary.tone ?? 'primary'} onclick={primary.onclick} disabledReason={primary.disabledReason} isBusy={primary.isBusy} busyLabel={primary.busyLabel}>
-            {primary.label}
-          </Button>
+      <footer class="actions" bind:this={foot} data-footnote={footnote ? '' : undefined}>
+        {#if footnote}
+          <p class="footnote">{@render footnote()}</p>
+          <div class="answers">
+            {@render actions?.()}
+            {#if primary}
+              <Button tone={primary.tone ?? 'primary'} onclick={primary.onclick} disabledReason={primary.disabledReason} isBusy={primary.isBusy} busyLabel={primary.busyLabel}>
+                {primary.label}
+              </Button>
+            {/if}
+          </div>
+        {:else}
+          {@render actions?.()}
+          {#if primary}
+            <Button tone={primary.tone ?? 'primary'} onclick={primary.onclick} disabledReason={primary.disabledReason} isBusy={primary.isBusy} busyLabel={primary.busyLabel}>
+              {primary.label}
+            </Button>
+          {/if}
         {/if}
       </footer>
     {/if}
@@ -393,6 +423,9 @@
 
   .bar-primary { display: none; }
   .dismiss { display: inline-flex; }
+  /* The ✕ gives way where the foot draws a way out: a button besides the primary. A foot whose
+     answers are all gone - a run that made its change - leaves the ✕ in place. */
+  .panel:has(.actions :global(.button:not([data-tone='primary'], [data-tone='danger']))) .dismiss[data-foot-exit] { display: none; }
 
   /* Below `medium` an M or an L is the whole screen: the close control first, the title, the
      primary at the end of the bar; the foot goes, the bar holds both ways out. An S stays a
@@ -424,6 +457,9 @@
 
     .dialog[data-size='m'] .dismiss,
     .dialog[data-size='l'] .dismiss { order: -1; }
+    /* The foot goes, so the bar's ✕ comes back, whatever the foot held. */
+    .dialog[data-size='m'] .panel:has(.actions) .dismiss[data-foot-exit],
+    .dialog[data-size='l'] .panel:has(.actions) .dismiss[data-foot-exit] { display: inline-flex; }
 
     .dialog[data-size='m'] .bar-primary,
     .dialog[data-size='l'] .bar-primary { display: inline-flex; }
@@ -481,6 +517,17 @@
     justify-content: flex-end;
     gap: var(--sp-100);
   }
+
+  /* With a footnote the foot is two columns: the sentence at the start, wrapping and centred on the
+     buttons, the buttons side by side at the end. */
+  .actions[data-footnote] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--sp-300);
+  }
+  .footnote { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); line-height: var(--lh-normal); }
+  .answers { display: flex; gap: var(--sp-100); justify-content: flex-end; }
 
   /* The foot's one order (page-system §5.1): the ways out first and in the secondary look, the
      one primary at the end, wherever a caller wrote it. */
