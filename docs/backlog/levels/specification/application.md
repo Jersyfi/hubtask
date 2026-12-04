@@ -226,8 +226,7 @@ checks the rank both ways (§2.4).
 
 Decided on 2026-11-25. A product has a **core** that is never an option. The **base** — Lists and
 Notes — is shown as two fixed products marked *Always on*, without a switch, in the concept's
-table, *Administration → Products* and a hub's *Settings → Products*; the ＋ Add sheet does not list
-them. ● is in Hubtask's standard set, ○ is off until added; *collection* marks an option a
+table, *Administration → Products* and a hub's *Settings → Products* (owner's decision, feedback round 1, 2026-12-04: the hub's ＋ Add is gone). ● is in Hubtask's standard set, ○ is off until added; *collection* marks an option a
 collection may leave out.
 
 | Product (key) | Core — never an option | Option | Key | ● / ○ | Collection | Needs | Operations it gates |

@@ -174,7 +174,7 @@ fails a walk kind without its `case` in `apps/webapp/src/lib/data/live.ts`, so S
 | | |
 |---|---|
 | Depends on | S8 |
-| Scope | scenes `#s10f`, `#s10g`, `#s10h`, `#s10i`, `#s10j`; *Administration → Products* with `hubs_using`; a hub's *Settings → Products* with *Started from*; the ＋ Add sheet; a collection's *Customise → From this hub's products*; bundles on an existing hub; approvals without the desk; Insight's screens; Lists and Notes shown as *Always on*; the replica's `setting` record with options |
+| Scope | scenes `#s10f`, `#s10g`, `#s10h`, `#s10i`, `#s10j`; *Administration → Products* with `hubs_using`; a hub's *Settings → Products* with *Started from*; a collection's *Customise → From this hub's products*; bundles on an existing hub; approvals without the desk; Insight's screens; Lists and Notes shown as *Always on*; the replica's `setting` record with options |
 | Checks | WRK-50/6–12, 15, 16, 18 (Lists and Notes *Always on*) (client halves) |
 | Walks | `products`, `bundleexisting`; `approvalsinbox`, `goalswalk`, `admingates` changed |
 | Checkpoint | `make check`; `make e2e SUITES="products bundleexisting approvalsinbox goalswalk admingates"`; review with the comparison; CI by hand |

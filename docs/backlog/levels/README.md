@@ -527,7 +527,7 @@ layers:
 | Layer | What it is | Where a person changes it | Who |
 |---|---|---|---|
 | **Base** | **Lists** and **Notes**, whole, in every hub; shown in the catalogue as two products marked *Always on*, so a person sees what the others build on | nowhere — it is always there; a list's own structure (fields, levels, columns) in *Customise* | — |
-| **Product** | a job with its own things and screens, and a standard it answers; its **core** comes with it and is never an option | the hub's **＋ Add**, the hub's *Settings → Products* | the right to shape the hub, inside what the workspace allows |
+| **Product** | a job with its own things and screens, and a standard it answers; its **core** comes with it and is never an option | the hub's *Settings → Products* | the right to shape the hub, inside what the workspace allows |
 | **Option** | a part of a product that some leave out and others add | the product's card in *Settings → Products*; a collection's *Customise* for the options a collection uses | the right to shape the hub or the collection |
 | **View** | a way to look at entries | the view bar's **＋** | anyone for themselves; for everyone with the right to shape |
 
@@ -705,7 +705,7 @@ step for a page. They are the first candidates for new options of the products a
 
 **The Service desk's need.** The portal is a form on a type (§7.1), so the desk as a product needs
 Workflows with *Types and forms*. Adding the desk adds them and says so before it acts (B-3,
-R-11); the tile in *＋ Add* says "Also adds Workflows". While the desk is on, Workflows and *Types
+R-11); its card in *Settings → Products* says "Also adds Workflows". While the desk is on, Workflows and *Types
 and forms* cannot be taken away (`module.needed`, kept).
 
 **Keys.** The modules keep their keys; *Wiki* and *Whiteboards* are display names of `KNOWLEDGE`
@@ -789,7 +789,7 @@ its synthesis rule numbers in brackets, R-n).
 
 * **The base first.** *Administration → Products* and a hub's *Settings → Products* open with
   Lists and Notes: two cards with a lozenge *Always on*, no switch, and one line each on what they
-  hold, so a person sees what every product builds on. The ＋ Add sheet does not list them.
+  hold, so a person sees what every product builds on.
 * **The core above the options.** Each product's card names its core in one line, *Core: …*, above
   its options; the core has no switch.
 * **Administration → Products** replaces *Modules*. One card per product in a grid: its symbol, its
@@ -809,19 +809,17 @@ its synthesis rule numbers in brackets, R-n).
   An option the workspace does not allow stands greyed with its reason (R-9). A switch that would
   hide what people use — the last product with entries, an option holding data — asks first with
   the verb as its button, *Hide Sprints*, and says that nothing is deleted (R-4).
-* **The hub's ＋ Add** (the last row of the hub's level in the sidebar, for holders of the right):
-  a sheet of the products not yet in use as tiles — symbol, name, one line, what it adds to the
-  sidebar, what it also adds (*Also adds Workflows* on the Service desk) — a search above them,
-  *Add* on each tile as an explicit button, never the whole tile (R-14). *Most used* is Hubtask's
-  fixed order — Posts, Whiteboards, Planning — not a measurement.
-  Added, the product's §2.8 card follows: *Find it here*, *Start with…*, the one setting it still
-  needs. A product in use is one row in the sidebar, its tool on the hub's level (UX-1).
+* **A hub takes a product in its *Settings → Products*** (owner's decision, feedback round 1, 2026-12-04: the hub's ＋ Add is gone): the products not yet in
+  use stand there as cards with their switch, what each also adds (*Also adds Workflows* on the
+  Service desk) said before it acts. Added, the product's §2.8 card follows: *Find it here*, *Start
+  with…*, the one setting it still needs. A product in use is one row in the sidebar, its tool on
+  the hub's level (UX-1); the sidebar offers no row to add one.
 * **A collection's Customise**: one panel, the same sections on every collection — *Fields*,
   *Levels*, *Columns*, *Views*, and *From this hub's products*: the workflow the collection runs,
   where Workflows is in use, and the hub's options marked *collection*, each a switch. A dependency is an inline message before the switch acts (*Sprints
   also adds Estimates*, R-11).
 * **The view bar's ＋**: list, board, timeline, calendar, tree; *For me* or *For everyone*.
-* **What a person who may not shape sees**: no ＋ Add, no switches, no greyed offers — nothing they
+* **What a person who may not shape sees**: no switches, no greyed offers — nothing they
   cannot act on (P-05). Locked items are shown only to those who could ask about them.
 * **Not taken:** R-18's personal arrangement of the sidebar; ADR-0100 decision 4 keeps a hub's
   tools in one order for everyone, and this concept does not change that.
@@ -835,7 +833,7 @@ its synthesis rule numbers in brackets, R-n).
 
 | Risk | Answer |
 |---|---|
-| **Overwhelm** | A newcomer meets one list, one note and one ＋. The ＋ Add sheet shows eleven products, not forty parts, each with its core; options stay folded in the product's card until somebody opens it. No wizard, nothing to decide before the first entry (P-17). No spotlight tour beyond the existing tour (`tour.ts:49-99`, at most eleven steps), whose steps the inventory of stage S0 (§13) checks against the base (R-17). |
+| **Overwhelm** | A newcomer meets one list, one note and one ＋. *Settings → Products* shows eleven products, not forty parts, each with its core; options stay folded in the product's card until somebody opens it. No wizard, nothing to decide before the first entry (P-17). No spotlight tour beyond the existing tour (`tour.ts:49-99`, at most eleven steps), whose steps the inventory of stage S0 (§13) checks against the base (R-17). |
 | **Nobody finds it** | A product is offered where the need shows, and only to a person who may shape the hub: a note offers *Add a page below — adds the Wiki*; where Workflows is allowed, an entry with many steps offers levels; the search answers "sprints" with *Add Planning with Sprints to …*; *More in Hubtask* on Today. |
 | **Every hub differs** | A **bundle** is a named set of products and options with their settings — every template and preset is one. A bundle is added to a new hub or to an existing one: it shows what it adds as a list of its parts (R-15), adds only what is missing, overwrites nothing, and previews what it changes on existing entries ("Existing tasks become: Story", §4.2). Where it came from is the applied template's record that exists (`config_hub_template_use`, `template@version`, the three-way comparison of `configuration.md` §8). There is no act that takes a bundle off: each product and option it added is switched off on its own (B-4), and a hub's *Settings → Products* names, per product, the bundle it came from. A workspace may lock products and options so every hub has them or none does (§7.6). |
 
@@ -1061,9 +1059,10 @@ order, and loses nothing by leaving one out.
 4. Columns are added to a collection and taken away again; the list and every other view stay.
 5. A hub adds Posts and nothing else, and the posts are written, published, read, confirmed and
    answered.
-6. A hub adds a product from *＋ Add* and gets the workspace's standard set of its options; it adds
-   or leaves out each option in *Settings → Products*; an option or product that needs another
-   adds that one and says so first — the Service desk's tile says "Also adds Workflows" —, and the
+6. A hub switches a product on in its *Settings → Products*, never from a row of its sidebar, and
+   gets the workspace's standard set of its options; it adds or leaves out each option there; an
+   option or product that needs another adds that one and says so first — the Service desk's card
+   says "Also adds Workflows" —, and the
    needed one is not taken away while used (`module.needed`).
 7. A collection leaves out an option marked *collection* that its hub uses, and never uses one its
    hub does not (`module.option_not_in_hub`).
@@ -1076,9 +1075,8 @@ order, and loses nothing by leaving one out.
 10. The workspace's administrator changes a product's standard set in the block *Standard set for
     new hubs* and saves it; the *Allowed* switches above it act at once. A hub switching the
     product on afterwards gets the changed set; no hub using it changes.
-11. A person without the right to shape a place sees, for it, no *＋ Add*, no switch in *Settings
-    → Products*, no *For everyone* under the view bar's ＋ and no *Customise*, and no product or
-    option greyed.
+11. A person without the right to shape a place sees, for it, no switch in *Settings → Products*,
+    no *For everyone* under the view bar's ＋ and no *Customise*, and no product or option greyed.
 12. A bundle added to an existing hub lists what it adds, adds only what is missing and overwrites
     nothing; afterwards *Settings → Products* names the bundle each product came from.
 13. A hub or a workspace that had a module on before this release works afterwards as before: every
@@ -1096,7 +1094,7 @@ order, and loses nothing by leaving one out.
     `goals.public_roadmaps`, and *Verification* is an option of its own; a value stored before this
     release is in force afterwards, and a hub that held *Drafts and verification* holds both.
 18. *Administration → Products* and *Settings → Products* show Lists and Notes first, *Always on*,
-    without a switch, and the ＋ Add sheet does not list them. A note and a board are exported,
+    without a switch. A note and a board are exported,
     copied and moved to another hub after a pre-check that names what would change; an object is
     exported and copied, a goal copied; an export of notes, boards, objects and time records works
     while their product is off, within the reader's rights.

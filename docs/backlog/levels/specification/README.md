@@ -297,7 +297,7 @@ proves it. Test paths are new files unless an existing one is named; walks are u
 | UC-WRK-50/3 drops | application D-15, §2.7 | S2, S7 | `BoardDrop_test.go`; `DropItemOnGroup_test.go`; `boarddrops` walk |
 | UC-WRK-50/4 columns added and removed | contract §6.2 | S2, S7 | `AddColumns_test.go`; `freeviews` walk |
 | UC-WRK-50/5 Posts alone | application §3.4 | S3, S10 | `knowledge/Posts_test.go`; `posts` walk |
-| UC-WRK-50/6 ＋ Add, options, needs | application §3.1, §3.2 | S3, S9 | `Module_test.go`; `products` walk |
+| UC-WRK-50/6 Settings → Products, options, needs | application §3.1, §3.2 | S3, S9 | `Module_test.go`; `products` walk |
 | UC-WRK-50/7 a collection leaves out | application §3.2 step 6 | S3, S9 | `collection_options_test.go`; `products` walk |
 | UC-WRK-50/8 off hides, asks first | contract §7.2 reach; clients §1 scene 18 | S3, S9 | `test/integration/option_off_keeps_data_test.go`; `products` walk |
 | UC-WRK-50/9 allowed and locked through every door | security §2 | S3, S9 | `option_lock_doors_test.go`; `admingates` walk |
