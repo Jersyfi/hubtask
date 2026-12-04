@@ -1,29 +1,38 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // Whom the view follows, said at the top in their colour (W-5).
+  // Whom the view follows, under the top islands, with *Stop* (W-5, §10.4, scene present): brought
+  // by someone's *Bring everyone to me*, the focus goes to *Stop*, so a key press leaves at once.
+  import { Avatar, Button, CanvasIsland } from '@hubtask/design-system/components';
+  import { tick } from 'svelte';
+
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { Presence } from '../store/presence.svelte.ts';
 
-  const { presence }: { presence: Presence } = $props();
+  /** `isAfterSession`: the session bar stands under the islands too, so this stands under it. */
+  const { presence, isAfterSession }: { presence: Presence; isAfterSession: boolean } = $props();
+  let stop = $state<HTMLElement | null>(null);
+
+  $effect(() => {
+    if (presence.brought === 0) return;
+    void tick().then(() => stop?.querySelector('button')?.focus({ preventScroll: true }));
+  });
 </script>
 
 {#if presence.followed}
-  <p class="follow-note" data-board-following>{t('app.whiteboards.following_note', { name: presence.followed.name })}</p>
+  <CanvasIsland corner="top-center" class={['follow-bar', isAfterSession && 'after-session']} label={t('app.whiteboards.following_label')} data-board-following>
+    <Avatar name={presence.followed.name} size="sm" />
+    <span class="words">{t('app.whiteboards.following_note', { name: presence.followed.name })}</span>
+    <span class="stop" bind:this={stop}><Button size="sm" onclick={() => (presence.following = undefined)}>{t('app.whiteboards.follow_stop')}</Button></span>
+  </CanvasIsland>
 {/if}
 
 <style>
-  .follow-note {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline: 0;
-    margin: 0 auto;
-    inline-size: fit-content;
-    padding: var(--sp-025) var(--sp-150);
-    border-radius: 0 0 var(--r-md) var(--r-md);
-    background: var(--follow);
-    color: var(--text-inverse);
-    font-size: var(--fs-075);
-    font-weight: var(--fw-semibold);
+  :global(.canvas-island.follow-bar[data-board-following]) {
+    inset-block-start: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-200));
+    gap: var(--sp-100);
+    padding-inline-start: var(--sp-100);
   }
+  :global(.canvas-island.follow-bar.after-session[data-board-following]) { inset-block-start: calc(2 * (var(--sp-200) + var(--density-control-md-min)) + var(--sp-200)); }
+  .words { font-size: var(--fs-090); font-weight: var(--fw-semibold); }
 </style>

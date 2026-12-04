@@ -79,7 +79,7 @@
       : { id: 'mode:list', label: t('app.whiteboards.show_list'), icon: 'list' as const, hasSeparatorBefore: true },
     ...(viewport.isCompact
       ? [
-          { id: 'session', label: t('app.whiteboards.moderate'), icon: 'timer' as const },
+          ...(writable ? [{ id: 'session', label: t('app.whiteboards.moderate'), icon: 'timer' as const }] : []),
           { id: 'history', label: t('app.whiteboards.history'), icon: 'rotate-ccw-clock' as const },
         ]
       : []),

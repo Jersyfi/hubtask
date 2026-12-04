@@ -6,6 +6,7 @@
   import { lineLook, outlinePath, textSizeOf, turnTransform, wordsBox, wordsTop, type Element } from '@hubtask/whiteboard';
 
   import type { RenderContext } from './context.ts';
+  import CoverMark from './CoverMark.svelte';
   import Words from './Words.svelte';
 
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
@@ -20,7 +21,10 @@
     style:stroke={ctx.tokenInk(e.stroke_token)}
   />
   {#if ctx.editing !== e.id && e.text}
-    {@const detail = ctx.detail(textSizeOf(e), Math.min(e.width, e.height))}
+    {@const isCovered = ctx.covered?.(e) ?? false}
+    {@const far = ctx.detail(textSizeOf(e), Math.min(e.width, e.height))}
+    {@const detail = isCovered && far === 'words' ? 'bars' : far}
+    {#if isCovered && far === 'words'}<CoverMark x={wordsBox(e).left} y={wordsBox(e).top + 12} />{/if}
     {#if detail !== 'none'}
       {@const layout = ctx.layout(e, detail)}
       <Words {layout} originX={wordsBox(e).left} originY={wordsTop(e, layout)} {detail} isLive={ctx.isInteractive !== false} needsModifier={ctx.isWritable} />

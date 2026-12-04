@@ -1,87 +1,111 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // The session's part of the pane (research §4.2): a vote and the timer, started and ended here.
-  import { Button, Checkbox, Inline, Select, Stack } from '@hubtask/design-system/components';
+  // *Moderate*, a writer's part of the pane (`specification-client.md` §10.1, scene session): the
+  // timer with its sound, the vote, private mode and *Bring everyone to me*, each a section with its
+  // glyph and, while it runs, its state.
+  import { Button, Icon, IconButton, ProgressBar, Select, Stack, StateLozenge, Switch } from '@hubtask/design-system/components';
+  import type { IconName } from '@hubtask/design-system/icons';
   import type { Element } from '@hubtask/whiteboard';
 
   import { clockOf } from '../../../data/whiteboards.svelte.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
+  import type { Presence } from '../../store/presence.svelte.ts';
   import type { SessionState } from '../../store/sessionstate.svelte.ts';
-  import { topResults } from '../../store/votes.ts';
+  import { eligibleVoters, topResults } from '../../store/votes.ts';
 
-  const { store, sessionState }: { store: BoardStore; sessionState: SessionState } = $props();
-  const writable = $derived(store.writable);
+  const { store, sessionState, presence }: { store: BoardStore; sessionState: SessionState; presence: Presence } = $props();
   const session = $derived(store.session);
-  const chosen = $derived(store.chosen);
   const voting = $derived(sessionState.voting);
   const results = $derived(sessionState.results);
-  const timerState = $derived(sessionState.timer);
   const remaining = $derived(sessionState.remaining);
-  const votesLeft = $derived(sessionState.votesLeft);
   const resultsShown = $derived(topResults(results.counts, store.byId));
+  const eligible = $derived(eligibleVoters(results.voters, presence.peers.filter((peer) => peer.writes).length + 1));
+  const timerWord = $derived(!remaining ? '' : remaining.running ? 'running' : remaining.left === 0 ? 'up' : 'paused');
 </script>
 
-<Stack gap="150">
-  {#if voting || writable}
-    <Stack gap="050">
-      <h3 class="heading">{t('app.whiteboards.voting')}</h3>
-      {#if voting?.open}
-        <p class="quiet">{t(voting.anonymous ? 'app.whiteboards.voting_open_anonymous' : 'app.whiteboards.voting_open', { remaining: String(votesLeft), count: String(voting.perPerson) })}</p>
-        {#if writable && chosen}
-          <Inline gap="050">
-            <Button size="sm" tone="secondary" icon="star" disabledReason={votesLeft > 0 ? undefined : t('app.whiteboards.no_votes_left')} onclick={() => sessionState.vote(chosen.id)}>{t('app.whiteboards.vote')}</Button>
-            {#if sessionState.myVotes.includes(chosen.id)}
-              <Button size="sm" tone="subtle" onclick={() => sessionState.unvote(chosen.id)}>{t('app.whiteboards.unvote')}</Button>
-            {/if}
-          </Inline>
+{#snippet head(icon: IconName, title: string, state?: string)}
+  <div class="head">
+    <Icon name={icon} size="sm" />
+    <h3 class="heading">{title}</h3>
+    {#if state}<StateLozenge label={state} tone="info" size="sm" />{/if}
+  </div>
+{/snippet}
+
+<Stack gap="200">
+  <section class="section" data-session-section="timer">
+    {@render head('timer', t('app.whiteboards.timer'), remaining?.running ? t('app.whiteboards.session_running') : remaining && remaining.left > 0 ? t('app.whiteboards.session_paused') : undefined)}
+    {#if remaining}
+      <div class="row">
+        <span class="clock" role="timer" aria-label={t('app.whiteboards.timer_left', { time: clockOf(remaining.left) })}>{clockOf(remaining.left)}</span>
+        <span class="quiet small grow">{t(`app.whiteboards.timer_of_${timerWord}`, { length: clockOf(sessionState.timer?.length ?? 0) })}</span>
+        {#if remaining.running}
+          <IconButton size="sm" icon="pause" label={t('app.whiteboards.timer_pause')} onclick={() => session.pauseTimer(Date.now())} />
+        {:else if remaining.left > 0}
+          <IconButton size="sm" icon="play" label={t('app.whiteboards.timer_resume')} onclick={() => session.resumeTimer(Date.now())} />
         {/if}
-        {#if writable}<Button size="sm" tone="subtle" onclick={() => session.endVoting()}>{t('app.whiteboards.voting_end')}</Button>{/if}
-      {:else if writable}
-        <Inline gap="050" align="end">
-          <Select size="sm" label={t('app.whiteboards.votes_per_person')} bind:value={sessionState.votesPerPerson} options={['1', '2', '3', '5', '10'].map((n) => ({ value: n, label: n }))} />
-          <Checkbox label={t('app.whiteboards.anonymous')} bind:checked={sessionState.isAnonymous} />
-        </Inline>
-        <Button size="sm" tone="secondary" icon="star" onclick={() => sessionState.startVoting()}>{t('app.whiteboards.voting_start')}</Button>
-      {/if}
-      {#if voting}
-        <p class="quiet">{t('app.whiteboards.voters', { count: String(results.voters) })}</p>
-        <ol class="choices" aria-label={t('app.whiteboards.results')}>
-          {#each resultsShown as row (row.id)}
-            <li><button type="button" class="choice" onclick={() => row.element && store.choose([row.element.id])}>{row.count} · {store.wordsOf(row.element as Element) || t(`app.whiteboards.kind_${(row.element as Element).kind.toLowerCase()}`)}</button></li>
-          {/each}
-        </ol>
-        {#if writable && !voting.open}<Button size="sm" tone="subtle" onclick={() => session.clearVoting()}>{t('app.whiteboards.voting_clear')}</Button>{/if}
-      {/if}
-    </Stack>
-  {/if}
-  {#if timerState || writable}
-    <Stack gap="050">
-      <h3 class="heading">{t('app.whiteboards.timer')}</h3>
-      {#if remaining}
-        <p class="quiet">{remaining.running ? t('app.whiteboards.timer_left', { time: clockOf(remaining.left) }) : remaining.left === 0 ? t('app.whiteboards.time_up') : t('app.whiteboards.timer_paused', { time: clockOf(remaining.left) })}</p>
-      {/if}
-      {#if writable}
-        <Inline gap="050" align="end">
-          {#if !remaining || (!remaining.running && remaining.left === 0)}
-            <Select size="sm" label={t('app.whiteboards.timer_minutes')} bind:value={sessionState.timerMinutes} options={['1', '3', '5', '10', '15', '30'].map((n) => ({ value: n, label: n }))} />
-            <Button size="sm" tone="secondary" icon="clock" onclick={() => session.startTimer(Number(sessionState.timerMinutes) * 60 * 1000, Date.now())}>{t('app.whiteboards.timer_start')}</Button>
-          {:else if remaining.running}
-            <Button size="sm" tone="subtle" icon="pause" onclick={() => session.pauseTimer(Date.now())}>{t('app.whiteboards.timer_pause')}</Button>
-          {:else}
-            <Button size="sm" tone="subtle" icon="play" onclick={() => session.resumeTimer(Date.now())}>{t('app.whiteboards.timer_resume')}</Button>
-          {/if}
-          {#if remaining}<Button size="sm" tone="subtle" onclick={() => session.stopTimer()}>{t('app.whiteboards.timer_stop')}</Button>{/if}
-        </Inline>
-      {/if}
-    </Stack>
-  {/if}
+        <Button size="sm" tone="subtle" icon="plus" onclick={() => sessionState.addMinute()}>{t('app.whiteboards.timer_minute')}</Button>
+        <IconButton size="sm" icon="square" label={t('app.whiteboards.timer_stop')} onclick={() => session.stopTimer()} />
+      </div>
+    {:else}
+      <div class="row end">
+        <Select size="sm" label={t('app.whiteboards.timer_minutes')} bind:value={sessionState.timerMinutes} options={['1', '3', '5', '10', '15', '30'].map((n) => ({ value: n, label: n }))} />
+        <Button size="sm" tone="secondary" icon="timer" onclick={() => session.startTimer(Number(sessionState.timerMinutes) * 60 * 1000, Date.now())}>{t('app.whiteboards.timer_start')}</Button>
+      </div>
+    {/if}
+    <Switch label={t('app.whiteboards.timer_sound')} hint={t('app.whiteboards.timer_sound_hint')} checked={sessionState.isSoundOn} onchange={(event) => sessionState.setSound(event.currentTarget.checked)} />
+  </section>
+
+  <section class="section" data-session-section="vote">
+    {@render head('vote', t('app.whiteboards.voting'), voting?.open ? t('app.whiteboards.session_running') : voting ? t('app.whiteboards.vote_ended') : undefined)}
+    {#if voting?.open}
+      <p class="small">{t('app.whiteboards.voting_per_person', { count: voting.perPerson })}</p>
+      <Switch label={t('app.whiteboards.voting_shown_at_end')} hint={t('app.whiteboards.voting_shown_at_end_hint')} checked={voting.shownAtEnd} disabledReason={t('app.whiteboards.vote_fixed')} />
+      <Switch label={t('app.whiteboards.anonymous')} checked={voting.anonymous} disabledReason={t('app.whiteboards.vote_fixed')} />
+      <ProgressBar size="sm" label={t('app.whiteboards.voting')} value={eligible > 0 ? Math.round((results.voters / eligible) * 100) : 0} valueLabel={t('app.whiteboards.voted_of', { voters: String(results.voters), count: String(eligible) })} />
+      <p class="quiet small">{t('app.whiteboards.votes_where')}</p>
+      <Button tone="primary" onclick={() => session.endVoting()}>{t('app.whiteboards.vote_show')}</Button>
+    {:else if voting}
+      <p class="quiet small">{t('app.whiteboards.voters', { count: String(results.voters) })}</p>
+      <ol class="choices" aria-label={t('app.whiteboards.results')}>
+        {#each resultsShown as row (row.id)}
+          <li><button type="button" class="choice" onclick={() => row.element && store.choose([row.element.id])}>{row.count} · {store.wordsOf(row.element as Element) || t(`app.whiteboards.kind_${(row.element as Element).kind.toLowerCase()}`)}</button></li>
+        {/each}
+      </ol>
+      <div><Button size="sm" tone="subtle" onclick={() => session.clearVoting()}>{t('app.whiteboards.voting_clear')}</Button></div>
+    {:else}
+      <Select size="sm" label={t('app.whiteboards.votes_per_person')} bind:value={sessionState.votesPerPerson} options={['1', '2', '3', '5', '10'].map((n) => ({ value: n, label: n }))} />
+      <Switch label={t('app.whiteboards.voting_shown_at_end')} hint={t('app.whiteboards.voting_shown_at_end_hint')} bind:checked={sessionState.isShownAtEnd} />
+      <Switch label={t('app.whiteboards.anonymous')} bind:checked={sessionState.isAnonymous} />
+      <div><Button size="sm" tone="secondary" icon="vote" onclick={() => sessionState.startVoting()}>{t('app.whiteboards.voting_start')}</Button></div>
+    {/if}
+  </section>
+
+  <section class="section" data-session-section="private">
+    {@render head('eye-off', t('app.whiteboards.private'), sessionState.privacy ? t('app.whiteboards.session_running') : undefined)}
+    <Switch label={t('app.whiteboards.private_switch')} checked={!!sessionState.privacy} onchange={(event) => sessionState.setPrivate(event.currentTarget.checked, store.model)} />
+    <p class="quiet small">{t('app.whiteboards.private_honest')}</p>
+  </section>
+
+  <section class="section" data-session-section="bring">
+    {@render head('locate-fixed', t('app.whiteboards.bring'))}
+    <p class="quiet small">{t('app.whiteboards.bring_hint')}</p>
+    <div><Button size="sm" icon="locate-fixed" onclick={() => presence.summon()}>{t('app.whiteboards.bring_act')}</Button></div>
+  </section>
 </Stack>
 
 <style>
-  .heading { margin: 0; font-size: var(--fs-100); font-weight: var(--fw-semibold); }
-  .quiet { margin: 0; color: var(--text-secondary); }
+  .section { display: grid; gap: var(--sp-100); }
+  .section + .section { padding-block-start: var(--sp-200); border-block-start: var(--bw-hairline) solid var(--border-subtle); }
+  .head { display: flex; align-items: center; gap: var(--sp-100); }
+  .heading { flex: 1 1 auto; margin: 0; font-size: var(--fs-100); font-weight: var(--fw-semibold); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
+  .row.end { align-items: end; }
+  .grow { flex: 1 1 auto; }
+  .clock { font-family: var(--font-mono); font-size: var(--fs-200); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; color: var(--text-primary); }
+  .small { margin: 0; font-size: var(--fs-090); }
+  .quiet { color: var(--text-secondary); }
   .choices { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-025); }
   .choice { all: unset; cursor: pointer; padding: var(--sp-050); border-radius: var(--r-sm); color: var(--text-primary); }
   .choice:hover, .choice:focus-visible { background: var(--bg-surface-hover); }

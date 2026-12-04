@@ -1,0 +1,321 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// A session on a board with two or three people at once (UC-CNV-05 checks 5, 6, 7, 8 and 9,
+// UC-CNV-01 check 11's vote keys): a vote shown at the end, given and taken back by the bar and by
+// + and −; private mode covering and revealing; presenting by its keys with the trail the others
+// see; *Bring everyone to me*; the timer's sound and its mute; a reader without *Moderate*.
+//
+// Each person is a browser context of their own. The realtime socket is played by the test as a
+// relay: every page gets the server's hand-out of the drawing, and what one page sends reaches the
+// others, as the server relays the live document's updates and awareness. Chromium only.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join, dirname } from 'node:path';
+
+import { Board, Doc } from '@hubtask/whiteboard';
+
+import { sharedChromium } from './browser.mjs';
+
+import { serve } from './serve.mjs';
+import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+
+const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const served = await serve(DIST);
+test.after(() => served.close());
+
+const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000b0f7';
+const READER = { ...OTHER, id: '01a0e2e0-0000-7000-8000-000000000013', display_name: 'Clara Neumann', email: 'c@example.invalid' };
+const ELEMENTS = [
+  { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 420, height: 300, text: 'Went well', slide: 1 },
+  { id: 'f2', kind: 'FRAME', x: 600, y: 0, width: 420, height: 300, text: 'Next time', slide: 2 },
+  { id: 's1', kind: 'STICKY', x: 20, y: 40, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' },
+  { id: 's2', kind: 'STICKY', x: 620, y: 40, width: 180, height: 150, text: 'Review earlier', color_token: 'blue' },
+];
+const board = (writable) => ({
+  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: ELEMENTS.length, elements: ELEMENTS, writable, trashed_at: null,
+  scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0,
+  created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
+});
+
+function varUint(n) {
+  const out = [];
+  while (n > 0x7f) { out.push(0x80 | (n & 0x7f)); n = Math.floor(n / 128); }
+  out.push(n);
+  return out;
+}
+const Y = await import(pathToFileURL(createRequire(import.meta.resolve('@hubtask/whiteboard')).resolve('yjs').replace(/\.cjs$/, '.mjs')).href);
+/** The server's hand-out of a drawing that holds these objects: its updates, then its state vector. */
+function drawingOf(elements) {
+  const doc = new Doc();
+  new Board(doc).seed(elements);
+  const update = Y.encodeStateAsUpdate(doc);
+  const vector = Y.encodeStateVector(doc);
+  return [Buffer.from([0, 1, ...varUint(update.length), ...update]), Buffer.from([0, 0, ...varUint(vector.length), ...vector])];
+}
+
+/**
+ * The people of one session, each in a context of their own, joined by the relay. A person is
+ * `{ account, writable, width, height }`; the first is the moderator.
+ */
+async function session(browser, people, { clock = false } = {}) {
+  const sockets = [];
+  // The last awareness each page told, handed to a page that comes later, as the server keeps them.
+  const told = [];
+  const drawing = drawingOf(ELEMENTS);
+  const opened = [];
+  for (const [index, person] of people.entries()) {
+    const { page, context, failures } = await signedIn(browser, person.width ?? 1440, person.height ?? 900);
+    if (clock) await page.clock.install();
+    await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+      sockets[index] = ws;
+      ws.onMessage((message) => {
+        if (message[0] === 1) told[index] = message;
+        for (const [other, socket] of sockets.entries()) if (other !== index) socket?.send(message);
+      });
+      for (const message of drawing) ws.send(message);
+      for (const [other, message] of told.entries()) if (other !== index && message) ws.send(message);
+    });
+    await context.unroute('**/api/v1/**');
+    await context.route('**/api/v1/**', (route) => {
+      const request = route.request();
+      const at = new URL(request.url()).pathname;
+      if (at.endsWith('/api/v1/accounts/me')) return route.fulfill({ json: person.account });
+      if (at.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') return route.fulfill({ json: board(person.writable) });
+      if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board(person.writable) });
+      if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+      if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [board(person.writable)] } });
+      if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+      if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+      return stub(route);
+    });
+    await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+    await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
+    opened.push({ page, context, failures });
+  }
+  // Everyone knows the others: each page shows who else is here once their awareness arrived.
+  if (people.length > 1) for (const { page } of opened) await page.locator('[data-board-here]').waitFor({ timeout: 10_000 });
+  return opened;
+}
+
+/** Where a board point is on a page's screen, read from the canvas's viewBox. */
+async function screenOf(page, x, y) {
+  const canvas = page.getByRole('application');
+  const [vx, vy, vw, vh] = (await canvas.getAttribute('viewBox')).split(/\s+/).map(Number);
+  const area = await canvas.boundingBox();
+  return { x: area.x + ((x - vx) / vw) * area.width, y: area.y + ((y - vy) / vh) * area.height };
+}
+async function chooseNote(page, id) {
+  const at = await page.getByRole('application').locator(`g.object[data-id=${id}]`).boundingBox();
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await page.getByRole('application').locator(`g.object.chosen[data-id=${id}]`).waitFor({ timeout: 5_000 });
+}
+const marks = (page, kind) => page.getByRole('application').locator(`[data-board-votes=${kind}]`);
+const sessionBar = (page) => page.locator('[data-board-session]');
+const close = (people) => Promise.all(people.map(({ context }) => context.close()));
+
+test('chromium: a vote shown at the end shows each person their own votes and how many voted, given and taken back by the bar and by + and −, and everyone\'s at the end (UC-CNV-05 check 5, UC-CNV-01 check 11)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }, { account: READER, writable: false }]);
+  t.after(() => close(people));
+  const [moderator, participant, reader] = people.map(({ page }) => page);
+
+  // A reader has no *Moderate* (§11.6).
+  assert.equal(await reader.locator('[data-board-sheet=session]').count(), 0, 'a reader sees Moderate');
+
+  await moderator.locator('[data-board-sheet=session]').click();
+  const pane = moderator.locator('[data-board-part=session]');
+  assert.equal(await pane.getByRole('switch', { name: 'Show the votes only at the end' }).isChecked(), true, 'show at the end is not on by default');
+  await pane.getByRole('button', { name: 'Start a vote' }).click();
+  for (const page of [participant, reader]) await sessionBar(page).getByText('Vote · shown at the end').waitFor({ timeout: 10_000 });
+  assert.ok((await pane.textContent()).includes("The votes are in the board's document, which everyone here has open."), 'the pane does not say where the votes are');
+
+  // The participant votes by the bar's Vote: their own mark, nobody else's count.
+  await chooseNote(participant, 's1');
+  const bar = participant.locator('[data-board-bar]');
+  assert.deepEqual((await bar.locator('[data-bar]').evaluateAll((parts) => parts.map((part) => part.getAttribute('data-bar')))).slice(0, 2), ['vote.give', 'colour'], 'the bar does not start with Vote');
+  await bar.getByRole('button', { name: 'Vote', exact: true }).click();
+  await marks(participant, 'mine').getByText('yours').waitFor({ timeout: 5_000 });
+  await sessionBar(participant).getByText('You: 2 of 3 votes left · 1 of 2 voted').waitFor({ timeout: 5_000 });
+  // Take back stands where the person voted.
+  await bar.getByRole('button', { name: 'Take back' }).click();
+  await marks(participant, 'mine').waitFor({ state: 'detached', timeout: 5_000 });
+  await bar.getByRole('button', { name: 'Vote', exact: true }).click();
+  await marks(participant, 'mine').waitFor({ timeout: 5_000 });
+
+  // The moderator votes by + and −, on the chosen object; V stays the select tool and votes nothing (S-13).
+  await sessionBar(moderator).getByText('1 of 2 voted').waitFor({ timeout: 5_000 });
+  assert.equal(await marks(moderator, 'all').count() + await marks(moderator, 'mine').count(), 0, 'another person\'s vote shows while the votes are shown at the end');
+  await chooseNote(moderator, 's1');
+  await moderator.keyboard.press('v');
+  assert.equal(await marks(moderator, 'mine').count(), 0, 'V voted');
+  await moderator.keyboard.press('+');
+  await marks(moderator, 'mine').getByText('yours').waitFor({ timeout: 5_000 });
+  await moderator.keyboard.press('+');
+  await marks(moderator, 'mine').getByText('2 yours').waitFor({ timeout: 5_000 });
+  await moderator.keyboard.press('-');
+  await marks(moderator, 'mine').getByText('yours', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await marks(participant, 'mine').getByText('yours', { exact: true }).count(), 1, 'the participant saw the moderator\'s vote');
+
+  // The reader reads how many voted and gives no vote.
+  await sessionBar(reader).getByText('2 of 2 voted').waitFor({ timeout: 5_000 });
+  await chooseNote(reader, 's1');
+  await reader.keyboard.press('+');
+  assert.equal(await reader.locator('[data-board-bar]').count(), 0, 'a reader has a bar');
+  assert.equal(await marks(reader, 'all').count() + await marks(reader, 'mine').count(), 0, 'a reader sees counts while the votes are shown at the end');
+
+  // At the end everyone sees everyone's count, the most voted ringed, and the bar names it.
+  await sessionBar(moderator).getByRole('button', { name: 'End and show' }).click();
+  for (const page of people.map((each) => each.page)) {
+    await marks(page, 'all').getByText('2', { exact: true }).waitFor({ timeout: 5_000 });
+    await page.getByRole('application').locator('[data-board-most-voted]').waitFor({ timeout: 5_000 });
+    await sessionBar(page).getByText('Vote ended · 2 voted').waitFor({ timeout: 5_000 });
+    await sessionBar(page).getByText('Most votes: “Pairing worked” · 2').waitFor({ timeout: 5_000 });
+  }
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+test('chromium: private mode covers what the others put until Reveal, and the pane says the words are not secret (UC-CNV-05 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }, { account: READER, writable: false }]);
+  t.after(() => close(people));
+  const [moderator, participant, reader] = people.map(({ page }) => page);
+
+  await moderator.locator('[data-board-sheet=session]').click();
+  const pane = moderator.locator('[data-board-part=session]');
+  assert.ok((await pane.textContent()).includes('Covering is a courtesy of the screen, not a secret.'), 'the pane does not say it honestly');
+  await pane.getByRole('switch', { name: 'New notes show their words only to the person who writes them' }).check();
+  await sessionBar(participant).getByText('Only you see your new notes until Jérôme reveals them.').waitFor({ timeout: 10_000 });
+
+  // The participant puts a note and writes in it: on their screen the words, on everyone else's bars.
+  const canvas = participant.getByRole('application');
+  await canvas.focus();
+  await participant.keyboard.press('n');
+  await participant.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await participant.waitForFunction(() => !!document.activeElement?.closest('.editor'), null, { timeout: 5_000 });
+  await participant.keyboard.type('Secret plan');
+  await participant.keyboard.press('Escape');
+  await canvas.getByText('Secret plan').waitFor({ timeout: 5_000 });
+  for (const page of [moderator, reader]) {
+    await page.getByRole('application').locator('[data-board-covered]').waitFor({ timeout: 10_000 });
+    assert.equal(await page.getByRole('application').getByText('Secret plan').count(), 0, 'covered words are drawn');
+  }
+  assert.equal(await canvas.locator('[data-board-covered]').count(), 0, 'the maker sees their own words covered');
+  // An earlier note stays readable.
+  assert.equal(await moderator.getByRole('application').getByText('Pairing worked').count(), 1);
+
+  await sessionBar(moderator).getByRole('button', { name: 'Reveal' }).click();
+  await participant.getByText('Revealed. Every note shows its words.').first().waitFor({ timeout: 10_000 });
+  for (const page of [moderator, reader]) await page.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+test('chromium: Present shows the frames without the chrome, stepped by its keys with a counter, the pointer\'s trail reaching the others, and Esc ends it (UC-CNV-05 check 7)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
+  t.after(() => close(people));
+  const [presenter, watcher] = people.map(({ page }) => page);
+
+  await presenter.locator('[data-board-present]').click();
+  const counter = presenter.locator('[data-board-presenting]');
+  await counter.getByText('1 / 2').waitFor({ timeout: 5_000 });
+  assert.equal(await presenter.locator('[data-board-island]').count(), 0, 'the islands stand while presenting');
+  assert.equal(await presenter.locator('[data-board-sheet=session]').count(), 0);
+  await presenter.getByRole('application').locator('[data-board-spotlight]').waitFor();
+  await presenter.keyboard.press('ArrowRight');
+  await counter.getByText('2 / 2').waitFor({ timeout: 5_000 });
+  await presenter.keyboard.press('Home');
+  await counter.getByText('1 / 2').waitFor({ timeout: 5_000 });
+  await presenter.keyboard.press(' ');
+  await counter.getByText('2 / 2').waitFor({ timeout: 5_000 });
+  await presenter.keyboard.press('PageUp');
+  await counter.getByText('1 / 2').waitFor({ timeout: 5_000 });
+  await presenter.keyboard.press('End');
+  await counter.getByText('2 / 2').waitFor({ timeout: 5_000 });
+  // The frame shown stands in the middle of the board.
+  await presenter.waitForFunction(async () => {
+    const frame = document.querySelector('[data-id=f2]')?.getBoundingClientRect();
+    const stage = document.querySelector('[role=application]')?.getBoundingClientRect();
+    return !!frame && !!stage && Math.abs(frame.x + frame.width / 2 - (stage.x + stage.width / 2)) < 4;
+  }, null, { timeout: 5_000 });
+
+  // The pointer's trail reaches the others in the presenter's colour.
+  const stage = await presenter.getByRole('application').boundingBox();
+  for (let i = 0; i < 8; i += 1) await presenter.mouse.move(stage.x + 400 + i * 30, stage.y + 300 + i * 10, { steps: 2 });
+  await watcher.getByRole('application').locator('[data-board-trail]').first().waitFor({ timeout: 5_000 });
+  assert.ok(Number(await watcher.getByRole('application').locator('[data-board-trail]').first().getAttribute('data-board-trail')) >= 2, 'the trail holds one point');
+
+  await presenter.keyboard.press('Escape');
+  await counter.waitFor({ state: 'detached', timeout: 5_000 });
+  await presenter.locator('[data-board-island=people]').waitFor({ timeout: 5_000 });
+  await watcher.getByRole('application').locator('[data-board-trail]').waitFor({ state: 'detached', timeout: 5_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+test('chromium: Bring everyone to me makes the others follow the caller, a reader too, until they press Stop (UC-CNV-05 check 8)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }, { account: READER, writable: false }]);
+  t.after(() => close(people));
+  const [caller, participant, reader] = people.map(({ page }) => page);
+
+  // The caller looks at the second frame.
+  const at = await screenOf(caller, 810, 150);
+  await caller.mouse.move(at.x, at.y);
+  for (let i = 0; i < 8; i += 1) await caller.mouse.wheel(0, -120);
+  await caller.locator('[data-board-sheet=session]').click();
+  await caller.locator('[data-board-part=session]').getByRole('button', { name: 'Bring everyone to me' }).click();
+  for (const page of [participant, reader]) {
+    const note = page.locator('[data-board-following]');
+    await note.getByText('You follow Jérôme Winkel').waitFor({ timeout: 10_000 });
+    await page.waitForFunction(() => document.activeElement?.closest('[data-board-following]') !== null, null, { timeout: 5_000 });
+  }
+  const centre = async (page) => {
+    const [x, y, w, h] = (await page.getByRole('application').getAttribute('viewBox')).split(/\s+/).map(Number);
+    return { x: x + w / 2, y: y + h / 2 };
+  };
+  const [want, got] = [await centre(caller), await centre(participant)];
+  assert.ok(Math.abs(want.x - got.x) < 30 && Math.abs(want.y - got.y) < 30, `the participant looks at ${got.x},${got.y}, the caller at ${want.x},${want.y}`);
+  // Stop, focused, ends following by a key.
+  await participant.keyboard.press('Enter');
+  await participant.locator('[data-board-following]').waitFor({ state: 'detached', timeout: 5_000 });
+  // The reader leaves by moving their board.
+  const there = await reader.getByRole('application').boundingBox();
+  await reader.mouse.move(there.x + there.width / 2, there.y + there.height * 0.7);
+  await reader.mouse.wheel(0, 200);
+  await reader.locator('[data-board-following]').waitFor({ state: 'detached', timeout: 5_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+test('chromium: the timer plays three tones when its time is up, unless this device turned the sound off (UC-CNV-05 check 9)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }], { clock: true });
+  t.after(() => close(people));
+  const [{ page }] = people;
+  // The tones the page starts, counted where the browser makes them.
+  await page.evaluate(() => {
+    window.tones = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) { window.tones += 1; return start.apply(this, args); };
+  });
+  await page.locator('[data-board-sheet=session]').click();
+  const pane = page.locator('[data-board-part=session]');
+  const sound = pane.getByRole('switch', { name: 'Sound when the time is up' });
+  assert.equal(await sound.isChecked(), true, 'the sound is off by default');
+  await pane.getByRole('combobox', { name: 'Minutes' }).selectOption('1');
+  await pane.getByRole('button', { name: 'Start the timer' }).click();
+  await sessionBar(page).getByRole('timer').waitFor();
+  await page.clock.runFor(61_000);
+  await page.waitForFunction(() => window.tones === 3, null, { timeout: 5_000 });
+
+  await sound.uncheck();
+  assert.equal(await page.evaluate(() => localStorage.getItem('hubtask.board.timer-sound')), 'off', 'the choice is not kept on the device');
+  await pane.getByRole('button', { name: 'Stop' }).click();
+  await pane.getByRole('button', { name: 'Start the timer' }).click();
+  await page.clock.runFor(61_000);
+  await sessionBar(page).getByRole('timer').getByText('00:00').waitFor({ timeout: 5_000 });
+  assert.equal(await page.evaluate(() => window.tones), 3, 'a muted device played the sound');
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});

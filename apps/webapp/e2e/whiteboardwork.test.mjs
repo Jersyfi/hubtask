@@ -567,7 +567,7 @@ test('chromium: a timer started from Moderate is one bar at the top centre, leve
     const bar = document.querySelector('[data-board-session]');
     const at = bar.getBoundingClientRect();
     const [title, people] = ['title', 'people'].map((name) => document.querySelector(`[data-board-island=${name}]`).getBoundingClientRect());
-    const level = !bar.classList.contains('below');
+    const level = !bar.hasAttribute('data-below');
     const side = document.querySelector('[data-board-side]')?.getBoundingClientRect();
     const clearOfSheet = !side || at.right <= side.left || at.top >= side.bottom || at.bottom <= side.top;
     return clearOfSheet && (level ? Math.abs(at.top - title.top) < 2 && at.left >= title.right && at.right <= people.left : at.top >= title.bottom && at.top >= people.bottom);
@@ -575,7 +575,7 @@ test('chromium: a timer started from Moderate is one bar at the top centre, leve
   assert.ok(await clear(), 'the session bar touches a top island');
   const clock = bar.getByRole('timer');
   const was = await clock.textContent();
-  await bar.getByRole('button', { name: '1 min' }).click();
+  await bar.getByRole('button', { name: 'One minute more' }).click();
   await page.waitForFunction((before) => document.querySelector('[data-board-session] [role=timer]')?.textContent !== before, was);
   const [m1] = was.split(':').map(Number);
   const [m2] = (await clock.textContent()).split(':').map(Number);
@@ -583,7 +583,7 @@ test('chromium: a timer started from Moderate is one bar at the top centre, leve
   await page.locator('[data-board-sheet=session]').click();
   await side.waitFor({ timeout: 5_000 });
   await page.setViewportSize({ width: 1100, height: 860 });
-  await page.waitForFunction(() => document.querySelector('[data-board-session]').classList.contains('below'), null, { timeout: 5_000 });
+  await page.waitForFunction(() => document.querySelector('[data-board-session]').hasAttribute('data-below'), null, { timeout: 5_000 });
   assert.ok(await clear(), 'the session bar touches a top island or the open sheet where there is no room beside them');
   assert.deepEqual(failures, []);
 });

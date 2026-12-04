@@ -114,6 +114,8 @@ export class BoardStore {
   version = $state(0);
   /** Who put each note on the board, by account, as the live document knows it (`Board.makerOf`). */
   makers = $state.raw<ReadonlyMap<string, string>>(new Map());
+  /** The objects private mode covers for this person: put while it was on, by someone else (§10.2). */
+  covered = $state.raw<ReadonlySet<string>>(new Set());
   selected = $state<string[]>([]);
   status = $state<LiveStatus | 'reading'>('connecting');
   failedAttempts = $state(0);
@@ -430,6 +432,11 @@ export class BoardStore {
     return this.scene.history;
   }
 
+  /** Private mode is on: what this person puts is covered for the others (§10.2). */
+  get isPrivate(): boolean {
+    return this.scene.session.private !== undefined;
+  }
+
   get session() {
     return this.scene.session;
   }
@@ -623,6 +630,8 @@ export class BoardStore {
       const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
       return by ? [[e.id, by] as const] : [];
     }));
+    const me = actor.account?.id;
+    this.covered = new Set(this.elements.filter((e) => model.isCovered(e.id) && model.makerOf(e.id) !== me).map((e) => e.id));
     this.#wasSaver = this.writable && this.isLive && this.#isSaver();
     if (this.#wasSaver && this.model.seeder === undefined) this.#schedule();
   }
@@ -790,7 +799,7 @@ export class BoardStore {
     const landed = aside ? this.#aside(box(element), kind === 'FRAME') : undefined;
     element.x += landed?.dx ?? 0;
     element.y += landed?.dy ?? 0;
-    if (!this.model.add(element, actor.account?.id)) {
+    if (!this.model.add(element, actor.account?.id, this.isPrivate)) {
       toast.show({ text: this.fullText(), tone: 'danger' });
       return undefined;
     }
@@ -811,7 +820,7 @@ export class BoardStore {
     const { dx, dy, view } = area ? this.#aside(area, next0.some((e) => e.kind === 'FRAME')) : { dx: 0, dy: 0, view: undefined };
     const next = dx === 0 && dy === 0 ? next0 : next0.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
     if (next.length === 0) return false;
-    if (!this.model.addAll(next, actor.account?.id)) {
+    if (!this.model.addAll(next, actor.account?.id, this.isPrivate)) {
       toast.show({ text: this.fullText(), tone: 'danger' });
       return false;
     }
@@ -986,6 +995,7 @@ export class BoardStore {
 
   /** The words an object is read and announced by. */
   wordsOf(e: Element): string {
+    if (this.covered.has(e.id)) return t('app.whiteboards.covered');
     if (e.kind === 'CARD') return this.cardOf(e)?.title ?? t('app.whiteboards.card_unavailable');
     if (e.kind === 'LINK') return e.url ?? '';
     if (e.kind === 'IMAGE' || e.kind === 'FILE') return e.text || media.fileNameOf(e.media_id) || '';
@@ -1238,6 +1248,8 @@ export class BoardStore {
     // for a writer, the one just put, which is drawn with the next frame.
     const e = this.wordedNow(id);
     if (this.writable && e?.locked) { this.refuse(); return; }
+    // A covered object's words stand in no field but its maker's (§10.2).
+    if (this.covered.has(id)) return;
     // An object from a newer Hubtask is never changed here: its words may be members this client does not know.
     // A connector's words are its label, edited at its place (§6.4).
     if (!this.writable || !e || !isKnownKind(e.kind) || e.kind === 'CARD' || e.kind === 'STROKE' || e.kind === 'LINK' || e.locked) return;
@@ -1656,7 +1668,7 @@ export class BoardStore {
     };
     const { history } = this;
     history.stopCapturing();
-    const added = this.model.addAll([next, line], actor.account?.id);
+    const added = this.model.addAll([next, line], actor.account?.id, this.isPrivate);
     history.stopCapturing();
     if (!added) { toast.show({ text: this.fullText(), tone: 'danger' }); return; }
     this.choose([next.id]);
@@ -1945,7 +1957,7 @@ export class BoardStore {
     };
     const { history } = this;
     history.stopCapturing();
-    const added = this.model.addAll(then ? [then, connector] : [connector], actor.account?.id);
+    const added = this.model.addAll(then ? [then, connector] : [connector], actor.account?.id, this.isPrivate);
     history.stopCapturing();
     if (!added) { toast.show({ text: this.fullText(), tone: 'danger' }); return undefined; }
     if (line.announce) announcer.say(t('app.whiteboards.connected'));

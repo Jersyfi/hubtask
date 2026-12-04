@@ -7,9 +7,8 @@
   import type { Component, ComponentProps } from 'svelte';
   import type { HandleId } from '@hubtask/design-system/components';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
-  import { box, type Element, type ElementKind, type Gap, type Guide, type Pen, type Point, type Viewport } from '@hubtask/whiteboard';
+  import { box, outlinePath, turnTransform, type Element, type ElementKind, type Gap, type Guide, type Pen, type Point, type Viewport } from '@hubtask/whiteboard';
 
-  import { t } from '../../i18n/i18n.svelte.ts';
   import type { Peer } from '../peers.ts';
   import { GRID } from '../store/placing.ts';
   import type { LineHandle } from '../tools/router.ts';
@@ -32,6 +31,7 @@
   import TableEdges from './render/TableEdges.svelte';
   import Text from './render/Text.svelte';
   import Unknown from './render/Unknown.svelte';
+  import VoteMark from './render/VoteMark.svelte';
 
   interface Props {
     view: Viewport;
@@ -41,6 +41,10 @@
     shown: readonly Element[];
     ctx: RenderContext;
     votes: ReadonlyMap<string, number>;
+    /** The counts are the person's own, a vote shown at the end running (§10.2). */
+    votesOwn?: boolean;
+    /** The objects with the most votes, ringed once a vote has ended. */
+    ringed?: ReadonlySet<string>;
     /** Where an object's vote count stands: aside from a pin at the same corner. */
     voteX: (e: Element) => number;
     guides: readonly Guide[];
@@ -67,12 +71,15 @@
     openThread: string | undefined;
     onpin: (thread: string) => void;
     peers: readonly Peer[];
+    /** While presenting: the frame shown, everything round it veiled in the canvas's colour (scene present). */
+    spotlight?: Element;
+    ownTrail?: { points: readonly number[]; colour: string };
     /** A chosen table's grips, its "+" and its columns' lines (§7.4), where a writer may change it. */
     edges: ComponentProps<typeof TableEdges> | undefined;
   }
 
   const {
-    view, isLifted, isGridOn, moving, shown, ctx, votes, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, openThread, onpin, peers, edges,
+    view, isLifted, isGridOn, moving, shown, ctx, votes, votesOwn = false, ringed, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, openThread, onpin, peers, edges, spotlight, ownTrail,
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
@@ -105,17 +112,22 @@
     {:else}
       <Renderer element={e} {ctx} />
     {/if}
+    {#if ringed?.has(e.id)}
+      <path class="most-voted" d={outlinePath(e)} transform={turnTransform(e)} data-board-most-voted />
+    {/if}
     {#if votes.get(e.id)}
-      <g class="votes" aria-label={t('app.whiteboards.votes_on', { count: String(votes.get(e.id)) })}>
-        <circle cx={voteX(e)} cy={box(e).top} r={14 / view.zoom} />
-        <text x={voteX(e)} y={box(e).top + 5 / view.zoom} text-anchor="middle" font-size={13 / view.zoom}>{votes.get(e.id)}</text>
-      </g>
+      <VoteMark x={voteX(e)} y={box(e).top} zoom={view.zoom} count={votes.get(e.id) ?? 0} isOwn={votesOwn} />
     {/if}
   {/each}
+  {#if spotlight}
+    {@const b = box(spotlight)}
+    {@const far = 1e6}
+    <path class="spotlight" fill-rule="evenodd" d={`M ${-far} ${-far} H ${far} V ${far} H ${-far} Z M ${b.left} ${b.top} V ${b.bottom} H ${b.right} V ${b.top} Z`} data-board-spotlight />
+  {/if}
   {#if framing}
     <rect class="drafting framing" x={Math.min(framing.from.x, framing.to.x)} y={Math.min(framing.from.y, framing.to.y)} width={Math.abs(framing.to.x - framing.from.x)} height={Math.abs(framing.to.y - framing.from.y)} data-board-framing />
   {/if}
-  <Overlays zoom={view.zoom} {guides} {gaps} {drafting} {marquee} {pen} {connecting} {pins} {openThread} {onpin} {peers}>
+  <Overlays zoom={view.zoom} {guides} {gaps} {drafting} {marquee} {pen} {connecting} {pins} {openThread} {onpin} {peers} {ownTrail}>
     {#if handled}
       <Handles chosen={handled.map((id) => ctx.byId.get(id)).filter((e): e is Element => !!e)} byId={ctx.byId} {view} {isWritable} {onhandle} />
     {/if}
@@ -197,8 +209,8 @@
     .state.in_progress rect { fill: var(--accent-primary-subtle); stroke: var(--accent-primary); }
     .state.in_progress text { fill: var(--text-brand); }
     .state.done rect { fill: var(--bg-surface); }
-    .votes circle { fill: var(--accent-primary); }
-    .votes text { fill: var(--text-inverse); font-weight: var(--fw-semibold); }
+    .spotlight { fill: var(--bg-canvas); opacity: 0.94; pointer-events: none; }
+    .most-voted { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
     .pin { cursor: pointer; }
     .pin .pin-hit { fill: transparent; }
     .pin path { fill: var(--accent-primary); stroke: var(--bg-surface); stroke-width: 1.5; }

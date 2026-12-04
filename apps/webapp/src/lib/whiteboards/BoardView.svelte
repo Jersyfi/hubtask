@@ -14,6 +14,7 @@
   import { Board, Doc, SIZED_KINDS, tableText, bounds, drawingOrder, linkHost, plainOf, withinFrame, type Chip, type Element, type Viewport } from '@hubtask/whiteboard';
 
   import { accounts } from '../data/accounts.svelte.ts';
+  import { actor } from '../data/account.svelte.ts';
   import { engine } from '../data/engine.ts';
   import { media } from '../data/media.svelte.ts';
   import { firstPageOf, type FirstPage } from '../files/firstPage.ts';
@@ -147,6 +148,7 @@
     tokenInk: (token) => (token && (BOARD_COLOURS as readonly string[]).includes(token) ? tokens.label[token as (typeof BOARD_COLOURS)[number]].fg : undefined),
     makerName: () => '',
     makerOf: () => undefined,
+    covered: (e) => isCovered(e),
     wordsOf: (e) => wordsOf(e),
     layout: (e) => laidOut(e),
     tableLayout: (e) => { void fontEpoch; return layouts.table(e, 'words'); },
@@ -180,7 +182,10 @@
 
   // The picture's words as text (SC 1.1.1, 1.3.1, 1.4.4): drawn at the board's scale they are
   // unreadably small on a large board and hidden from a screen reader inside role="img".
+  /** Private mode covers the words of what someone else put meanwhile, here as on the board (§10.2). */
+  const isCovered = (e: Element) => model.isCovered(e.id) && model.makerOf(e.id) !== actor.account?.id;
   const wordsOf = (e: Element) => {
+    if (isCovered(e)) return t('app.whiteboards.covered');
     if (e.kind === 'CARD') {
       const target = e.target ? cards.get(e.target.id.toLowerCase()) : undefined;
       return (target?.available ? target.title : undefined) ?? t('app.whiteboards.card_unavailable');

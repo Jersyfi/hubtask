@@ -26,6 +26,7 @@ import { platform } from '../../platform/index.ts';
 import { renderProblem } from '../../problem.ts';
 import { faceWeights, measurer } from '../stage/measure.ts';
 import type { BoardStore } from '../store/BoardStore.svelte.ts';
+import { coveredOut } from '../store/cover.ts';
 import { packageLimitsOf, packageRefusal, type PackageRefusal } from './bound.ts';
 import { pictureBytes, type Pictures } from './pictures.ts';
 import { isDrawable, smallerScale, type Size } from './size.ts';
@@ -89,7 +90,9 @@ function joined(elements: readonly Element[], ids: ReadonlySet<string>): Element
 
 /** The objects a part holds, in the board's order. */
 export function partOf(store: BoardStore, what: What): Element[] {
-  const { chosen, elements, selected } = store;
+  const { chosen, selected } = store;
+  // Private mode's covered words leave as blocks for whoever did not make them (§10.2).
+  const elements = coveredOut(store.elements, store.covered);
   if (what === 'frame' && chosen?.kind === 'FRAME') return withinFrame(elements, chosen);
   if (what === 'selection' && selected.length > 0) return joined(elements, new Set(selected));
   if (what === 'frames') return joined(elements, new Set(store.frames.flatMap((frame) => withinFrame(elements, frame).map((e) => e.id))));
@@ -121,7 +124,7 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
   const weights = faceWeights();
   const chip = (ref: Parameters<BoardStore['chipName']>[0]) => store.chipName(ref);
   const ids = new Set(part.map((e) => e.id));
-  const board = carries ? carriedBoard(store.board.title, new Date().toISOString(), store.model.scene().filter((e) => ids.has(e.id))) : undefined;
+  const board = carries ? carriedBoard(store.board.title, new Date().toISOString(), coveredOut(store.model.scene().filter((e) => ids.has(e.id)), store.covered)) : undefined;
   return toSvg(part, {
     title: store.board.title,
     colours: pictureColours(choice.background === 'dark' ? 'dark' : 'light'),
@@ -302,8 +305,8 @@ async function nativeOf(store: BoardStore, what: What) {
   await savedFirst(store);
   const native = await nativeAsked(store, what);
   const ids = narrowed(store, what);
-  if (!ids) return native;
-  const elements = native.elements.filter((e) => ids.has(e.id));
+  if (!ids) return { ...native, elements: coveredOut(native.elements, store.covered) };
+  const elements = coveredOut(native.elements.filter((e) => ids.has(e.id)), store.covered);
   const named = new Set(elements.flatMap((e) => (e.media_id ? [e.media_id] : [])));
   return { ...native, elements, ...(native.files ? { files: native.files.filter((f) => named.has(f.media_id)) } : {}) };
 }

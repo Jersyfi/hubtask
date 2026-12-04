@@ -23,6 +23,7 @@
   import { actor } from '../../data/account.svelte.ts';
   import { accounts } from '../../data/accounts.svelte.ts';
   import { media } from '../../data/media.svelte.ts';
+  import { peerColour } from '../../data/whiteboards.svelte.ts';
   import { BOARD_COLOURS, placeCarried, whiteboards } from '../../data/whiteboards.svelte.ts';
   import { toast } from '../../frame/toasts.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
@@ -35,6 +36,8 @@
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Presence } from '../store/presence.svelte.ts';
   import type { SessionState } from '../store/sessionstate.svelte.ts';
+  import type { Presenting } from '../store/presenting.svelte.ts';
+  import { mostVoted } from '../store/votes.ts';
   import { wheeled } from '../tools/hand.ts';
   import { HOLD_MS, LONG_PRESS_MS } from '../tools/select.ts';
   import { IDLE, doubleClicked, handleDown, held, longPressed, pointerCancel, pointerDown, pointerMove, pointerUp, type LineHandle, type RouterState } from '../tools/router.ts';
@@ -44,7 +47,7 @@
   import { Layouts, measurer } from './measure.ts';
   import { drawnTable, type RenderContext } from './render/context.ts';
 
-  const { store, presence, sessionState }: { store: BoardStore; presence: Presence; sessionState: SessionState } = $props();
+  const { store, presence, sessionState, presenting }: { store: BoardStore; presence: Presence; sessionState: SessionState; presenting: Presenting } = $props();
 
   const elements = $derived(store.elements);
   const byId = $derived(store.byId);
@@ -216,6 +219,8 @@
   }
 
   function down(event: PointerEvent) {
+    // Presenting shows; the pointer only points, and leaves its trail (§10.3, §10.5).
+    if (presenting.isOn) return;
     // A link in an object's words (§4.3): a reader follows it with a click, a writer with Ctrl/⌘ and a
     // click, which chooses nothing; the board does not take the pointer, so the link gets its click.
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
@@ -326,6 +331,7 @@
 
   function wheel(event: WheelEvent) {
     event.preventDefault();
+    if (presenting.isOn) return;
     presence.following = undefined;
     const rect = store.parts.surface?.getBoundingClientRect();
     store.view = wheeled(store.view, { x: event.clientX - (rect?.x ?? 0), y: event.clientY - (rect?.y ?? 0) }, { deltaX: event.deltaX, deltaY: event.deltaY, zooms: event.ctrlKey || event.metaKey });
@@ -334,6 +340,7 @@
   // --- Keyboard and clipboard ----------------------------------------------------------------------
 
   function key(event: KeyboardEvent) {
+    if (presenting.isOn) return;
     const cells = store.editing ? undefined : store.chosenCells;
     const asCell = cells ? cellKeyAct({ key: event.key, code: event.code, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey }, store.writable) : undefined;
     if (cells && asCell) {
@@ -495,7 +502,8 @@
 
   // --- What the renderers read --------------------------------------------------------------------
 
-  const results = $derived(sessionState.results);
+  const shownVotes = $derived(sessionState.shown);
+  const ringed = $derived(sessionState.voting && !sessionState.voting.open ? mostVoted(sessionState.results.counts) : undefined);
   const pins = $derived(store.pins);
   /** The objects a comment is pinned to: their vote count steps aside from the pin at the same corner. */
   const pinned = $derived(new Set(pins.map((pin) => pin.thread.element_id).filter((id): id is string => !!id)));
@@ -556,6 +564,7 @@
     tokenInk: (token) => (token && (BOARD_COLOURS as readonly string[]).includes(token) ? tokens.label[token as (typeof BOARD_COLOURS)[number]].fg : undefined),
     makerName: (e) => store.makerName(e),
     makerOf: (id) => store.makers.get(id),
+    covered: (e) => store.covered.has(e.id),
     wordsOf: (e) => store.wordsOf(e),
     layout: (e, detail) => { if (detail === 'words') void fontEpoch; return layouts.layout(e, detail, (ref) => store.chipName(ref), store.namesEpoch); },
     tableLayout: (e, detail) => { if (detail === 'words') void fontEpoch; return layouts.table(e, detail); },
@@ -612,7 +621,9 @@
     moving={gesture?.kind === 'move' && !gesture.isStill ? { ids: new Set(gesture.ids ?? store.selected), by: gesture.sent ?? { x: 0, y: 0 } } : undefined}
     {shown}
     {ctx}
-    votes={results.counts}
+    votes={shownVotes.counts}
+    votesOwn={shownVotes.isOwn}
+    {ringed}
     {voteX}
     {guides}
     {gaps}
@@ -628,6 +639,8 @@
     openThread={store.openThread}
     onpin={(id) => { store.openThread = id; store.pane = 'comments'; }}
     peers={presence.peers}
+    spotlight={presenting.at === undefined ? undefined : store.frames[presenting.at]}
+    ownTrail={presenting.isOn ? { points: presence.ownTrail, colour: tokens.label[peerColour(store.doc.clientID)].fg } : undefined}
     {edges}
   />
 </svg>

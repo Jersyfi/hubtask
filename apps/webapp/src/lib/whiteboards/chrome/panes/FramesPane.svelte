@@ -10,12 +10,13 @@
   import { Icon, IconButton, Input, Kbd, Menu, boundariesOf, dropIndex, handleEscape, hasLeftTheHandle, type MenuItem } from '@hubtask/design-system/components';
   import { box, fit, withinFrame, type Element } from '@hubtask/whiteboard';
 
+  import { viewport } from '../../../frame/viewport.svelte.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
   import { keys } from '../../objectacts.ts';
   import BoardThumb from '../../BoardThumb.svelte';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
 
-  const { store }: { store: BoardStore } = $props();
+  const { store, onpresent }: { store: BoardStore; onpresent: (from: number) => void } = $props();
   const frames = $derived(store.frames);
 
   /** The frame being renamed, and its name as typed. */
@@ -30,6 +31,7 @@
   function actsOf(at: number): MenuItem[] {
     return [
       { id: 'rename', label: t('app.whiteboards.frame_rename'), icon: 'pencil' },
+      ...(viewport.isCompact ? [] : [{ id: 'present', label: t('app.whiteboards.present_from_here'), icon: 'presentation' as const }]),
       {
         id: 'up', label: t('app.whiteboards.frame_up'), icon: 'chevron-up', shortcut: keys('frames.up'), hasSeparatorBefore: true,
         disabledReason: at === 0 ? t('app.whiteboards.frame_first_already') : undefined,
@@ -52,6 +54,7 @@
     // A locked frame's name is not changed (W-10): the field is not offered, the refusal said.
     if (id === 'rename' && frame.locked) store.refuse();
     else if (id === 'rename') void rename(frame);
+    else if (id === 'present') onpresent(frames.findIndex((e) => e.id === frame.id));
     else void move(frame, id === 'up' ? -1 : 1);
   }
 

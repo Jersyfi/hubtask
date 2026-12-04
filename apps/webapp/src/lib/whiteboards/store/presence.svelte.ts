@@ -11,7 +11,8 @@ import type { LiveDocument } from '@hubtask/editor';
 import type { Point, Viewport } from '@hubtask/whiteboard';
 
 import { t } from '../../i18n/i18n.svelte.ts';
-import { followedViewport, peersOf, stillFollowing, viewCentre, type Peer } from '../peers.ts';
+import { announcer } from '../../announce.svelte.ts';
+import { TRAIL_MS, followedViewport, peersOf, stillFollowing, summoner, trailOf, viewCentre, type Peer, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -22,10 +23,22 @@ export interface ViewHolder { view: Viewport }
 export class Presence {
   peers = $state<Peer[]>([]);
   following = $state<number | undefined>(undefined);
+  /** How often another person brought this device to them: the follow bar takes the focus each time. */
+  brought = $state(0);
   readonly #live: () => LiveDocument | undefined;
   readonly #self: number;
   readonly #at: ViewHolder;
   #told = 0;
+  /** How often this device asked everyone to it. */
+  #summons = 0;
+  /** Each other person's count of calls, as last seen. */
+  readonly #seen = new Map<number, number>();
+  /** While this device presents: the frame, and the pointer's recent positions (§10.3, §10.5). */
+  #presenting: string | undefined;
+  #points: TrailPoint[] = [];
+  #rest: ReturnType<typeof setTimeout> | undefined;
+  /** This device's own trail while it presents, drawn as the others draw it. */
+  ownTrail = $state<number[]>([]);
 
   constructor(live: () => LiveDocument | undefined, self: number, at: ViewHolder) {
     this.#live = live;
@@ -45,6 +58,12 @@ export class Presence {
     const next = peersOf(live.awareness.getStates(), this.#self, t('app.whiteboards.someone'));
     this.peers = next;
     this.following = stillFollowing(next, this.following);
+    const caller = summoner(next, this.#seen);
+    if (caller) {
+      this.following = caller.id;
+      this.brought += 1;
+      announcer.say(t('app.whiteboards.following_note', { name: caller.name }));
+    }
     const { view } = this.#at;
     const centred = followedViewport(next, this.following, view);
     if (centred) this.#at.view = { ...view, ...centred };
@@ -56,13 +75,47 @@ export class Presence {
     this.changed();
   }
 
+  /** Asks every other device on the board to follow this one (*Bring everyone to me*, §10.4). */
+  summon(): void {
+    const live = this.#live();
+    if (!live) return;
+    this.#summons += 1;
+    live.awareness.setLocalStateField('view', viewCentre(this.#at.view));
+    live.awareness.setLocalStateField('summon', { seq: this.#summons });
+    announcer.say(t('app.whiteboards.bring_done'));
+  }
+
+  /** Tells the others which frame this device presents, or that it presents no more. */
+  present(frame: string | undefined): void {
+    this.#presenting = frame;
+    const live = this.#live();
+    live?.awareness.setLocalStateField('presenting', frame ? { frame } : undefined);
+    if (!frame) {
+      this.#points = [];
+      this.ownTrail = [];
+      clearTimeout(this.#rest);
+      live?.awareness.setLocalStateField('trail', undefined);
+    }
+  }
+
   /** Tells the others where this device looks and, with a board point, where its pointer is. */
   tell(at?: Point): void {
     const live = this.#live();
     const now = performance.now();
+    if (this.#presenting && at) this.#points = [...this.#points.filter((p) => now - p.at <= TRAIL_MS), { ...at, at: now }];
     if (!live || now - this.#told < CURSOR_EVERY) return;
     this.#told = now;
     live.awareness.setLocalStateField('view', viewCentre(this.#at.view));
     if (at) live.awareness.setLocalStateField('cursor', { x: Math.round(at.x), y: Math.round(at.y) });
+    if (this.#presenting) this.#tellTrail(now);
+  }
+
+  /** Sends the trail, and once the pointer rests sends it again emptied, so no trail stays behind. */
+  #tellTrail(now: number): void {
+    const trail = trailOf(this.#points, now);
+    this.ownTrail = trail;
+    this.#live()?.awareness.setLocalStateField('trail', trail.length > 0 ? trail : undefined);
+    clearTimeout(this.#rest);
+    if (trail.length > 0) this.#rest = setTimeout(() => { if (this.#presenting) this.#tellTrail(performance.now()); }, TRAIL_MS);
   }
 }

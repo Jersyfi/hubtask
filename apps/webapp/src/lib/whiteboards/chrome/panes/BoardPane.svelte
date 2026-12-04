@@ -8,6 +8,7 @@
   import type { IconName } from '@hubtask/design-system/icons';
   import { untrack } from 'svelte';
 
+  import { viewport } from '../../../frame/viewport.svelte.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
   import BoardComments from '../../BoardComments.svelte';
   import { Exporting } from '../../export/choice.svelte.ts';
@@ -21,7 +22,9 @@
   import PointingPane from './PointingPane.svelte';
   import SessionPane from './SessionPane.svelte';
 
-  const { store, sessionState, presence }: { store: BoardStore; sessionState: SessionState; presence: Presence } = $props();
+  const { store, sessionState, presence, onpresent }: { store: BoardStore; sessionState: SessionState; presence: Presence; onpresent: (from: number) => void } = $props();
+  /** *Present from here*: from the chosen frame, else the first (scene frames). */
+  const presentFrom = $derived(Math.max(0, store.frames.findIndex((e) => store.selected.includes(e.id))));
   const chosen = $derived(store.chosen);
   /** How many of the last import's objects still stand: *Take back* has nothing to take once none does. */
   const importLeft = $derived(store.imported ? store.importLeft().length : 0);
@@ -42,13 +45,17 @@
   {/if}
 {/snippet}
 
+{#snippet framesFoot()}
+  <Button size="sm" tone="primary" icon="presentation" onclick={() => onpresent(presentFrom)}>{t('app.whiteboards.present_from_here')}</Button>
+{/snippet}
+
 {#snippet importFoot()}
   <Button size="sm" icon="undo-2" disabledReason={importLeft === 0 ? t('app.whiteboards.import_none_left') : undefined} onclick={() => store.takeBackImport()}>{t('app.whiteboards.import_take_back')}</Button>
   <Button size="sm" onclick={() => store.closePane()}>{t('app.whiteboards.sheet_close')}</Button>
 {/snippet}
 
 <CanvasPane
-  foot={exporting ? exportFoot : store.pane === 'import' && store.imported ? importFoot : undefined}
+  foot={exporting ? exportFoot : store.pane === 'import' && store.imported ? importFoot : store.pane === 'frames' && store.frames.length > 0 && !viewport.isCompact ? framesFoot : undefined}
   title={store.pane === 'frames' ? t('app.whiteboards.frames_count', { count: String(store.frames.length) })
     : store.pane === 'import' ? t('app.whiteboards.sheet_import', { name: store.imported?.name ?? '' })
     : store.pane ? t(`app.whiteboards.sheet_${store.pane}`) : ''}
@@ -61,7 +68,7 @@
 >
   <div class="part" data-board-part={store.pane}>
     {#if store.pane === 'session'}
-      <SessionPane {store} {sessionState} />
+      <SessionPane {store} {sessionState} {presence} />
     {:else if store.pane === 'comments'}
       <BoardComments
         boardId={store.board.id}
@@ -78,7 +85,7 @@
     {:else if store.pane === 'links'}
       <PointingPane {store} />
     {:else if store.pane === 'frames'}
-      <FramesPane {store} />
+      <FramesPane {store} {onpresent} />
     {:else if store.pane === 'export'}
       {#if exporting}<ExportPane {store} {exporting} />{/if}
     {:else if store.pane === 'import'}

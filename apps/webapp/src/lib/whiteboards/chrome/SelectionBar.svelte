@@ -19,6 +19,7 @@
   import { ALIGN_ICONS, DISTRIBUTE_ICONS, actsOf, keys, runAct, taskNotes, taskWords } from '../objectacts.ts';
   import { FRAME_NAME } from '../tools/select.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
+  import type { SessionState } from '../store/sessionstate.svelte.ts';
   import TaskDialog from './dialogs/TaskDialog.svelte';
   import HeadPicker, { headPicture } from './HeadPicker.svelte';
   import OutlinePicker from './OutlinePicker.svelte';
@@ -30,9 +31,10 @@
     store: BoardStore;
     /** The hub's collections, offered to hold a sticky note made an entry (UC-CNV-02). */
     collections: readonly { id: string; name: string; settings?: { entry_types?: Record<string, readonly string[]> } }[];
+    sessionState: SessionState;
   }
 
-  const { store, collections }: Props = $props();
+  const { store, collections, sessionState }: Props = $props();
   /** A move or a resize is under way: the bar steps out of its way. */
   // A line being drawn or an end being dragged hides the bar as a move does (scene connect), and the small menu at a line's end stands alone.
   const isGesturing = $derived((store.gesture?.kind === 'move' && !store.gesture.isStill) || store.gesture?.kind === 'resize' || store.gesture?.kind === 'rotate'
@@ -89,8 +91,9 @@
     if (id === 'card.open') return !!(chosen && store.cardOf(chosen)?.available);
     if (id === 'arrange.align') return laidOut.length > 1 && laidOut.some((e) => !e.locked);
     if (id === 'arrange.distribute') return laidOut.length > 2 && laidOut.some((e) => !e.locked);
+    if (id === 'vote.take') return !!chosen && sessionState.myVotes.includes(chosen.id);
     return true;
-  }) : []);
+  }, !!sessionState.voting?.open) : []);
   const items = $derived(row.filter((id) => id !== 'more'));
   /** On a phone's foot the words' finer acts stand under ⋯, bold stays on a thumb target (scene select). */
   const FOLDED_ON_PHONE: ReadonlySet<string> = new Set(['text.italic', 'text.list', 'text.align']);
@@ -236,7 +239,11 @@
 
 {#snippet item(id: string, isFoot = false)}
   <span data-toolbar-item={id} data-bar={id}>
-    {#if id === 'several.count'}
+    {#if id === 'vote.give' && chosen}
+      <Button size="sm" tone="subtle" icon="plus" aria-keyshortcuts={keys('vote.give')?.aria} disabledReason={sessionState.votesLeft > 0 ? undefined : t('app.whiteboards.no_votes_left')} onclick={() => sessionState.vote(chosen.id)}>{t('app.whiteboards.vote_give')}</Button>
+    {:else if id === 'vote.take' && chosen}
+      <Button size="sm" tone="subtle" icon="minus" aria-keyshortcuts={keys('vote.take')?.aria} onclick={() => sessionState.unvote(chosen.id)}>{t('app.whiteboards.vote_take')}</Button>
+    {:else if id === 'several.count'}
       <span class="bar-words">{t('app.whiteboards.several_count', { count: String(store.selected.length) })}</span>{#if !isFoot}<span class="seam" aria-hidden="true"></span>{/if}
     {:else if id === 'colour' || id === 'shape.fill'}
       <Popover label={t('app.whiteboards.colour')} bind:isOpen={isColouring} placement={{ side: 'block-start', align: 'start' }}>

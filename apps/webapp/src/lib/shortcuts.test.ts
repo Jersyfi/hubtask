@@ -113,8 +113,9 @@ test('a key whose name is a word is drawn in the reader\'s language; aria-keysho
   const en = english as Record<string, string>;
   const de = german as Record<string, string>;
   const words = BOARD_SHORTCUTS.flatMap((each) => each.drawn.flatMap((way) => way.split(' '))).filter((key) => keyNameCode(key));
-  assert.deepEqual([...new Set(words)].sort(), ['Backspace', 'Delete', 'Menu', 'Space']);
+  assert.deepEqual([...new Set(words)].sort(), ['Backspace', 'Delete', 'End', 'Home', 'Menu', 'PageDown', 'PageUp', 'Space']);
   assert.equal(de[keyNameCode('Space') ?? ''], 'Leertaste');
+  assert.equal(de[keyNameCode('Home') ?? ''], 'Pos1', 'presenting\'s Home is drawn as a German keyboard names it (scene keys)');
   assert.equal(de[keyNameCode('Delete') ?? ''], 'Entf');
   assert.equal(en[keyNameCode('Space') ?? ''], 'Space');
   for (const key of words) assert.ok(en[keyNameCode(key) ?? ''] && de[keyNameCode(key) ?? ''], `${key} has no name in a language`);

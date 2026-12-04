@@ -28,7 +28,7 @@ export type Scope = 'everywhere' | 'palette' | 'list' | 'selection' | 'board';
  * Where on a board a key acts (`specification-client.md` §11.4, its *Where* column): the headings
  * of the board's part of *Help and shortcuts*.
  */
-export type BoardPlace = 'tools' | 'board' | 'chosen' | 'cell' | 'writing' | 'frames';
+export type BoardPlace = 'tools' | 'board' | 'chosen' | 'cell' | 'writing' | 'frames' | 'presenting';
 
 export interface Shortcut {
   readonly id: string;
@@ -116,6 +116,11 @@ export const BOARD_SHORTCUTS: readonly Shortcut[] = [
   board('field.sibling', 'writing', ['⌘ Enter', 'Ctrl Enter'], ['Meta+Enter', 'Control+Enter']),
   board('frames.up', 'frames', ['Alt ↑'], ['Alt+ArrowUp']),
   board('frames.down', 'frames', ['Alt ↓'], ['Alt+ArrowDown']),
+  board('present.next', 'presenting', ['→', 'Space', 'PageDown'], ['ArrowRight', 'Space', 'PageDown']),
+  board('present.previous', 'presenting', ['←', 'PageUp'], ['ArrowLeft', 'PageUp']),
+  board('present.first', 'presenting', ['Home'], ['Home']),
+  board('present.last', 'presenting', ['End'], ['End']),
+  board('present.end', 'presenting', ['Esc'], ['Escape']),
 ];
 
 export const SHORTCUTS: readonly Shortcut[] = [
@@ -145,6 +150,10 @@ const KEY_NAMES: Readonly<Record<string, string>> = {
   Delete: 'app.shortcuts.key_delete',
   Backspace: 'app.shortcuts.key_backspace',
   Menu: 'app.shortcuts.key_menu',
+  PageDown: 'app.shortcuts.key_page_down',
+  PageUp: 'app.shortcuts.key_page_up',
+  Home: 'app.shortcuts.key_home',
+  End: 'app.shortcuts.key_end',
 };
 
 /** The message code that names a drawn key, or undefined for a key drawn as it stands. */

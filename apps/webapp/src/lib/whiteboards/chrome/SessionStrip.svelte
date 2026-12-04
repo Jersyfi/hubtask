@@ -1,17 +1,26 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // The session bar (W-5): the running timer and vote, the same for everyone, at the top centre
-  // level with the islands, below them where it would touch one, beside an open pane.
-  import { Button, FloatingBar, Icon, IconButton } from '@hubtask/design-system/components';
+  // What runs, the same for everyone (W-5, `specification-client.md` §10.1, scene session): the
+  // timer, the vote and private mode in the `SessionBar` at the top centre, level with the islands,
+  // below them where it would touch one, beside an open pane. Whoever may write the board pauses,
+  // adds a minute, ends the vote and reveals here; everyone else reads.
+  import { Button, Icon, IconButton, SessionBar } from '@hubtask/design-system/components';
 
+  import { accounts } from '../../data/accounts.svelte.ts';
+  import { actor } from '../../data/account.svelte.ts';
   import { clockOf } from '../../data/whiteboards.svelte.ts';
+  import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
+  import type { BoardStore } from '../store/BoardStore.svelte.ts';
+  import type { Presence } from '../store/presence.svelte.ts';
   import type { SessionState } from '../store/sessionstate.svelte.ts';
+  import { eligibleVoters, shortWords, topResults } from '../store/votes.ts';
 
   interface Props {
+    store: BoardStore;
     sessionState: SessionState;
-    writable: boolean;
+    presence: Presence;
     /** Level with the top islands; else below them. */
     isLevel: boolean;
     /** Below the islands, a pane stands open at the same height: the bar centres beside it. */
@@ -19,50 +28,91 @@
     width?: number;
   }
 
-  let { sessionState, writable, isLevel, isBeside, width = $bindable(0) }: Props = $props();
+  let { store, sessionState, presence, isLevel, isBeside, width = $bindable(0) }: Props = $props();
+  const writable = $derived(store.writable);
   const voting = $derived(sessionState.voting);
   const remaining = $derived(sessionState.remaining);
   const results = $derived(sessionState.results);
   const votesLeft = $derived(sessionState.votesLeft);
+  const privacy = $derived(sessionState.privacy);
+  const isPhone = $derived(viewport.isCompact);
+  const eligible = $derived(eligibleVoters(results.voters, presence.peers.filter((peer) => peer.writes).length + (writable ? 1 : 0)));
+  const top = $derived(voting && !voting.open ? topResults(results.counts, store.byId)[0] : undefined);
+  /** Who switched private mode on, by first name; the person themself is "you". */
+  $effect(() => { if (privacy?.by) accounts.resolve([privacy.by]); });
+  const privateBy = $derived(privacy ? (accounts.nameOf(privacy.by) ?? '').trim().split(/\s+/)[0] || t('app.whiteboards.someone') : '');
 </script>
 
-{#if remaining || voting}
-  <!-- The session bar: the running timer and vote, the same for everyone (W-5). -->
-  <FloatingBar class={['island session-bar', !isLevel && 'below', !isLevel && isBeside && 'beside']} role="group" aria-label={t('app.whiteboards.session')} data-board-session bind:width>
-    {#if remaining}
-      <Icon name="timer" size="sm" />
-      <span class="clock" class:over={!remaining.running && remaining.left === 0} role="timer" aria-label={t('app.whiteboards.timer_left', { time: clockOf(remaining.left) })}>{clockOf(remaining.left)}</span>
-      {#if writable}
-        {#if remaining.running}
-          <IconButton size="sm" icon="pause" label={t('app.whiteboards.timer_pause')} onclick={() => sessionState.session.pauseTimer(Date.now())} />
-        {:else if remaining.left > 0}
-          <IconButton size="sm" icon="play" label={t('app.whiteboards.timer_resume')} onclick={() => sessionState.session.resumeTimer(Date.now())} />
-        {/if}
-        <Button size="sm" tone="subtle" icon="plus" onclick={() => sessionState.addMinute()}>{t('app.whiteboards.timer_minute')}</Button>
-        <IconButton size="sm" icon="x" label={t('app.whiteboards.timer_stop')} onclick={() => sessionState.session.stopTimer()} />
+{#snippet timer()}
+  {#if remaining}
+    <Icon name="timer" size="sm" />
+    <span class="clock" class:over={!remaining.running && remaining.left === 0} role="timer" aria-label={t('app.whiteboards.timer_left', { time: clockOf(remaining.left) })}>{clockOf(remaining.left)}</span>
+    {#if writable}
+      {#if remaining.running}
+        <IconButton size="sm" icon="pause" label={t('app.whiteboards.timer_pause')} onclick={() => sessionState.session.pauseTimer(Date.now())} />
+      {:else if remaining.left > 0}
+        <IconButton size="sm" icon="play" label={t('app.whiteboards.timer_resume')} onclick={() => sessionState.session.resumeTimer(Date.now())} />
+      {/if}
+      {#if isPhone}
+        <IconButton size="sm" icon="plus" label={t('app.whiteboards.timer_minute_more')} onclick={() => sessionState.addMinute()} />
+      {:else}
+        <Button size="sm" tone="subtle" icon="plus" aria-label={t('app.whiteboards.timer_minute_more')} onclick={() => sessionState.addMinute()}>{t('app.whiteboards.timer_minute')}</Button>
       {/if}
     {/if}
-    {#if remaining && voting}<span class="seam" aria-hidden="true"></span>{/if}
-    {#if voting}
-      <Icon name="vote" size="sm" />
-      <span class="vote-words">
-        <strong>{t(voting.anonymous ? 'app.whiteboards.vote_bar_anonymous' : 'app.whiteboards.vote_bar')}</strong>
-        <span class="quiet small">{voting.open ? t('app.whiteboards.vote_bar_left', { remaining: String(votesLeft), count: String(voting.perPerson), voters: String(results.voters) }) : t('app.whiteboards.vote_bar_closed', { voters: String(results.voters) })}</span>
-      </span>
-      {#if writable && voting.open}
-        <Button size="sm" tone="primary" onclick={() => sessionState.session.endVoting()}>{t('app.whiteboards.vote_show')}</Button>
-      {:else if writable}
-        <Button size="sm" tone="subtle" onclick={() => sessionState.session.clearVoting()}>{t('app.whiteboards.voting_clear')}</Button>
+  {/if}
+{/snippet}
+
+{#snippet vote()}
+  {#if voting}
+    <Icon name="vote" size="sm" />
+    <span class="vote-words">
+      {#if voting.open && isPhone}
+        <strong class="small">{writable ? t('app.whiteboards.vote_bar_left_short', { remaining: String(votesLeft), count: String(voting.perPerson) }) : t('app.whiteboards.vote_bar')}</strong>
+        <span class="quiet small">{t('app.whiteboards.vote_bar_voters_short', { voters: String(results.voters) })}</span>
+      {:else if voting.open}
+        <strong class="small">{t(voting.anonymous ? (voting.shownAtEnd ? 'app.whiteboards.vote_bar_anonymous_end' : 'app.whiteboards.vote_bar_anonymous') : voting.shownAtEnd ? 'app.whiteboards.vote_bar_end' : 'app.whiteboards.vote_bar')}</strong>
+        <span class="quiet small">{writable
+          ? t('app.whiteboards.vote_bar_left', { remaining: String(votesLeft), count: String(voting.perPerson), voters: String(results.voters), eligible: String(eligible) })
+          : t('app.whiteboards.voted_of', { voters: String(results.voters), count: String(eligible) })}</span>
+      {:else}
+        <strong class="small">{t('app.whiteboards.vote_bar_closed', { voters: String(results.voters) })}</strong>
+        {#if top}<span class="quiet small">{t('app.whiteboards.vote_bar_most', { words: shortWords(store.wordsOf(top.element)) || t(`app.whiteboards.kind_${top.element.kind.toLowerCase()}`), count: String(top.count) })}</span>{/if}
       {/if}
+    </span>
+    {#if writable && voting.open && !isPhone}
+      <Button size="sm" tone="primary" onclick={() => sessionState.session.endVoting()}>{t('app.whiteboards.vote_show')}</Button>
+    {:else if writable && !voting.open && !isPhone}
+      <Button size="sm" tone="subtle" onclick={() => sessionState.session.clearVoting()}>{t('app.whiteboards.voting_clear')}</Button>
     {/if}
-  </FloatingBar>
-{/if}
+  {/if}
+{/snippet}
+
+{#snippet mode()}
+  <Icon name="eye-off" size="sm" />
+  {#if writable && privacy && privacy.by === actor.account?.id}
+    <span class="small">{t('app.whiteboards.private')}</span>
+    <Button size="sm" onclick={() => sessionState.setPrivate(false, store.model)}>{t('app.whiteboards.private_reveal')}</Button>
+  {:else}
+    <span class="small"><strong>{t('app.whiteboards.private')}</strong> · {t(writable ? 'app.whiteboards.private_bar_mine' : 'app.whiteboards.private_bar_reader', { name: privateBy })}</span>
+    {#if writable}<Button size="sm" onclick={() => sessionState.setPrivate(false, store.model)}>{t('app.whiteboards.private_reveal')}</Button>{/if}
+  {/if}
+{/snippet}
+
+<SessionBar
+  label={t('app.whiteboards.session')}
+  timer={remaining ? timer : undefined}
+  vote={voting ? vote : undefined}
+  mode={privacy ? mode : undefined}
+  isBelow={!isLevel}
+  class={['island', !isLevel && isBeside && 'beside']}
+  data-board-session
+  bind:width
+/>
 
 <style>
-  .seam { align-self: stretch; inline-size: var(--bw-hairline); margin-inline: var(--sp-050); background: var(--border-subtle); }
   .vote-words { display: grid; line-height: var(--lh-tight); }
-  .quiet { margin: 0; color: var(--text-secondary); }
+  .quiet { color: var(--text-secondary); }
   .small { font-size: var(--fs-075); }
-  .clock { font-variant-numeric: tabular-nums; font-weight: var(--fw-semibold); color: var(--text-primary); }
+  .clock { font-family: var(--font-mono); font-size: var(--fs-200); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; color: var(--text-primary); }
   .clock.over { color: var(--text-danger); }
 </style>

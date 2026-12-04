@@ -2,18 +2,21 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 /**
- * Votes and the timer as the screen shows them (`specification-client.md` §2.1): read from the
- * live document's `Facilitation`, never from the saved scene. An anonymous vote keeps this
- * device's voter key under the vote's identifier, so a reload votes as the same person.
+ * Votes, the timer and private mode as the screen shows them (`specification-client.md` §2.1,
+ * §10): read from the live document's `Facilitation`, never from the saved scene. An anonymous vote
+ * keeps this device's voter key under the vote's identifier, so a reload votes as the same person.
+ * The timer's end is said and, unless this device turned it off, sounded (§10.6).
  */
 
 import { untrack } from 'svelte';
-import { elementId, type Facilitation } from '@hubtask/whiteboard';
+import { elementId, type Board, type Facilitation } from '@hubtask/whiteboard';
 
 import { announcer } from '../../announce.svelte.ts';
 import { actor } from '../../data/account.svelte.ts';
 import { voterKey } from '../../data/whiteboards.svelte.ts';
+import { toast } from '../../frame/toasts.svelte.ts';
 import { t } from '../../i18n/i18n.svelte.ts';
+import { TimerSound, isSoundOn, keepSound } from './sound.ts';
 
 /** How often a running timer is read again, in milliseconds. */
 const TICK = 250;
@@ -23,6 +26,13 @@ export class SessionState {
   voting = $state<Facilitation['voting']>();
   results = $state<ReturnType<Facilitation['results']>>({ counts: new Map(), voters: 0 });
   timer = $state<Facilitation['timer']>();
+  /** Private mode while it is on (§10.2). */
+  privacy = $state<Facilitation['private']>();
+  /** The counts this device draws on the objects, and whether they are its person's own. */
+  shown = $state<ReturnType<Facilitation['shownTo']>>({ counts: new Map(), isOwn: false });
+  /** Whether this device plays the timer's sound. */
+  isSoundOn = $state(isSoundOn(globalThis.localStorage));
+  readonly sound = new TimerSound();
   now = $state(Date.now());
   /** The session pane's choices for the next vote and timer. */
   votesPerPerson = $state('3');
@@ -45,7 +55,10 @@ export class SessionState {
     $effect(() => {
       const running = this.remaining?.running ?? false;
       untrack(() => {
-        if (this.#wasRunning && !running && this.timer?.endsAt !== undefined) announcer.say(t('app.whiteboards.time_up'));
+        if (this.#wasRunning && !running && this.timer?.endsAt !== undefined) {
+          announcer.say(t('app.whiteboards.time_up'));
+          if (this.isSoundOn) this.sound.play();
+        }
         this.#wasRunning = running;
       });
     });
@@ -56,6 +69,11 @@ export class SessionState {
     this.voting = this.session.voting;
     this.results = this.session.results();
     this.timer = this.session.timer;
+    const was = this.privacy;
+    this.privacy = this.session.private;
+    this.shown = this.session.shownTo(this.myKey());
+    // Revealed: everyone sees it at once, and is told (scene session, panel 9).
+    if (was && !this.privacy) toast.show({ text: t('app.whiteboards.private_revealed') });
   };
 
   get myVotes(): string[] {
@@ -103,5 +121,18 @@ export class SessionState {
 
   addMinute(): void {
     this.session.extendTimer(60_000, Date.now());
+  }
+
+  /** Switches private mode on, or reveals every covered object and ends it. */
+  setPrivate(isOn: boolean, board: Board): void {
+    if (isOn) {
+      this.session.startPrivate(actor.account?.id ?? '', Date.now());
+      announcer.say(t('app.whiteboards.private_started'));
+    } else this.session.reveal(board);
+  }
+
+  setSound(isOn: boolean): void {
+    this.isSoundOn = isOn;
+    keepSound(globalThis.localStorage, isOn);
   }
 }

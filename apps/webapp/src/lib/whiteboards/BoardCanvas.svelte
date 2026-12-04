@@ -28,6 +28,8 @@
   import { BoardStore } from './store/BoardStore.svelte.ts';
   import { viewCentre } from './peers.ts';
   import { Presence } from './store/presence.svelte.ts';
+  import { Presenting } from './store/presenting.svelte.ts';
+  import PresentBar from './chrome/PresentBar.svelte';
   import { SessionState } from './store/sessionstate.svelte.ts';
   import BoardList from './BoardList.svelte';
   import { type BoardStart } from './BoardTemplates.svelte';
@@ -101,6 +103,7 @@
   $effect(() => palette.provide('whiteboard', {
     rows: (words) => boardRows([
       ...offeredActs(store, t),
+      ...(store.frames.length > 0 && !viewport.isCompact ? [{ id: 'present', label: t('app.whiteboards.present'), icon: 'presentation' as const, run: () => void presenting.start(boardElement) }] : []),
       ...(store.writable && store.selected.length > 0 ? menuActs(actsOf(store), (id) => runAct(store, id)) : []),
     ], words, t('app.whiteboards.palette_heading')),
   }));
@@ -132,6 +135,7 @@
       return () => {
         stopSession();
         disconnect();
+        sessionState.sound.close();
       };
     });
   });
@@ -139,6 +143,9 @@
   // --- Who else is here (research §4.1: cursors, presence, follow) ---------------------------------
 
   const presence = new Presence(() => store.connection, doc.clientID, store);
+  const presenting = new Presenting(store, presence);
+  let boardElement = $state<HTMLElement | null>(null);
+  $effect(() => () => presenting.end());
   const followed = $derived(presence.followed);
 
   $effect(() => {
@@ -198,7 +205,7 @@
   let menuRoom = $state<HTMLElement | null>(null);
 </script>
 
-<div class="board" data-board data-page-kind="work">
+<div class="board" data-board data-page-kind="work" data-presenting={presenting.isOn ? '' : undefined} bind:this={boardElement}>
   <!-- The drag's events on the whole frame, so a file let go on an island lands on the board (§8.2). -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
@@ -212,9 +219,15 @@
     ondragover={(event) => dragOver(store, event)}
     ondragleave={(event) => dragLeave(store, event)}
     ondrop={(event) => dropped(store, event)}
+    onpointerdowncapture={() => sessionState.sound.prime()}
+    onkeydowncapture={() => sessionState.sound.prime()}
   >
-    <Stage {store} {presence} {sessionState} />
-    <SelectionBar {store} {collections} />
+    <Stage {store} {presence} {sessionState} {presenting} />
+    {#if presenting.isOn}
+      <!-- Presenting: the board without its chrome (§10.3). -->
+      <PresentBar {store} {presenting} />
+    {:else}
+    <SelectionBar {store} {collections} {sessionState} />
     <!-- The room between the top islands' band and the dock's band, as the bar's (§11.2): the object's
          menu and the small menu stay inside it, never over an island. -->
     <div class="menu-room" bind:this={menuRoom} aria-hidden="true" data-beside-pane={store.pane === undefined ? undefined : ''}></div>
@@ -227,22 +240,22 @@
     <FirstUse {store} {onbegin} />
 
     {#if store.mode === 'list'}
-      <BoardList {elements} frames={store.frames} cardOf={(e) => store.cardOf(e)} votes={sessionState.results.counts} pins={store.pins} {writable} wordsOf={(e) => store.wordsOf(e)} chipName={(ref) => store.chipName(ref)}
+      <BoardList {elements} frames={store.frames} cardOf={(e) => store.cardOf(e)} votes={sessionState.shown.counts} pins={store.pins} {writable} wordsOf={(e) => store.wordsOf(e)} chipName={(ref) => store.chipName(ref)}
         onshow={showListed} ontick={(e) => void store.tick(e)} />
     {/if}
 
     <!-- The four islands and the dock (W-1): no head above the board. -->
     <TitleIsland {store} {heading} {back} {onnavigate} {boardMenu} />
 
-    <PeopleIsland {store} {presence} {sessionState} />
+    <PeopleIsland {store} {presence} {sessionState} onpresent={() => void presenting.start(boardElement)} />
 
-    <FollowNote {presence} />
+    <FollowNote {presence} isAfterSession={!isSessionLevel && (!!sessionState.remaining || !!sessionState.voting || !!sessionState.privacy)} />
 
     <BoardNotes {store} />
 
     <FramePager {store} />
 
-    <SessionStrip {sessionState} {writable} isBeside={!!store.pane && store.pane !== 'frames' && !viewport.isCompact} isLevel={isSessionLevel} bind:width={store.islands.sessionWidth} />
+    <SessionStrip {store} {sessionState} {presence} isBeside={!!store.pane && store.pane !== 'frames' && !viewport.isCompact} isLevel={isSessionLevel} bind:width={store.islands.sessionWidth} />
 
     <FileHint {store} />
     {#if writable}<StepsIsland {store} />{/if}
@@ -255,8 +268,9 @@
 
     <LockTips {store} />
 
-    <BoardPane {store} {sessionState} {presence} />
+    <BoardPane {store} {sessionState} {presence} onpresent={(from) => void presenting.start(boardElement, from)} />
     <DropOutline {store} />
+    {/if}
   </div>
 </div>
 
@@ -274,6 +288,8 @@
      no height of its own, so the board takes the window's less the app bar: no bottom bar stands
      under it, a phone hiding it on a board (`AppFrame`). */
   .board { position: relative; block-size: 100%; min-block-size: 0; }
+  /* Presenting where the browser grants no full screen: the board fills the window (§10.3). */
+  .board[data-presenting] { position: fixed; inset: 0; z-index: var(--z-dialog); block-size: auto; }
   /* design-system-lint-ignore: `primitive.breakpoint.expanded` (905px); a media query cannot read a custom property. */
   @media (width < 905px) {
     .board { block-size: calc(100dvh - var(--layout-appbar-height)); }
@@ -298,17 +314,7 @@
      hints are FloatingBars placed here. */
   .board :global(.island) { position: absolute; }
   .board :global(.top-left) { max-inline-size: calc(50% - var(--sp-300)); }
-  .board :global(.session-bar) {
-    inset-block-start: var(--sp-200);
-    inset-inline: 0;
-    margin-inline: auto;
-    inline-size: fit-content;
-    max-inline-size: calc(100% - 2 * var(--sp-200));
-    gap: var(--sp-100);
-    padding-inline: var(--sp-150);
-  }
-  .board :global(.session-bar.below) { inset-block-start: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-200)); }
-  /* Below the islands an open sheet stands at the same height: the bar centres in the room beside it. */
+  /* Below the islands an open pane stands at the same height: the bar centres in the room beside it. */
   .board :global(.session-bar.beside) {
     inset-inline-end: calc(var(--sp-200) + min(var(--layout-pane-width), calc(100% - 2 * var(--sp-200))) + var(--sp-200));
     max-inline-size: calc(100% - min(var(--layout-pane-width), calc(100% - 2 * var(--sp-200))) - 4 * var(--sp-200));

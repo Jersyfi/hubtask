@@ -12,6 +12,7 @@
   import { peerColour } from '../../../data/whiteboards.svelte.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
   import type { Peer } from '../../peers.ts';
+  import Trail from './Trail.svelte';
 
   interface Pin { thread: WhiteboardComment; count: number; at: Point }
 
@@ -34,13 +35,15 @@
     openThread: string | undefined;
     onpin: (thread: string) => void;
     peers: readonly Peer[];
+    /** This device's own trail while it presents, in its colour (§10.5). */
+    ownTrail?: { points: readonly number[]; colour: string };
     children?: Snippet;
   }
 
   /** The glyph that points the way a side faces. */
   const SIDE_ICON = { TOP: 'arrow-up', RIGHT: 'arrow-right', BOTTOM: 'arrow-down', LEFT: 'arrow-left' } as const;
 
-  const { zoom, guides, gaps, drafting, marquee, pen, connecting, pins, openThread, onpin, peers, children }: Props = $props();
+  const { zoom, guides, gaps, drafting, marquee, pen, connecting, pins, openThread, onpin, peers, ownTrail, children }: Props = $props();
 
   // The marks a line's drawing puts at the screen's size, from the tokens (rule 15): a side's dot as
   // a handle, the side it leaves a ring wider, the side it would keep the turn's knob; the ring a
@@ -129,6 +132,10 @@
     <text x="17" y="-12" text-anchor="middle">{pin.count}</text>
   </g>
 {/each}
+{#each peers as peer (peer.id)}
+  {#if peer.trail && peer.presenting}<Trail points={peer.trail} colour={tokens.label[peerColour(peer.id)].fg} {zoom} />{/if}
+{/each}
+{#if ownTrail && ownTrail.points.length > 0}<Trail points={ownTrail.points} colour={ownTrail.colour} {zoom} />{/if}
 {#each peers as peer (peer.id)}
   {#if peer.cursor}
     <g class="peer" transform={`translate(${peer.cursor.x} ${peer.cursor.y}) scale(${1 / zoom})`} style:color={tokens.label[peerColour(peer.id)].fg}>

@@ -30,6 +30,8 @@ export interface RenderContext {
   /** The first name of a note's maker, and its account. */
   makerName(e: Element): string;
   makerOf(id: string): string | undefined;
+  /** Private mode covers the object's words for this person (§10.2): drawn as bars with its mark. Absent, nothing is covered. */
+  covered?(e: Element): boolean;
   wordsOf(e: Element): string;
   /** An object's words laid out in its box (`specification-client.md` §4.2), kept per object; far out, estimated (§4.7). */
   layout(e: Element, detail: 'words' | 'bars'): TextLayout;

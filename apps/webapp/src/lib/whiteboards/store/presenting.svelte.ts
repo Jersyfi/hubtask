@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+/**
+ * Presenting (`specification-client.md` §10.3): the board without its chrome, frame by frame in the
+ * frames' order, full screen where the browser allows it and else filling the window. Each frame is
+ * fitted with the glide of the `reorder` motion role, none under reduced motion; the frame shown
+ * goes out in awareness. Leaving full screen by the browser ends it.
+ */
+
+import { isMotionReduced, parseDuration, parseEasing, tokenLength } from '@hubtask/design-system/components';
+import { box, fit, type Viewport } from '@hubtask/whiteboard';
+
+import type { BoardStore } from './BoardStore.svelte.ts';
+import { between, presentKey } from './present.ts';
+import type { Presence } from './presence.svelte.ts';
+
+export class Presenting {
+  /** The frame shown, by its place in the order; undefined while not presenting. */
+  at = $state<number | undefined>(undefined);
+  readonly #store: BoardStore;
+  readonly #presence: Presence;
+  #element: HTMLElement | null = null;
+  #glide = 0;
+  #stopKeys: (() => void) | undefined;
+
+  constructor(store: BoardStore, presence: Presence) {
+    this.#store = store;
+    this.#presence = presence;
+  }
+
+  get isOn(): boolean {
+    return this.at !== undefined;
+  }
+
+  /** Starts with a frame, full screen on `element` where the browser grants it. */
+  async start(element: HTMLElement | null, from = 0): Promise<void> {
+    const store = this.#store;
+    if (store.frames.length === 0) return;
+    if (store.editing) store.commitEdit();
+    store.selected = [];
+    store.pane = undefined;
+    this.#element = element;
+    this.at = Math.max(0, Math.min(store.frames.length - 1, from));
+    const keys = (event: KeyboardEvent) => this.#key(event);
+    window.addEventListener('keydown', keys, true);
+    const left = () => { if (!document.fullscreenElement && this.isOn) this.end(); };
+    document.addEventListener('fullscreenchange', left);
+    this.#stopKeys = () => { window.removeEventListener('keydown', keys, true); document.removeEventListener('fullscreenchange', left); };
+    // A phone's browser without element full screen, or one that refuses it: the board fills the window instead.
+    try { await element?.requestFullscreen?.(); } catch { /* the page's own full window stands */ }
+    this.show(this.at, false);
+  }
+
+  /** Shows the frame at a place in the order, gliding there unless `isGliding` is false. */
+  show(index: number, isGliding = true): void {
+    const frame = this.#store.frames[index];
+    if (!frame || !this.isOn) return;
+    this.at = index;
+    this.#presence.present(frame.id);
+    const view = this.#store.view;
+    const target = fit(view, box(frame), tokenLength('--sp-1000'));
+    this.#glideTo(target, isGliding);
+  }
+
+  #size = { width: 0, height: 0 };
+
+  /** Fits the frame shown again once the board has another size (full screen granted, a turned tablet). */
+  refit(size: { width: number; height: number }): void {
+    if (size.width === this.#size.width && size.height === this.#size.height) return;
+    this.#size = size;
+    if (this.at !== undefined) this.show(this.at, false);
+  }
+
+  end(): void {
+    if (!this.isOn) return;
+    this.at = undefined;
+    this.#glide += 1;
+    this.#stopKeys?.();
+    this.#stopKeys = undefined;
+    this.#presence.present(undefined);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  }
+
+  #key(event: KeyboardEvent): void {
+    if (this.at === undefined) return;
+    const next = presentKey(event.key, this.at, this.#store.frames.length);
+    if (next === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (next === 'end') this.end();
+    else if (next !== this.at) this.show(next);
+  }
+
+  #glideTo(target: Viewport, isGliding: boolean): void {
+    const store = this.#store;
+    const mine = (this.#glide += 1);
+    const style = getComputedStyle(document.documentElement);
+    const length = parseDuration(style.getPropertyValue('--motion-reorder-duration'));
+    if (!isGliding || length <= 0 || isMotionReduced(this.#element ?? document.documentElement)) {
+      store.view = target;
+      return;
+    }
+    const ease = parseEasing(style.getPropertyValue('--motion-reorder-easing'));
+    const from = store.view;
+    const started = performance.now();
+    const step = (now: number) => {
+      if (mine !== this.#glide) return;
+      const p = Math.min(1, (now - started) / length);
+      store.view = between(from, { ...target, width: store.view.width, height: store.view.height }, ease(p));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+}
