@@ -740,38 +740,33 @@ test('chromium: at 99 rows both add a row at once: 100 stand, the one whose row 
   assert.deepEqual(bert.failures, []);
 });
 
-// A cell chosen and opened on the saved scene, before the live document came, was held by its
-// place: when the document came, the field closed as if another person had removed its row.
-test('chromium: a cell opened before the live document arrives stays open over its cell when it arrives, its words written there (§3.2)', async (t) => {
+// Before the live document arrives a writer's board takes no change (specification-client.md §3.3):
+// a field opened then could be closed before it, and its words would be lost. The cell chosen on the
+// saved scene is held by its place and must stay chosen when the document comes.
+test('chromium: before the live document arrives Enter and typing on a chosen cell open no field and write nothing; the cell stays chosen when it arrives, and Enter then writes its words (§3.2, §3.3)', async (t) => {
   const live = relay(ELEMENTS);
   let socket;
   const late = { connect(ws) { socket = ws; } };
-  const { page, context, failures } = await open(await sharedChromium(t), ELEMENTS, true, true, false, late, { connected: false });
+  const { page, context, failures, saved } = await open(await sharedChromium(t), ELEMENTS, true, true, false, late, { connected: false });
   t.after(() => context.close());
   await chooseCell(page, 1, 1);
-  await page.keyboard.press('Enter');
   const field = page.locator('[data-board-field]');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Früh', { delay: 0 });
+  assert.equal(await field.count(), 0, 'a field opened before the live document arrived');
+  assert.equal(await page.locator('[data-board-cells="1:1-1:1"]').count(), 1, 'the chosen cell is no longer chosen before the live document arrived');
+  // The live document arrives, holding the same scene; the title says so.
+  live.connect(socket);
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  assert.equal(await page.locator('[data-board-cells="1:1-1:1"]').count(), 1, 'the chosen cell is no longer chosen when the live document arrived');
+  const saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.cells[1][1] === 'JanaNeu');
+  await page.keyboard.press('Enter');
   await field.waitFor({ timeout: 5_000 });
   await page.keyboard.type('Neu', { delay: 0 });
-  // The live document arrives, holding the same scene.
-  const saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.cells[1][1] === 'JanaNeu');
-  // The page answers the server's state vector once it has taken in the document handed to it.
-  let answered;
-  const answer = new Promise((resolve) => { answered = resolve; });
-  live.connect({
-    send: (message) => socket.send(message),
-    onMessage: (handler) => socket.onMessage((message) => {
-      handler(message);
-      const bytes = typeof message === 'string' ? Buffer.from(message) : message;
-      if (bytes[0] === 0 && bytes[1] === 1) answered();
-    }),
-  });
-  await answer;
-  assert.equal(await page.getByText('removed by another person', { exact: false }).count(), 0, 'the field closed as if its row were removed');
-  assert.equal(await field.count(), 1, 'the field closed when the live document arrived');
   await page.keyboard.press('Escape');
   await saving;
-  assert.equal(await page.locator('[data-board-cells="1:1-1:1"]').count(), 1, 'the chosen cell is no longer chosen');
+  assert.equal(await page.locator('[data-board-cells="1:1-1:1"]').count(), 1, 'the written cell is no longer chosen');
+  assert.ok(saved.every((body) => !JSON.stringify(body.elements ?? []).includes('Früh')), 'words typed before the live document arrived were saved');
   assert.deepEqual(failures, []);
 });
 
