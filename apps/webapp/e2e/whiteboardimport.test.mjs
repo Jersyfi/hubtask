@@ -193,7 +193,7 @@ test('chromium: Import … reads a file, shows it small with its counts and repo
   // Step one: where the board comes from, the files Hubtask reads with what arrives, and the tools
   // without an open format with their honest way.
   const first = (await dialog.textContent()).replace(/\s+/gu, ' ');
-  assert.match(first, /Files Hubtask reads.*draw\.io.*Compressed or not.*Shapes, connectors with their labels, one frame per page.*\.drawio.*\.xml/u);
+  assert.match(first, /Files Hubtask reads.*draw\.io Shapes, connectors with their labels, one frame per page Compressed or not \.drawio\s?\.xml/u);
   assert.match(first, /From a tool without an open file.*Another online whiteboard.*There: Export → PDF, one frame per page/u);
   assert.equal(await dialog.getByRole('radio').count(), 9, 'six files Hubtask reads and three tools');
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
