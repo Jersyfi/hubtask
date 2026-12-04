@@ -414,6 +414,10 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 			`{"type":"bold"}`, `]}}}]}`)), ""},
 		shape{"tldraw: notes of ordered lists of empty items", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
 			`{"type":"orderedList","attrs":{"start":999999999},"content":[`+strings.Repeat(`{},`, 16_100)+`{}]}}}`, `]}`)), ""},
+		// The most items a note's list keeps: each costs childCost of richMost, so each note writes its
+		// whole text of prefixes.
+		shape{"tldraw: notes of ordered lists of the most empty items kept", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
+			`{"type":"orderedList","attrs":{"start":999999999},"content":[`+strings.Repeat(`{},`, richMost/childCost-1)+`{}]}}}`, `]}`)), ""},
 		shape{"tldraw: notes of bullet lists of empty items", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
 			`{"type":"bulletList","content":[`+strings.Repeat(`{},`, 16_100)+`{}]}}}`, `]}`)), ""},
 		shape{"tldraw: notes of empty rich text", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{}}}`, `]}`)), tooMany},

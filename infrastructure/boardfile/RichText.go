@@ -75,7 +75,12 @@ func readRichText(j *jsonStream) (richText, error) {
 		}
 		text = text[:len(text)-1]
 	}
-	return richText{words: strings.TrimSpace(string(text)), rich: r.rich, cut: r.cut}, nil
+	// A shape is held until the file is read, so it holds no more words than a board keeps.
+	words, shortened := domain.ShortenText(strings.TrimSpace(string(text)))
+	if shortened {
+		words = strings.Clone(words)
+	}
+	return richText{words: words, rich: r.rich, cut: r.cut || shortened}, nil
 }
 
 // node reads one node at the reader's depth and writes its words; false for null.
