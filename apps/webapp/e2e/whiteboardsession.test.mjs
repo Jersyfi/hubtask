@@ -173,6 +173,10 @@ test('chromium: a vote shown at the end shows each person their own votes and ho
   // The mark stands over the neighbour that shares its corner.
   const mark = await marks(participant, 'mine').boundingBox();
   assert.ok(await participant.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-board-votes]'), [mark.x + mark.width - 6, mark.y + mark.height / 2]), 'the next note covers the vote mark');
+  // Chosen, the note's corner handle stands beside the mark, not on its words.
+  for (const x of [mark.x + 6, mark.x + mark.width / 2, mark.x + mark.width - 6]) {
+    assert.ok(await participant.evaluate(([at, y]) => !!document.elementFromPoint(at, y)?.closest('[data-board-votes]'), [x, mark.y + mark.height / 2]), `something covers the vote mark at ${x}`);
+  }
   await sessionBar(participant).getByText('You: 2 of 3 votes left · 1 of 2 voted').waitFor({ timeout: 5_000 });
   // Take back stands where the person voted.
   await bar.getByRole('button', { name: 'Take back' }).click();

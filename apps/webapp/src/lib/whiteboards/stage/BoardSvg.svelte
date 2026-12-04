@@ -119,7 +119,7 @@
   <!-- Over every object, so a neighbour drawn later does not cover a mark at the corner it shares (scene session). -->
   {#each [...votes] as [id, count] (id)}
     {@const e = ctx.byId.get(id)}
-    {#if e && count > 0}<VoteMark x={voteX(e)} y={box(e).top} zoom={view.zoom} {count} isOwn={votesOwn} />{/if}
+    {#if e && count > 0}<VoteMark x={voteX(e)} y={box(e).top} zoom={view.zoom} {count} isOwn={votesOwn} isBesideHandle={!!handled?.includes(e.id)} />{/if}
   {/each}
   {#if spotlight}
     {@const b = box(spotlight)}
