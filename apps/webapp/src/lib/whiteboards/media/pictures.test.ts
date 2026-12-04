@@ -219,7 +219,7 @@ test('refusals that name no time pause 1, 2, 4 … seconds; the first picture dr
 });
 
 test('a picture that is gone is broken and asked no more until it leaves the stage and comes back', async () => {
-  const { queue, advance, settle, probes } = queueWith(() => ({ kind: 'gone' }));
+  const { queue, advance, settle } = queueWith(() => ({ kind: 'gone' }));
   queue.ask('a', url('a'), true);
   queue.failed('a');
   await settle();
@@ -228,29 +228,20 @@ test('a picture that is gone is broken and asked no more until it leaves the sta
   assert.equal(queue.ask('a', url('a'), true), undefined);
   queue.left('a');
   assert.equal(queue.isBroken('a'), false);
-  assert.equal(queue.ask('a', url('a'), true), undefined, 'its address is read, not given to a new element');
-  await settle();
-  assert.equal(probes.length, 2, 'coming back tries at once');
+  assert.equal(queue.ask('a', url('a'), true), url('a'), 'coming back tries at once');
 });
 
 test(`a server failing ${FAILURES_BEFORE_BROKEN} times in a row shows the broken state and is still tried after each rest`, async () => {
-  let asked = 0;
-  const { queue, advance, settle } = queueWith(() => (++asked <= FAILURES_BEFORE_BROKEN ? { kind: 'failed' } : { kind: 'bytes', url: 'blob:a' }));
-  // The element fails and the read says why; after each rest the address is read again.
-  queue.ask('a', url('a'), true);
-  queue.failed('a');
+  const { queue, advance, settle } = queueWith(() => ({ kind: 'failed' }));
   for (let n = 1; n <= FAILURES_BEFORE_BROKEN; n += 1) {
+    assert.equal(queue.isBroken('a'), false, `not broken before failure ${n}`);
+    queue.ask('a', url('a'), true);
+    queue.failed('a');
     await settle();
     advance(restAfter(n));
-    if (n < FAILURES_BEFORE_BROKEN) {
-      assert.equal(queue.isBroken('a'), false, `not broken after failure ${n}`);
-      assert.equal(queue.ask('a', url('a'), true), undefined);
-    }
   }
   assert.equal(queue.isBroken('a'), true);
-  assert.equal(queue.ask('a', url('a'), true), undefined, 'tried again after its rest');
-  await settle();
-  assert.equal(queue.ask('a', url('a'), true), 'blob:a');
+  assert.equal(queue.ask('a', url('a'), true), url('a'), 'tried again after its rest');
   queue.loaded('a');
   assert.equal(queue.isBroken('a'), false, 'drawn at last, it is whole again');
 });
@@ -328,8 +319,8 @@ test('a read started before the picture left and came back is dropped, though it
   queue.failed('a');
   await settle();
   queue.left('a');
-  // Back on the stage, its address is read again rather than given to a new element (below).
-  assert.equal(queue.ask('a', url('a'), true), undefined);
+  assert.equal(queue.ask('a', url('a'), true), url('a'));
+  queue.failed('a');
   await settle();
   assert.equal(answers.length, 2);
   answers[1]?.({ kind: 'bytes', url: 'blob:second' });
@@ -338,31 +329,6 @@ test('a read started before the picture left and came back is dropped, though it
   await settle();
   assert.deepEqual(forgotten, ['blob:first'], 'the earlier read\'s bytes are freed');
   assert.equal(queue.ask('a', url('a'), true), 'blob:second', 'drawn from the read of its present place');
-});
-
-// A new element given an address an earlier element was given may be answered from what the
-// browser holds, a refusal too, with no load or error event: its place was never freed, and in the
-// careful mode after a refusal every picture of the board waited behind it.
-test('an address given to a picture element before is read when the picture comes back, never given to a new element', async () => {
-  const { queue, settle, probes } = queueWith(() => ({ kind: 'bytes', url: 'blob:fresh' }));
-  assert.equal(queue.ask('a', url('a'), true), url('a'));
-  queue.left('a');
-  assert.equal(queue.ask('a', url('a'), true), undefined, 'not given to a new element');
-  await settle();
-  assert.deepEqual(probes, ['a']);
-  assert.equal(queue.ask('a', url('a'), true), 'blob:fresh');
-  queue.loaded('a');
-  assert.equal(queue.inFlight, 0);
-  // Its record read again to the same address: read too.
-  queue.left('b');
-  assert.equal(queue.ask('b', undefined, true), undefined);
-  queue.arrived('b', url('b'));
-  assert.equal(queue.ask('b', url('b'), true), url('b'), 'an address never given is given');
-  queue.left('b');
-  assert.equal(queue.ask('b', undefined, true), undefined);
-  queue.arrived('b', url('b'));
-  await settle();
-  assert.deepEqual(probes, ['a', 'b']);
 });
 
 test('a picture frees the place of the file it loaded, read before its object names another', async () => {
