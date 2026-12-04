@@ -34,7 +34,7 @@ export type { Copied } from './clipboard.ts';
 export { TEMPLATES, TEMPLATE_WORDS, template } from './templates.ts';
 export type { TemplateInput, TemplateName } from './templates.ts';
 export { Facilitation, MAX_TIMER, MAX_VOTES_PER_PERSON } from './facilitation.ts';
-export type { Timer, Voting } from './facilitation.ts';
+export type { Private, Timer, Voting } from './facilitation.ts';
 export { pdfOfPages } from './pdf.ts';
 export type { PdfPage } from './pdf.ts';
 export { ZIP_LIMIT, ZipTooLargeError, crc32, zipStore } from './zip.ts';

@@ -27,6 +27,8 @@ export class SessionState {
   /** The session pane's choices for the next vote and timer. */
   votesPerPerson = $state('3');
   isAnonymous = $state(false);
+  /** Each person sees only their own votes until the vote ends: on by default (§10.2). */
+  isShownAtEnd = $state(true);
   timerMinutes = $state('5');
   readonly #minted = new Map<string, string>();
   #wasRunning = false;
@@ -95,7 +97,7 @@ export class SessionState {
   }
 
   startVoting(): void {
-    this.session.startVoting({ id: elementId(), perPerson: Number(this.votesPerPerson), anonymous: this.isAnonymous, startedBy: actor.account?.id ?? '' });
+    this.session.startVoting({ id: elementId(), perPerson: Number(this.votesPerPerson), anonymous: this.isAnonymous, shownAtEnd: this.isShownAtEnd, startedBy: actor.account?.id ?? '' });
     announcer.say(t('app.whiteboards.voting_started'));
   }
 

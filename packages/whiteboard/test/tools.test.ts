@@ -131,7 +131,7 @@ test('a voting session counts each person\'s votes up to their number and hides 
   doc.on('update', (u: Uint8Array) => Y.applyUpdate(other, u));
   const session = new Facilitation(doc);
   const seen = new Facilitation(other);
-  session.startVoting({ id: 'v1', perPerson: 2, anonymous: true, startedBy: 'anna' });
+  session.startVoting({ id: 'v1', perPerson: 2, anonymous: true, startedBy: 'anna', shownAtEnd: false });
   assert.ok(session.vote('k1', 'a'));
   assert.ok(session.vote('k1', 'a'));
   assert.ok(!session.vote('k1', 'b'), 'no third vote');
@@ -144,7 +144,7 @@ test('a voting session counts each person\'s votes up to their number and hides 
   session.endVoting();
   assert.ok(!session.vote('k2', 'a'), 'a closed session takes no vote');
   assert.equal(seen.results().voters, 2, 'the results stay after the end');
-  session.startVoting({ id: 'v2', perPerson: 3, anonymous: false, startedBy: 'anna' });
+  session.startVoting({ id: 'v2', perPerson: 3, anonymous: false, startedBy: 'anna', shownAtEnd: false });
   assert.equal(seen.results().voters, 0, 'a new session starts empty');
 });
 

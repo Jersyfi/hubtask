@@ -13,11 +13,21 @@
  * keep both; the votes past the voter's number, given at once, are not counted. A board that kept
  * a voter's votes as one list (`session:voter`) is still read.
  *
+ * **Votes shown at the end** (`specification-client.md` §10.2): while such a vote runs each device
+ * draws only its own votes on the objects; everyone's appear once it ends. The votes are in the
+ * document every participant holds, so this is the screen's courtesy, as private mode is.
+ *
  * **The timer** keeps when it ends (or, paused, what was left), not a ticking number, so every
  * device counts down by its own clock.
+ *
+ * **Private mode** (§10.2) is `private` in the map while it is on: who switched it on and when.
+ * The objects put meanwhile carry `covered` in their own map (`Board.add`); *Reveal* takes every
+ * cover off and ends it in one change.
  */
 
 import * as Y from 'yjs';
+
+import type { Board } from './scene.ts';
 
 export interface Voting {
   id: string;
@@ -26,6 +36,14 @@ export interface Voting {
   anonymous: boolean;
   open: boolean;
   startedBy: string;
+  /** Each person sees only their own votes until the vote ends. */
+  shownAtEnd: boolean;
+}
+
+/** Private mode while it is on: who switched it on, and when (epoch ms). */
+export interface Private {
+  by: string;
+  since: number;
 }
 
 export interface Timer {
@@ -60,7 +78,7 @@ export class Facilitation {
   get voting(): Voting | undefined {
     const raw = this.#map.get('voting') as Partial<Voting> | undefined;
     if (!raw || typeof raw.id !== 'string') return undefined;
-    return { id: raw.id, perPerson: Number(raw.perPerson ?? 3), anonymous: raw.anonymous === true, open: raw.open === true, startedBy: String(raw.startedBy ?? '') };
+    return { id: raw.id, perPerson: Number(raw.perPerson ?? 3), anonymous: raw.anonymous === true, open: raw.open === true, startedBy: String(raw.startedBy ?? ''), shownAtEnd: raw.shownAtEnd === true };
   }
 
   /** Starts a new session; the votes of an earlier one are cleared. */
@@ -114,6 +132,18 @@ export class Facilitation {
     kept.splice(ballot.listed, 1);
     this.#votes.set(ballot.key, kept);
     return true;
+  }
+
+  /**
+   * The counts this voter's device draws on the objects, and whether they are the voter's own:
+   * while a vote shown at the end runs, only theirs; otherwise everyone's.
+   */
+  shownTo(voter: string): { counts: Map<string, number>; isOwn: boolean } {
+    const voting = this.voting;
+    if (!voting?.open || !voting.shownAtEnd) return { counts: this.results().counts, isOwn: false };
+    const counts = new Map<string, number>();
+    for (const id of this.votesOf(voter)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    return { counts, isOwn: true };
   }
 
   /** The votes each object got, most first; and how many people voted. */
@@ -200,6 +230,25 @@ export class Facilitation {
     if (!timer) return undefined;
     if (timer.endsAt !== undefined) return { left: Math.max(0, timer.endsAt - now), running: timer.endsAt > now };
     return { left: timer.left ?? 0, running: false };
+  }
+
+  get private(): Private | undefined {
+    const raw = this.#map.get('private') as Partial<Private> & { on?: unknown } | undefined;
+    if (!raw || raw.on !== true) return undefined;
+    return { by: String(raw.by ?? ''), since: Number(raw.since ?? 0) };
+  }
+
+  /** Switches private mode on: the objects put from now on are covered for all but their maker. */
+  startPrivate(by: string, now: number): void {
+    this.#map.set('private', { on: true, by, since: now });
+  }
+
+  /** Takes every object's cover off and ends private mode, in one change everyone sees at once. */
+  reveal(board: Board): void {
+    this.#map.doc?.transact(() => {
+      board.uncoverAll();
+      this.#map.delete('private');
+    });
   }
 
   observe(changed: () => void): () => void {

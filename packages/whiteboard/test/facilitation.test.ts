@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import * as Y from 'yjs';
 
-import { Facilitation } from '../src/index.ts';
+import { Board, Facilitation } from '../src/index.ts';
 
 /** Two devices' documents that exchange what each wrote only when synced - offline until then. */
 function apart(): { a: Y.Doc; b: Y.Doc; sync: () => void } {
@@ -24,7 +24,7 @@ function apart(): { a: Y.Doc; b: Y.Doc; sync: () => void } {
 
 test('one voter on two devices at the same instant keeps both votes', () => {
   const { a, b, sync } = apart();
-  new Facilitation(a).startVoting({ id: 's1', perPerson: 3, anonymous: false, startedBy: 'ana' });
+  new Facilitation(a).startVoting({ id: 's1', perPerson: 3, anonymous: false, startedBy: 'ana', shownAtEnd: false });
   sync();
   assert.equal(new Facilitation(a).vote('ana', 'sticky-1'), true);
   assert.equal(new Facilitation(b).vote('ana', 'sticky-2'), true);
@@ -37,7 +37,7 @@ test('one voter on two devices at the same instant keeps both votes', () => {
 
 test('votes given at once on two devices count no more than the voter has', () => {
   const { a, b, sync } = apart();
-  new Facilitation(a).startVoting({ id: 's1', perPerson: 2, anonymous: false, startedBy: 'ana' });
+  new Facilitation(a).startVoting({ id: 's1', perPerson: 2, anonymous: false, startedBy: 'ana', shownAtEnd: false });
   sync();
   new Facilitation(a).vote('ana', 'x');
   new Facilitation(a).vote('ana', 'x');
@@ -51,12 +51,12 @@ test('votes given at once on two devices count no more than the voter has', () =
 test('a vote taken back is one vote, and a session started again clears them', () => {
   const doc = new Y.Doc();
   const session = new Facilitation(doc);
-  session.startVoting({ id: 's1', perPerson: 3, anonymous: true, startedBy: 'ana' });
+  session.startVoting({ id: 's1', perPerson: 3, anonymous: true, startedBy: 'ana', shownAtEnd: false });
   session.vote('device-key', 'x');
   session.vote('device-key', 'x');
   assert.equal(session.unvote('device-key', 'x'), true);
   assert.deepEqual(session.votesOf('device-key'), ['x']);
-  session.startVoting({ id: 's2', perPerson: 3, anonymous: true, startedBy: 'ana' });
+  session.startVoting({ id: 's2', perPerson: 3, anonymous: true, startedBy: 'ana', shownAtEnd: false });
   assert.deepEqual(session.votesOf('device-key'), []);
   assert.equal(session.results().voters, 0);
 });
@@ -64,7 +64,7 @@ test('a vote taken back is one vote, and a session started again clears them', (
 test('votes a board kept as one list per voter are still read and taken back', () => {
   const doc = new Y.Doc();
   const session = new Facilitation(doc);
-  session.startVoting({ id: 's1', perPerson: 3, anonymous: false, startedBy: 'ana' });
+  session.startVoting({ id: 's1', perPerson: 3, anonymous: false, startedBy: 'ana', shownAtEnd: false });
   doc.getMap<string[]>('votes').set('s1:ben', ['x', 'y']);
   assert.deepEqual([...session.votesOf('ben')].sort(), ['x', 'y']);
   assert.equal(session.vote('ben', 'z'), true);
@@ -84,4 +84,55 @@ test('a minute more lengthens the timer, running, paused or run out', () => {
   session.resumeTimer(50_000);
   session.extendTimer(60_000, 500_000);
   assert.deepEqual(session.remaining(500_000), { left: 60_000, running: true });
+});
+
+test('a vote shown at the end draws only the voter\'s own votes until it ends, then everyone\'s', () => {
+  const { a, b, sync } = apart();
+  new Facilitation(a).startVoting({ id: 's1', perPerson: 3, anonymous: false, startedBy: 'ana', shownAtEnd: true });
+  sync();
+  new Facilitation(a).vote('ana', 'n1');
+  new Facilitation(b).vote('bo', 'n1');
+  new Facilitation(b).vote('bo', 'n2');
+  sync();
+  const seen = new Facilitation(a);
+  assert.equal(seen.voting?.shownAtEnd, true);
+  assert.deepEqual(seen.shownTo('ana'), { counts: new Map([['n1', 1]]), isOwn: true });
+  assert.deepEqual(seen.shownTo('bo'), { counts: new Map([['n1', 1], ['n2', 1]]), isOwn: true });
+  assert.equal(seen.results().voters, 2, 'how many voted is told while the counts are not');
+  seen.endVoting();
+  assert.deepEqual(seen.shownTo('ana'), { counts: new Map([['n1', 2], ['n2', 1]]), isOwn: false });
+});
+
+test('a vote shown live draws everyone\'s counts while it runs', () => {
+  const doc = new Y.Doc();
+  const session = new Facilitation(doc);
+  session.startVoting({ id: 's1', perPerson: 3, anonymous: false, startedBy: 'ana', shownAtEnd: false });
+  session.vote('bo', 'n1');
+  assert.deepEqual(session.shownTo('ana'), { counts: new Map([['n1', 1]]), isOwn: false });
+});
+
+test('private mode covers the notes, shapes and texts put while it is on, and reveal uncovers all in one change', () => {
+  const { a, b, sync } = apart();
+  const board = new Board(a);
+  const session = new Facilitation(a);
+  board.add({ id: 'before', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'open' }, 'ana', false);
+  session.startPrivate('ana', 1000);
+  assert.deepEqual(session.private, { by: 'ana', since: 1000 });
+  const covered = session.private !== undefined;
+  board.add({ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'mine' }, 'ana', covered);
+  board.addAll([
+    { id: 's1', kind: 'SHAPE', x: 0, y: 0, width: 100, height: 100, text: 'a shape' },
+    { id: 'l1', kind: 'LINK', x: 0, y: 0, width: 100, height: 100, url: 'https://example.org' },
+  ], 'ana', covered);
+  sync();
+  const there = new Board(b);
+  assert.deepEqual(['before', 'n1', 's1', 'l1'].map((id) => there.isCovered(id)), [false, true, true, false]);
+  assert.equal(JSON.stringify(there.scene()).includes('covered'), false, 'the cover reached the saved scene');
+  let changes = 0;
+  b.on('update', () => { changes += 1; });
+  session.reveal(board);
+  sync();
+  assert.equal(changes, 1, 'reveal reached the other device as more than one change');
+  assert.deepEqual(['n1', 's1'].map((id) => there.isCovered(id)), [false, false]);
+  assert.equal(new Facilitation(b).private, undefined);
 });

@@ -220,6 +220,11 @@ const SEEDER = 'by';
  */
 const MAKER = 'by';
 
+/** Private mode's cover on an object, in its own map beside `by` (`Facilitation.reveal`). */
+const COVER = 'covered';
+/** The kinds private mode covers: the ones whose words are a person's thought (§10.2). */
+const COVERED_KINDS: ReadonlySet<string> = new Set(['STICKY', 'SHAPE', 'TEXT']);
+
 /** Changes this close together are one step to undo: a drag or a typed word, not every frame of it. */
 const CAPTURE_MS = 500;
 
@@ -337,14 +342,28 @@ export class Board {
     return this.elements().map(wire);
   }
 
-  /** Puts an object on top of the others, made by `by` when named. Refused past the board's limit. */
-  add(element: Element, by?: string): boolean {
+  /** Whether private mode covers the object's words for everyone but its maker. */
+  isCovered(id: string): boolean {
+    return this.#map.get(id)?.get(COVER) === true;
+  }
+
+  /** Takes private mode's cover off every object that carries one. */
+  uncoverAll(): void {
+    this.doc.transact(() => this.#map.forEach((stored) => { if (stored.has(COVER)) stored.delete(COVER); }));
+  }
+
+  /**
+   * Puts an object on top of the others, made by `by` when named, covered when private mode is on
+   * and it is a note, a shape or a text. Refused past the board's limit.
+   */
+  add(element: Element, by?: string, covered = false): boolean {
     if (this.#map.size >= MAX_ELEMENTS || this.#map.has(element.id)) return false;
     this.doc.transact(() => {
       const stored = new Y.Map<unknown>();
       write(stored, element);
       stored.set('z', this.#top() + 1);
       if (by) stored.set(MAKER, by);
+      if (covered && COVERED_KINDS.has(element.kind)) stored.set(COVER, true);
       this.#map.set(element.id, stored);
     });
     return true;
@@ -363,8 +382,8 @@ export class Board {
     return true;
   }
 
-  /** Puts several objects on top of the others in one change, in their order, made by `by` when named. */
-  addAll(elements: readonly Element[], by?: string): boolean {
+  /** Puts several objects on top of the others in one change, in their order, as `add` puts one. */
+  addAll(elements: readonly Element[], by?: string, covered = false): boolean {
     if (this.#map.size + elements.length > MAX_ELEMENTS || elements.some((e) => this.#map.has(e.id))) return false;
     this.doc.transact(() => {
       let z = this.#top();
@@ -373,6 +392,7 @@ export class Board {
         write(stored, element);
         stored.set('z', (z += 1));
         if (by) stored.set(MAKER, by);
+        if (covered && COVERED_KINDS.has(element.kind)) stored.set(COVER, true);
         this.#map.set(element.id, stored);
       }
     });
