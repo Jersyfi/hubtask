@@ -1993,7 +1993,9 @@ Each pair of a line's points costs two of the document's numbers before it is re
 holds. A draw.io style is read into the keys the reader uses; every other key is passed over. A
 draw.io file's documents, the file and each diagram it inflates, take their elements and parts
 from one budget. A rich text's nodes write their words into one text of at most 16,000 bytes, in
-the order they are read; what stands between a node's children is put in when its type is known.
+the order they are read; what stands between a node's children is put in when the node ends, since
+its type may come after its content. A rich text's words are shortened to the 2,000 characters a
+board keeps as they are read, since a shape is held until the whole file is read.
 A picture is counted once, however many images draw it. Positions and sizes are left to `PlaceAt`
 (§6.6 step 6); the converter's tests judge a result as the use case does, placed first. `Html.go`
 keeps a link to an http or https address as a board's link (§2.4), in an OPML outline's text too:
@@ -2007,12 +2009,15 @@ and `)` as `%28` and `%29`, and a last `\`, which would escape the closing `)`, 
   `convert_too_many_files`; an arrow bound to an element that made no object, or to an arrow, is
   free at its point; a polygon is a closed stroke; every element is ordered by its `index` where
   each has one. An arrow's, a line's and a freedraw's angle turns their points about the middle of
-  their box, as Excalidraw draws them, and is not counted (`build-plan.md` §10).
+  their box, as Excalidraw draws them, and is not counted (`build-plan.md` §10). A rounded line of
+  more than two points turns about the middle of its points' box too, which can differ slightly
+  from the centre Excalidraw turns its curve about.
 * draw.io: a style writes a picture's data address without `;base64`, since `;` parts the style;
   its payload is read as base64. `default` and `inherit` as a colour are the kind's own. A file of
   one diagram takes the diagram's name as its title. A vertex inside an edge is that edge's label
   whatever its style. A compressed model is inflated by `compress/flate` and percent-decoded by
-  the reader itself (`build-plan.md` §10).
+  the reader itself (`build-plan.md` §10). A `<diagram>` nested inside an inflated model becomes
+  another frame; its compressed text is not inflated, so that frame is empty.
 * tldraw: a shape's identifier is kept without its `shape:` prefix. `color` is a geo shape's
   outline and, where it is filled, its fill; `semi` is a fill of paper. A turn about the top left
   is made a turn about the middle; a drawing's and a line's points are turned with the shape, so
@@ -2022,7 +2027,9 @@ and `)` as `%28` and `%29`, and a last `\`, which would escape the closing `)`, 
   (`build-plan.md` §10).
 * JSON Canvas: a link whose address a board's link may not carry is `embed_left_out` (§10); an
   edge to a node left out (a file of the vault) is free at that node's middle, which a second reading
-  of the nodes finds; presets map by the table and are not counted, a hex colour by §6.4.0.
+  of the nodes finds; presets map by the table and are not counted, a hex colour by §6.4.0. A
+  member given twice is read the first time only, as in every JSON reader: a second `nodes` member
+  is passed over, its nodes unread and unreported.
 
 Every reader is in `TestEveryReaderStaysWithinItsMemory` or `TestEveryXMLReaderStaysWithinItsMemory`
 with the shapes of its format that grew it or one like it: Excalidraw's empty point pairs, deleted
