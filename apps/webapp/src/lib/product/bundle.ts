@@ -19,8 +19,13 @@ type Block = Readonly<Record<string, unknown>> | null | undefined;
 
 export interface BundleSheet {
   readonly products: readonly { readonly module: Module; readonly options: readonly string[] }[];
-  /** The ladder's levels, top first, each with the name the template gives it; empty where the bundle brings none. */
-  readonly ladder: readonly { readonly key: string; readonly name?: string }[];
+  /**
+   * The ladder's levels, top first, each with the name the template gives it and the types it
+   * offers on it (what colours the level); empty where the bundle brings none.
+   */
+  readonly ladder: readonly { readonly key: string; readonly name?: string; readonly entryTypes?: readonly string[] }[];
+  /** The types whose workflow it sets, by key. */
+  readonly workflows: readonly string[];
   /** The views it adds, by name. */
   readonly views: readonly string[];
   /** The pages it adds, by title. */
@@ -43,7 +48,8 @@ export function bundleSheet(plan: Plan): BundleSheet {
   const views: string[] = [];
   const pages: string[] = [];
   const others: Change[] = [];
-  let ladder: { key: string; name?: string }[] = [];
+  const workflows: string[] = [];
+  let ladder: { key: string; name?: string; entryTypes?: readonly string[] }[] = [];
   for (const change of plan.changes) {
     if (change.section === 'modules') {
       const before = optionsOf(change.before);
@@ -52,10 +58,18 @@ export function bundleSheet(plan: Plan): BundleSheet {
       const options = Object.entries(optionsOf(change.after)).filter(([key, value]) => isOn(value) && (switchedOn || !isOn(before[key]))).map(([key]) => key);
       if (switchedOn || options.length > 0) products.push({ module: change.key.toUpperCase() as Module, options });
     } else if (change.section === 'structure' && change.key === 'ladder') {
-      const rungs = Array.isArray(change.after?.['value']) ? (change.after['value'] as readonly { key?: unknown; name?: unknown }[]) : [];
-      ladder = rungs.flatMap((rung) => (typeof rung.key === 'string'
-        ? [typeof rung.name === 'string' && rung.name.trim() !== '' ? { key: rung.key, name: rung.name } : { key: rung.key }]
-        : []));
+      const rungs = Array.isArray(change.after?.['value']) ? (change.after['value'] as readonly { key?: unknown; name?: unknown; entry_types?: unknown }[]) : [];
+      ladder = rungs.flatMap((rung) => {
+        if (typeof rung.key !== 'string') return [];
+        const types = Array.isArray(rung.entry_types) ? rung.entry_types.filter((each): each is string => typeof each === 'string') : [];
+        return [{
+          key: rung.key,
+          ...(typeof rung.name === 'string' && rung.name.trim() !== '' ? { name: rung.name } : {}),
+          ...(types.length > 0 ? { entryTypes: types } : {}),
+        }];
+      });
+    } else if (change.section === 'scheme' && change.op === 'ADD') {
+      workflows.push(change.key);
     } else if (change.section === 'views' && change.op === 'ADD') {
       const name = change.after?.['name'];
       views.push(typeof name === 'string' && name.trim() !== '' ? name : change.key);
@@ -67,9 +81,9 @@ export function bundleSheet(plan: Plan): BundleSheet {
     }
   }
   // The workflows a bundle gives its types are what *Types and forms* is.
-  const workflows = products.find((each) => each.module === 'WORKFLOWS');
-  if (workflows && !workflows.options.includes('types_forms') && plan.changes.some((change) => change.section === 'scheme' && change.op === 'ADD')) {
-    workflows.options.unshift('types_forms');
+  const workflowsProduct = products.find((each) => each.module === 'WORKFLOWS');
+  if (workflowsProduct && !workflowsProduct.options.includes('types_forms') && plan.changes.some((change) => change.section === 'scheme' && change.op === 'ADD')) {
+    workflowsProduct.options.unshift('types_forms');
   }
   const named = new Set(products.map((each) => each.module));
   const blocks = ((plan.document as Record<string, unknown> | undefined)?.['modules'] ?? {}) as Readonly<Record<string, Block>>;
@@ -78,10 +92,23 @@ export function bundleSheet(plan: Plan): BundleSheet {
     .map(([key]) => key.toUpperCase() as Module)
     .filter((module) => !named.has(module));
   return {
-    products, ladder, views, pages, others, already,
+    products, ladder, workflows, views, pages, others, already,
     relevel: plan.relevel,
     kept: plan.upgrade.filter((row) => row.state === 'KEPT').length,
   };
+}
+
+/** A block a bundle adds, by the name it carries, else its key: a rule's name, a field's label. */
+export const addedName = (change: Change): string => {
+  const name = change.after?.['name'] ?? change.after?.['title'] ?? change.after?.['label'];
+  return typeof name === 'string' && name.trim() !== '' ? name : change.key;
+};
+
+/** The other blocks a bundle adds, by section in their first order: *Rules (7)*. */
+export function othersBySection(others: readonly Change[]): readonly { readonly section: string; readonly names: readonly string[] }[] {
+  const out = new Map<string, string[]>();
+  for (const change of others) out.set(change.section, [...(out.get(change.section) ?? []), addedName(change)]);
+  return [...out].map(([section, names]) => ({ section, names }));
 }
 
 /**

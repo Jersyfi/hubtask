@@ -18,6 +18,8 @@
   import PlanReach from './PlanReach.svelte';
   import BundlePlan from './BundlePlan.svelte';
   import { levelRows } from '../data/levelrows.svelte.ts';
+  import { entryTypes } from '../data/entrytypes.svelte.ts';
+  import { viewport } from '../frame/viewport.svelte.ts';
   import { config, needsAcknowledge } from '../data/config.svelte.ts';
   import { actor } from '../data/account.svelte.ts';
   import { holds, holdsHere, roleOrder } from '../data/capability.svelte.ts';
@@ -93,6 +95,11 @@
   $effect(() => {
     if (!isBundle) return;
     return untrack(() => levelRows.open());
+  });
+  // The types colour the levels the bundle brings and name the types whose workflows it sets.
+  $effect(() => {
+    if (!isBundle) return;
+    return untrack(() => entryTypes.open());
   });
   // A bundle on a hub in use adds products, not sample entries among the hub's own (#s10i draws none).
   const samplesOffered = $derived(!isBundle && offersSamples(chosen, hubId));
@@ -295,8 +302,12 @@
   });
 </script>
 
+{#snippet bundleFrom()}
+  {#if chosen}<span data-bundle-from>{t('app.bundles.from', { template: nameOf(chosen) })}</span>{/if}
+{/snippet}
+
 {#if chosen}
-  <Dialog size={isBundle ? 'm' : 'l'} bind:isOpen title={isBundle ? t('app.bundles.title') : nameOf(chosen)} dismissLabel={t(plan ? 'app.changes.cancel' : 'app.page.close')} {onClose} {primary}>
+  <Dialog size={isBundle && viewport.isBelowExpanded ? 'm' : 'l'} footnote={isBundle && plan ? bundleFrom : undefined} bind:isOpen title={isBundle ? t('app.bundles.title') : nameOf(chosen)} dismissLabel={t(plan ? 'app.changes.cancel' : 'app.page.close')} {onClose} {primary}>
     <div data-template-dialog={chosen.key}>
       <Stack gap="300">
         {#if isWorkspaceFirst}
@@ -304,6 +315,7 @@
             <p class="quiet" data-template-workspace-first>{t(collectionId ? 'app.templates.workspace_first_collection' : 'app.templates.workspace_first_hub')}</p>
           </Banner>
         {/if}
+        {#if !isBundle || hasAnswers}
         <div class="beside" data-columns={hasAnswers ? 'two' : 'one'}>
           {#if !isBundle}
             <section class="group" aria-label={t('app.templates.creates_title')}>
@@ -357,12 +369,13 @@
             </section>
           {/if}
         </div>
+        {/if}
 
         {#if !plan && pending === chosen.key}
           <p class="quiet busy"><Spinner label={t('app.templates.planning')} /> <span>{t('app.templates.planning')}</span></p>
         {/if}
         {#if plan && isBundle && hubId && needed.length === 0 && plan.refusals.length === 0}
-          <BundlePlan {hubId} {plan} {chosen} {choices} levels={levelRows.inUse} {nameOf} onchoose={(next) => void start(next)} />
+          <BundlePlan {hubId} {plan} {chosen} {choices} levels={levelRows.inUse} types={entryTypes.all} {nameOf} onchoose={(next) => void start(next)} />
           <PlanReach reach={plan.reach} />
           {#if needsAcknowledge(plan.flags)}
             <Checkbox label={t('app.changes.acknowledge')} checked={acknowledged}
@@ -422,7 +435,6 @@
       </Stack>
     </div>
     {#snippet actions()}
-      {#if isBundle && plan && chosen}<span class="from" data-bundle-from>{t('app.bundles.from', { template: nameOf(chosen) })}</span>{/if}
       <Button tone="subtle" onclick={() => (isOpen = false)}>{t(plan ? 'app.changes.cancel' : 'app.page.close')}</Button>
     {/snippet}
   </Dialog>
@@ -434,7 +446,6 @@
   .group { display: grid; gap: var(--sp-100); min-inline-size: 0; }
   .group h3 { margin: 0; font-size: var(--fs-100); font-weight: var(--fw-semibold); }
   .quiet { margin: 0; color: var(--text-secondary); max-width: 64ch; }
-  .from { margin-inline-end: auto; align-self: center; color: var(--text-subtle); font-size: var(--fs-075); }
   .busy { display: flex; gap: var(--sp-100); align-items: center; }
   .questions { display: grid; gap: var(--sp-100); }
   .create-group { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-100); }

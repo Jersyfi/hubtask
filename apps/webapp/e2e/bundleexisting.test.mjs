@@ -101,17 +101,24 @@ test('chromium: a bundle on an existing hub lists what it adds, adds only what i
   assert.deepEqual({ hub: plans[0].body.hub_id, addOnly: plans[0].body.add_only }, { hub: HUB.id, addOnly: true }, 'a hub\'s first take is not asked with add_only');
   assert.equal(await dialog.getByRole('heading', { level: 2 }).first().innerText(), 'Add a bundle to this hub');
 
+  // One summary line says what it adds and what it switches on; the levels stand as chips, the
+  // rest is folded under its count until opened.
+  assert.equal(await dialog.locator('[data-bundle-summary]').innerText(), '3 levels · 4 views · turns on: Planning and Own levels');
   const adds = dialog.getByRole('region', { name: 'Adds' });
+  assert.equal(await adds.locator('[data-bundle-ladder]').innerText().then((text) => text.replace(/\s+/g, ' ').trim()), 'Levels Epic Story Sub-task');
+  assert.equal(await isShown(adds.getByText('12 existing entries on Task become: Story')), true, '“12 existing entries on Task become: Story” is not shown');
+  assert.equal(await adds.getByText('Estimates and Sprints').isVisible(), false, 'the products are not folded');
+  await adds.getByRole('button', { name: 'Products and options (2)' }).click();
   assert.equal(await isShown(adds.getByRole('listitem').filter({ hasText: 'Planning' }).getByText('Estimates and Sprints')), true, '“Estimates and Sprints” is not shown');
   assert.equal(await isShown(adds.getByRole('listitem').filter({ hasText: 'Workflows' }).getByText('Own levels')), true, '“Own levels” is not shown');
-  assert.equal(await adds.getByRole('listitem').filter({ hasText: /^\s*Levels/u }).innerText().then((text) => text.replace(/\s+/g, ' ').trim()), 'Levels Epic Story Sub-task');
-  assert.equal(await isShown(adds.getByText('12 existing entries on Task become: Story')), true, '“12 existing entries on Task become: Story” is not shown');
-  assert.equal(await isShown(adds.getByText('4 views')), true, '“4 views” is not shown');
-  assert.equal(await isShown(adds.getByText('Board by epic · Backlog by epic · Epics as a roadmap · Sprint board')), true, '“Board by epic · Backlog by epic · Epics as a roadmap · Sprint board” is not shown');
+  await adds.getByRole('button', { name: 'Views (4)' }).click();
+  assert.deepEqual(await adds.locator('[data-bundle-views] li').allInnerTexts(), ['Board by epic', 'Backlog by epic', 'Epics as a roadmap', 'Sprint board']);
   assert.equal(await adds.getByRole('checkbox').count(), 0, 'a row the take cannot leave out is drawn as a checkbox');
-  // The tick is a mark, not a box: no filled square that reads as a ticked checkbox.
-  const tick = await adds.locator('[data-bundle-product] [data-tick]').first().evaluate((mark) => getComputedStyle(mark).backgroundColor);
-  assert.equal(tick, 'rgba(0, 0, 0, 0)', 'the tick looks like a ticked checkbox');
+  // Cancel is the way out of the foot, so the head draws no ✕ beside it; Cancel and Add stand side by side.
+  assert.equal(await dialog.getByRole('button', { name: 'Close', exact: true }).filter({ visible: true }).count(), 0, 'the head draws ✕ beside Cancel');
+  const cancel = await dialog.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
+  const add = await dialog.getByRole('button', { name: 'Add', exact: true }).boundingBox();
+  assert.ok(cancel && add && Math.abs(cancel.y - add.y) < 2 && cancel.x < add.x, `Cancel and Add do not stand side by side: ${JSON.stringify({ cancel, add })}`);
 
   const here = dialog.getByRole('region', { name: 'Already here' });
   assert.deepEqual(await here.getByRole('listitem').allInnerTexts(), ['Lists', 'Notes', 'Time']);
@@ -164,12 +171,15 @@ const NAMED = {
 test('chromium: the bundle names what it adds in words: Types and forms, the template\'s level names, its page, never a key (#s10i)', async (t) => {
   const walk = await sheet(await sharedChromium(t), {}, NAMED);
   t.after(walk.close);
-  const adds = walk.dialog.locator('[data-bundle-adds]');
+  const adds = walk.dialog.getByRole('region', { name: 'Adds' });
+  // Every fold opened, the sheet reads in words.
+  const closed = adds.locator('button[aria-expanded="false"]');
+  while (await closed.count() > 0) await closed.first().click();
   const text = (await adds.innerText()).replace(/\s+/g, ' ');
   assert.match(text, /Workflows Types and forms and Own levels/, 'Workflows does not name Types and forms');
-  assert.equal(await adds.getByRole('listitem').filter({ hasText: /^\s*Levels/u }).innerText().then((each) => each.replace(/\s+/g, ' ').trim()), 'Levels Epic Story Sub-task');
+  assert.equal(await adds.locator('[data-bundle-ladder]').innerText().then((each) => each.replace(/\s+/g, ' ').trim()), 'Levels Epic Story Sub-task');
   assert.match(text, /Existing entries on Task become: Story/, 'what the hub\'s tasks become is not said');
-  assert.match(text, /1 page How this team works in sprints/);
+  assert.match(text, /Pages \(1\) How this team works in sprints/);
   assert.doesNotMatch(text, /"|counts|how_we_work|assignment/, 'a block is listed by its key');
   assert.equal(await walk.dialog.locator('[data-template-samples]').count(), 0, 'a bundle on a hub in use offers sample entries');
   assert.deepEqual(walk.errors(), []);

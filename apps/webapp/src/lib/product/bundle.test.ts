@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { bundleFrom, bundleSheet } from './bundle.ts';
+import { bundleFrom, bundleSheet, othersBySection } from './bundle.ts';
 
 const change = (section: string, key: string, op: 'ADD' | 'CHANGE' | 'REMOVE', before: Record<string, unknown> | null, after: Record<string, unknown> | null) =>
   ({ path: `${section}.${key}`, section, key, op, fields: [], before, after });
@@ -47,7 +47,7 @@ test('a bundle says what becomes of existing entries and how many of this hub\'s
 
 test('a bundle that adds nothing lists nothing', () => {
   const sheet = bundleSheet({ changes: [], document: {}, relevel: [], upgrade: [] });
-  assert.deepEqual(sheet, { products: [], ladder: [], views: [], pages: [], others: [], already: [], relevel: [], kept: 0 });
+  assert.deepEqual(sheet, { products: [], ladder: [], workflows: [], views: [], pages: [], others: [], already: [], relevel: [], kept: 0 });
 });
 
 test('the bundle a product came from is named by its template, or by its key where the list does not hold it', () => {
@@ -80,4 +80,24 @@ test('a bundle reads as words: a product switched on with every option it brings
   assert.deepEqual(sheet.ladder, [{ key: 'epics', name: 'Epic' }, { key: 'task', name: 'Story' }, { key: 'work_package', name: 'Teilaufgabe' }]);
   assert.deepEqual(sheet.pages, ['Wie dieses Team arbeitet']);
   assert.deepEqual(sheet.others, [], 'a setting, a workflow assignment or a page was listed by its key');
+});
+
+test('a big bundle is summed up: its ladder\'s types colour its levels, its workflows by type, the rest by section', () => {
+  const sheet = bundleSheet({
+    changes: [
+      change('structure', 'ladder', 'ADD', null, { value: [{ key: 'task', name: 'Ticket', entry_types: ['incident', 'change'] }, { key: 'work_package', name: 'Sub-task' }] }),
+      change('scheme', 'incident', 'ADD', null, { workflow: 'incident' }),
+      change('scheme', 'change', 'ADD', null, { workflow: 'change' }),
+      change('rules', 'acknowledge', 'ADD', null, { name: 'Acknowledge' }),
+      change('rules', 'close_resolved', 'ADD', null, { name: 'Close resolved incidents' }),
+      change('roles', 'agent', 'ADD', null, {}),
+    ],
+    document: {}, relevel: [], upgrade: [],
+  });
+  assert.deepEqual(sheet.ladder, [{ key: 'task', name: 'Ticket', entryTypes: ['incident', 'change'] }, { key: 'work_package', name: 'Sub-task' }]);
+  assert.deepEqual(sheet.workflows, ['incident', 'change']);
+  assert.deepEqual(othersBySection(sheet.others), [
+    { section: 'rules', names: ['Acknowledge', 'Close resolved incidents'] },
+    { section: 'roles', names: ['agent'] },
+  ]);
 });
