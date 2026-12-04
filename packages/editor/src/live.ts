@@ -85,6 +85,8 @@ export interface LiveDocumentOptions {
   readonly keep?: UpdateKeeper;
   /** Told how many local changes wait for the server, whenever that changes. */
   readonly onUnsent?: (count: number) => void;
+  /** Where the page's `pagehide` and `pageshow` arrive: the window, or a test's own target. */
+  readonly page?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
 }
 
 /** The device's store of a document's unsent updates; `save` replaces what it held. */
@@ -125,6 +127,8 @@ export class LiveDocument {
     this.#options = options;
     doc.on('update', this.#onUpdate);
     this.awareness.on('update', this.#onAwareness);
+    this.#page()?.addEventListener('pagehide', this.#onHide);
+    this.#page()?.addEventListener('pageshow', this.#onShow);
     void this.#restore().then(() => this.#connect());
   }
 
@@ -183,7 +187,32 @@ export class LiveDocument {
     return this.#synced;
   }
 
+  #page(): LiveDocumentOptions['page'] {
+    return this.#options.page ?? (typeof window === 'undefined' ? undefined : window);
+  }
+
+  /** This device's state while the page is hidden, given back if it comes back from the browser's cache. */
+  #hidden: Record<string, unknown> | null = null;
+
+  /**
+   * A page that is left - reloaded, closed, navigated away - tells the others at once, as `destroy`
+   * does: the server sends nothing for a connection that ends, so they would count it until the
+   * awareness timeout.
+   */
+  #onHide = () => {
+    this.#hidden = this.awareness.getLocalState();
+    if (this.#hidden !== null) awarenessProtocol.removeAwarenessStates(this.awareness, [this.doc.clientID], 'pagehide');
+  };
+
+  #onShow = (event: Event) => {
+    if (!(event as PageTransitionEvent).persisted || this.#hidden === null) return;
+    this.awareness.setLocalState(this.#hidden);
+    this.#hidden = null;
+  };
+
   destroy(): void {
+    this.#page()?.removeEventListener('pagehide', this.#onHide);
+    this.#page()?.removeEventListener('pageshow', this.#onShow);
     this.#destroyed = true;
     this.#cancelRetry?.();
     this.#cancelDeadline?.();

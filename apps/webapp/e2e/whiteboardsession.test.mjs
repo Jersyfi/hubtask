@@ -221,6 +221,13 @@ test('chromium: a vote shown at the end shows each person their own votes and ho
   const answered = new Promise((resolve) => { answer = resolve; });
   const held = (route) => answered.then(() => route.fallback());
   await people[1].context.route('**/api/v1/accounts/me', held);
+  // A page that is left says so as it goes (`pagehide`, which a reload fires first): the others no
+  // longer list it, rather than for the awareness timeout. Fired here by hand, as the walk's socket
+  // does not carry what a page sends while it unloads.
+  const here = moderator.locator('[data-board-here]');
+  assert.ok((await here.textContent()).includes(OTHER.display_name), 'the participant is not listed before leaving: the step below proves nothing');
+  await participant.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  await moderator.waitForFunction((name) => !(document.querySelector('[data-board-here]')?.textContent ?? '').includes(name), OTHER.display_name, { timeout: 2_000 });
   await participant.reload();
   await sessionBar(participant).waitFor({ timeout: 20_000 });
   assert.equal(await marks(participant, 'mine').count(), 0, 'an own vote showed before the account was known: the step below proves nothing');

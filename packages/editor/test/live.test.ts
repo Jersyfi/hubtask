@@ -293,6 +293,35 @@ test('a socket held without an answer is given up at its deadline and counted as
   live.destroy();
 });
 
+test('a page left without leaving the document - a reload, a closed tab - tells the others at once, and one back from the browser\'s cache is there again', async () => {
+  const socket = new FakeSocket();
+  const doc = new Y.Doc();
+  const page = new EventTarget();
+  const live = new LiveDocument(doc, { open: () => socket, writable: true, page });
+  await flush();
+  socket.open();
+  live.awareness.setLocalState({ name: 'Ada' });
+  const other = new awarenessProtocol.Awareness(new Y.Doc());
+  const relay = () => {
+    for (const message of socket.sent) {
+      const decoder = decoding.createDecoder(message);
+      if (decoding.readVarUint(decoder) === 1) awarenessProtocol.applyAwarenessUpdate(other, decoding.readVarUint8Array(decoder), 'server');
+    }
+    socket.sent.length = 0;
+  };
+  relay();
+  assert.deepEqual(other.getStates().get(doc.clientID), { name: 'Ada' });
+  page.dispatchEvent(new Event('pagehide'));
+  relay();
+  assert.equal(other.getStates().has(doc.clientID), false, 'the others still count a page that was left');
+  const shown = Object.assign(new Event('pageshow'), { persisted: true });
+  page.dispatchEvent(shown);
+  relay();
+  assert.deepEqual(other.getStates().get(doc.clientID), { name: 'Ada' }, 'a page back from the cache is not there again');
+  live.destroy();
+  other.destroy();
+});
+
 test('leaving cleanly tells the others at once that this device is gone, then closes the socket (specification-client §3.5)', async () => {
   const socket = new FakeSocket();
   const doc = new Y.Doc();
