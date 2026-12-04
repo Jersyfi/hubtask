@@ -55,21 +55,25 @@ const WIDTHS = [
   { name: '390', view: { x: 0, y: 0, zoom: 1, width: 390, height: 780 }, room: { left: 0, top: 64, right: 390, bottom: 430 } },
 ];
 
+/** Where what came in must lie: the room, but beside a pane too narrow to read in, the whole stage. */
+const placeFor = (view: { width: number; height: number }, room: { left: number; top: number; right: number; bottom: number }) =>
+  (room.right - room.left) * 2 >= view.width ? room : { left: 0, top: 0, right: view.width, bottom: view.height };
+
 // §9.1, done: "the board opens or stays, fitted to what came in" - at most at its own size, and
 // beside the pane only where the pane leaves room enough to read it.
 for (const { name, view, room } of WIDTHS) {
   test(`at ${name} one object brought in is shown at its own size, never larger`, () => {
     const fitted = fitShown(view, ONE, room);
     assert.equal(fitted.zoom, 1);
+    const within = placeFor(view, room);
     const at = onStage(fitted, ONE);
-    assert.ok(at.left >= 0 && at.right <= view.width && at.top >= 0 && at.bottom <= view.height, `${JSON.stringify(at)} on the stage`);
+    assert.ok(at.left >= within.left && at.right <= within.right && at.top >= within.top && at.bottom <= within.bottom, `${JSON.stringify(at)} inside ${JSON.stringify(within)}`);
   });
 
   test(`at ${name} many objects brought in are shown whole, as large as the room lets them`, () => {
     const fitted = fitShown(view, MANY, room);
     assert.ok(fitted.zoom <= 1 && fitted.zoom >= 0.1, `zoom ${fitted.zoom}`);
-    const isUseful = (room.right - room.left) * 2 >= view.width && (room.bottom - room.top) * 2 >= view.height;
-    const within = isUseful ? room : { left: 0, top: 0, right: view.width, bottom: view.height };
+    const within = placeFor(view, room);
     const at = onStage(fitted, MANY);
     assert.ok(at.left >= within.left - 0.5 && at.right <= within.right + 0.5 && at.top >= within.top - 0.5 && at.bottom <= within.bottom + 0.5, `${JSON.stringify(at)} inside ${JSON.stringify(within)}`);
   });
@@ -82,4 +86,15 @@ test('at 1440 what came in stands beside the pane; at 820 the room beside it is 
   // Fitted in the 388 px beside the pane it would be drawn at about a sixth of its size.
   assert.ok(fitted.zoom > fitInRoom(narrow.view, MANY, narrow.room).zoom * 1.5, `zoom ${fitted.zoom}`);
   assert.ok(onStage(fitted, MANY).right > narrow.room.right);
+});
+
+test('at 390 what came in stands above the sheet, however little room the sheet leaves', () => {
+  const phone = WIDTHS[2] as (typeof WIDTHS)[number];
+  for (const area of [ONE, MANY]) {
+    const at = onStage(fitShown(phone.view, area, phone.room), area);
+    assert.ok(at.bottom <= phone.room.bottom + 0.5 && at.top >= phone.room.top - 0.5, `${JSON.stringify(at)} above the sheet at ${phone.room.bottom}`);
+  }
+  // A taller sheet leaves less than half the stage: the room is still kept.
+  const low = { ...phone.room, bottom: 300 };
+  assert.ok(onStage(fitShown(phone.view, MANY, low), MANY).bottom <= low.bottom + 0.5);
 });
