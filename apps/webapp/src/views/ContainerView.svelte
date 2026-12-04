@@ -1027,14 +1027,23 @@
     { id: 'feeds', label: t('app.views.menu_feeds'), icon: 'calendar' as const },
   ]);
 
-  // A saved view the address names is opened once it is read (the bar's view, §3).
+  // A saved view the address names is opened once it is read (the bar's view, §3); leaving it for
+  // a layout's own tab leaves its query and grouping behind, so the plain Board has its columns.
+  // Applied a microtask later, outside the flush: written from inside an effect, the view's state
+  // re-ran the board's blocks eagerly while the old board was being torn down, and Svelte 5.59
+  // then reconciled a destroyed keyed each (`items.get(key).e` of undefined).
   let viewOpened = $state<string | undefined>(undefined);
   $effect(() => {
     const wanted = viewAsked;
     const view = wanted ? heldViews.find((each) => each.id === wanted) : undefined;
+    if (!wanted && viewOpened !== undefined) {
+      viewOpened = undefined;
+      queueMicrotask(resetView);
+      return;
+    }
     if (!view || viewOpened === view.id) return;
-    untrack(() => {
-      viewOpened = view.id;
+    viewOpened = view.id;
+    queueMicrotask(() => {
       applyView(queryOf(view.query as Record<string, unknown>, view.grouping as Record<string, unknown>), view.layout, view.name, view.visible_fields ?? undefined, view.grouping as Record<string, unknown>);
     });
   });
@@ -1061,9 +1070,10 @@
     line = spelled ?? '';
     sortField = asked.sort?.[0]?.field ?? '';
     sortDir = asked.sort?.[0]?.dir ?? 'ASC';
-    if (asked.group?.field) columnsBy = asked.group.field;
+    // The whole of the view's state: what it does not name is the layout's own, never the last view's.
+    columnsBy = asked.group?.field ?? 'bucket_id';
     lanesBy = typeof grouping?.['lanes_by'] === 'string' ? grouping['lanes_by'] : '';
-    if (typeof grouping?.['date_field'] === 'string') dateField = grouping['date_field'];
+    dateField = typeof grouping?.['date_field'] === 'string' ? grouping['date_field'] : 'due_at';
     showsLimits = grouping?.['limits'] !== false;
     chooseLayout(appliedLayout, true);
     if (arrangement && listOffer) {
@@ -1084,6 +1094,20 @@
     }
     announcer.say(t('app.views.layout_applied', { name, layout: t(`app.view.${appliedLayout}`) }));
     baseSetup = setup;
+  }
+
+  /** A layout's own tab after a saved view: no line, no order, the board by its columns. */
+  function resetView() {
+    kept = undefined;
+    line = '';
+    sortField = '';
+    sortDir = 'ASC';
+    columnsBy = 'bucket_id';
+    lanesBy = '';
+    dateField = 'due_at';
+    showsLimits = true;
+    // The tab's view was taken before this ran; it is the layout's own state, so nothing counts as changed.
+    if (arrangement && !barCurrent.startsWith('view:')) baseSetup = setup;
   }
 
   function choseFromMenu(id: string) {

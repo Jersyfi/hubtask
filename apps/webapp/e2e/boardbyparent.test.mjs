@@ -17,7 +17,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
-import { BUCKETS, MANIFEST, SCRUM_APP, SCRUM_LEVELS } from './fixture.mjs';
+import { ACCOUNT, BUCKETS, MANIFEST, SCRUM_APP, SCRUM_LEVELS, chooseView } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -95,7 +95,7 @@ const levelOf = (filter) => {
 };
 
 /** The collection's board, its stories laned by their epic through the view panel. */
-async function board(t, { width = 1440, height = 900, isMobile = false, refuse, empty = false, show = 'Stories', lanes: laned = true, pagedParents = false, place = APP, workflows, epicStatus = null } = {}) {
+async function board(t, { width = 1440, height = 900, isMobile = false, refuse, empty = false, show = 'Stories', lanes: laned = true, pagedParents = false, place = APP, workflows, epicStatus = null, views, atAddress = false } = {}) {
   const browser = await sharedChromium(t);
   const reads = [];
   const rows = empty ? [] : stories();
@@ -103,12 +103,13 @@ async function board(t, { width = 1440, height = 900, isMobile = false, refuse, 
   const walk = await productWalk(browser, {
     modules: ['WORKFLOWS'], width, height, isMobile,
     // The fields a board of another level groups by, as the server's catalogue declares them.
-    manifest: { query_fields: [...MANIFEST.query_fields, { field: 'is_completed', operators: ['EQ'], sortable: false, groupable: true, nullable: false }, { field: 'status', operators: ['EQ', 'IN'], sortable: false, groupable: true, nullable: true }] },
+    manifest: { query_fields: [...MANIFEST.query_fields, { field: 'is_completed', operators: ['EQ'], sortable: false, groupable: true, nullable: false }, { field: 'status', operators: ['EQ', 'IN'], sortable: false, groupable: true, nullable: true }, ...(views ? ['parent', 'entry_type'].map((field) => ({ field, operators: ['EQ'], sortable: false, groupable: true, nullable: true })) : [])] },
     answer: (method, path, query, body) => {
       if (path === '/levels' && method === 'GET') return { json: { data: SCRUM_LEVELS, release_waiting: false } };
       if (path === `/containers/${APP.id}` && method === 'GET') return { json: place };
       if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [place], items: [], page: done } };
       if (path === '/workflows' && method === 'GET' && workflows) return { json: workflows };
+      if (path === '/views' && method === 'GET' && views) return { json: views };
       if (path === '/items:query' && body?.scope?.container_id === APP.id) {
         reads.push(body);
         const level = levelOf(body.filter);
@@ -124,6 +125,7 @@ async function board(t, { width = 1440, height = 900, isMobile = false, refuse, 
         if (body.group_by?.field === 'parent') return lanes(shown, epicStatus);
         if (body.group_by?.field === 'ancestor.epic') return epicLanes(shown);
         if (body.group_by?.field === 'bucket_id') return columns(shown);
+        if (body.group_by?.field === 'entry_type') return { json: { data: [], groups: [group('story', shown)], page: done, total: shown.length } };
         return page(shown);
       }
       const dropped = /^\/items\/([^/]+):drop-on-group$/.exec(path);
@@ -141,6 +143,11 @@ async function board(t, { width = 1440, height = 900, isMobile = false, refuse, 
     },
   });
   t.after(walk.close);
+  if (atAddress) {
+    await walk.page.goto(`${served.origin}/collections/${APP.id}?layout=board`);
+    await walk.page.getByRole('heading', { name: BUCKETS[0].name, exact: true }).waitFor({ timeout: 10_000 });
+    return { ...walk, reads, rows };
+  }
   await walk.page.goto(`${served.origin}/collections/${APP.id}`);
   await walk.page.getByText('Checkout redesign').first().waitFor({ timeout: 10_000 });
   // A phone's panel is a sheet of pages, each opened from its first page and left by *Back*.
@@ -454,3 +461,47 @@ test('chromium: a board of epics shows each epic\'s parent in another place, and
   assert.match(await cardOf(page, 'Checkout redesign').textContent(), /5 of 8/);
   assert.deepEqual(errors(), []);
 });
+
+/** A saved board of the place, as a template saves it: the stories, grouped by `field`. */
+const savedBoard = (n, name, field) => ({
+  id: `01a0e2e0-0000-7000-8000-0000000059c${n}`, key: `board_${n}`, scope_type: 'HUB', scope_id: APP.parent_id, owner_id: ACCOUNT.id, name, layout: 'KANBAN',
+  query: { scope_container_id: APP.parent_id, filter: { field: 'level', op: 'EQ', value: 'story' } },
+  grouping: { field }, visible_fields: [], sharing: 'PLACE', queue: false, queue_position: null, version: 1,
+});
+/** The columns drawn, by the value each stands for, in order. */
+const columnKeys = (page) => page.locator('[data-column-zone]').evaluateAll((zones) => zones.map((zone) => zone.getAttribute('data-column-zone')));
+
+// The bucket board open, a saved board grouped by another field once crashed Svelte's keyed each
+// where the replica held that board already, and the bar's Board afterwards kept the view's
+// grouping, one column.
+for (const [name, field, expected] of [['Board by parent', 'parent', [CHECKOUT.id, OFFLINE.id, 'UNAVAILABLE', 'none']], ['Board by type', 'entry_type', ['story']]]) {
+  test(`chromium: from the Board, ${name} opens in place without an error, and the Board after it has its columns again (UC-WRK-49 check 2)`, async (t) => {
+    const views = [savedBoard(1, 'Board by parent', 'parent'), savedBoard(2, 'Board by type', 'entry_type')];
+    const { page, reads, errors } = await board(t, { views, atAddress: true, show: null, lanes: false });
+    const opened = async () => {
+      await chooseView(page, name);
+      await page.waitForURL(/[?&]view=/);
+      await page.locator(`[data-column-zone="${expected[0]}"]`).waitFor({ timeout: 5_000 }).catch(() => assert.fail(`the grouped board is not drawn: ${JSON.stringify(errors())}`));
+      assert.ok(reads.some((body) => body.group_by?.field === field && body.group_by.limit_per_group !== 1), 'the view\'s grouping is read');
+      assert.deepEqual(await columnKeys(page), expected, 'a column per group');
+    };
+    const plain = async () => {
+      await chooseView(page, 'Board');
+      await page.waitForURL(/[?&]layout=board/);
+      await page.locator(`[data-column-zone="${BUCKETS[1].id}"]`).waitFor({ timeout: 5_000 }).catch(() => assert.fail('the Board keeps the view\'s grouping'));
+      assert.deepEqual(await columnKeys(page), BUCKETS.map((bucket) => bucket.id), 'every column of the board again');
+      assert.equal(await page.getByText(/changed/).count(), 0, 'the Board carries none of the view\'s state as a change');
+    };
+    assert.deepEqual(await columnKeys(page), BUCKETS.map((bucket) => bucket.id), 'the bucket board first');
+    await opened();
+    await plain();
+    // Opened again from a fresh load, the replica draws the grouped board at once: the switch in place.
+    await page.goto(`${served.origin}/collections/${APP.id}?layout=board`);
+    await page.locator(`[data-column-zone="${BUCKETS[1].id}"]`).waitFor({ timeout: 10_000 });
+    await opened();
+    assert.equal(await page.getByRole('button', { name: 'Reload' }).count(), 0, 'no failure to reload away');
+    assert.deepEqual(errors(), [], 'the switch in place throws nothing');
+    await plain();
+    assert.deepEqual(errors(), []);
+  });
+}
