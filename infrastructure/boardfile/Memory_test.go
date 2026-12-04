@@ -244,36 +244,54 @@ func atEveryBound(n int, kind string) []byte {
 	return out.Bytes()
 }
 
-// TestEveryReaderStaysWithinItsMemory holds every JSON reader to the memory above, measured as the
-// peak heap and the allocation in all, over the shapes that grew one before: a list under a member
-// name in another case or folded (`ſ` is an `s` to a case-insensitive decoder), a member given
-// twice, objects each inside their own bounds and together past what a board stores.
+// TestEveryReaderStaysWithinItsMemory holds every reader of JSON, and of a document an archive or an
+// SVG carries, to the memory above, measured as the peak heap and the allocation in all, over the
+// shapes that grew one before: a list under a member name in another case or folded (`ſ` is an `s`
+// to a case-insensitive decoder), a member given twice, objects each inside their own bounds and
+// together past what a board stores. Each shape is read at two sizes, and what it takes beyond the
+// smaller is held to the same multiple of the bytes beyond it, so that a reader growing per byte
+// faster than the bound fails however much the fixed allowance leaves room at one size. A shape is
+// made only when it is read, so that the test holds nothing else while it measures: the collector
+// paces itself by what is held, as on the server.
 func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
-	const size = 2 << 20
+	const small, large = 1 << 20, 4 << 20
 	const native = `{"format":"hubtask.whiteboard","version":2,`
-	list := func(key, member string) []byte { return many(native+`"`+key+`":[`, member, `]}`, size) }
-	inElement := func(kind, key, member string) []byte {
-		return many(native+`"elements":[{"id":"a","kind":"`+kind+`","x":0,"y":0,"width":9,"height":9,"`+key+`":[`, member, `]}]}`, size)
+	list := func(key, member string) func(int) []byte {
+		return func(size int) []byte { return many(native+`"`+key+`":[`, member, `]}`, size) }
 	}
-	twice := func(first, second string) []byte {
-		return many(native+`"`+first+`":[],"`+second+`":[`, `{}`, `]}`, size)
+	inElement := func(kind, key, member string) func(int) []byte {
+		return func(size int) []byte {
+			return many(native+`"elements":[{"id":"a","kind":"`+kind+`","x":0,"y":0,"width":9,"height":9,"`+key+`":[`, member, `]}]}`, size)
+		}
 	}
-	topics := func(key string) []byte {
-		return many(`[{"rootTopic":{"id":"r","title":"r","children":{"`+key+`":[`, `{}`, `]}}}]`, size)
+	twice := func(first, second string) func(int) []byte {
+		return func(size int) []byte { return many(native+`"`+first+`":[],"`+second+`":[`, `{}`, `]}`, size) }
 	}
-	related := func(key string) []byte {
-		return many(`[{"rootTopic":{"id":"r","title":"r"},"`+key+`":[`, `{}`, `]}]`, size)
+	topics := func(key string) func(int) []byte {
+		return func(size int) []byte {
+			return many(`[{"rootTopic":{"id":"r","title":"r","children":{"`+key+`":[`, `{}`, `]}}}]`, size)
+		}
 	}
+	related := func(key string) func(int) []byte {
+		return func(size int) []byte {
+			return many(`[{"rootTopic":{"id":"r","title":"r"},"`+key+`":[`, `{}`, `]}]`, size)
+		}
+	}
+	sized := func(head, member, tail string) func(int) []byte {
+		return func(size int) []byte { return many(head, member, tail, size) }
+	}
+	fixed := func(content func() []byte) func(int) []byte { return func(int) []byte { return content() } }
 	tooMany, tooLarge, malformed := "whiteboards.convert_too_many_elements", "whiteboards.convert_too_large", "whiteboards.convert_file_malformed"
+	// A shape's content is as many bytes long as it is asked to be; yields is what an archive or a
+	// carried board yields of it.
 	type shape struct {
 		name    string
-		content []byte
-		yields  int
+		content func(size int) (content []byte, yields int)
 		code    string
 	}
 	documents := []struct {
 		name    string
-		content []byte
+		content func(int) []byte
 		code    string
 	}{
 		{"elements", list("elements", "{}"), tooMany},
@@ -284,17 +302,17 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 		{"elements then Elements", twice("elements", "Elements"), ""},
 		{"a stroke's points", inElement("STROKE", "points", "0"), malformed},
 		{"a stroke's Points", inElement("STROKE", "Points", "0"), malformed},
-		{"a table's row of cells", many(native+`"elements":[{"id":"a","kind":"TABLE","cells":[[`, `""`, `]]}]}`, size), malformed},
-		{"a table's Cells", many(native+`"elements":[{"id":"a","kind":"TABLE","Cells":[[`, `""`, `]]}]}`, size), malformed},
+		{"a table's row of cells", sized(native+`"elements":[{"id":"a","kind":"TABLE","cells":[[`, `""`, `]]}]}`), malformed},
+		{"a table's Cells", sized(native+`"elements":[{"id":"a","kind":"TABLE","Cells":[[`, `""`, `]]}]}`), malformed},
 		{"a table's rows under cElls", inElement("TABLE", "cElls", `[""]`), malformed},
 		{"an unknown member of numbers", inElement("STICKY", "zz", "0"), ""},
 		{"an unknown member of lists", inElement("STICKY", "zz", "[[[]]]"), ""},
 		{"files", list("files", "{}"), "whiteboards.convert_too_many_files"},
 		{"Files", list("Files", "{}"), ""},
-		{"strokes each within their bounds", atEveryBound(1200, "STROKE"), tooLarge},
-		{"tables each within their bounds", atEveryBound(1000, "TABLE"), tooLarge},
-		{"strokes within the totals", atEveryBound(mostNumbers/(2*domain.MaxStrokePoints), "STROKE"), ""},
-		{"tables within the totals", atEveryBound(mostCells/(domain.MaxTableRows*domain.MaxTableCols), "TABLE"), ""},
+		{"strokes each within their bounds", fixed(func() []byte { return atEveryBound(1200, "STROKE") }), tooLarge},
+		{"tables each within their bounds", fixed(func() []byte { return atEveryBound(1000, "TABLE") }), tooLarge},
+		{"strokes within the totals", fixed(func() []byte { return atEveryBound(mostNumbers/(2*domain.MaxStrokePoints), "STROKE") }), ""},
+		{"tables within the totals", fixed(func() []byte { return atEveryBound(mostCells/(domain.MaxTableRows*domain.MaxTableCols), "TABLE") }), ""},
 	}
 	type reader struct {
 		name    string
@@ -306,40 +324,74 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 		{"package", func(b []byte) []byte { return zipOf(t, packageBoard, b) }, true},
 		{"SVG", carried, true},
 	}
+	alone := func(content func(int) []byte) func(int) ([]byte, int) {
+		return func(size int) ([]byte, int) { return content(size), 0 }
+	}
 	var cases []shape
 	for _, r := range readers {
 		for _, d := range documents {
-			yields := 0
-			if r.yielded {
-				yields = len(d.content)
-			}
-			cases = append(cases, shape{r.name + ": " + d.name, r.wrap(d.content), yields, d.code})
+			cases = append(cases, shape{r.name + ": " + d.name, func(size int) ([]byte, int) {
+				document := d.content(size)
+				if !r.yielded {
+					return r.wrap(document), 0
+				}
+				return r.wrap(document), len(document)
+			}, d.code})
 		}
 	}
-	xmind := func(name string, document []byte, code string) shape {
-		return shape{"XMind: " + name, zipOf(t, xmindContent, document), len(document), code}
+	xmind := func(name string, document func(int) []byte, code string) shape {
+		return shape{"XMind: " + name, func(size int) ([]byte, int) {
+			content := document(size)
+			return zipOf(t, xmindContent, content), len(content)
+		}, code}
 	}
 	cases = append(cases,
-		shape{"native: 5,000 tables of 100 rows of 20 cells", atEveryBound(domain.MaxElements, "TABLE"), 0, tooLarge},
-		shape{"native: a note's words of 8 MiB", []byte(native + `"elements":[{"id":"a","kind":"STICKY","x":0,"y":0,"width":9,"height":9,"text":"` + strings.Repeat("a ", 4<<20) + `"}]}`), 0, ""},
+		shape{"native: 5,000 tables of 100 rows of 20 cells", alone(fixed(func() []byte { return atEveryBound(domain.MaxElements, "TABLE") })), tooLarge},
+		shape{"native: a note's words of 8 MiB", alone(fixed(func() []byte {
+			return []byte(native + `"elements":[{"id":"a","kind":"STICKY","x":0,"y":0,"width":9,"height":9,"text":"` + strings.Repeat("a ", 4<<20) + `"}]}`)
+		})), ""},
 		xmind("attached", topics("attached"), tooMany),
 		xmind("Attached", topics("Attached"), ""),
 		xmind("detached", topics("detached"), tooMany),
 		xmind("relationships", related("relationships"), tooMany),
 		xmind("Relationships", related("Relationships"), ""),
-		xmind("sheets", many(`[`, `{}`, `]`, size), tooMany),
-		xmind("markers", many(`[{"rootTopic":{"id":"r","title":"r","markers":[`, `{}`, `]}}]`, size), ""),
-		xmind("notes", many(`[{"rootTopic":{"id":"r","title":"r","notes":[`, `{}`, `]}}]`, size), ""),
-		shape{"detected: a JSON whose unknown member comes first", many(`{"zz":[`, `[{}]`, `],"format":"x"}`, size), 0, ""},
+		xmind("sheets", sized(`[`, `{}`, `]`), tooMany),
+		xmind("markers", sized(`[{"rootTopic":{"id":"r","title":"r","markers":[`, `{}`, `]}}]`), ""),
+		xmind("notes", sized(`[{"rootTopic":{"id":"r","title":"r","notes":[`, `{}`, `]}}]`), ""),
+		shape{"detected: a JSON whose unknown member comes first", alone(sized(`{"zz":[`, `[{}]`, `],"format":"x"}`)), ""},
 	)
 	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) { holdsItsMemory(t, source(tc.content), tc.yields, tc.code) })
+		t.Run(tc.name, func(t *testing.T) {
+			first, yields := tc.content(small)
+			total, peak, read := holdsItsMemory(t, source(first), yields, tc.code)
+			second, yields := tc.content(large)
+			if bytes.Equal(first, second) {
+				return
+			}
+			first = nil
+			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(second), yields, tc.code)
+			grownBy(t, "held at once", peak, peakAfter, readAfter-read, peakPerByte)
+			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, totalPerByte)
+		})
+	}
+}
+
+// slack is what a measurement may vary by between two runs of the same reader: when a collection
+// happens to run.
+const slack = 16 << 20
+
+// grownBy holds what a reader took more at the larger size to perByte times the bytes it read more.
+func grownBy(t *testing.T, what string, before, after, more uint64, perByte uint64) {
+	t.Helper()
+	if after > before && after-before > perByte*more+slack {
+		t.Errorf("%s %d MiB more for %d KiB more read; the bound is %d × the bytes", what, (after-before)>>20, more>>10, perByte)
 	}
 }
 
 // holdsItsMemory converts and holds the answer to code, "" for a conversion, and the memory to the
-// bounds above of the bytes read: the source and what an archive or a carried board yields.
-func holdsItsMemory(t *testing.T, s repository.ConvertSource, yields int, code string) {
+// bounds above of the bytes read: the source and what an archive or a carried board yields. It
+// answers what it measured and the bytes read.
+func holdsItsMemory(t *testing.T, s repository.ConvertSource, yields int, code string) (total, peak, read uint64) {
 	t.Helper()
 	total, peak, got := measure(s)
 	if answered := ""; got != nil {
@@ -350,7 +402,7 @@ func holdsItsMemory(t *testing.T, s repository.ConvertSource, yields int, code s
 	} else if code != "" {
 		t.Errorf("converted, want %s", code)
 	}
-	read := uint64(len(s.Content) + yields)
+	read = uint64(len(s.Content) + yields)
 	t.Logf("%d KiB read: peak %d MiB, %d MiB in all", read>>10, peak>>20, total>>20)
 	if limit := peakPerByte*read + sceneHeap; peak > limit {
 		t.Errorf("held %d MiB at once for %d KiB read; the bound is %d MiB", peak>>20, read>>10, limit>>20)
@@ -358,4 +410,5 @@ func holdsItsMemory(t *testing.T, s repository.ConvertSource, yields int, code s
 	if limit := totalPerByte*read + 2*sceneHeap; total > limit {
 		t.Errorf("allocated %d MiB in all for %d KiB read; the bound is %d MiB", total>>20, read>>10, limit>>20)
 	}
+	return total, peak, read
 }
