@@ -1917,11 +1917,17 @@ stand in the pane as switches that cannot change, with the reason. A covered obj
 in no field but its maker's; the list view, the embed's words and the CSV say "Covered" in their
 place, and the picture exports and the package carry them as one block per character
 (`store/cover.ts`).
-Copying a covered object to the clipboard still carries its words. *Reveal* keeps no name, so the
+A copy by someone else - the clipboard's, a duplicate's, an Alt-drag's - carries them as blocks too,
+and *Task from it* leaves a covered note out. Until the person's account is known every covered
+object is covered, the person's own too. *Reveal* keeps no name, so the
 toast says "Revealed. Every note shows its words." without one. The trail goes out with the cursor
 and once more, emptied, when the pointer has rested 600 ms, so no trail stays behind; another
 client's trail is read only as at most 48 numbers in pairs. The sound's `AudioContext` is made or
-resumed at any press or key inside the board's frame, its islands and pane included. *Present*
+resumed at any press or key inside the board's frame, its islands and pane included. Where the
+session bar's one row is wider than the room it stands in - beside an open pane at a tablet's
+width, or on a phone - its parts stand one under another; whether it stands level with the islands
+is judged by the one row. On a phone it stands across the width under the frames pager and the
+island of who is here, as it clears neither, and *You follow …* stands under it. A vote mark is drawn over every object, so a neighbour does not cover it. *Present*
 stands in the top-right island for everyone, as an icon at the tablet's widths and not on a phone
 (scene present: a phone follows, it does not present), in the palette, and as *Present from here*
 in a frame's ⋯ and at the frames pane's foot; on a board without frames it is unavailable with
