@@ -17,7 +17,7 @@ func TestEveryMemberSurvivesEncodeAndDecode(t *testing.T) {
 	board := shared.ID("0190a000-0000-7000-8000-000000000002")
 	scene := whiteboard.Scene{Elements: []whiteboard.Element{
 		{ID: "n1", Kind: whiteboard.KindSticky, Width: 160, Height: 160, Text: "Ship the **beta**", Colour: "amber", Rotation: 30.5,
-			TextSize: 24, TextAlign: whiteboard.AlignCenter, Group: "g1", Locked: true},
+			TextSize: 24, TextAlign: whiteboard.AlignCenter, Group: "g1", Locked: true, CoveredBy: board},
 		{ID: "s1", Kind: whiteboard.KindShape, X: 200, Width: 160, Height: 100, Text: "Decide", Shape: whiteboard.ShapeCylinder,
 			StrokeColour: "blue", StrokeWidth: whiteboard.StrokeThick, StrokeStyle: whiteboard.StrokeDotted, Fill: whiteboard.FillNone,
 			Rotation: 90, TextSize: 18, TextAlign: whiteboard.AlignRight},

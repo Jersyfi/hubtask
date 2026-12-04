@@ -292,7 +292,7 @@ func BoardOutput(board domain.Board, elements int, withScene bool) usecase.Outpu
 
 // ElementsOutput is a scene as the contract carries it (schema WhiteboardElement): every member
 // of the object's kind, an absent one with the value it stands for, so that a client which writes
-// back what it read keeps everything. A connector's sides, a frame's slide and a table's column
+// back what it read keeps everything. A connector's sides, a frame's slide, a cover and a table's column
 // widths stand for something no value names - automatic, reading order, shared evenly - and are
 // written only when set.
 func ElementsOutput(scene domain.Scene) []usecase.Output {
@@ -304,6 +304,9 @@ func ElementsOutput(scene domain.Scene) []usecase.Output {
 		}
 		if e.Group != "" {
 			element["group"] = e.Group
+		}
+		if !e.CoveredBy.IsZero() {
+			element["covered_by"] = e.CoveredBy.String()
 		}
 		switch e.Kind {
 		case domain.KindSticky, domain.KindText:
@@ -462,6 +465,13 @@ func elementOf(raw any, path string) (domain.Element, error) {
 			return domain.Element{}, malformed(path + "/media_id")
 		}
 		element.Media = id
+	}
+	if raw := text("covered_by"); raw != "" {
+		id, err := shared.ParseID(raw)
+		if err != nil {
+			return domain.Element{}, malformed(path + "/covered_by")
+		}
+		element.CoveredBy = id
 	}
 	if raw, present := fields["points"]; present && raw != nil {
 		list, ok := raw.([]any)

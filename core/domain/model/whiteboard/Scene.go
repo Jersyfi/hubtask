@@ -321,6 +321,10 @@ type Element struct {
 	NoHead     bool
 	// Slide is a frame's place among the slides, zero for reading order.
 	Slide int
+	// CoveredBy is private mode's cover on a note, a shape or a text: the account that put it while
+	// private mode was on, zero when not covered. A courtesy of the clients' screens, never a
+	// permission: nothing on the server is decided by it (specification-client §10.2).
+	CoveredBy shared.ID
 }
 
 // Equal reports whether two objects are the same.
@@ -356,10 +360,11 @@ func (e Element) comparable() any {
 		TextAlign                      Align
 		FromSide, ToSide               Side
 		NoHead                         bool
+		CoveredBy                      shared.ID
 	}
 	return flat{e.ID, e.Text, e.From, e.To, e.URL, e.Group, e.Kind, e.X, e.Y, e.Width, e.Height, e.Colour, e.Shape,
 		e.Route, e.Start, e.End, e.Target, e.Locked, e.Pen, e.Media, e.StrokeColour, e.StrokeWidth, e.StrokeStyle,
-		e.Fill, e.Rotation, e.TextSize, e.Rows, e.Cols, e.Slide, e.TextAlign, e.FromSide, e.ToSide, e.NoHead}
+		e.Fill, e.Rotation, e.TextSize, e.Rows, e.Cols, e.Slide, e.TextAlign, e.FromSide, e.ToSide, e.NoHead, e.CoveredBy}
 }
 
 // Words are the object's words: its text, and a table's cells row by row.
@@ -835,6 +840,9 @@ func checkSecond(e Element, path string, form text.Normalizer) (Element, error) 
 		}
 	} else {
 		e.Slide = 0
+	}
+	if !carries(e.Kind, KindSticky, KindShape, KindText) {
+		e.CoveredBy = ""
 	}
 	return e, nil
 }

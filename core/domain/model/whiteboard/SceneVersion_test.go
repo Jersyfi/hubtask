@@ -176,7 +176,8 @@ func TestCheckSceneClearsWhatAKindDoesNotCarry(t *testing.T) {
 			Target: reference.Reference{Kind: reference.KindEntry, ID: entryID, Anchor: "f1"}},
 		{ID: "i", Kind: whiteboard.KindImage, Width: 10, Height: 10, Media: pageID, TextSize: 24, StrokeStyle: whiteboard.StrokeDashed},
 		{ID: "t", Kind: whiteboard.KindTable, Width: 100, Height: 40, Rows: 1, Cols: 1, Cells: [][]string{{"x"}}, Text: "stray",
-			Rotation: 10, Slide: 2},
+			Rotation: 10, Slide: 2, CoveredBy: pageID},
+		{ID: "n", Kind: whiteboard.KindSticky, Width: 10, Height: 10, CoveredBy: pageID},
 	}}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -198,8 +199,11 @@ func TestCheckSceneClearsWhatAKindDoesNotCarry(t *testing.T) {
 	if i.TextSize != 0 || i.StrokeStyle != "" {
 		t.Errorf("a picture kept a text size or a line: %+v", i)
 	}
-	if tb.Text != "" || tb.Rotation != 0 || tb.Slide != 0 {
-		t.Errorf("a table kept a text, a rotation or a slide: %+v", tb)
+	if tb.Text != "" || tb.Rotation != 0 || tb.Slide != 0 || tb.CoveredBy != "" {
+		t.Errorf("a table kept a text, a rotation, a slide or a cover: %+v", tb)
+	}
+	if n := scene.Elements[6]; n.CoveredBy != pageID {
+		t.Errorf("a sticky note lost its cover: %+v", n)
 	}
 }
 

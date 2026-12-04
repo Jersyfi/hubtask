@@ -74,6 +74,7 @@ type sceneElement struct {
 	ColWidths   []float64  `json:"col_widths,omitempty"`
 	Head        *bool      `json:"head,omitempty"`
 	Slide       int        `json:"slide,omitempty"`
+	CoveredBy   string     `json:"covered_by,omitempty"`
 }
 
 type sceneTarget struct {
@@ -96,7 +97,7 @@ func EncodeScene(scene whiteboard.Scene) ([]byte, error) {
 			MediaID: e.Media.String(), StrokeToken: string(e.StrokeColour), StrokeWidth: string(e.StrokeWidth),
 			StrokeStyle: string(e.StrokeStyle), Fill: string(e.Fill), Rotation: e.Rotation, TextSize: e.TextSize,
 			TextAlign: string(e.TextAlign), FromSide: string(e.FromSide), ToSide: string(e.ToSide), Rows: e.Rows, Cols: e.Cols,
-			Cells: e.Cells, ColWidths: e.ColWidths, Slide: e.Slide,
+			Cells: e.Cells, ColWidths: e.ColWidths, Slide: e.Slide, CoveredBy: e.CoveredBy.String(),
 		}
 		for _, point := range e.Points {
 			out[i].Points = append(out[i].Points, point.X, point.Y)
@@ -138,7 +139,7 @@ func DecodeScene(raw []byte) (whiteboard.Scene, error) {
 			StrokeStyle: whiteboard.StrokeStyle(e.StrokeStyle), Fill: whiteboard.Fill(e.Fill), Rotation: e.Rotation,
 			TextSize: e.TextSize, TextAlign: whiteboard.Align(e.TextAlign), FromSide: whiteboard.Side(e.FromSide),
 			ToSide: whiteboard.Side(e.ToSide), Rows: e.Rows, Cols: e.Cols, Cells: e.Cells, ColWidths: e.ColWidths,
-			NoHead: e.Head != nil && !*e.Head, Slide: e.Slide,
+			NoHead: e.Head != nil && !*e.Head, Slide: e.Slide, CoveredBy: shared.ID(e.CoveredBy),
 		}
 		for j := 0; j+1 < len(e.Points); j += 2 {
 			scene.Elements[i].Points = append(scene.Elements[i].Points, whiteboard.Point{X: e.Points[j], Y: e.Points[j+1]})
