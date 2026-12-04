@@ -11,7 +11,7 @@
  */
 
 import type {
-  Whiteboard, WhiteboardChange, WhiteboardCreate, WhiteboardExport, WhiteboardRead, WhiteboardVersionList, WhiteboardVersionRead,
+  Whiteboard, WhiteboardChange, WhiteboardConversion, WhiteboardConvertRequest, WhiteboardCreate, WhiteboardExport, WhiteboardRead, WhiteboardVersionList, WhiteboardVersionRead,
   WhiteboardBacklinkList, WhiteboardComment, WhiteboardCommentCreate, WhiteboardMove,
 } from '@hubtask/sync-engine';
 import { SCENE_VERSION } from '@hubtask/whiteboard';
@@ -26,6 +26,9 @@ export const boardPath = (boardId: string) => `/whiteboards/${boardId}`;
 export const boardCommentsPath = (boardId: string) => `/whiteboards/${boardId}/comments`;
 /** Where a board just made opens: at once, its templates as a sheet (scene wnew). */
 export const newBoardPath = (boardId: string) => `/whiteboards/${boardId}?new=1`;
+
+/** The server's conversion stops at 25 s inside the request's 30 (`specification.md` §4.3). */
+const CONVERT_TIMEOUT_MS = 32_000;
 
 const touched = (hubId: string, boardId: string) => [boardPath(boardId), boardsPath(hubId)];
 
@@ -77,6 +80,16 @@ class Whiteboards {
   /** The native document of the board, or of one frame of it. */
   exportNative(boardId: string, frame?: string): Promise<WhiteboardExport> {
     return engine.mutate<WhiteboardExport>('POST', `${boardPath(boardId)}:export`, frame ? { frame } : {}, { invalidates: [] });
+  }
+
+  /**
+   * A file read as a board's objects with its report (UC-CNV-11): synchronous on the server within
+   * its own 25 seconds, so the call waits a little longer than that. Nothing is put on a board.
+   */
+  convert(hubId: string, body: WhiteboardConvertRequest, signal?: AbortSignal): Promise<WhiteboardConversion> {
+    return engine.mutate<WhiteboardConversion>('POST', `/hubs/${hubId}/whiteboards:convert`, body, {
+      idempotencyKey: crypto.randomUUID(), timeoutMs: CONVERT_TIMEOUT_MS, invalidates: [], signal,
+    });
   }
 
   /** The board's history, newest first (UC-CNV-06). */
