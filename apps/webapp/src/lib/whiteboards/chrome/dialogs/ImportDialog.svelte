@@ -70,8 +70,11 @@
       changed: () => {
         const was = shown;
         shown = { ...flow.state };
-        // What a reader cannot see change: the preview arriving. The reading starting is said by
-        // the bar's live value; said here too, a reader would hear it twice.
+        // What a reader cannot see change: the reading starting, a re-read too, and the preview
+        // arriving. Said by the page's one region, which was there before; the read phase's bar
+        // carries no live value, so each is heard once.
+        const isReading = (state: FlowState) => state.step === 'converting' && state.phase === 'read';
+        if (isReading(shown) && !isReading(was)) announcer.say(t('app.whiteboards.import_reading'));
         if (shown.step === 'preview' && shown.conversion && shown.conversion !== was.conversion) announcer.say(t('app.whiteboards.import_preview_arrived', { count: shown.conversion.elements.length }));
       },
     });
@@ -161,12 +164,14 @@
         <span class="named grow"><span class="name" dir="auto">{shown.file?.name}</span><span class="quiet">{size(shown.file?.size ?? 0)}</span></span>
         <IconButton icon="x" size="sm" tone="subtle" label={t('app.whiteboards.import_leave_file', { name: shown.file?.name ?? '' })} onclick={() => flow.cancel()} />
       </div>
-      <!-- The bar's value is said as it changes (`ProgressBar`'s live value): the amount sent, then the reading. -->
+      <!-- The amount sent is the bar's live value as it changes; the reading is said by the announcer
+           as it starts, so its bar has no live value and its words stand beside it as plain text. -->
       {#if shown.phase === 'upload'}
         <ProgressBar label={t('app.whiteboards.import_uploading')} value={shown.total > 0 ? Math.round((shown.sent / shown.total) * 100) : 0} valueLabel={t('app.whiteboards.import_sent', { sent: size(shown.sent), total: size(shown.total) })} />
         <p class="quiet" aria-hidden="true">{t('app.whiteboards.import_uploading')}</p>
       {:else}
-        <ProgressBar label={t('app.whiteboards.import_reading')} valueLabel={t('app.whiteboards.import_reading')} />
+        <ProgressBar label={t('app.whiteboards.import_reading')} />
+        <p class="quiet">{t('app.whiteboards.import_reading')}</p>
       {/if}
     {:else if shown.step === 'preview' && conversion && report}
       <div class="preview">

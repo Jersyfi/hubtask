@@ -209,6 +209,19 @@ async function openImport(page) {
   return dialog;
 }
 
+/**
+ * What the page's one live region receives from here on: each sentence it is given, in order. A
+ * region that receives a sentence is read; one inserted with its words already set is not.
+ */
+async function hearing(page) {
+  await page.evaluate(() => {
+    const region = document.querySelector('.announcement[role="status"]');
+    window.heard = [];
+    new MutationObserver(() => { const said = region.textContent.trim(); if (said) window.heard.push(said); }).observe(region, { childList: true, characterData: true, subtree: true });
+  });
+  return { said: () => page.evaluate(() => window.heard), count: (what) => page.evaluate((w) => window.heard.filter((s) => s === w).length, what) };
+}
+
 /** A file chosen in the dialog's upload field, as the walks of the other imports choose theirs. */
 async function choose(page, dialog, file) {
   await dialog.locator('input[type="file"]').setInputFiles(file);
@@ -509,11 +522,14 @@ test('chromium: values past a table\'s bounds are offered as one note per row fr
   const { page, context, failures } = await open(await sharedChromium(t), { server });
   t.after(() => context.close());
   const dialog = await openImport(page);
+  const heard = await hearing(page);
   await choose(page, dialog, fixture('values.csv', 'text/csv'));
   await dialog.locator('[data-board-import="failed"]').waitFor({ timeout: 10_000 });
   assert.match(await dialog.textContent(), /a table holds at most 1,000 rows/u);
+  assert.equal(await heard.count('Reading …'), 1, 'the first reading is said');
   await dialog.getByRole('button', { name: 'Read as one note per row' }).click();
   await dialog.getByText('2 notes', { exact: true }).waitFor({ timeout: 10_000 });
+  assert.equal(await heard.count('Reading …'), 2, 'the re-read as notes is said');
   const converts = server.sent.filter(([what]) => what === 'convert');
   assert.deepEqual(converts.map(([, , body]) => body.values_as ?? 'TABLE'), ['TABLE', 'NOTE_PER_ROW']);
   assert.equal(new Set(converts.map(([, , body]) => body.media_id)).size, 1, 'the same upload is read again');
@@ -522,8 +538,10 @@ test('chromium: values past a table\'s bounds are offered as one note per row fr
   await dialog.getByRole('button', { name: 'Back' }).first().click();
   await choose(page, dialog, fixture('values.tsv', 'text/tab-separated-values'));
   await dialog.getByText('1 table', { exact: true }).waitFor({ timeout: 10_000 });
+  const before = await heard.count('Reading …');
   await dialog.getByRole('radio', { name: 'One note per cell' }).click();
   await dialog.getByText(/This file makes 6,000 objects/u).waitFor({ timeout: 10_000 });
+  assert.equal(await heard.count('Reading …'), before + 1, 'the re-read from the preview is said');
   assert.equal(await dialog.locator('[data-board-import="preview"]').count(), 1);
   await dialog.getByText('1 table', { exact: true }).waitFor({ timeout: 5_000 });
   assert.equal(await dialog.getByRole('radio', { name: 'A table' }).isChecked(), true);
@@ -541,10 +559,15 @@ test('chromium: the file step goes back to the sources; the reading row leaves t
   await dialog.locator('[data-board-import="file"]').waitFor({ timeout: 5_000 });
   await dialog.getByRole('button', { name: 'Back' }).first().click();
   await dialog.locator('[data-board-import="source"]').waitFor({ timeout: 5_000 });
+  const heard = await hearing(page);
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
-  await dialog.locator('[aria-live="polite"]', { hasText: 'Reading …' }).waitFor({ timeout: 10_000 });
-  // Said once: by the bar's live value inside the dialog, not again by the page's announcer.
-  assert.equal(await page.locator('[aria-live]', { hasText: 'Reading …' }).count(), 1, 'one live region says the reading');
+  await dialog.getByRole('progressbar', { name: 'Reading …' }).waitFor({ timeout: 10_000 });
+  // Said once, by the page's region receiving it as the reading starts; the bar beside the words
+  // is no second live region.
+  await page.waitForFunction(() => window.heard.includes('Reading …'), null, { timeout: 5_000 });
+  assert.equal(await heard.count('Reading …'), 1);
+  assert.equal(await page.locator('[aria-live]:not(.announcement)', { hasText: 'Reading …' }).count(), 0, 'no second live region says the reading');
+  assert.equal(await dialog.getByText('Reading …', { exact: true }).isVisible(), true, 'the reading is written beside its bar');
   await dialog.getByRole('button', { name: 'Leave flow.drawio out' }).click();
   await dialog.locator('[data-board-import="file"]').waitFor({ timeout: 5_000 });
   release();
