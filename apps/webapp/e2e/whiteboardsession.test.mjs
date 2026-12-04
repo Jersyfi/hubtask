@@ -645,6 +645,11 @@ test('chromium: a reader, who has no pane, mutes the timer\'s tones in the sessi
 
   // The reader mutes in the bar while the next timer runs; their device stays silent, the moderator's not.
   await pane.getByRole('button', { name: 'Start the timer' }).click();
+  // Paused by the moderator, the reader's bar says so, without an act.
+  await sessionBar(moderator).getByRole('button', { name: 'Pause' }).click();
+  await sessionBar(reader).getByText('Paused').waitFor({ timeout: 5_000 });
+  await sessionBar(moderator).getByRole('button', { name: 'Go on' }).click();
+  await sessionBar(reader).getByText('Paused').waitFor({ state: 'detached', timeout: 5_000 });
   const mute = sessionBar(reader).getByRole('button', { name: 'Sound when the time is up' });
   assert.equal(await mute.getAttribute('aria-pressed'), 'true');
   await mute.click();
