@@ -197,10 +197,10 @@ export function entryOfNote(collectionId: string, words: string, kind?: { key: s
   return { type: 'TASK', collection_id: collectionId, title, ...(kind && !kind.system ? { entry_type: kind.key } : {}) };
 }
 
-/** A timer's time left as minutes and seconds. */
+/** A timer's time left as minutes and seconds, each two figures as a clock shows them (scene session). */
 export function clockOf(ms: number): string {
   const seconds = Math.ceil(Math.max(0, ms) / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 /** Where a backlink of a board leads: its page, its entry or the other board. */

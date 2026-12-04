@@ -34,3 +34,11 @@ test('the locked bar replaces a kind\'s when every chosen object is locked; an u
   assert.equal(barKind([]), undefined);
   assert.equal(barKind([{ kind: 'FRAME' }]), 'FRAME');
 });
+
+test('while a vote runs one chosen object\'s bar starts with Vote and, where the person voted on it, Take back (§10.2)', () => {
+  assert.deepEqual(barOf('STICKY', all, true).slice(0, 4), ['vote.give', 'vote.take', '|', 'colour']);
+  assert.deepEqual(barOf('STICKY', (id) => id !== 'vote.take', true).slice(0, 3), ['vote.give', '|', 'colour']);
+  assert.deepEqual(barOf('LOCKED', all, true), ['vote.give', 'vote.take', '|', 'lock', '|', 'comment', 'more'], 'a locked note takes votes: a vote changes nothing of it');
+  assert.equal(barOf('SEVERAL', all, true)[0], 'several.count', 'several chosen take no vote');
+  assert.equal(barOf('STICKY', all)[0], 'colour', 'without a vote no vote act');
+});

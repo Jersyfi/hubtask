@@ -57,10 +57,12 @@ export function barKind(chosen: readonly Pick<Element, 'kind' | 'locked'>[]): Ba
 
 /**
  * The bar's row for a choice: the kind's items that are built and apply now, in order, a seam only
- * between two items that stand.
+ * between two items that stand. While a vote runs, one chosen object's bar starts with the vote's
+ * acts that apply.
  */
-export function barOf(kind: BarKind, applies: (id: BarItem) => boolean): BarItem[] {
-  const row: BarItem[] = [];
+export function barOf(kind: BarKind, applies: (id: BarItem) => boolean, isVoting = false): BarItem[] {
+  const row: BarItem[] = isVoting && kind !== 'SEVERAL' ? VOTING.filter((id) => applies(id)) : [];
+  if (row.length > 0) row.push('|');
   for (const id of BARS[kind]) {
     if (id === '|') {
       if (row.length > 0 && row.at(-1) !== '|') row.push('|');

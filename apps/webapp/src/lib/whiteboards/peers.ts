@@ -9,7 +9,21 @@ import type { Point, Viewport } from '@hubtask/whiteboard';
 /** The middle of a person's view and its zoom: what a follower centres on. */
 export interface PeerView { x: number; y: number; zoom: number }
 
-export interface Peer { id: number; name: string; cursor?: Point; view?: PeerView }
+export interface Peer {
+  id: number;
+  name: string;
+  cursor?: Point;
+  view?: PeerView;
+  writes: boolean;
+  /** How often this person asked everyone to them (*Bring everyone to me*, §10.4). */
+  summon?: number;
+  /** The frame this person presents (§10.3), and their pointer's trail: x and y pairs, oldest first (§10.5). */
+  presenting?: string;
+  trail?: number[];
+}
+
+/** The most a trail holds: 24 positions, as x and y (§3.7). */
+export const TRAIL_NUMBERS = 48;
 
 /**
  * The others on the board, the reader's own state left out. A state without a name reads as
@@ -19,8 +33,15 @@ export function peersOf(states: Map<number, unknown>, self: number, someone: str
   const out: Peer[] = [];
   states.forEach((state, id) => {
     if (id === self || !state) return;
-    const s = state as { name?: unknown; cursor?: Point; view?: PeerView };
-    out.push({ id, name: typeof s.name === 'string' && s.name ? s.name : someone, cursor: s.cursor, view: s.view });
+    const s = state as { name?: unknown; cursor?: Point; view?: PeerView; writes?: unknown; summon?: { seq?: unknown }; presenting?: { frame?: unknown }; trail?: unknown };
+    const summon = typeof s.summon?.seq === 'number' ? s.summon.seq : undefined;
+    const presenting = typeof s.presenting?.frame === 'string' ? s.presenting.frame : undefined;
+    // Another client's trail is read only as pairs of numbers within the bound: anything else draws nothing.
+    const trail = Array.isArray(s.trail) && s.trail.length <= TRAIL_NUMBERS && s.trail.length % 2 === 0 && s.trail.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (s.trail as number[]) : undefined;
+    out.push({
+      id, name: typeof s.name === 'string' && s.name ? s.name : someone, cursor: s.cursor, view: s.view, writes: s.writes === 2,
+      ...(summon !== undefined ? { summon } : {}), ...(presenting !== undefined ? { presenting } : {}), ...(trail && trail.length > 0 ? { trail } : {}),
+    });
   });
   return out;
 }
@@ -48,4 +69,31 @@ export function followedViewport(
 /** What this device tells of its view: the board point at its middle, and its zoom. */
 export function viewCentre(view: Viewport): PeerView {
   return { x: view.x + view.width / view.zoom / 2, y: view.y + view.height / view.zoom / 2, zoom: view.zoom };
+}
+
+/**
+ * The writer whose *Bring everyone to me* rose since it was last seen (§10.4), whom this device
+ * then follows; `seen` keeps each person's last count. A count first seen is only noted: one who
+ * joins after the call is not brought. A reader's count brings nobody.
+ */
+export function summoner(peers: readonly Peer[], seen: Map<number, number>): Peer | undefined {
+  let caller: Peer | undefined;
+  for (const peer of peers) {
+    const now = peer.summon ?? 0;
+    const was = seen.get(peer.id);
+    seen.set(peer.id, now);
+    if (was !== undefined && now > was && peer.writes) caller = peer;
+  }
+  return caller;
+}
+
+/** How long the trail behind the presenter's pointer reaches back, in milliseconds (§10.5). */
+export const TRAIL_MS = 600;
+
+/** A pointer position at a time. */
+export interface TrailPoint { x: number; y: number; at: number }
+
+/** The trail as it goes out: the positions of the last `TRAIL_MS`, at most 24, x and y as whole numbers, oldest first. */
+export function trailOf(points: readonly TrailPoint[], now: number): number[] {
+  return points.filter((p) => now - p.at <= TRAIL_MS).slice(-(TRAIL_NUMBERS / 2)).flatMap((p) => [Math.round(p.x), Math.round(p.y)]);
 }

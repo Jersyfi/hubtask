@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { RESULTS_SHOWN, topResults } from './votes.ts';
+import { RESULTS_SHOWN, eligibleVoters, mostVoted, shortWords, topResults } from './votes.ts';
 
 const note = (id: string): Element => ({ id, kind: 'STICKY', x: 0, y: 0, width: 10, height: 10 });
 
@@ -17,4 +17,19 @@ test('the pane lists the first ten counts with their objects, and leaves out wha
   assert.equal(RESULTS_SHOWN, 10);
   assert.deepEqual(rows.map((row) => [row.id, row.count]), [['n0', 12], ...Array.from({ length: 8 }, (_, i) => [`n${i + 2}`, 10 - i])]);
   assert.equal(rows[0]?.element.id, 'n0');
+});
+
+test('UC-CNV-05 check 5: how many may vote is the writers here, never fewer than voted', () => {
+  assert.equal(eligibleVoters(5, 7), 7);
+  assert.equal(eligibleVoters(3, 2), 3, 'one who voted and left still counts');
+});
+
+test('the objects with the most votes are ringed at the end, ties together, none without votes', () => {
+  assert.deepEqual([...mostVoted(new Map([['a', 2], ['b', 6], ['c', 6]]))], ['b', 'c']);
+  assert.deepEqual([...mostVoted(new Map())], []);
+});
+
+test('a line names an object by its first words', () => {
+  assert.equal(shortWords('Flaky UI-Tests kosten uns einen halben Tag'), 'Flaky UI-Tests kosten un …');
+  assert.equal(shortWords('  Pairing\nworked '), 'Pairing worked');
 });

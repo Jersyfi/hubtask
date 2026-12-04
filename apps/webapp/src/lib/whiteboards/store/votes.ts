@@ -20,3 +20,24 @@ export function topResults(
     return element ? [{ id, count, element }] : [];
   });
 }
+
+/**
+ * How many may vote, said as "5 of 7 voted": the writers here, this person among them where they
+ * write; never fewer than have voted, since one who voted may have left.
+ */
+export function eligibleVoters(voters: number, writersHere: number): number {
+  return Math.max(voters, writersHere);
+}
+
+/** The objects ringed at the end of a vote: those with the most votes, none where nobody voted. */
+export function mostVoted(counts: ReadonlyMap<string, number>): Set<string> {
+  const most = Math.max(0, ...counts.values());
+  return new Set(most > 0 ? [...counts].filter(([, count]) => count === most).map(([id]) => id) : []);
+}
+
+/** An object's words cut to a few, for a line that names it: at most `WORDS_SHOWN` characters and an ellipsis. */
+export const WORDS_SHOWN = 24;
+export function shortWords(words: string): string {
+  const one = words.replace(/\s+/gu, ' ').trim();
+  return one.length > WORDS_SHOWN ? `${one.slice(0, WORDS_SHOWN).trimEnd()} …` : one;
+}

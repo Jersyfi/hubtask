@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { between, presentKey } from './present.ts';
+
+test('UC-CNV-05 check 7: presenting is stepped by →, Space and Page Down, back by ← and Page Up, Home and End, and Escape ends it', () => {
+  for (const key of ['ArrowRight', ' ', 'PageDown']) assert.equal(presentKey(key, 1, 4), 2, key);
+  for (const key of ['ArrowLeft', 'PageUp']) assert.equal(presentKey(key, 1, 4), 0, key);
+  assert.equal(presentKey('ArrowRight', 3, 4), 3, 'past the last frame');
+  assert.equal(presentKey('ArrowLeft', 0, 4), 0, 'before the first frame');
+  assert.equal(presentKey('Home', 2, 4), 0);
+  assert.equal(presentKey('End', 0, 4), 3);
+  assert.equal(presentKey('Escape', 2, 4), 'end');
+  assert.equal(presentKey('v', 2, 4), undefined, 'a key the table does not hold for presenting');
+});
+
+test('the glide runs from one view to the next', () => {
+  const from = { x: 0, y: 0, zoom: 1, width: 800, height: 600 };
+  const to = { x: 100, y: 50, zoom: 3, width: 800, height: 600 };
+  assert.deepEqual(between(from, to, 0.5), { x: 50, y: 25, zoom: 2, width: 800, height: 600 });
+  assert.deepEqual(between(from, to, 1), to);
+});

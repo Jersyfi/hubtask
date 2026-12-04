@@ -86,7 +86,7 @@ test('a minute more lengthens the timer, running, paused or run out', () => {
   assert.deepEqual(session.remaining(500_000), { left: 60_000, running: true });
 });
 
-test('a vote shown at the end draws only the voter\'s own votes until it ends, then everyone\'s', () => {
+test('UC-CNV-05 check 5: a vote shown at the end draws only the voter\'s own votes until it ends, then everyone\'s', () => {
   const { a, b, sync } = apart();
   new Facilitation(a).startVoting({ id: 's1', perPerson: 3, anonymous: false, startedBy: 'ana', shownAtEnd: true });
   sync();
@@ -111,7 +111,7 @@ test('a vote shown live draws everyone\'s counts while it runs', () => {
   assert.deepEqual(session.shownTo('ana'), { counts: new Map([['n1', 1]]), isOwn: false });
 });
 
-test('private mode covers the notes, shapes and texts put while it is on, and reveal uncovers all in one change', () => {
+test('UC-CNV-05 check 6: private mode covers the notes, shapes and texts put while it is on, and reveal uncovers all in one change', () => {
   const { a, b, sync } = apart();
   const board = new Board(a);
   const session = new Facilitation(a);

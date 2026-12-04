@@ -4,11 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { followedViewport, peersOf, stillFollowing, viewCentre } from './peers.ts';
+import { TRAIL_MS, followedViewport, peersOf, stillFollowing, summoner, trailOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
-  [2, { name: 'Ada', cursor: { x: 10, y: 20 }, view: { x: 500, y: 300, zoom: 2 } }],
+  [2, { name: 'Ada', cursor: { x: 10, y: 20 }, view: { x: 500, y: 300, zoom: 2 }, writes: 2 }],
   [3, { cursor: { x: 5, y: 5 } }],
   [4, null],
 ]);
@@ -17,6 +17,7 @@ test('UC-CNV-05 check 3: the others are listed with their names and cursors, nev
   const peers = peersOf(states, 1, 'Someone');
   assert.deepEqual(peers.map((p) => p.name), ['Ada', 'Someone']);
   assert.deepEqual(peers[0]?.cursor, { x: 10, y: 20 });
+  assert.deepEqual(peers.map((p) => p.writes), [true, false], 'who may write is read from `writes: 2` alone');
 });
 
 test('UC-CNV-05 check 3: following centres on the person\'s view until they leave', () => {
@@ -31,6 +32,36 @@ test('UC-CNV-05 check 3: the view told is its middle on the board, which a follo
   const view = { x: 100, y: 40, zoom: 2, width: 800, height: 400 };
   const told = viewCentre(view);
   assert.deepEqual(told, { x: 300, y: 140, zoom: 2 });
-  const follower = followedViewport([{ id: 9, name: 'Ada', view: told }], 9, { width: 800, height: 400 });
+  const follower = followedViewport([{ id: 9, name: 'Ada', view: told, writes: true }], 9, { width: 800, height: 400 });
   assert.deepEqual(follower, { zoom: 2, x: 100, y: 40 }, 'the follower does not see what the followed person sees');
+});
+
+test('UC-CNV-05 check 8: a writer\'s rising call brings this device to them; a first sight, a reader and an unchanged count bring nobody', () => {
+  const seen = new Map<number, number>();
+  const at = (seq: number | undefined, writes = true) => peersOf(new Map<number, unknown>([[1, {}], [2, { name: 'Ada', writes: writes ? 2 : undefined, summon: seq === undefined ? undefined : { seq } }]]), 1, 'Someone');
+  assert.equal(summoner(at(undefined), seen), undefined);
+  assert.equal(summoner(at(1), seen)?.name, 'Ada', 'the first call of someone here brought nobody');
+  const later = new Map<number, number>();
+  assert.equal(summoner(at(3), later), undefined, 'a call made before this device came brought it');
+  assert.equal(summoner(at(3), later), undefined);
+  assert.equal(summoner(at(4), later)?.name, 'Ada');
+  assert.equal(summoner(at(5, false), later), undefined, 'a reader brought someone');
+});
+
+test('UC-CNV-05 check 7: the trail is the last 600 ms of the pointer, at most 24 positions, oldest first', () => {
+  const points = Array.from({ length: 40 }, (_, i) => ({ x: i + 0.4, y: 2 * i, at: 1000 + i * 10 }));
+  const now = 1000 + 39 * 10;
+  const trail = trailOf(points, now);
+  assert.equal(trail.length, 48);
+  assert.deepEqual(trail.slice(-2), [39, 78]);
+  assert.deepEqual(trailOf(points, now + TRAIL_MS + 400), [], 'a pointer at rest leaves no trail');
+});
+
+test('UC-CNV-05 check 7: another client\'s trail and frame are read within their bounds, anything else is dropped', () => {
+  const read = (state: unknown) => peersOf(new Map<number, unknown>([[1, {}], [2, state]]), 1, 'Someone')[0];
+  assert.deepEqual(read({ presenting: { frame: 'f1' }, trail: [1, 2, 3, 4] })?.trail, [1, 2, 3, 4]);
+  assert.equal(read({ presenting: { frame: 'f1' } })?.presenting, 'f1');
+  assert.equal(read({ trail: [1, 2, 3] })?.trail, undefined, 'an odd trail was drawn');
+  assert.equal(read({ trail: Array.from({ length: 50 }, () => 1) })?.trail, undefined, 'a trail past its bound was drawn');
+  assert.equal(read({ trail: [1, 'x'] })?.trail, undefined);
 });
