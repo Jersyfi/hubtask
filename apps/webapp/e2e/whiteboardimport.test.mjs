@@ -522,6 +522,8 @@ test('chromium: the file step goes back to the sources; the reading row leaves t
   await dialog.locator('[data-board-import="source"]').waitFor({ timeout: 5_000 });
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
   await dialog.locator('[aria-live="polite"]', { hasText: 'Reading …' }).waitFor({ timeout: 10_000 });
+  // Said once: by the bar's live value inside the dialog, not again by the page's announcer.
+  assert.equal(await page.locator('[aria-live]', { hasText: 'Reading …' }).count(), 1, 'one live region says the reading');
   await dialog.getByRole('button', { name: 'Leave flow.drawio out' }).click();
   await dialog.locator('[data-board-import="file"]').waitFor({ timeout: 5_000 });
   release();

@@ -70,8 +70,8 @@
       changed: () => {
         const was = shown;
         shown = { ...flow.state };
-        // What a reader cannot see change: the reading starting, and the preview arriving.
-        if (shown.step === 'converting' && shown.phase === 'read' && (was.step !== 'converting' || was.phase !== 'read')) announcer.say(t('app.whiteboards.import_reading'));
+        // What a reader cannot see change: the preview arriving. The reading starting is said by
+        // the bar's live value; said here too, a reader would hear it twice.
         if (shown.step === 'preview' && shown.conversion && shown.conversion !== was.conversion) announcer.say(t('app.whiteboards.import_preview_arrived', { count: shown.conversion.elements.length }));
       },
     });
