@@ -4,6 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import german from '../../../../../locales/de.json' with { type: 'json' };
+
+import { withoutMetadata } from '../i18n/catalogue.ts';
 import { createMessages } from '../i18n/messages.ts';
 import { SOURCE } from '../i18n/source.ts';
 
@@ -33,3 +36,16 @@ test('a count of one says its noun in the singular: a row\'s objects, the locked
     assert.equal(messages.t(code, { count: '3' }), three);
   }
 });
+
+test('a vote\'s counts join their two numbers with no-break spaces, so the bar never breaks between them', () => {
+  const inGerman = createMessages({ locale: 'de', catalogues: [withoutMetadata(german), SOURCE], onProblem: () => {} });
+  const counts = { remaining: '2', count: '3', voters: '1', eligible: '4' };
+  for (const [said, of] of [[messages, 'of'], [inGerman, 'von']] as const) {
+    for (const code of ['app.whiteboards.vote_bar_left', 'app.whiteboards.vote_bar_left_short', 'app.whiteboards.voted_of']) {
+      const words = said.t(code, counts);
+      assert.match(words, new RegExp(`\\d\u00a0${of}\u00a0\\d`, 'u'), `${code} breaks between its numbers: ${words}`);
+      assert.doesNotMatch(words, new RegExp(`\\d ${of} \\d`, 'u'), `${code} holds a plain space between its numbers: ${words}`);
+    }
+  }
+});
+
