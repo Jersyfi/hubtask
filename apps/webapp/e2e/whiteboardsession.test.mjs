@@ -161,6 +161,8 @@ test('chromium: a vote shown at the end shows each person their own votes and ho
   await pane.getByRole('button', { name: 'Start a vote' }).click();
   for (const page of [participant, reader]) await sessionBar(page).getByText('Vote · shown at the end').waitFor({ timeout: 10_000 });
   assert.ok((await pane.textContent()).includes("The votes are in the board's document, which everyone here has open."), 'the pane does not say where the votes are');
+  // The switches fixed while the vote runs say why, in words that stand.
+  await pane.getByRole('paragraph').filter({ hasText: 'Set when the vote starts.' }).waitFor({ timeout: 5_000 });
 
   // The participant votes by the bar's Vote: their own mark, nobody else's count.
   await chooseNote(participant, 's1');
@@ -207,6 +209,8 @@ test('chromium: a vote shown at the end shows each person their own votes and ho
     await sessionBar(page).getByText('Vote ended · 2 voted').waitFor({ timeout: 5_000 });
     await sessionBar(page).getByText('Most votes: “Pairing worked” · 2').waitFor({ timeout: 5_000 });
   }
+  // The results are cleared in the pane, never by one press in the bar (scene session).
+  assert.equal(await sessionBar(moderator).getByRole('button', { name: 'Clear the results' }).count(), 0, 'the bar clears the results');
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
