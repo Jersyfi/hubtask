@@ -63,6 +63,8 @@ func (Converter) Convert(ctx context.Context, source repository.ConvertSource) (
 		err = r.freemind(data)
 	case domain.FormatXmind:
 		err = r.xmind(data)
+	case domain.FormatExcalidraw, domain.FormatExcalidrawClipboard:
+		err = r.excalidraw(data, format)
 	case domain.FormatCSV, domain.FormatTSV:
 		err = r.values(data)
 	case domain.FormatPlainText:

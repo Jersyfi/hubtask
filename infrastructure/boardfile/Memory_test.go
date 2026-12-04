@@ -284,6 +284,7 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 	}
 	fixed := func(content func() []byte) func(int) []byte { return func(int) []byte { return content() } }
 	tooMany, tooLarge, malformed := "whiteboards.convert_too_many_elements", "whiteboards.convert_too_large", "whiteboards.convert_file_malformed"
+	const excalidraw = `{"type":"excalidraw",`
 	// A shape's content is as many bytes long as it is asked to be; yields is what an archive or a
 	// carried board yields of it.
 	type shape struct {
@@ -361,6 +362,27 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 		xmind("markers", sized(`[{"rootTopic":{"id":"r","title":"r","markers":[`, `{}`, `]}}]`), ""),
 		xmind("notes", sized(`[{"rootTopic":{"id":"r","title":"r","notes":[`, `{}`, `]}}]`), ""),
 		shape{"detected: a JSON whose unknown member comes first", alone(sized(`{"zz":[`, `[{}]`, `],"format":"x"}`)), ""},
+		shape{"Excalidraw: elements of nothing", alone(sized(excalidraw+`"elements":[`, `{}`, `]}`)), ""},
+		shape{"Excalidraw: Elements", alone(sized(excalidraw+`"Elements":[`, `{"type":"rectangle"}`, `]}`)), ""},
+		shape{"Excalidraw: rectangles", alone(sized(excalidraw+`"elements":[`, `{"type":"rectangle"}`, `]}`)), tooMany},
+		shape{"Excalidraw: labels", alone(sized(excalidraw+`"elements":[`, `{"type":"text","containerId":"x"}`, `]}`)), tooMany},
+		shape{"Excalidraw: deleted rectangles", alone(sized(excalidraw+`"elements":[`, `{"type":"rectangle","isDeleted":true}`, `]}`)), ""},
+		shape{"Excalidraw: a freedraw's points within the totals", alone(fixed(func() []byte {
+			return []byte(excalidraw + `"elements":[{"type":"freedraw","points":[` + strings.Repeat("[1,1],", mostNumbers/2-1) + `[1,1]]}]}`)
+		})), ""},
+		shape{"Excalidraw: a freedraw's points past the totals", alone(sized(excalidraw+`"elements":[{"type":"freedraw","points":[`+
+			strings.Repeat("[1,1],", mostNumbers/2), `[1,1]`, `]}]}`)), tooLarge},
+		shape{"Excalidraw: a pair's members past the totals", alone(sized(excalidraw+`"elements":[{"type":"freedraw","points":[[`+
+			strings.Repeat("1,", mostNumbers), `1`, `]]}]}`)), tooLarge},
+		shape{"Excalidraw: group names", alone(sized(excalidraw+`"elements":[{"type":"rectangle","groupIds":[`, `"g"`, `]}]}`)), ""},
+		shape{"Excalidraw: a file's name given again", alone(sized(excalidraw+`"elements":[],"files":{`, `"f":{"dataURL":"x"}`, `}}`)), ""},
+		shape{"Excalidraw: files", alone(numberedJSON(excalidraw+`"elements":[],"files":{`, `"f%d":{}`, `}}`)), "whiteboards.convert_too_many_files"},
+		// One string of the largest size a carried document yields: the decoder's buffer grows by
+		// doubling while it reads one value, so the shape is held to the bound at that size alone.
+		shape{"Excalidraw: a picture of the most a document yields", alone(fixed(func() []byte {
+			return []byte(excalidraw + `"elements":[{"id":"i","type":"image","fileId":"f"}],"files":{"f":{"dataURL":"data:image/png;base64,` +
+				strings.Repeat("AAAA", large/4) + `"}}}`)
+		})), ""},
 	)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -374,6 +396,23 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 			grownBy(t, "held at once", peak, peakAfter, readAfter-read, peakPerByte)
 			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, totalPerByte)
 		})
+	}
+}
+
+// numberedJSON repeats a member with a number of its own, separated by commas, until the document
+// is about size bytes long.
+func numberedJSON(head, member, tail string) func(int) []byte {
+	return func(size int) []byte {
+		var out bytes.Buffer
+		out.WriteString(head)
+		for i := 0; out.Len() < size; i++ {
+			if i > 0 {
+				out.WriteByte(',')
+			}
+			fmt.Fprintf(&out, member, i)
+		}
+		out.WriteString(tail)
+		return out.Bytes()
 	}
 }
 

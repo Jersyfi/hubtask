@@ -41,6 +41,7 @@ type jsonStream struct {
 	figures []float64
 	row     []string
 	scanned scanned
+	pair    [3]float64
 }
 
 func newJSONStream(ctx context.Context, data []byte, format domain.Format) *jsonStream {
@@ -250,6 +251,62 @@ func (s *scanned) UnmarshalJSON(data []byte) error {
 		s.members = commas + 1
 	}
 	return nil
+}
+
+// entries reads an object whose member names are the document's own, such as a map of files, each
+// by each under its name; each reads the value or scans it. False for null.
+func (j *jsonStream) entries(each func(name string) error) (bool, error) {
+	if ok, err := j.open('{'); !ok || err != nil {
+		return ok, err
+	}
+	for j.decoder.More() {
+		if err := j.tick(); err != nil {
+			return false, err
+		}
+		token, err := j.decoder.Token()
+		if err != nil {
+			return false, j.malformed()
+		}
+		name, _ := token.(string)
+		if err := each(name); err != nil {
+			return false, err
+		}
+	}
+	return true, j.close()
+}
+
+// pairs reads a list of points written as pairs, `[[x, y], …]`, each number counted against the
+// document's total; a third member of a pair is counted and dropped. A present list is never nil.
+func pairs(j *jsonStream, into *[]domain.Point) error {
+	if ok, err := j.open('['); !ok || err != nil {
+		return err
+	}
+	points := (*into)[:0]
+	for j.decoder.More() {
+		if ok, err := j.open('['); err != nil {
+			return err
+		} else if !ok {
+			continue
+		}
+		j.pair = [3]float64{}
+		for n := 0; j.decoder.More(); n++ {
+			if j.numbers--; j.numbers < 0 {
+				return j.tooLarge()
+			}
+			if err := j.scalar(&j.pair[min(n, 2)]); err != nil {
+				return err
+			}
+		}
+		if err := j.close(); err != nil {
+			return err
+		}
+		points = append(points, domain.Point{X: j.pair[0], Y: j.pair[1]})
+	}
+	if points == nil {
+		points = []domain.Point{}
+	}
+	*into = points
+	return j.close()
 }
 
 // member reads the member of T of one name.

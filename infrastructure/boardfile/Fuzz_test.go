@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"testing"
 
@@ -50,21 +51,29 @@ func fuzzConvert(f *testing.F, format domain.Format, seeds ...[]byte) {
 				}
 				continue
 			}
-			scene := withIDs(converted)
-			if _, err := domain.CheckScene(scene, asWritten{}); err != nil {
+			if err := judged(converted); err != nil {
 				t.Fatalf("%s made no valid scene: %v", converted.Format, err)
 			}
 		}
 	})
 }
 
-// withIDs gives every picture an identifier, as the use case does before it judges the scene.
+// judged judges a conversion's objects as the use case does: placed within the board's bounds, each
+// picture given an identifier.
+func judged(converted repository.Converted) error {
+	scene := withIDs(converted)
+	var report domain.Report
+	_, err := domain.CheckScene(domain.PlaceAt(scene, 0, 0, &report), asWritten{})
+	return err
+}
+
+// withIDs answers a copy of the objects with an identifier for every picture.
 func withIDs(converted repository.Converted) domain.Scene {
 	refs := map[shared.ID]bool{repository.SourceRef: true}
 	for _, picture := range converted.Pictures {
 		refs[shared.ID(picture.Ref)] = true
 	}
-	scene := converted.Scene
+	scene := domain.Scene{Elements: slices.Clone(converted.Scene.Elements)}
 	for i := range scene.Elements {
 		if refs[scene.Elements[i].Media] {
 			scene.Elements[i].Media = "0192f000-0000-7000-8000-0000000000ff"
@@ -88,6 +97,12 @@ func FuzzPackage(f *testing.F) {
 func FuzzSvg(f *testing.F) {
 	fuzzConvert(f, domain.FormatNativeSvg, fixture(f, "picture.svg"),
 		[]byte(`<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard" version="2">eyJmb3JtYXQiOiJodWJ0YXNrLndoaXRlYm9hcmQiLCJ2ZXJzaW9uIjoyLCJlbGVtZW50cyI6W119</hubtask-board></metadata></svg>`))
+}
+
+func FuzzExcalidraw(f *testing.F) {
+	fuzzConvert(f, domain.FormatExcalidraw, fixture(f, "drawing.excalidraw"),
+		[]byte(`{"type":"excalidraw/clipboard","elements":[{"id":"t","type":"text","containerId":"t","text":"x"},{"type":"arrow","startBinding":{"elementId":"t"},"points":[[1e300,0],[-1e300,1]]}],"files":{"f":{"dataURL":"data:,"}}}`),
+		[]byte(`{"type":"excalidraw","elements":[{"type":"line","polygon":true,"points":[[0,0]]},{"type":"image","fileId":"f","angle":-7},{"type":"freedraw","points":[]}],"files":{"f":{"dataURL":"https://example.invalid/x.png"},"f":{}}}`))
 }
 
 func FuzzMarkdown(f *testing.F) {

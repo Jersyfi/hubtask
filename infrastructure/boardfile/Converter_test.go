@@ -49,15 +49,10 @@ func convert(t *testing.T, s repository.ConvertSource) repository.Converted {
 	if err != nil {
 		t.Fatalf("convert: %v", err)
 	}
-	if _, err := domain.CheckScene(converted.Scene, asWritten{}); err != nil && !hasRefs(converted) {
+	if err := judged(converted); err != nil {
 		t.Fatalf("the result is no valid scene: %v", err)
 	}
 	return converted
-}
-
-// hasRefs: a scene naming a picture's ref is checked by the use case once the ref is an id.
-func hasRefs(c repository.Converted) bool {
-	return len(c.Pictures) > 0 || c.Format == domain.FormatPicture || c.Format == domain.FormatPDF
 }
 
 func refusal(t *testing.T, s repository.ConvertSource) *shared.Error {
@@ -508,8 +503,8 @@ func TestTheKindIsRecognisedFromTheContent(t *testing.T) {
 		{"a PDF", pdf, domain.FormatPDF, ""},
 		{"a PNG", png, domain.FormatPicture, ""},
 		{"the native file after a BOM", append([]byte{0xef, 0xbb, 0xbf}, fixture(t, "native-v1.json")...), domain.FormatNative, ""},
-		{"Excalidraw", []byte(`{"type":"excalidraw","elements":[]}`), "", "whiteboards.convert_format_unsupported"},
-		{"Excalidraw's clipboard", []byte(`{"type":"excalidraw/clipboard","elements":[]}`), "", "whiteboards.convert_format_unsupported"},
+		{"Excalidraw", []byte(`{"type":"excalidraw","elements":[]}`), domain.FormatExcalidraw, ""},
+		{"Excalidraw's clipboard", []byte(`{"type":"excalidraw/clipboard","elements":[]}`), domain.FormatExcalidrawClipboard, ""},
 		{"tldraw", []byte(`{"tldrawFileFormatVersion":1,"records":[]}`), "", "whiteboards.convert_format_unsupported"},
 		{"JSON Canvas", []byte(`{"nodes":[],"edges":[]}`), "", "whiteboards.convert_format_unsupported"},
 		{"a DOCTYPE", fixture(t, "doctype.opml"), "", "whiteboards.convert_file_unsafe"},
@@ -762,8 +757,9 @@ func TestNothingIsFetched(t *testing.T) {
 	}
 }
 
-// TestAFileOfFiveThousandObjectsConvertsInFiveSeconds measures a full native file and the largest
-// outline (UC-CNV-11 check 11), each up to three times on a shared runner (ci-cd.md §7).
+// TestAFileOfFiveThousandObjectsConvertsInFiveSeconds measures a full native file, the largest
+// outline and an Excalidraw drawing of 5,000 objects - shapes with their labels and the arrows
+// between them (UC-CNV-11 check 11) - each up to three times on a shared runner (ci-cd.md §7).
 func TestAFileOfFiveThousandObjectsConvertsInFiveSeconds(t *testing.T) {
 	var native strings.Builder
 	native.WriteString(`{"format":"hubtask.whiteboard","version":2,"elements":[`)
@@ -778,11 +774,32 @@ func TestAFileOfFiveThousandObjectsConvertsInFiveSeconds(t *testing.T) {
 	for i := range domain.MaxOutlineNodes {
 		fmt.Fprintf(&outline, "%s- node %d\n", strings.Repeat("  ", i%5), i)
 	}
+	var excalidraw strings.Builder
+	excalidraw.WriteString(`{"type":"excalidraw","version":2,"elements":[`)
+	for i := range domain.MaxElements / 2 {
+		if i > 0 {
+			excalidraw.WriteByte(',')
+		}
+		fmt.Fprintf(&excalidraw, `{"id":"r%d","type":"rectangle","x":%d,"y":%d,"width":160,"height":80,"angle":0,`+
+			`"strokeColor":"#1e1e1e","backgroundColor":"#a5d8ff","fillStyle":"hachure","strokeWidth":2,"strokeStyle":"solid",`+
+			`"roughness":1,"opacity":100,"groupIds":[],"roundness":{"type":3},"isDeleted":false,"index":"a%05d",`+
+			`"boundElements":[{"id":"t%d","type":"text"}]},`, i, i%50*240, i/50*160, 2*i, i)
+		fmt.Fprintf(&excalidraw, `{"id":"t%d","type":"text","x":%d,"y":%d,"width":140,"height":25,"angle":0,`+
+			`"strokeColor":"#1e1e1e","backgroundColor":"transparent","text":"step %d","originalText":"step %d","fontSize":20,`+
+			`"fontFamily":5,"textAlign":"center","containerId":"r%d","isDeleted":false,"index":"a%05d"},`, i, i%50*240+10, i/50*160+20, i, i, i, 2*i+1)
+		fmt.Fprintf(&excalidraw, `{"id":"a%d","type":"arrow","x":%d,"y":%d,"width":80,"height":0,"angle":0,"strokeColor":"#1e1e1e",`+
+			`"points":[[0,0],[40,10],[80,0]],"startBinding":{"elementId":"r%d"},"endBinding":{"elementId":"r%d"},`+
+			`"startArrowhead":null,"endArrowhead":"arrow","isDeleted":false,"index":"b%05d"}`, i, i%50*240+160, i/50*160+40, i, (i+1)%(domain.MaxElements/2), i)
+	}
+	excalidraw.WriteString(`],"appState":{},"files":{}}`)
 	for _, file := range []struct {
 		name    string
 		content string
 		want    int
-	}{{"native", native.String(), domain.MaxElements}, {"outline", outline.String(), 2*domain.MaxOutlineNodes - domain.MaxOutlineNodes/5}} {
+	}{
+		{"native", native.String(), domain.MaxElements}, {"outline", outline.String(), 2*domain.MaxOutlineNodes - domain.MaxOutlineNodes/5},
+		{"Excalidraw", excalidraw.String(), domain.MaxElements},
+	} {
 		t.Run(file.name, func(t *testing.T) {
 			var took time.Duration
 			for range 3 {
@@ -792,6 +809,7 @@ func TestAFileOfFiveThousandObjectsConvertsInFiveSeconds(t *testing.T) {
 					t.Fatalf("%d objects", len(converted.Scene.Elements))
 				}
 				if took < 5*time.Second {
+					t.Logf("%d objects of %d KiB in %v", len(converted.Scene.Elements), len(file.content)>>10, took)
 					return
 				}
 			}
