@@ -1981,19 +1981,32 @@ clipboard), `Drawio.go`, `Tldraw.go` with `RichText.go` (a rich text document to
 `JsonCanvas.go`; what they share (a line's width, a turn, a text size, strokes split at 1,000
 points, frames first in drawing order, pages side by side 200 apart, a connector's end freed where
 it names no object) is in `Diagram.go`. Each reads its document through `Json.go` or
-`walkXML`, one element or record at a time into a scratch value, keeping at most twice a board's
-objects (an object and its label) and counting the rest for `found`; a deleted element, a record a
-conversion does not read and a type that makes nothing are never kept. Positions and sizes are left
-to `PlaceAt` (§6.6 step 6); the converter's tests judge a result as the use case does, placed first.
-`Html.go` keeps a link to an http or https address as a board's link (§2.4), `(` and `)` of its address
-written `%28` and `%29`, in an OPML outline's text too; any other address is its words, counted
-`rich_text_plain`.
+`walkXML`, one element or record at a time into a scratch value, and keeps each kind it reads
+within a bound of its own, counting on past it: Excalidraw's elements and draw.io's cells at most
+twice a board's objects (an object and its label), draw.io's diagrams one for each object, since
+each of several is a frame; tldraw's shapes twice a board's objects, its pages one for each, the
+arrows its bindings name and its assets twice; JSON Canvas's nodes that make an object and its edges
+a board's objects. A file past a bound is refused with the existing codes, so nothing is left out
+unreported. A deleted element and a record a conversion does not read are never kept; an Excalidraw
+element and a canvas node of a type that makes nothing are reported as they are read and not kept.
+Each pair of a line's points costs two of the document's numbers before it is read, whatever it
+holds. A draw.io style is read into the keys the reader uses; every other key is passed over. A
+draw.io file's documents, the file and each diagram it inflates, take their elements and parts
+from one budget. A rich text's nodes write their words into one text of at most 16,000 bytes, in
+the order they are read; what stands between a node's children is put in when its type is known.
+A picture is counted once, however many images draw it. Positions and sizes are left to `PlaceAt`
+(§6.6 step 6); the converter's tests judge a result as the use case does, placed first. `Html.go`
+keeps a link to an http or https address as a board's link (§2.4), in an OPML outline's text too:
+`\`, `[` and `]` of its label and `\` of its address escaped, `(` and `)` of its address written
+`%28` and `%29`; a link inside a link is its words. Any other address is its words, counted
+`rich_text_plain`. The tldraw reader writes a link the same way.
 
 * Excalidraw: a label's font is counted `font_dropped` as a free text's is; a picture's `dataURL`
   that is no `data:` address is `remote_picture_left_out`; a file's `files` past 500 are refused
   `convert_too_many_files`; an arrow bound to an element that made no object, or to an arrow, is
   free at its point; a polygon is a closed stroke; every element is ordered by its `index` where
-  each has one.
+  each has one. An arrow's, a line's and a freedraw's angle turns their points about the middle of
+  their box, as Excalidraw draws them, and is not counted (`build-plan.md` §10).
 * draw.io: a style writes a picture's data address without `;base64`, since `;` parts the style;
   its payload is read as base64. `default` and `inherit` as a colour are the kind's own. A file of
   one diagram takes the diagram's name as its title. A vertex inside an edge is that edge's label
@@ -2007,12 +2020,16 @@ written `%28` and `%29`, in an OPML outline's text too; any other address is its
   `start.boundShapeId` is read as a binding. A member of another kind reads as absent
   (`build-plan.md` §10).
 * JSON Canvas: a link whose address a board's link may not carry is `embed_left_out` (§10); an
-  edge to a node left out (a file of the vault) is free at that node's middle; presets map by the
-  table and are not counted, a hex colour by §6.4.0.
+  edge to a node left out (a file of the vault) is free at that node's middle, which a second reading
+  of the nodes finds; presets map by the table and are not counted, a hex colour by §6.4.0.
 
 Every reader is in `TestEveryReaderStaysWithinItsMemory` or `TestEveryXMLReaderStaysWithinItsMemory`
-with the hostile shapes of its format, and the compressed draw.io in
-`TestACompressedDrawioStaysWithinItsMemory` and `TestACompressedDrawioIsBoundedByWhatItInflatesTo`.
+with the shapes of its format that grew it or one like it: Excalidraw's empty point pairs, deleted
+elements, labels and group names; draw.io's cells, styles of distinct keys, diagrams and edge
+points; tldraw's shapes, pages, bindings, assets, empty points and rich texts of many, empty, deep
+or marked nodes; JSON Canvas's nodes, files an edge names and edges. The compressed draw.io is in
+`TestACompressedDrawioStaysWithinItsMemory`, `TestACompressedDrawioIsBoundedByWhatItInflatesTo` and
+`TestDrawiosDiagramsShareTheXMLBounds`.
 A picture's base64 is decoded into one buffer of the most it can yield. One string of the most a
 carried document yields (a picture's data in Excalidraw or tldraw) is held to the bound at that
 size alone: the JSON decoder's buffer grows by doubling while it reads one value, measured 86 MiB
