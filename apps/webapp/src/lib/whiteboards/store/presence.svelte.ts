@@ -12,7 +12,7 @@ import type { Point, Viewport } from '@hubtask/whiteboard';
 
 import { t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
-import { TRAIL_MS, firstName, followedViewport, peersOf, stillFollowing, summoner, trailOf, viewCentre, type Peer, type TrailPoint } from '../peers.ts';
+import { TRAIL_MS, firstName, followedViewport, peersOf, stillFollowing, summoner, toldState, trailOf, viewCentre, type Peer, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -88,6 +88,8 @@ export class Presence {
 
   /** Tells the others which frame this device presents, or that it presents no more. */
   present(frame: string | undefined): void {
+    // Another frame glides the board under a still pointer: the trail starts again, no line joins the two.
+    if (frame !== this.#presenting) this.#points = [];
     this.#presenting = frame;
     const live = this.#live();
     live?.awareness.setLocalStateField('presenting', frame ? { frame } : undefined);
@@ -106,17 +108,22 @@ export class Presence {
     if (this.#presenting && at) this.#points = [...this.#points.filter((p) => now - p.at <= TRAIL_MS), { ...at, at: now }];
     if (!live || now - this.#told < CURSOR_EVERY) return;
     this.#told = now;
-    live.awareness.setLocalStateField('view', viewCentre(this.#at.view));
-    if (at) live.awareness.setLocalStateField('cursor', { x: Math.round(at.x), y: Math.round(at.y) });
-    if (this.#presenting) this.#tellTrail(now);
+    // One message a telling: the view, the cursor and the trail together.
+    live.awareness.setLocalState(toldState(live.awareness.getLocalState(), viewCentre(this.#at.view), at, this.#presenting ? this.#trail(now) : undefined));
   }
 
-  /** Sends the trail, and once the pointer rests sends it again emptied, so no trail stays behind. */
-  #tellTrail(now: number): void {
+  /** The trail now, drawn here too; once the pointer rests it is sent again emptied, so no trail stays behind. */
+  #trail(now: number): number[] {
     const trail = trailOf(this.#points, now);
     this.ownTrail = trail;
-    this.#live()?.awareness.setLocalStateField('trail', trail.length > 0 ? trail : undefined);
     clearTimeout(this.#rest);
-    if (trail.length > 0) this.#rest = setTimeout(() => { if (this.#presenting) this.#tellTrail(performance.now()); }, TRAIL_MS);
+    if (trail.length > 0) {
+      this.#rest = setTimeout(() => {
+        if (!this.#presenting) return;
+        const rested = this.#trail(performance.now());
+        this.#live()?.awareness.setLocalStateField('trail', rested.length > 0 ? rested : undefined);
+      }, TRAIL_MS);
+    }
+    return trail;
   }
 }

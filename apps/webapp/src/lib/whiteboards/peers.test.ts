@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, firstName, followedViewport, peersOf, stillFollowing, summoner, trailOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, firstName, followedViewport, toldState, peersOf, stillFollowing, summoner, trailOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -73,4 +73,11 @@ test('UC-CNV-05 check 7: another client\'s trail and frame are read within their
 test('a person is named by the first word of their name, as the session bar names them', () => {
   assert.equal(firstName('Jérôme  Winkel'), 'Jérôme');
   assert.equal(firstName(' Ada '), 'Ada');
+});
+
+test('one telling is one state: the view, the cursor and the trail together, the rest of the state kept', () => {
+  const view = { x: 10, y: 20, zoom: 1 };
+  assert.deepEqual(toldState({ name: 'Ada', summon: { seq: 2 } }, view, { x: 1.6, y: 2.2 }, [1, 2, 3, 4]), { name: 'Ada', summon: { seq: 2 }, view, cursor: { x: 2, y: 2 }, trail: [1, 2, 3, 4] });
+  assert.equal(toldState({ trail: [1, 2] }, view, undefined, []).trail, undefined, 'an empty trail stays behind');
+  assert.deepEqual(toldState(null, view), { view });
 });

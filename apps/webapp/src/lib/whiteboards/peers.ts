@@ -72,6 +72,17 @@ export function viewCentre(view: Viewport): PeerView {
 }
 
 /**
+ * This device's awareness after one telling: the state it held with the view, and the cursor and
+ * the trail where given, so one telling is one message to the others. An empty trail is no trail.
+ */
+export function toldState(state: Readonly<Record<string, unknown>> | null, view: PeerView, cursor?: Point, trail?: readonly number[]): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...(state ?? {}), view };
+  if (cursor) next.cursor = { x: Math.round(cursor.x), y: Math.round(cursor.y) };
+  if (trail) next.trail = trail.length > 0 ? [...trail] : undefined;
+  return next;
+}
+
+/**
  * The writer whose *Bring everyone to me* rose since it was last seen (§10.4), whom this device
  * then follows; `seen` keeps each person's last count. A count first seen is only noted: one who
  * joins after the call is not brought. A reader's count brings nobody. The highest count seen is

@@ -6,8 +6,11 @@
   import { isMotionReduced, tokenLength } from '@hubtask/design-system/components';
 
   const { points, colour, zoom }: { points: readonly number[]; colour: string; zoom: number } = $props();
-  const width = tokenLength('--sp-050');
-  const isStill = typeof document !== 'undefined' && isMotionReduced(document.documentElement);
+  // Wider and fainter where it is older, as scene present draws it: from 6 screen px to 4, and the point's radius 6.
+  const wide = tokenLength('--sp-050') + tokenLength('--sp-025');
+  const narrow = tokenLength('--sp-050');
+  // Read again with each trail, so a change of the setting takes effect while presenting.
+  const isStill = $derived.by(() => { void points; return typeof document !== 'undefined' && isMotionReduced(document.documentElement); });
   const pairs = $derived(Array.from({ length: points.length / 2 }, (_, i) => ({ x: points[2 * i] ?? 0, y: points[2 * i + 1] ?? 0 })));
 </script>
 
@@ -15,10 +18,11 @@
   {#if !isStill}
     {#each pairs.slice(1) as to, i (i)}
       {@const from = pairs[i]}
-      {#if from}<line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke-width={width / zoom} opacity={(i + 1) / pairs.length} />{/if}
+      {@const fresh = pairs.length > 2 ? i / (pairs.length - 2) : 1}
+      {#if from}<line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke-width={(wide + (narrow - wide) * fresh) / zoom} opacity={0.25 + 0.35 * fresh} />{/if}
     {/each}
   {/if}
-  {#if pairs.length > 0}{@const last = pairs[pairs.length - 1]}{#if last}<circle cx={last.x} cy={last.y} r={width / zoom} />{/if}{/if}
+  {#if pairs.length > 0}{@const last = pairs[pairs.length - 1]}{#if last}<circle cx={last.x} cy={last.y} r={wide / zoom} />{/if}{/if}
 </g>
 
 <style>
