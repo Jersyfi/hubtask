@@ -3,9 +3,10 @@
 <script lang="ts">
   // A level, named where an entry, a ladder or a view says which one (design-system.md §4, wave 3).
   //
-  // The mark is the level's shape, not its icon: the shape is what the three system levels and
-  // every own level share, so a ladder reads by its marks even where the names are a team's own.
-  // The colour is a label pair the caller hands in; a level carries none of its own.
+  // The mark is the level's shape, so a ladder reads by its marks even where the names are a
+  // team's own; where the caller hands in the level's configured icon, as a ladder a template
+  // brings is previewed, the icon stands instead. The colour is a label pair the caller hands in.
+  import type { IconName } from './icons/index.ts';
   import Icon from './Icon.svelte';
   import VisuallyHidden from './VisuallyHidden.svelte';
   import { labelTokenOr, shapeMark } from './levels.ts';
@@ -17,20 +18,26 @@
     shape: string;
     /** One of the ten label tokens; another value falls back to slate. */
     colorToken?: string;
+    /** The level's configured icon, drawn in place of its shape's mark. */
+    icon?: IconName;
     /** Whether the place hides this level: drawn quiet and dashed, with the eye struck through. */
     isHidden?: boolean;
     /** The word a screen reader hears for a hidden level - "hidden here". Required with `isHidden`. */
     hiddenLabel?: string;
   }
 
-  const { name, shape, colorToken, isHidden = false, hiddenLabel }: Props = $props();
+  const { name, shape, colorToken, icon, isHidden = false, hiddenLabel }: Props = $props();
 
   const token = $derived(labelTokenOr(colorToken));
   const mark = $derived(shapeMark(shape));
 </script>
 
 <span class="level-chip" data-token={token} data-hidden={isHidden ? '' : undefined}>
-  <span class="mark" data-mark={mark} aria-hidden="true"></span>
+  {#if icon}
+    <span class="icon" aria-hidden="true"><Icon name={icon} size="sm" /></span>
+  {:else}
+    <span class="mark" data-mark={mark} aria-hidden="true"></span>
+  {/if}
   <span class="name" title={name}>{name}</span>
   {#if isHidden}
     <span class="hidden-mark" aria-hidden="true"><Icon name="eye-off" size="sm" /></span>
@@ -72,7 +79,8 @@
   .mark[data-mark='half'] { background: linear-gradient(to top, currentColor 50%, transparent 50%); }
   .mark[data-mark='ring'] { border-radius: var(--r-full); }
 
-  .hidden-mark { display: inline-flex; flex: none; }
+  .hidden-mark,
+  .icon { display: inline-flex; flex: none; }
 
   /* A hidden level is still named, quietly: the dashed edge and the struck eye say it without the
      colour, so it reads in greyscale (rule 3). */

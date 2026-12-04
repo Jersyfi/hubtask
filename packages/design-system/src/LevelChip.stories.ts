@@ -24,6 +24,13 @@ export const own: Story = {
   args: { mode: 'own' },
 };
 
+export const icons: Story = {
+  name: 'With the level’s own icon',
+  about:
+    'Where the caller has the level’s configured icon - a ladder a template brings, previewed before it is added - the icon stands in place of the shape’s mark, in the level’s colour.',
+  args: { mode: 'icons' },
+};
+
 export const hidden: Story = {
   name: 'A level this place hides',
   about:

@@ -5,7 +5,7 @@
   import LevelChip from './LevelChip.svelte';
   import Stack from './Stack.svelte';
 
-  const { mode = 'system' }: { mode?: 'system' | 'own' | 'hidden' | 'long' } = $props();
+  const { mode = 'system' }: { mode?: 'system' | 'own' | 'hidden' | 'long' | 'icons' } = $props();
 
   // The scenes' colours (mockups.html, the level table): the three levels Hubtask ships, and a
   // product team's own ladder.
@@ -30,6 +30,12 @@
 {:else if mode === 'own'}
   <Inline gap="100">
     {#each own as level (level.name)}<LevelChip {...level} />{/each}
+  </Inline>
+{:else if mode === 'icons'}
+  <Inline gap="100">
+    <LevelChip name="Initiative" shape="TASK" colorToken="violet" icon="rocket" />
+    <LevelChip name="Ticket" shape="TASK" colorToken="red" icon="circle-alert" />
+    <LevelChip name="Sub-task" shape="WORK_PACKAGE" colorToken="slate" icon="file-text" />
   </Inline>
 {:else if mode === 'hidden'}
   <Inline gap="100">
