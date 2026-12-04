@@ -148,6 +148,11 @@ a member out when it holds its absent value; the answer writes it (§2.8).
 | `head` **new** | boolean | — | true (the first row is a head row) | TABLE | — |
 | `slide` **new** | integer | 1 ≤ n ≤ 5,000; equal numbers allowed | absent (reading order) | FRAME | `whiteboards.frame_slide_invalid` |
 
+**As G built it.** One member more: `covered_by` (uuid, an account; absent where nothing is
+covered; STICKY, SHAPE, TEXT, cleared on every other kind by `CheckScene`), private mode's cover as
+the saved scene carries it - the maker of a note, shape or text covered while private mode is on.
+The server stores and answers it and decides nothing with it (build-plan §10).
+
 Why equal `slide` numbers are allowed: two people reordering the frames pane at once write numbers
 in the live document that may meet; refusing them would refuse every later save of the board. The
 order is: frames with a `slide`, by number, then by reading order (top to bottom, left to right by
