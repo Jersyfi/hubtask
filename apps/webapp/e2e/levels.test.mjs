@@ -129,6 +129,15 @@ test('chromium: the levels table looks as the Entry types table does', async (t)
   assert.deepEqual(errors(), []);
 });
 
+// A tablet keeps the types a level offers; only a phone's row leaves them out.
+test('chromium: 768 × 1024, the levels table keeps its Types column', async (t) => {
+  const { page, errors } = await editor(t, { width: 768, height: 1024 });
+  const table = page.getByRole('table', { name: 'Levels', exact: true });
+  await table.getByRole('row').nth(1).waitFor({ timeout: 10_000 });
+  assert.equal(await table.getByRole('columnheader', { name: 'Types on it' }).isVisible(), true, 'the Types column is hidden on a tablet');
+  assert.deepEqual(errors(), []);
+});
+
 test('chromium: the refusals name their rule and their levels by name, never by key (UC-WRK-47 checks 3 and 15)', async (t) => {
   let refusal;
   const { page, written } = await editor(t, {

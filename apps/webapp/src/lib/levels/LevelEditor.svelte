@@ -114,12 +114,12 @@
     if (inserting !== undefined) rows.splice(inserting, 0, { key: INSERT, index: inserting });
     return rows;
   });
-  // The rank stands at a phone row's end, the shape under its name; the types give way first.
+  // The rank stands at a phone row's end, the shape under its name; the types from `medium` up.
   const columns = $derived<DataColumn[]>([
     { id: 'rank', label: t('app.levels.column_rank'), priority: 2, isStatus: true },
     { id: 'level', label: t('app.levels.column_level'), priority: 1 },
     { id: 'shape', label: t('app.levels.column_shape'), priority: 2 },
-    { id: 'types', label: t('app.levels.column_types'), priority: 3 },
+    { id: 'types', label: t('app.levels.column_types'), priority: 2 },
   ]);
 
   /** The insert row opens and its name field takes the focus, from the foot and from a grip's menu alike. */
