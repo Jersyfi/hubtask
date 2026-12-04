@@ -1941,6 +1941,12 @@ where a transform drew it. Under reduced motion nothing travels or slides. The c
 column* stays as SC 2.5.7's alternative. **Entries without a column stand in *Ohne Spalte*,
 last and folded** (its count in the fold, never hidden; the work-surface build plan §5): the columns
 are the states, and a board with entries and no columns is that one lane.
+**A board in lanes is one scroller.** From `medium` it takes the rest of the page (`page.fill`) and
+scrolls both ways by itself, so what sticks sticks to it: the columns' heads at its top, each with
+its count across every lane, and a lane's head under them while its lane is in view and at its start
+while the columns scroll sideways. A lane by parent folds by its twist or with all others at once;
+folded, it is its head and one line of counts under its columns, and the device keeps which lanes
+are folded (§11.10). Below `medium` the board shows one column at a time and the page scrolls.
 
 **Pointer and touch: one layout, two input rules.** Layout is width alone. What the pointer changes
 is written here and lives in `apps/webapp/src/lib/frame/viewport.svelte.ts` and the drag helper; no
