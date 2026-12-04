@@ -250,11 +250,13 @@ func atEveryBound(n int, kind string) []byte {
 // to a case-insensitive decoder), a member given twice, objects each inside their own bounds and
 // together past what a board stores. Each shape is read at two sizes, and what it takes beyond the
 // smaller is held to the same multiple of the bytes beyond it, so that a reader growing per byte
-// faster than the bound fails however much the fixed allowance leaves room at one size. A shape is
+// faster than the bound fails however much the fixed allowance leaves room at one size. The sizes
+// lie 14 MiB apart, just under the most an archive or a carried board yields, so that the slack
+// adds about one byte per byte: a reader at 6 × held at once fails. A shape is
 // made only when it is read, so that the test holds nothing else while it measures: the collector
 // paces itself by what is held, as on the server.
 func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
-	const small, large = 1 << 20, 4 << 20
+	const small, large = 1 << 20, domain.MaxDocumentYield - 1<<20
 	const native = `{"format":"hubtask.whiteboard","version":2,`
 	list := func(key, member string) func(int) []byte {
 		return func(size int) []byte { return many(native+`"`+key+`":[`, member, `]}`, size) }
