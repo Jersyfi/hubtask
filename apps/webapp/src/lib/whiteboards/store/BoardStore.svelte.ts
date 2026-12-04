@@ -1782,6 +1782,8 @@ export class BoardStore {
     if (!isPut) return false;
     this.selected = [];
     this.imported = { name: fileName, at, target, report, ids: next.map((e) => e.id), unplaced: unplaced.length };
+    // The latest report stands until its pane is closed, across a page load too: it replaces one handed before.
+    handTo(handing(), this.board.id, this.imported);
     // Fitted to what came in, where it stands after stepping aside, in the room the pane leaves.
     await this.openPane('import');
     await tick();

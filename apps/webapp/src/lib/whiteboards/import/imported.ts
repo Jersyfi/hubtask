@@ -4,7 +4,8 @@
 /**
  * An import's report as the pane keeps it until it is closed (`specification-client.md` §9.1).
  * A board made of a file opens in a new screen, so its report is handed to that board's store
- * through here, in the tab's session storage.
+ * through here, in the tab's session storage; a file brought onto an open board hands its report
+ * the same way, so a page load shows the latest.
  */
 
 import type { Report, Target } from './flow.ts';

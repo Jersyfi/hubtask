@@ -346,7 +346,7 @@ test('chromium: a busy server is said with Try again, which reads the upload aga
 test('chromium: a file past the open board\'s room offers no Bring in; nothing is cut, and it is made a new board that opens with the report (UC-CNV-11 check 1)', async (t) => {
   // 4,995 objects on the board: the drawing's nine do not fit.
   const full = Array.from({ length: 4995 }, (_, i) => ({ id: `o${i}`, kind: 'STICKY', x: (i % 80) * 200, y: Math.floor(i / 80) * 160, width: 160, height: 120, text: '' }));
-  const server = serverOf({ 'flow.drawio': [DRAWIO] });
+  const server = serverOf({ 'flow.drawio': [DRAWIO], 'values.csv': [notesOf(['Retro', 'Plan'])] });
   const { page, context, failures } = await open(await sharedChromium(t), { server, elements: full, made: DRAWIO.elements });
   t.after(() => context.close());
   const dialog = await openImport(page);
@@ -375,9 +375,17 @@ test('chromium: a file past the open board\'s room offers no Bring in; nothing i
   await pane.getByText('Import · flow.drawio').waitFor({ timeout: 20_000 });
   await context.unroute('**/api/v1/accounts/me', held);
   assert.equal(await page.locator('[role="presentation"]', { hasText: '9 objects brought in.' }).count(), 0, 'the put is said once, not at every opening');
+  // Another file brought onto this board: its report is the one a page load shows.
+  const again = await openImport(page);
+  await choose(page, again, fixture('values.csv', 'text/csv'));
+  await again.getByRole('button', { name: 'Bring in 2 objects' }).click();
+  await pane.getByText('Import · values.csv').waitFor({ timeout: 10_000 });
+  await page.reload();
+  await pane.getByText('Import · values.csv').waitFor({ timeout: 20_000 });
+  assert.equal(await page.getByText('Import · flow.drawio').count(), 0, 'the first import\'s report is not shown again');
   // Closing the report's own pane forgets it: the next opening has no pane.
   await pane.getByRole('button', { name: 'Close' }).last().click();
-  await pane.getByText('Import · flow.drawio').waitFor({ state: 'detached', timeout: 5_000 });
+  await pane.getByText('Import · values.csv').waitFor({ state: 'detached', timeout: 5_000 });
   await page.reload();
   await page.getByRole('application').waitFor({ timeout: 20_000 });
   await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), undefined, { timeout: 10_000 });
