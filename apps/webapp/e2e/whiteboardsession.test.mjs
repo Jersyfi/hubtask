@@ -210,7 +210,7 @@ test('chromium: at 820 beside the open pane the session bar cuts none of a timer
   await pane.getByRole('button', { name: 'Start the timer' }).click();
   await pane.getByRole('button', { name: 'Start a vote' }).click();
   await pane.getByRole('button', { name: 'End and show' }).click();
-  await pane.getByRole('switch', { name: 'New notes show their words only to the person who writes them' }).check();
+  await pane.getByRole('switch', { name: 'Cover new notes for others' }).check();
   const bar = sessionBar(page);
   await bar.getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
   await page.waitForFunction(() => document.querySelector('[data-board-session]')?.hasAttribute('data-stacked'), null, { timeout: 5_000 });
@@ -242,7 +242,7 @@ test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and
   // none, and cuts none of its acts and words.
   const pane = moderator.locator('[data-board-part=session]');
   await pane.getByRole('button', { name: 'Start the timer' }).click();
-  await pane.getByRole('switch', { name: 'New notes show their words only to the person who writes them' }).check();
+  await pane.getByRole('switch', { name: 'Cover new notes for others' }).check();
   await sessionBar(phone).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
   await phone.waitForFunction(() => document.querySelector('[data-board-session]')?.hasAttribute('data-stacked'), null, { timeout: 5_000 });
   const [island, strip] = [await phone.locator('[data-board-island=people]').boundingBox(), await sessionBar(phone).boundingBox()];
@@ -260,8 +260,11 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   await moderator.locator('[data-board-sheet=session]').click();
   const pane = moderator.locator('[data-board-part=session]');
   assert.ok((await pane.textContent()).includes('Covering is a courtesy of the screen, not a secret.'), 'the pane does not say it honestly');
-  await pane.getByRole('switch', { name: 'New notes show their words only to the person who writes them' }).check();
-  await sessionBar(participant).getByText('Only you see your new notes until Jérôme reveals them.').waitFor({ timeout: 10_000 });
+  await pane.getByRole('switch', { name: 'Cover new notes for others' }).check();
+  // Every writer, the one who switched it on too, reads the same sentence: anyone of them reveals.
+  for (const page of [moderator, participant]) await sessionBar(page).getByText('New notes are covered for others until someone reveals them.').waitFor({ timeout: 10_000 });
+  await sessionBar(reader).getByText('New notes are covered until someone reveals them.').waitFor({ timeout: 10_000 });
+  assert.ok((await pane.textContent()).includes('Switching it off reveals every note.'), 'the switch does not say that off reveals');
 
   // The participant puts a note and writes in it: on their screen the words, on everyone else's bars.
   const canvas = participant.getByRole('application');
@@ -306,6 +309,15 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   await sessionBar(moderator).getByRole('button', { name: 'Reveal' }).click();
   await participant.getByText('Revealed. Every note shows its words.').first().waitFor({ timeout: 10_000 });
   for (const page of [moderator, reader]) await page.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
+  // Undo after Reveal takes back the moderator's own last step, never Reveal: nothing is covered again.
+  await moderator.getByRole('application').focus();
+  await moderator.keyboard.press('ControlOrMeta+z');
+  await moderator.getByRole('application').locator('g.object.sticky').nth(4).waitFor({ state: 'detached', timeout: 5_000 });
+  for (const page of [moderator, participant, reader]) {
+    assert.equal(await page.getByRole('application').locator('[data-board-covered]').count(), 0, 'an undo covered a note again');
+    assert.equal(await sessionBar(page).count(), 0, 'an undo brought private mode back');
+  }
+  await reader.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
