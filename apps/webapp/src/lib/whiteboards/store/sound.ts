@@ -27,7 +27,6 @@ export function toneTimes(count: number, tone: number, gap: number): { start: nu
   return Array.from({ length: count }, (_, i) => ({ start: (i * (tone + gap)) / 1000, end: (i * (tone + gap) + tone) / 1000 }));
 }
 
-/** Whether this device plays the sound: on unless it was turned off here. */
 /** `localStorage` where it can be reached; nothing where reaching it throws (storage blocked). */
 export function soundStorage(): Storage | undefined {
   try {
@@ -37,6 +36,7 @@ export function soundStorage(): Storage | undefined {
   }
 }
 
+/** Whether this device plays the sound: on unless it was turned off here. */
 export function isSoundOn(store: Pick<Storage, 'getItem'> | undefined): boolean {
   try { return store?.getItem(SOUND_KEY) !== 'off'; } catch { return true; }
 }

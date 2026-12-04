@@ -363,15 +363,15 @@ export class Board {
     });
   }
 
-  /**
-   * Whether private mode covers the object's words for everyone but its maker: put while it was
-   * on, and it is on still - a cover an undo or a redo brings back after *Reveal* covers nothing.
-   */
   /** Whether any object may be covered now: private mode is on. */
   get mayCover(): boolean {
     return isPrivateOn(this.doc);
   }
 
+  /**
+   * Whether private mode covers the object's words for everyone but its maker: put while it was
+   * on, and it is on still - a cover an undo or a redo brings back after *Reveal* covers nothing.
+   */
   isCovered(id: string): boolean {
     return this.carriesCover(id) && isPrivateOn(this.doc);
   }
