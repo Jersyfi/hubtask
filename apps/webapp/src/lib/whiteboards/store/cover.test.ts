@@ -4,6 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import type { Element } from '@hubtask/whiteboard';
+
 import { coverWords, coveredFor, coveredOut, leftOut, savedCovers } from './cover.ts';
 
 test('UC-CNV-05 check 6: a covered object\'s words leave as blocks, the others as they are', () => {
@@ -26,7 +28,7 @@ test('UC-CNV-05 check 6: before the live document, the saved scene covers what i
 });
 
 test('UC-CNV-05 check 6: what leaves the board leaves another person\'s covered objects out, the connectors to them too, and no cover', () => {
-  const elements = [
+  const elements: Pick<Element, 'id' | 'kind' | 'text' | 'from' | 'to' | 'covered_by'>[] = [
     { id: 'a', kind: 'STICKY', text: 'mine', covered_by: 'me' },
     { id: 'b', kind: 'STICKY', text: 'theirs', covered_by: 'ada' },
     { id: 'l', kind: 'CONNECTOR', from: 'a', to: 'b' },
