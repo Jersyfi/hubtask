@@ -172,6 +172,32 @@ test('chromium: 1280 px — a place\'s General previews its colour and symbol be
   assert.deepEqual(failures, []);
 });
 
+// The chosen colour's ring lies on the swatch's own edge: no gap to the colour, nothing drawn past
+// its box onto the next swatch, and the symbol row stands a form's field gap below the colours.
+test('chromium: 1280 px — the chosen colour is ringed inside its swatch, and the two rows stand apart', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await at(browser, 1280, `/hubs/${LOOK_HUB.id}/settings/general`);
+  t.after(() => context.close());
+  const general = page.locator('[data-place-general]');
+  await general.getByRole('textbox', { name: 'Hub name' }).waitFor({ timeout: 10_000 });
+  const look = await general.getByRole('group', { name: 'Colour' }).evaluate((colours) => {
+    const chosen = colours.querySelector('label:has(input:checked)');
+    const style = getComputedStyle(chosen);
+    const symbols = colours.parentElement.querySelector('fieldset:not(:first-child)') ?? colours.nextElementSibling;
+    const gap = getComputedStyle(document.documentElement).getPropertyValue('--sp-200').trim();
+    return {
+      shadows: style.boxShadow.split(/,(?![^(]*\))/).map((each) => each.trim()),
+      edge: style.borderTopColor,
+      rowGap: symbols.getBoundingClientRect().top - colours.getBoundingClientRect().bottom,
+      gap: parseFloat(gap) * (gap.endsWith('rem') ? parseFloat(getComputedStyle(document.documentElement).fontSize) : 1),
+    };
+  });
+  assert.ok(look.shadows.every((each) => each === 'none' || each.includes('inset')), `a ring drawn outside the swatch: ${look.shadows}`);
+  assert.notEqual(look.edge, 'rgba(0, 0, 0, 0)', 'the chosen swatch has no ring on its edge');
+  assert.equal(Math.round(look.rowGap), Math.round(look.gap), 'the symbol row does not stand a field gap below the colours');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: 1280 px — Today and search say where each entry lives, in the place’s colour', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await at(browser, 1280, '/');

@@ -488,7 +488,7 @@
         <!-- Closed until opened: the mark beside the name keeps the choice in view meanwhile. -->
         <div class="a-look"><Disclosure label={t('app.workspace.hub_look')} tone="row" bind:isOpen={isLookOpen}><LookFields bind:symbol bind:colour /></Disclosure></div>
       {:else}
-        <div class="look a-look"><LookFields bind:symbol bind:colour /></div>
+        <div class="a-look"><LookFields bind:symbol bind:colour /></div>
       {/if}
 
       <div class="a-desc"><Textarea label={t('app.workspace.description')} bind:value={description} rows={2} /></div>
@@ -594,8 +594,6 @@
   .private-hint { grid-column: 1 / -1; margin: 0; color: var(--text-subtle); font-size: var(--fs-075); }
   .private[data-on] .private-hint { color: var(--text-secondary); }
   .private-only { margin: 0; color: var(--text-subtle); font-size: var(--fs-075); }
-
-  .look { display: grid; gap: var(--sp-150); }
 
   .summary {
     display: grid;

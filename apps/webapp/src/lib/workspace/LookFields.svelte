@@ -37,47 +37,52 @@
   let symbolChoice = $derived<string>(symbol ?? '');
 </script>
 
-<fieldset class="choices">
-  <legend>{t('app.workspace.colour')}</legend>
-  <div class="options">
-    {#each ['', ...labelTokens] as token (token)}
-      {@const name = token === '' ? t('app.look.colour_none') : t(`app.colour.${token}`)}
-      <label class="option swatch" data-token={token || undefined} data-none={token === '' ? '' : undefined} title={name}>
-        <input
-          type="radio"
-          name="{id}-colour"
-          value={token}
-          aria-label={name}
-          checked={colourChoice === token}
-          onchange={() => (colour = token === '' ? undefined : (token as LabelToken))}
-        />
-        {#if token === ''}<Icon name="ban" size="sm" />{/if}
-      </label>
-    {/each}
-  </div>
-</fieldset>
+<div class="look">
+  <fieldset class="choices">
+    <legend>{t('app.workspace.colour')}</legend>
+    <div class="options">
+      {#each ['', ...labelTokens] as token (token)}
+        {@const name = token === '' ? t('app.look.colour_none') : t(`app.colour.${token}`)}
+        <label class="option swatch" data-token={token || undefined} data-none={token === '' ? '' : undefined} title={name}>
+          <input
+            type="radio"
+            name="{id}-colour"
+            value={token}
+            aria-label={name}
+            checked={colourChoice === token}
+            onchange={() => (colour = token === '' ? undefined : (token as LabelToken))}
+          />
+          {#if token === ''}<Icon name="ban" size="sm" />{/if}
+        </label>
+      {/each}
+    </div>
+  </fieldset>
 
-<fieldset class="choices">
-  <legend>{t('app.look.symbol')}</legend>
-  <div class="options">
-    {#each ['', ...SYMBOLS] as each (each)}
-      {@const name = each === '' ? t('app.look.symbol_none') : t(`app.symbol.${each}`)}
-      <label class="option symbol" data-none={each === '' ? '' : undefined} title={name}>
-        <input
-          type="radio"
-          name="{id}-symbol"
-          value={each}
-          aria-label={name}
-          checked={symbolChoice === each}
-          onchange={() => (symbol = each === '' ? undefined : (each as PlaceSymbol))}
-        />
-        <Icon name={each === '' ? 'ban' : (each as PlaceSymbol)} size="sm" />
-      </label>
-    {/each}
-  </div>
-</fieldset>
+  <fieldset class="choices">
+    <legend>{t('app.look.symbol')}</legend>
+    <div class="options">
+      {#each ['', ...SYMBOLS] as each (each)}
+        {@const name = each === '' ? t('app.look.symbol_none') : t(`app.symbol.${each}`)}
+        <label class="option symbol" data-none={each === '' ? '' : undefined} title={name}>
+          <input
+            type="radio"
+            name="{id}-symbol"
+            value={each}
+            aria-label={name}
+            checked={symbolChoice === each}
+            onchange={() => (symbol = each === '' ? undefined : (each as PlaceSymbol))}
+          />
+          <Icon name={each === '' ? 'ban' : (each as PlaceSymbol)} size="sm" />
+        </label>
+      {/each}
+    </div>
+  </fieldset>
+</div>
 
 <style>
+  /* The two rows stand apart as two fields of a form do, so a ring never meets the next legend. */
+  .look { display: grid; gap: var(--sp-200); min-inline-size: 0; }
+
   .choices { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 
   .choices legend {
@@ -107,7 +112,13 @@
     border-radius: var(--r-full);
   }
 
-  .swatch:has(input:checked) { box-shadow: 0 0 0 var(--bw-ring) var(--bg-surface), 0 0 0 calc(var(--bw-ring) * 2) var(--accent-primary); }
+  /* The ring lies on the swatch's own edge, inside its box: no gap to the colour, and nothing drawn
+     over the next swatch or the row below. */
+  .swatch:has(input:checked) {
+    border-color: var(--accent-primary);
+    box-shadow: inset 0 0 0 calc(var(--bw-ring) - var(--bw-hairline)) var(--accent-primary);
+  }
+  .swatch[data-none]:has(input:checked) { border-style: solid; color: var(--text-brand); }
 
   .symbol {
     inline-size: var(--density-control-sm-min);
