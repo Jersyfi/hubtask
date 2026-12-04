@@ -79,6 +79,7 @@ const IN_BYTES: Readonly<Record<string, { code: string; params: readonly string[
   // limit and the excess, `over`.
   'whiteboards.scene_too_large': { code: 'app.whiteboards.scene_too_large', params: ['maximum', 'size', 'over'], over: ['size', 'maximum'] },
   'media.too_large': { code: 'app.media.too_large', params: ['limit_bytes'] },
+  'whiteboards.convert_file_too_large': { code: 'app.whiteboards.convert_file_too_large', params: ['maximum'] },
 };
 
 /** The refusal's parameters with its excess, `over`, where its entry names one. */
