@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { FIELD_GATES, OPTION_GATES, isUnlocked, isViewUnlocked, viewNeeds } from './optionGates.ts';
+import { ALSO_HELD, FIELD_GATES, OPTION_GATES, isUnlocked, isViewUnlocked, viewNeeds } from './optionGates.ts';
 import { homeTabs } from './home.ts';
 import { PRODUCTS, administration, primary } from '../navigation.ts';
 import { collectionViews, toolViews } from '../workspace/placeViews.ts';
@@ -39,7 +39,9 @@ function surfaces(optionsOn: readonly string[] | undefined): readonly string[] {
   }
   out.push(...collectionViews({ id: 'c', modulesOn: ALL_MODULES, runsSprints: true, optionsOn }).map((view) => `collection:${view.id}`));
   for (const row of PRODUCTS) out.push(...homeTabs(row.module, optionsOn).map((tab) => `home:${row.module}/${tab.id}`));
-  out.push(...primary({ hasJumble: true, hasCapture: true, modulesOn: ALL_MODULES, optionsOn }).map((destination) => `nav:${destination.id}`));
+  // Without the modules that send a place something too, so only its option draws it.
+  const alsoHeld = new Set(Object.values(ALSO_HELD).flat());
+  out.push(...primary({ hasJumble: true, hasCapture: true, modulesOn: ALL_MODULES.filter((module) => !alsoHeld.has(module)), optionsOn }).map((destination) => `nav:${destination.id}`));
   out.push(...administration({ hasPrivateHubs: true, modulesOn: ALL_MODULES, optionsOn }).flatMap((group) => group.rows.map((row) => `admin:${row.id}`)));
   return out;
 }
@@ -90,4 +92,13 @@ test('every shipped template\'s view naming an option\'s field is gated by it', 
       assert.notDeepEqual(viewNeeds(view as never), [], `${file} ${key} names an option's field and needs no option`);
     }
   }
+});
+
+// The place is also the one inbox for what agents hold and what pages wait on (ApprovalsView).
+test('Waiting for your yes stays where agents or page reviews send it something, with no hub using approvals', () => {
+  const drawn = (modulesOn: readonly string[], optionsOn: readonly string[] | undefined) => primary({ hasJumble: true, modulesOn, optionsOn }).some((destination) => destination.id === 'approvals');
+  assert.equal(drawn(['WORKFLOWS'], []), false, 'approvals alone bring it');
+  assert.equal(drawn(['WORKFLOWS'], ['workflows.approvals']), true);
+  assert.equal(drawn(['WORKFLOWS', 'AGENTS'], []), true, 'an agent\'s held acts wait there');
+  assert.equal(drawn(['WORKFLOWS', 'KNOWLEDGE'], undefined), true, 'page reviews wait there');
 });

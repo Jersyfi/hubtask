@@ -41,16 +41,26 @@ export const FIELD_GATES: Readonly<Record<string, string>> = {
   estimate: 'planning.estimates',
 };
 
+/**
+ * A place an option brings that other modules send things to as well: drawn where any of them is
+ * on, whatever the option. *Waiting for your yes* is also where an agent's held acts and a page's
+ * reviews wait (ApprovalsView).
+ */
+export const ALSO_HELD: Readonly<Record<string, readonly string[]>> = {
+  'nav:approvals': ['AGENTS', 'KNOWLEDGE'],
+};
+
 /** The option a surface needs, or nothing for one that needs none. */
 export const optionOf = (surface: string): string | undefined => OPTION_GATES[surface];
 
 /**
- * Whether a surface is drawn where `optionsOn` are in use. Before they are read (`undefined`)
- * nothing an option brings is drawn: the manifest's rule, nothing shown as available before it is.
+ * Whether a surface is drawn where `optionsOn` are in use, or where a module that also sends it
+ * something is on (`ALSO_HELD`). Before the options are read (`undefined`) nothing an option
+ * brings is drawn: the manifest's rule, nothing shown as available before it is.
  */
-export function isUnlocked(surface: string, optionsOn: readonly string[] | undefined): boolean {
+export function isUnlocked(surface: string, optionsOn: readonly string[] | undefined, modulesOn?: readonly string[]): boolean {
   const option = optionOf(surface);
-  return option === undefined || (optionsOn ?? []).includes(option);
+  return option === undefined || (optionsOn ?? []).includes(option) || (ALSO_HELD[surface] ?? []).some((module) => modulesOn?.includes(module) === true);
 }
 
 /** A saved view as far as its options go: what it filters, groups and sorts by. */

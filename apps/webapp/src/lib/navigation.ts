@@ -623,7 +623,7 @@ export function primary(options: {
       destination.group === 'primary' &&
       (destination.id !== 'jumble' || options.hasJumble) &&
       (!destination.module || on.includes(destination.module)) &&
-      isUnlocked(`nav:${destination.id}`, options.optionsOn) &&
+      isUnlocked(`nav:${destination.id}`, options.optionsOn, on) &&
       (destination.target.kind !== 'capture' || options.hasCapture === true),
   );
 }
