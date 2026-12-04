@@ -6,8 +6,9 @@
 //
 // * UC-DOC-19 check 1 - the one button offers *Note* there, the hub's sidebar lists its notes, and
 //   the search finds a note with nothing switched on;
-// * UC-DOC-19 check 2 - *My notes* is a place of *For you* where private hubs are allowed, a
-//   workspace of one included, and is neither offered nor missed where they are not;
+// * UC-DOC-19 check 2 - *My notes* is no row of *For you*; its page holds the reader's notes where
+//   private hubs are allowed, a workspace of one included, and is neither offered nor missed where
+//   they are not;
 // * UC-DOC-19 check 3 - the note's history is one of its acts: an earlier version read and brought
 //   back;
 // * UC-DOC-19 check 4 - no comment, share, cover or template is offered and no screen says a Wiki
@@ -187,9 +188,9 @@ test('the note\'s history reads an earlier version and brings it back without th
   assert.deepEqual(failures, []);
 });
 
-// UC-DOC-19 check 2, UC-DOC-07 check 6: *My notes* is a place of *For you* where the workspace allows private hubs,
-// a workspace of one person included, which offers nobody *Private* (UC-ID-16 check 8); where it
-// does not allow them, the row is absent and the page reached by an old link says so, failing nothing.
+// UC-DOC-19 check 2, UC-DOC-07 check 6: *My notes* is no row of *For you*. Its page holds the
+// reader's notes where the workspace allows private hubs, a workspace of one person included, which
+// offers nobody *Private* (UC-ID-16 check 8); where it does not allow them, the page says so, failing nothing.
 const ONE = { several_people: false, private_hubs_offered: false };
 const ruled = (value) => ({ ...WORKSPACE.sign_in_policy, private_hubs: { value, installation: true, lock: null, source: 'WORKSPACE', installation_source: 'DEFAULT' } });
 for (const [name, answer, offered] of [
@@ -215,12 +216,10 @@ for (const [name, answer, offered] of [
     await forYou.getByRole('link', { name: 'Today' }).waitFor({ timeout: 10_000 });
     if (offered) {
       await page.getByRole('heading', { name: 'Your notes' }).waitFor({ timeout: 10_000 });
-      assert.equal(await forYou.getByRole('link', { name: 'My notes' }).count(), 1, 'My notes is not a place of For you');
-      assert.equal(await forYou.getByRole('link', { name: 'My notes' }).getAttribute('aria-current'), 'page');
     } else {
       await page.getByText('No notes of your own here').waitFor({ timeout: 10_000 });
-      assert.equal(await forYou.getByRole('link', { name: 'My notes' }).count(), 0, 'My notes is offered without private hubs');
     }
+    assert.equal(await forYou.getByRole('link', { name: 'My notes' }).count(), 0, 'My notes is a row of For you');
     assert.deepEqual((await page.locator('main').innerText()).match(WIKI_WORDS) ?? [], [], 'My notes says a Wiki word without the Wiki');
     assert.deepEqual(failures, []);
   });

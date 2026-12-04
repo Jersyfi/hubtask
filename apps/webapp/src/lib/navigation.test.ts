@@ -140,11 +140,9 @@ test('the approvals are a place where Workflows is on, without the service desk'
   assert.ok(!bar({ hasJumble: true }).some((destination) => destination.id === 'approvals'), 'the bar carries the approvals');
 });
 
-// UC-DOC-19 check 2: the reader's own notes are a place where private hubs are offered, and absent
-// where they are not; the phone reaches them through *More*.
-test('My notes is a place only where the workspace offers private hubs', () => {
+// UC-DOC-19 check 2: the reader's own notes are no row of the navigation, on any level.
+test('My notes is no place of the navigation', () => {
   assert.ok(!primary({ hasJumble: true }).some((destination) => destination.id === 'notes'));
-  assert.deepEqual(primary({ hasJumble: true, hasOwnNotes: true }).map((destination) => destination.id), ['workspace', 'search', 'jumble', 'notes']);
   assert.ok(!bar({ hasJumble: true }).some((destination) => destination.id === 'notes'), 'the bar carries My notes');
 });
 

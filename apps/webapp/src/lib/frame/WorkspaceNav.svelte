@@ -1343,10 +1343,8 @@
   const isTreeReady = $derived(containers.hubsState.status !== 'loading' && containers.hubsState.status !== 'idle');
   const isCurrentTop = (id: string) =>
     level.kind === 'workspace' && (id === 'workspace' ? route.name === 'home' : id === 'jumble' ? route.name === 'jumble' : route.name === id);
-  // *My notes* is also a tab of the Wiki's home: where *For you* draws no row of its own for it, the
-  // Wiki's row stays current there, so one row is current and never two.
-  const productCurrent = (row: ProductRow) =>
-    row.routes.includes(route.name ?? '') || (row.id === 'pages' && route.name === 'notes' && !topRows.some((each) => each.id === 'notes'));
+  // *My notes* is a tab of the Wiki's home, so the Wiki's row stays current there.
+  const productCurrent = (row: ProductRow) => row.routes.includes(route.name ?? '') || (row.id === 'pages' && route.name === 'notes');
 
   // While nobody has given this person anything, coming back to the window asks again.
   $effect(() => {

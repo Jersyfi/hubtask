@@ -93,9 +93,6 @@ export const DESTINATIONS: readonly Destination[] = [
   // lists places, not acts (`primary`'s `hasCapture`).
   { id: 'capture', group: 'primary', icon: 'plus', code: 'app.nav.capture', target: { kind: 'capture' }, routes: [] },
   { id: 'jumble', group: 'primary', icon: 'jumble', code: 'app.nav.jumble', target: { kind: 'route', path: '/jumble' }, routes: ['jumble'], words: 'app.nav.words_jumble' },
-  // *My notes* (UC-DOC-19 check 2): the reader's own notes, a private hub of their own, drawn only
-  // where the workspace offers private hubs; elsewhere a note lives in a hub and nothing is missed.
-  { id: 'notes', group: 'primary', icon: 'file-text', code: 'app.notes.title', target: { kind: 'route', path: '/notes' }, routes: ['notes'], isOffBar: true },
   // What waits for the reader's yes (UC-SVC-09 check 1): a place of the column, where Workflows is
   // on - approvals are Workflows' option, with or without the desk (UC-WRK-50 check 15). The phone
   // reaches it through *More*.
@@ -187,7 +184,7 @@ export interface ProductRow {
 
 export const PRODUCTS: readonly ProductRow[] = [
   { id: 'plans', module: 'PLANNING', icon: 'gantt', code: 'app.nav.plans', words: 'app.nav.words_plans', path: '/plans', routes: ['plans-home'], color: 'orange' },
-  // *My notes* is a tab of the pages' home (§2.2) and a row of *For you* of its own (UC-DOC-19 check 2).
+  // *My notes* is a tab of the pages' home (§2.2), never a row of the navigation (UC-DOC-19 check 2).
   { id: 'pages', module: 'KNOWLEDGE', icon: 'book', code: 'app.nav.pages', words: 'app.nav.words_pages', path: '/pages', routes: ['pages-home'], color: 'teal' },
   { id: 'posts', module: 'POSTS', icon: 'megaphone', code: 'app.nav.posts', words: 'app.nav.words_posts', path: '/posts', routes: ['posts-home'], color: 'red' },
   { id: 'whiteboards', module: 'WHITEBOARD', icon: 'frame', code: 'app.nav.whiteboards', words: 'app.nav.words_whiteboards', path: '/whiteboards', routes: ['whiteboards-home'], color: 'amber' },

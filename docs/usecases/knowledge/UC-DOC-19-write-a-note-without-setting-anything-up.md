@@ -29,7 +29,9 @@ the Wiki, every note is a page in its tree where it stood, and nothing was lost.
 1. In a new workspace the one button offers *Note* beside *Entry*; the note is written, found by
    search, trashed and restored.
 2. A note lives in a hub beside its collections, or in the person's own notes where private hubs
-   are allowed; where they are not, the person's own notes are not offered and nothing fails.
+   are allowed; where they are not, the person's own notes are not offered and nothing fails. The
+   navigation draws no row for the person's own notes (owner's decision, feedback round 1,
+   2026-12-04).
 3. A note keeps its earlier versions, which its writer reads and restores, in a hub without the
    Wiki.
 4. In a hub that does not use the Wiki, the navigation, the create menu, the hub's settings, the
