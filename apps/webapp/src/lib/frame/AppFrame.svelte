@@ -1238,8 +1238,9 @@
   }
 
   /* Folded to its marks: the same tree, clipped to the rail's width. Nothing is removed and the
-     keyboard reaches every row; only the words wait for the fold to open. */
-  .sidenav[data-rail] { inline-size: var(--layout-sidenav-rail); }
+     keyboard reaches every row; only the words wait for the fold to open. The hairline is added
+     to the rail, not taken from it: an odd column put every centred mark half a pixel off. */
+  .sidenav[data-rail] { inline-size: calc(var(--layout-sidenav-rail) + var(--bw-hairline)); }
 
   /* The peek: the whole sidebar over the content, from the rail's edge, until the pointer leaves.
      The column is sticky, so it is a stacking context of its own and the peek's rank is the
