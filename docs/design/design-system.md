@@ -795,7 +795,8 @@ bar - at `r-lg` on `bg-raised`.
   under the top islands, focus on the heading when it opens, `Escape` inside it closing it; not modal, because the canvas beside it
   stays live; below `medium` a sheet from the foot with its grabber. `SessionBar` is what runs in
   a canvas's session, a `CanvasIsland` at the top centre: its timer, vote and mode, each the caller's
-  part with a seam between, level with the top islands or below them, across the top on a phone. A `MenuItem` with a
+  part with a seam between, level with the top islands or below them, across the top on a phone;
+  where one row is wider than the `room` it is given, the parts stand one under another. A `MenuItem` with a
   `shortcut` draws its keys at its end and names them in `aria-keyshortcuts`. `BarSeam` is the
   hairline between the groups of a raised strip; `FloatingBar`'s thumb target leaves it a hairline
   on a coarse pointer and below `medium`. A `Dock` narrower than its tools scrolls inside its bar,

@@ -5,6 +5,7 @@
   // and a mode such as private, each its own part with a seam between, on a `CanvasIsland` at the
   // top centre. Level with the top islands where it clears them; `isBelow` puts it under them. On a
   // phone it spans the top. The caller draws each part; the clock in its timer is `role="timer"`.
+  // Where one row is wider than `room`, the parts stand one under another, so no act is cut.
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
 
@@ -21,32 +22,55 @@
     /** Under the top islands rather than level with them. */
     isBelow?: boolean;
     class?: string | (string | false | undefined)[];
+    /** The width the bar may take; 0 lets the row run (a phone's bar, which spans the top). */
+    room?: number;
     width?: number;
+    /** The width the parts take in one row, stacked or not: where the caller places the bar by it, stacking does not move it. */
+    rowWidth?: number;
     element?: HTMLElement | null;
   }
 
-  let { label, timer, vote, mode, isBelow = false, class: placed, width = $bindable(0), element = $bindable(null), ...rest }: Props = $props();
+  let { label, timer, vote, mode, isBelow = false, class: placed, room = 0, width = $bindable(0), rowWidth = $bindable(0), element = $bindable(null), ...rest }: Props = $props();
   const parts = $derived([timer, vote, mode].filter((part): part is Snippet => part !== undefined));
+  /** Each part's own width: the same in a row and stacked, as a part never stretches. */
+  let partWidths = $state<number[]>([]);
+  /** What one row adds to its parts - padding, seams, gaps - read while the bar is a row. */
+  let rowExtra = $state(0);
+  let isStacked = $state(false);
+  const partsWidth = $derived(partWidths.slice(0, parts.length).reduce((sum, each) => sum + (each ?? 0), 0));
+  $effect(() => {
+    if (!element || isStacked) return;
+    void width;
+    rowExtra = Math.max(0, element.scrollWidth - partsWidth);
+  });
+  $effect(() => {
+    rowWidth = partsWidth + rowExtra;
+    isStacked = room > 0 && parts.length > 1 && rowWidth > room;
+  });
 </script>
 
 {#if parts.length > 0}
-  <CanvasIsland corner="top-center" {label} class={['session-bar', placed]} data-below={isBelow ? '' : undefined} data-session-bar bind:width bind:element {...rest}>
+  <CanvasIsland corner="top-center" {label} class={['session-bar', placed]} data-below={isBelow ? '' : undefined} data-stacked={isStacked ? '' : undefined} data-session-bar bind:width bind:element {...rest}>
     {#each parts as part, index (index)}
       {#if index > 0}<BarSeam />{/if}
-      <span class="session-part">{@render part()}</span>
+      <span class="session-part" bind:offsetWidth={partWidths[index]}>{@render part()}</span>
     {/each}
   </CanvasIsland>
 {/if}
 
 <style>
-  :global(.session-bar) { gap: var(--sp-100); padding-inline: var(--sp-150); }
+  /* With the attribute it outweighs the bar's own padding, whichever stylesheet comes last. */
+  :global(.canvas-island.session-bar[data-session-bar]) { gap: var(--sp-100); padding-inline: var(--sp-150); }
   :global(.canvas-island.session-bar[data-below]) { inset-block-start: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-200)); }
-  .session-part { display: inline-flex; align-items: center; gap: var(--sp-100); min-inline-size: 0; overflow: hidden; }
+  .session-part { display: inline-flex; flex: none; align-items: center; gap: var(--sp-100); }
+  :global(.canvas-island.session-bar[data-stacked]) { flex-direction: column; align-items: flex-start; padding-block: var(--sp-050); }
+  :global(.canvas-island.session-bar[data-stacked] > [data-bar-seam]) { inline-size: auto; block-size: var(--bw-hairline); margin-inline: 0; }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
     :global(.canvas-island.session-bar[data-corner]) { inset-inline: var(--sp-100); inline-size: auto; max-inline-size: none; }
     :global(.canvas-island.session-bar[data-below]) { inset-block-start: var(--sp-100); }
+    .session-part { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; }
     .session-part:last-child { flex: 1 1 auto; }
   }
 </style>

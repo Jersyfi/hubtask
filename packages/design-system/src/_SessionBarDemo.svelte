@@ -6,7 +6,7 @@
   import IconButton from './IconButton.svelte';
   import SessionBar from './SessionBar.svelte';
 
-  const { state = 'running' }: { state?: 'running' | 'paused' | 'vote' } = $props();
+  const { state = 'running', room = 0 }: { state?: 'running' | 'paused' | 'vote'; room?: number } = $props();
 </script>
 
 {#snippet timer()}
@@ -23,7 +23,7 @@
 {/snippet}
 
 <div class="canvas">
-  <SessionBar label="Session" {timer} vote={state === 'vote' ? vote : undefined} mode={state === 'vote' ? mode : undefined} />
+  <SessionBar label="Session" {timer} vote={state === 'vote' ? vote : undefined} mode={state === 'vote' ? mode : undefined} {room} />
   <SessionBar label="Session below" {timer} isBelow />
 </div>
 

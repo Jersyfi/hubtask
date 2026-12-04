@@ -28,3 +28,9 @@ export const vote: Story = {
   about: 'Three parts with a seam between each. Below the top islands it moves down a control and a step; on a phone it spans the top.',
   args: { state: 'vote' },
 };
+
+export const stacked: Story = {
+  name: 'Stacked in a narrow room',
+  about: 'Where one row is wider than its room (beside an open pane at a tablet\'s width), the parts stand one under another with a seam between, so no act is cut.',
+  args: { state: 'vote', room: 320 },
+};
