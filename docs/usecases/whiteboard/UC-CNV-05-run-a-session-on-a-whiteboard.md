@@ -45,7 +45,6 @@ Bert opens the retro board; the cursors of Anna and Carla move across it with th
 
 ## Today
 
-* Check 1: not met — not re-walked since the whiteboard concept's stage G changed the pane and the bar; `facilitation.test.ts` and the walks from before stand, no walk shows it on stage G's screen.
-* Check 2: not met — not re-walked since stage G; `whiteboardpeers` from before stands.
-* Check 3: not met — not re-walked since stage G; `whiteboardpeers` from before stands.
-* Check 6: not met — the board, the embed, the clipboard, a duplicate and the SVG export are walked (`whiteboardsession`, `pagewhiteboard`); the list view, the CSV and the package under private mode are proven by unit tests only (`cover.test.ts`), and the boards' home line of a comment on a covered note by none.
+* Check 1: not met — no test gives an anonymous vote or several votes on one object through the screen, and none shows the pane's results most votes first.
+* Check 2: not met — no walk shows another person's bar going on after a pause and ending at *Stop*.
+* Check 6: not met — the list view's, the CSV's and the package's cover under private mode are not walked; the list view's and the boards' home line of a comment on a covered note have no test.
