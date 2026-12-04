@@ -67,6 +67,7 @@
   :global(.canvas-island.session-bar[data-stacked] > [data-bar-seam]) { inline-size: auto; block-size: var(--bw-hairline); margin-inline: 0; }
   /* A part wider than the room alone keeps its acts and wraps its words. */
   :global(.canvas-island.session-bar[data-stacked]) > .session-part { max-inline-size: 100%; min-inline-size: 0; white-space: normal; }
+  :global(.canvas-island.session-bar[data-stacked] button) { flex: none; white-space: nowrap; }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
