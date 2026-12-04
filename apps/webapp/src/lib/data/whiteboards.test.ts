@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import {
   BOARD_COLOURS,
   SWATCH_COLOURS,
-  backlinkHref, chipLabel, linkAddress, placeCarried, boardFileName, boardInWords, cardEntries, clockOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
+  backlinkHref, chipLabel, linkAddress, placeCarried, boardFileName, boardInWords, cardEntries, clockOf, lengthOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
   openToYou, sceneChange, threadsOf, voterKey,
 } from './whiteboards.ts';
 
@@ -69,6 +69,8 @@ test('an anonymous vote is kept under a minted key, an open one under the accoun
 test('a timer reads as minutes and seconds, and a cursor colour is the same on every device', () => {
   assert.equal(clockOf(5 * 60 * 1000), '05:00');
   assert.equal(clockOf(61_001), '01:02');
+  assert.equal(lengthOf(5 * 60 * 1000), '5:00');
+  assert.equal(lengthOf(30 * 60 * 1000), '30:00');
   assert.equal(clockOf(-1), '00:00');
   assert.equal(clockOf(4 * 60 * 60 * 1000), '240:00', 'the longest timer, four hours, in minutes');
   assert.equal(peerColour(12), peerColour(12));

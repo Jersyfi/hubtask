@@ -8,7 +8,7 @@
   import type { IconName } from '@hubtask/design-system/icons';
   import type { Element } from '@hubtask/whiteboard';
 
-  import { clockOf } from '../../../data/whiteboards.svelte.ts';
+  import { clockOf, lengthOf } from '../../../data/whiteboards.svelte.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
   import type { Presence } from '../../store/presence.svelte.ts';
@@ -39,7 +39,7 @@
     {#if remaining}
       <div class="row">
         <span class="clock" role="timer" aria-label={t('app.whiteboards.timer_left', { time: clockOf(remaining.left) })}>{clockOf(remaining.left)}</span>
-        <span class="quiet small grow">{t(`app.whiteboards.timer_of_${timerWord}`, { length: clockOf(sessionState.timer?.length ?? 0) })}</span>
+        <span class="quiet small grow">{t(`app.whiteboards.timer_of_${timerWord}`, { length: lengthOf(sessionState.timer?.length ?? 0) })}</span>
         {#if remaining.running}
           <IconButton size="sm" icon="pause" label={t('app.whiteboards.timer_pause')} onclick={() => session.pauseTimer(Date.now())} />
         {:else if remaining.left > 0}
