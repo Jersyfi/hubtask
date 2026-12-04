@@ -8,8 +8,8 @@
   import type { Imported } from '../../import/imported.ts';
   import ImportReport from '../ImportReport.svelte';
 
-  /** `left`: how many of its objects still stand on the board. */
-  const { imported, left }: { imported: Imported; left: number } = $props();
+  /** `remaining`: how many of its objects still stand on the board. */
+  const { imported, remaining }: { imported: Imported; remaining: number } = $props();
   const total = $derived(imported.report.counts.reduce((sum, each) => sum + each.count, 0));
   /** "Today 10:42" for an import of today, as the pane is mostly read; the date and time otherwise. */
   const when = $derived(new Date(imported.at).toDateString() === new Date().toDateString()
@@ -18,7 +18,7 @@
 </script>
 
 <p class="quiet">{t(imported.target === 'new' ? 'app.whiteboards.import_pane_new' : 'app.whiteboards.import_pane_this', { when, count: total })}</p>
-{#if left === 0}<p class="quiet">{t('app.whiteboards.import_none_left')}</p>{/if}
+{#if remaining === 0}<p class="quiet">{t('app.whiteboards.import_none_left')}</p>{/if}
 {#if imported.unplaced > 0}<p class="quiet">{t('app.whiteboards.carried_unplaced', { count: imported.unplaced })}</p>{/if}
 <ImportReport report={imported.report} />
 

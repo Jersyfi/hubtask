@@ -82,7 +82,7 @@
     {:else if store.pane === 'export'}
       {#if exporting}<ExportPane {store} {exporting} />{/if}
     {:else if store.pane === 'import'}
-      {#if store.imported}<ImportPane imported={store.imported} left={importLeft} />{/if}
+      {#if store.imported}<ImportPane imported={store.imported} remaining={importLeft} />{/if}
     {/if}
   </div>
 </CanvasPane>
