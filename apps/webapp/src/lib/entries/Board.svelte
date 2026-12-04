@@ -1937,7 +1937,7 @@
      start while the columns scroll sideways: as wide as the board shows, never as the lane. */
   .frame[data-fills] :is(.parent-lane, .lane-head) {
     position: sticky;
-    inset-block-start: calc(var(--board-heads, 0px) - var(--sp-100));
+    inset-block-start: calc(var(--board-heads, var(--sp-100)) - var(--sp-100));
     inset-inline-start: 0;
     z-index: var(--z-raised);
     box-sizing: border-box;
