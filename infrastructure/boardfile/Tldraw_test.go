@@ -4,10 +4,12 @@
 package boardfile
 
 import (
+	"context"
 	"encoding/base64"
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
@@ -229,5 +231,21 @@ func TestTldrawsRichTextReadsInAnyOrder(t *testing.T) {
 		if got := convert(t, source([]byte(content))).Scene.Elements[0].Text; got != "top\n3. **a**\n4. **b**" {
 			t.Errorf("%s: %q", list, got)
 		}
+	}
+}
+
+// A text node longer than a rich text keeps is cut on a character's boundary and reported, marks or
+// none.
+func TestTldrawsLongTextIsCutOnACharacter(t *testing.T) {
+	words := "a" + strings.Repeat("é", richMost/2)
+	content := `{"tldrawFileFormatVersion":1,"records":[{"typeName":"page","id":"page:a"},{"typeName":"shape","type":"note","parentId":"page:a","id":"shape:n","props":{"richText":` +
+		`{"type":"text","text":"` + words + `"}}}]}`
+	j := newJSONStream(context.Background(), []byte(`{"type":"text","text":"`+words+`"}`), domain.FormatTldraw)
+	rich, err := readRichText(j)
+	if err != nil || !rich.cut || !utf8.ValidString(rich.words) || len(rich.words) != richMost-1 {
+		t.Fatalf("cut %v, %d bytes, valid %v, %v", rich.cut, len(rich.words), utf8.ValidString(rich.words), err)
+	}
+	if converted := convert(t, source([]byte(content))); converted.Report.Count(domain.ReportTextShortened) != 1 {
+		t.Fatalf("report %v", rows(converted.Report))
 	}
 }

@@ -168,7 +168,15 @@ func (r *richReader) marked(n *richNode) {
 			r.write(mark.sign)
 		}
 	}
-	words := n.Text[:min(len(n.Text), richMost)]
+	words := n.Text
+	if len(words) > richMost {
+		r.cut = true
+		end := richMost
+		for end > 0 && !utf8.RuneStart(words[end]) {
+			end--
+		}
+		words = words[:end]
+	}
 	if n.href != "" {
 		r.write("[")
 		r.write(linkLabel.Replace(words))
