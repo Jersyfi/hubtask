@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, broughtTo, firstName, followedViewport, toldState, peersOf, stillFollowing, summoner, trailOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedViewport, toldState, peersOf, pointsOnTurn, stillFollowing, summoner, trailOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -68,6 +68,14 @@ test('UC-CNV-05 check 7: the trail is the last 600 ms of the pointer, at most 24
   assert.equal(trail.length, 48);
   assert.deepEqual(trail.slice(-2), [39, 78]);
   assert.deepEqual(trailOf(points, now + TRAIL_MS + 400), [], 'a pointer at rest leaves no trail');
+});
+
+test('UC-CNV-05 check 7: the trail starts again on another frame and when presenting ends, so no line joins two frames', () => {
+  const points = [{ x: 1, y: 2, at: 10 }, { x: 3, y: 4, at: 20 }];
+  assert.deepEqual(pointsOnTurn(points, 'f1', 'f1'), points);
+  assert.deepEqual(pointsOnTurn(points, 'f1', 'f2'), [], 'the trail ran on into the next frame');
+  assert.deepEqual(pointsOnTurn(points, 'f1', undefined), [], 'the trail stayed after presenting');
+  assert.deepEqual(pointsOnTurn(points, undefined, 'f1'), []);
 });
 
 test('UC-CNV-05 check 7: another client\'s trail and frame are read within their bounds, anything else is dropped', () => {

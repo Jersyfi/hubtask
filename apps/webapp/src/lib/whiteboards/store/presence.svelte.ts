@@ -12,7 +12,7 @@ import type { Point, Viewport } from '@hubtask/whiteboard';
 
 import { t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
-import { TRAIL_MS, broughtTo, firstName, followedViewport, peersOf, stillFollowing, toldState, trailOf, viewCentre, type Peer, type TrailPoint } from '../peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedViewport, peersOf, pointsOnTurn, stillFollowing, toldState, trailOf, viewCentre, type Peer, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -87,13 +87,11 @@ export class Presence {
 
   /** Tells the others which frame this device presents, or that it presents no more. */
   present(frame: string | undefined): void {
-    // Another frame glides the board under a still pointer: the trail starts again, no line joins the two.
-    if (frame !== this.#presenting) this.#points = [];
+    this.#points = pointsOnTurn(this.#points, this.#presenting, frame);
     this.#presenting = frame;
     const live = this.#live();
     live?.awareness.setLocalStateField('presenting', frame ? { frame } : undefined);
     if (!frame) {
-      this.#points = [];
       this.ownTrail = [];
       clearTimeout(this.#rest);
       live?.awareness.setLocalStateField('trail', undefined);

@@ -124,3 +124,12 @@ export interface TrailPoint { x: number; y: number; at: number }
 export function trailOf(points: readonly TrailPoint[], now: number): number[] {
   return points.filter((p) => now - p.at <= TRAIL_MS).slice(-(TRAIL_NUMBERS / 2)).flatMap((p) => [Math.round(p.x), Math.round(p.y)]);
 }
+
+/**
+ * The pointer positions kept when presenting turns from frame `was` to `frame`: all on the same
+ * frame, none on another or once presenting ends. Another frame glides the board under a still
+ * pointer, so no line may join the two.
+ */
+export function pointsOnTurn(points: readonly TrailPoint[], was: string | undefined, frame: string | undefined): TrailPoint[] {
+  return frame !== undefined && frame === was ? [...points] : [];
+}
