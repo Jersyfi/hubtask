@@ -928,3 +928,35 @@ test('chromium 1280: the rail groups the fields as the type\'s form does, the em
     await close();
   }
 });
+
+// F21 of the owner's first feedback round: under *More fields* a long name ran under *Add*, which
+// stood on the name's baseline rather than in its middle. The longest one-word field names of the
+// shipped German templates, at the rail's width.
+test('chromium 1280: a long field name wraps inside its column and Add stands in its middle', { timeout: 60_000 }, async () => {
+  const field = (n, key, name) => ({ id: `01a0e2e0-0000-7000-8000-0000000004e${n}`, collection_id: null, hub_id: null, key, name, kind: 'TEXT', options: [], is_required: false, restricted: false, read_restricted: false, applies_to: ['TASK'] });
+  const names = ['Eintrittswahrscheinlichkeit', 'Informationssicherheitsrisiko', 'Wirksamkeitsprüfung'];
+  const { page, close } = await open(1280, {
+    runs: false,
+    extra: (read, method) => {
+      if (read === '/custom-fields' && method === 'GET') return names.map((name, n) => field(n + 1, `f${n + 1}`, name));
+      return undefined;
+    },
+  });
+  try {
+    const rail = page.locator('aside.rail').first();
+    await rail.getByRole('button', { name: /^Unfold More fields, \d+$/ }).click({ timeout: 10_000 });
+    for (const n of [1, 2, 3]) {
+      const row = rail.locator(`[data-more-fields] [data-detail="field-f${n}"]`);
+      await row.waitFor({ timeout: 5_000 });
+      const [key, add, whole] = [await row.locator('.key').boundingBox(), await row.locator('.add').boundingBox(), await row.boundingBox()];
+      const label = names[n - 1];
+      const overflow = await row.locator('.key').evaluate((element) => element.scrollWidth - element.clientWidth);
+      assert.ok(overflow <= 0, `${label} runs ${overflow} px past its column`);
+      assert.ok(key.x + key.width <= add.x, `${label} ends at ${key.x + key.width}, Add starts at ${add.x}`);
+      assert.ok(Math.abs((key.y + key.height / 2) - (add.y + add.height / 2)) <= 1, `${label}: Add stands at ${add.y}–${add.y + add.height}, the name at ${key.y}–${key.y + key.height}`);
+      assert.ok(key.x + key.width <= whole.x + whole.width, `${label} leaves the row`);
+    }
+  } finally {
+    await close();
+  }
+});

@@ -150,11 +150,16 @@
     border-radius: var(--r-sm);
   }
 
-  /* §3's label row: the field's name, small and quiet, so the value reads first. */
+  /* §3's label row: the field's name, small and quiet, so the value reads first. A name of one
+     long word (*Eintrittswahrscheinlichkeit*) breaks at a syllable, else anywhere, inside its own
+     column - never under the value beside it. */
   .key {
+    min-inline-size: 0;
     font-size: var(--fs-075);
     font-weight: var(--fw-semibold);
     color: var(--text-secondary);
+    overflow-wrap: anywhere;
+    hyphens: auto;
   }
 
   .value {
@@ -165,9 +170,11 @@
 
   .note { display: block; color: var(--text-subtle); font-size: var(--fs-075); }
 
-  /* An empty field is an offer, in the interaction colour, with the word (rule 3). */
+  /* An empty field is an offer, in the interaction colour, with the word (rule 3), in the middle of
+     its name however many lines the name takes. */
   .add {
     display: inline-flex;
+    align-self: center;
     align-items: center;
     gap: var(--sp-050);
     color: var(--text-brand);
