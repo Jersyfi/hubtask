@@ -21,11 +21,12 @@ type richText struct {
 	rich, cut bool
 }
 
-// richMost is the most of a node's words that is kept: a board keeps MaxTextLength characters of at
+// richMost is the most of a text's words that is kept: a board keeps MaxTextLength characters of at
 // most four bytes, beside their marks.
 const richMost = 8 * domain.MaxTextLength
 
-// richNode is a node being read; its children's words are kept as they are read.
+// richNode is a node being read: where its words start in the reader's text, and where each of its
+// children's words start.
 type richNode struct {
 	reader                      *richReader
 	Type                        string
@@ -33,9 +34,8 @@ type richNode struct {
 	Start                       float64
 	bold, italic, strike, other bool
 	href                        string
-	children                    []string
-	// size is what the children's words take, with childCost for each child beside its words.
-	size int
+	start                       int
+	children                    []int
 }
 
 // childCost is the most a child is written with beside its words: an ordered list's prefix of up
@@ -43,13 +43,18 @@ type richNode struct {
 // richMost, and a list written in full.
 const childCost = len("999999999. \n")
 
-// richReader reads a document's rich texts: a node for each level, reused, so that a text of many
-// nodes, and a document of many texts, allocates only their words.
+// richReader reads a document's rich texts: a node for each level, reused, and one text every node
+// writes its words into, in the order they are read, at most richMost bytes of it. A node's type may
+// come after its content, so the line breaks and list prefixes between its children are put in
+// when the node ends, by moving its children's words within the text: no node's words are copied
+// into a text of their own, however deep the nodes nest.
 type richReader struct {
 	levels    [domain.MaxNesting]richNode
 	mark      richNode
 	depth     int
 	rich, cut bool
+	text      []byte
+	before    [24]byte
 }
 
 // readRichText reads a rich text document with the stream's reader.
@@ -57,99 +62,153 @@ func readRichText(j *jsonStream) (richText, error) {
 	if j.rich == nil {
 		j.rich = &richReader{}
 	}
-	reader := j.rich
-	reader.depth, reader.rich, reader.cut = 0, false, false
-	words, ok, err := reader.node(j)
+	r := j.rich
+	r.depth, r.rich, r.cut, r.text = 0, false, false, r.text[:0]
+	ok, err := r.node(j)
 	if err != nil || !ok {
 		return richText{}, err
 	}
-	return richText{words: strings.TrimSpace(words), rich: reader.rich, cut: reader.cut}, nil
+	text := r.text
+	for range utf8.UTFMax {
+		if last, size := utf8.DecodeLastRune(text); last != utf8.RuneError || size != 1 || !r.cut {
+			break
+		}
+		text = text[:len(text)-1]
+	}
+	return richText{words: strings.TrimSpace(string(text)), rich: r.rich, cut: r.cut}, nil
 }
 
-// node reads one node at the reader's depth and answers its words; false for null.
-func (r *richReader) node(j *jsonStream) (string, bool, error) {
+// node reads one node at the reader's depth and writes its words; false for null.
+func (r *richReader) node(j *jsonStream) (bool, error) {
 	if r.depth >= len(r.levels) {
-		return "", false, domain.ConvertTooDeep()
+		return false, domain.ConvertTooDeep()
 	}
 	n := &r.levels[r.depth]
-	*n = richNode{reader: r, children: n.children[:0]}
+	*n = richNode{reader: r, children: n.children[:0], start: len(r.text)}
 	r.depth++
 	ok, err := object(j, n, richMembers)
 	r.depth--
 	if err != nil || !ok {
-		return "", ok, err
+		return ok, err
 	}
-	return r.cutAt(r.render(n)), true, nil
+	r.finish(n)
+	return true, nil
 }
 
-// cutAt keeps at most richMost bytes of words, on a character's boundary.
-func (r *richReader) cutAt(words string) string {
-	if len(words) <= richMost {
-		return words
+// write adds words to the text, as much of them as it still keeps.
+func (r *richReader) write(words string) {
+	if room := richMost - len(r.text); len(words) > room {
+		r.cut = true
+		words = words[:max(0, room)]
 	}
-	r.cut = true
-	end := richMost
-	for end > 0 && !utf8.RuneStart(words[end]) {
-		end--
-	}
-	return words[:end]
+	r.text = append(r.text, words...)
 }
 
-// render writes a node's words from its children's.
-func (r *richReader) render(n *richNode) string {
+// finish writes what a node's type makes of it: a text's words with their marks, a break, or its
+// children's words with what stands between them.
+func (r *richReader) finish(n *richNode) {
 	switch n.Type {
 	case "text":
-		words := r.cutAt(n.Text)
-		if n.href != "" {
-			words = "[" + linkLabel.Replace(words) + "](" + linkAddress.Replace(n.href) + ")"
-		}
-		if n.other {
-			r.rich = true
-		}
-		for _, mark := range []struct {
-			on   bool
-			sign string
-		}{{n.bold, "**"}, {n.italic, "*"}, {n.strike, "~~"}} {
-			if mark.on {
-				words = mark.sign + words + mark.sign
-			}
-		}
-		return words
+		r.text = r.text[:n.start]
+		r.marked(n)
+		return
 	case "hardBreak":
-		return "\n"
+		r.text = r.text[:n.start]
+		r.write("\n")
+		return
 	case "paragraph":
-		return strings.Join(n.children, "")
+		return
 	case "heading":
 		r.rich = true
-		return strings.Join(n.children, "")
-	case "bulletList", "orderedList":
+		return
+	case "bulletList", "orderedList", "doc", "listItem":
+	default:
+		r.rich = true
+		if n.Text != "" {
+			r.text = r.text[:n.start]
+			r.write(n.Text)
+			return
+		}
+	}
+	r.between(n)
+}
+
+// beforeChild answers what stands before a node's child: a line's break after the first, and a
+// list item's prefix.
+func (r *richReader) beforeChild(n *richNode, i int) []byte {
+	into := r.before[:0]
+	if i > 0 {
+		into = append(into, '\n')
+	}
+	switch n.Type {
+	case "bulletList":
+		into = append(into, "- "...)
+	case "orderedList":
 		number := 1
-		if n.Type == "orderedList" && n.Start >= 1 && n.Start < 1e9 {
+		if n.Start >= 1 && n.Start < 1e9 {
 			number = int(n.Start)
 		}
-		var out strings.Builder
-		var digits [20]byte
-		for i, item := range n.children {
-			if i > 0 {
-				out.WriteByte('\n')
-			}
-			if n.Type == "orderedList" {
-				out.Write(strconv.AppendInt(digits[:0], int64(number+i), 10))
-				out.WriteString(". ")
-			} else {
-				out.WriteString("- ")
-			}
-			out.WriteString(item)
+		into = append(strconv.AppendInt(into, int64(number+i), 10), ". "...)
+	}
+	return into
+}
+
+// marked writes a text node's words: a link's label and address escaped (Html.go), its marks
+// around it.
+func (r *richReader) marked(n *richNode) {
+	if n.other {
+		r.rich = true
+	}
+	marks := []struct {
+		on   bool
+		sign string
+	}{{n.strike, "~~"}, {n.italic, "*"}, {n.bold, "**"}}
+	for _, mark := range marks {
+		if mark.on {
+			r.write(mark.sign)
 		}
-		return out.String()
-	case "doc", "listItem":
-		return strings.Join(n.children, "\n")
 	}
-	r.rich = true
-	if n.Text != "" {
-		return n.Text
+	words := n.Text[:min(len(n.Text), richMost)]
+	if n.href != "" {
+		r.write("[")
+		r.write(linkLabel.Replace(words))
+		r.write("](")
+		r.write(linkAddress.Replace(n.href))
+		r.write(")")
+	} else {
+		r.write(words)
 	}
-	return strings.Join(n.children, "\n")
+	for i := len(marks) - 1; i >= 0; i-- {
+		if marks[i].on {
+			r.write(marks[i].sign)
+		}
+	}
+}
+
+// between puts in what stands before each of a node's children, by moving the children's words
+// within the text from the last to the first, and keeps the text within richMost.
+func (r *richReader) between(n *richNode) {
+	extra := 0
+	for i := range n.children {
+		extra += len(r.beforeChild(n, i))
+	}
+	if extra == 0 {
+		return
+	}
+	end := len(r.text)
+	r.text = append(r.text, make([]byte, extra)...)
+	for i := len(n.children) - 1; i >= 0; i-- {
+		at := n.children[i]
+		inserted := r.beforeChild(n, i)
+		copy(r.text[at+extra:], r.text[at:end])
+		extra -= len(inserted)
+		copy(r.text[at+extra:], inserted)
+		end = at
+	}
+	if len(r.text) > richMost {
+		r.cut = true
+		r.text = r.text[:richMost]
+	}
 }
 
 var richMembers, richMarkMembers []member[richNode]
@@ -188,15 +247,19 @@ func init() {
 			return err
 		}},
 		{name: "content", read: func(j *jsonStream, n *richNode) error {
+			r := n.reader
 			_, err := j.list(func() error {
-				words, ok, err := n.reader.node(j)
+				at := len(r.text)
+				taken := at-n.start+(len(n.children)+1)*childCost <= richMost
+				ok, err := r.node(j)
 				switch {
-				case !ok:
-				case n.size > richMost:
-					n.reader.cut = true
+				case err != nil || !ok:
+					r.text = r.text[:at]
+				case !taken:
+					r.text = r.text[:at]
+					r.cut = true
 				default:
-					n.children = append(n.children, words)
-					n.size += len(words) + childCost
+					n.children = append(n.children, at)
 				}
 				return err
 			})

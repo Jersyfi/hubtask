@@ -209,7 +209,25 @@ func TestTldrawCountsDistinctPictures(t *testing.T) {
 	if converted := convert(t, source([]byte(images(1)))); len(converted.Scene.Elements) != domain.MaxFiles+1 || len(converted.Pictures) != 1 {
 		t.Fatalf("%d objects, %d pictures", len(converted.Scene.Elements), len(converted.Pictures))
 	}
-	if got := refusal(t, source([]byte(images(domain.MaxFiles + 1)))); got.DetailCode != "whiteboards.convert_too_many_files" || got.Params["found"] != fmt.Sprint(domain.MaxFiles+1) {
+	if got := refusal(t, source([]byte(images(domain.MaxFiles+1)))); got.DetailCode != "whiteboards.convert_too_many_files" || got.Params["found"] != fmt.Sprint(domain.MaxFiles+1) {
 		t.Fatalf("got %v", got)
+	}
+}
+
+// A rich text's node reads the same whatever the order of its members: a list whose type and start
+// come after its items is numbered as one whose come first.
+func TestTldrawsRichTextReadsInAnyOrder(t *testing.T) {
+	item := func(words string) string {
+		return `{"content":[{"content":[{"text":"` + words + `","type":"text","marks":[{"type":"bold"}]}],"type":"paragraph"}],"type":"listItem"}`
+	}
+	for _, list := range []string{
+		`{"type":"orderedList","attrs":{"start":3},"content":[` + item("a") + `,` + item("b") + `]}`,
+		`{"content":[` + item("a") + `,` + item("b") + `],"attrs":{"start":3},"type":"orderedList"}`,
+	} {
+		content := `{"tldrawFileFormatVersion":1,"records":[{"typeName":"page","id":"page:a"},{"typeName":"shape","type":"note","parentId":"page:a","id":"shape:n","props":{"richText":` +
+			`{"content":[{"content":[{"type":"text","text":"top"}],"type":"paragraph"},` + list + `],"type":"doc"}}}]}`
+		if got := convert(t, source([]byte(content))).Scene.Elements[0].Text; got != "top\n3. **a**\n4. **b**" {
+			t.Errorf("%s: %q", list, got)
+		}
 	}
 }

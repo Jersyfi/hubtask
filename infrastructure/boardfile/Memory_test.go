@@ -417,6 +417,10 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 		shape{"tldraw: notes of bullet lists of empty items", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
 			`{"type":"bulletList","content":[`+strings.Repeat(`{},`, 16_100)+`{}]}}}`, `]}`)), ""},
 		shape{"tldraw: notes of empty rich text", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{}}}`, `]}`)), tooMany},
+		shape{"tldraw: notes of deep lists of long words", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
+			strings.Repeat(`{"type":"bulletList","content":[`, 29)+`{"type":"text","text":"`+strings.Repeat("ab", richMost)+`"}`+strings.Repeat(`]}`, 29)+`}}`, `]}`)), ""},
+		shape{"tldraw: notes of deep lists of long words, members after content", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
+			strings.Repeat(`{"content":[`, 29)+`{"type":"text","text":"`+strings.Repeat("ab", richMost)+`"}`+strings.Repeat(`],"type":"orderedList"}`, 29)+`}}`, `]}`)), ""},
 		shape{"tldraw: notes of marked texts", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
 			`{"type":"paragraph","content":[`+strings.Repeat(`{"type":"text","text":"a","marks":[{"type":"bold"},{"type":"italic"},{"type":"strike"}]},`, 2_000)+`{}]}}}`, `]}`)), ""},
 		shape{"tldraw: notes of a long marked text", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+

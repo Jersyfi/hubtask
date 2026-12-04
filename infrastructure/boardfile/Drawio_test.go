@@ -286,7 +286,7 @@ func TestDrawioCountsDistinctPictures(t *testing.T) {
 	if converted := convert(t, source([]byte(images(1)))); len(converted.Scene.Elements) != domain.MaxFiles+1 || len(converted.Pictures) != 1 {
 		t.Fatalf("%d objects, %d pictures", len(converted.Scene.Elements), len(converted.Pictures))
 	}
-	if got := refusal(t, source([]byte(images(domain.MaxFiles + 1)))); got.DetailCode != "whiteboards.convert_too_many_files" || got.Params["found"] != fmt.Sprint(domain.MaxFiles+1) {
+	if got := refusal(t, source([]byte(images(domain.MaxFiles+1)))); got.DetailCode != "whiteboards.convert_too_many_files" || got.Params["found"] != fmt.Sprint(domain.MaxFiles+1) {
 		t.Fatalf("got %v", got)
 	}
 }
