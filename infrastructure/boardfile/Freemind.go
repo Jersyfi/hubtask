@@ -4,6 +4,7 @@
 package boardfile
 
 import (
+	"encoding/xml"
 	"io"
 	"strings"
 
@@ -15,12 +16,9 @@ import (
 // `BACKGROUND_COLOR` the nearest label colours. A note, an icon and a node set to the left are
 // counted in the report.
 func (r *reading) freemind(data []byte) error {
-	root, err := readXML(r.ctx, data, domain.FormatFreemind)
+	root, err := readXML(r.ctx, data, domain.FormatFreemind, freemindKeeps)
 	if err != nil {
 		return err
-	}
-	if root.Name.Local != "map" {
-		return domain.ConvertMalformed(domain.FormatFreemind)
 	}
 	sources := map[string]string{}
 	var arrows []arrow
@@ -60,8 +58,12 @@ func (r *reading) freemind(data []byte) error {
 		}
 		return out
 	}
+	roots := root.elements("node")
+	if err := tooManyNodes(roots, "node", "arrowlink"); err != nil {
+		return err
+	}
 	var trees []domain.Tree
-	for _, node := range root.elements("node") {
+	for _, node := range roots {
 		trees = append(trees, tree(node))
 	}
 	if len(trees) == 0 {
@@ -70,6 +72,36 @@ func (r *reading) freemind(data []byte) error {
 	elements, err := r.outline(trees, arrows, sources)
 	r.elements = elements
 	return err
+}
+
+// freemindKeeps keeps of a mind map what its reader reads: the nodes with the attributes it reads,
+// each node's rich content, with all inside it and its text where it is the node's words, its
+// icons and its arrow links.
+func freemindKeeps(open []*xmlNode, start xml.StartElement) *xmlNode {
+	name := start.Name.Local
+	if len(open) == 0 {
+		if name != "map" {
+			return nil
+		}
+		return &xmlNode{Name: start.Name}
+	}
+	parent := open[len(open)-1]
+	switch {
+	case parent.words:
+		return &xmlNode{Name: start.Name, words: true}
+	case name == "node" && (len(open) == 1 || parent.Name.Local == "node"):
+		return &xmlNode{Name: start.Name, Attr: only(start.Attr, "TEXT", "ID", "BACKGROUND_COLOR", "COLOR", "POSITION")}
+	case parent.Name.Local != "node" || len(open) == 1:
+		return nil
+	case name == "richcontent":
+		kept := only(start.Attr, "TYPE")
+		return &xmlNode{Name: start.Name, Attr: kept, words: strings.EqualFold(attrOf(kept, "TYPE"), "NODE")}
+	case name == "icon":
+		return &xmlNode{Name: start.Name}
+	case name == "arrowlink":
+		return &xmlNode{Name: start.Name, Attr: only(start.Attr, "DESTINATION")}
+	}
+	return nil
 }
 
 // htmlOf reads an element's content back as HTML for the label reader, its elements as tags and

@@ -4,9 +4,11 @@
 package boardfile
 
 import (
+	"bytes"
+	"context"
 	"encoding/base64"
+	"encoding/xml"
 	"strconv"
-	"strings"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -17,62 +19,115 @@ import (
 // suggests an address to fetch (specification.md §2.9).
 const boardNamespace = "urn:hubtask:whiteboard"
 
-// boardOf finds `metadata/hubtask-board` in the board's namespace among the root's children.
-func boardOf(root *xmlNode) *xmlNode {
-	if root.Name.Local != "svg" {
+// svgBoard is what is read of an SVG: whether it carries a board, the board's text, and each
+// `<image data-hubtask-id>`'s address by the id of the object it draws, the first of an id.
+type svgBoard struct {
+	found   bool
+	encoded []byte
+	hrefs   map[string]string
+}
+
+// readSvg walks an SVG without keeping its drawing: it finds the first `metadata/hubtask-board` in
+// the board's namespace among the root's children, and with whole keeps the board's own text and the
+// images' addresses. The board's text is refused the moment it passes what a document's bound
+// allows.
+func readSvg(ctx context.Context, data []byte, format domain.Format, whole bool) (svgBoard, error) {
+	out := svgBoard{hrefs: map[string]string{}}
+	var declared [2][]xml.Attr
+	rooted, inMetadata, reading := false, false, false
+	err := walkXML(ctx, data, format, func(token xml.Token, depth int) error {
+		switch t := token.(type) {
+		case xml.StartElement:
+			if whole && t.Name.Local == "image" {
+				if id := attrOf(t.Attr, "data-hubtask-id"); id != "" {
+					if _, seen := out.hrefs[id]; !seen {
+						out.hrefs[id] = attrOf(t.Attr, "href")
+					}
+				}
+			}
+			switch depth {
+			case 0:
+				rooted, declared[0] = t.Name.Local == "svg", namespaces(t.Attr)
+			case 1:
+				inMetadata, declared[1] = rooted && t.Name.Local == "metadata", namespaces(t.Attr)
+			case 2:
+				if inMetadata && !out.found && t.Name.Local == "hubtask-board" &&
+					spaceOf(t.Name.Space, t.Attr, declared[1], declared[0]) == boardNamespace {
+					out.found, reading = true, whole
+				}
+			}
+		case xml.EndElement:
+			switch depth {
+			case 1:
+				inMetadata = false
+			case 2:
+				reading = false
+			}
+		case xml.CharData:
+			if reading && depth == 3 {
+				out.encoded = append(out.encoded, t...)
+				if int64(base64.StdEncoding.DecodedLen(len(out.encoded))) > domain.MaxDocumentYield+3 {
+					return domain.ConvertTooLarge(domain.MaxDocumentYield)
+				}
+			}
+		}
 		return nil
+	})
+	return out, err
+}
+
+// namespaces answers the namespace declarations among an element's attributes.
+func namespaces(attributes []xml.Attr) []xml.Attr {
+	var out []xml.Attr
+	for _, a := range attributes {
+		if a.Name.Space == "xmlns" || (a.Name.Space == "" && a.Name.Local == "xmlns") {
+			out = append(out, a)
+		}
 	}
-	for _, metadata := range root.elements("metadata") {
-		for _, board := range metadata.elements("hubtask-board") {
-			if board.Name.Space == boardNamespace {
-				return board
+	return out
+}
+
+// spaceOf resolves a name's prefix by the declarations of its element and of those around it,
+// innermost first; a prefix nothing declares stays as written, as xml.Decoder leaves it.
+func spaceOf(prefix string, scopes ...[]xml.Attr) string {
+	for _, declarations := range scopes {
+		for _, a := range declarations {
+			if (prefix == "" && a.Name.Space == "" && a.Name.Local == "xmlns") || (prefix != "" && a.Name.Space == "xmlns" && a.Name.Local == prefix) {
+				return a.Value
 			}
 		}
 	}
-	return nil
+	return prefix
 }
 
 // svg reads the board an SVG of the whiteboard carries (§6.4.2): the native document from its
 // metadata, each IMAGE's picture from the `<image data-hubtask-id>` of its id. An IMAGE without a
 // readable picture keeps the file it named, which the use case judges as a native file's.
 func (r *reading) svg(data []byte) error {
-	root, err := readXML(r.ctx, data, domain.FormatNativeSvg)
+	carried, err := readSvg(r.ctx, data, domain.FormatNativeSvg, true)
 	if err != nil {
 		return err
 	}
-	board := boardOf(root)
-	if board == nil {
+	if !carried.found {
 		return domain.ConvertMalformed(domain.FormatNativeSvg)
 	}
-	encoded := ""
-	if len(board.Children) == 1 {
-		encoded = board.Children[0].Text
-	} else {
-		var joined strings.Builder
-		for _, child := range board.Children {
-			joined.WriteString(child.Text)
-		}
-		encoded = joined.String()
-	}
-	if int64(base64.StdEncoding.DecodedLen(len(encoded))) > domain.MaxDocumentYield+3 {
-		return domain.ConvertTooLarge(domain.MaxDocumentYield)
-	}
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
+	encoded := bytes.TrimSpace(carried.encoded)
+	raw := make([]byte, base64.StdEncoding.DecodedLen(len(encoded)))
+	n, err := base64.StdEncoding.Decode(raw, encoded)
 	if err != nil {
 		return domain.ConvertMalformed(domain.FormatNativeSvg)
 	}
-	document, err := readNative(r.ctx, raw, domain.FormatNativeSvg)
+	carried.encoded = nil
+	document, err := readNative(r.ctx, raw[:n], domain.FormatNativeSvg)
 	if err != nil {
 		return err
 	}
 	if err := r.document(document, domain.FormatNativeSvg); err != nil {
 		return err
 	}
-	hrefs := map[string]string{}
-	collectImages(root, hrefs)
 	all := newBudget(domain.MaxArchiveYield)
 	for i, e := range r.elements {
-		href, found := hrefs[e.ID]
+		href, found := carried.hrefs[e.ID]
 		if e.Kind != domain.KindImage || !found {
 			continue
 		}
@@ -94,20 +149,4 @@ func (r *reading) svg(data []byte) error {
 		r.elements[i].Media = shared.ID(ref)
 	}
 	return nil
-}
-
-// collectImages finds every `<image>` that names the object it draws, by that object's id.
-func collectImages(node *xmlNode, hrefs map[string]string) {
-	if node.Name.Local == "image" {
-		if id := node.attr("data-hubtask-id"); id != "" {
-			if _, seen := hrefs[id]; !seen {
-				hrefs[id] = node.attr("href")
-			}
-		}
-	}
-	for _, child := range node.Children {
-		if child.Name.Local != "" {
-			collectImages(child, hrefs)
-		}
-	}
 }

@@ -251,8 +251,11 @@ func (l *list) UnmarshalJSON(data []byte) error {
 }
 
 func detectXML(ctx context.Context, data []byte) (domain.Format, bool, error) {
-	root := xmlRoot(data)
-	switch root.Local {
+	root, err := xmlRoot(data)
+	if err != nil {
+		return "", false, err
+	}
+	switch root {
 	case "mxfile", "mxGraphModel":
 		return domain.FormatDrawio, true, nil
 	case "opml":
@@ -260,11 +263,11 @@ func detectXML(ctx context.Context, data []byte) (domain.Format, bool, error) {
 	case "map":
 		return domain.FormatFreemind, true, nil
 	case "svg":
-		document, err := readXML(ctx, data, domain.FormatPicture)
+		carried, err := readSvg(ctx, data, domain.FormatPicture, false)
 		if err != nil {
 			return "", false, err
 		}
-		if boardOf(document) != nil {
+		if carried.found {
 			return domain.FormatNativeSvg, true, nil
 		}
 		return domain.FormatPicture, true, nil

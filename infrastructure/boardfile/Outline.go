@@ -38,6 +38,30 @@ func (r *reading) outline(roots []domain.Tree, arrows []arrow, sources map[strin
 	return placeArrows(elements), nil
 }
 
+// tooManyNodes refuses, before a tree is built of them, the kept nodes of a source past
+// MaxOutlineNodes, with the number of objects outline would answer: roots and each node's children
+// by their name, arrows by theirs where the source has any.
+func tooManyNodes(roots []*xmlNode, child, arrow string) error {
+	nodes, arrows := 0, 0
+	var count func(node *xmlNode)
+	count = func(node *xmlNode) {
+		nodes++
+		if arrow != "" {
+			arrows += len(node.elements(arrow))
+		}
+		for _, c := range node.elements(child) {
+			count(c)
+		}
+	}
+	for _, root := range roots {
+		count(root)
+	}
+	if nodes > domain.MaxOutlineNodes {
+		return tooMany(2*nodes - len(roots) + arrows)
+	}
+	return nil
+}
+
 // placeArrows draws each extra connector from its start's middle to its end's.
 func placeArrows(elements []domain.Element) []domain.Element {
 	at := map[string]domain.Element{}

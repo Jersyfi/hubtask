@@ -74,8 +74,13 @@ const (
 	MaxArchiveYield = 128 << 20
 	// MaxNesting bounds the depth of a JSON or an XML document.
 	MaxNesting = 64
-	// MaxXMLElements bounds the elements of an XML document.
-	MaxXMLElements = 200_000
+	// MaxXMLElements bounds the elements of an XML document; MaxXMLParts its elements, attributes,
+	// comments, processing instructions and character data sections together, five an element on
+	// average at the elements' bound; MaxXMLAttributes the attributes of one element, which a
+	// decoder builds at once. A run of text stands between two parts, so it is bounded too.
+	MaxXMLElements   = 200_000
+	MaxXMLParts      = 1_000_000
+	MaxXMLAttributes = 1000
 	// MaxOutlineNodes bounds an outline: 5,000 objects with their connectors.
 	MaxOutlineNodes = MaxElements / 2
 	// MaxOutlineDepth is the deepest level an outline is laid out at; deeper ones are attached there.

@@ -376,6 +376,47 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 	}
 }
 
+// TestEveryXMLReaderStaysWithinItsMemory holds the readers of SVG, OPML and FreeMind to the memory
+// above. A part of a document (an element, an attribute, a comment, an instruction, a section)
+// costs the decoder more than the rule's multiple of its bytes however short it is, so what bounds
+// that cost is MaxXMLParts: a shape is read with the most parts the bounds let through and held to
+// the rule there, and at 24 MiB, past the bounds, it is refused before it is read. A shape the
+// bounds let through at 24 MiB is read at 8 MiB too, and what it takes beyond is held to the rule's
+// multiple of the bytes beyond.
+func TestEveryXMLReaderStaysWithinItsMemory(t *testing.T) {
+	const most, middle = 24 << 20, 8 << 20
+	for _, x := range xmlShapes() {
+		t.Run(x.name, func(t *testing.T) {
+			if withinParts(x.content(most), false) != nil {
+				holdsItsMemory(t, source(x.content(mostLetThrough(x.content, most))), 0, x.code)
+				total, got := allocated(source(x.content(most)))
+				if got == nil || got.DetailCode != "whiteboards.convert_too_large" || total > 1<<20 {
+					t.Errorf("at %d MiB answered %v after allocating %d KiB; want a refusal before it is read", most>>20, got, total>>10)
+				}
+				return
+			}
+			total, peak, read := holdsItsMemory(t, source(x.content(middle)), 0, x.code)
+			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(x.content(most)), 0, x.code)
+			grownBy(t, "held at once", peak, peakAfter, readAfter-read, peakPerByte)
+			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, totalPerByte)
+		})
+	}
+}
+
+// mostLetThrough answers, to 16 KiB, the largest size up to most of a shape the bounds let through.
+func mostLetThrough(content func(int) []byte, most int) int {
+	low, high := 0, most
+	for high-low > 16<<10 {
+		middle := (low + high) / 2
+		if withinParts(content(middle), false) == nil {
+			low = middle
+		} else {
+			high = middle
+		}
+	}
+	return low
+}
+
 // slack is what a measurement may vary by between two runs of the same reader: when a collection
 // happens to run.
 const slack = 16 << 20
@@ -385,6 +426,85 @@ func grownBy(t *testing.T, what string, before, after, more uint64, perByte uint
 	t.Helper()
 	if after > before && after-before > perByte*more+slack {
 		t.Errorf("%s %d MiB more for %d KiB more read; the bound is %d × the bytes", what, (after-before)>>20, more>>10, perByte)
+	}
+}
+
+// xmlShape is an XML document that once grew a reader, as many bytes long as it is asked to be.
+type xmlShape struct {
+	name    string
+	content func(size int) []byte
+	code    string
+}
+
+// xmlShapes are the hostile XML documents, each read through detection: an SVG, the board one
+// carries, OPML and FreeMind.
+func xmlShapes() []xmlShape {
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg">`
+	const board = svg + `<metadata><hubtask-board xmlns="urn:hubtask:whiteboard">`
+	const opml = `<?xml version="1.0"?><opml version="2.0"><head><title>t</title></head><body>`
+	const freemind = `<map version="1.0.1"><node TEXT="r">`
+	repeated := func(head, unit, tail string) func(int) []byte {
+		return func(size int) []byte {
+			var out bytes.Buffer
+			out.WriteString(head)
+			for out.Len() < size {
+				out.WriteString(unit)
+			}
+			out.WriteString(tail)
+			return out.Bytes()
+		}
+	}
+	numbered := func(head, unit, tail string) func(int) []byte {
+		return func(size int) []byte {
+			var out bytes.Buffer
+			out.WriteString(head)
+			for i := 0; out.Len() < size; i++ {
+				fmt.Fprintf(&out, unit, i)
+			}
+			out.WriteString(tail)
+			return out.Bytes()
+		}
+	}
+	whole := func(head, unit, tail string) func(int) []byte {
+		return func(size int) []byte { return []byte(head + strings.Repeat(unit, size) + tail) }
+	}
+	thousand := strings.Repeat(` a=""`, domain.MaxXMLAttributes)
+	var declarations strings.Builder
+	for i := range domain.MaxXMLAttributes {
+		fmt.Fprintf(&declarations, ` xmlns:p%d=""`, i)
+	}
+	var named strings.Builder
+	for i := range domain.MaxXMLAttributes - 1 {
+		fmt.Fprintf(&named, ` b%d=""`, i)
+	}
+	emptyBoard := base64.StdEncoding.EncodeToString([]byte(`{"format":"hubtask.whiteboard","version":2,"elements":[]}`))
+	malformed, tooMany := "whiteboards.convert_file_malformed", "whiteboards.convert_too_many_elements"
+	return []xmlShape{
+		{"SVG: text split by comments", repeated(svg, "x<!---->", "</svg>"), ""},
+		{"SVG: text split by instructions", repeated(svg, "x<?a?>", "</svg>"), ""},
+		{"SVG: character data sections", repeated(svg, "<![CDATA[x]]>", "</svg>"), ""},
+		{"SVG: references", repeated(svg, "&lt;&#60;", "</svg>"), ""},
+		{"SVG: elements of the most attributes", repeated(svg, "<g"+thousand+"/>", "</svg>"), ""},
+		{"SVG: elements of twenty attributes", repeated(svg, "<g"+strings.Repeat(` a=""`, 20)+"/>", "</svg>"), ""},
+		{"SVG: elements of the most namespace declarations", repeated(svg, "<g"+declarations.String()+"/>", "</svg>"), ""},
+		{"SVG: an attribute's value of the whole size", whole(svg+`<g a="`, "v", `"/></svg>`), ""},
+		{"SVG: a name of the whole size", whole(svg+`<g`, "v", `/></svg>`), ""},
+		{"SVG: a text of the whole size", whole(svg, "v", `</svg>`), ""},
+		{"SVG: a carried board split by comments", repeated(board, "e<!---->", "</hubtask-board></metadata></svg>"), malformed},
+		{"SVG: a carried board and many images", numbered(board+emptyBoard+"</hubtask-board></metadata>", `<image data-hubtask-id="i%d" href="x"/>`, "</svg>"), ""},
+		{"OPML: text split by comments", repeated(opml, "x<!---->", "</body></opml>"), malformed},
+		{"OPML: a title split by comments", repeated(`<opml><head><title>`, "x<!---->", `</title></head><body><outline text="a"/></body></opml>`), ""},
+		{"OPML: outlines of the most attributes", repeated(opml, `<outline text="a"`+thousand[5:]+`/>`, "</body></opml>"), ""},
+		{"OPML: outlines of the most named attributes", repeated(opml, `<outline text="a"`+named.String()+`/>`, "</body></opml>"), ""},
+		{"OPML: an outline's HTML of the whole size", whole(opml+`<outline text="&lt;b&gt;`, "x ", `"/></body></opml>`), ""},
+		{"OPML: many outlines", repeated(opml, `<outline text="abcde"/>`, "</body></opml>"), tooMany},
+		{"FreeMind: a node's text split by comments", repeated(freemind, "x<!---->", "</node></map>"), ""},
+		{"FreeMind: nodes of the most attributes", repeated(freemind, `<node TEXT="a"`+thousand[5:]+`/>`, "</node></map>"), ""},
+		{"FreeMind: a node's TEXT of the whole size", whole(freemind+`<node TEXT="`, "x ", `"/></node></map>`), ""},
+		{"FreeMind: rich content of quotes", whole(freemind+`<richcontent TYPE="NODE"><html><body>`, `"`, `</body></html></richcontent></node></map>`), ""},
+		{"FreeMind: rich content split by comments", repeated(freemind+`<richcontent TYPE="NODE"><html><body>`, "x<!---->", `</body></html></richcontent></node></map>`), ""},
+		{"FreeMind: many icons", repeated(freemind, `<icon BUILTIN="xyzab"/>`, "</node></map>"), ""},
+		{"a document type of the whole size", whole(`<!DOCTYPE svg [<!-- `, "v", ` -->]>`+svg+`</svg>`), "whiteboards.convert_file_unsafe"},
 	}
 }
 

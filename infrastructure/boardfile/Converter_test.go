@@ -605,6 +605,79 @@ func TestDeepNestingIsRefused(t *testing.T) {
 	}
 }
 
+// TestAnXMLDocumentPastItsPartsIsRefusedBeforeItIsRead: an element of more attributes than
+// MaxXMLAttributes, a document of more parts than MaxXMLParts or of more elements than
+// MaxXMLElements is refused by its count, wherever it is read, before the decoder builds a part of
+// it; comments, instructions and sections count, and a root of too many attributes is refused while
+// the document is recognised.
+func TestAnXMLDocumentPastItsPartsIsRefusedBeforeItIsRead(t *testing.T) {
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg">`
+	attributes := strings.Repeat(` a=""`, domain.MaxXMLAttributes+1)
+	for _, tc := range []struct {
+		name    string
+		content string
+		format  domain.Format
+		maximum int
+	}{
+		{"an element's attributes", svg + `<g` + attributes + `/></svg>`, "", domain.MaxXMLAttributes},
+		{"a root's attributes", `<svg` + attributes + `/>`, "", domain.MaxXMLAttributes},
+		{"a root's attributes, not closed", `<opml` + attributes, "", domain.MaxXMLAttributes},
+		{"an outline's attributes", `<opml><body><outline` + attributes + `/></body></opml>`, domain.FormatOpml, domain.MaxXMLAttributes},
+		{"a node's attributes", `<map><node` + attributes + `/></map>`, domain.FormatFreemind, domain.MaxXMLAttributes},
+		{"comments", svg + strings.Repeat(`x<!---->`, domain.MaxXMLParts) + `</svg>`, "", domain.MaxXMLParts},
+		{"instructions", `<map>` + strings.Repeat(`<?a?>`, domain.MaxXMLParts) + `</map>`, domain.FormatFreemind, domain.MaxXMLParts},
+		{"sections", `<opml>` + strings.Repeat(`<![CDATA[x]]>`, domain.MaxXMLParts) + `</opml>`, domain.FormatOpml, domain.MaxXMLParts},
+		{"attributes of many elements", svg + strings.Repeat(`<g`+strings.Repeat(` a=""`, 10)+`/>`, domain.MaxXMLParts/11+1) + `</svg>`, domain.FormatNativeSvg, domain.MaxXMLParts},
+		{"elements", svg + strings.Repeat(`<g/>`, domain.MaxXMLElements) + `</svg>`, "", domain.MaxXMLElements},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			named := source([]byte(tc.content))
+			named.Format = tc.format
+			total, got := allocated(named)
+			if got == nil || got.DetailCode != "whiteboards.convert_too_large" || got.Params["maximum"] != strconv.Itoa(tc.maximum) {
+				t.Fatalf("answered %v", got)
+			}
+			if limit := uint64(1 << 20); total > limit {
+				t.Fatalf("allocated %d KiB before refusing", total>>10)
+			}
+		})
+	}
+	t.Run("at the bounds", func(t *testing.T) {
+		content := svg + `<g` + strings.Repeat(` a=""`, domain.MaxXMLAttributes) + `/>` +
+			strings.Repeat(`<!---->`, domain.MaxXMLParts-domain.MaxXMLAttributes-3) + `</svg>`
+		if converted := convert(t, source([]byte(content))); converted.Format != domain.FormatPicture {
+			t.Fatalf("read as %s", converted.Format)
+		}
+	})
+}
+
+// TestABoardIsFoundByItsNamespaceWhereverItIsDeclared: the board an SVG carries is found by the
+// namespace its name resolves to, declared on itself, on the metadata or on the root, by a prefix
+// or as the default; a prefix that names another space, or none, is no board.
+func TestABoardIsFoundByItsNamespaceWhereverItIsDeclared(t *testing.T) {
+	board := base64.StdEncoding.EncodeToString([]byte(`{"format":"hubtask.whiteboard","version":2,"elements":[]}`))
+	for _, tc := range []struct {
+		name, root, metadata, element string
+		format                        domain.Format
+	}{
+		{"by default on itself", ``, ``, `hubtask-board xmlns="urn:hubtask:whiteboard"`, domain.FormatNativeSvg},
+		{"by a prefix on the metadata", ``, ` xmlns:h="urn:hubtask:whiteboard"`, `h:hubtask-board`, domain.FormatNativeSvg},
+		{"by a prefix on the root", ` xmlns:h="urn:hubtask:whiteboard"`, ``, `h:hubtask-board`, domain.FormatNativeSvg},
+		{"by a prefix declared again inside", ` xmlns:h="urn:hubtask:whiteboard"`, ` xmlns:h="urn:other"`, `h:hubtask-board`, domain.FormatPicture},
+		{"by the drawing's default", ``, ``, `hubtask-board`, domain.FormatPicture},
+		{"by a prefix nothing declares", ``, ``, `h:hubtask-board`, domain.FormatPicture},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			name, _, _ := strings.Cut(tc.element, " ")
+			content := `<svg xmlns="http://www.w3.org/2000/svg"` + tc.root + `><metadata` + tc.metadata + `><` + tc.element + `>` +
+				board + `</` + name + `></metadata></svg>`
+			if converted := convert(t, source([]byte(content))); converted.Format != tc.format {
+				t.Fatalf("read as %s, want %s", converted.Format, tc.format)
+			}
+		})
+	}
+}
+
 // TestALabelIsReadToItsFirstMebibyte: a label's HTML past maxLabelHTML is not read, and its words
 // are reported shortened however few they are; the label's content is read back as HTML with only
 // `&` and `<` escaped.

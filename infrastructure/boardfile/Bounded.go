@@ -14,6 +14,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -41,23 +42,39 @@ func readUpTo(r io.Reader, limit int64) ([]byte, error) {
 	return data, nil
 }
 
-// xmlNode is an element of an XML document read within bounds, or, without a name, a run of its
-// text.
+// xmlNode is an element of an XML document that a reader keeps, with only what it keeps of it, or,
+// without a name, a run of its text.
 type xmlNode struct {
 	Name     xml.Name
 	Attr     []xml.Attr
 	Children []*xmlNode
 	Text     string
+	// words says whether the element's text is kept.
+	words bool
 }
 
 // attr answers an attribute by its local name.
-func (n *xmlNode) attr(local string) string {
-	for _, a := range n.Attr {
+func (n *xmlNode) attr(local string) string { return attrOf(n.Attr, local) }
+
+// attrOf answers an attribute among attributes by its local name.
+func attrOf(attributes []xml.Attr, local string) string {
+	for _, a := range attributes {
 		if a.Name.Local == local {
 			return a.Value
 		}
 	}
 	return ""
+}
+
+// only answers the attributes of the local names given, in the order they stand.
+func only(attributes []xml.Attr, locals ...string) []xml.Attr {
+	var out []xml.Attr
+	for _, a := range attributes {
+		if slices.Contains(locals, a.Name.Local) {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // elements answers the element children of a name, all of them for an empty name.
@@ -89,43 +106,187 @@ func declaresTypes(data []byte) bool {
 	}
 }
 
-// readXML parses a document strictly, without an entity map beyond XML's own five, refusing
-// declarations, nesting past MaxNesting and more than MaxXMLElements elements.
-func readXML(ctx context.Context, data []byte, format domain.Format) (*xmlNode, error) {
+// withinParts refuses a document of more than MaxXMLElements elements, MaxXMLParts parts or an
+// element of more than MaxXMLAttributes attributes, counted as xml.Decoder meets them but without
+// allocating, so that the decoder never builds what the bounds refuse: one start tag's attributes
+// are built whole before it answers. With root it
+// counts up to the first element's start. It stops at a declaration, which the reader refuses where
+// it meets it.
+func withinParts(data []byte, root bool) error {
+	elements, parts := 0, 0
+	for at := 0; ; {
+		found := bytes.IndexByte(data[at:], '<')
+		if found < 0 {
+			return nil
+		}
+		at += found
+		rest := data[at:]
+		end, element := 0, false
+		switch {
+		case bytes.HasPrefix(rest, []byte("<!--")):
+			end = past(rest, 4, "-->")
+		case bytes.HasPrefix(rest, []byte("<![CDATA[")):
+			end = past(rest, 9, "]]>")
+		case bytes.HasPrefix(rest, []byte("<?")):
+			end = past(rest, 2, "?>")
+		case bytes.HasPrefix(rest, []byte("<!")):
+			return nil
+		case bytes.HasPrefix(rest, []byte("</")):
+			parts--
+			end = past(rest, 2, ">")
+		default:
+			var attributes int
+			attributes, end = startTag(rest)
+			if attributes > domain.MaxXMLAttributes {
+				return domain.ConvertTooLarge(domain.MaxXMLAttributes)
+			}
+			elements, parts, element = elements+1, parts+attributes, true
+		}
+		parts++
+		if elements > domain.MaxXMLElements {
+			return domain.ConvertTooLarge(domain.MaxXMLElements)
+		}
+		if parts > domain.MaxXMLParts {
+			return domain.ConvertTooLarge(domain.MaxXMLParts)
+		}
+		if end < 0 || (root && element) {
+			return nil
+		}
+		at += end
+	}
+}
+
+// past answers where markup opened by its first skip bytes ends, after its closing; -1 for none.
+func past(markup []byte, skip int, closing string) int {
+	found := bytes.Index(markup[skip:], []byte(closing))
+	if found < 0 {
+		return -1
+	}
+	return skip + found + len(closing)
+}
+
+// startTag counts a start tag's attributes, an `=` outside a quoted value each, and answers where
+// the tag ends; -1 where it does not, its attributes counted all the same, since the decoder builds
+// them before it fails.
+func startTag(tag []byte) (attributes, end int) {
+	for at := 1; at < len(tag); at++ {
+		switch tag[at] {
+		case '"', '\'':
+			closing := bytes.IndexByte(tag[at+1:], tag[at])
+			if closing < 0 {
+				return attributes, -1
+			}
+			at += 1 + closing
+		case '=':
+			attributes++
+		case '>':
+			return attributes, at + 1
+		}
+	}
+	return attributes, -1
+}
+
+// walkXML reads a document strictly, without an entity map beyond XML's own five, within §6.5's
+// bounds: declarations refused, the parts counted before decoding, nesting past MaxNesting refused.
+// It hands visit each element's start and end, at the depth the element stands, and each run of
+// text inside the root, at the depth of the element holding it plus one. A token is valid only
+// during its call. Names are as written: a reader that needs a name's space resolves it itself, so
+// that no namespace map grows with the document.
+func walkXML(ctx context.Context, data []byte, format domain.Format, visit func(token xml.Token, depth int) error) error {
 	if declaresTypes(data) {
-		return nil, domain.ConvertUnsafe()
+		return domain.ConvertUnsafe()
+	}
+	if err := withinParts(data, false); err != nil {
+		return err
 	}
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 	decoder.Strict = true
-	var root *xmlNode
-	var open []*xmlNode
-	count := 0
-	for {
-		token, err := decoder.Token()
+	var open []xml.Name
+	rooted := false
+	for n := 1; ; n++ {
+		if n%tick == 0 {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+		}
+		token, err := decoder.RawToken()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			return nil, domain.ConvertMalformed(format)
+			return domain.ConvertMalformed(format)
 		}
 		switch t := token.(type) {
 		case xml.StartElement:
-			if count++; count > domain.MaxXMLElements {
-				return nil, domain.ConvertTooLarge(domain.MaxXMLElements)
-			}
-			if count%tick == 0 {
-				if err := ctx.Err(); err != nil {
-					return nil, err
+			if len(open) == 0 {
+				if rooted {
+					return domain.ConvertMalformed(format)
 				}
+				rooted = true
 			}
 			if len(open) >= domain.MaxNesting {
-				return nil, domain.ConvertTooDeep()
+				return domain.ConvertTooDeep()
 			}
-			node := &xmlNode{Name: t.Name, Attr: t.Copy().Attr}
-			if len(open) == 0 {
-				if root != nil {
-					return nil, domain.ConvertMalformed(format)
+			if err := visit(t, len(open)); err != nil {
+				return err
+			}
+			open = append(open, t.Name)
+		case xml.EndElement:
+			if len(open) == 0 || open[len(open)-1] != t.Name {
+				return domain.ConvertMalformed(format)
+			}
+			open = open[:len(open)-1]
+			if err := visit(t, len(open)); err != nil {
+				return err
+			}
+		case xml.CharData:
+			if len(open) > 0 {
+				if err := visit(t, len(open)); err != nil {
+					return err
 				}
+			}
+		case xml.Directive:
+			return domain.ConvertUnsafe()
+		}
+	}
+	if !rooted || len(open) > 0 {
+		return domain.ConvertMalformed(format)
+	}
+	return nil
+}
+
+// readXML reads a document by walkXML into the tree of what keep keeps: keep is asked of each
+// element whose parent it kept, the root with no parent, and answers the node to keep, with the
+// attributes it needs, or nil to leave the element and all inside it out. A kept element's text is
+// kept where its node says so, adjacent runs joined into one.
+func readXML(ctx context.Context, data []byte, format domain.Format, keep func(open []*xmlNode, start xml.StartElement) *xmlNode) (*xmlNode, error) {
+	var root *xmlNode
+	var open []*xmlNode
+	var text strings.Builder
+	left := 0
+	flush := func() {
+		if text.Len() > 0 {
+			parent := open[len(open)-1]
+			parent.Children = append(parent.Children, &xmlNode{Text: text.String()})
+			text = strings.Builder{}
+		}
+	}
+	err := walkXML(ctx, data, format, func(token xml.Token, _ int) error {
+		switch t := token.(type) {
+		case xml.StartElement:
+			if left > 0 {
+				left++
+				return nil
+			}
+			if len(open) > 0 {
+				flush()
+			}
+			node := keep(open, t)
+			if node == nil {
+				left = 1
+				return nil
+			}
+			if len(open) == 0 {
 				root = node
 			} else {
 				parent := open[len(open)-1]
@@ -133,15 +294,21 @@ func readXML(ctx context.Context, data []byte, format domain.Format) (*xmlNode, 
 			}
 			open = append(open, node)
 		case xml.EndElement:
+			if left > 0 {
+				left--
+				return nil
+			}
+			flush()
 			open = open[:len(open)-1]
 		case xml.CharData:
-			if len(open) > 0 {
-				parent := open[len(open)-1]
-				parent.Children = append(parent.Children, &xmlNode{Text: string(t)})
+			if left == 0 && open[len(open)-1].words {
+				text.Write(t)
 			}
-		case xml.Directive:
-			return nil, domain.ConvertUnsafe()
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	if root == nil {
 		return nil, domain.ConvertMalformed(format)
@@ -149,21 +316,24 @@ func readXML(ctx context.Context, data []byte, format domain.Format) (*xmlNode, 
 	return root, nil
 }
 
-// xmlRoot answers the local name and namespace of a document's root element without reading it
-// whole; empty for no XML.
-func xmlRoot(data []byte) xml.Name {
+// xmlRoot answers the local name of a document's root element without reading it whole; empty
+// for no XML, and the refusal of a root whose start alone passes MaxXMLParts.
+func xmlRoot(data []byte) (string, error) {
+	if err := withinParts(data, true); err != nil {
+		return "", err
+	}
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 	decoder.Strict = true
 	for range tick {
-		token, err := decoder.Token()
+		token, err := decoder.RawToken()
 		if err != nil {
-			return xml.Name{}
+			return "", nil
 		}
 		if start, ok := token.(xml.StartElement); ok {
-			return start.Name
+			return start.Name.Local, nil
 		}
 	}
-	return xml.Name{}
+	return "", nil
 }
 
 // openZip refuses an archive whose directory lists more than MaxZipEntries before the directory
@@ -375,8 +545,10 @@ func pictureType(data []byte) (string, bool) {
 		return sniffed, true
 	}
 	trimmed := bytes.TrimLeft(bytes.TrimPrefix(data, bom), " \t\r\n")
-	if bytes.HasPrefix(trimmed, []byte("<")) && !declaresTypes(data) && xmlRoot(trimmed).Local == "svg" {
-		return "image/svg+xml", true
+	if bytes.HasPrefix(trimmed, []byte("<")) && !declaresTypes(data) {
+		if root, err := xmlRoot(trimmed); err == nil && root == "svg" {
+			return "image/svg+xml", true
+		}
 	}
 	return "", false
 }
