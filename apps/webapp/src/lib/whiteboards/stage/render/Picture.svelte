@@ -13,9 +13,12 @@
   const href = $derived(ctx.cover(e.media_id, isInView));
   const isBroken = $derived(!href && ctx.coverBroken(e.media_id));
   // Leaving the stage, or taking another file, frees the place of the file it loaded: the id is
-  // read here, since the cleanup runs after the object already names the next one.
+  // read here, since the cleanup runs after the object already names the next one. Only the id is
+  // followed: the object arrives anew with every change of the board, and a place freed then was
+  // given again to the same element, whose load or failure had already been said.
+  const mediaId = $derived(e.media_id);
   $effect(() => {
-    const id = e.media_id;
+    const id = mediaId;
     return () => ctx.coverLoaded(id, 'left');
   });
 </script>

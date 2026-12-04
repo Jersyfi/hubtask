@@ -944,9 +944,10 @@ test('chromium: pictures refused by the address\'s budget, which no picture can 
   // As a board of hundreds of pictures meets the server: every download is anonymous and counts
   // against one bucket of the client's address (level `credential`), refused 429 once it is spent.
   // Here it holds 4 and gains 1 a second of the page's clock, and its refusal names no time. For
-  // the first 90 seconds another tab at the same address spends every token, as a board opened a
-  // second time within the minute meets it. The page's clock is run a second at a time, so the
-  // rests pass without the walk waiting them out.
+  // the first four minutes another tab at the same address spends every token, as a board opened a
+  // second time within the minute meets it: long enough that the picture asked after each pause
+  // (1, 2, 4 … 60 s) is refused more than six times. The page's clock is run a second at a time,
+  // so the rests pass without the walk waiting them out.
   const store = mediaStore();
   const ids = Array.from({ length: 40 }, (_, i) => `01a0e2e0-0000-7000-8000-0000000e${String(i).padStart(4, '0')}`);
   for (const [i, id] of ids.entries()) store.objects.set(id, { name: `q${i}.png`, type: 'image/png', size: PNG.length, bytes: PNG, ready: true, placed: true });
@@ -964,7 +965,7 @@ test('chromium: pictures refused by the address\'s budget, which no picture can 
       most = Math.max(most, inFlight);
       try {
         const now = await route.request().frame().page().evaluate(() => Date.now());
-        bucket.spentUntil ??= now + 90_000;
+        bucket.spentUntil ??= now + 240_000;
         bucket.tokens = now < bucket.spentUntil ? 0 : Math.min(4, bucket.tokens + ((now - Math.max(bucket.at, bucket.spentUntil)) / 1000));
         bucket.at = now;
         if (bucket.tokens < 1) {
