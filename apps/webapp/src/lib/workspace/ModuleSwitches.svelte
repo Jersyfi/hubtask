@@ -31,7 +31,7 @@
   import { BASE, inProductOrder, lockOf, markOf, productCodes, workspaceOptions } from '../product/catalogue.ts';
   import { changesOf, isChangedHere, startedFrom } from '../product/hub.ts';
   import { bundleFrom } from '../product/bundle.ts';
-  import { isOffered } from '../product/addsheet.ts';
+  import { alsoAdds, isOffered } from '../product/addsheet.ts';
   import ViewAsFile from '../settings/ViewAsFile.svelte';
   import SectionFindings from '../settings/SectionFindings.svelte';
   import { asksFirst, isSetHere, moduleCodes, modules, offReach, unavailableBecause } from '../data/modules.svelte.ts';
@@ -635,6 +635,8 @@
   {@const codes = productCodes(state.module)}
   {@const reason = unavailableBecause(state, place, manifest.value?.modules_on)}
   {@const changes = state.on ? changesOf(state.options, standardOf(state.module)) : 0}
+  <!-- What switching it on brings along is said before the switch acts (UC-WRK-50 check 6). -->
+  {@const brings = state.on ? [] : alsoAdds(state.module, all)}
   <!-- *Back to the standard set* at the foot's start (#s10f), the bundle's note after it. -->
   {#snippet backAct()}
     <Button tone="secondary" size="sm" icon="repeat" isBusy={busy === state.module} busyLabel={t('app.workspace.saving')}
@@ -643,7 +645,9 @@
   {/snippet}
   {#snippet resetAct()}{@render reset(state)}{/snippet}
   <div class="module" data-module={state.module} data-setting={`module.${state.module.toLowerCase()}`}>
-    <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...markOf(state.module)} footNote={changes > 0 ? undefined : bundleNote(state)} footAct={changes > 0 ? backAct : resets(state) && state.on ? resetAct : undefined}>
+    <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...markOf(state.module)}
+      need={brings.length > 0 ? t('app.products.add.also_adds', { products: new Intl.ListFormat(messages.locale, { type: 'conjunction' }).format(brings.map((module) => t(productCodes(module).name))) }) : undefined}
+      footNote={changes > 0 ? undefined : bundleNote(state)} footAct={changes > 0 ? backAct : resets(state) && state.on ? resetAct : undefined}>
       {#snippet status()}
         {#if state.on && changes > 0}<StateLozenge label={t('app.products.changes', { count: changes })} tone="warning" shape="tag" />
         {:else if state.on && (state.options?.length ?? 0) > 0}<StateLozenge label={t('app.products.standard_set')} tone="success" shape="tag" />{/if}
