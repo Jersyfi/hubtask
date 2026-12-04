@@ -76,7 +76,7 @@ for (const { name, view, room } of WIDTHS) {
 }
 
 test('at 1440 what came in stands beside the pane; at 820 the room beside it is too narrow, and the whole stage is used', () => {
-  const [wide, narrow] = WIDTHS;
+  const [wide, narrow] = WIDTHS as [(typeof WIDTHS)[number], (typeof WIDTHS)[number]];
   assert.ok(onStage(fitShown(wide.view, MANY, wide.room), MANY).right <= wide.room.right + 0.5);
   const fitted = fitShown(narrow.view, MANY, narrow.room);
   // Fitted in the 388 px beside the pane it would be drawn at about a sixth of its size.
