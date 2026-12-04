@@ -64,7 +64,8 @@ function drawingOf(elements) {
  */
 async function session(browser, people, { clock = false } = {}) {
   const sockets = [];
-  // The last awareness each page told, handed to a page that comes later, as the server keeps them.
+  // The last awareness each page told, handed at once to a page that comes later. The server keeps
+  // none: each client renews its own within half of `AWARENESS_TIMEOUT_MS`, which a walk does not wait out.
   const told = [];
   const drawing = drawingOf(ELEMENTS);
   const opened = [];
