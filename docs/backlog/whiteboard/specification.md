@@ -1965,8 +1965,11 @@ holds for the XML readers too: `TestEveryXMLReaderStaysWithinItsMemory` reads ea
 with the most parts the bounds let through, and at 24 MiB, where the bounds refuse it, it is
 refused with less than 1 MiB allocated; a shape the bounds let through is read at 8 and 24 MiB and
 its growth held to the same multiples. `TestEveryReaderStaysWithinItsMemory` reads the JSON shapes
-at 1 and 4 MiB in the same way. At 64 MiB the largest peaks measured are an OPML outline's `text`
-of HTML (270 MiB at once, 334 MiB in all) and an SVG element's name (256 and 320 MiB). `hubctl`
+at 1 and 15 MiB in the same way, so that a reader past about 5 times its bytes at once fails. At
+64 MiB the largest peaks measured are an OPML outline's `text` of HTML (270 MiB at once, 334 MiB in
+all), an SVG element's name (256 and 320 MiB) and an SVG carrying a board's text of 64 MiB of
+base64 (288 and 320 MiB), refused `convert_too_large` only after the decoder has built the text
+as one token. `hubctl`
 also escapes, in a table cell, a backslash, every format character (Cf, U+E0001 and the tags
 included, written `\U` with eight digits past U+FFFF) and U+2028 and U+2029.
 In the web app a picture drawn from bytes read keeps them until the board is left, and bytes of a
