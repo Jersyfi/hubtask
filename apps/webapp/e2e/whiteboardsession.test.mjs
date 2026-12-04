@@ -112,6 +112,8 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
   }
   // Everyone knows the others: each page shows who else is here once their awareness arrived.
   if (people.length > 1 && !held) for (const { page } of opened) await page.locator('[data-board-here]').waitFor({ timeout: 10_000 });
+  // A writer not among the pages: its update reaches every page, as the server relays it.
+  opened.relay = (update) => { for (const socket of sockets) socket?.send(Buffer.from([0, 2, ...varUint(update.length), ...update])); };
   return opened;
 }
 
@@ -599,6 +601,12 @@ test('chromium: Present shows the frames without the chrome, stepped by its keys
   await counter.getByText('1 / 2').waitFor({ timeout: 5_000 });
   await presenter.keyboard.press(' ');
   await counter.getByText('2 / 2').waitFor({ timeout: 5_000 });
+  // Another writer adds a frame before the one shown: the same frame stays shown, the counter says its new place.
+  const adding = new Doc();
+  new Board(adding).add({ id: 'f0', kind: 'FRAME', x: -600, y: 0, width: 420, height: 300, text: 'First of all', slide: 1 });
+  people.relay(Y.encodeStateAsUpdate(adding));
+  await counter.getByText('3 / 3').waitFor({ timeout: 5_000 });
+  assert.equal(await counter.locator('strong').textContent(), 'Next time', 'the frame shown changed when another was added before it');
   // The frame shown stands in the middle of the board.
   await presenter.waitForFunction(async () => {
     const frame = document.querySelector('[data-id=f2]')?.getBoundingClientRect();
