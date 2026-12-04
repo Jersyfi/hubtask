@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-08, P-09, P-11, P-18]
 state: partial
 tasks: []
-checked_by: [core/domain/model/whiteboard/Tree_test.go, core/domain/model/whiteboard/Conversion_test.go, infrastructure/boardfile/Converter_test.go, infrastructure/boardfile/Fuzz_test.go, infrastructure/boardfile/Excalidraw_test.go, infrastructure/boardfile/Drawio_test.go, infrastructure/boardfile/Tldraw_test.go, infrastructure/boardfile/JsonCanvas_test.go, core/application/service/whiteboard/Convert_test.go, presentation/rest/BoardConvertDoor_test.go, presentation/mcp/ConvertTool_test.go, cmd/hubctl/Whiteboard_test.go, test/architecture/boardfile_test.go, test/integration/whiteboard_convert_test.go, apps/webapp/src/lib/whiteboards/import/flow.test.ts, apps/webapp/e2e/whiteboardimport.test.mjs]
+checked_by: [core/domain/model/whiteboard/Tree_test.go, core/domain/model/whiteboard/Conversion_test.go, infrastructure/boardfile/Converter_test.go, infrastructure/boardfile/Fuzz_test.go, infrastructure/boardfile/Excalidraw_test.go, infrastructure/boardfile/Drawio_test.go, infrastructure/boardfile/Tldraw_test.go, infrastructure/boardfile/JsonCanvas_test.go, core/application/service/whiteboard/Convert_test.go, presentation/rest/BoardConvertDoor_test.go, presentation/mcp/ConvertTool_test.go, cmd/hubctl/Whiteboard_test.go, test/architecture/boardfile_test.go, test/integration/whiteboard_convert_test.go, apps/webapp/src/lib/whiteboards/import/flow.test.ts, apps/webapp/src/lib/whiteboards/import/imported.test.ts, apps/webapp/src/lib/problem.test.ts, apps/webapp/e2e/whiteboardimport.test.mjs]
 ---
 
 # Bring a board in from a file

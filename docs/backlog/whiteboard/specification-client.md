@@ -1619,21 +1619,36 @@ drawn small; the pane's part is `chrome/panes/ImportPane.svelte`.
   The board-making sheet (§12.1) and the home are stage I's screens; they open this dialog when
   they are built. A reader's dock has no *Insert*.
 * **The steps** are the design system's `StepBar` (*Source*, *File*, *Preview*, *Done*). The first
-  step takes a file at once or a tile and *Next*; `file` says the chosen tool's way above the
-  `UploadField`. The file is uploaded once as an `IMPORT` upload and converted without
+  step takes a file at once, or a tile and *Next*: `ChoiceCards` in two groups, the six files
+  Hubtask reads (its own, Excalidraw, draw.io, tldraw, JSON Canvas, an outline, each with its
+  endings and what arrives; `import/flow.ts`, `FORMAT_TILES`) and the three tools without an open
+  file; `file` says the chosen tile's way above the `UploadField`. The reading draws the file in a
+  framed row above the upload's bar; the preview's chips say the kind recognised and the counts by
+  kind (`import/kinds.ts`) above the choices; values ask *a table*, *one note per row* or *one
+  note per cell* as a `Radio`. Below `medium` the dialog is the whole screen without a foot, so
+  the step's way back (*Back*, *Cancel*, *Choose another file*) stands in its body. The file is
+  uploaded without a claimed type, but for an SVG, which is passed through as a picture and stored
+  as what it claims. The file is uploaded once as an `IMPORT` upload and converted without
   `whiteboard_id`: the room of this board is judged on the screen (objects and files against the
   capabilities' `limits`), and the pictures a file carried are placed by `placeCarried` before the
   objects are put. A CSV or TSV is read again from the same upload when *One note per row* or *One
   note per cell* is chosen. A file the scanner still holds is said so before it is converted.
 * **Bringing in** puts the objects with new identifiers where things land, stepping aside as an
-  act does, as one undo step (`putAll` between two `stopCapturing`), fits the view to them, says
-  it in a toast with *Undo* and opens the pane. *A new whiteboard* makes a board of the objects in
+  act does, as one undo step (`putAll` between two `stopCapturing`), opens the pane, fits the view
+  to them in the room the pane leaves (`store/reveal.ts`, `fitInRoom`) and says it in a toast with
+  *Undo*. *A new whiteboard* makes a board of the objects in
   this board's hub, named by the file's title or its name, places its pictures and opens it with
   the report in its pane.
 * **The pane** keeps the report until it is closed. Its *Take back* takes the import's objects
   still on the board off as one step, which the board's undo brings back.
+* **A file past what a board holds** (`whiteboards.convert_too_many_elements`) is said as the
+  scene's refusal: the dialog's title "This file is too large for a whiteboard", the number it
+  makes and the number a board holds, and the hint to split it; *Choose another file* and *Close*.
 * **Words.** Every report code and every kind has its sentence in both languages; a code this
-  build does not know is counted in a sentence of its own, never dropped.
+  build does not know is counted in a sentence of its own, never dropped. A refusal's counts are
+  written as the reader's locale writes numbers (`problem.ts`, `IN_COUNTS`);
+  `whiteboards.convert_too_large` names no number, since its `maximum` is bytes for one bound and a
+  count for another (`build-plan.md` §11).
 
 ### 9.2 Pictures in every export (#1921)
 
