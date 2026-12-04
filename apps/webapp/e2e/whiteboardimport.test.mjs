@@ -398,6 +398,27 @@ test('chromium: a file past the open board\'s room offers no Bring in; nothing i
   assert.deepEqual(failures, []);
 });
 
+// A waiting report names the person's file and what it held: sign-out leaves none in the tab.
+test('chromium: sign-out removes a new board\'s report waiting in the tab', async (t) => {
+  const server = serverOf({ 'flow.drawio': [DRAWIO] });
+  const { page, context, failures } = await open(await sharedChromium(t), { server, made: DRAWIO.elements });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
+  await dialog.getByRole('radio', { name: 'A new whiteboard' }).click();
+  await dialog.getByRole('button', { name: 'Make the whiteboard' }).click();
+  await page.waitForURL(new RegExp(`/whiteboards/${MADE_ID}`), { timeout: 10_000 });
+  await page.locator('[data-board-side]').getByText('Import · flow.drawio').waitFor({ timeout: 10_000 });
+  const waiting = () => page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('hubtask.whiteboard.import.')).length);
+  assert.equal(await waiting(), 1, 'the report waits in the tab');
+  await page.goto(`${served.origin}/`);
+  await page.getByRole('button', { name: ACCOUNT.display_name }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await page.waitForFunction(() => !Object.keys(sessionStorage).some((key) => key.startsWith('hubtask.whiteboard.import.')), undefined, { timeout: 10_000 })
+    .catch(() => assert.fail('the report outlived the sign-out'));
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: the report stays until its own pane is closed; Take back takes the import off, says when nothing is left, and the put\'s toast leaves with it', async (t) => {
   const server = serverOf({ 'flow.drawio': [DRAWIO] });
   const { page, context, failures, canvas } = await open(await sharedChromium(t), { server });
