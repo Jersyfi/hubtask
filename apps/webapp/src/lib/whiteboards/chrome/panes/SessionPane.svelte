@@ -84,7 +84,7 @@
 
   <section class="section" data-session-section="private">
     {@render head('eye-off', t('app.whiteboards.private'), sessionState.privacy ? t('app.whiteboards.session_running') : undefined)}
-    <Switch label={t('app.whiteboards.private_switch')} checked={!!sessionState.privacy} onchange={(event) => sessionState.setPrivate(event.currentTarget.checked, store.model)} />
+    <Switch label={t('app.whiteboards.private_switch')} hint={t('app.whiteboards.private_switch_hint')} checked={!!sessionState.privacy} onchange={(event) => sessionState.setPrivate(event.currentTarget.checked, store.model)} />
     <p class="quiet small">{t('app.whiteboards.private_honest')}</p>
   </section>
 

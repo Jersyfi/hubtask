@@ -7,8 +7,6 @@
   // adds a minute, ends the vote and reveals here; everyone else reads.
   import { Button, Icon, IconButton, SessionBar } from '@hubtask/design-system/components';
 
-  import { accounts } from '../../data/accounts.svelte.ts';
-  import { actor } from '../../data/account.svelte.ts';
   import { clockOf } from '../../data/whiteboards.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
@@ -51,9 +49,6 @@
   const isPhone = $derived(viewport.isCompact);
   const eligible = $derived(eligibleVoters(results.voters, presence.peers.filter((peer) => peer.writes).length + (writable ? 1 : 0)));
   const top = $derived(voting && !voting.open ? topResults(results.counts, store.byId)[0] : undefined);
-  /** Who switched private mode on, by first name; the person themself is "you". */
-  $effect(() => { if (privacy?.by) accounts.resolve([privacy.by]); });
-  const privateBy = $derived(privacy ? (accounts.nameOf(privacy.by) ?? '').trim().split(/\s+/)[0] || t('app.whiteboards.someone') : '');
 </script>
 
 {#snippet timer()}
@@ -102,13 +97,9 @@
 
 {#snippet mode()}
   <Icon name="eye-off" size="sm" />
-  {#if writable && privacy && privacy.by === actor.account?.id}
-    <span class="small">{t('app.whiteboards.private')}</span>
-    <Button size="sm" onclick={() => sessionState.setPrivate(false, store.model)}>{t('app.whiteboards.private_reveal')}</Button>
-  {:else}
-    <span class="small"><strong>{t('app.whiteboards.private')}</strong> · {t(writable ? 'app.whiteboards.private_bar_mine' : 'app.whiteboards.private_bar_reader', { name: privateBy })}</span>
-    {#if writable}<Button size="sm" onclick={() => sessionState.setPrivate(false, store.model)}>{t('app.whiteboards.private_reveal')}</Button>{/if}
-  {/if}
+  <!-- Any writer reveals, the one who switched it on too: one sentence for every writer. -->
+  <span class="small"><strong>{t('app.whiteboards.private')}</strong> · {t(writable ? 'app.whiteboards.private_bar_mine' : 'app.whiteboards.private_bar_reader')}</span>
+  {#if writable}<Button size="sm" onclick={() => sessionState.setPrivate(false, store.model)}>{t('app.whiteboards.private_reveal')}</Button>{/if}
 {/snippet}
 
 <SessionBar
