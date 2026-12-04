@@ -265,7 +265,7 @@ test('chromium: Import … reads a file, shows it small with its counts and repo
   const pane = page.locator('[data-board-side]');
   await pane.getByText('Import · flow.drawio').waitFor({ timeout: 5_000 });
   assert.match((await pane.textContent()).replace(/\s+/gu, ' '), /9 objects onto this whiteboard.*Brought in · 9/u);
-  await page.getByText('9 objects brought in.').first().waitFor({ timeout: 5_000 });
+  await page.locator('[role="presentation"]', { hasText: '9 objects brought in.' }).waitFor({ timeout: 5_000 });
   // One undo takes the whole import back; the note that stood before stays.
   await canvas.focus();
   const undone = saveWhere(page, (all) => all.length === 1);
@@ -366,8 +366,8 @@ test('chromium: a file past the open board\'s room offers no Bring in; nothing i
   const pane = page.locator('[data-board-side]');
   await pane.getByText('Import · flow.drawio').waitFor({ timeout: 10_000 });
   assert.match(await pane.textContent(), /9 objects onto the new whiteboard/u);
-  // The new board says the put as this board's put does (scene import, step 4).
-  await page.getByText('9 objects brought in.').first().waitFor({ timeout: 5_000 });
+  // The new board says the put as this board's put does (scene import, step 4): the toast itself.
+  await page.locator('[role="presentation"]', { hasText: '9 objects brought in.' }).waitFor({ timeout: 5_000 });
   // Another pane over the report gives way to it again when it closes; a page load keeps it.
   await page.getByRole('button', { name: 'Comments' }).click();
   await pane.getByText('Import · flow.drawio').waitFor({ state: 'detached', timeout: 5_000 });
