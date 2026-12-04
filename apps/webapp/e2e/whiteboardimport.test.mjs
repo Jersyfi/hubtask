@@ -562,7 +562,7 @@ test('chromium: a reader is offered no Import … (UC-CNV-11 check 10)', async (
 });
 
 test('chromium: on a phone Import … is under ＋, and the dialog fills the screen (UC-CNV-11 check 1)', async (t) => {
-  const server = serverOf({ 'flow.drawio': [DRAWIO] });
+  const server = serverOf({ 'flow.drawio': [DRAWIO], 'drawing.excalidraw': [PICTURED] });
   const { page, context, failures } = await open(await sharedChromium(t), { server, width: 390, height: 844 });
   t.after(() => context.close());
   await page.getByRole('button', { name: 'Insert' }).click();
@@ -580,5 +580,17 @@ test('chromium: on a phone Import … is under ＋, and the dialog fills the scr
   // A full-screen dialog has no foot: the way back of the step stands in its body.
   await dialog.getByRole('button', { name: 'Back', exact: true }).click();
   await dialog.locator('[data-board-import="file"]').waitFor({ timeout: 5_000 });
+  // Brought in, with a picture the board cannot place: the sheet says the put, the picture and the
+  // take-back, and no toast stands over its words.
+  await context.route(/\/whiteboards\/[^/]+\/media$/u, (route) => route.fulfill(problem(422, 'whiteboards.media_not_placeable')));
+  await choose(page, dialog, fixture('drawing.excalidraw', ''));
+  await dialog.getByRole('button', { name: 'Bring in', exact: true }).click();
+  const sheet = page.locator('[data-board-side]');
+  await sheet.getByText('1 picture or file could not be brought along and show as placeholders.').waitFor({ timeout: 10_000 });
+  assert.match(await sheet.textContent(), /2 objects onto this whiteboard/u);
+  assert.deepEqual(await page.locator('[role="presentation"]').allInnerTexts(), [], 'no toast over the sheet');
+  await sheet.getByRole('button', { name: 'Take back' }).click();
+  await sheet.getByRole('paragraph').filter({ hasText: 'None of these objects are on the board any more.' }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(await page.locator('[role="presentation"]').allInnerTexts(), [], 'no toast over the sheet');
   assert.deepEqual(failures, []);
 });

@@ -1789,9 +1789,12 @@ export class BoardStore {
     await tick();
     const area = bounds(next.map((e) => this.byId.get(e.id) ?? e));
     if (area) this.view = fitShown(this.view, area, this.room());
-    // On a phone the pane is a sheet from the foot, where a toast would cover its words; it says the same.
-    if (!viewport.isCompact) this.#putSaid = toast.show({ text: said, tone: 'success', undo: () => this.undo() });
-    if (unplaced.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: unplaced.length }), tone: 'warning' });
+    // On a phone the pane is a sheet from the foot, where a toast would cover its words; it says the
+    // put and the pictures left unplaced too.
+    if (!viewport.isCompact) {
+      this.#putSaid = toast.show({ text: said, tone: 'success', undo: () => this.undo() });
+      if (unplaced.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: unplaced.length }), tone: 'warning' });
+    }
     return true;
   }
 
