@@ -4,6 +4,7 @@
 package boardfile
 
 import (
+	"io"
 	"regexp"
 	"strings"
 
@@ -13,9 +14,12 @@ import (
 // htmlWords writes an HTML label as a board's words (specification.md §2.4): bold, italic and
 // struck through as their marks, a list item as a bulleted line, a paragraph or a break as a new
 // line, every other tag left out. rich is whether a tag beyond those was left out, which the report
-// names (rich_text_plain). Nothing the HTML names is fetched: the tokenizer only reads.
-func htmlWords(fragment string) (words string, rich bool) {
-	tokenizer := html.NewTokenizer(strings.NewReader(fragment))
+// names (rich_text_plain). Nothing the HTML names is fetched: the tokenizer only reads. A label is
+// read to its first maxLabelHTML bytes; cut is whether it went on, and its words are then shortened
+// (text_shortened), as the board keeps far fewer.
+func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
+	limited := &io.LimitedReader{R: fragment, N: maxLabelHTML}
+	tokenizer := html.NewTokenizer(limited)
 	var out strings.Builder
 	newLine := func() {
 		if out.Len() > 0 && !strings.HasSuffix(out.String(), "\n") {
@@ -64,8 +68,19 @@ func htmlWords(fragment string) (words string, rich bool) {
 			}
 		}
 	}
-	return strings.TrimSpace(lineEdges.ReplaceAllString(out.String(), "\n")), rich
+	words = strings.TrimSpace(lineEdges.ReplaceAllString(out.String(), "\n"))
+	if limited.N == 0 {
+		var one [1]byte
+		if n, _ := fragment.Read(one[:]); n > 0 {
+			return strings.ToValidUTF8(words, ""), rich, true
+		}
+	}
+	return words, rich, false
 }
+
+// maxLabelHTML is the most of a label's HTML that is read: a tokenizer holds a whole text in its
+// buffer, several times its size, and a board keeps 2,000 characters of it.
+const maxLabelHTML = 1 << 20
 
 var (
 	spaces    = regexp.MustCompile(`\s+`)

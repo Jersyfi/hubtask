@@ -4,7 +4,7 @@
 package boardfile
 
 import (
-	"html"
+	"io"
 	"strings"
 
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
@@ -26,12 +26,12 @@ func (r *reading) freemind(data []byte) error {
 	var arrows []arrow
 	var tree func(node *xmlNode) domain.Tree
 	tree = func(node *xmlNode) domain.Tree {
-		words := node.attr("TEXT")
+		words, cut := node.attr("TEXT"), false
 		for _, rich := range node.elements("richcontent") {
 			switch strings.ToUpper(rich.attr("TYPE")) {
 			case "NODE":
-				plain, isRich := htmlWords(xmlAsHTML(rich))
-				words = plain
+				plain, isRich, shortened := htmlWords(&htmlOf{stack: []htmlFrame{{node: rich}}})
+				words, cut = plain, shortened
 				if isRich {
 					r.report.Add(domain.ReportRichTextPlain)
 				}
@@ -39,7 +39,7 @@ func (r *reading) freemind(data []byte) error {
 				r.report.Add(domain.ReportNodeNoteLeftOut)
 			}
 		}
-		out := r.node(node.attr("ID"), words, sources)
+		out := r.labelNode(node.attr("ID"), words, cut, sources)
 		if paper := colourOf(node.attr("BACKGROUND_COLOR"), true); paper.token != "" || paper.approximated {
 			out.Colour = paper.token
 			r.report.Add(domain.ReportColourNearest, out.ID)
@@ -72,23 +72,65 @@ func (r *reading) freemind(data []byte) error {
 	return err
 }
 
-// xmlAsHTML writes an element's content back as HTML for the label reader; its text escaped.
-func xmlAsHTML(node *xmlNode) string {
-	var out strings.Builder
-	var walk func(n *xmlNode)
-	walk = func(n *xmlNode) {
-		if n.Name.Local == "" {
-			out.WriteString(html.EscapeString(n.Text))
-			return
+// htmlOf reads an element's content back as HTML for the label reader, its elements as tags and
+// its text with `&` and `<` escaped, as the reader asks for it: only what is read of the HTML is
+// ever written.
+type htmlOf struct {
+	stack []htmlFrame
+	// pending is a tag or an escape not yet read; text the rest of a text being read.
+	pending, text string
+}
+
+// htmlFrame is an element being read and the child to read next.
+type htmlFrame struct {
+	node *xmlNode
+	next int
+}
+
+func (h *htmlOf) Read(p []byte) (int, error) {
+	n := 0
+	for n < len(p) {
+		switch {
+		case h.pending != "":
+			copied := copy(p[n:], h.pending)
+			h.pending, n = h.pending[copied:], n+copied
+		case h.text != "":
+			switch h.text[0] {
+			case '&':
+				h.pending, h.text = "&amp;", h.text[1:]
+			case '<':
+				h.pending, h.text = "&lt;", h.text[1:]
+			default:
+				plain := strings.IndexAny(h.text, "&<")
+				if plain < 0 {
+					plain = len(h.text)
+				}
+				copied := copy(p[n:], h.text[:plain])
+				h.text, n = h.text[copied:], n+copied
+			}
+		case len(h.stack) == 0:
+			if n == 0 {
+				return 0, io.EOF
+			}
+			return n, nil
+		default:
+			top := &h.stack[len(h.stack)-1]
+			if top.next == len(top.node.Children) {
+				h.stack = h.stack[:len(h.stack)-1]
+				if len(h.stack) > 0 {
+					h.pending = "</" + top.node.Name.Local + ">"
+				}
+				continue
+			}
+			child := top.node.Children[top.next]
+			top.next++
+			if child.Name.Local == "" {
+				h.text = child.Text
+				continue
+			}
+			h.pending = "<" + child.Name.Local + ">"
+			h.stack = append(h.stack, htmlFrame{node: child})
 		}
-		out.WriteString("<" + n.Name.Local + ">")
-		for _, child := range n.Children {
-			walk(child)
-		}
-		out.WriteString("</" + n.Name.Local + ">")
 	}
-	for _, child := range node.Children {
-		walk(child)
-	}
-	return out.String()
+	return n, nil
 }

@@ -57,6 +57,17 @@ func placeArrows(elements []domain.Element) []domain.Element {
 	return elements
 }
 
+// labelNode makes a tree node whose words were read from a label's HTML, shortened where the label
+// was cut, whatever its words' length.
+func (r *reading) labelNode(sourceID, words string, cut bool, sources map[string]string) domain.Tree {
+	before := r.report.Count(domain.ReportTextShortened)
+	out := r.node(sourceID, words, sources)
+	if cut && r.report.Count(domain.ReportTextShortened) == before {
+		r.report.Add(domain.ReportTextShortened, out.ID)
+	}
+	return out
+}
+
 // node makes a tree node of a source's node: its id kept where it may be, its words a board's.
 func (r *reading) node(sourceID, words string, sources map[string]string) domain.Tree {
 	id := r.ids.take(sourceID)

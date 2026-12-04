@@ -28,15 +28,15 @@ func (r *reading) opml(data []byte) error {
 	sources := map[string]string{}
 	var tree func(node *xmlNode) domain.Tree
 	tree = func(node *xmlNode) domain.Tree {
-		words := node.attr("text")
+		words, cut := node.attr("text"), false
 		if strings.Contains(words, "<") {
-			plain, rich := htmlWords(words)
-			words = plain
+			plain, rich, shortened := htmlWords(strings.NewReader(words))
+			words, cut = plain, shortened
 			if rich {
 				r.report.Add(domain.ReportRichTextPlain)
 			}
 		}
-		out := r.node("", words, sources)
+		out := r.labelNode("", words, cut, sources)
 		for _, a := range node.Attr {
 			if a.Name.Local != "text" {
 				r.report.AddSource(domain.ReportDataLeftOut, a.Name.Local)

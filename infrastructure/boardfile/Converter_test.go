@@ -605,6 +605,36 @@ func TestDeepNestingIsRefused(t *testing.T) {
 	}
 }
 
+// TestALabelIsReadToItsFirstMebibyte: a label's HTML past maxLabelHTML is not read, and its words
+// are reported shortened however few they are; the label's content is read back as HTML with only
+// `&` and `<` escaped.
+func TestALabelIsReadToItsFirstMebibyte(t *testing.T) {
+	filler := maxLabelHTML/7 - 10
+	for _, tc := range []struct {
+		name    string
+		content string
+		format  domain.Format
+		words   string
+		cut     bool
+	}{
+		{"OPML", `<opml><body><outline text="&lt;b&gt;` + strings.Repeat(`&lt;u&gt;&lt;/u&gt;`, filler) + strings.Repeat("x", 100) + ` late"/></body></opml>`, domain.FormatOpml, "**x", true},
+		{"FreeMind", `<map><node TEXT="r"><richcontent TYPE="NODE"><b>` + strings.Repeat(`<u/>`, filler) + strings.Repeat("x", 100) + ` late</b></richcontent></node></map>`, domain.FormatFreemind, "**x", true},
+		{"FreeMind, escaped back", `<map><node TEXT="r"><richcontent TYPE="NODE"><p>a &lt;b&gt; &amp;amp; "c" 'd' &gt;</p></richcontent></node></map>`, domain.FormatFreemind, `a <b> &amp; "c" 'd' >`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			named := source([]byte(tc.content))
+			named.Format = tc.format
+			converted := convert(t, named)
+			if got := converted.Scene.Elements[0].Text; !strings.HasPrefix(got, tc.words) || strings.Contains(got, "late") || (!tc.cut && got != tc.words) {
+				t.Fatalf("words %q, want %q", got, tc.words)
+			}
+			if shortened := converted.Report.Count(domain.ReportTextShortened) == 1; shortened != tc.cut {
+				t.Fatalf("shortened %v, want %v", shortened, tc.cut)
+			}
+		})
+	}
+}
+
 func TestAPictureIsJudgedByItsBytes(t *testing.T) {
 	claimed := `<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard" version="2">` +
 		base64.StdEncoding.EncodeToString([]byte(`{"format":"hubtask.whiteboard","version":2,"elements":[{"id":"p","kind":"IMAGE","x":0,"y":0,"width":1,"height":1,"media_id":"0192f000-0000-7000-8000-0000000000a1"}]}`)) +
