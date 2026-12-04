@@ -1632,7 +1632,8 @@ drawn small; the pane's part is `chrome/panes/ImportPane.svelte`.
   made until you bring it in" in the preview, and the primary is short (*Bring in*, *Make board*,
   *Try again*, *As notes*), so that the bar's title keeps one line in German too. *Back* in `file`
   returns to the sources; the reading's row has ✕, which cancels as *Cancel* does; the amount sent
-  is the bar's live value; the reading's start, a re-read's too, and the preview's arrival are said
+  is the bar's live value (the `ProgressBar`'s polite `valueLabel`; it sets no `aria-valuetext`,
+  `build-plan.md` §11); the reading's start, a re-read's too, and the preview's arrival are said
   by the page's announcer, and the reading's words stand beside its bar as plain text, no second
   live region.
   The file is uploaded without a claimed type, but for an SVG, which is passed through as a picture
