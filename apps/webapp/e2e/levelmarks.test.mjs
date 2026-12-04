@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// One mark for an entry on every surface (scenes #s5, #s6, #s7): the portfolio's Initiative ladder
-// added to a hub, as a workspace that took the template's earlier version holds it - the type
-// `initiative` stands on its shape's level (its `level_key` is fixed) and the ladder offers it on
-// the level `initiatives`, whose own symbol is the compass. The list of initiatives' row (#s8), the board's card, the
+// One mark for an entry on every surface (scenes #s5, #s6, #s7): a hub whose ladder offers the type
+// `initiative` (its own rocket in violet, standing on its shape's level, no `level_key`) on the
+// level `initiatives`, whose own symbol is the compass - a fixture where the type's mark and the
+// level's differ, so a surface that drew the level's would show. The list of initiatives' row (#s8), the board's card, the
 // mark before the entry's title and its key carry the same symbol and colour, and the level in
 // *Details* the same colour; none is a colour picked from the level's key.
 // No use case check: it holds that an entry's level and type draw one mark on every surface.
