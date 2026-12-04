@@ -11,7 +11,10 @@
 // again as one note per row; a busy server said with Try again, which reads the upload again
 // without sending its bytes; a refusal said in the board's words; a file past the open board's
 // room offers no *Bring in* and is made a new board; a file past what any board holds is refused
-// with its numbers as the reader writes them; a reader is offered no *Import …*. The files
+// with its numbers as the reader writes them; a reader is offered no *Import …*. A picture the file
+// carried is placed before the put and drawn, on this board and on a new one; values past a table's
+// bounds are offered as notes; the report stays until its own pane is closed, and *Take back*
+// says when nothing of the import is left. The files
 // are the converter's own test files; what the server answers for them is stubbed, as every walk's
 // answer is (e2e/AGENTS.md), and the conversion itself is proven against the server by
 // test/integration/whiteboard_convert_test.go. Mouse and keyboard; Chromium.
@@ -25,6 +28,7 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+import { pdfOf } from './pdf.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIST = join(HERE, '..', 'dist');
@@ -71,7 +75,19 @@ const TABLE = {
   elements: [{ id: 'cv1', kind: 'TABLE', x: 0, y: 0, width: 320, height: 120, cells: [['name', 'votes'], ['Retro', '3']], cols: [160, 160], head_row: true }],
   counts: [{ kind: 'TABLE', count: 1 }], report: { approximated: [], left_out: [] },
 };
-const problem = (status, code, params = {}) => ({ status, contentType: 'application/problem+json', body: JSON.stringify({ status, code: status === 503 ? 'unavailable' : 'validation_failed', detail_code: code, params }) });
+const problem = (status, code, params = {}) => ({ status, contentType: 'application/problem+json', body: JSON.stringify({ status, code: status === 503 ? 'dependency_unavailable' : 'validation_failed', detail_code: code, params }) });
+/** The server's answer while every reading slot stays taken (`ConvertWhiteboardFile.slot`). */
+const BUSY = problem(503, 'whiteboards.convert_busy', { retry_after_seconds: '5' });
+/** What the server answers for an Excalidraw drawing with one picture: the IMAGE names its stored upload. */
+const PICTURED = {
+  format: 'EXCALIDRAW', title: null, width: 320, height: 200,
+  elements: [
+    { id: 'p1', kind: 'IMAGE', x: 0, y: 0, width: 200, height: 160, media_id: 'PICTURE' },
+    { id: 't1', kind: 'TEXT', x: 220, y: 60, width: 100, height: 40, text: 'Caption' },
+  ],
+  files: [{ media_id: 'PICTURE', element_ids: ['p1'], state: 'READY', placed: false }],
+  counts: [{ kind: 'IMAGE', count: 1 }, { kind: 'TEXT', count: 1 }], report: { approximated: [], left_out: [] },
+};
 
 /**
  * The walk's server: uploads staged and confirmed, conversions answered by the file's name, the
@@ -83,10 +99,23 @@ function serverOf(convert = {}) {
   const objects = new Map();
   const served = new Map();
   let next = 0;
+  /** The picture a conversion stored as the caller's upload, made the first time an answer names it. */
+  let picture;
+  const stored = () => {
+    if (!picture) {
+      next += 1;
+      picture = `01a0e2e0-0000-7000-8000-${String(next).padStart(12, '0')}`;
+      objects.set(picture, { name: 'scan.png', type: 'image/png', size: 178, usage: 'ATTACHMENT' });
+    }
+    return picture;
+  };
   const later = new Date(Date.now() + 10 * 60_000).toISOString();
   const recordOf = (id) => { const o = objects.get(id); return { id, usage: o.usage, status: 'READY', file_name: o.name, content_type: o.type, size: o.size, ref_count: 0, created_by: ACCOUNT.id, created_at: '2026-12-04T09:00:00Z' }; };
+  /** The objects the last board made was made of: what it answers when it opens. */
+  let made;
   return {
     sent,
+    get made() { return made; },
     async answer(route, path, method) {
       const request = route.request();
       if (path === '/media' && method === 'POST') {
@@ -111,9 +140,11 @@ function serverOf(convert = {}) {
         const answers = convert[name] ?? [problem(422, 'whiteboards.convert_format_unknown')];
         const k = served.get(name) ?? 0;
         served.set(name, k + 1);
-        const answer = typeof answers[Math.min(k, answers.length - 1)] === 'function' ? answers[Math.min(k, answers.length - 1)](body) : answers[Math.min(k, answers.length - 1)];
+        const given = answers[Math.min(k, answers.length - 1)];
+        const answer = await (typeof given === 'function' ? given(body) : given);
         if (answer.status) return route.fulfill({ ...answer, headers: answer.status === 503 ? { 'Retry-After': '5' } : {} });
-        return route.fulfill({ json: answer });
+        const json = JSON.stringify(answer);
+        return route.fulfill({ json: JSON.parse(json.includes('"PICTURE"') ? json.replaceAll('"PICTURE"', JSON.stringify(stored())) : json) });
       }
       const place = /^\/whiteboards\/([^/]+)\/media$/.exec(path);
       if (place && method === 'POST') {
@@ -124,6 +155,7 @@ function serverOf(convert = {}) {
       if (path === `/hubs/${HUB.id}/whiteboards` && method === 'POST') {
         const body = request.postDataJSON();
         sent.push(['make', body.title, body.elements?.length ?? 0]);
+        made = body.elements;
         return route.fulfill({ status: 201, json: boardOf(MADE_ID, body.elements ?? [], true, body.title) });
       }
       return false;
@@ -141,7 +173,7 @@ async function open(browser, { elements = [NOTE], writable = true, server = serv
     const request = route.request();
     const method = request.method();
     const path = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
-    for (const [id, shown] of [[BOARD_ID, elements], [MADE_ID, made]]) {
+    for (const [id, shown] of [[BOARD_ID, elements], [MADE_ID, server.made ?? made]]) {
       if (path === `/whiteboards/${id}` && method === 'PATCH') return route.fulfill({ json: boardOf(id, request.postDataJSON().elements ?? shown) });
       if (path === `/whiteboards/${id}`) return route.fulfill({ json: boardOf(id, shown, id === BOARD_ID ? writable : true, id === MADE_ID ? 'Anmeldefluss' : 'Import') });
       if (path === `/whiteboards/${id}/comments`) return route.fulfill({ json: { data: [] } });
@@ -210,7 +242,7 @@ test('chromium: Import … reads a file, shows it small with its counts and repo
   const chips = (await dialog.locator('[data-board-import-chips]').innerText()).replace(/\s+/gu, ' ');
   assert.match(chips, /Recognised from its content: draw\.io 5 shapes 2 connectors 2 frames/u);
   assert.match(text, /Brought in · 9 5 shapes, 2 connectors, 2 frames\./u);
-  assert.match(text, /Approximated · 5 2 outlines the board lacks became rectangles; their words stay\. \(bpmn\.task\)/u);
+  assert.match(text, /Approximated · 5 2 outlines the board lacks became rectangles; their words stay\. bpmn\.task/u);
   assert.match(text, /1 connector lost its bends and runs by its route\./u);
   assert.match(text, /Left out · 1 1 object's own attributes or tags\./u);
   assert.match(text, /Nothing is made until you bring it in\./u);
@@ -250,8 +282,13 @@ test('chromium: a picture and a PDF chosen in the dialog are placed by the board
   assert.equal(server.sent.filter(([what]) => what === 'convert').length, 0, 'a picture is not converted');
   // A PDF asks its small menu, as one dropped does (§8.4).
   const again = await openImport(page);
-  await choose(page, again, fixture('card.pdf', 'application/pdf'));
+  await choose(page, again, { name: 'Brief.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdfOf(2), 'base64') });
   await again.waitFor({ state: 'detached', timeout: 5_000 });
+  const menu = page.getByRole('menu', { name: 'Brief.pdf · 2 pages' });
+  await menu.waitFor({ timeout: 10_000 });
+  assert.equal(await menu.getByRole('menuitem').count() >= 2, true, 'as its card and as its pages');
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached', timeout: 5_000 });
   assert.equal(server.sent.filter(([what]) => what === 'convert').length, 0, 'a PDF is not converted');
   // An SVG is read by the server, and claims its type: passed through as a picture, it is stored as
   // what it claims, since its bytes sniff as text.
@@ -282,7 +319,7 @@ test('chromium: values are read again as one note per row from the same upload',
 
 test('chromium: a busy server is said with Try again, which reads the upload again; a refusal is said in the board\'s words', async (t) => {
   const server = serverOf({
-    'flow.drawio': [problem(503, 'whiteboards.convert_busy'), DRAWIO],
+    'flow.drawio': [BUSY, DRAWIO],
     'doctype.opml': [problem(422, 'whiteboards.convert_file_unsafe')],
   });
   const { page, context, failures } = await open(await sharedChromium(t), { server });
@@ -321,8 +358,157 @@ test('chromium: a file past the open board\'s room offers no Bring in; nothing i
   await dialog.getByRole('button', { name: 'Make the whiteboard' }).click();
   await page.waitForURL(new RegExp(`/whiteboards/${MADE_ID}`), { timeout: 10_000 });
   assert.deepEqual(server.sent.filter(([what]) => what === 'make'), [['make', 'Anmeldefluss', 9]]);
-  await page.locator('[data-board-side]').getByText('Import · flow.drawio').waitFor({ timeout: 10_000 });
-  assert.match(await page.locator('[data-board-side]').textContent(), /9 objects onto the new whiteboard/u);
+  const pane = page.locator('[data-board-side]');
+  await pane.getByText('Import · flow.drawio').waitFor({ timeout: 10_000 });
+  assert.match(await pane.textContent(), /9 objects onto the new whiteboard/u);
+  // The new board says the put as this board's put does (scene import, step 4).
+  await page.getByText('9 objects brought in.').first().waitFor({ timeout: 5_000 });
+  // Another pane over the report gives way to it again when it closes; a page load keeps it.
+  await page.getByRole('button', { name: 'Comments' }).click();
+  await pane.getByText('Import · flow.drawio').waitFor({ state: 'detached', timeout: 5_000 });
+  await page.getByRole('button', { name: 'Comments' }).click();
+  await pane.getByText('Import · flow.drawio').waitFor({ timeout: 5_000 });
+  await page.reload();
+  await pane.getByText('Import · flow.drawio').waitFor({ timeout: 20_000 });
+  assert.equal(await page.getByText('9 objects brought in.').count(), 0, 'the put is said once, not at every opening');
+  // Closing the report's own pane forgets it: the next opening has no pane.
+  await pane.getByRole('button', { name: 'Close' }).last().click();
+  await pane.getByText('Import · flow.drawio').waitFor({ state: 'detached', timeout: 5_000 });
+  await page.reload();
+  await page.getByRole('application').waitFor({ timeout: 20_000 });
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), undefined, { timeout: 10_000 });
+  assert.equal(await page.getByText('Import · flow.drawio').count(), 0);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the report stays until its own pane is closed; Take back takes the import off, says when nothing is left, and the put\'s toast leaves with it', async (t) => {
+  const server = serverOf({ 'flow.drawio': [DRAWIO] });
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), { server });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
+  const putting = saveWhere(page, (all) => all.length === 10);
+  await dialog.getByRole('button', { name: 'Bring in 9 objects' }).click();
+  await putting;
+  const pane = page.locator('[data-board-side]');
+  await pane.getByText('Import · flow.drawio').waitFor({ timeout: 5_000 });
+  // The toast itself, not the announcer's record of what it said.
+  const toastSaid = page.locator('[role="presentation"]', { hasText: '9 objects brought in.' });
+  await toastSaid.first().waitFor({ timeout: 5_000 });
+  // Comments open over the report; closed, the report shows again.
+  await page.getByRole('button', { name: 'Comments' }).click();
+  await pane.getByText('Import · flow.drawio').waitFor({ state: 'detached', timeout: 5_000 });
+  await pane.getByRole('button', { name: 'Close' }).first().click();
+  await pane.getByText('Import · flow.drawio').waitFor({ timeout: 5_000 });
+  // Take back: the nine objects off as one save; the put's toast goes, the action has nothing left.
+  const takeBack = pane.getByRole('button', { name: 'Take back' });
+  const taken = saveWhere(page, (all) => all.length === 1);
+  await takeBack.click();
+  assert.deepEqual((await taken).postDataJSON().elements.map((e) => e.id), ['n1']);
+  await toastSaid.first().waitFor({ state: 'detached', timeout: 5_000 });
+  await pane.getByRole('paragraph').filter({ hasText: 'None of these objects are on the board any more.' }).waitFor({ timeout: 5_000 });
+  assert.equal(await takeBack.getAttribute('aria-disabled'), 'true');
+  // Undo brings them back, and Take back with them; a second undo takes the put back, as Ctrl+Z.
+  await canvas.focus();
+  const back = saveWhere(page, (all) => all.length === 10);
+  await page.keyboard.press('ControlOrMeta+z');
+  await back;
+  await pane.getByRole('paragraph').filter({ hasText: 'None of these objects are on the board any more.' }).waitFor({ state: 'detached', timeout: 5_000 });
+  assert.notEqual(await takeBack.getAttribute('aria-disabled'), 'true');
+  const undone = saveWhere(page, (all) => all.length === 1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await undone;
+  await pane.getByRole('paragraph').filter({ hasText: 'None of these objects are on the board any more.' }).waitFor({ timeout: 5_000 });
+  // Only closing the report's own pane ends it.
+  await pane.getByRole('button', { name: 'Close' }).last().click();
+  await pane.getByText('Import · flow.drawio').waitFor({ state: 'detached', timeout: 5_000 });
+  await page.getByRole('button', { name: 'Comments' }).click();
+  await page.getByRole('button', { name: 'Comments' }).click();
+  assert.equal(await page.getByText('Import · flow.drawio').count(), 0);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a picture the file carried is placed before the objects are put, and drawn, on this board and on a new one (UC-CNV-11 check 3)', async (t) => {
+  const server = serverOf({ 'drawing.excalidraw': [PICTURED] });
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), { server, made: PICTURED.elements });
+  t.after(() => context.close());
+  const order = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (/\/whiteboards\/[^/]+\/media$/.test(path) && request.method() === 'POST') order.push('place');
+    if (path.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') order.push('save');
+  });
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('drawing.excalidraw', ''));
+  await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });
+  const saving = saveWhere(page, (all) => all.some((e) => e.kind === 'IMAGE'));
+  await dialog.getByRole('button', { name: 'Bring in 2 objects' }).click();
+  const put = (await saving).postDataJSON().elements;
+  const image = put.find((e) => e.kind === 'IMAGE');
+  assert.deepEqual(server.sent.filter(([what]) => what === 'place'), [['place', 'scan.png', BOARD_ID]]);
+  assert.equal(order.indexOf('place') >= 0 && order.indexOf('place') < order.indexOf('save'), true, `placed before the put: ${order}`);
+  assert.match(image.media_id, /^01a0e2e0-/u, 'the IMAGE names the upload the conversion stored');
+  await canvas.locator('image').first().waitFor({ timeout: 10_000 });
+  // The same file made a new board: the board is made, its picture placed on it, and drawn there.
+  const again = await openImport(page);
+  await choose(page, again, fixture('drawing.excalidraw', ''));
+  await again.getByRole('radio', { name: 'A new whiteboard' }).click();
+  await again.getByRole('button', { name: 'Make the whiteboard' }).click();
+  await page.waitForURL(new RegExp(`/whiteboards/${MADE_ID}`), { timeout: 10_000 });
+  assert.deepEqual(server.sent.filter(([what]) => what === 'place').at(-1), ['place', 'scan.png', MADE_ID]);
+  const made = server.sent.findIndex(([what]) => what === 'make');
+  assert.ok(made >= 0 && made < server.sent.findLastIndex(([what]) => what === 'place'), 'made first, then placed');
+  await page.getByRole('application').locator('image').first().waitFor({ timeout: 20_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: values past a table\'s bounds are offered as one note per row from the same upload; a refused re-read keeps the preview', async (t) => {
+  const server = serverOf({
+    'values.csv': [(body) => (body.values_as === 'NOTE_PER_ROW' ? notesOf(['Retro', 'Plan'])
+      : problem(422, 'whiteboards.convert_table_too_large', { rows: '1200', cols: '3', max_rows: '1000', max_cols: '100' }))],
+    'values.tsv': [(body) => (body.values_as === 'NOTE_PER_CELL' ? problem(422, 'whiteboards.convert_too_many_elements', { found: '6000', room: '5000', maximum: '5000' }) : TABLE)],
+  });
+  const { page, context, failures } = await open(await sharedChromium(t), { server });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('values.csv', 'text/csv'));
+  await dialog.locator('[data-board-import="failed"]').waitFor({ timeout: 10_000 });
+  assert.match(await dialog.textContent(), /a table holds at most 1,000 rows/u);
+  await dialog.getByRole('button', { name: 'Read as one note per row' }).click();
+  await dialog.getByText('2 notes', { exact: true }).waitFor({ timeout: 10_000 });
+  const converts = server.sent.filter(([what]) => what === 'convert');
+  assert.deepEqual(converts.map(([, , body]) => body.values_as ?? 'TABLE'), ['TABLE', 'NOTE_PER_ROW']);
+  assert.equal(new Set(converts.map(([, , body]) => body.media_id)).size, 1, 'the same upload is read again');
+  assert.equal(server.sent.filter(([what]) => what === 'stage').length, 1, 'the bytes are sent once');
+  // A table, then one note per cell refused: the table's preview stands, and the refusal is said there.
+  await dialog.getByRole('button', { name: 'Back' }).first().click();
+  await choose(page, dialog, fixture('values.tsv', 'text/tab-separated-values'));
+  await dialog.getByText('1 table', { exact: true }).waitFor({ timeout: 10_000 });
+  await dialog.getByRole('radio', { name: 'One note per cell' }).click();
+  await dialog.getByText(/This file makes 6,000 objects/u).waitFor({ timeout: 10_000 });
+  assert.equal(await dialog.locator('[data-board-import="preview"]').count(), 1);
+  await dialog.getByText('1 table', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await dialog.getByRole('radio', { name: 'A table' }).isChecked(), true);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the file step goes back to the sources; the reading row leaves the file out; the reading is said as it starts', async (t) => {
+  let release;
+  const server = serverOf({ 'flow.drawio': [() => new Promise((done) => { release = () => done(DRAWIO); })] });
+  const { page, context, failures } = await open(await sharedChromium(t), { server });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await dialog.getByRole('radio', { name: /^draw\.io/u }).check();
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await dialog.locator('[data-board-import="file"]').waitFor({ timeout: 5_000 });
+  await dialog.getByRole('button', { name: 'Back' }).first().click();
+  await dialog.locator('[data-board-import="source"]').waitFor({ timeout: 5_000 });
+  await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
+  await dialog.locator('[aria-live="polite"]', { hasText: 'Reading …' }).waitFor({ timeout: 10_000 });
+  await dialog.getByRole('button', { name: 'Leave flow.drawio out' }).click();
+  await dialog.locator('[data-board-import="file"]').waitFor({ timeout: 5_000 });
+  release();
+  assert.equal(await dialog.locator('[data-board-import="preview"]').count(), 0, 'the answer that comes later is let fall');
   assert.deepEqual(failures, []);
 });
 
@@ -374,7 +560,11 @@ test('chromium: on a phone Import … is under ＋, and the dialog fills the scr
   const box = await dialog.boundingBox();
   assert.ok(box.width >= 380, `the dialog is ${box.width} wide on a phone`);
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
-  await dialog.getByRole('button', { name: 'Bring in 9 objects' }).waitFor({ timeout: 10_000 });
+  // On a phone the primary stands in the bar beside the title: its short label keeps the title on one line.
+  await dialog.getByRole('button', { name: 'Bring in', exact: true }).waitFor({ timeout: 10_000 });
+  const title = await dialog.getByRole('heading', { name: 'Bring a board in' }).evaluate((h) => h.getClientRects().length === 1 && h.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(h).lineHeight));
+  assert.equal(title, true, 'the title stays on one line');
+  await dialog.getByText('Nothing is made until you bring it in.').filter({ visible: true }).waitFor({ timeout: 5_000 });
   // A full-screen dialog has no foot: the way back of the step stands in its body.
   await dialog.getByRole('button', { name: 'Back', exact: true }).click();
   await dialog.locator('[data-board-import="file"]').waitFor({ timeout: 5_000 });

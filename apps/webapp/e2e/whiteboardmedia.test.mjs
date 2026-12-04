@@ -25,6 +25,7 @@ import { Board, Doc } from '@hubtask/whiteboard';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
+import { pdfOf } from './pdf.mjs';
 import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -40,27 +41,6 @@ const boardOf = (elements, writable = true) => ({
   scene_bytes: JSON.stringify(elements).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z',
   updated_by: OTHER.id, updated_at: '2026-12-02T09:00:00Z', version: 1, scene_version: 2,
 });
-
-/** A minimal PDF of n pages, each with its number in large type. */
-function pdfOf(n) {
-  const objects = ['', '<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
-  const kids = [];
-  for (let i = 0; i < n; i += 1) {
-    const at = 4 + i * 2;
-    const stream = `BT /F1 96 Tf 150 450 Td (Page ${i + 1}) Tj ET`;
-    kids.push(`${at} 0 R`);
-    objects[at] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${at + 1} 0 R >>`;
-    objects[at + 1] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
-  }
-  objects[2] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`;
-  let out = '%PDF-1.4\n';
-  const offsets = [];
-  for (let k = 1; k < objects.length; k += 1) { offsets[k] = out.length; out += `${k} 0 obj\n${objects[k]}\nendobj\n`; }
-  const xref = out.length;
-  out += `xref\n0 ${objects.length}\n0000000000 65535 f \n${offsets.slice(1).map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
-  out += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(out, 'latin1').toString('base64');
-}
 
 /**
  * The media of this walk's workspace: staging, the bytes, the confirmation that judges the type,
