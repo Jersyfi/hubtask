@@ -80,6 +80,8 @@
   /** Whether the hub takes the template's sample entries too, offered on its first take only. */
   let withSamples = $state(false);
   let plan = $state<ConfigTemplatePlan>();
+  /** Whether the bundle shown was chosen from the bundle list, so its preview opens on its head. */
+  let isChosenFromList = $state(false);
   /** The plan shown is the workspace's part, which this place's waits on; its own follows it. */
   let isWorkspaceFirst = $state(false);
   let take = $state<string[]>([]);
@@ -375,7 +377,7 @@
           <p class="quiet busy"><Spinner label={t('app.templates.planning')} /> <span>{t('app.templates.planning')}</span></p>
         {/if}
         {#if plan && isBundle && hubId && needed.length === 0 && plan.refusals.length === 0}
-          <BundlePlan {hubId} {plan} {chosen} {choices} levels={levelRows.inUse} types={entryTypes.all} {nameOf} onchoose={(next) => void start(next)} />
+          <BundlePlan {hubId} {plan} {chosen} {choices} levels={levelRows.inUse} types={entryTypes.all} {nameOf} opensOnHead={isChosenFromList} onchoose={(next) => { isChosenFromList = true; void start(next); }} />
           <PlanReach reach={plan.reach} />
           {#if needsAcknowledge(plan.flags)}
             <Checkbox label={t('app.changes.acknowledge')} checked={acknowledged}

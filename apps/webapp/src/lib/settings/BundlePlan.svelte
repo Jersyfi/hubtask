@@ -9,6 +9,7 @@
   // first take back, so none carries a checkbox (P-05). Below `expanded` the list and the preview
   // are two steps.
 
+  import { tick, untrack } from 'svelte';
   import { Button, Disclosure, Icon, LevelChip, ProductTile } from '@hubtask/design-system/components';
   import { labelTokens } from '@hubtask/design-system';
   import type { ConfigTemplate, ConfigTemplatePlan, EntryType, Level } from '@hubtask/sync-engine';
@@ -35,9 +36,11 @@
     types: readonly EntryType[];
     nameOf: (template: ConfigTemplate) => string;
     onchoose: (template: ConfigTemplate) => void;
+    /** Drawn anew for a bundle chosen from the list: in steps, the focus starts on the preview's head. */
+    opensOnHead?: boolean;
   }
 
-  const { hubId, plan, chosen, choices, levels, types, nameOf, onchoose }: Props = $props();
+  const { hubId, plan, chosen, choices, levels, types, nameOf, onchoose, opensOnHead = false }: Props = $props();
 
   const hub = $derived(containers.find(hubId));
   const sheet = $derived(bundleSheet(plan));
@@ -85,15 +88,31 @@
     return t(words.code, { section: t(words.section), key: words.module ? t(words.module) : words.key });
   };
 
+  /** The preview's head and the list: where the focus goes when a step hides the control that held it. */
+  let previewHead = $state<HTMLElement | null>(null);
+  let packages = $state<HTMLElement | null>(null);
+  async function toStep(next: 'list' | 'preview') {
+    const wasStepped = isStepped;
+    step = next;
+    if (!wasStepped) return;
+    await tick();
+    if (next === 'preview') previewHead?.focus();
+    else packages?.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+  }
+
+  $effect(() => {
+    if (untrack(() => opensOnHead && isStepped)) previewHead?.focus();
+  });
+
   function choose(next: ConfigTemplate) {
-    step = 'preview';
+    void toStep('preview');
     if (next.key !== chosen.key) onchoose(next);
   }
 </script>
 
 <div class="bundle" data-bundle-plan data-stepped={isStepped ? step : undefined} data-listed={offered.length > 1 ? '' : undefined}>
   {#if offered.length > 1}
-    <nav class="packages" aria-label={t('app.bundles.packages')}>
+    <nav class="packages" aria-label={t('app.bundles.packages')} bind:this={packages}>
       <ul data-bundle-choose>
         {#each offered as each (each.key)}
           <li>
@@ -109,9 +128,9 @@
 
   <div class="preview">
     {#if isStepped}
-      <span class="back"><Button tone="subtle" size="sm" icon="chevron-left" onclick={() => (step = 'list')}>{t('app.bundles.all_packages')}</Button></span>
+      <span class="back"><Button tone="subtle" size="sm" icon="chevron-left" onclick={() => void toStep('list')}>{t('app.bundles.all_packages')}</Button></span>
     {/if}
-    <div class="which">
+    <div class="which" tabindex="-1" bind:this={previewHead}>
       {#if hub}<ContainerMark look={hub} size="sm" hasDefaultTile /><span class="hub">{hub.name}</span>{/if}
       <span class="arrow" aria-hidden="true"><Icon name="arrow-left" size="sm" /></span>
       <b class="name">{nameOf(chosen)}</b>
@@ -259,6 +278,7 @@
   .preview { display: grid; gap: var(--sp-200); min-inline-size: 0; }
   .back { justify-self: start; }
   .which { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
+  .which:focus { outline: none; }
   .hub { color: var(--text-secondary); }
   .arrow { display: inline-flex; color: var(--text-subtle); }
   .name { font-weight: var(--fw-semibold); }

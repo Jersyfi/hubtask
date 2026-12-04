@@ -35,6 +35,7 @@ const template = (key, name, taken) => ({
 });
 const SCRUM = template('scrum', 'Scrum team', null);
 const KANBAN = template('kanban', 'Kanban team', 1);
+const LEAN = template('lean', 'Lean team', null);
 
 const change = (section, key, op, before, after) => ({ path: `${section}.${key}`, section, key, op, fields: [], before, after });
 /** The plan the server answers with add_only for a hub that uses Workflows' Types and forms and Time. */
@@ -57,7 +58,7 @@ const PLAN = {
   document: { modules: { planning: { switch: 'ON' }, workflows: { switch: 'ON' }, time: { switch: 'ON' } } },
 };
 
-function backend(plan = PLAN) {
+function backend(plan = PLAN, more = []) {
   let taken = false;
   const states = () => [
     { module: 'WORKFLOWS', on: true, source: 'WORKSPACE', options: [], bundle: taken ? 'scrum@1' : null },
@@ -67,9 +68,10 @@ function backend(plan = PLAN) {
   return (method, path, query) => {
     if (path === '/levels' && method === 'GET') return { json: { data: [...SCRUM_LEVELS, TASK], release_waiting: false } };
     if (path === '/config/templates' && method === 'GET') {
-      return { json: { data: query.get('hub_id') === HUB.id ? [{ ...SCRUM, taken_version: taken ? 1 : null }, KANBAN] : [] } };
+      return { json: { data: query.get('hub_id') === HUB.id ? [{ ...SCRUM, taken_version: taken ? 1 : null }, KANBAN, ...more] : [] } };
     }
     if (path === `/config/templates/${SCRUM.key}:plan` && method === 'POST') return { json: plan };
+    if (more.some((each) => path === `/config/templates/${each.key}:plan`) && method === 'POST') return { json: { ...plan, template: `${path.split('/')[3].split(':')[0]}@1` } };
     if (path === '/config:apply' && method === 'POST') {
       taken = true;
       return { json: { state: 'APPLIED' } };
@@ -79,8 +81,8 @@ function backend(plan = PLAN) {
   };
 }
 
-async function sheet(browser, size = {}, plan = PLAN) {
-  const walk = await productWalk(browser, { modules: ['WORKFLOWS', 'PLANNING', 'TIME'], answer: backend(plan), ...size });
+async function sheet(browser, size = {}, plan = PLAN, more = []) {
+  const walk = await productWalk(browser, { modules: ['WORKFLOWS', 'PLANNING', 'TIME'], answer: backend(plan, more), ...size });
   await walk.page.goto(`${served.origin}/hubs/${HUB.id}/settings/template`);
   const planned = walk.page.waitForResponse((response) => response.url().endsWith(`/config/templates/${SCRUM.key}:plan`), { timeout: 10_000 });
   // A phone shows no verb in the row: the row itself opens the template (PS-6).
@@ -181,5 +183,21 @@ test('chromium: the bundle names what it adds in words: Types and forms, the tem
   assert.match(text, /Pages \(1\) How this team works in sprints/);
   assert.doesNotMatch(text, /"|counts|how_we_work|assignment/, 'a block is listed by its key');
   assert.equal(await walk.dialog.locator('[data-template-samples]').count(), 0, 'a bundle on a hub in use offers sample entries');
+  assert.deepEqual(walk.errors(), []);
+});
+
+// Below `expanded` the bundles and the preview are two steps: a step that hides the control the
+// focus was on hands the focus to the new step's head, never to a fallback.
+test('chromium: 768 × 1024, choosing a bundle or All bundles moves the focus to the step it opens', async (t) => {
+  const walk = await sheet(await sharedChromium(t), { width: 768, height: 1024 }, PLAN, [LEAN]);
+  t.after(walk.close);
+  const { page, dialog } = walk;
+  await dialog.getByRole('button', { name: 'All bundles' }).click();
+  const current = dialog.getByRole('navigation').getByRole('button', { name: 'Scrum team' });
+  await current.waitFor({ timeout: 5_000 });
+  assert.equal(await current.evaluate((element) => element === document.activeElement), true, 'the list opens on the bundle it showed');
+  await dialog.getByRole('navigation').getByRole('button', { name: 'Lean team' }).press('Enter');
+  await dialog.locator('[data-bundle-summary]').waitFor({ timeout: 5_000 });
+  assert.match(await page.evaluate(() => document.activeElement?.textContent ?? ''), /Lean team/, 'the preview opens on its head, which names the bundle');
   assert.deepEqual(walk.errors(), []);
 });
