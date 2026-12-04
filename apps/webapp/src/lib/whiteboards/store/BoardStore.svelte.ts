@@ -380,8 +380,7 @@ export class BoardStore {
     this.#measure = measure;
     this.#navigate = navigate;
     this.writable = board.writable;
-    // Plain objects, not the page's reactive ones: a copy made before the live document clones them.
-    this.#saved = $state.snapshot(board.elements ?? []) as Element[];
+    this.#saved = (board.elements ?? []) as Element[];
     this.#savedCovers = savedCovers(this.#saved);
     this.scene = new LiveScene(this.#saved, !this.writable);
     this.elements = this.scene.elements;
@@ -2054,9 +2053,18 @@ export class BoardStore {
    * left out, and the person told once (§10.2).
    */
   copied(ids: readonly string[]): Copied {
-    const copied = copy(this.elements, ids, this.covered);
-    if (copy(this.elements, ids).elements.length > copied.elements.length) toast.show({ text: t('app.whiteboards.covered_left_out') });
+    const elements = this.#cloneable();
+    const copied = copy(elements, ids, this.covered);
+    if (copy(elements, ids).elements.length > copied.elements.length) toast.show({ text: t('app.whiteboards.covered_left_out') });
     return copied;
+  }
+
+  /**
+   * The objects as a copy may clone them: while the saved scene is drawn they are the page's
+   * reactive ones, which a clone refuses, taken plain only then - never at the opening.
+   */
+  #cloneable(): readonly Element[] {
+    return this.scene.holdsSaved ? ($state.snapshot(this.elements) as Element[]) : this.elements;
   }
 
   duplicate(): void {
@@ -2074,7 +2082,7 @@ export class BoardStore {
    * Answers each original's copy.
    */
   #copyHere(ids: readonly string[], offset: number): Map<string, string> {
-    const copied = copy(this.elements, ids);
+    const copied = copy(this.#cloneable(), ids);
     const area = bounds(copied.elements);
     if (!area) return new Map();
     const pasted = paste(copied, { x: (area.left + area.right) / 2 + offset, y: (area.top + area.bottom) / 2 + offset }, () => elementId());
