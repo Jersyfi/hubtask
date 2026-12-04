@@ -89,6 +89,8 @@ export const BOARD_SHORTCUTS: readonly Shortcut[] = [
   board('resize.far', 'chosen', ['Alt Shift ←↑↓→'], ['Alt+Shift+ArrowLeft', 'Alt+Shift+ArrowUp', 'Alt+Shift+ArrowRight', 'Alt+Shift+ArrowDown']),
   board('lock', 'chosen', ['⌘ Shift L', 'Ctrl Shift L'], ['Meta+Shift+L', 'Control+Shift+L']),
   board('menu.open', 'chosen', ['Shift F10', 'Menu'], ['Shift+F10', 'ContextMenu']),
+  board('vote.give', 'chosen', ['+'], ['+']),
+  board('vote.take', 'chosen', ['−'], ['-']),
   board('order.forward', 'chosen', [']'], [']']),
   board('order.backward', 'chosen', ['['], ['[']),
   board('order.front', 'chosen', ['Shift ]'], ['Shift+]']),

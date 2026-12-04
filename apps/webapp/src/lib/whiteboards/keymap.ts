@@ -9,8 +9,9 @@
  * arrows move the choice, with Alt they resize it, and with nothing chosen they move the board;
  * Shift+F10 opens the object's menu; `]` and `[` order the choice, with Shift to the front and the
  * back; Ctrl or ⌘ with G groups, with Shift+G ungroups; Delete takes it off; Enter edits or opens;
- * V votes, N puts a note, and a tool's letter chooses it. A reader's keys only look: choose all, open, the view,
- * and the select and hand tools.
+ * while a vote runs + and − give and take back a vote on the chosen object; N puts a note, and a
+ * tool's letter chooses it, V the select tool at every time (§10.2). A reader's keys only look:
+ * choose all, open, the view, and the select and hand tools.
  */
 
 import type { ElementKind, Order } from '@hubtask/whiteboard';
@@ -56,7 +57,6 @@ export type KeyAct =
   | { id: 'file.open' }
   | { id: 'history.undo' }
   | { id: 'history.redo' }
-  | { id: 'card.tick' }
   | { id: 'duplicate' }
   | { id: 'lock' }
   | { id: 'order'; how: Order }
@@ -73,7 +73,8 @@ export type KeyAct =
   | { id: 'menu.open' }
   | { id: 'remove' }
   | { id: 'edit' }
-  | { id: 'vote' }
+  | { id: 'vote.give' }
+  | { id: 'vote.take' }
   | { id: 'note.put' }
   | { id: 'tool.pick'; tool: DockTool }
   /** A key the board takes from the browser and that does nothing here. */
@@ -90,7 +91,7 @@ export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: bo
   }
   // Esc always leads back (W-3): a tool to select, a choice to none, then out to the dock.
   if (key.key === 'Escape') return does({ id: 'escape', leavesBoard: s.selected.length === 0 && s.tool === 'select' }, false);
-  if (key.key === ' ' && !(s.isWritable && s.chosen === 'CARD')) return does({ id: 'hand.hold' });
+  if (key.key === ' ') return does({ id: 'hand.hold' });
   const mod = key.ctrl || key.meta;
   const letter = key.key.toLowerCase();
   /** Ctrl or ⌘ with the letter, with Shift only where the table says so, never with Alt. */
@@ -121,13 +122,18 @@ export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: bo
   }
   if (command('z')) return does({ id: 'history.undo' });
   if (command('z', true) || command('y')) return does({ id: 'history.redo' });
-  if (key.key === ' ' && s.chosen === 'CARD') return does({ id: 'card.tick' });
   if (command('d') && s.selected.length > 0) return does({ id: 'duplicate' });
   if (command('l', true) && s.selected.length > 0) return does({ id: 'lock' });
   if (command('g') && s.selected.length > 1) return does({ id: 'group' });
   if (command('g', true) && s.selected.length > 0) return does({ id: 'ungroup' });
   // Too few chosen, the keys still are the board's, not the browser's find next and previous (§11.4).
   if (command('g') || command('g', true)) return does({ id: 'none' });
+  // By the character, before the order keys: on a German layout + is the key at `BracketRight`, and
+  // during a vote it votes there (§11.4, the conflicts).
+  if (s.isVoting && s.chosen !== undefined && !mod && !key.alt) {
+    if (key.key === '+') return does({ id: 'vote.give' });
+    if (key.key === '-' || key.key === '−') return does({ id: 'vote.take' });
+  }
   // By the key's place: Shift's character differs by layout, and Ctrl [ is the sidebar's (§11.4).
   const bracket = key.code === 'BracketRight' ? 'up' : key.code === 'BracketLeft' ? 'down' : undefined;
   if (bracket && !mod && !key.alt && s.selected.length > 0) {
@@ -140,7 +146,6 @@ export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: bo
   if ((key.key === 'Delete' || key.key === 'Backspace') && s.selected.length > 0) return does({ id: 'remove' });
   if (key.key === 'Enter' && s.chosen !== undefined) return does({ id: 'edit' });
   if (isModifiedLetter(key)) return undefined;
-  if (letter === 'v' && s.chosen !== undefined && s.isVoting) return does({ id: 'vote' });
   if (letter === 'n') return does({ id: 'note.put' });
   const tool = toolOfKey(key.key, false);
   return tool ? does({ id: 'tool.pick', tool }) : undefined;

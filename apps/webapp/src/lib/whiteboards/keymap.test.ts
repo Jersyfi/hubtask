@@ -27,10 +27,25 @@ test('Escape leads back and keeps the browser\'s act; out of the board once noth
   assert.deepEqual(act(key('Escape'), board({ selected: [], tool: 'STICKY' })), { id: 'escape', leavesBoard: false });
 });
 
-test('the space bar is the hand, except on a writer\'s chosen card, which it ticks', () => {
+test('the space bar is the hand, a chosen card too: §11.4 holds no key that ticks one', () => {
   assert.deepEqual(act(key(' ')), { id: 'hand.hold' });
-  assert.deepEqual(act(key(' '), board({ chosen: 'CARD' })), { id: 'card.tick' });
+  assert.deepEqual(act(key(' '), board({ chosen: 'CARD' })), { id: 'hand.hold' });
   assert.deepEqual(act(key(' '), board({ chosen: 'CARD', isWritable: false })), { id: 'hand.hold' });
+});
+
+test('while a vote runs + and − give and take back a vote on the chosen object; otherwise ] orders (§10.2, §11.4)', () => {
+  const voting = board({ isVoting: true });
+  assert.deepEqual(act(key('+', { shift: true, code: 'Equal' }), voting), { id: 'vote.give' });
+  assert.deepEqual(act(key('-', { code: 'Minus' }), voting), { id: 'vote.take' });
+  // A German layout: + is the key at BracketRight, - the one at Slash.
+  assert.deepEqual(act(key('+', { code: 'BracketRight' }), voting), { id: 'vote.give' }, 'a German + ordered during a vote');
+  assert.deepEqual(act(key('-', { code: 'Slash' }), voting), { id: 'vote.take' });
+  assert.deepEqual(act(key('+', { code: 'BracketRight' })), { id: 'order', how: 'forward' }, 'a German + did not order outside a vote');
+  assert.equal(act(key('+', { shift: true, code: 'Equal' })), undefined, '+ acted outside a vote');
+  assert.equal(act(key('+', { shift: true, code: 'Equal' }), board({ isVoting: true, selected: [], chosen: undefined })), undefined, '+ voted with nothing chosen');
+  assert.deepEqual(act(key('+', { ctrl: true })), { id: 'view.zoom_in' }, 'Ctrl + stopped zooming');
+  assert.deepEqual(act(key('-', { meta: true }), voting), { id: 'view.zoom_out' }, '⌘ − voted');
+  assert.equal(act(key('+', { shift: true, code: 'Equal' }), board({ isVoting: true, isWritable: false })), undefined, 'a reader voted');
 });
 
 test('a reader chooses all, opens a card or a file, and changes nothing', () => {
@@ -51,7 +66,7 @@ test('a reader keeps the select and hand tools and no other (§11.6)', () => {
   assert.deepEqual(act(key('H'), reader), { id: 'tool.pick', tool: 'HAND' });
   assert.equal(act(key('v', { ctrl: true }), reader), undefined, 'Ctrl+V pastes nothing for a reader');
   assert.equal(act(key('h', { alt: true }), reader), undefined);
-  assert.deepEqual(act(key('v'), board({ isWritable: false, isVoting: true })), { id: 'tool.pick', tool: 'select' }, 'a reader does not vote');
+  assert.deepEqual(act(key('v'), board({ isWritable: false, isVoting: true })), { id: 'tool.pick', tool: 'select' });
 });
 
 test('a writer undoes, redoes, duplicates, locks, nudges, removes and edits', () => {
@@ -73,8 +88,8 @@ test('a writer undoes, redoes, duplicates, locks, nudges, removes and edits', ()
   assert.equal(act(key('Enter'), board({ selected: ['a', 'b'], chosen: undefined })), undefined, 'several chosen are not edited');
 });
 
-test('V votes during a vote and chooses select otherwise; N puts a note; a tool\'s letter chooses it; nothing while editing', () => {
-  assert.deepEqual(act(key('v'), board({ isVoting: true })), { id: 'vote' });
+test('V chooses select, during a vote too (S-13); N puts a note; a tool\'s letter chooses it; nothing while editing', () => {
+  assert.deepEqual(act(key('v'), board({ isVoting: true })), { id: 'tool.pick', tool: 'select' });
   assert.deepEqual(act(key('v')), { id: 'tool.pick', tool: 'select' });
   assert.deepEqual(act(key('N')), { id: 'note.put' });
   for (const each of DOCK.flatMap((group) => group.tools).filter((tool) => tool.key !== 'N' && tool.key !== 'V')) {
@@ -84,7 +99,6 @@ test('V votes during a vote and chooses select otherwise; N puts a note; a tool\
   assert.equal(act(key('r', { alt: true })), undefined, 'a key with Alt is no tool');
   assert.equal(act(key('N', { shift: true })), undefined, 'Shift+N is not in §11.4\'s table');
   assert.equal(act(key('n', { alt: true })), undefined, 'Alt+N is not in §11.4\'s table');
-  assert.equal(act(key('V', { shift: true }), board({ isVoting: true })), undefined, 'Shift+V does not vote');
   assert.equal(act(key('Delete'), board({ isEditing: true })), undefined, 'the field takes the keys');
 });
 

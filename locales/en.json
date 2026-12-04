@@ -7054,6 +7054,8 @@
   "app.shortcuts.board_resize_step": "Resize by 10",
   "app.shortcuts.board_resize_far": "Resize by 50",
   "app.shortcuts.board_menu_open": "The object's menu",
+  "app.shortcuts.board_vote_give": "Give a vote, while a vote runs",
+  "app.shortcuts.board_vote_take": "Take a vote back",
   "app.shortcuts.board_field_line": "New line",
   "app.shortcuts.board_field_done": "Done, the object stays chosen",
   "app.shortcuts.board_field_child": "Done, and a connected child, in a note or a shape",

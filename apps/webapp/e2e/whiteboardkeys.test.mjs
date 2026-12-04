@@ -514,7 +514,7 @@ test('chromium: no key outside the table acts on the board (§11.4)', async (t) 
   const note = () => canvas.locator('g.sticky > path').first().evaluate((path) => { const b = path.getBBox(); return `${b.x} ${b.y}`; });
   const before = { view: await canvas.getAttribute('viewBox'), objects: await canvas.locator('g.object').count(), chosen: await canvas.locator('g.object.chosen').count(), note: await note() };
   // Letters and figures the table does not hold, alone and with Shift or Alt. Q, S, / and ? stay
-  // the page's (the conflicts table); V votes and Space ticks a card are stage G's (build-plan.md §4).
+  // the page's (the conflicts table).
   // Ctrl or ⌘ with a letter of the table, with a modifier the table does not give it, and Ctrl or ⌘
   // with an arrow, which no row of §11.4 holds.
   for (const key of ['b', 'g', 'i', 'j', 'k', 'o', 'u', 'w', 'x', 'y', 'z', '1', '2', 'Shift+N', 'Alt+R', 'Home', 'End', 'PageDown',

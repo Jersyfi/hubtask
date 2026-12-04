@@ -7054,6 +7054,8 @@
   "app.shortcuts.board_resize_step": "Größe um 10 ändern",
   "app.shortcuts.board_resize_far": "Größe um 50 ändern",
   "app.shortcuts.board_menu_open": "Menü des Objekts",
+  "app.shortcuts.board_vote_give": "Eine Stimme geben, während abgestimmt wird",
+  "app.shortcuts.board_vote_take": "Eine Stimme zurücknehmen",
   "app.shortcuts.board_field_line": "Neue Zeile",
   "app.shortcuts.board_field_done": "Fertig, das Objekt bleibt gewählt",
   "app.shortcuts.board_field_child": "Fertig, und ein verbundenes Kind, in einer Notiz oder Form",

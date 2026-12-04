@@ -6,7 +6,8 @@
   // what the viewport shows is drawn. The gesture under way is the store's, for the bar.
   //
   // The keyboard reaches everything (research §4.7): Tab and Shift+Tab walk the objects, the
-  // arrows move the chosen one, N puts a sticky note in the middle, Enter edits its words, V votes,
+  // arrows move the chosen one, N puts a sticky note in the middle, Enter edits its words, + and −
+  // vote during a vote,
   // Ctrl or ⌘ with C, X, V and D copy, cut, paste and duplicate, Delete takes it off; the choice is
   // announced.
   import { onDestroy, untrack } from 'svelte';
@@ -372,7 +373,6 @@
       case 'file.open': if (chosen) void store.openFile(chosen.media_id); break;
       case 'history.undo': store.undo(); break;
       case 'history.redo': store.redo(); break;
-      case 'card.tick': if (chosen) void store.tick(chosen); break;
       case 'duplicate': store.duplicate(); break;
       case 'lock': store.lockAll(store.selected.map((id) => store.byId.get(id)).filter((e): e is Element => !!e)); break;
       case 'order': store.order(act.how); break;
@@ -396,7 +396,8 @@
       }
       case 'remove': store.remove(); break;
       case 'edit': if (chosen) store.edit(chosen.id); break;
-      case 'vote': if (chosen) sessionState.vote(chosen.id); break;
+      case 'vote.give': if (chosen) sessionState.vote(chosen.id); break;
+      case 'vote.take': if (chosen) sessionState.unvote(chosen.id); break;
       case 'note.put': { const id = store.put('STICKY', store.landing(), {}, true); if (id) store.edit(id); break; }
       case 'tool.pick': store.pickTool(act.tool, false); break;
     }
