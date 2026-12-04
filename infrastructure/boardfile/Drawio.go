@@ -240,26 +240,87 @@ func number(attributes []xml.Attr, local string) float64 {
 	return coordinate(value)
 }
 
-// drawioStyle is a cell's style: its `key=value` pairs and its first bare token, which names the
-// style of the shape.
+// drawioStyle is what the reader takes of a cell's style: its first bare token, which names the
+// style of the shape, and the value of each `key=value` it reads, the last where a key is given
+// again. Every other member is passed over, so that a style costs nothing beyond its own text
+// however many keys it names.
 type drawioStyle struct {
-	values map[string]string
-	bare   string
+	bare, shape, html, opacity, image, container, rotation string
+	fillColor, strokeColor, fontColor, fontSize, align     string
+	strokeWidth, dashed, dashPattern, rounded, arcSize     string
+	edgeStyle, elbow, curved, startArrow, endArrow         string
+	hasStartArrow, hasEndArrow                             bool
 }
 
 func styleOf(style string) drawioStyle {
-	out := drawioStyle{values: map[string]string{}}
+	var out drawioStyle
 	for part := range strings.SplitSeq(style, ";") {
-		if key, value, ok := strings.Cut(part, "="); ok {
-			out.values[key] = value
-		} else if out.bare == "" && part != "" {
-			out.bare = part
+		key, value, ok := strings.Cut(part, "=")
+		if !ok {
+			if out.bare == "" && part != "" {
+				out.bare = part
+			}
+			continue
+		}
+		if place := out.member(key); place != nil {
+			*place = value
 		}
 	}
 	return out
 }
 
-func (s drawioStyle) is(name string) bool { return s.bare == name || s.values["shape"] == name }
+// member answers the place of a key the reader reads; nil for any other.
+func (s *drawioStyle) member(key string) *string {
+	switch key {
+	case "shape":
+		return &s.shape
+	case "html":
+		return &s.html
+	case "opacity":
+		return &s.opacity
+	case "image":
+		return &s.image
+	case "container":
+		return &s.container
+	case "rotation":
+		return &s.rotation
+	case "fillColor":
+		return &s.fillColor
+	case "strokeColor":
+		return &s.strokeColor
+	case "fontColor":
+		return &s.fontColor
+	case "fontSize":
+		return &s.fontSize
+	case "align":
+		return &s.align
+	case "strokeWidth":
+		return &s.strokeWidth
+	case "dashed":
+		return &s.dashed
+	case "dashPattern":
+		return &s.dashPattern
+	case "rounded":
+		return &s.rounded
+	case "arcSize":
+		return &s.arcSize
+	case "edgeStyle":
+		return &s.edgeStyle
+	case "elbow":
+		return &s.elbow
+	case "curved":
+		return &s.curved
+	case "startArrow":
+		s.hasStartArrow = true
+		return &s.startArrow
+	case "endArrow":
+		s.hasEndArrow = true
+		return &s.endArrow
+	}
+	return nil
+}
+
+func (s drawioStyle) is(name string) bool { return s.bare == name || s.shape == name }
 
 // drawioPictures are the pictures of a file's image cells: each address decoded once, within the
 // bounds of all of them; found counts the cells that carry one.
@@ -383,7 +444,7 @@ func (r *reading) drawioObjects(p *drawioPage, pictures *drawioPictures) ([]doma
 				r.report.Add(domain.ReportGroupFlattened, e.ID)
 			}
 		}
-		if opacity, err := strconv.ParseFloat(styles[i].values["opacity"], 64); err == nil && opacity < 100 {
+		if opacity, err := strconv.ParseFloat(styles[i].opacity, 64); err == nil && opacity < 100 {
 			r.report.Add(domain.ReportOpacityDropped, e.ID)
 		}
 		out = append(out, e)
@@ -398,7 +459,7 @@ func parentIsEdge(cells []drawioCell, at map[string]int, parent string) bool {
 
 // drawioWords are a cell's value as a board's words: HTML where its style says so.
 func (r *reading) drawioWords(value string, style drawioStyle, id string) string {
-	if style.values["html"] != "1" || !strings.ContainsAny(value, "<&") {
+	if style.html != "1" || !strings.ContainsAny(value, "<&") {
 		return r.words(value, id)
 	}
 	words, rich, cut := htmlWords(strings.NewReader(value))
@@ -425,41 +486,40 @@ var drawioOutlines = map[string]domain.Shape{
 // drawioVertex makes a vertex's object; false for a picture it cannot carry, which is reported.
 func (r *reading) drawioVertex(c drawioCell, style drawioStyle, id string, x, y float64, pictures *drawioPictures) (domain.Element, bool, error) {
 	out := domain.Element{ID: id, X: x, Y: y, Width: max(0, c.width), Height: max(0, c.height)}
-	values := style.values
 	switch {
 	case style.is("text"):
-		out.Kind, out.Colour = domain.KindText, r.drawioColour(values["fontColor"], false, id).token
-	case style.is("swimlane") || values["container"] == "1":
-		out.Kind, out.Colour = domain.KindFrame, r.drawioColour(values["fillColor"], true, id).token
+		out.Kind, out.Colour = domain.KindText, r.drawioColour(style.fontColor, false, id).token
+	case style.is("swimlane") || style.container == "1":
+		out.Kind, out.Colour = domain.KindFrame, r.drawioColour(style.fillColor, true, id).token
 		r.report.Add(domain.ReportContainerAsFrame, id)
 	case style.is("image"):
-		ref, err := r.drawioPicture(values["image"], pictures)
+		ref, err := r.drawioPicture(style.image, pictures)
 		if err != nil || ref == "" {
 			return domain.Element{}, false, err
 		}
 		out.Kind, out.Media = domain.KindImage, shared.ID(ref)
 	default:
 		out.Kind, out.Shape = domain.KindShape, r.drawioOutline(style, id)
-		if fill := r.drawioColour(values["fillColor"], true, id); fill.none {
+		if fill := r.drawioColour(style.fillColor, true, id); fill.none {
 			out.Fill = domain.FillNone
 		} else {
 			out.Colour = fill.token
 		}
-		out.StrokeColour = r.drawioColour(values["strokeColor"], false, id).token
+		out.StrokeColour = r.drawioColour(style.strokeColor, false, id).token
 	}
 	if out.Kind != domain.KindImage {
 		out.Text = r.drawioWords(c.value, style, id)
-		if size, err := strconv.ParseFloat(values["fontSize"], 64); err == nil {
+		if size, err := strconv.ParseFloat(style.fontSize, 64); err == nil {
 			out.TextSize = r.textSize(size, id)
 		}
 	}
 	if out.Kind == domain.KindShape || out.Kind == domain.KindText {
-		out.TextAlign = aligns[values["align"]]
+		out.TextAlign = aligns[style.align]
 	}
 	if out.Kind == domain.KindShape || out.Kind == domain.KindFrame {
-		r.drawioLine(&out, values)
+		r.drawioLine(&out, style)
 	}
-	if rotation, err := strconv.ParseFloat(values["rotation"], 64); err == nil {
+	if rotation, err := strconv.ParseFloat(style.rotation, 64); err == nil {
 		r.turn(&out, rotation)
 	}
 	return out, true, nil
@@ -468,7 +528,7 @@ func (r *reading) drawioVertex(c drawioCell, style drawioStyle, id string, x, y 
 // drawioOutline is the outline a vertex's style names; one the board lacks is a rectangle, counted
 // with its name (outline_replaced).
 func (r *reading) drawioOutline(style drawioStyle, id string) domain.Shape {
-	values, shape := style.values, style.values["shape"]
+	shape := style.shape
 	switch {
 	case style.is("ellipse"):
 		return domain.ShapeEllipse
@@ -481,9 +541,9 @@ func (r *reading) drawioOutline(style drawioStyle, id string) domain.Shape {
 	case shape != "" && shape != "rectangle" && shape != "rect":
 		r.report.AddSource(domain.ReportOutlineReplaced, shape)
 		return domain.ShapeRectangle
-	case values["rounded"] == "1" && values["arcSize"] == "50":
+	case style.rounded == "1" && style.arcSize == "50":
 		return domain.ShapePill
-	case values["rounded"] == "1":
+	case style.rounded == "1":
 		return domain.ShapeRounded
 	}
 	return domain.ShapeRectangle
@@ -498,13 +558,13 @@ func (r *reading) drawioColour(value string, fill bool, id string) colour {
 }
 
 // drawioLine reads a line's width, dashes and dots.
-func (r *reading) drawioLine(out *domain.Element, values map[string]string) {
-	if width, err := strconv.ParseFloat(values["strokeWidth"], 64); err == nil && width > 0 {
+func (r *reading) drawioLine(out *domain.Element, style drawioStyle) {
+	if width, err := strconv.ParseFloat(style.strokeWidth, 64); err == nil && width > 0 {
 		out.StrokeWidth = r.lineWidth(width, 3, false, out.ID)
 	}
-	if values["dashed"] == "1" {
+	if style.dashed == "1" {
 		out.StrokeStyle = domain.StrokeDashed
-		if pattern := strings.TrimSpace(values["dashPattern"]); pattern == "1 1" || pattern == "1 2" {
+		if pattern := strings.TrimSpace(style.dashPattern); pattern == "1 1" || pattern == "1 2" {
 			out.StrokeStyle = domain.StrokeDotted
 		}
 	}
@@ -556,7 +616,7 @@ var drawioHeads = map[string]domain.Head{
 // ends at its points, else at the middle of the cell it names.
 func (r *reading) drawioEdge(cells []drawioCell, i int, id string, style drawioStyle, at map[string]int, idOf map[string]string,
 	x, y []float64, labels []string) domain.Element {
-	c, values := cells[i], style.values
+	c := cells[i]
 	end := func(name string, point domain.Point, has bool) (domain.Point, string) {
 		attached := idOf[name]
 		if has {
@@ -571,13 +631,13 @@ func (r *reading) drawioEdge(cells []drawioCell, i int, id string, style drawioS
 	finish, to := end(c.target, c.to, c.hasTo)
 	out := domain.Element{
 		ID: id, Kind: domain.KindConnector, X: start.X, Y: start.Y, Width: finish.X - start.X, Height: finish.Y - start.Y,
-		From: from, To: to, Colour: r.drawioColour(values["strokeColor"], false, id).token,
+		From: from, To: to, Colour: r.drawioColour(style.strokeColor, false, id).token,
 	}
-	edgeStyle := values["edgeStyle"]
+	edgeStyle := style.edgeStyle
 	switch {
-	case strings.Contains(strings.ToLower(edgeStyle), "elbow") || edgeStyle == "orthogonalEdgeStyle" || values["elbow"] != "":
+	case strings.Contains(strings.ToLower(edgeStyle), "elbow") || edgeStyle == "orthogonalEdgeStyle" || style.elbow != "":
 		out.Route = domain.RouteElbow
-	case values["curved"] == "1":
+	case style.curved == "1":
 		out.Route = domain.RouteCurved
 	default:
 		out.Route = domain.RouteStraight
@@ -586,13 +646,14 @@ func (r *reading) drawioEdge(cells []drawioCell, i int, id string, style drawioS
 		r.report.Add(domain.ReportRoutePointsDropped, id)
 	}
 	for _, head := range []struct {
-		name   string
+		value  string
+		set    bool
 		absent domain.Head
 		into   *domain.Head
-	}{{"startArrow", domain.HeadNone, &out.Start}, {"endArrow", domain.HeadArrow, &out.End}} {
-		value, set := values[head.name]
+	}{{style.startArrow, style.hasStartArrow, domain.HeadNone, &out.Start}, {style.endArrow, style.hasEndArrow, domain.HeadArrow, &out.End}} {
+		value := head.value
 		switch known, ok := drawioHeads[value]; {
-		case !set || value == "":
+		case !head.set || value == "":
 			*head.into = head.absent
 		case ok:
 			*head.into = known
@@ -603,9 +664,9 @@ func (r *reading) drawioEdge(cells []drawioCell, i int, id string, style drawioS
 	}
 	words := []string{r.drawioWords(c.value, style, id)}
 	out.Text = r.words(strings.TrimSpace(strings.Join(append(words, labels...), "\n")), id)
-	if size, err := strconv.ParseFloat(values["fontSize"], 64); err == nil {
+	if size, err := strconv.ParseFloat(style.fontSize, 64); err == nil {
 		out.TextSize = r.textSize(size, id)
 	}
-	r.drawioLine(&out, values)
+	r.drawioLine(&out, style)
 	return out
 }

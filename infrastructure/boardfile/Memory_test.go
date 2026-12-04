@@ -563,6 +563,11 @@ func xmlShapes() []xmlShape {
 	for i := range domain.MaxXMLAttributes - 1 {
 		fmt.Fprintf(&named, ` b%d=""`, i)
 	}
+	var keys strings.Builder
+	for i := range 1500 {
+		fmt.Fprintf(&keys, "k%d=;", i)
+	}
+	distinctKeys := keys.String()
 	emptyBoard := base64.StdEncoding.EncodeToString([]byte(`{"format":"hubtask.whiteboard","version":2,"elements":[]}`))
 	malformed, tooMany := "whiteboards.convert_file_malformed", "whiteboards.convert_too_many_elements"
 	return []xmlShape{
@@ -596,6 +601,8 @@ func xmlShapes() []xmlShape {
 		{"draw.io: objects of the most named attributes", repeated(drawio, `<object id="o"`+named.String()+`/>`, drawioEnd), ""},
 		{"draw.io: a cell's HTML of the whole size", whole(drawio+`<mxCell vertex="1" parent="1" style="html=1" value="&lt;b&gt;`, "x ", `"/>`+drawioEnd), ""},
 		{"draw.io: a style of the whole size", whole(drawio+`<mxCell vertex="1" parent="1" style="`, "a=b;", `"/>`+drawioEnd), ""},
+		{"draw.io: a style of distinct keys", numbered(drawio+`<mxCell vertex="1" parent="1" style="`, `k%d=;`, `"/>`+drawioEnd), ""},
+		{"draw.io: cells of styles of distinct keys", repeated(drawio, `<mxCell vertex="1" parent="1" style="`+distinctKeys+`"/>`, drawioEnd), ""},
 		{"draw.io: an edge's points", whole(drawio+`<mxCell edge="1" parent="1"><mxGeometry><Array as="points">`, "<mxPoint/>", `</Array></mxGeometry></mxCell>`+drawioEnd), ""},
 		{"draw.io: a diagram's text of the whole size", whole(`<mxfile><diagram>`, "A", `</diagram></mxfile>`), malformed},
 		{"a document type of the whole size", whole(`<!DOCTYPE svg [<!-- `, "v", ` -->]>`+svg+`</svg>`), "whiteboards.convert_file_unsafe"},
