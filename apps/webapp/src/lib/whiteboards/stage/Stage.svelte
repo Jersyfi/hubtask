@@ -431,7 +431,7 @@
     }
     event.clipboardData.setData('text/plain', JSON.stringify(store.copied(store.selected)));
     // With nothing copied, only the note that covered objects were left out speaks.
-    const count = copiedCount(store.selected, store.covered);
+    const count = copiedCount(store.chosenAll(), store.covered);
     if (count > 0) announcer.say(t('app.whiteboards.copied', { count: String(count) }));
     if (cut && store.writable) store.remove();
   }

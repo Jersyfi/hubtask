@@ -62,7 +62,11 @@ test('UC-CNV-05 check 6: a line outside the board names a covered note\'s words 
 });
 
 test('UC-CNV-05 check 6: a copy counts what it carries, never another person\'s covered note it left out', () => {
-  assert.equal(copiedCount(['a', 'b'], new Set()), 2);
-  assert.equal(copiedCount(['a', 'theirs'], new Set(['theirs'])), 1);
-  assert.equal(copiedCount(['theirs'], new Set(['theirs'])), 0, 'a copy of nothing counted the chosen note');
+  const note = (id: string) => ({ id, kind: 'STICKY' as const });
+  assert.equal(copiedCount([note('a'), note('b')], new Set()), 2);
+  assert.equal(copiedCount([note('a'), note('theirs')], new Set(['theirs'])), 1);
+  assert.equal(copiedCount([note('theirs')], new Set(['theirs'])), 0, 'a copy of nothing counted the chosen note');
+  const line = { id: 'line', kind: 'CONNECTOR' as const, from: 'theirs', to: 'a' };
+  assert.equal(copiedCount([line], new Set(['theirs'])), 0, 'a connector the copy leaves out with its covered end was counted');
+  assert.equal(copiedCount([line], new Set(['theirs'])), leftOut([line], new Set(['theirs'])).length);
 });

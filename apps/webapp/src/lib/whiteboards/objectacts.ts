@@ -189,7 +189,7 @@ export function runAct(store: BoardStore, id: string): void {
   const one = store.chosen;
   if (id === 'copy') {
     const text = JSON.stringify(store.copied(store.selected));
-    const count = copiedCount(store.selected, store.covered);
+    const count = copiedCount(store.chosenAll(), store.covered);
     void navigator.clipboard?.writeText(text).then(() => { if (count > 0) announcer.say(t('app.whiteboards.copied', { count: String(count) })); });
   } else if (id === 'comment') store.commentHere();
   else if (id === 'lock') store.lockAll(store.selected.map((each) => store.byId.get(each)).filter((e): e is Element => !!e));

@@ -73,8 +73,7 @@ export function shownWords(object: Pick<Element, 'id' | 'text' | 'covered_by'> |
  * object's cover, so no block ever becomes another board's words.
  */
 export function leftOut<T extends Pick<Element, 'id' | 'kind' | 'from' | 'to' | 'covered_by'>>(elements: readonly T[], covered: ReadonlySet<string>): T[] {
-  const isOut = (e: T) => covered.has(e.id) || (e.kind === 'CONNECTOR' && (covered.has(e.from ?? '') || covered.has(e.to ?? '')));
-  return elements.filter((e) => !isOut(e)).map((e) => {
+  return elements.filter((e) => !isLeftOut(e, covered)).map((e) => {
     if (e.covered_by === undefined) return e;
     const kept = { ...e };
     delete kept.covered_by;
@@ -82,9 +81,14 @@ export function leftOut<T extends Pick<Element, 'id' | 'kind' | 'from' | 'to' | 
   });
 }
 
-/** How many chosen objects a copy carries, the ones covered for this person left out: what the copy announces. */
-export function copiedCount(chosen: readonly string[], covered: ReadonlySet<string>): number {
-  return chosen.filter((id) => !covered.has(id)).length;
+/** Whether an object leaves the board without being covered for this person, or attached to one that is. */
+function isLeftOut(e: Pick<Element, 'id' | 'kind' | 'from' | 'to'>, covered: ReadonlySet<string>): boolean {
+  return covered.has(e.id) || (e.kind === 'CONNECTOR' && (covered.has(e.from ?? '') || covered.has(e.to ?? '')));
+}
+
+/** How many chosen objects a copy carries, those `leftOut` drops not counted: what the copy announces. */
+export function copiedCount(chosen: readonly Pick<Element, 'id' | 'kind' | 'from' | 'to'>[], covered: ReadonlySet<string>): number {
+  return chosen.filter((e) => !isLeftOut(e, covered)).length;
 }
 
 /** The objects with the covered ones' words as blocks, for a picture drawn as the screen draws them. */
