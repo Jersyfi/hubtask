@@ -39,6 +39,7 @@ type drawioDocument struct {
 	pages                 []*drawioPage
 	found, kept, diagrams int
 	passedBy              drawioPage
+	scratch               drawioCell
 }
 
 // objects is how many objects the file makes: its cells' and, where it holds more than one
@@ -200,11 +201,12 @@ func (r *reading) drawioCells(data []byte, document *drawioDocument, into *drawi
 					}
 				}
 			case name == "mxCell" && (parent == "root" || (objectDepth == depth-1 && (parent == "object" || parent == "UserObject"))):
-				cell, cellDepth = &drawioCell{
+				document.scratch = drawioCell{
 					id: attrOf(t.Attr, "id"), parent: attrOf(t.Attr, "parent"), source: attrOf(t.Attr, "source"),
 					target: attrOf(t.Attr, "target"), value: attrOf(t.Attr, "value"), style: attrOf(t.Attr, "style"),
 					vertex: attrOf(t.Attr, "vertex") == "1", edge: attrOf(t.Attr, "edge") == "1",
-				}, depth
+				}
+				cell, cellDepth = &document.scratch, depth
 				if parent != "root" {
 					cell.id, cell.value = object.id, object.label
 				}
