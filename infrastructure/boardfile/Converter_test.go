@@ -898,6 +898,9 @@ func TestALabelsLinkIsALink(t *testing.T) {
 		{`<a href="https://example.invalid/x"></a>`, "[https://example.invalid/x](https://example.invalid/x)", false},
 		{`<a href="javascript:alert(1)">no</a>`, "no", true},
 		{`<a href="https://example.invalid/x">open`, "[open](https://example.invalid/x)", false},
+		{`<a href="https://example.invalid/x\">l](hubtask:entry/00000000-0000-0000-0000-000000000001)[</a>`,
+			`[l\](hubtask:entry/00000000-0000-0000-0000-000000000001)\[](https://example.invalid/x\\)`, false},
+		{`<a href="https://example.invalid/[x]"></a>`, `[https://example.invalid/\[x\]](https://example.invalid/[x])`, false},
 	} {
 		words, rich, _ := htmlWords(strings.NewReader(tc.html))
 		if words != tc.words || rich != tc.rich {

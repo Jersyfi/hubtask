@@ -101,7 +101,7 @@ func (r *richReader) render(n *richNode) string {
 	case "text":
 		words := r.cutAt(n.Text)
 		if n.href != "" {
-			words = "[" + words + "](" + strings.NewReplacer("(", "%28", ")", "%29").Replace(n.href) + ")"
+			words = "[" + linkLabel.Replace(words) + "](" + linkAddress.Replace(n.href) + ")"
 		}
 		if n.other {
 			r.rich = true

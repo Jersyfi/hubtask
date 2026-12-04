@@ -31,8 +31,9 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 	skip := 0
 	// The link being written: where its label starts in out, and its address; -1 for none.
 	link, address := -1, ""
-	// The last token's text as written, and where it starts in out; -1 when the last was no text.
-	lastText, lastRaw := -1, ""
+	// The last token's text as written, where it starts in out, and whether it is a link's label;
+	// -1 when the last was no text.
+	lastText, lastRaw, lastLabel := -1, "", false
 	for {
 		kind := tokenizer.Next()
 		if kind == html.ErrorToken {
@@ -40,13 +41,13 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 		}
 		lastText = -1
 		if kind == html.TextToken && skip == 0 {
-			lastText, lastRaw = out.Len(), string(tokenizer.Raw())
+			lastText, lastRaw, lastLabel = out.Len(), string(tokenizer.Raw()), link >= 0
 		}
 		token := tokenizer.Token()
 		switch kind {
 		case html.TextToken:
 			if skip == 0 {
-				out.WriteString(spaces.ReplaceAllString(token.Data, " "))
+				out.WriteString(labelled(spaces.ReplaceAllString(token.Data, " "), link >= 0))
 			}
 		case html.StartTagToken, html.EndTagToken, html.SelfClosingTagToken:
 			start := kind != html.EndTagToken
@@ -98,7 +99,7 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 			written := out.String()
 			if lastText >= 0 {
 				kept := html.UnescapeString(cutMarkup.ReplaceAllString(lastRaw, ""))
-				written = written[:lastText] + spaces.ReplaceAllString(kept, " ")
+				written = written[:lastText] + labelled(spaces.ReplaceAllString(kept, " "), lastLabel)
 			}
 			return strings.ToValidUTF8(plainWords(written), ""), rich, true
 		}
@@ -106,15 +107,32 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 	return plainWords(out.String()), rich, false
 }
 
-// closeLink ends a link whose label starts at link: its address after the label, written with `(`
-// and `)` escaped, and the address as its label where it has none.
+// closeLink ends a link whose label starts at link: its address after the label, and the address
+// as its label where it has none.
 func closeLink(out *strings.Builder, link int, address string) {
 	if strings.TrimSpace(out.String()[link+1:]) == "" {
-		out.WriteString(address)
+		out.WriteString(linkLabel.Replace(address))
 	}
 	out.WriteString("](")
-	out.WriteString(strings.NewReplacer("(", "%28", ")", "%29").Replace(address))
+	out.WriteString(linkAddress.Replace(address))
 	out.WriteByte(')')
+}
+
+// A link's label and address as the board's Markdown writes them (specification.md §2.4): `\`,
+// `[` and `]` of a label escaped, so that its words cannot end it and start a link of their own; a
+// backslash of an address escaped, so that it cannot escape the closing `)`, and `(` and `)`
+// written `%28` and `%29`.
+var (
+	linkLabel   = strings.NewReplacer(`\`, `\\`, `[`, `\[`, `]`, `\]`)
+	linkAddress = strings.NewReplacer(`\`, `\\`, `(`, `%28`, `)`, `%29`)
+)
+
+// labelled answers words escaped as a link's label where they are one.
+func labelled(words string, label bool) string {
+	if label {
+		return linkLabel.Replace(words)
+	}
+	return words
 }
 
 // attribute answers a tag's attribute by its name.
