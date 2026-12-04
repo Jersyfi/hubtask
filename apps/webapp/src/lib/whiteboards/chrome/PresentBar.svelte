@@ -16,7 +16,14 @@
   const frame = $derived(store.frames[at]);
 
   // Presenting starts on ›, as the scene draws it, so Enter and Space step on at once.
-  onMount(() => document.querySelector<HTMLElement>('[data-board-presenting] [data-present-next]')?.focus());
+  const toNext = () => document.querySelector<HTMLElement>('[data-board-presenting] [data-present-next]')?.focus();
+  onMount(toNext);
+  // A pointer's click on ‹ leaves the focus on ›, so the space bar still steps on; a key's press
+  // (no click count) keeps it where the person put it.
+  const previous = (event: MouseEvent) => {
+    presenting.show(at - 1);
+    if (event.detail > 0) toNext();
+  };
 
   // A frame removed while presenting: its place shows the next, and none left ends presenting.
   $effect(() => {
@@ -34,7 +41,7 @@
 </script>
 
 <CanvasIsland corner="bottom-start" class="present-bar" label={t('app.whiteboards.presenting')} data-board-presenting>
-  <IconButton size="sm" icon="chevron-left" label={t('app.whiteboards.present_previous')} disabledReason={at === 0 ? t('app.whiteboards.present_first_already') : undefined} onclick={() => presenting.show(at - 1)} />
+  <IconButton size="sm" icon="chevron-left" label={t('app.whiteboards.present_previous')} disabledReason={at === 0 ? t('app.whiteboards.present_first_already') : undefined} onclick={previous} />
   <span class="words" aria-live="polite"><strong>{frame?.text || t('app.whiteboards.kind_frame')}</strong> · <span class="count">{t('app.whiteboards.present_count', { at: String(at + 1), count: String(count) })}</span></span>
   <IconButton size="sm" icon="chevron-right" label={t('app.whiteboards.present_next')} data-present-next disabledReason={at === count - 1 ? t('app.whiteboards.present_last_already') : undefined} onclick={() => presenting.show(at + 1)} />
   <BarSeam />
