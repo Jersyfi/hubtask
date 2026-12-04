@@ -82,11 +82,13 @@
   // A text's colour is its words' (`specification.md` §2.3, `color_token`; `specification-client.md` §11.3's row).
   const colourable = $derived(chosenAll.length > 0 && chosenAll.every((e) => e.kind === 'STICKY' || e.kind === 'SHAPE' || e.kind === 'STROKE' || e.kind === 'TEXT' || e.kind === 'FRAME'));
   const sizeable = $derived(!!chosen && SIZED_KINDS.has(chosen.kind));
+  const isCoveredForMe = $derived(chosenAll.some((e) => store.covered.has(e.id)));
   const row = $derived(kind ? barOf(kind, (id) => {
     if (id === 'colour' || id === 'shape.fill') return colourable;
     if (id === 'text.size') return sizeable || chosen?.kind === 'TABLE';
-    if (id === 'text.align') return sizeable;
-    if (id === 'text.bold' || id === 'text.italic' || id === 'text.list') return sizeable && !!chosen?.text;
+    // Words this person cannot see get no marks from them (§10.2).
+    if (id === 'text.align') return sizeable && !isCoveredForMe;
+    if (id === 'text.bold' || id === 'text.italic' || id === 'text.list') return sizeable && !!chosen?.text && !isCoveredForMe;
     if (id === 'task.make') return notesToTurn.length > 0;
     if (id === 'card.open') return !!(chosen && store.cardOf(chosen)?.available);
     if (id === 'arrange.align') return laidOut.length > 1 && laidOut.some((e) => !e.locked);
@@ -421,6 +423,8 @@
     position: absolute;
     inset-inline: var(--sp-100);
     inset-block: calc(var(--sp-200) + var(--density-control-md-min));
+    /* Below the session bar and *You follow …* where they stand under the islands (`--room-start`, the board's). */
+    inset-block-start: max(calc(var(--sp-200) + var(--density-control-md-min)), var(--room-start, calc(var(--sp-200) + var(--density-control-md-min))));
     pointer-events: none;
   }
   /* An open pane ends the room at its start, as `store.room()` ends it (2.4.11): the bar is never cut under it. */

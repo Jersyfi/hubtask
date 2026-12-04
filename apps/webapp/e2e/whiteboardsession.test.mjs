@@ -291,6 +291,11 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   const box = await hidden.boundingBox();
   await moderator.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await moderator.getByRole('application').locator('g.object.chosen:has([data-board-covered])').waitFor({ timeout: 5_000 });
+  // Words they cannot see get no marks from them: the bar offers no bold, italic, list or alignment.
+  const coveredBar = moderator.locator('[data-board-bar]');
+  await coveredBar.locator('[data-bar]').first().waitFor({ timeout: 5_000 });
+  const offered = await coveredBar.locator('[data-bar]').evaluateAll((parts) => parts.map((part) => part.getAttribute('data-bar')));
+  assert.deepEqual(offered.filter((id) => /^text\.(bold|italic|list|align)$/u.test(id)), [], `a covered note's bar offers marks on its words: ${offered.join(', ')}`);
   await moderator.keyboard.press('ControlOrMeta+c');
   await moderator.getByText('Covered notes of others were left out.', { exact: false }).first().waitFor({ timeout: 5_000 });
   await moderator.waitForFunction(async () => (await navigator.clipboard.readText()).includes('hubtask.whiteboard'), null, { timeout: 5_000 });
