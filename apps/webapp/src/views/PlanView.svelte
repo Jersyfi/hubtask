@@ -82,11 +82,11 @@
   import PlanViewPanel from '../lib/planning/PlanViewPanel.svelte';
   import { accounts } from '../lib/data/accounts.svelte.ts';
   import { items } from '../lib/data/items.svelte.ts';
-  import { entryTypes, rowMarkOf } from '../lib/data/entrytypes.svelte.ts';
+  import { entryTypes } from '../lib/data/entrytypes.svelte.ts';
   import { chosenColour, markOf } from '../lib/workspace/look.ts';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
   import { modules } from '../lib/data/modules.svelte.ts';
-  import { levelColourIn, levelLooks, portfolioLevelOf, showChoices, showLine, shownLevel } from '../lib/entries/viewshow.ts';
+  import { entryMark, levelColourIn, levelLooks, portfolioLevelOf, showChoices, showLine, shownLevel } from '../lib/entries/viewshow.ts';
   import { partsOfEach } from '../lib/data/entryparts.svelte.ts';
   import { partDays, spanOfParts } from '../lib/planning/partbars.ts';
   import { labelTokens } from '@hubtask/design-system';
@@ -414,10 +414,10 @@
   const lookOf = (id: string) => {
     const look = ladder.length > 0 ? looks.get(levelOf.get(id) ?? '') : undefined;
     const item = look ? itemOn.get(id) : undefined;
-    return (item ? rowMarkOf(entryTypes.all, item.type, item.entry_type ?? undefined) : undefined) ?? look;
+    return item ? entryMark(entryTypes.all, item, look) : look;
   };
   const itemOn = $derived(new Map(items.onTimeline(planId).map((each) => [each.id, each])));
-  const pick = (look: { readonly icon: IconName; readonly colorToken: string } | undefined) => (look ? { icon: look.icon, colorToken: look.colorToken } : {});
+  const pick = (look: { readonly icon: IconName; readonly colorToken?: string } | undefined) => (look ? { icon: look.icon, ...(look.colorToken ? { colorToken: look.colorToken } : {}) } : {});
   /** #s8's *Bars: Initiatives*: the level the roadmap draws, picked among the place's rungs. */
   const barChoices = $derived(place?.type === 'COLLECTION' && ladder.length > 0 ? showChoices(ladder, levelRows.inUse, messages.locale, t) : []);
   // A place of one rung draws that rung, whatever the line says of levels.
@@ -509,7 +509,7 @@
         isDone: setup.bars.progress && (part.completion?.is_completed ?? false),
         place: placeOfPart(part),
         // A part wears its type's tile, its bar solid in that colour (#s8: the epic's).
-        ...(rowMarkOf(entryTypes.all, part.type, part.entry_type ?? undefined) ?? pick(workspaceLooks.get(part.level ?? ''))),
+        ...pick(entryMark(entryTypes.all, part, workspaceLooks.get(part.level ?? ''))),
       }))
     : []);
   const foldOf = (id: string, title: string) => ({ isOpen: !folded.includes(id), foldLabel: t('app.planview.fold_parts', { title }) });
