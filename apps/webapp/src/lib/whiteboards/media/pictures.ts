@@ -17,7 +17,8 @@
  *
  * Any other failure is read once more where the answer can be read: a picture that is gone, or
  * bytes that are no picture, is the broken state; a server failing again and again is the broken
- * state too, still tried after each rest. A picture that leaves the stage forgets all of it.
+ * state too, still tried after each rest. A picture that leaves the stage forgets all of it but the
+ * bytes it read, which it keeps until the board is left.
  */
 
 /** How many pictures of a board load at once: each is a request the browser makes. */
@@ -121,6 +122,11 @@ export class PictureQueue {
     const picture = this.#pictures.get(id);
     const place = this.#places.get(id);
     if (place) return picture?.bytes ?? (place.isRead ? undefined : place.url);
+    if (picture?.bytes) {
+      // Read before it left the stage: drawn from those bytes, which no download costs.
+      this.#places.set(id, { url: picture.bytes, isRead: false, afterPause: false });
+      return picture.bytes;
+    }
     if (picture?.broken === 'gone' || (picture && this.#deps.now() < picture.restUntil)) {
       this.#waitingInView.delete(id);
       return undefined;
@@ -202,16 +208,13 @@ export class PictureQueue {
   /**
    * The picture left the stage: its place is free, and what it waited out is forgotten. A drawn
    * picture keeps its address: drawn again from it, the browser may answer from the picture it
-   * holds without a load event, and a place given for it would wait for that event for ever.
+   * holds without a load event, and a place given for it would wait for that event for ever. Bytes
+   * read are kept until the board is left: freed now, they would be read again, and another object
+   * of the same file may still draw them.
    */
   left(id: string): void {
     this.#waitingInView.delete(id);
-    const picture = this.#pictures.get(id);
-    if (picture?.bytes) {
-      this.#deps.forget(picture.bytes);
-      this.#drawn.delete(id);
-    }
-    this.#pictures.delete(id);
+    if (!this.#pictures.get(id)?.bytes) this.#pictures.delete(id);
     if (this.#places.delete(id)) this.#deps.changed();
   }
 

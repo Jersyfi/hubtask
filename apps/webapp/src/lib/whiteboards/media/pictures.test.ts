@@ -259,6 +259,35 @@ test('bytes the read brings are drawn from themselves; bytes that are no picture
   assert.equal(queue.inFlight, 0);
 });
 
+test('a picture drawn from the bytes read keeps them when it leaves and comes back, until the board is left', async () => {
+  const { queue, settle, forgotten, probes } = queueWith(() => ({ kind: 'bytes', url: 'blob:a' }));
+  queue.ask('a', url('a'), true);
+  queue.failed('a');
+  await settle();
+  queue.loaded('a');
+  // Two objects draw the same file: one leaves the stage, the other still draws its bytes.
+  queue.left('a');
+  assert.deepEqual(forgotten, [], 'nothing it was drawn from is freed while the board is open');
+  assert.equal(queue.ask('a', url('a'), true), 'blob:a', 'back on the stage it is drawn from the same bytes');
+  assert.equal(queue.inFlight, 0, 'and holds no place');
+  assert.deepEqual(probes, ['a'], 'nor is it downloaded again');
+  queue.clear();
+  assert.deepEqual(forgotten, ['blob:a'], 'leaving the board frees them');
+});
+
+test('bytes read for a picture that left before it was drawn are drawn from when it comes back', async () => {
+  const { queue, settle, forgotten, probes } = queueWith(() => ({ kind: 'bytes', url: 'blob:a' }));
+  queue.ask('a', url('a'), true);
+  queue.failed('a');
+  await settle();
+  queue.left('a');
+  assert.equal(queue.ask('a', url('a'), true), 'blob:a');
+  queue.loaded('a');
+  assert.equal(queue.drawnFrom('a'), 'blob:a');
+  assert.deepEqual(probes, ['a']);
+  assert.deepEqual(forgotten, []);
+});
+
 test('leaving frees the place of the picture it names, and only that one', () => {
   const { queue } = queueWith(() => ({ kind: 'failed' }));
   fill(queue, ['old', 'b', 'c', 'd']);
