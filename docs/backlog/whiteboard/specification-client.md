@@ -1931,7 +1931,12 @@ version brought back while private mode is on is covered as its scene says (`cov
 object it names without one uncovered; with private mode off it brings back no cover. *Reveal* is
 nobody's to undo, and a cover counts only while private mode is on; starting private mode takes
 off any cover an undo brought back since, and nobody undoes that either. Until the person's account is known every covered object is
-covered, the person's own too. *Reveal* keeps no name, so the
+covered, the person's own too. What the person puts meanwhile is made by the account last signed
+in on the device, so the saved scene names its maker at once; on a device that knows none, it is
+put without a maker and named the person's own once the account answers, in a change nobody's
+undo tracks (`Board.claim`). A page that is left - reloaded, closed, navigated away - removes its
+awareness state as a clean leave does (§3.5), at `pagehide`, so the others neither list it nor count
+it among the writers until the awareness timeout; a page back from the browser's cache sets it again. *Reveal* keeps no name, so the
 toast says "Revealed. Every note shows its words." without one. The trail goes out with the cursor,
 in one awareness message with the view, starts again at each frame and goes once more, emptied,
 when the pointer has rested 600 ms, so no trail stays behind; another
@@ -1945,7 +1950,8 @@ stands in the top-right island for everyone, as an icon at the tablet's widths a
 (scene present: a phone follows, it does not present), in the palette, and as *Present from here*
 in a frame's ⋯ and at the frames pane's foot; on a board without frames it is unavailable with
 its reason. Presenting fits each frame with a margin of `sp-1000` and veils the rest of the board
-in the canvas's colour (scene present). It starts with the focus on ›; while it runs no other key of
+in the canvas's colour (scene present). It starts with the focus on ›, and a pointer's click on ‹ or › leaves it there, so the space bar
+steps forward; a focus moved by Tab stays where the person put it; while it runs no other key of
 the board or the app acts; a frame added, removed or moved elsewhere leaves the frame shown in
 view, the shown frame removed shows the next one in its place, and presenting ends with the last; at its end the board stands where it stood before. *You follow …* names the first name, and a
 call leaves a field, a dialog or a menu its focus. The results are cleared in the pane; the bar names
