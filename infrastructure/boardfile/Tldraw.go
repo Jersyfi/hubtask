@@ -708,11 +708,13 @@ func (r *reading) tldrawPicture(t *tldrawBoard, assetID string) (string, error) 
 		r.report.Add(domain.ReportRemotePictureLeftOut)
 		return "", nil
 	}
-	if t.pictures.found++; t.pictures.found > domain.MaxFiles {
-		return "", nil
-	}
 	ref, seen := t.pictures.refs[assetID]
 	if !seen {
+		// A picture past the bound is counted and not decoded; the file is refused.
+		if t.pictures.found++; t.pictures.found > domain.MaxFiles {
+			t.pictures.refs[assetID] = ""
+			return "", nil
+		}
 		picture, ok, err := dataPicture(address, r.source.MaxFileBytes, t.pictures.all)
 		if err != nil {
 			return "", err

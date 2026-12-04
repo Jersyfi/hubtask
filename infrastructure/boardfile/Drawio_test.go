@@ -268,3 +268,25 @@ func TestACompressedDrawioStaysWithinItsMemory(t *testing.T) {
 		})
 	}
 }
+
+// Pictures are counted as distinct pictures, as the board counts its files: image cells of one
+// address are one picture, more distinct ones than a board holds are refused.
+func TestDrawioCountsDistinctPictures(t *testing.T) {
+	payload := base64.StdEncoding.EncodeToString(fixture(t, "small.png"))
+	images := func(addresses int) string {
+		var out strings.Builder
+		out.WriteString(`<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>`)
+		for i := range domain.MaxFiles + 1 {
+			// A distinct address of the same picture: base64 ignores a new line.
+			address := "data:image/png," + payload + strings.Repeat("&#10;", i%addresses)
+			fmt.Fprintf(&out, `<mxCell id="c%d" vertex="1" parent="1" style="shape=image;image=%s"><mxGeometry width="1" height="1" as="geometry"/></mxCell>`, i, address)
+		}
+		return out.String() + `</root></mxGraphModel>`
+	}
+	if converted := convert(t, source([]byte(images(1)))); len(converted.Scene.Elements) != domain.MaxFiles+1 || len(converted.Pictures) != 1 {
+		t.Fatalf("%d objects, %d pictures", len(converted.Scene.Elements), len(converted.Pictures))
+	}
+	if got := refusal(t, source([]byte(images(domain.MaxFiles + 1)))); got.DetailCode != "whiteboards.convert_too_many_files" || got.Params["found"] != fmt.Sprint(domain.MaxFiles+1) {
+		t.Fatalf("got %v", got)
+	}
+}

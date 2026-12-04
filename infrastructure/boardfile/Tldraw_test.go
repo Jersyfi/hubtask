@@ -4,6 +4,7 @@
 package boardfile
 
 import (
+	"encoding/base64"
 	"fmt"
 	"strings"
 	"testing"
@@ -187,5 +188,28 @@ func TestTldrawsLinkIsEscaped(t *testing.T) {
 	converted := convert(t, source([]byte(content)))
 	if got, want := converted.Scene.Elements[0].Text, `[x\](hubtask:entry/00000000-0000-0000-0000-000000000001)\[](https://example.invalid/a\\)`; got != want {
 		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+// Pictures are counted as distinct pictures, as the board counts its files: images drawing one
+// asset are one picture, more distinct ones than a board holds are refused.
+func TestTldrawCountsDistinctPictures(t *testing.T) {
+	address := `data:image/png;base64,` + base64.StdEncoding.EncodeToString(fixture(t, "small.png"))
+	images := func(assets int) string {
+		var out strings.Builder
+		out.WriteString(`{"tldrawFileFormatVersion":1,"records":[{"typeName":"page","id":"page:a"}`)
+		for i := range assets {
+			fmt.Fprintf(&out, `,{"typeName":"asset","id":"a%d","props":{"src":"%s"}}`, i, address)
+		}
+		for i := range domain.MaxFiles + 1 {
+			fmt.Fprintf(&out, `,{"typeName":"shape","id":"shape:s%d","type":"image","parentId":"page:a","props":{"assetId":"a%d","w":1,"h":1}}`, i, i%assets)
+		}
+		return out.String() + `]}`
+	}
+	if converted := convert(t, source([]byte(images(1)))); len(converted.Scene.Elements) != domain.MaxFiles+1 || len(converted.Pictures) != 1 {
+		t.Fatalf("%d objects, %d pictures", len(converted.Scene.Elements), len(converted.Pictures))
+	}
+	if got := refusal(t, source([]byte(images(domain.MaxFiles + 1)))); got.DetailCode != "whiteboards.convert_too_many_files" || got.Params["found"] != fmt.Sprint(domain.MaxFiles+1) {
+		t.Fatalf("got %v", got)
 	}
 }

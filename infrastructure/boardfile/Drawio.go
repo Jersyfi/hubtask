@@ -342,7 +342,7 @@ func (s *drawioStyle) member(key string) *string {
 func (s drawioStyle) is(name string) bool { return s.bare == name || s.shape == name }
 
 // drawioPictures are the pictures of a file's image cells: each address decoded once, within the
-// bounds of all of them; found counts the cells that carry one.
+// bounds of all of them; found counts the distinct pictures, as a board counts its files.
 type drawioPictures struct {
 	refs  map[string]string
 	all   *budget
@@ -598,11 +598,13 @@ func (r *reading) drawioPicture(address string, pictures *drawioPictures) (strin
 		r.report.Add(domain.ReportRemotePictureLeftOut)
 		return "", nil
 	}
-	if pictures.found++; pictures.found > domain.MaxFiles {
-		return "", nil
-	}
 	ref, seen := pictures.refs[address]
 	if !seen {
+		// A picture past the bound is counted and not decoded; the file is refused.
+		if pictures.found++; pictures.found > domain.MaxFiles {
+			pictures.refs[address] = ""
+			return "", nil
+		}
 		head, payload, _ := strings.Cut(address, ",")
 		if !strings.HasSuffix(strings.ToLower(head), ";base64") {
 			head += ";base64"
