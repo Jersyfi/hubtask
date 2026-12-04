@@ -47,7 +47,10 @@ export function shortWords(words: string): string {
   return `${(space > 0 ? one.slice(0, space) : one.slice(0, WORDS_SHOWN)).trimEnd()} …`;
 }
 
-/** How many objects share the most votes: one names its words, more are a tie the line names as such. */
-export function sharingTheMost(counts: ReadonlyMap<string, number>): number {
-  return mostVoted(counts).size;
+/**
+ * How many objects still on the board share the most votes: one names its words, more are a tie
+ * the line names as such. A removed object is left out, as the line's words leave it out.
+ */
+export function sharingTheMost(counts: ReadonlyMap<string, number>, byId: ReadonlyMap<string, Element>): number {
+  return mostVoted(new Map([...counts].filter(([id]) => byId.has(id)))).size;
 }

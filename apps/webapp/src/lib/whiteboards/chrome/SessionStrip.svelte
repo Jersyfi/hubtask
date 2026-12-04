@@ -53,7 +53,7 @@
   const isPhone = $derived(viewport.isCompact);
   const eligible = $derived(eligibleVoters(results.voters, presence.peers.filter((peer) => peer.writes).length + (writable ? 1 : 0)));
   const top = $derived(voting && !voting.open ? topResults(results.counts, store.byId)[0] : undefined);
-  const tied = $derived(sharingTheMost(results.counts));
+  const tied = $derived(sharingTheMost(results.counts, store.byId));
 </script>
 
 {#snippet timer()}
