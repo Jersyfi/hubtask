@@ -68,15 +68,9 @@ func readRichText(j *jsonStream) (richText, error) {
 	if err != nil || !ok {
 		return richText{}, err
 	}
-	text := r.text
-	for range utf8.UTFMax {
-		if last, size := utf8.DecodeLastRune(text); last != utf8.RuneError || size != 1 || !r.cut {
-			break
-		}
-		text = text[:len(text)-1]
-	}
-	// A shape is held until the file is read, so it holds no more words than a board keeps.
-	words, shortened := domain.ShortenText(strings.TrimSpace(string(text)))
+	// A shape is held until the file is read, so it holds no more words than a board keeps. A text
+	// cut at richMost holds more characters than that, so a character cut there is left out too.
+	words, shortened := domain.ShortenText(strings.TrimSpace(string(r.text)))
 	if shortened {
 		words = strings.Clone(words)
 	}
