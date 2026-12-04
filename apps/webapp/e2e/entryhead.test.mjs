@@ -960,3 +960,20 @@ test('chromium 1280: a long field name wraps inside its column and Add stands in
     await close();
   }
 });
+
+// F22 of the owner's first feedback round: *Code* stood on every entry and *Origin* opened onto
+// nothing. An entry with no code link and no value from AI draws neither (railsections.test.ts
+// holds the rule for every section).
+test('chromium 1280: an entry without code and without a value from AI draws no Code and no Origin', { timeout: 60_000 }, async () => {
+  const { page, close } = await open(1280, { runs: false });
+  try {
+    const rail = page.locator('aside.rail').first();
+    await rail.locator('section .title').first().waitFor({ timeout: 10_000 });
+    await page.waitForLoadState('networkidle');
+    const titles = await rail.locator('section .title').evaluateAll((all) => all.map((each) => each.textContent.trim()));
+    assert.ok(titles.length > 0, 'the rail is drawn');
+    assert.deepEqual(titles.filter((title) => /^(Code|Origin)/.test(title)), [], `the rail: ${titles}`);
+  } finally {
+    await close();
+  }
+});

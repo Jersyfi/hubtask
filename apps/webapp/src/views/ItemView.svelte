@@ -93,7 +93,7 @@
   import { myRequestPath } from '../lib/data/portal.svelte.ts';
   import { modules, modulesHere } from '../lib/data/modules.svelte.ts';
   import TypeDropsDialog from '../lib/entries/TypeDropsDialog.svelte';
-  import type { EntryFormState, PortalRequestDetail } from '@hubtask/sync-engine';
+  import type { EntryFormState, PortalRequestDetail, ValueProvenanceList } from '@hubtask/sync-engine';
   import { formatDecimal } from '../lib/i18n/number.ts';
   import { formatDuration } from '../lib/i18n/duration.ts';
   import { commentsPath } from '../lib/data/comments.svelte.ts';
@@ -158,6 +158,9 @@
   import { activityPath, itemPath } from '../lib/data/item.svelte.ts';
   import { resource, resourceWhen } from '../lib/data/resource.svelte.ts';
   import { codeLinksPath } from '../lib/data/code.ts';
+  import { aiFields, provenancePath } from '../lib/data/agents.ts';
+  import { entrySlaPath } from '../lib/data/desk.svelte.ts';
+  import { railSectionsOf } from '../lib/entries/railsections.ts';
   import { entryGoalsPath } from '../lib/data/goals.svelte.ts';
   import { entryApprovalsPath } from '../lib/data/approvals.svelte.ts';
   import { actor as signedIn } from '../lib/data/account.svelte.ts';
@@ -1655,24 +1658,48 @@
     return read.state.data.page?.has_more ? `${rows.length}+` : String(rows.length);
   }
 
-  const railSections = $derived.by((): RailSection[] => {
-    const out: RailSection[] = [];
-    if (isDeskEntry) out.push({ id: 'deadlines', title: t('app.entry.rail_deadlines'), tile: { icon: 'clock', product: 'desk' } });
-    if (triageRows.length > 0 && carries('CUSTOM_FIELDS')) out.push({ id: 'triage', title: t('app.entry.rail_triage') });
-    if (holdsDetails) out.push({ id: 'details', title: t('app.entry.rail_details') });
-    if (isTypeKnown && isTypeOffered) for (const group of formGroups) out.push({ id: `form:${group.key}`, title: group.name });
-    if (isDeskEntry) out.push({ id: 'requester', title: t('app.entry.rail_requester') });
-    if (readsOn.includes('SERVICE_DESK')) {
-      const count = countOf(approvalsRead);
-      out.push({ id: 'approvals', title: t('app.entry.rail_approvals'), count, isFolded: !isDeskEntry || count === '0' });
-    }
-    if (readsOn.includes('TIME')) out.push({ id: 'time', title: t('app.entry.rail_time'), tile: { icon: 'timer', product: 'time' } });
-    if (readsOn.includes('GOALS')) out.push({ id: 'goals', title: t('app.entry.rail_goals'), tile: { icon: 'flag', product: 'goals' }, count: countOf(goalsRead), isFolded: true });
-    if (isTypeKnown && isTypeOffered && emptyCount > 0) out.push({ id: 'more-fields', title: t('app.entry.rail_more'), count: String(emptyCount), isFolded: true });
-    out.push({ id: 'code', title: t('app.entry.rail_code'), count: countOf(codeRead), isFolded: true });
-    out.push({ id: 'origin', title: t('app.entry.rail_origin'), isFolded: true });
-    return out;
-  });
+  // What the rail's sections hold, read once more as their components read it (the engine shares
+  // the read): a section stands only where it holds something (`railSectionsOf`).
+  const slaRead = resourceWhen<Counted>(() => (isDeskEntry ? entrySlaPath(id) : undefined));
+  const requesterRead = resourceWhen<unknown>(() => (isDeskEntry ? `/items/${id}/requester` : undefined));
+  const provenanceRead = resource<ValueProvenanceList>(untrack(() => provenancePath(id)));
+  const RAIL_LOOKS: Partial<Record<string, Pick<RailSection, 'title' | 'tile'>>> = {
+    deadlines: { title: 'app.entry.rail_deadlines', tile: { icon: 'clock', product: 'desk' } },
+    triage: { title: 'app.entry.rail_triage' },
+    details: { title: 'app.entry.rail_details' },
+    requester: { title: 'app.entry.rail_requester' },
+    approvals: { title: 'app.entry.rail_approvals' },
+    time: { title: 'app.entry.rail_time', tile: { icon: 'timer', product: 'time' } },
+    goals: { title: 'app.entry.rail_goals', tile: { icon: 'flag', product: 'goals' } },
+    'more-fields': { title: 'app.entry.rail_more' },
+    code: { title: 'app.entry.rail_code' },
+    origin: { title: 'app.entry.rail_origin' },
+  };
+  const railSections = $derived.by((): RailSection[] =>
+    railSectionsOf({
+      isDeskEntry,
+      triageRows: carries('CUSTOM_FIELDS') ? triageRows.length : 0,
+      holdsDetails,
+      formGroups: isTypeKnown && isTypeOffered ? formGroups : [],
+      emptyFields: isTypeKnown && isTypeOffered ? emptyCount : 0,
+      modulesOn: readsOn,
+      deadlines: slaRead.state.status === 'ready' ? (slaRead.state.data.data ?? []).length : undefined,
+      hasRequester: requesterRead.state.status === 'ready',
+      approvals: countOf(approvalsRead),
+      goals: countOf(goalsRead),
+      code: countOf(codeRead),
+      hasOrigin: provenanceRead.state.status === 'ready' && aiFields(provenanceRead.state.data.data).length > 0,
+    }).map((place) => {
+      const look = RAIL_LOOKS[place.id];
+      return {
+        id: place.id,
+        title: place.name ?? t(look?.title ?? place.id),
+        ...(look?.tile ? { tile: look.tile } : {}),
+        ...(place.count !== undefined ? { count: place.count } : {}),
+        ...(place.isFolded !== undefined ? { isFolded: place.isFolded } : {}),
+      };
+    }),
+  );
 
   // On a phone the head draws no ⋯ of its own: its menu goes to the bar (ADR-0061 §1), as the
   // page head handed it over before.
