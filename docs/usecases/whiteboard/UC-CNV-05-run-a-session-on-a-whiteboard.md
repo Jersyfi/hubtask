@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-05, P-18]
 state: partial
 tasks: []
-checked_by: [packages/whiteboard/test/tools.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/src/lib/whiteboards/peers.test.ts, presentation/realtime/Handler_test.go, apps/webapp/e2e/whiteboardpeers.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs, packages/whiteboard/test/facilitation.test.ts, apps/webapp/src/lib/whiteboards/store/votes.test.ts, apps/webapp/src/lib/whiteboards/store/cover.test.ts, apps/webapp/src/lib/whiteboards/store/present.test.ts, apps/webapp/src/lib/whiteboards/store/sound.test.ts, apps/webapp/e2e/whiteboardsession.test.mjs, apps/webapp/e2e/pagewhiteboard.test.mjs, core/application/service/whiteboard/Cover_test.go, infrastructure/postgres/WhiteboardScene_test.go]
+checked_by: [packages/whiteboard/test/tools.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/src/lib/whiteboards/peers.test.ts, presentation/realtime/Handler_test.go, apps/webapp/e2e/whiteboardpeers.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs, packages/whiteboard/test/facilitation.test.ts, apps/webapp/src/lib/whiteboards/store/votes.test.ts, apps/webapp/src/lib/whiteboards/store/cover.test.ts, apps/webapp/src/lib/whiteboards/store/present.test.ts, apps/webapp/src/lib/whiteboards/stage/render/trail.test.ts, apps/webapp/src/lib/whiteboards/store/sound.test.ts, apps/webapp/e2e/whiteboardsession.test.mjs, apps/webapp/e2e/pagewhiteboard.test.mjs, core/application/service/whiteboard/Cover_test.go, infrastructure/postgres/WhiteboardScene_test.go]
 ---
 
 # Run a session on a whiteboard
@@ -47,4 +47,4 @@ Bert opens the retro board; the cursors of Anna and Carla move across it with th
 
 * Check 1: not met — no test gives an anonymous vote or several votes on one object through the screen, and none shows the pane's results most votes first.
 * Check 2: not met — no walk shows another person's bar going on after a pause and ending at *Stop*.
-* Check 6: not met — the list view's, the CSV's and the package's cover under private mode are not walked; the list view's and the boards' home line of a comment on a covered note have no test.
+* Check 6: not met — the CSV's and the package's cover under private mode are not walked.
