@@ -1648,8 +1648,8 @@
     return isDeskEntry ? [...shown.slice(-1), ...shown.slice(0, -1)] : shown;
   });
   /** The rail's sections (ET-1, ET-6): deadlines and *Einordnung* first on a ticket; a module switched off registers none (P-17). */
-  // A folded rail section says how many it holds (the scene's *Code 3*, *Approvals 0*): the
-  // section's own list read once more, first page only, so a long one says "20+".
+  // A folded rail section says how many it holds (the scene's *Code 3*): the section's own list
+  // read once more, first page only, so a long one says "20+"; one that holds nothing is not drawn.
   type Counted = { data?: readonly unknown[]; page?: { has_more?: boolean } };
   const codeRead = resource<Counted>(untrack(() => codeLinksPath(id)));
   const goalsRead = resourceWhen<Counted>(() => (readsOn.includes('GOALS') ? entryGoalsPath(id) : undefined));
