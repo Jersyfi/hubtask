@@ -12,12 +12,12 @@ import { fileURLToPath } from 'node:url';
 const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'ProductCard.svelte'), 'utf8');
 const style = source.slice(source.indexOf('<style>'));
 
-test('Add keeps the foot\'s end where no sidebar line stands before it, as #s10e draws it', () => {
-  assert.doesNotMatch(style, /\.act:first-child \{/, 'every act alone in the foot stands at its start');
-  assert.match(style, /\.act\[data-caller\]:first-child \{ margin-inline-start: 0; \}/, 'the caller\'s act alone no longer stands at the start');
-  assert.match(source, /<span class="act" data-caller>\{@render footAct\(\)\}<\/span>/);
+test('the act keeps the foot\'s end beside a note, and stands at its start alone, as #s10f draws it', () => {
+  assert.match(style, /\.act \{ display: inline-flex; margin-inline-start: auto; \}/);
+  assert.match(style, /\.act:first-child \{ margin-inline-start: 0; \}/);
+  assert.match(source, /<span class="act">\{@render footAct\(\)\}<\/span>/);
 });
 
-test('a long sidebar line wraps inside itself and Add keeps its place beside it, as #s10e draws it', () => {
-  assert.match(style, /\.adds \{ flex: 1 1 0; min-inline-size: 0; \}/);
+test('a long note wraps inside itself and the act keeps its place beside it', () => {
+  assert.match(style, /\.note \{ flex: 1 1 0; min-inline-size: 0; \}/);
 });

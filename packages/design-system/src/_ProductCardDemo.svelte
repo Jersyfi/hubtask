@@ -8,24 +8,21 @@
   import StateLozenge from './StateLozenge.svelte';
   import Switch from './Switch.svelte';
 
-  const { mode = 'plain' }: { mode?: 'plain' | 'need' | 'added' | 'feet' | 'back' | 'locked' } = $props();
+  const { mode = 'plain' }: { mode?: 'plain' | 'need' | 'feet' | 'back' | 'locked' } = $props();
 
   const planReason = 'Your provider’s plan does not include Whiteboards. To use it, ask the provider for a plan that does.';
   let comments = $state(false);
   let drafts = $state(true);
-
-  // The add sheet of scene #s10e: Posts is added in the third story.
-  let added = $state<string[]>(['posts']);
 </script>
 
 <div class="grid">
   {#if mode === 'plain'}
-    <ProductCard name="Whiteboards" line="Drawing, retrospectives, workshops." icon="frame" product="whiteboards" sidebarLabel="Adds to the sidebar:" sidebarName="Whiteboards" addLabel="Add" onAdd={() => {}} />
-    <ProductCard name="Planning" line="Projects with dates, sprints or both." icon="calendar" product="plans" sidebarLabel="Adds to the sidebar:" sidebarName="Planning" addLabel="Add" onAdd={() => {}} />
+    <ProductCard name="Whiteboards" line="Drawing, retrospectives, workshops." icon="frame" product="whiteboards" footNote="In use in no hub" />
+    <ProductCard name="Planning" line="Projects with dates, sprints or both." icon="calendar" product="plans" footNote="In use in 4 hubs" />
     <ProductCard name="Goals" line="Goals, key results, portfolios and a roadmap." icon="flag" product="goals" />
   {:else if mode === 'need'}
-    <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="red" isFocal need="Needs nothing more" sidebarLabel="Adds to the sidebar:" sidebarName="Posts" addLabel="Add" onAdd={() => {}} />
-    <ProductCard name="Service desk" line="Answering requests through a portal and queues." icon="inbox" product="desk" need="Also adds Workflows" sidebarLabel="Adds to the sidebar:" sidebarName="Service desk" addLabel="Add" onAdd={() => {}} />
+    <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="red" isFocal need="Needs nothing more" />
+    <ProductCard name="Service desk" line="Answering requests through a portal and queues." icon="inbox" product="desk" need="Also adds Workflows" />
   {:else if mode === 'feet'}
     <!-- Administration → Products, scene #s10h: what is always there, and what hubs may switch on. -->
     <ProductCard level={2} name="Lists" line="Entries, levels, dates, people, fields, columns, every view." icon="list" colorToken="slate" footNote="In every hub">
@@ -60,9 +57,6 @@
       <Switch label="Allowed" hint="Hubs may switch it on." checked />
       {#snippet footAct()}<Button size="sm" aria-expanded="false">Options <Icon name="chevron-down" size="sm" /></Button>{/snippet}
     </ProductCard>
-  {:else}
-    <ProductCard name="Posts" line="Announcements people confirm they read." icon="send" colorToken="red" sidebarLabel="Adds to the sidebar:" sidebarName="Posts" addLabel="Add" onAdd={() => (added = [...added, 'posts'])} isAdded={added.includes('posts')} addedLabel="Added" />
-    <ProductCard name="Time" line="Recording time on work." icon="timer" product="time" sidebarLabel="Adds to the sidebar:" sidebarName="Time" addLabel="Add" onAdd={() => (added = [...added, 'time'])} isAdded={added.includes('time')} addedLabel="Added" />
   {/if}
 </div>
 

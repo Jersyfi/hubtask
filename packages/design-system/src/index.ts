@@ -91,7 +91,6 @@ export { default as BottomBar, type Destination } from './BottomBar.svelte';
 export { default as TemplateCard } from './TemplateCard.svelte';
 export { default as TemplateGallery } from './TemplateGallery.svelte';
 export { default as DetailPane } from './DetailPane.svelte';
-export { default as MainPanel } from './MainPanel.svelte';
 export { default as Logo } from './Logo.svelte';
 export { type LogoSize } from './mark.ts';
 export { default as ResizeHandle } from './ResizeHandle.svelte';
