@@ -137,6 +137,14 @@ function readable(params: Readonly<Record<string, string>> | undefined, messages
   return out;
 }
 
+/** A conversion's `format` (`DRAWIO`, `XMIND_8`) said by its name, as the import dialog names it. */
+function formatNamed(error: TransportError, messages: Messages): { format?: string } {
+  const format = error.params?.format;
+  if (!format || !error.detailCode?.startsWith('whiteboards.convert_')) return {};
+  const code = `app.whiteboards.import_format_${format.toLowerCase()}`;
+  return messages.has(code) ? { format: messages.t(code) } : {};
+}
+
 function named(messages: Messages, code: string, fallback: string): string {
   return messages.has(code) ? messages.t(code) : fallback;
 }
@@ -168,6 +176,7 @@ export function renderProblem(error: TransportError, messages: Messages, now: nu
     retry_at: retryAt(error, messages, now),
     ...readable(withExcess(error.params, error.detailCode), messages, (error.detailCode ? IN_BYTES[error.detailCode]?.params : undefined) ?? [], (error.detailCode ? IN_COUNTS[error.detailCode] : undefined) ?? []),
     ...(error.requestId ? { request_id: error.requestId } : {}),
+    ...formatNamed(error, messages),
   };
 
   const code = candidates(error).find((candidate) => messages.has(candidate)) ?? 'errors.internal';

@@ -17155,6 +17155,8 @@
   "app.whiteboards.import_format_opml": "OPML-Gliederung",
   "app.whiteboards.import_format_freemind": "FreeMind",
   "app.whiteboards.import_format_xmind": "XMind",
+  "app.whiteboards.import_format_xmind_8": "XMind 8",
+  "app.whiteboards.import_format_zip": "ZIP",
   "app.whiteboards.import_format_csv": "CSV-Werte",
   "app.whiteboards.import_format_tsv": "TSV-Werte",
   "app.whiteboards.import_format_plain_text": "Einfacher Text",
