@@ -438,7 +438,7 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 		shape{"JSON Canvas: files an edge names, read twice", alone(numberedJSON(`{"edges":[{"fromNode":"f1","toNode":"f2"}],"nodes":[`, `{"id":"f%d","type":"file"}`, `]}`)), ""},
 		shape{"JSON Canvas: unknown nodes of distinct types", alone(numberedJSON(canvas, `{"type":"t%d"}`, `]}`)), ""},
 		shape{"tldraw: bindings of distinct arrows", alone(numberedJSON(tldraw, `{"typeName":"binding","type":"arrow","fromId":"%d","props":{"terminal":"end"}}`, `]}`)), tooMany},
-		shape{"tldraw: assets", alone(numberedJSON(tldraw, `{"typeName":"asset","id":"%d"}`, `]}`)), "whiteboards.convert_too_many_files"},
+		shape{"tldraw: assets", alone(numberedJSON(tldraw, `{"typeName":"asset","id":"%d"}`, `]}`)), tooLarge},
 		shape{"tldraw: pages", alone(numberedJSON(tldraw, `{"typeName":"page","id":"%d"}`, `]}`)), tooMany},
 		shape{"JSON Canvas: edges", alone(sized(canvas+`],"edges":[`, `{}`, `]}`)), tooMany},
 		shape{"JSON Canvas: a note's words", alone(sized(canvas+`{"type":"text","text":"`, `ab`, `"}]}`)), ""},
