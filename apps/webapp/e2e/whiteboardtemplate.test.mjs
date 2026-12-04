@@ -30,6 +30,10 @@ test('chromium: choosing templates in the gallery puts nothing; the button puts 
   const browser = await sharedChromium(t);
   const { page, context } = await signedIn(browser, 1440, 900);
   t.after(() => context.close());
+  // The realtime server's answer for an empty board: no update, and its state vector.
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
+  });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -41,6 +45,8 @@ test('chromium: choosing templates in the gallery puts nothing; the button puts 
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
   const canvas = page.getByRole('application');
   await canvas.waitFor({ timeout: 20_000 });
+  // Before the live document arrives a writer's board takes no change (specification-client.md §3.3): a person acts once the title says so.
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
   const objects = () => canvas.locator('g.object, g.frame').count();
   assert.equal(await objects(), 0);
 
