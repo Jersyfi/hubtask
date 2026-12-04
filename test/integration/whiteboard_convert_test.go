@@ -10,8 +10,10 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -677,5 +679,70 @@ func TestAConversionPastTheMediaQuotaStoresNothing(t *testing.T) {
 	}
 	if now := objects(); now != had {
 		t.Errorf("%d media objects after the refusal, want the %d before", now, had)
+	}
+}
+
+// UC-CNV-11 checks 2 and 3 for a diagram format: an Excalidraw drawing read through the use case
+// makes a board whose objects are those answered, read back equal, its arrow attached to the shapes
+// it binds and its picture placed, a picture of the caller's own.
+func TestAConvertedExcalidrawDrawingMakesABoard(t *testing.T) {
+	ctx := context.Background()
+	world := newConvertWorld(ctx, t)
+	hub := hubIn(ctx, t, tenantA, authorA)
+	actor := writer(tenantA, authorA)
+	week := picturePNG(t, 64, 48, 30)
+	drawing, err := json.Marshal(map[string]any{
+		"type": "excalidraw", "version": 2,
+		"elements": []any{
+			map[string]any{"id": "box", "type": "rectangle", "x": 0, "y": 0, "width": 200, "height": 100, "backgroundColor": "#ffc9c9", "roundness": map[string]any{"type": 3}},
+			map[string]any{"id": "boxText", "type": "text", "x": 10, "y": 10, "width": 180, "height": 25, "text": "Start", "containerId": "box", "fontSize": 20, "fontFamily": 5},
+			map[string]any{"id": "oval", "type": "ellipse", "x": 400, "y": 0, "width": 120, "height": 80},
+			map[string]any{"id": "go", "type": "arrow", "x": 200, "y": 50, "width": 200, "height": 0, "points": []any{[]any{0, 0}, []any{200, 0}},
+				"startBinding": map[string]any{"elementId": "box"}, "endBinding": map[string]any{"elementId": "oval"}, "endArrowhead": "triangle"},
+			map[string]any{"id": "photo", "type": "image", "x": 0, "y": 200, "width": 64, "height": 48, "fileId": "f1"},
+		},
+		"files": map[string]any{"f1": map[string]any{"mimeType": "image/png", "dataURL": "data:image/png;base64," + base64.StdEncoding.EncodeToString(week)}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := world.upload(ctx, t, tenantA, authorA, "IMPORT", "application/json", drawing)
+
+	converted := world.invoke(ctx, t, whiteboardservice.ConvertWhiteboardFileName, actor,
+		usecase.Input{"hub_id": hub.String(), "media_id": source.String()})
+	if converted["format"] != "EXCALIDRAW" {
+		t.Fatalf("converted as %v", converted["format"])
+	}
+	elements := plain(t, converted["elements"]).([]any)
+	made := world.invoke(ctx, t, whiteboardservice.CreateWhiteboardName, actor, usecase.Input{
+		"hub_id": hub.String(), "title": "Sketch", "elements": elements, "scene_version": 2,
+	})
+	read := world.invoke(ctx, t, whiteboardservice.ReadWhiteboardName, actor, usecase.Input{"whiteboard_id": made["id"]})
+	if got := plain(t, read["elements"]); !reflect.DeepEqual(got, plain(t, elements)) {
+		t.Errorf("the board reads\n%v\nwant the objects converted\n%v", got, elements)
+	}
+	if read["file_count"] != 1 {
+		t.Errorf("file_count %v, want the picture placed", read["file_count"])
+	}
+	pictures := pictureOf(t, read["elements"])
+	if len(pictures) != 1 || !bytes.Equal(world.stored(ctx, t, tenantA, shared.MustParseID(pictures[0]["media_id"].(string))), week) {
+		t.Fatalf("pictures %v, want one drawing the drawing's picture", pictures)
+	}
+	for _, each := range plain(t, read["elements"]).([]any) {
+		element := each.(map[string]any)
+		switch element["id"] {
+		case "box":
+			if element["shape"] != "ROUNDED" || element["text"] != "Start" || element["text_size"] != 20.0 {
+				t.Errorf("the rectangle reads %v", element)
+			}
+		case "go":
+			if element["from"] != "box" || element["to"] != "oval" || element["end"] != "TRIANGLE" {
+				t.Errorf("the arrow reads %v", element)
+			}
+		}
+	}
+	report := plain(t, converted["report"]).(map[string]any)
+	if fmt.Sprint(report["approximated"]) == "[]" {
+		t.Errorf("report %v, want the font and the colour named", report)
 	}
 }
