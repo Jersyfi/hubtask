@@ -16,7 +16,7 @@ import (
 // line, every other tag left out. rich is whether a tag beyond those was left out, which the report
 // names (rich_text_plain). Nothing the HTML names is fetched: the tokenizer only reads. A label is
 // read to its first maxLabelHTML bytes; cut is whether it went on, and its words are then shortened
-// (text_shortened), as the board keeps far fewer.
+// (text_shortened), as the board keeps far fewer, and keep no piece of a tag or escape cut there.
 func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 	limited := &io.LimitedReader{R: fragment, N: maxLabelHTML}
 	tokenizer := html.NewTokenizer(limited)
@@ -27,10 +27,16 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 		}
 	}
 	skip := 0
+	// The last token's text as written, and where it starts in out; -1 when the last was no text.
+	lastText, lastRaw := -1, ""
 	for {
 		kind := tokenizer.Next()
 		if kind == html.ErrorToken {
 			break
+		}
+		lastText = -1
+		if kind == html.TextToken && skip == 0 {
+			lastText, lastRaw = out.Len(), string(tokenizer.Raw())
 		}
 		token := tokenizer.Token()
 		switch kind {
@@ -68,14 +74,22 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 			}
 		}
 	}
-	words = strings.TrimSpace(lineEdges.ReplaceAllString(out.String(), "\n"))
 	if limited.N == 0 {
 		var one [1]byte
 		if n, _ := fragment.Read(one[:]); n > 0 {
-			return strings.ToValidUTF8(words, ""), rich, true
+			written := out.String()
+			if lastText >= 0 {
+				kept := html.UnescapeString(cutMarkup.ReplaceAllString(lastRaw, ""))
+				written = written[:lastText] + spaces.ReplaceAllString(kept, " ")
+			}
+			return strings.ToValidUTF8(plainWords(written), ""), rich, true
 		}
 	}
-	return words, rich, false
+	return plainWords(out.String()), rich, false
+}
+
+func plainWords(written string) string {
+	return strings.TrimSpace(lineEdges.ReplaceAllString(written, "\n"))
 }
 
 // maxLabelHTML is the most of a label's HTML that is read: a tokenizer holds a whole text in its
@@ -85,4 +99,6 @@ const maxLabelHTML = 1 << 20
 var (
 	spaces    = regexp.MustCompile(`\s+`)
 	lineEdges = regexp.MustCompile(` *\n *`)
+	// cutMarkup is the start of a tag or an escape at the end of a text cut at maxLabelHTML.
+	cutMarkup = regexp.MustCompile(`(<[/!?]?[A-Za-z]*|&#?[A-Za-z0-9]*)$`)
 )

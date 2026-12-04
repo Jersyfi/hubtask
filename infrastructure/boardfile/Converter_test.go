@@ -708,6 +708,29 @@ func TestALabelIsReadToItsFirstMebibyte(t *testing.T) {
 	}
 }
 
+// TestALabelCutKeepsNoPieceOfMarkup: a label cut at maxLabelHTML in the middle of a tag or an
+// escape keeps the words before it and no piece of either.
+func TestALabelCutKeepsNoPieceOfMarkup(t *testing.T) {
+	for _, piece := range []string{"<", "</", "<b", "<a href=\"x", "&", "&am", "&amp", "&#1", "&#x4"} {
+		t.Run(piece, func(t *testing.T) {
+			words := strings.Repeat("x", maxLabelHTML-len("<p>")-len(piece))
+			words, _, cut := htmlWords(strings.NewReader("<p>" + words + piece + "late;</p>"))
+			if want := strings.Repeat("x", maxLabelHTML-len("<p>")-len(piece)); words != want || !cut {
+				t.Fatalf("words end %q, cut %v; want only the x's, cut", words[max(0, len(words)-8):], cut)
+			}
+		})
+	}
+	t.Run("FreeMind: words, then empty elements past the limit", func(t *testing.T) {
+		named := source([]byte(`<map><node TEXT="r"><richcontent TYPE="NODE"><html><body><p>hi</p>` +
+			strings.Repeat("<a/>", 190_000) + `</body></html></richcontent></node></map>`))
+		named.Format = domain.FormatFreemind
+		converted := convert(t, named)
+		if got := converted.Scene.Elements[0].Text; got != "hi" {
+			t.Fatalf("words %q, want %q", got, "hi")
+		}
+	})
+}
+
 func TestAPictureIsJudgedByItsBytes(t *testing.T) {
 	claimed := `<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard" version="2">` +
 		base64.StdEncoding.EncodeToString([]byte(`{"format":"hubtask.whiteboard","version":2,"elements":[{"id":"p","kind":"IMAGE","x":0,"y":0,"width":1,"height":1,"media_id":"0192f000-0000-7000-8000-0000000000a1"}]}`)) +

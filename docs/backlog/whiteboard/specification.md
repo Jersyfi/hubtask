@@ -1958,7 +1958,8 @@ without a tree. OPML and FreeMind keep only the elements, attributes and text th
 adjacent text joined, and an outline past 2,500 nodes is refused before its tree is built. Names
 are taken as written: the SVG reader resolves the board's namespace itself, so no namespace map
 grows with the document. A label's HTML, an OPML outline's `text` or a FreeMind node's rich
-content, is read to its first MiB; past it, its words are reported `text_shortened`. Rich content
+content, is read to its first MiB; past it, its words are reported `text_shortened` and keep no piece of a
+tag or an escape cut at the MiB. Rich content
 is read back as HTML with only `&` and `<` escaped. The second fix round's sentence on memory now
 holds for the XML readers too: `TestEveryXMLReaderStaysWithinItsMemory` reads each hostile shape
 with the most parts the bounds let through, and at 24 MiB, where the bounds refuse it, it is
