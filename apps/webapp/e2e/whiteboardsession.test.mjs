@@ -292,6 +292,9 @@ test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and
   await sessionBar(phone).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
   await phone.waitForFunction(() => document.querySelector('[data-board-session]')?.hasAttribute('data-stacked'), null, { timeout: 5_000 });
   const [island, strip] = [await phone.locator('[data-board-island=people]').boundingBox(), await sessionBar(phone).boundingBox()];
+  // The frames pager and the island of who is here stand side by side, each whole.
+  const pager = await phone.locator('[data-board-pager]').boundingBox();
+  assert.ok(pager.x + pager.width <= island.x, `the frames pager (to ${pager.x + pager.width}) lies on the people island (from ${island.x})`);
   assert.ok(strip.y >= island.y + island.height, `the session bar (from ${strip.y}) covers the top islands (to ${island.y + island.height})`);
   assert.deepEqual(await cutIn(sessionBar(phone)), [], 'the phone\'s session bar cuts these');
   for (const { failures } of people) assert.deepEqual(failures, []);

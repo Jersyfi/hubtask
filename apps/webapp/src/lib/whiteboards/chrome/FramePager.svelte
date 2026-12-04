@@ -28,7 +28,7 @@
 {/if}
 
 <style>
-  .pager-name { display: inline-flex; align-items: center; gap: var(--sp-050); min-inline-size: 0; min-block-size: var(--layout-target); padding: 0 var(--sp-050); border: 0; border-radius: var(--r-md); background: none; color: inherit; font: inherit; font-size: var(--fs-090); cursor: pointer; }
+  .pager-name { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--sp-050); min-inline-size: 0; min-block-size: var(--layout-target); padding: 0 var(--sp-050); border: 0; border-radius: var(--r-md); background: none; color: inherit; font: inherit; font-size: var(--fs-090); cursor: pointer; }
   .pager-name:hover { background: var(--bg-surface-hover); }
   .pager-name:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
   .name { overflow: hidden; font-weight: var(--fw-semibold); text-overflow: ellipsis; max-inline-size: var(--sp-1000); }

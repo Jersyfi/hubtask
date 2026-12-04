@@ -215,7 +215,7 @@
   let menuRoom = $state<HTMLElement | null>(null);
 </script>
 
-<div class="board" data-board data-page-kind="work" data-presenting={presenting.isOn ? '' : undefined} bind:this={boardElement} style:--session-end={sessionEnd > 0 ? `${sessionEnd}px` : undefined} style:--room-start={roomStart > 0 ? `${roomStart}px` : undefined}>
+<div class="board" data-board data-page-kind="work" data-presenting={presenting.isOn ? '' : undefined} bind:this={boardElement} style:--session-end={sessionEnd > 0 ? `${sessionEnd}px` : undefined} style:--room-start={roomStart > 0 ? `${roomStart}px` : undefined} style:--people-width={store.islands.peopleWidth > 0 ? `${store.islands.peopleWidth}px` : undefined}>
   <!-- The drag's events on the whole frame, so a file let go on an island lands on the board (§8.2). -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
@@ -340,6 +340,8 @@
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
     .session-room { inset-inline: var(--sp-100); }
+    /* The frames pager ends before the island of who is here; the frame's name is cut first. */
+    .board :global(.canvas-island.pager) { max-inline-size: calc(100% - var(--people-width, var(--sp-1600)) - 3 * var(--sp-100)); }
     /* A phone's pane is a sheet from the foot: the list keeps its width. */
     .stage[data-sheet] :global([data-board-list]) { padding-inline-end: var(--sp-300); }
     .board :global(.top-left) { max-inline-size: calc(100% - 2 * var(--sp-100) - var(--sp-1600)); }
