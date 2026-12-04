@@ -268,6 +268,9 @@ export const DECLARED = {
     'captions': 'captions',
     'list-ordered': 'list-ordered',
     smile: 'face-slightly-smiling',
+    // Presenting a board and bringing everyone to the caller (scenes board, session, present).
+    'presentation': 'presentation',
+    'locate-fixed': 'locate-fixed',
   },
 };
 
