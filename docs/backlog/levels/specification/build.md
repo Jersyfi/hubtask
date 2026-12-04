@@ -164,7 +164,7 @@ fails a walk kind without its `case` in `apps/webapp/src/lib/data/live.ts`, so S
 | | |
 |---|---|
 | Depends on | S7 |
-| Scope | scenes `#s7`, `#s8`; the field *Parent* (tree or another place, *Not available*), *Change level* — disabled offline with the notice beside it —, the children as a checklist; the portfolio's lists with progress; the import of an epic and its issues in the web app's import dialog; the replica's `part_of_id` and progress offline from the rows the device holds |
+| Scope | scenes `#s7`, `#s8`; the field *Parent* (tree or another place, *Not available*), *Change level to <level>* in the entry's ··· menu — disabled offline with its reason —, the children as a checklist; the portfolio's lists with progress; the import of an epic and its issues in the web app's import dialog; the replica's `part_of_id` and progress offline from the rows the device holds |
 | Checks | WRK-48/1–6 (client halves); WRK-47/11 (client half) |
 | Walks | `parentacross`; the import walk changed |
 | Checkpoint | `make check`; `make e2e SUITES="parentacross"` and the import walk; review; CI by hand |
