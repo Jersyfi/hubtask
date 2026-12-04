@@ -29,8 +29,9 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 		}
 	}
 	skip := 0
-	// The link being written: where its label starts in out, and its address; -1 for none.
-	link, address := -1, ""
+	// The link being written: where its label starts in out, its address, and how many links
+	// inside it are open; -1 for none. A link inside a link is its words: its end closes nothing.
+	link, address, inner := -1, "", 0
 	// The last token's text as written, where it starts in out, and whether it is a link's label;
 	// -1 when the last was no text.
 	lastText, lastRaw, lastLabel := -1, "", false
@@ -69,9 +70,16 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 				}
 			case "a":
 				switch href := attribute(token, "href"); {
-				case start && link < 0 && domain.WebAddress(href):
+				case start && link >= 0:
+					if kind == html.StartTagToken {
+						inner++
+					}
+					rich = true
+				case start && domain.WebAddress(href):
 					link, address = out.Len(), href
 					out.WriteByte('[')
+				case !start && link >= 0 && inner > 0:
+					inner--
 				case !start && link >= 0:
 					closeLink(&out, link, address)
 					link = -1
