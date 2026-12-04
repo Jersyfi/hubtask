@@ -520,17 +520,20 @@ func dataPicture(address string, limit int64, all *budget) (data []byte, ok bool
 	if !found || !strings.HasSuffix(strings.ToLower(head), ";base64") {
 		return nil, false, nil
 	}
-	if int64(base64.StdEncoding.DecodedLen(len(payload))) > limit+3 {
+	most := base64.StdEncoding.DecodedLen(len(payload))
+	if int64(most) > limit+3 {
 		return nil, false, domain.ConvertTooLarge(limit)
 	}
-	data, err = readUpTo(base64.NewDecoder(base64.StdEncoding, strings.NewReader(payload)), limit)
-	if err != nil {
-		if tooLarge(err) {
-			return nil, false, err
-		}
+	// Decoded into one buffer of the most the payload can yield, never grown and never a copy.
+	data = make([]byte, most)
+	n, err := io.ReadFull(base64.NewDecoder(base64.StdEncoding, strings.NewReader(payload)), data)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
 		return nil, false, nil
 	}
-	return data, true, all.take(int64(len(data)))
+	if int64(n) > limit {
+		return nil, false, domain.ConvertTooLarge(limit)
+	}
+	return data[:n], true, all.take(int64(n))
 }
 
 // pictureType answers the type of a picture by its bytes: PNG, JPEG, GIF, WebP, or an SVG, an XML
