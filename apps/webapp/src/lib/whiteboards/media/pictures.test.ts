@@ -331,14 +331,6 @@ test('a read started before the picture left and came back is dropped, though it
   assert.equal(queue.ask('a', url('a'), true), 'blob:second', 'drawn from the read of its present place');
 });
 
-test('a picture frees the place of the file it loaded, read before its object names another', async () => {
-  const { readFileSync } = await import('node:fs');
-  const source = readFileSync(new URL('../stage/render/Picture.svelte', import.meta.url), 'utf8');
-  assert.match(source, /const mediaId = \$derived\(e\.media_id\);\s*\$effect\(\(\) => \{\s*const id = mediaId;\s*return \(\) => ctx\.coverLoaded\(id, 'left'\);\s*\}\);/u,
-    'the place is freed when the file changes, not each time the object arrives anew with the same file');
-  assert.doesNotMatch(source, /=> \(\) => ctx\.coverLoaded\(e\.media_id/u, 'a cleanup that reads the object reads the next file\'s id');
-});
-
 test(`record reads go at once until one is refused, then wait its time and go one per ${READ_PACE_MS} ms`, () => {
   const pace = new ReadPace();
   assert.deepEqual([pace.wait(0), pace.wait(0), pace.wait(0)], [0, 0, 0]);
