@@ -1610,6 +1610,31 @@ them; its answer for a picture or a PDF serves the doors without a screen.
 `apps/webapp/src/lib/data/whiteboards.ts:56-60`) before they are put, and they are put with
 `addAll` in one step that *Undo* takes back.
 
+**As F-3 built it.** `import/flow.ts` holds the states and what moves between them (`ImportFlow`,
+unit-tested), `chrome/dialogs/ImportDialog.svelte` draws them beside the other dialogs,
+`chrome/ImportReport.svelte` the report's three parts and `chrome/ImportPreview.svelte` the objects
+drawn small; the pane's part is `chrome/panes/ImportPane.svelte`.
+
+* **Where it opens.** *Insert* › *Import …* on a writer's board, at every width, and its palette row.
+  The board-making sheet (§12.1) and the home are stage I's screens; they open this dialog when
+  they are built. A reader's dock has no *Insert*.
+* **The steps** are the design system's `StepBar` (*Source*, *File*, *Preview*, *Done*). The first
+  step takes a file at once or a tile and *Next*; `file` says the chosen tool's way above the
+  `UploadField`. The file is uploaded once as an `IMPORT` upload and converted without
+  `whiteboard_id`: the room of this board is judged on the screen (objects and files against the
+  capabilities' `limits`), and the pictures a file carried are placed by `placeCarried` before the
+  objects are put. A CSV or TSV is read again from the same upload when *One note per row* or *One
+  note per cell* is chosen. A file the scanner still holds is said so before it is converted.
+* **Bringing in** puts the objects with new identifiers where things land, stepping aside as an
+  act does, as one undo step (`putAll` between two `stopCapturing`), fits the view to them, says
+  it in a toast with *Undo* and opens the pane. *A new whiteboard* makes a board of the objects in
+  this board's hub, named by the file's title or its name, places its pictures and opens it with
+  the report in its pane.
+* **The pane** keeps the report until it is closed. Its *Take back* takes the import's objects
+  still on the board off as one step, which the board's undo brings back.
+* **Words.** Every report code and every kind has its sentence in both languages; a code this
+  build does not know is counted in a sentence of its own, never dropped.
+
 ### 9.2 Pictures in every export (#1921)
 
 `export/pictures.ts`:
