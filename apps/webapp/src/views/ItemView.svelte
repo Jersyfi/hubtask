@@ -38,6 +38,7 @@
     Icon,
     IconButton,
     LabelChip,
+    LevelChip,
     LoadMore,
     FoldingSection,
     PriorityMark,
@@ -170,7 +171,6 @@
   import { entryMark, levelColourIn, levelLooks, shapeIcon } from '../lib/entries/viewshow.ts';
   import { childLevelOf, childrenProgressOf, parentFieldOf } from '../lib/entries/parentfield.ts';
   import PartsList from '../lib/entries/PartsList.svelte';
-  import LevelField from '../lib/entries/LevelField.svelte';
   import ParentEditor from '../lib/entries/ParentEditor.svelte';
   import ParentPanel from '../lib/entries/ParentPanel.svelte';
   import { live } from '../lib/data/live.svelte.ts';
@@ -343,9 +343,9 @@
     return new Map([...everyLevel, ...ladder]);
   });
   /*
-   * The level and *Change level* (UC-WRK-47 check 11): the other levels of its shape on this
-   * place's ladder; online only, so offline it says why beside the button. A refusal names the
-   * levels by the reader's names.
+   * *Change level* (UC-WRK-47 check 11): an item of the entry's ··· menu for each other level of its
+   * shape on this place's ladder, so none where the place has one level of it; online only, so
+   * offline each says why. A refusal names the levels by the reader's names.
    */
   // Only in a place with a ladder: a plain list draws no levels, as its rows draw none (scene #s6).
   const levelLook = $derived(item?.level && (collection?.structure?.settings.ladder ?? []).length > 0 ? levelLooksHere.get(item.level) : undefined);
@@ -738,7 +738,14 @@
             level: actions?.levelOf(item),
           },
           t,
-        ).flatMap((each) => (each.id === 'copy-link'
+        ).flatMap((each) => (each.id === 'elsewhere'
+          ? [each, ...(isWritable ? levelChoices : []).map((choice, position) => ({
+              id: `level:${choice.id}`,
+              label: t('app.level.change_to', { level: choice.label }),
+              disabledReason: each.disabledReason ?? levelOffline,
+              hasSeparatorBefore: position === 0,
+            }))]
+          : each.id === 'copy-link'
           ? [
               each,
               ...(phoneKeyCopy ? [{ id: 'copy-key', label: t('app.entries.ticket_key', { key: phoneKeyCopy }) }] : []),
@@ -830,6 +837,7 @@
 
   function chooseFromMenu(chosen: string) {
     if (chosen === 'write-note' && item) void writeNote(item.id);
+    else if (chosen.startsWith('level:')) void changeLevel(chosen.slice('level:'.length));
     else if (chosen === 'copy-key' && phoneKeyCopy) void copyTicketKey(phoneKeyCopy);
     else if (item) void actions?.run(item, chosen);
   }
@@ -2115,7 +2123,7 @@
 {/snippet}
 {#snippet levelField()}
   {#if item && levelLook}
-    <LevelField name={levelLook.name} shape={item.type} colorToken={levelLook.colorToken} title={item.title} choices={isWritable ? levelChoices : []} offline={levelOffline} onchange={(key) => void changeLevel(key)} />
+    <LevelChip name={levelLook.name} shape={item.type} colorToken={levelLook.colorToken} />
     {#if levelFailure}<p class="failure" role="alert">{levelFailure}</p>{/if}
   {/if}
 {/snippet}

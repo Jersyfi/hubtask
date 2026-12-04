@@ -8,9 +8,9 @@
 // entry without a parent takes one from the field, among the entries on a level above its own in
 // other places; one is removed from the field; a refusal names the level; an entry with a parent in
 // its list is offered none (check 5). The server's halves are proven by
-// `test/integration/part_of_doors_test.go`. *Change level* (UC-WRK-47 check 11) offers the other
-// levels of the entry's shape, writes the one chosen, says a refusal by the levels' names, and
-// offline is disabled with its reason beside it; the server's half is `ChangeEntryLevel_test.go`.
+// `test/integration/part_of_doors_test.go`. *Change level* (UC-WRK-47 check 11), in the entry's ···
+// menu, offers the other levels of the entry's shape, writes the one chosen, says a refusal by the
+// levels' names, and offline is disabled with its reason; the server's half is `ChangeEntryLevel_test.go`.
 // The history line of a change of level names both levels by the reader's names (UC-WRK-47 check
 // 7); the server's half, the line kept with both keys, is `ChangeEntryLevel_test.go`.
 
@@ -78,7 +78,9 @@ const LEVEL_STEP = {
   id: '01a0e2e0-0000-7000-8000-000000004a20', code: 'activity.item_level_changed', actor: { kind: 'USER', id: '01a0e2e0-0000-7000-8000-000000000001' },
   occurred_at: '2026-11-20T09:00:00Z', change_set: { level: { from: 'story', to: 'epic' } },
 };
-const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY, VEILED, LONE, OPENED_INITIATIVE, COUNTED];
+/** A sub-task: the one level of its shape on the ladder, so it has no other level to change to. */
+const SUBTASK = entry('31', 'Check the card number', 'sub_task', { parent_id: STORY.id, depth: 2 });
+const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY, VEILED, LONE, OPENED_INITIATIVE, COUNTED, SUBTASK];
 
 async function opened(t, entryId, { onLevel, onPartOf, width, height, app = APP } = {}) {
   const walk = await productWalk(await sharedChromium(t), {
@@ -197,7 +199,17 @@ async function levelRow(page) {
   return row;
 }
 
-test('chromium: Change level offers the other levels of its shape and writes the one chosen (UC-WRK-47 check 11, scene #s7)', async (t) => {
+/** The entry's ··· menu, opened from its head. */
+async function entryMenuOf(page, title) {
+  await page.getByRole('button', { name: `Actions for ${title}`, exact: true }).first().click();
+  const menu = page.getByRole('menu', { name: `Actions for ${title}` });
+  await menu.waitFor({ timeout: 5_000 });
+  return menu;
+}
+
+// The owner's finding F13 of the first feedback round: *Change level* is an item of the entry's ···
+// menu, one for each other level of its shape, and no button beside the level in *Details*.
+test('chromium: Change level offers the other levels of its shape in the entry\'s menu and writes the one chosen (UC-WRK-47 check 11, scene #s7)', async (t) => {
   const story = { ...STORY };
   ENTRIES[3] = story;
   t.after(() => { ENTRIES[3] = STORY; });
@@ -209,13 +221,21 @@ test('chromium: Change level offers the other levels of its shape and writes the
   });
   const row = await levelRow(page);
   assert.match(await row.textContent(), /^Level\s*Story/, 'the level by its name');
-  await row.getByRole('button', { name: 'Change level' }).click();
-  const menu = page.getByRole('menu');
-  assert.deepEqual((await menu.getByRole('menuitem').allTextContents()).map((each) => each.trim()), ['Epic'], 'the other level of its shape on the ladder, no Sub-task');
-  await page.keyboard.press('Enter');
+  assert.equal(await row.getByRole('button').count(), 0, 'no button beside the level');
+  const menu = await entryMenuOf(page, STORY.title);
+  const offered = (await menu.getByRole('menuitem').allTextContents()).map((each) => each.trim()).filter((each) => each.startsWith('Change level'));
+  assert.deepEqual(offered, ['Change level to Epic'], 'the other level of its shape on the ladder, no Sub-task');
+  await menu.getByRole('menuitem', { name: 'Change level to Epic' }).click();
   await page.waitForFunction(() => document.querySelector('[data-detail="level"]')?.textContent?.includes('Epic'), null, { timeout: 5_000 }).catch(() => {});
   assert.deepEqual(written.filter((each) => each.path.endsWith('/level')), [{ method: 'PUT', path: `/items/${STORY.id}/level`, body: { level: 'epic' } }], 'the write names the level by its key');
   assert.match(await row.textContent(), /Epic/, 'the screen shows the new level');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: an entry whose shape has one level here offers no Change level', async (t) => {
+  const { page, errors } = await opened(t, SUBTASK.id);
+  const menu = await entryMenuOf(page, SUBTASK.title);
+  assert.equal(await menu.getByRole('menuitem', { name: /^Change level/ }).count(), 0, 'a sub-task has no other level of its shape');
   assert.deepEqual(errors(), []);
 });
 
@@ -223,28 +243,26 @@ test('chromium: a level change refused names the levels, not their keys (UC-WRK-
   const { page } = await opened(t, STORY.id, {
     onLevel: () => ({ status: 422, contentType: 'application/problem+json', json: { status: 422, code: 'validation_failed', detail_code: 'items.level_refuses_children', params: { level: 'epic', child_level: 'sub_task' } } }),
   });
-  const row = await levelRow(page);
-  await row.getByRole('button', { name: 'Change level' }).click();
-  await page.getByRole('menuitem', { name: 'Epic' }).click();
+  await levelRow(page);
+  const menu = await entryMenuOf(page, STORY.title);
+  await menu.getByRole('menuitem', { name: 'Change level to Epic' }).click();
   const alert = page.getByRole('alert').filter({ hasText: 'below it' });
   await alert.waitFor({ timeout: 5_000 }).catch(() => {});
   assert.match(await alert.textContent().catch(() => ''), /^Epic does not allow Sub-task below it/, 'the refusal in the levels\' names');
 });
 
-test('chromium: offline Change level is disabled and says why beside it; nothing is sent (UC-WRK-47 check 11, scene #s7)', async (t) => {
+test('chromium: offline Change level is disabled and says why; nothing is sent (UC-WRK-47 check 11, scene #s7)', async (t) => {
   const { page, written } = await opened(t, STORY.id, { onLevel: () => ({ json: STORY }) });
-  const row = await levelRow(page);
+  await levelRow(page);
   await page.context().setOffline(true);
-  const why = row.getByText('Changing a level needs a connection.', { exact: false });
-  await why.waitFor({ timeout: 10_000 }).catch(() => {});
-  assert.equal((await why.textContent().catch(() => '')).trim(), 'Changing a level needs a connection. Nothing changed — try again once you are back online.', 'the reason as text beside it');
-  const button = row.getByRole('button', { name: 'Change level' });
-  assert.equal(await button.getAttribute('aria-disabled'), 'true');
-  const described = await button.evaluate((each) => document.getElementById(each.getAttribute('aria-describedby') ?? '')?.textContent?.trim());
-  assert.equal(described, 'Changing a level needs a connection. Nothing changed — try again once you are back online.', 'the button is described by that text');
-  await button.focus();
-  await page.keyboard.press('Enter');
-  assert.equal(await page.getByRole('menu').count(), 0, 'no menu opens');
+  await page.waitForFunction(() => document.querySelector('[data-detail="level"]') !== null, null, { timeout: 5_000 });
+  const menu = await entryMenuOf(page, STORY.title);
+  const item = menu.getByRole('menuitem', { name: 'Change level to Epic' });
+  await page.waitForFunction(() => [...document.querySelectorAll('[role="menuitem"]')].find((each) => each.textContent?.includes('Change level to Epic'))?.getAttribute('aria-disabled') === 'true', null, { timeout: 10_000 }).catch(() => {});
+  assert.equal(await item.getAttribute('aria-disabled'), 'true');
+  const described = await item.evaluate((each) => (each.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent?.trim()).join(' '));
+  assert.match(described, /Changing a level needs a connection\. Nothing changed — try again once you are back online\./, 'the item is described by the reason');
+  await item.click({ force: true });
   assert.deepEqual(written.filter((each) => each.path.endsWith('/level')), []);
   await page.context().setOffline(false);
 });
@@ -359,12 +377,11 @@ test('chromium: an epic\'s children stand under the plural the place gave its ow
   assert.deepEqual(errors(), []);
 });
 
-test('chromium: at 390 the entry shows its parent, its level with Change level, its points and its children without a press (UC-WRK-49 check 4, scene #s7)', async (t) => {
+test('chromium: at 390 the entry shows its parent, its level, its points and its children without a press (UC-WRK-49 check 4, scene #s7)', async (t) => {
   const { page, errors } = await opened(t, COUNTED.id, { width: 390, height: 844 });
   const level = page.locator('[data-detail="level"]').filter({ visible: true });
   await level.waitFor({ timeout: 5_000 }).catch(() => {});
   assert.equal(await level.count(), 1, 'the level stands in view, not behind All properties');
-  assert.equal(await level.getByRole('button', { name: 'Change level' }).filter({ visible: true }).count(), 1, 'Change level beside it');
   const points = page.locator('[data-detail="estimate"]').filter({ visible: true });
   assert.match(await points.textContent(), /Points\s*5/, 'the points the read answered');
   const section = page.locator('#entry-parts');

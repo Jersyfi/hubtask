@@ -391,7 +391,6 @@ test('chromium: #s7 at 390×844 - an entry opened shows its parent, level, point
     'Parent': parent,
     'the parent in another place': parent.getByRole('link', { name: /Faster checkout everywhere/ }),
     'Level': page.locator('[data-detail="level"]'),
-    'Change level': page.getByRole('button', { name: 'Change level' }),
     'Points': page.locator('[data-detail="estimate"]'),
     'the children\'s count': children.getByRole('progressbar', { name: '2 of 3' }),
     'the child Store the card token safely': children.getByRole('link', { name: 'Store the card token safely' }),
