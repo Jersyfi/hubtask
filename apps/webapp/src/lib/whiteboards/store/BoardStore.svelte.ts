@@ -610,9 +610,9 @@ export class BoardStore {
   }
 
   /**
-   * A cell or a line held by its place (`@n`, `#linesOf`) - chosen or opened on the saved scene
-   * before the live document came - held by its ids once the live document holds the table. The
-   * document seeded from that scene has its rows and columns in the same order.
+   * A cell or a line held by its place (`@n`, `#linesOf`) - chosen on the saved scene before the
+   * live document came - held by its ids once the live document holds the table. The document
+   * seeded from that scene has its rows and columns in the same order. No field opens before then.
    */
   #placesToIds(): void {
     const byPlace = (ids: readonly string[] | undefined, line: string) => (line.startsWith('@') ? ids?.[Number(line.slice(1))] ?? line : line);
@@ -620,8 +620,7 @@ export class BoardStore {
       const lines = this.model.lines(id);
       return lines && lines.rows.length > 0 ? { row: byPlace(lines.rows, ref.row), col: byPlace(lines.cols, ref.col) } : ref;
     };
-    const { editing, editingRef, cells, tableMenu } = this;
-    if (editing && editingRef?.row.startsWith('@')) this.editingRef = remap(editing, editingRef);
+    const { cells, tableMenu } = this;
     if (cells?.anchor.row.startsWith('@') || cells?.focus.row.startsWith('@')) this.cells = cells && { ...cells, anchor: remap(cells.id, cells.anchor), focus: remap(cells.id, cells.focus) };
     if (tableMenu?.line.startsWith('@')) {
       const lines = this.model.lines(tableMenu.id);
