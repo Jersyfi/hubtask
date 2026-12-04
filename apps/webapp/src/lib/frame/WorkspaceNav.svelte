@@ -1098,8 +1098,9 @@
       ? { label: t('app.nav.create_in_contents'), items: createItems, onselect: (kind) => hubId && onnavigate(createPath(hubId, kind ?? 'page')) }
       : undefined,
   );
+  // Without the Wiki nothing goes under a note: the server refuses `parent_id` (`module.option_off`).
   const contentRowAdd = (id: string): RowAction | undefined => {
-    if (!hubId || !mayWrite || boardRows.some((each) => each.id === id)) return undefined;
+    if (!hubId || !mayWrite || !isWiki || boardRows.some((each) => each.id === id)) return undefined;
     const title = pageRows.find((each) => each.id === id)?.title ?? '';
     return { label: t('app.nav.create_under', { name: title }), heading: t('app.nav.create_under', { name: title }), items: createItems, onselect: (kind) => hubId && onnavigate(createPath(hubId, kind ?? 'page', id)) };
   };
@@ -1553,7 +1554,7 @@
           ondescend={node.children.length > 0 && !reordering ? () => onnavigate(contentsStep(hub.id, node.id)) : undefined} />
       {/each}
     </ul>
-    {#if mayWrite && createItems.length > 0}
+    {#if mayWrite && createItems.length > 0 && (!under || isWiki)}
       <span class="fab"><Button tone="primary" icon="plus" onclick={() => (isNewOpen = true)}>{t('app.nav.new')}</Button></span>
       <Sheet title={under ? t('app.nav.create_under', { name: under.node.title }) : t('app.nav.new_in_place', { name: hub.name })} closeLabel={t('app.sheet_close')} bind:isOpen={isNewOpen}>
         <ul>

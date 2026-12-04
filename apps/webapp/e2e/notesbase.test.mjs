@@ -131,6 +131,21 @@ test('the create menu, the hub\'s settings and an entry say no Wiki word without
   assert.deepEqual(failures, []);
 });
 
+test('a note\'s row in the sidebar offers no ＋ without the Wiki, where nothing goes under a note (UC-DOC-19 check 4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures } = await opened(browser, t);
+  const tree = side(page);
+  const row = tree.getByRole('treeitem', { name: new RegExp(HANDBOOK.title) }).first();
+  await row.waitFor({ timeout: 10_000 });
+  // A row's acts stand where the pointer is, as a person sees them.
+  await row.hover();
+  await tree.getByRole('button', { name: `Manage ${HANDBOOK.title}` }).waitFor({ timeout: 5_000 });
+  // *Contents* still creates a note at the top: the hub is writable, so the row's missing ＋ is the rule.
+  assert.equal(await tree.getByRole('button', { name: 'Create in Contents' }).count(), 1, 'the sidebar offers no note at the top');
+  assert.equal(await tree.getByRole('button', { name: `Create under “${HANDBOOK.title}”` }).count(), 0, 'a note offers a note under it without the Wiki');
+  assert.deepEqual(failures, []);
+});
+
 test('Add a page below is not offered where the workspace has not allowed the Wiki (UC-DOC-19 check 4)', async (t) => {
   const browser = await sharedChromium(t);
   const { page } = await opened(browser, t, { wikiAllowed: false });
