@@ -66,7 +66,7 @@ function extraFor({ body, isMoreRefused = false, elements = RETRO_ELEMENTS } = {
     if (path.endsWith(`/api/v1/whiteboards/${RETRO.id}`) && request.method() === 'GET') {
       await route.fulfill({
         json: {
-          ...RETRO, elements, element_count: elements.length, scene_bytes: JSON.stringify(elements).length, file_count: 2, trashed_at: null,
+          ...RETRO, elements, element_count: elements.length, scene_version: 2, scene_bytes: JSON.stringify(elements).length, file_count: 2, trashed_at: null,
           created_by: ACCOUNT.id, created_at: '2026-11-01T08:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-11-06T10:00:00Z', writable: false,
         },
       });

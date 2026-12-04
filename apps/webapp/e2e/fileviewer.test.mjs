@@ -282,7 +282,7 @@ test('chromium: on a board a picture is drawn as itself, a file as a card, and a
   ];
   const board = {
     id: BOARD_ID, hub_id: HUB.id, title: 'Site plan', element_count: elements.length, elements, writable: true, trashed_at: null,
-    scene_bytes: JSON.stringify(elements).length, file_count: 2,
+    scene_version: 2, scene_bytes: JSON.stringify(elements).length, file_count: 2,
     created_by: ACCOUNT.id, created_at: AT, updated_by: ACCOUNT.id, updated_at: AT, version: 1,
   };
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
