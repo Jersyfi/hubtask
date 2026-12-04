@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { between, presentKey } from './present.ts';
+import { between, passesWhilePresenting, presentKey } from './present.ts';
 
 test('UC-CNV-05 check 7: presenting is stepped by →, Space and Page Down, back by ← and Page Up, Home and End, and Escape ends it', () => {
   for (const key of ['ArrowRight', ' ', 'PageDown']) assert.equal(presentKey(key, 1, 4), 2, key);
@@ -22,4 +22,10 @@ test('the glide runs from one view to the next', () => {
   const to = { x: 100, y: 50, zoom: 3, width: 800, height: 600 };
   assert.deepEqual(between(from, to, 0.5), { x: 50, y: 25, zoom: 2, width: 800, height: 600 });
   assert.deepEqual(between(from, to, 1), to);
+});
+
+test('while presenting the board\'s own keys reach nothing; Tab, a modifier, a function key and Enter on the counter do', () => {
+  for (const key of ['/', '?', 'q', 's', 'c', 'Delete', 'Enter']) assert.equal(passesWhilePresenting(key, false), false, key);
+  for (const key of ['Tab', 'Shift', 'Meta', 'F11']) assert.equal(passesWhilePresenting(key, false), true, key);
+  assert.equal(passesWhilePresenting('Enter', true), true, 'Enter on the counter\'s button');
 });

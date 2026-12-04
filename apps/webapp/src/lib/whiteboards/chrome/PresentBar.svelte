@@ -4,7 +4,7 @@
   // The one control while presenting (§10.3, scene present): at the foot, the frame's name and
   // "1 / 4" between previous and next, and that Escape ends it.
   import { BarSeam, CanvasIsland, IconButton, Kbd } from '@hubtask/design-system/components';
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
@@ -14,6 +14,9 @@
   const at = $derived(presenting.at ?? 0);
   const count = $derived(store.frames.length);
   const frame = $derived(store.frames[at]);
+
+  // Presenting starts on ›, as the scene draws it, so Enter and Space step on at once.
+  onMount(() => document.querySelector<HTMLElement>('[data-board-presenting] [data-present-next]')?.focus());
 
   // The board changed size (full screen granted, a window resized): the frame is fitted again.
   const width = $derived(store.view.width);
@@ -27,7 +30,7 @@
 <CanvasIsland corner="bottom-start" class="present-bar" label={t('app.whiteboards.presenting')} data-board-presenting>
   <IconButton size="sm" icon="chevron-left" label={t('app.whiteboards.present_previous')} disabledReason={at === 0 ? t('app.whiteboards.present_first_already') : undefined} onclick={() => presenting.show(at - 1)} />
   <span class="words" aria-live="polite"><strong>{frame?.text || t('app.whiteboards.kind_frame')}</strong> · <span class="count">{t('app.whiteboards.present_count', { at: String(at + 1), count: String(count) })}</span></span>
-  <IconButton size="sm" icon="chevron-right" label={t('app.whiteboards.present_next')} disabledReason={at === count - 1 ? t('app.whiteboards.present_last_already') : undefined} onclick={() => presenting.show(at + 1)} />
+  <IconButton size="sm" icon="chevron-right" label={t('app.whiteboards.present_next')} data-present-next disabledReason={at === count - 1 ? t('app.whiteboards.present_last_already') : undefined} onclick={() => presenting.show(at + 1)} />
   <BarSeam />
   <span class="quiet"><Kbd>Esc</Kbd> {t('app.whiteboards.present_esc')}</span>
 </CanvasIsland>

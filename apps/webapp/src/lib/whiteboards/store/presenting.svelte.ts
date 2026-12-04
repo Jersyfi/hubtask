@@ -12,7 +12,7 @@ import { isMotionReduced, parseDuration, parseEasing, tokenLength } from '@hubta
 import { box, fit, type Viewport } from '@hubtask/whiteboard';
 
 import type { BoardStore } from './BoardStore.svelte.ts';
-import { between, presentKey } from './present.ts';
+import { between, passesWhilePresenting, presentKey } from './present.ts';
 import type { Presence } from './presence.svelte.ts';
 
 export class Presenting {
@@ -23,6 +23,8 @@ export class Presenting {
   #element: HTMLElement | null = null;
   #glide = 0;
   #stopKeys: (() => void) | undefined;
+  /** The view before presenting, given back at its end. */
+  #before: Viewport | undefined;
 
   constructor(store: BoardStore, presence: Presence) {
     this.#store = store;
@@ -36,7 +38,8 @@ export class Presenting {
   /** Starts with a frame, full screen on `element` where the browser grants it. */
   async start(element: HTMLElement | null, from = 0): Promise<void> {
     const store = this.#store;
-    if (store.frames.length === 0) return;
+    if (store.frames.length === 0 || this.isOn) return;
+    this.#before = store.view;
     if (store.editing) store.commitEdit();
     store.selected = [];
     store.pane = undefined;
@@ -79,13 +82,24 @@ export class Presenting {
     this.#stopKeys?.();
     this.#stopKeys = undefined;
     this.#presence.present(undefined);
+    // The board as it was: its place and zoom; its size is the window's again once full screen ends.
+    const before = this.#before;
+    this.#before = undefined;
+    if (before) this.#store.view = { ...this.#store.view, x: before.x, y: before.y, zoom: before.zoom };
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   }
 
   #key(event: KeyboardEvent): void {
     if (this.at === undefined) return;
     const next = presentKey(event.key, this.at, this.#store.frames.length);
-    if (next === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
+    const isModified = event.ctrlKey || event.metaKey || event.altKey;
+    if (next === undefined || isModified) {
+      // The board's own keys do nothing while presenting; the browser keeps its combinations.
+      if (passesWhilePresenting(event.key, event.target instanceof Element && !!event.target.closest('[data-board-presenting]'))) return;
+      if (!isModified) event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     if (next === 'end') this.end();

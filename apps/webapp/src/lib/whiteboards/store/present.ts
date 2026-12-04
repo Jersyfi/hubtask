@@ -15,6 +15,16 @@ export function presentKey(key: string, at: number, count: number): number | 'en
   return undefined;
 }
 
+/**
+ * Whether a key that is not presenting's own reaches anything while presenting: Tab and a press on
+ * the counter's own buttons, a modifier alone and the browser's function keys; never the board's keys.
+ */
+export function passesWhilePresenting(key: string, isOnTheBar: boolean): boolean {
+  if (key === 'Tab' || key === 'Shift' || key === 'Control' || key === 'Alt' || key === 'Meta') return true;
+  if (/^F\d{1,2}$/u.test(key)) return true;
+  return isOnTheBar && key === 'Enter';
+}
+
 /** A view between two, at `p` from 0 to 1. */
 export function between(from: Viewport, to: Viewport, p: number): Viewport {
   const at = (a: number, b: number) => a + (b - a) * p;

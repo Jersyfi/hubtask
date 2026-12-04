@@ -408,9 +408,15 @@ test('chromium: Present shows the frames without the chrome, stepped by its keys
   t.after(() => close(people));
   const [presenter, watcher] = people.map(({ page }) => page);
 
+  // A browser without element full screen, as a phone's: the board fills the window, the page's keys still listen.
+  await presenter.evaluate(() => { Element.prototype.requestFullscreen = undefined; });
+  const viewBefore = await presenter.getByRole('application').getAttribute('viewBox');
   await presenter.locator('[data-board-present]').click();
   const counter = presenter.locator('[data-board-presenting]');
   await counter.getByText('1 / 2').waitFor({ timeout: 5_000 });
+  // It starts on ›, as the scene draws it.
+  await presenter.waitForFunction(() => document.activeElement?.hasAttribute('data-present-next'), null, { timeout: 5_000 });
+  assert.equal(await counter.getByRole('button', { name: 'Next frame' }).evaluate((button) => button === document.activeElement), true, 'presenting does not start on ›');
   assert.equal(await presenter.locator('[data-board-island]').count(), 0, 'the islands stand while presenting');
   assert.equal(await presenter.locator('[data-board-sheet=session]').count(), 0);
   await presenter.getByRole('application').locator('[data-board-spotlight]').waitFor();
@@ -437,9 +443,19 @@ test('chromium: Present shows the frames without the chrome, stepped by its keys
   await watcher.getByRole('application').locator('[data-board-trail]').first().waitFor({ timeout: 5_000 });
   assert.ok(Number(await watcher.getByRole('application').locator('[data-board-trail]').first().getAttribute('data-board-trail')) >= 2, 'the trail holds one point');
 
+  // The board's own keys do nothing while presenting, wherever the focus went: / opens no palette,
+  // ? no help, and Esc ends presenting alone.
+  await presenter.evaluate(() => document.activeElement?.blur());
+  await presenter.keyboard.press('/');
+  assert.equal(await presenter.evaluate(() => document.activeElement?.matches('input, textarea, [contenteditable]') ?? false), false, '/ took the focus into a field behind the presentation');
+  await presenter.keyboard.press('?');
+  assert.equal(await presenter.getByRole('dialog').count(), 0, 'a board key opened a dialog behind the presentation');
   await presenter.keyboard.press('Escape');
   await counter.waitFor({ state: 'detached', timeout: 5_000 });
   await presenter.locator('[data-board-island=people]').waitFor({ timeout: 5_000 });
+  assert.equal(await presenter.getByRole('dialog').count(), 0, 'a dialog stands after the presentation');
+  // The board is where it was before presenting, at its zoom.
+  await presenter.waitForFunction((before) => document.querySelector('[role=application]')?.getAttribute('viewBox') === before, viewBefore, { timeout: 5_000 });
   await watcher.getByRole('application').locator('[data-board-trail]').waitFor({ state: 'detached', timeout: 5_000 });
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
