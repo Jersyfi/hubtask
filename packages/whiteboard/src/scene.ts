@@ -357,8 +357,9 @@ export class Board {
    * the cover is in the same save as the words and gone in the save after *Reveal*.
    */
   scene(): Element[] {
+    const isPrivate = isPrivateOn(this.doc);
     return this.elements().map((element) => {
-      const by = this.isCovered(element.id) ? this.makerOf(element.id) : undefined;
+      const by = isPrivate && this.carriesCover(element.id) ? this.makerOf(element.id) : undefined;
       return by ? { ...wire(element), [COVERED_BY]: by } : wire(element);
     });
   }
