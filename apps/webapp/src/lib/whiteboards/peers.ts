@@ -87,6 +87,11 @@ export function summoner(peers: readonly Peer[], seen: Map<number, number>): Pee
   return caller;
 }
 
+/** A person as the board's lines name them: the first word of their name, as the bar and a note's foot do. */
+export function firstName(name: string): string {
+  return name.trim().split(/\s+/u)[0] ?? name;
+}
+
 /** How long the trail behind the presenter's pointer reaches back, in milliseconds (§10.5). */
 export const TRAIL_MS = 600;
 

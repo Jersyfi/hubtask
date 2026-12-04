@@ -7,6 +7,7 @@
   import { tick } from 'svelte';
 
   import { t } from '../../i18n/i18n.svelte.ts';
+  import { firstName } from '../peers.ts';
   import type { Presence } from '../store/presence.svelte.ts';
 
   /** `isAfterSession`: the session bar stands under the islands too, so this stands under it. */
@@ -22,7 +23,7 @@
 {#if presence.followed}
   <CanvasIsland corner="top-center" class={['follow-bar', isAfterSession && 'after-session']} label={t('app.whiteboards.following_label')} data-board-following>
     <Avatar name={presence.followed.name} size="sm" />
-    <span class="words">{t('app.whiteboards.following_note', { name: presence.followed.name })}</span>
+    <span class="words">{t('app.whiteboards.following_note', { name: firstName(presence.followed.name) })}</span>
     <span class="stop" bind:this={stop}><Button size="sm" onclick={() => (presence.following = undefined)}>{t('app.whiteboards.follow_stop')}</Button></span>
   </CanvasIsland>
 {/if}

@@ -12,7 +12,7 @@ import type { Point, Viewport } from '@hubtask/whiteboard';
 
 import { t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
-import { TRAIL_MS, followedViewport, peersOf, stillFollowing, summoner, trailOf, viewCentre, type Peer, type TrailPoint } from '../peers.ts';
+import { TRAIL_MS, firstName, followedViewport, peersOf, stillFollowing, summoner, trailOf, viewCentre, type Peer, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -62,7 +62,7 @@ export class Presence {
     if (caller) {
       this.following = caller.id;
       this.brought += 1;
-      announcer.say(t('app.whiteboards.following_note', { name: caller.name }));
+      announcer.say(t('app.whiteboards.following_note', { name: firstName(caller.name) }));
     }
     const { view } = this.#at;
     const centred = followedViewport(next, this.following, view);

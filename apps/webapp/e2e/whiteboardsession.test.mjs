@@ -474,7 +474,7 @@ test('chromium: Bring everyone to me makes the others follow the caller, a reade
   await caller.locator('[data-board-part=session]').getByRole('button', { name: 'Bring everyone to me' }).click();
   for (const page of [participant, reader]) {
     const note = page.locator('[data-board-following]');
-    await note.getByText('You follow Jérôme Winkel').waitFor({ timeout: 10_000 });
+    await note.getByText('You follow Jérôme', { exact: true }).waitFor({ timeout: 10_000 });
     await page.waitForFunction(() => document.activeElement?.closest('[data-board-following]') !== null, null, { timeout: 5_000 });
   }
   const centre = async (page) => {

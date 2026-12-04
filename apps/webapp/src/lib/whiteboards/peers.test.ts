@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, followedViewport, peersOf, stillFollowing, summoner, trailOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, firstName, followedViewport, peersOf, stillFollowing, summoner, trailOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -64,4 +64,9 @@ test('UC-CNV-05 check 7: another client\'s trail and frame are read within their
   assert.equal(read({ trail: [1, 2, 3] })?.trail, undefined, 'an odd trail was drawn');
   assert.equal(read({ trail: Array.from({ length: 50 }, () => 1) })?.trail, undefined, 'a trail past its bound was drawn');
   assert.equal(read({ trail: [1, 'x'] })?.trail, undefined);
+});
+
+test('a person is named by the first word of their name, as the session bar names them', () => {
+  assert.equal(firstName('Jérôme  Winkel'), 'Jérôme');
+  assert.equal(firstName(' Ada '), 'Ada');
 });
