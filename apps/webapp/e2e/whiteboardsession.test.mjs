@@ -34,6 +34,7 @@ const ELEMENTS = [
   { id: 'f2', kind: 'FRAME', x: 600, y: 0, width: 420, height: 300, text: 'Next time', slide: 2 },
   { id: 's1', kind: 'STICKY', x: 20, y: 40, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' },
   { id: 's2', kind: 'STICKY', x: 620, y: 40, width: 180, height: 150, text: 'Review earlier', color_token: 'blue' },
+  { id: 's3', kind: 'STICKY', x: 204, y: 40, width: 180, height: 150, text: 'Short standups', color_token: 'green' },
 ];
 const board = (writable) => ({
   id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: ELEMENTS.length, elements: ELEMENTS, writable, trashed_at: null,
@@ -139,6 +140,9 @@ test('chromium: a vote shown at the end shows each person their own votes and ho
   assert.deepEqual((await bar.locator('[data-bar]').evaluateAll((parts) => parts.map((part) => part.getAttribute('data-bar')))).slice(0, 2), ['vote.give', 'colour'], 'the bar does not start with Vote');
   await bar.getByRole('button', { name: 'Vote', exact: true }).click();
   await marks(participant, 'mine').getByText('yours').waitFor({ timeout: 5_000 });
+  // The mark stands over the neighbour that shares its corner.
+  const mark = await marks(participant, 'mine').boundingBox();
+  assert.ok(await participant.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-board-votes]'), [mark.x + mark.width - 6, mark.y + mark.height / 2]), 'the next note covers the vote mark');
   await sessionBar(participant).getByText('You: 2 of 3 votes left · 1 of 2 voted').waitFor({ timeout: 5_000 });
   // Take back stands where the person voted.
   await bar.getByRole('button', { name: 'Take back' }).click();
@@ -238,7 +242,7 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   await moderator.waitForFunction(async () => (await navigator.clipboard.readText()).includes('STICKY'), null, { timeout: 5_000 });
   assert.equal((await moderator.evaluate(() => navigator.clipboard.readText())).includes('Secret plan'), false, 'the clipboard carries covered words');
   await moderator.keyboard.press('ControlOrMeta+d');
-  await moderator.getByRole('application').locator('g.object.sticky').nth(3).waitFor({ timeout: 5_000 });
+  await moderator.getByRole('application').locator('g.object.sticky').nth(4).waitFor({ timeout: 5_000 });
   assert.equal(await moderator.getByRole('application').getByText('Secret plan').count(), 0, 'a duplicate shows covered words');
   await moderator.keyboard.press('Escape');
 
