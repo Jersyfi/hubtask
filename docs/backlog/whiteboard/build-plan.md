@@ -41,7 +41,7 @@ bar, the editing field, the frame pager, the follow note, the file and touch hin
 `dialogs/*`. A `$bindable` with a default, such as `FloatingBar`'s `element`, refuses a binding that
 starts `undefined`: start it `null`. A large saved scene seeds its live document in parts under the
 update bound (`specification.md` §2.6). Open from F1, for the owner: a sync step 2 or a 1008 close
-past that bound (`specification.md` §12.3).
+past that bound (`specification.md` §12.3). **F-1's third fix round is done (2026-12-04), awaiting the steering session's recheck.**
 
 ## 1. The cut checklist
 
