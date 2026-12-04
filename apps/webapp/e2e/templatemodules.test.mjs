@@ -251,6 +251,18 @@ async function openForHub(browser, t, state, { isCollection = false, locale = 'e
   return { ...walk, dialog, hubHas: shared.hubHas, switches: () => walk.written.filter((each) => each.method === 'PUT').map((each) => ({ path: each.path, body: each.body })) };
 }
 
+/**
+ * The workflow the template adds, as its plan says it: a bundle's sheet folds it under *Other
+ * settings*, opened to read it; a whole template's plan lists it.
+ */
+async function seesTheWorkflow(dialog) {
+  const said = dialog.getByText('Adds the workflow “scrum”');
+  const fold = dialog.getByRole('button', { name: /^Other settings \(/u });
+  await said.or(fold).first().waitFor({ timeout: 10_000 });
+  if (await fold.count() > 0 && await fold.getAttribute('aria-expanded') === 'false') await fold.click();
+  await said.waitFor({ timeout: 5_000 });
+}
+
 test('chromium: a template taken for a hub names that hub in the workspace part\'s switch, so the hub takes its part (UC-INS-21 check 13)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, dialog, written, hubHas, switches, errors } = await openForHub(browser, t, { workspaceOn: false, hubOff: false, workspaceTook: false });
@@ -258,7 +270,7 @@ test('chromium: a template taken for a hub names that hub in the workspace part\
   await dialog.locator('[data-template-workspace-first]').waitFor({ timeout: 10_000 });
   await dialog.getByRole('button', { name: 'Take template' }).click();
   await dialog.locator('[data-template-workspace-first]').waitFor({ state: 'detached', timeout: 10_000 });
-  await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+  await seesTheWorkflow(dialog);
   const applies = () => written.filter((each) => each.path === '/config:apply').map((each) => each.body);
   assert.deepEqual(applies()[0].module_hub_ids, [HUB.id], 'the workspace part left without the hub it was taken for');
   assert.equal(applies()[0].hub_id, undefined);
@@ -292,7 +304,7 @@ for (const [workspaceOn, expected, words, said] of [
     await banner.waitFor({ timeout: 10_000 });
     assert.equal((await banner.textContent()).replace(/\s+/gu, ' ').trim(), `Needs Planning, which is switched off here. ${said}`, 'the banner does not say what the press does');
     await dialog.getByRole('button', { name: 'Switch on Planning and use this template' }).click();
-    await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+    await seesTheWorkflow(dialog);
     assert.deepEqual(switches(), [{ path: '/tenant/modules/PLANNING', body: { switch: 'ON', ...expected } }]);
     assert.equal(hubHas(HUB.id), true, 'the hub still lacks the product');
     assert.equal(hubHas(GARDEN.id), garden, 'a hub nobody chose changed');
@@ -327,7 +339,7 @@ test('chromium: a hub owner who may not shape the workspace switches the product
   await banner.waitFor({ timeout: 10_000 });
   assert.match(await banner.textContent(), /turns it on in this hub; no other hub changes/u);
   await dialog.getByRole('button', { name: 'Switch on Planning and use this template' }).click();
-  await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+  await seesTheWorkflow(dialog);
   assert.deepEqual(switches(), [{ path: '/tenant/modules/PLANNING', body: { switch: 'ON', hub_id: HUB.id } }]);
   assert.equal(hubHas(HUB.id), true);
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
@@ -358,7 +370,7 @@ test('chromium: a template taken for a collection names the collection\'s hub in
   await dialog.locator('[data-template-workspace-first]').waitFor({ timeout: 10_000 });
   await dialog.getByRole('button', { name: 'Take template' }).click();
   await dialog.locator('[data-template-workspace-first]').waitFor({ state: 'detached', timeout: 10_000 });
-  await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+  await seesTheWorkflow(dialog);
   const applies = () => written.filter((each) => each.path === '/config:apply').map((each) => each.body);
   assert.deepEqual(applies()[0].module_hub_ids, [HUB.id], 'the workspace part left without the collection\'s hub');
   assert.equal(await dialog.locator('[data-template-needs-modules]').count(), 0, 'the collection\'s hub was left without the product');
@@ -383,7 +395,7 @@ for (const [workspaceOn, expected, words, said] of [
     await banner.waitFor({ timeout: 10_000 });
     assert.equal((await banner.textContent()).replace(/\s+/gu, ' ').trim(), `Needs Planning, which is switched off here. ${said}`);
     await dialog.getByRole('button', { name: 'Switch on Planning and use this template' }).click();
-    await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+    await seesTheWorkflow(dialog);
     assert.deepEqual(switches(), [{ path: '/tenant/modules/PLANNING', body: { switch: 'ON', ...expected } }]);
     assert.equal(hubHas(HUB.id), true, 'the collection\'s hub still lacks the product');
     assert.equal(hubHas(GARDEN.id), garden, 'a hub nobody chose changed');
