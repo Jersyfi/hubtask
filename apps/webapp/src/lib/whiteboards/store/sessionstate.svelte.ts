@@ -47,6 +47,11 @@ export class SessionState {
   constructor(session: Facilitation) {
     this.session = session;
     this.changed();
+    // The account can arrive after the live document: the counts shown are this person's once it does.
+    $effect(() => {
+      void actor.account?.id;
+      untrack(() => this.changed());
+    });
     $effect(() => {
       if (!this.timer?.endsAt) return;
       const every = setInterval(() => (this.now = Date.now()), TICK);
