@@ -101,3 +101,13 @@ test('at 390 what came in stands above the sheet, however little room the sheet 
   assert.ok(onStage(fitShown(phone.view, MANY, low), MANY).bottom <= low.bottom + 0.5);
 });
 
+// A sheet that leaves very little height: the margin shrinks with the room, so one note is not
+// drawn at a tenth of its size.
+test('a room lower than two margins still shows one object large enough to read, inside the room', () => {
+  const view = { x: 0, y: 0, zoom: 1, width: 500, height: 350 };
+  const room = { left: 0, top: 64, right: 500, bottom: 140 };
+  const fitted = fitShown(view, ONE, room);
+  assert.ok(fitted.zoom > 0.3, `zoom ${fitted.zoom}`);
+  const at = onStage(fitted, ONE);
+  assert.ok(at.top >= room.top - 0.5 && at.bottom <= room.bottom + 0.5 && at.left >= room.left && at.right <= room.right, `${JSON.stringify(at)} inside ${JSON.stringify(room)}`);
+});

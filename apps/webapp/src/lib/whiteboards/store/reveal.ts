@@ -8,7 +8,7 @@
  * tested without a screen.
  */
 
-import { fit, type Box, type Viewport } from '@hubtask/whiteboard';
+import { FIT_MARGIN, fit, type Box, type Viewport } from '@hubtask/whiteboard';
 
 /** The view moved so the board box lies in the room (stage pixels), or `undefined` where it does already. */
 export function revealed(view: Viewport, box: Box, room: Box): Viewport | undefined {
@@ -27,8 +27,8 @@ export function revealed(view: Viewport, box: Box, room: Box): Viewport | undefi
 }
 
 /** The view that shows a board box whole and centred in the room (stage pixels), as `fit` shows it in the whole stage. */
-export function fitInRoom(view: Viewport, area: Box, room: Box): Viewport {
-  const inner = fit({ ...view, width: Math.max(1, room.right - room.left), height: Math.max(1, room.bottom - room.top) }, area);
+export function fitInRoom(view: Viewport, area: Box, room: Box, margin = FIT_MARGIN): Viewport {
+  const inner = fit({ ...view, width: Math.max(1, room.right - room.left), height: Math.max(1, room.bottom - room.top) }, area, margin);
   return { ...view, zoom: inner.zoom, x: inner.x - room.left / inner.zoom, y: inner.y - room.top / inner.zoom };
 }
 
@@ -36,10 +36,12 @@ export function fitInRoom(view: Viewport, area: Box, room: Box): Viewport {
  * The view that shows what a board opens with or what an import brought: whole and centred in the
  * room, never larger than its own size. What does not fit at its own size beside a pane that
  * leaves less than half the stage would be too small to read there, so it takes the whole stage;
- * a sheet from the foot always keeps the room above it, since what lies under it is not seen.
+ * a sheet from the foot always keeps the room above it, since what lies under it is not seen. The
+ * margin shrinks with a low room, which two full margins would leave no height.
  */
 export function fitShown(view: Viewport, area: Box, room: Box): Viewport {
-  const inRoom = fitInRoom(view, area, room);
+  const marginOf = (box: Box) => Math.min(FIT_MARGIN, Math.min(box.right - box.left, box.bottom - box.top) / 4);
+  const inRoom = fitInRoom(view, area, room, marginOf(room));
   const isNarrow = (room.right - room.left) * 2 < view.width;
   // design-system-lint-ignore: a box on the stage, in its own pixels.
   const within = inRoom.zoom < 1 && isNarrow ? { left: 0, top: 0, right: view.width, bottom: view.height } : room;
