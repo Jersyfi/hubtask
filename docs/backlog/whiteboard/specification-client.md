@@ -1919,12 +1919,15 @@ place; the picture exports draw them as one block per character without the make
 (`store/cover.ts`). On the board a duplicate or an Alt-drag copy by someone else keeps the words,
 covered for the same people and made by the same person; the clipboard, the package, an SVG's carried
 board and the CSV leave another person's covered objects out and say so once, and *Task from it*
-leaves a covered note out. The saved scene carries each covered object's maker (`covered_by`), so
-whatever draws it before the live document covers it too. *Reveal* is nobody's to undo, and a cover
+leaves a covered note out and says so too; the maker's own covered objects go along with their
+words. A covered note's bar offers no bold, italic, list or alignment to whom it is covered. The
+saved scene carries each covered object's maker (`covered_by`), so whatever draws it before the
+live document covers it too, and a board seeded from it keeps its covers and private mode. *Reveal* is nobody's to undo, and a cover
 counts only while private mode is on. Until the person's account is known every covered object is
 covered, the person's own too. *Reveal* keeps no name, so the
-toast says "Revealed. Every note shows its words." without one. The trail goes out with the cursor
-and once more, emptied, when the pointer has rested 600 ms, so no trail stays behind; another
+toast says "Revealed. Every note shows its words." without one. The trail goes out with the cursor,
+in one awareness message with the view, starts again at each frame and goes once more, emptied,
+when the pointer has rested 600 ms, so no trail stays behind; another
 client's trail is read only as at most 48 numbers in pairs. The sound's `AudioContext` is made or
 resumed at any press or key inside the board's frame, its islands and pane included. Where the
 session bar's one row is wider than the room it stands in - beside an open pane at a tablet's
@@ -1935,7 +1938,11 @@ stands in the top-right island for everyone, as an icon at the tablet's widths a
 (scene present: a phone follows, it does not present), in the palette, and as *Present from here*
 in a frame's ⋯ and at the frames pane's foot; on a board without frames it is unavailable with
 its reason. Presenting fits each frame with a margin of `sp-1000` and veils the rest of the board
-in the canvas's colour (scene present).
+in the canvas's colour (scene present). It starts with the focus on ›; while it runs no other key of
+the board or the app acts; a removed frame's place shows the next one, and presenting ends with the
+last; at its end the board stands where it stood before. *You follow …* names the first name, and a
+call leaves a field, a dialog or a menu its focus. The results are cleared in the pane; the bar names
+a tie as the number of notes that share the most votes.
 
 ---
 
