@@ -1625,12 +1625,16 @@ drawn small; the pane's part is `chrome/panes/ImportPane.svelte`.
   file; `file` says the chosen tile's way above the `UploadField`. The reading draws the file in a
   framed row above the upload's bar; the preview's chips say the kind recognised and the counts by
   kind (`import/kinds.ts`) above the choices; values ask *a table*, *one note per row* or *one note
-  per cell* as a `Radio`. Below `medium` the dialog is the whole screen without a foot, so the
+  per cell* as a `Radio`. The preview's primary is *Bring in N objects*, and for a new board *Make
+  the whiteboard* (the table above: *Put on the board*, *Make the board*; `build-plan.md` §10).
+  Below `medium` the dialog is the whole screen without a foot, so the
   step's way back (*Back*, *Cancel*, *Choose another file*) stands in its body, with "Nothing is
   made until you bring it in" in the preview, and the primary is short (*Bring in*, *Make board*,
   *Try again*, *As notes*), so that the bar's title keeps one line in German too. *Back* in `file`
   returns to the sources; the reading's row has ✕, which cancels as *Cancel* does; the amount sent
-  and then the reading are the bar's live value, and the preview's arrival is said by the announcer.
+  is the bar's live value; the reading's start, a re-read's too, and the preview's arrival are said
+  by the page's announcer, and the reading's words stand beside its bar as plain text, no second
+  live region.
   The file is uploaded without a claimed type, but for an SVG, which is passed through as a picture
   and stored as what it claims. The file is uploaded once as an `IMPORT` upload and converted
   without `whiteboard_id`: the room of this board is judged on the screen (objects and files against
@@ -1646,9 +1650,10 @@ drawn small; the pane's part is `chrome/panes/ImportPane.svelte`.
   sentence in the subtle tone.
 * **Bringing in** puts the objects with new identifiers where things land, stepping aside as an act
   does, as one undo step (`putAll` between two `stopCapturing`), opens the pane, fits the view to
-  them at most at their own size, in the room the pane leaves: above a phone's sheet always, beside
-  a pane where that room is at least half the stage's width, else in the whole stage
-  (`store/reveal.ts`, `fitShown`; a board's opening fit beside a pane it opens with is the same),
+  them at most at their own size, in the room the pane leaves: above a phone's sheet always; beside
+  a pane too, but what does not fit there at its own size where that room is narrower than half
+  the stage takes the whole stage, so at 820 a large import may lie partly under the pane; the
+  margin around it is at most a quarter of the room's smaller side (`store/reveal.ts`, `fitShown`; a board's opening fit beside a pane it opens with is the same),
   and says it in a toast with *Undo*, and the pictures it could not place in a second, but on a
   phone, where the sheet says both. The board's count of files rises with each picture placed, as
   the server counts it, before the objects are put (`bringIn`). *A new whiteboard* makes a board of
