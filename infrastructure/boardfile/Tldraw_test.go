@@ -194,6 +194,19 @@ func TestTldrawsLinkIsEscaped(t *testing.T) {
 	}
 }
 
+// A link without words has its address as its label, as a label's HTML writes it (Html.go).
+func TestTldrawsLinkWithoutWordsIsItsAddress(t *testing.T) {
+	content := `{"tldrawFileFormatVersion":1,"records":[{"typeName":"page","id":"page:a"},{"typeName":"shape","type":"note","parentId":"page:a","id":"shape:n","props":{"richText":` +
+		`{"type":"text","text":"","marks":[{"type":"link","attrs":{"href":"https://example.invalid/[x]"}}]}}}]}`
+	converted := convert(t, source([]byte(content)))
+	if got, want := converted.Scene.Elements[0].Text, `[https://example.invalid/\[x\]](https://example.invalid/[x])`; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if words, _, _ := htmlWords(strings.NewReader(`<a href="https://example.invalid/[x]"></a>`)); words != converted.Scene.Elements[0].Text {
+		t.Fatalf("the label's HTML writes %q", words)
+	}
+}
+
 // Pictures are counted as distinct pictures, as the board counts its files: images drawing one
 // asset are one picture, more distinct ones than a board holds are refused.
 func TestTldrawCountsDistinctPictures(t *testing.T) {

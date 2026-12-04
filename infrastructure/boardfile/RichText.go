@@ -153,8 +153,8 @@ func (r *richReader) beforeChild(n *richNode, i int) []byte {
 	return into
 }
 
-// marked writes a text node's words: a link's label and address escaped (Html.go), its marks
-// around it.
+// marked writes a text node's words: a link's label and address escaped and its address its label
+// where it has none (Html.go), its marks around it.
 func (r *richReader) marked(n *richNode) {
 	if n.other {
 		r.rich = true
@@ -178,6 +178,9 @@ func (r *richReader) marked(n *richNode) {
 		words = words[:end]
 	}
 	if n.href != "" {
+		if strings.TrimSpace(words) == "" {
+			words += n.href
+		}
 		r.write("[")
 		r.write(linkLabel.Replace(words))
 		r.write("](")
