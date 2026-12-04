@@ -157,6 +157,10 @@ func detect(ctx context.Context, data []byte) (domain.Format, error) {
 
 func detectZip(data []byte) (domain.Format, error) {
 	archive, err := openZip(data, domain.FormatNativePackage)
+	// A directory that cannot be read names no `hubtask-board.json`: another ZIP (§6.2).
+	if refusal := shared.AsError(err); refusal != nil && refusal.DetailCode == "whiteboards.convert_file_malformed" {
+		return "", domain.ConvertUnsupported("ZIP")
+	}
 	if err != nil {
 		return "", err
 	}

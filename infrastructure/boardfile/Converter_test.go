@@ -393,6 +393,16 @@ func TestXmindEightIsUnsupported(t *testing.T) {
 	}
 }
 
+// §6.2: a ZIP is a package only by its `hubtask-board.json` entry. One whose directory cannot be
+// read (a damaged archive, or the local header alone) names none, so it is another ZIP, never a
+// Hubtask package that cannot be read.
+func TestAZipWithoutADirectoryIsAnotherZip(t *testing.T) {
+	headerOnly := append([]byte("PK\x03\x04"), make([]byte, 200)...)
+	if got := refusal(t, source(headerOnly)); got.DetailCode != "whiteboards.convert_format_unsupported" || got.Params["format"] != "ZIP" {
+		t.Fatalf("got %v %v", got, got.Params)
+	}
+}
+
 func TestValuesBecomeATableOrNotes(t *testing.T) {
 	csv := fixture(t, "values.csv")
 	table := convert(t, source(csv)).Scene.Elements
