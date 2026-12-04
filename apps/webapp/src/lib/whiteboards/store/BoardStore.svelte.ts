@@ -39,7 +39,8 @@ import { media } from '../../data/media.svelte.ts';
 import { unsentDocuments } from '../../data/unsentdocs.ts';
 import { liveKeeper } from '../../data/unsentkeeper.ts';
 import { manifest } from '../../data/capabilities.svelte.ts';
-import { BOARD_COLOURS, cardEntries, chipLabel, entryOfNote, linkAddress, pinOf, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
+import { BOARD_COLOURS, cardEntries, chipLabel, entryOfNote, linkAddress, pinOf, placeCarried, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
+import type { WhiteboardConversion } from '@hubtask/sync-engine';
 import { toast } from '../../frame/toasts.svelte.ts';
 import { hasMark, withMark } from './marks.ts';
 import { viewport } from '../../frame/viewport.svelte.ts';
@@ -67,6 +68,8 @@ import { LiveScene } from './livescene.ts';
 import { uploadLimitOf } from '../../data/media.ts';
 import { actLayout, gridOf as actGrid, standing, viewAfterPut } from '../media/place.ts';
 import { Uploads } from '../media/uploads.svelte.ts';
+import { placedAt, reportOf, titleOf, type Target } from '../import/flow.ts';
+import { handTo, takeHanded, type Imported } from '../import/imported.ts';
 import { linesOf } from '../media/place.ts';
 
 /** An emoji put alone from *Insert* stands at this text size (§4.5), in a box that holds one at it. */
@@ -88,8 +91,8 @@ export interface CellRef { row: string; col: string }
 /** An entry type a note is made an entry of. */
 type EntryKind = Parameters<typeof entryOfNote>[2];
 
-/** The one pane open beside the board at a time; `links` is *Pointing here*. */
-export type Pane = 'session' | 'comments' | 'history' | 'links' | 'frames' | 'export';
+/** The one pane open beside the board at a time; `links` is *Pointing here*, `import` the last import's report. */
+export type Pane = 'session' | 'comments' | 'history' | 'links' | 'frames' | 'export' | 'import';
 
 export class BoardStore {
   readonly board: WhiteboardRead;
@@ -174,6 +177,10 @@ export class BoardStore {
   isPickingEntry = $state(false);
   /** *Insert* › *Emoji*'s picker, open. */
   isPickingEmoji = $state(false);
+  /** *Insert* › *Import …*'s dialog, open (§9.1). */
+  isImporting = $state(false);
+  /** The last import's report, kept in the import pane until it is closed (§9.1). */
+  imported = $state.raw<Imported | undefined>(undefined);
   isLinking = $state(false);
   linkDraft = $state('');
   linkAt = $state<Point | undefined>(undefined);
@@ -392,6 +399,9 @@ export class BoardStore {
         this.fileCount += 1;
       },
     });
+    // A board just made of a file opens with that import's report in its pane.
+    this.imported = takeHanded(board.id);
+    if (this.imported) this.pane = 'import';
   }
 
   get model() {
@@ -1089,6 +1099,8 @@ export class BoardStore {
   closePane(): void {
     const was = this.pane;
     this.pane = undefined;
+    // The import's report is kept until its pane is closed (§9.1).
+    if (was === 'import') this.imported = undefined;
     const opener = (this.paneOpener?.isConnected ? this.paneOpener : undefined) ?? document.querySelector<HTMLElement>(`[data-board-sheet="${was}"]`);
     this.paneOpener = undefined;
     if (opener) opener.focus();
@@ -1700,6 +1712,56 @@ export class BoardStore {
   putFiles(files: readonly File[], at: Point = this.landing()): void {
     if (!this.writable || files.length === 0) return;
     void this.uploads.putFiles(files, at, this.clientOf(at));
+  }
+
+  // --- A file brought in (UC-CNV-11, §9.1) --------------------------------------------------------
+
+  /**
+   * The converted objects put on this board as one step *Undo* takes back - new identifiers,
+   * centred where things land, their pictures placed first so the board's readers read them - or
+   * made a new board of in this board's hub, which then opens. The report stays in the pane.
+   */
+  async putImport(conversion: WhiteboardConversion, target: Target, fileName: string): Promise<boolean> {
+    const elements = conversion.elements as Element[];
+    const report = reportOf(conversion);
+    const at = new Date().toISOString();
+    if (target === 'new') {
+      const made = await whiteboards.create(this.board.hub_id, { title: titleOf(conversion.title, fileName), elements: elements as never });
+      const unplaced = await placeCarried(elements, (id) => whiteboards.placeMedia(made.id, id));
+      handTo(made.id, { name: fileName, at, target, report, ids: elements.map((e) => e.id), unplaced: unplaced.length });
+      this.#navigate(`/whiteboards/${made.id}`);
+      return true;
+    }
+    if (!this.writable) return false;
+    const next = placedAt(elements, this.landing(), () => elementId());
+    const carried = new Set(next.flatMap((e) => ((e.kind === 'IMAGE' || e.kind === 'FILE') && e.media_id ? [e.media_id] : [])));
+    const unplaced = await placeCarried(next, (id) => whiteboards.placeMedia(this.board.id, id));
+    this.fileCount += carried.size - unplaced.length;
+    const said = t('app.whiteboards.import_put', { count: String(next.length) });
+    this.history.stopCapturing();
+    const isPut = this.putAll(next, said, true);
+    this.history.stopCapturing();
+    if (!isPut) return false;
+    // Fitted to what came in, where it stands after stepping aside.
+    const area = bounds(next.map((e) => this.byId.get(e.id) ?? e));
+    if (area) this.view = fit(this.view, area);
+    this.selected = [];
+    this.imported = { name: fileName, at, target, report, ids: next.map((e) => e.id), unplaced: unplaced.length };
+    void this.openPane('import');
+    toast.show({ text: said, tone: 'success', undo: () => this.undo() });
+    if (unplaced.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: String(unplaced.length) }), tone: 'warning' });
+    return true;
+  }
+
+  /** The import's objects that still stand taken off the board, as one step that *Undo* brings back. */
+  takeBackImport(): void {
+    const ids = (this.imported?.ids ?? []).filter((id) => this.byId.has(id));
+    if (ids.length === 0) return;
+    this.history.stopCapturing();
+    this.model.remove(ids);
+    this.history.stopCapturing();
+    this.selected = this.selected.filter((id) => !ids.includes(id));
+    toast.show({ text: t('app.whiteboards.import_taken_back', { count: String(ids.length) }), tone: 'info', undo: () => this.undo() });
   }
 
   /** A board point in the window's pixels: where a small menu opens for it. */

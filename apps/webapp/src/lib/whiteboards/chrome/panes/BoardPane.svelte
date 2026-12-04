@@ -17,6 +17,7 @@
   import ExportPane from './ExportPane.svelte';
   import FramesPane from './FramesPane.svelte';
   import HistoryPane from './HistoryPane.svelte';
+  import ImportPane from './ImportPane.svelte';
   import PointingPane from './PointingPane.svelte';
   import SessionPane from './SessionPane.svelte';
 
@@ -28,7 +29,7 @@
   // The glyph each pane's scene draws before its heading, the one its opening control carries;
   // *Pointing here* has none in scene board.
   const GLYPHS: Partial<Record<NonNullable<BoardStore['pane']>, IconName>> = {
-    frames: 'frame', session: 'timer', comments: 'message-circle', history: 'rotate-ccw-clock', export: 'download',
+    frames: 'frame', session: 'timer', comments: 'message-circle', history: 'rotate-ccw-clock', export: 'download', import: 'cloud-upload',
   };
 </script>
 
@@ -39,9 +40,16 @@
   {/if}
 {/snippet}
 
+{#snippet importFoot()}
+  <Button size="sm" icon="undo-2" onclick={() => store.takeBackImport()}>{t('app.whiteboards.import_take_back')}</Button>
+  <Button size="sm" onclick={() => store.closePane()}>{t('app.whiteboards.sheet_close')}</Button>
+{/snippet}
+
 <CanvasPane
-  foot={exporting ? exportFoot : undefined}
-  title={store.pane === 'frames' ? t('app.whiteboards.frames_count', { count: String(store.frames.length) }) : store.pane ? t(`app.whiteboards.sheet_${store.pane}`) : ''}
+  foot={exporting ? exportFoot : store.pane === 'import' && store.imported ? importFoot : undefined}
+  title={store.pane === 'frames' ? t('app.whiteboards.frames_count', { count: String(store.frames.length) })
+    : store.pane === 'import' ? t('app.whiteboards.sheet_import', { name: store.imported?.name ?? '' })
+    : store.pane ? t(`app.whiteboards.sheet_${store.pane}`) : ''}
   icon={store.pane ? GLYPHS[store.pane] : undefined}
   closeLabel={t('app.whiteboards.sheet_close')}
   isOpen={store.pane !== undefined}
@@ -71,6 +79,8 @@
       <FramesPane {store} />
     {:else if store.pane === 'export'}
       {#if exporting}<ExportPane {store} {exporting} />{/if}
+    {:else if store.pane === 'import'}
+      {#if store.imported}<ImportPane imported={store.imported} />{/if}
     {/if}
   </div>
 </CanvasPane>
