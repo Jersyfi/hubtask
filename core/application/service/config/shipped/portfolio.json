@@ -178,7 +178,7 @@
         "shape": "TASK",
         "name": "Initiative",
         "plural_name": "Initiatives",
-        "icon": "compass",
+        "icon": "rocket",
         "position": 0,
         "standalone": true
       }

@@ -76,7 +76,7 @@
       "feature": {
         "level": "TASK",
         "name": "Feature",
-        "icon": "zap",
+        "icon": "box",
         "color_token": "violet",
         "workflow": true,
         "form": {
