@@ -16652,7 +16652,7 @@
   "app.whiteboards.private_revealed": "Revealed. Every note shows its words.",
   "app.whiteboards.private_started": "Private mode is on: new notes are covered for others until someone reveals them.",
   "app.whiteboards.covered": "Covered",
-  "app.whiteboards.covered_left_out": "Covered notes of others were left out. Their words go along once someone reveals them.",
+  "app.whiteboards.covered_left_out": "Covered notes of others were left out. They are included once someone reveals them.",
   "app.whiteboards.bring": "Everyone to me",
   "app.whiteboards.bring_hint": "Everyone's board here follows yours. Whoever moves their own stops following.",
   "app.whiteboards.bring_act": "Bring everyone to me",
