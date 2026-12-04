@@ -1922,22 +1922,32 @@ and FILE objects go, a connector's end at one is freed, and `CheckScene` relates
 connector's ends. A picture converted from an upload staged as an import is stored again as an
 attachment, and until the media reconciliation reclaims the import (§6.7) the workspace counts
 both.
-In the web app a board's pictures no longer give up after the first round's six tries
-(`apps/webapp/src/lib/whiteboards/media/pictures.ts`): four load at a time, those whose objects
-are in the view before those beside it, re-ordered as the view moves. A picture that fails is read
-once more through `engine.receive`, in the same place, so its answer can be read: bytes that arrive
-are drawn from themselves; a 429 is about the budget every download shares, so no picture loads
-before the answer's `Retry-After` (a second where it names none) and one at a time until one is
-drawn, while the refused picture rests by itself 1, 2, 4 … seconds to at most a minute; it is
-tried again while it stays on the stage; a picture that
-is gone (401, 403, 404, 410), bytes that are no picture, an infected or unscannable file, or a
-server failing three times in a row draws its place with "Cannot be shown", the last still tried
-after each rest; leaving the stage and coming back tries at once. A record still on its way
-(`PENDING`, `PENDING_SCAN`) is read again by itself after a pause that grows as a job's polls do
-(`pollDelay`, 0.5 s to 15 s); a record refused 429 is asked six times at most, then rests a minute;
-a record read is kept by its key and only when it changed; leaving a board gives up its queued
-reads. What the client cannot change is the server's budget for downloads: each is anonymous and
-counts against the address's bucket (`build-plan.md` §11).
+In the web app a board's pictures no longer give up after the first round's six tries, and a
+board no longer reads every picture's record as it opens, as the first round's sentences above
+say (`apps/webapp/src/lib/whiteboards/media/pictures.ts`). Four pictures load at a time, those
+whose objects are in the view before those beside it, re-ordered as the view moves. A picture's
+record is read when the picture is given its place, so the address it mints (valid five minutes)
+is used while fresh and read once; a file card's record is still read as the board opens. A drawn
+picture keeps the address it was drawn from, also when it leaves the stage and comes back, and
+holds no place then. A picture element that
+fails is read once more through `engine.receive`, in the same place, so its answer can be read:
+bytes that arrive are drawn from themselves. A 429 is about the budget every download of the
+address shares: no picture loads before the answer's `Retry-After` (1, 2, 4 … seconds to a
+minute where it names none); then one picture at a time loads through `engine.receive`, one per
+that time, and no picture element is sent; a picture element that fails within a minute of a
+refusal is taken for one more, without a second request. Every tenth picture drawn so is followed
+by one tried at once, and when that one is drawn too four load as picture elements again. A
+picture that is gone (401, 403, 404, 410), bytes that are no picture, an infected or unscannable
+file, or a server failing three times in a row draws its place with "Cannot be shown", the last
+still tried after each rest; a picture whose record is not read yet draws its place without a
+name; one not drawn that leaves the stage and comes back is tried at once. A record still on its way (`PENDING`, `PENDING_SCAN`) is
+read again by itself after a pause that grows as a job's polls do (`pollDelay`, 0.5 s to 15 s); a
+record refused 429 is asked six times at most, then rests a minute, and after one refusal record
+reads go no faster than one per 300 ms until the board is left, so the bearer's budget, which the
+app's own reads share, fills again; a record read is kept by its
+key and only when it changed; leaving a board gives up its queued reads. What the client cannot
+change is the server's budget for downloads: each is anonymous and counts against the address's
+bucket (`build-plan.md` §11).
 
 ---
 
