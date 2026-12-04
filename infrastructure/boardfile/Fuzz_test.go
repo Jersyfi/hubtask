@@ -111,6 +111,11 @@ func FuzzDrawio(f *testing.F) {
 		[]byte(`<mxGraphModel><root><mxCell id="a" parent="b" vertex="1"/><mxCell id="b" parent="a" vertex="1"/><mxCell id="e" edge="1" source="e" target="a" parent="e"/><mxCell id="l" vertex="1" parent="e" style="shape=image;image=data:,"/></root></mxGraphModel>`))
 }
 
+func FuzzTldraw(f *testing.F) {
+	fuzzConvert(f, domain.FormatTldraw, fixture(f, "board.tldr"),
+		[]byte(`{"tldrawFileFormatVersion":1,"records":[{"typeName":"shape","id":"a","parentId":"b","type":"group","rotation":1e300},{"typeName":"shape","id":"b","parentId":"a","type":"arrow","props":{"start":{"boundShapeId":"b"}}},{"typeName":"shape","type":"line","props":{"points":[]}},{"typeName":"asset","id":"i","props":{"src":"data:,x"}},{"typeName":"shape","type":"image","props":{"assetId":"i","w":-5}}]}`))
+}
+
 func FuzzMarkdown(f *testing.F) {
 	fuzzConvert(f, domain.FormatMarkdown, fixture(f, "outline.md"), []byte(strings.Repeat("  ", 40)+"- deep\n# a\n"))
 }

@@ -309,6 +309,58 @@ func pairs(j *jsonStream, into *[]domain.Point) error {
 	return j.close()
 }
 
+// lenient reads a scalar into its place where it is of the place's kind, and leaves the place as
+// it was otherwise: a value of another kind, an object or a list included, is read and dropped.
+func (j *jsonStream) lenient(into any) error {
+	if err := j.tick(); err != nil {
+		return err
+	}
+	token, err := j.decoder.Token()
+	if err != nil {
+		return j.malformed()
+	}
+	switch value := token.(type) {
+	case json.Delim:
+		for depth := 1; depth > 0; {
+			if j.depth+depth > domain.MaxNesting {
+				return domain.ConvertTooDeep()
+			}
+			if err := j.tick(); err != nil {
+				return err
+			}
+			token, err := j.decoder.Token()
+			if err != nil {
+				return j.malformed()
+			}
+			switch token {
+			case json.Delim('['), json.Delim('{'):
+				depth++
+			case json.Delim(']'), json.Delim('}'):
+				depth--
+			}
+		}
+	case string:
+		if place, ok := into.(*string); ok {
+			*place = value
+		}
+	case float64:
+		if place, ok := into.(*float64); ok {
+			*place = value
+		}
+	case bool:
+		if place, ok := into.(*bool); ok {
+			*place = value
+		}
+	}
+	return nil
+}
+
+// lenientMember reads a member that is a string, a number or a boolean into its place, and leaves
+// it as it was where it is of another kind.
+func lenientMember[T, V any](name string, at func(*T) *V) member[T] {
+	return member[T]{name: name, read: func(j *jsonStream, into *T) error { return j.lenient(at(into)) }}
+}
+
 // member reads the member of T of one name.
 type member[T any] struct {
 	name string

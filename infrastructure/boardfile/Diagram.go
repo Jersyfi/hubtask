@@ -6,6 +6,7 @@ package boardfile
 import (
 	"math"
 
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 )
 
@@ -193,4 +194,16 @@ func (g *groups) of(source string) string {
 	id := g.ids.take(source)
 	g.byName[source] = id
 	return id
+}
+
+// named reads a colour by its format's table of names, else by §6.4.0; a name the table does not
+// hold is the kind's own colour, counted.
+func (r *reading) named(table map[string]shared.LabelToken, value string, fill bool, id string) colour {
+	if value == "" {
+		return colour{}
+	}
+	if token, ok := table[value]; ok {
+		return colour{token: token}
+	}
+	return r.paint(value, fill, id)
 }

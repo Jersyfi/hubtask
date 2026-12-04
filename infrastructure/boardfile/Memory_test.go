@@ -285,6 +285,7 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 	fixed := func(content func() []byte) func(int) []byte { return func(int) []byte { return content() } }
 	tooMany, tooLarge, malformed := "whiteboards.convert_too_many_elements", "whiteboards.convert_too_large", "whiteboards.convert_file_malformed"
 	const excalidraw = `{"type":"excalidraw",`
+	const tldraw = `{"tldrawFileFormatVersion":1,"records":[{"typeName":"page","id":"page:a"},`
 	// A shape's content is as many bytes long as it is asked to be; yields is what an archive or a
 	// carried board yields of it.
 	type shape struct {
@@ -379,6 +380,27 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 		shape{"Excalidraw: files", alone(numberedJSON(excalidraw+`"elements":[],"files":{`, `"f%d":{}`, `}}`)), "whiteboards.convert_too_many_files"},
 		// One string of the largest size a carried document yields: the decoder's buffer grows by
 		// doubling while it reads one value, so the shape is held to the bound at that size alone.
+		shape{"tldraw: records of nothing", alone(sized(tldraw, `{}`, `]}`)), ""},
+		shape{"tldraw: Records", alone(sized(`{"tldrawFileFormatVersion":1,"Records":[`, `{"typeName":"shape","type":"geo"}`, `]}`)), ""},
+		shape{"tldraw: shapes", alone(sized(tldraw, `{"typeName":"shape","type":"geo"}`, `]}`)), tooMany},
+		shape{"tldraw: cameras", alone(sized(tldraw, `{"typeName":"camera"}`, `]}`)), ""},
+		shape{"tldraw: shapes of the wrong kinds", alone(sized(tldraw, `{"typeName":1,"x":"a","props":{"w":"b"}}`, `]}`)), ""},
+		shape{"tldraw: a drawing's points past the totals", alone(sized(tldraw+`{"typeName":"shape","type":"draw","props":{"segments":[{"points":[`+
+			strings.Repeat(`{"x":1},`, mostNumbers/2), `{"x":1}`, `]}]}}]}`)), tooLarge},
+		shape{"tldraw: a line's points by id past the totals", alone(sized(tldraw+`{"typeName":"shape","type":"line","props":{"points":{`+
+			strings.Repeat(`"a":{"x":1},`, mostNumbers/2), `"a":{"x":1}`, `}}}]}`)), tooLarge},
+		shape{"tldraw: rich text of many nodes", alone(sized(tldraw+`{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{"type":"doc","content":[`,
+			`{}`, `]}}}]}`)), ""},
+		shape{"tldraw: rich text of many words", alone(sized(tldraw+`{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{"type":"doc","content":[{"type":"paragraph","content":[`,
+			`{"type":"text","text":"words"}`, `]}]}}}]}`)), ""},
+		shape{"tldraw: marks", alone(sized(tldraw+`{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{"type":"text","text":"a","marks":[`,
+			`{"type":"bold"}`, `]}}}]}`)), ""},
+		shape{"tldraw: nested lists", alone(sized(tldraw+`{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{"type":"doc","content":[`,
+			strings.Repeat(`{"type":"bulletList","content":[`, 20)+`{"type":"text","text":"x"}`+strings.Repeat(`]}`, 20), `]}}}]}`)), ""},
+		shape{"tldraw: a picture of the most a document yields", alone(fixed(func() []byte {
+			return []byte(tldraw + `{"typeName":"shape","parentId":"page:a","type":"image","props":{"assetId":"i"}},` +
+				`{"typeName":"asset","id":"i","props":{"src":"data:image/png;base64,` + strings.Repeat("AAAA", large/4) + `"}}]}`)
+		})), ""},
 		shape{"Excalidraw: a picture of the most a document yields", alone(fixed(func() []byte {
 			return []byte(excalidraw + `"elements":[{"id":"i","type":"image","fileId":"f"}],"files":{"f":{"dataURL":"data:image/png;base64,` +
 				strings.Repeat("AAAA", large/4) + `"}}}`)

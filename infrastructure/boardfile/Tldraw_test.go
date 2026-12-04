@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package boardfile
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
+)
+
+// TestTldrawIsRead holds one row per row of specification.md §6.4.5, read from a file written for
+// the test from the format's published description.
+func TestTldrawIsRead(t *testing.T) {
+	converted := convert(t, source(fixture(t, "board.tldr")))
+	if converted.Format != domain.FormatTldraw {
+		t.Fatalf("read as %s", converted.Format)
+	}
+	at := byID(converted.Scene)
+	if len(converted.Scene.Elements) != 19 || converted.Scene.Elements[0].ID != "area" {
+		t.Fatalf("%d objects: %+v", len(converted.Scene.Elements), converted.Scene.Elements)
+	}
+	for _, tc := range []struct {
+		row  string
+		got  domain.Element
+		want domain.Element
+	}{
+		{"geo rectangle, its rich text, colour, fill, dash, size, locked", at["box"], domain.Element{
+			ID: "box", Kind: domain.KindShape, Shape: domain.ShapeRectangle, Width: 200, Height: 100, Locked: true,
+			Text:         "**Plan** and [site](https://example.invalid/%28x%29)\n- *one*\n3. ~~deep~~\n- two",
+			StrokeColour: shared.LabelTokenBlue, Colour: shared.LabelTokenBlue, StrokeStyle: domain.StrokeDashed,
+			StrokeWidth: domain.StrokeThick, TextSize: 18, TextAlign: domain.AlignLeft}},
+		{"geo ellipse without fill, size s", at["oval"], domain.Element{
+			ID: "oval", Kind: domain.KindShape, Shape: domain.ShapeEllipse, Y: 200, Width: 120, Height: 80, Fill: domain.FillNone,
+			StrokeWidth: domain.StrokeThin, TextSize: 12, TextAlign: domain.AlignCenter}},
+		{"geo rhombus, fill semi, dotted", at["slant"], domain.Element{
+			ID: "slant", Kind: domain.KindShape, Shape: domain.ShapeParallelogram, X: 200, Y: 200, Width: 120, Height: 80,
+			StrokeColour: shared.LabelTokenLime, StrokeStyle: domain.StrokeDotted, StrokeWidth: domain.StrokeMedium, TextSize: 14}},
+		{"geo oval, a hex colour, pattern, drawn, size xl", at["pill"], domain.Element{
+			ID: "pill", Kind: domain.KindShape, Shape: domain.ShapePill, X: 400, Y: 200, Width: 120, Height: 60,
+			StrokeColour: shared.LabelTokenRed, Colour: shared.LabelTokenRed, StrokeWidth: domain.StrokeThick, TextSize: 24}},
+		{"geo heart", at["love"], domain.Element{
+			ID: "love", Kind: domain.KindShape, Shape: domain.ShapeRectangle, X: 600, Y: 200, Width: 80, Height: 80,
+			StrokeColour: shared.LabelTokenRed, Colour: shared.LabelTokenRed, StrokeWidth: domain.StrokeMedium, TextSize: 14}},
+		{"a turn about the top left made one about the middle", at["turned"], domain.Element{
+			ID: "turned", Kind: domain.KindShape, Shape: domain.ShapeRectangle, X: 225, Y: 25, Width: 100, Height: 50, Rotation: 90,
+			Fill: domain.FillNone, StrokeWidth: domain.StrokeMedium, TextSize: 14}},
+		{"note", at["note"], domain.Element{
+			ID: "note", Kind: domain.KindSticky, X: 800, Width: 200, Height: 240, Colour: shared.LabelTokenAmber, Text: "Idea\nBig",
+			TextSize: 14, TextAlign: domain.AlignCenter}},
+		{"text of the older string", at["words"], domain.Element{
+			ID: "words", Kind: domain.KindText, Y: -100, Width: 300, Height: 68, Colour: shared.LabelTokenRed,
+			Text: "Hello\nthere", TextSize: 24, TextAlign: domain.AlignRight}},
+		{"frame", at["area"], domain.Element{ID: "area", Kind: domain.KindFrame, X: 1000, Width: 500, Height: 400, Text: "Area"}},
+		{"a shape in a frame, made absolute", at["inside"], domain.Element{
+			ID: "inside", Kind: domain.KindShape, Shape: domain.ShapeTriangle, X: 1010, Y: 20, Width: 50, Height: 50,
+			Fill: domain.FillNone, StrokeWidth: domain.StrokeMedium, TextSize: 14}},
+		{"a group's shape", at["ga"], domain.Element{
+			ID: "ga", Kind: domain.KindShape, Shape: domain.ShapeRectangle, X: 100, Y: 600, Width: 40, Height: 40, Group: "g",
+			Fill: domain.FillNone, StrokeWidth: domain.StrokeMedium, TextSize: 14}},
+		{"a nested group's shape, in the outermost", at["gb"], domain.Element{
+			ID: "gb", Kind: domain.KindShape, Shape: domain.ShapeRectangle, X: 160, Y: 605, Width: 40, Height: 40, Group: "g",
+			Fill: domain.FillNone, StrokeWidth: domain.StrokeMedium, TextSize: 14}},
+		{"image", at["photo"], domain.Element{ID: "photo", Kind: domain.KindImage, X: 400, Y: 800, Width: 40, Height: 30, Media: "picture1"}},
+		{"bookmark", at["mark"], domain.Element{ID: "mark", Kind: domain.KindLink, X: 700, Y: 800, Width: 300, Height: 320, URL: "https://example.invalid/read"}},
+		{"arrow with its bindings, bent, its heads and label", at["a1"], domain.Element{
+			ID: "a1", Kind: domain.KindConnector, X: 200, Y: 50, Width: 600, From: "box", To: "note", Route: domain.RouteCurved,
+			Start: domain.HeadBar, End: domain.HeadTriangle, Colour: shared.LabelTokenViolet, Text: "next", TextSize: 14,
+			StrokeWidth: domain.StrokeMedium}},
+		{"elbow arrow with free ends", at["a2"], domain.Element{
+			ID: "a2", Kind: domain.KindConnector, X: 500, Y: 500, Width: 100, Height: 20, Route: domain.RouteElbow,
+			Start: domain.HeadNone, End: domain.HeadArrow, Text: "old", TextSize: 24, StrokeWidth: domain.StrokeThick}},
+	} {
+		t.Run(tc.row, func(t *testing.T) {
+			if !tc.got.Equal(tc.want) {
+				t.Fatalf("got\n%+v\nwant\n%+v", tc.got, tc.want)
+			}
+		})
+	}
+	if pen := at["pen"]; pen.Kind != domain.KindStroke || pen.Pen != domain.PenPen || len(pen.Points) != 4 || pen.Y != 800 ||
+		pen.Width != 20 || pen.Height != 30 || pen.Colour != shared.LabelTokenGreen || pen.StrokeWidth != domain.StrokeThin {
+		t.Errorf("draw: %+v", pen)
+	}
+	if marker := at["marker"]; marker.Pen != domain.PenHighlighter || marker.Colour != shared.LabelTokenAmber {
+		t.Errorf("highlight: %+v", marker)
+	}
+	if rule := at["rule"]; rule.Kind != domain.KindStroke || rule.Points[1] != (domain.Point{X: 100, Y: 50}) || rule.X != 200 {
+		t.Errorf("line, its points by their index: %+v", rule)
+	}
+	want := map[domain.ReportCode]int{
+		domain.ReportOutlineReplaced: 1, domain.ReportColourNearest: 1, domain.ReportHandDrawnDropped: 2,
+		domain.ReportFillStyleSolid: 1, domain.ReportOpacityDropped: 1, domain.ReportRichTextPlain: 2,
+		domain.ReportHeadReplaced: 1, domain.ReportGroupFlattened: 1, domain.ReportLineAsStroke: 1,
+		domain.ReportEmbedLeftOut: 2, domain.ReportRemotePictureLeftOut: 1, domain.ReportUnknownElementLeftOut: 2,
+	}
+	if got := rows(converted.Report); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("report\n%v\nwant\n%v", got, want)
+	}
+	for _, row := range append(converted.Report.Approximated(), converted.Report.LeftOut()...) {
+		if row.Code == domain.ReportUnknownElementLeftOut && fmt.Sprint(row.Sources) != "[draw custom-widget]" ||
+			row.Code == domain.ReportEmbedLeftOut && fmt.Sprint(row.Sources) != "[video embed]" ||
+			row.Code == domain.ReportOutlineReplaced && fmt.Sprint(row.Sources) != "[heart]" {
+			t.Errorf("%s names %v", row.Code, row.Sources)
+		}
+	}
+}
+
+// A file of several pages puts each in a frame, side by side; a shape whose parent is no page or
+// shape stands on the first.
+func TestTldrawsPagesBecomeFrames(t *testing.T) {
+	content := `{"tldrawFileFormatVersion":2,"records":[` +
+		`{"typeName":"page","id":"page:b","name":"Second","index":"a2"},{"typeName":"page","id":"page:a","name":"First","index":"a1"},` +
+		`{"typeName":"shape","id":"shape:x","type":"geo","parentId":"page:b","index":"a1","x":0,"y":0,"props":{"geo":"rectangle","w":10,"h":10}},` +
+		`{"typeName":"shape","id":"shape:y","type":"geo","parentId":"page:a","index":"a1","x":0,"y":0,"props":{"geo":"rectangle","w":10,"h":10}},` +
+		`{"typeName":"shape","id":"shape:z","type":"note","parentId":"page:gone","index":"a1","x":"not a number","props":{}}]}`
+	converted := convert(t, source([]byte(content)))
+	elements := converted.Scene.Elements
+	if len(elements) != 5 || elements[0].Text != "First" || elements[1].Text != "Second" || converted.Report.Count(domain.ReportPageAsFrame) != 2 {
+		t.Fatalf("got %+v", elements)
+	}
+	if at := byID(converted.Scene); at["z"].Kind != domain.KindSticky || at["y"].X >= elements[1].X || at["x"].X < elements[1].X {
+		t.Fatalf("pages' objects %+v", elements)
+	}
+}
+
+func TestTldrawsRichTextIsBounded(t *testing.T) {
+	deep := strings.Repeat(`{"type":"doc","content":[`, 40) + strings.Repeat(`]}`, 40)
+	if got := refusal(t, source([]byte(`{"tldrawFileFormatVersion":1,"records":[{"typeName":"shape","type":"note","props":{"richText":`+deep+`}}]}`))); got.DetailCode != "whiteboards.convert_too_deep" {
+		t.Fatalf("deep rich text: %v", got)
+	}
+	long := `{"type":"doc","content":[{"type":"paragraph","content":[` + strings.Repeat(`{"type":"text","text":"abcdefgh"},`, richMost/4) + `{"type":"hardBreak"}]}]}`
+	converted := convert(t, source([]byte(`{"tldrawFileFormatVersion":1,"records":[{"typeName":"page","id":"page:a"},{"typeName":"shape","id":"n","parentId":"page:a","type":"note","props":{"richText":`+long+`}}]}`)))
+	if text := converted.Scene.Elements[0].Text; len([]rune(text)) != domain.MaxTextLength || converted.Report.Count(domain.ReportTextShortened) != 1 {
+		t.Fatalf("%d characters, report %v", len([]rune(text)), rows(converted.Report))
+	}
+}
