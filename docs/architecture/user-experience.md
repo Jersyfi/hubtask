@@ -235,9 +235,10 @@ allowlist of brand words (*Hubtask*).
 
 Lists and Notes are the base: every hub has them, no switch reaches them, and every products
 screen shows them first with *Always on* ([UC-WRK-50](../usecases/work/UC-WRK-50-start-with-lists-and-notes-and-add-the-products-we-need.md)
-check 18). The eleven products stand on three screens as one card each - its mark, its name, one
+check 18). The eleven products stand on two screens as one card each - its mark, its name, one
 line, *Core: …* and its options: *Administration → Products* and a hub's *Settings → Products*.
-A hub takes a product only in its *Settings → Products*; its sidebar offers no row to add one.
+A hub takes a product in its *Settings → Products*, from the palette's *Add … to <hub>* and from
+the product's own page while it is off there; its sidebar offers no row to add one.
 
 * **The product's card after it is added** answers in place, not with a toast alone: a note
   under its switch, *<Product> is on*, with *Find it here* (the product's row in the hub, or its home, which
