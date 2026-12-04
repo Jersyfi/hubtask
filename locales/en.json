@@ -4878,6 +4878,7 @@
   "app.bundles.summary_other": "{count, plural, one {# other setting} other {# other settings}}",
   "app.bundles.turns_on": "turns on: {names}",
   "app.bundles.section_count": "{section} ({count})",
+  "app.bundles.details": "Everything it adds ({count})",
   "app.bundles.products_section": "Products and options",
   "app.bundles.workflows_section": "Workflows by type",
   "app.bundles.views_section": "Views",

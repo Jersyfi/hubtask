@@ -252,12 +252,12 @@ async function openForHub(browser, t, state, { isCollection = false, locale = 'e
 }
 
 /**
- * The workflow the template adds, as its plan says it: a bundle's sheet folds it under *Other
- * settings*, opened to read it; a whole template's plan lists it.
+ * The workflow the template adds, as its plan says it: a bundle's sheet folds it under *Everything
+ * it adds*, opened to read it; a whole template's plan lists it.
  */
 async function seesTheWorkflow(dialog) {
   const said = dialog.getByText('Adds the workflow “scrum”');
-  const fold = dialog.getByRole('button', { name: /^Other settings \(/u });
+  const fold = dialog.getByRole('button', { name: /^Everything it adds \(/u });
   await said.or(fold).first().waitFor({ timeout: 10_000 });
   if (await fold.count() > 0 && await fold.getAttribute('aria-expanded') === 'false') await fold.click();
   await said.waitFor({ timeout: 5_000 });

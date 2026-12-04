@@ -6493,6 +6493,7 @@
   "app.bundles.summary_other": "{count, plural, one {# weitere Einstellung} other {# weitere Einstellungen}}",
   "app.bundles.turns_on": "schaltet ein: {names}",
   "app.bundles.section_count": "{section} ({count})",
+  "app.bundles.details": "Alles, was es hinzufügt ({count})",
   "app.bundles.products_section": "Produkte und Optionen",
   "app.bundles.workflows_section": "Arbeitsabläufe je Typ",
   "app.bundles.views_section": "Ansichten",

@@ -77,6 +77,8 @@
     ...(turnsOn.length > 0 ? [t('app.bundles.turns_on', { names: list(turnsOn) })] : []),
   ].join(' · '));
   const counted = (label: string, count: number) => t('app.bundles.section_count', { section: label, count });
+  /** How many parts the one fold holds: a dialog holds at most one Disclosure (design-system.md §11). */
+  const details = $derived(sheet.products.length + sheet.workflows.length + sheet.views.length + rules.length + rest.length + sheet.pages.length);
 
   const otherText = (change: (typeof sheet.others)[number]) => {
     const words = changeWords(change);
@@ -146,9 +148,10 @@
           {/each}
         {/if}
 
+        <Disclosure label={t('app.bundles.details', { count: details })} tone="row">
         <div class="folds">
           {#if sheet.products.length > 0}
-            <Disclosure label={counted(t('app.bundles.products_section'), sheet.products.length)} tone="row">
+            <section class="group"><h4>{counted(t('app.bundles.products_section'), sheet.products.length)}</h4>
               <ul class="rows" data-bundle-products>
                 {#each sheet.products as product (product.module)}
                   {@const mark = markOf(product.module)}
@@ -158,44 +161,45 @@
                   </li>
                 {/each}
               </ul>
-            </Disclosure>
+            </section>
           {/if}
           {#if sheet.workflows.length > 0}
-            <Disclosure label={counted(t('app.bundles.workflows_section'), sheet.workflows.length)} tone="row">
+            <section class="group"><h4>{counted(t('app.bundles.workflows_section'), sheet.workflows.length)}</h4>
               <ul class="chips" data-bundle-workflows>
                 {#each sheet.workflows as key (key)}<li class="chip">{typeName(key)}</li>{/each}
               </ul>
-            </Disclosure>
+            </section>
           {/if}
           {#if sheet.views.length > 0}
-            <Disclosure label={counted(t('app.bundles.views_section'), sheet.views.length)} tone="row">
+            <section class="group"><h4>{counted(t('app.bundles.views_section'), sheet.views.length)}</h4>
               <ul class="chips" data-bundle-views>
                 {#each sheet.views as name, index (index)}<li class="chip">{name}</li>{/each}
               </ul>
-            </Disclosure>
+            </section>
           {/if}
           {#if rules.length > 0}
-            <Disclosure label={counted(t('app.bundles.rules_section'), rules.length)} tone="row">
+            <section class="group"><h4>{counted(t('app.bundles.rules_section'), rules.length)}</h4>
               <ul class="chips" data-bundle-rules>
                 {#each rules as name, index (index)}<li class="chip">{name}</li>{/each}
               </ul>
-            </Disclosure>
+            </section>
           {/if}
           {#if rest.length > 0}
-            <Disclosure label={counted(t('app.bundles.other_section'), rest.length)} tone="row">
+            <section class="group"><h4>{counted(t('app.bundles.other_section'), rest.length)}</h4>
               <ul class="rows" data-bundle-other>
                 {#each rest as change (change.path)}<li class="row">{otherText(change)}</li>{/each}
               </ul>
-            </Disclosure>
+            </section>
           {/if}
           {#if sheet.pages.length > 0}
-            <Disclosure label={counted(t('app.bundles.pages_section'), sheet.pages.length)} tone="row">
+            <section class="group"><h4>{counted(t('app.bundles.pages_section'), sheet.pages.length)}</h4>
               <ul class="chips" data-bundle-pages>
                 {#each sheet.pages as title, index (index)}<li class="chip">{title}</li>{/each}
               </ul>
-            </Disclosure>
+            </section>
           {/if}
         </div>
+        </Disclosure>
       {/if}
     </section>
 
@@ -269,7 +273,9 @@
   .rungs { margin: 0; padding: 0; list-style: none; display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050); }
   .rungs li { display: inline-flex; align-items: center; gap: var(--sp-050); }
   .note { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
-  .folds { display: grid; gap: var(--sp-100); }
+  .folds { display: grid; gap: var(--sp-200); padding-block: var(--sp-100); }
+  .group { gap: var(--sp-050); }
+  .group h4 { margin: 0; font-size: var(--fs-075); font-weight: var(--fw-semibold); }
   .rows, .chips { margin: 0; padding: 0; list-style: none; }
   .row { display: flex; align-items: center; gap: var(--sp-100); padding-block: var(--sp-050); }
   .row small { color: var(--text-secondary); font-size: var(--fs-075); }

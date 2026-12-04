@@ -104,14 +104,13 @@ test('chromium: a bundle on an existing hub lists what it adds, adds only what i
   // One summary line says what it adds and what it switches on; the levels stand as chips, the
   // rest is folded under its count until opened.
   assert.equal(await dialog.locator('[data-bundle-summary]').innerText(), '3 levels · 4 views · turns on: Planning and Own levels');
-  const adds = dialog.getByRole('region', { name: 'Adds' });
+  const adds = dialog.getByRole('region', { name: 'Adds', exact: true });
   assert.equal(await adds.locator('[data-bundle-ladder]').innerText().then((text) => text.replace(/\s+/g, ' ').trim()), 'Levels Epic Story Sub-task');
   assert.equal(await isShown(adds.getByText('12 existing entries on Task become: Story')), true, '“12 existing entries on Task become: Story” is not shown');
   assert.equal(await adds.getByText('Estimates and Sprints').isVisible(), false, 'the products are not folded');
-  await adds.getByRole('button', { name: 'Products and options (2)' }).click();
+  await adds.getByRole('button', { name: 'Everything it adds (6)' }).click();
   assert.equal(await isShown(adds.getByRole('listitem').filter({ hasText: 'Planning' }).getByText('Estimates and Sprints')), true, '“Estimates and Sprints” is not shown');
   assert.equal(await isShown(adds.getByRole('listitem').filter({ hasText: 'Workflows' }).getByText('Own levels')), true, '“Own levels” is not shown');
-  await adds.getByRole('button', { name: 'Views (4)' }).click();
   assert.deepEqual(await adds.locator('[data-bundle-views] li').allInnerTexts(), ['Board by epic', 'Backlog by epic', 'Epics as a roadmap', 'Sprint board']);
   assert.equal(await adds.getByRole('checkbox').count(), 0, 'a row the take cannot leave out is drawn as a checkbox');
   // Cancel is the way out of the foot, so the head draws no ✕ beside it; Cancel and Add stand side by side.
@@ -171,7 +170,7 @@ const NAMED = {
 test('chromium: the bundle names what it adds in words: Types and forms, the template\'s level names, its page, never a key (#s10i)', async (t) => {
   const walk = await sheet(await sharedChromium(t), {}, NAMED);
   t.after(walk.close);
-  const adds = walk.dialog.getByRole('region', { name: 'Adds' });
+  const adds = walk.dialog.getByRole('region', { name: 'Adds', exact: true });
   // Every fold opened, the sheet reads in words.
   const closed = adds.locator('button[aria-expanded="false"]');
   while (await closed.count() > 0) await closed.first().click();
