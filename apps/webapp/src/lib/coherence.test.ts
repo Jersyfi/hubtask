@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { parse } from 'svelte/compiler';
+
 const srcDir = fileURLToPath(new URL('../', import.meta.url));
 
 function svelteFiles(dir = srcDir): string[] {
@@ -371,4 +373,55 @@ test('the controls the press walk still found short reach a thumb\'s target on a
   assert.match(block('lib/assets/MapTab.svelte'), /\.what::after \{ content: ''; position: absolute; inset: 0; \}/u, 'a map row is pressed whole');
   assert.match(block('lib/assets/ServiceGraph.svelte'), /\.name a::after \{ content: ''; position: absolute; inset: 0; \}/u, 'a map node is pressed whole');
   assert.match(block('lib/workspace/PlacePeople.svelte'), /\.members \{ position: relative; z-index: 1; \}/u, 'the members\' overhang is painted over');
+});
+
+/** The fields whose shell is one control high, and the buttons that stand beside them. */
+const ONE_LINE_FIELDS = new Set(['Input', 'Select', 'SearchField', 'MultiSelect', 'SegmentedControl', 'ViewSwitcher']);
+const BUTTONS = new Set(['Button', 'IconButton']);
+
+interface Node { type: string; name?: string; start: number; attributes?: { type: string; name: string; value: unknown }[]; [key: string]: unknown }
+
+/** A component's `size`, `md` when it sets none, `undefined` when it is an expression. */
+function sizeOf(node: Node): string | undefined {
+  const attribute = node.attributes?.find((each) => each.type === 'Attribute' && each.name === 'size');
+  if (!attribute) return 'md';
+  const value = Array.isArray(attribute.value) ? attribute.value[0] : attribute.value;
+  return (value as Node | undefined)?.type === 'Text' ? ((value as unknown as { data: string }).data) : undefined;
+}
+
+/** A parent's children, the branches of its blocks flattened into it: what stands in one row. */
+function childrenOf(nodes: readonly Node[] | undefined): Node[] {
+  const out: Node[] = [];
+  for (const node of nodes ?? []) {
+    if (['IfBlock', 'EachBlock', 'KeyBlock', 'AwaitBlock'].includes(node.type)) {
+      for (const part of ['consequent', 'alternate', 'body', 'fallback']) out.push(...childrenOf((node[part] as { nodes?: Node[] } | null)?.nodes));
+    } else out.push(node);
+  }
+  return out;
+}
+
+test('a button beside a field takes the field\'s size: one control height in a row (design-system.md §5)', () => {
+  const offenders: string[] = [];
+  for (const { path, text } of sources) {
+    const visit = (node: unknown): void => {
+      if (!node || typeof node !== 'object') return;
+      const own = node as Node;
+      const nodes = (own.fragment as { nodes?: Node[] } | undefined)?.nodes;
+      if (nodes && own.type !== 'Root') {
+        const row = childrenOf(nodes).filter((each) => each.type === 'Component');
+        for (const field of row.filter((each) => ONE_LINE_FIELDS.has(each.name ?? ''))) {
+          for (const button of row.filter((each) => BUTTONS.has(each.name ?? ''))) {
+            const [a, b] = [sizeOf(field), sizeOf(button)];
+            if (a && b && a !== b) offenders.push(`${path}:${text.slice(0, button.start).split('\n').length} ${field.name} ${a} beside ${button.name} ${b}`);
+          }
+        }
+      }
+      for (const value of Object.values(own)) {
+        if (Array.isArray(value)) value.forEach(visit);
+        else if (value && typeof value === 'object' && 'type' in value) visit(value);
+      }
+    };
+    visit(parse(text, { modern: true }).fragment);
+  }
+  assert.deepEqual([...new Set(offenders)], []);
 });

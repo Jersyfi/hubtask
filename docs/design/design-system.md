@@ -866,6 +866,11 @@ pointer is coarse (§11.9). The two multiply: `sm` in a compact region is the ti
 tokens allow, and it is still 24 px, WCAG 2.2 SC 2.5.8's floor. The token test fails any step
 below it.
 
+**One control height in a row.** Input, select, search field, segmented control and button share
+the height of their `size` — `density.<mode>.control.md.min` or `control.sm.min` — so controls that
+stand in one row take one size: a form `md`, a toolbar or a table cell `sm`. A button beside a field
+takes the field's size (`apps/webapp/src/lib/coherence.test.ts` fails a row that mixes them).
+
 ---
 
 ## 6. The six rules

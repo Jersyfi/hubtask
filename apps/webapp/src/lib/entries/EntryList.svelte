@@ -1826,8 +1826,8 @@
             {#if renamingDone}
               <Inline gap="100">
                 <Input label={t('app.entries.done_name_label')} bind:value={draftDoneName} maxlength={60} />
-                <Button size="sm" onclick={saveDoneName}>{t('app.entries.save')}</Button>
-                <Button size="sm" tone="secondary" onclick={() => (renamingDone = false)}>{t('app.entries.cancel')}</Button>
+                <Button onclick={saveDoneName}>{t('app.entries.save')}</Button>
+                <Button tone="secondary" onclick={() => (renamingDone = false)}>{t('app.entries.cancel')}</Button>
               </Inline>
             {:else}
               <div class="section-row">

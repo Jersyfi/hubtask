@@ -141,7 +141,7 @@
           <div class="create-group" data-create-group={question.key}>
             <Input label={t('app.templates.create_group_name')} value={groupDraft[question.key] ?? ''}
               oninput={(event: Event) => (groupDraft = { ...groupDraft, [question.key]: (event.currentTarget as HTMLInputElement).value })} />
-            <Button tone="secondary" size="sm" isBusy={groupBusy === question.key}
+            <Button tone="secondary" isBusy={groupBusy === question.key}
               disabledReason={(groupDraft[question.key] ?? '').trim() === '' ? t('app.templates.create_group_name_first') : undefined}
               onclick={() => createGroup(question.key)}>{t('app.templates.create_group')}</Button>
           </div>

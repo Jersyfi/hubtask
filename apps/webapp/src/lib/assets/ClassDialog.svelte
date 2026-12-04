@@ -94,7 +94,7 @@
           <div class="line">
             <MultiSelect label={t('app.cmdb_admin.required_types')} presentation={FROM_DATA} options={typeKeys.map((each) => ({ value: each.value, label: each.label }))} selected={needed.types} onChange={(next) => (needed.types = [...next])} {...chooseSeveral()} />
             <Checkbox label={t('app.cmdb_admin.outgoing')} bind:checked={needed.outgoing} />
-            <IconButton icon="x" size="sm" tone="subtle" label={t('app.cmdb_admin.remove')} onclick={() => classDraftState?.required.splice(index, 1)} />
+            <IconButton icon="x" tone="subtle" label={t('app.cmdb_admin.remove')} onclick={() => classDraftState?.required.splice(index, 1)} />
           </div>
         {/each}
         <div><Button size="sm" tone="subtle" icon="plus" onclick={() => classDraftState?.required.push({ types: [], outgoing: true })}>{t('app.cmdb_admin.add_required')}</Button></div>

@@ -325,7 +325,7 @@
             {#if labelsFrom}
               <Select label={t('app.agents.evaluation_collection')} size="sm" options={collectionOptions} bind:value={evaluationCollection} />
             {/if}
-            <Button
+            <Button size="sm"
               icon="play"
               disabledReason={answersItself === 'hub' && !evaluationHub ? t('app.agents.evaluation_hub_needed') : undefined}
               onclick={evaluate}

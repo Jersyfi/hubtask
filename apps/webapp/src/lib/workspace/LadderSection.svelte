@@ -402,7 +402,7 @@
         value={namingRung.plural_name ?? ''}
         oninput={(event: Event) => onchange(nameRung(ladder, namingRung.key, (event.currentTarget as HTMLInputElement).value, 'plural_name'))}
       />
-      <Button size="sm" tone="secondary" onclick={() => (naming = undefined)}>{t('app.structure.ladder.name_done')}</Button>
+      <Button tone="secondary" onclick={() => (naming = undefined)}>{t('app.structure.ladder.name_done')}</Button>
     </div>
   {/if}
 </div>

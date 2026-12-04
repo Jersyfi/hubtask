@@ -317,7 +317,7 @@
         whoCan={t('app.goals.who_starts_periods')} />
     {:else}
       <div class="controls">
-        <Select label={t('app.goals.period')} value={chosen?.id ?? ''}
+        <Select label={t('app.goals.period')} size="sm" value={chosen?.id ?? ''}
           options={[...periods].sort((a, b) => b.start_on.localeCompare(a.start_on)).map((each) => ({ value: each.id, label: each.state === 'CLOSED' ? t('app.goals.period_closed_label', { name: each.name }) : each.name }))}
           onchange={(event: Event) => onnavigate(address({ period: (event.currentTarget as HTMLSelectElement).value }))} />
         {#if chosen}<span class="quiet">{t('app.goals.period_span', { from: formatPlainDay(chosen.start_on, messages.locale), to: formatPlainDay(chosen.end_on, messages.locale) })}</span>{/if}

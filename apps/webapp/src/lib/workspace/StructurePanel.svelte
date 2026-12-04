@@ -885,7 +885,7 @@
                     bind:value={() => draft?.preset ?? presetInForce, (key) => choosePresetKey(key)}
                   />
                   <!-- What is saved is the structure the server holds, so it waits for the save bar. -->
-                  <Button size="sm" tone="subtle" disabledReason={changeCount > 0 ? t('app.presets.save_first') : undefined} onclick={() => (isSavingPreset = true)}>
+                  <Button tone="subtle" disabledReason={changeCount > 0 ? t('app.presets.save_first') : undefined} onclick={() => (isSavingPreset = true)}>
                     {t('app.presets.save_as')}
                   </Button>
                 </span>
