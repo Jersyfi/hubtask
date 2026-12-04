@@ -642,6 +642,19 @@ first word written in it.
 * `replace` (restoring a version) builds every map from the scene's objects with all their keys,
   so a restore no longer drops what it does not know.
 
+**As G built it.** Until the live document has arrived - the title says *Connecting…*, or that
+live editing cannot connect - a writer's board is read from the saved scene and takes no change
+(`BoardStore.isConnecting`). Choosing, Tab, the view, find, the list, an export of what is shown
+and the panes stay; every act that would change the board does nothing: the store's changing
+acts, the changing keys (`keymap.ts`), a press with any tool but select and the hand, paste, drop
+and the text field. Where an act already says why it is not offered - undo and redo, the object's
+menu, the session pane's starts - it says the title's words (`connectingReason`); nothing else
+is drawn, so the usual wait of a few milliseconds shows nothing. The board draws the saved scene
+with the live document's own entries on top - unsent changes kept on the device from an earlier
+visit - so none of them hides it (`LiveScene.refresh`); once the document has arrived it draws the
+document alone. A board that was live and lost its connection is not connecting: it is drawn on
+and merges when the connection is back (UC-CNV-01).
+
 ### 3.4 Reading and writing what the client does not know
 
 `read` copies every key but the live-only ones into the element: the known ones typed, the rest
@@ -1925,8 +1938,9 @@ saved scene carries each covered object's maker (`covered_by`), so whatever draw
 live document covers it too, and a board seeded from it keeps its covers and private mode. Whether
 a writer seeds is decided by the server's hand-out, not by what this device holds: where the
 server handed out nothing (`LiveDocument.handedEmpty`), the saved scene, its covers and private
-mode are seeded beside what this device put before the answer, which stays on top with its own
-cover (`Board.seed`, `besideOwn`); where it handed out anything, nothing is seeded. A
+mode are seeded beside what this device holds before the answer - only changes kept unsent from
+an earlier visit, since a writer changes nothing before it (§3.3) - which stay on top with their
+own cover (`Board.seed`, `besideOwn`); where it handed out anything, nothing is seeded. A
 version brought back while private mode is on is covered as its scene says (`covered_by`), an
 object it names without one uncovered; with private mode off it brings back no cover. *Reveal* is
 nobody's to undo, and a cover counts only while private mode is on; starting private mode takes
