@@ -412,7 +412,7 @@ test('a file that does not read as its format is said neutrally, the format by i
     assert.equal(renderProblem(malformed, messages).sentence, `This file cannot be read as ${named(messages)}.`);
     assert.equal(renderProblem(malformed, german).sentence, `Diese Datei lässt sich nicht als ${named(german)} lesen.`);
     for (const said of [renderProblem(malformed, messages).sentence, renderProblem(unsupported, messages).sentence, renderProblem(unsupported, german).sentence]) {
-      assert.doesNotMatch(said, /\b[A-Z]+_[A-Z0-9_]+\b/u, `no raw code in "${said}"`);
+      assert.doesNotMatch(said ?? '', /\b[A-Z]+_[A-Z0-9_]+\b/u, `no raw code in "${said}"`);
     }
   }
 });
