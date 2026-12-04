@@ -75,7 +75,7 @@ const notesOf = (rows) => ({
 });
 const TABLE = {
   format: 'CSV', title: null, width: 320, height: 120, files: [],
-  elements: [{ id: 'cv1', kind: 'TABLE', x: 0, y: 0, width: 320, height: 120, cells: [['name', 'votes'], ['Retro', '3']], cols: [160, 160], head_row: true }],
+  elements: [{ id: 'cv1', kind: 'TABLE', x: 0, y: 0, width: 320, height: 120, rows: 2, cols: 2, cells: [['name', 'votes'], ['Retro', '3']], col_widths: [160, 160], head: true }],
   counts: [{ kind: 'TABLE', count: 1 }], report: { approximated: [], left_out: [] },
 };
 const problem = (status, code, params = {}) => ({ status, contentType: 'application/problem+json', body: JSON.stringify({ status, code: status === 503 ? 'dependency_unavailable' : 'validation_failed', detail_code: code, params }) });
