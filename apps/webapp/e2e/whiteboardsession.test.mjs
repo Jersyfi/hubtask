@@ -466,31 +466,44 @@ test('chromium: Bring everyone to me makes the others follow the caller, a reade
   t.after(() => close(people));
   const [caller, participant, reader] = people.map(({ page }) => page);
 
+  // The participant is writing in a new note when the call comes.
+  const written = participant.getByRole('application');
+  await written.focus();
+  await participant.keyboard.press('n');
+  await participant.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await participant.waitForFunction(() => !!document.activeElement?.closest('.editor'), null, { timeout: 5_000 });
+  await participant.keyboard.type('Draft');
+
   // The caller looks at the second frame.
   const at = await screenOf(caller, 810, 150);
   await caller.mouse.move(at.x, at.y);
   for (let i = 0; i < 8; i += 1) await caller.mouse.wheel(0, -120);
   await caller.locator('[data-board-sheet=session]').click();
   await caller.locator('[data-board-part=session]').getByRole('button', { name: 'Bring everyone to me' }).click();
-  for (const page of [participant, reader]) {
-    const note = page.locator('[data-board-following]');
-    await note.getByText('You follow Jérôme', { exact: true }).waitFor({ timeout: 10_000 });
-    await page.waitForFunction(() => document.activeElement?.closest('[data-board-following]') !== null, null, { timeout: 5_000 });
-  }
+  for (const page of [participant, reader]) await page.locator('[data-board-following]').getByText('You follow Jérôme', { exact: true }).waitFor({ timeout: 10_000 });
+  // The reader, holding nothing, gets the focus on Stop.
+  await reader.waitForFunction(() => document.activeElement?.closest('[data-board-following]') !== null, null, { timeout: 5_000 });
+  // The view follows the caller while the participant's field stays open.
   const centre = async (page) => {
     const [x, y, w, h] = (await page.getByRole('application').getAttribute('viewBox')).split(/\s+/).map(Number);
     return { x: x + w / 2, y: y + h / 2 };
   };
   const [want, got] = [await centre(caller), await centre(participant)];
   assert.ok(Math.abs(want.x - got.x) < 30 && Math.abs(want.y - got.y) < 30, `the participant looks at ${got.x},${got.y}, the caller at ${want.x},${want.y}`);
+  // The field keeps the focus: the next key writes on.
+  assert.equal(await participant.evaluate(() => !!document.activeElement?.closest('.editor')), true, 'the call took the focus out of the field');
+  await participant.keyboard.type(' idea');
+  await participant.keyboard.press('Escape');
+  await written.getByText('Draft idea').waitFor({ timeout: 5_000 });
+  await participant.locator('[data-board-following]').waitFor({ timeout: 5_000 });
   // Stop, focused, ends following by a key.
-  await participant.keyboard.press('Enter');
-  await participant.locator('[data-board-following]').waitFor({ state: 'detached', timeout: 5_000 });
-  // The reader leaves by moving their board.
-  const there = await reader.getByRole('application').boundingBox();
-  await reader.mouse.move(there.x + there.width / 2, there.y + there.height * 0.7);
-  await reader.mouse.wheel(0, 200);
+  await reader.keyboard.press('Enter');
   await reader.locator('[data-board-following]').waitFor({ state: 'detached', timeout: 5_000 });
+  // The participant leaves by moving their board.
+  const there = await participant.getByRole('application').boundingBox();
+  await participant.mouse.move(there.x + there.width / 2, there.y + there.height * 0.7);
+  await participant.mouse.wheel(0, 200);
+  await participant.locator('[data-board-following]').waitFor({ state: 'detached', timeout: 5_000 });
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 

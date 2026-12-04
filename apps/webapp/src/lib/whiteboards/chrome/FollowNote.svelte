@@ -2,7 +2,8 @@
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
   // Whom the view follows, under the top islands, with *Stop* (W-5, §10.4, scene present): brought
-  // by someone's *Bring everyone to me*, the focus goes to *Stop*, so a key press leaves at once.
+  // by someone's *Bring everyone to me*, the focus goes to *Stop*, so a key press leaves at once -
+  // unless a field, a dialog or a menu holds it: what the person types or chooses is left alone.
   import { Avatar, Button, CanvasIsland } from '@hubtask/design-system/components';
   import { tick } from 'svelte';
 
@@ -16,8 +17,14 @@
 
   $effect(() => {
     if (presence.brought === 0) return;
-    void tick().then(() => stop?.querySelector('button')?.focus({ preventScroll: true }));
+    void tick().then(() => { if (!isHeld(document.activeElement)) stop?.querySelector('button')?.focus({ preventScroll: true }); });
   });
+
+  /** Whether the focus stands where taking it would end what the person does: a field, a dialog, a menu. */
+  function isHeld(active: Element | null): boolean {
+    if (!(active instanceof HTMLElement)) return false;
+    return active.isContentEditable || active.matches('input, textarea, select') || !!active.closest('[role=dialog], [role=alertdialog], [role=menu], [role=listbox], dialog');
+  }
 </script>
 
 {#if presence.followed}
