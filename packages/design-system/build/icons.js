@@ -100,6 +100,7 @@ export const DECLARED = {
     'image': 'image', // a cover
     'file-text': 'file-text', // a note
     'repeat': 'repeat', // a recurrence rule
+    'hub': 'gallery-vertical-end', // a hub: a card with the shelves of what it holds behind it
   },
   'Offline operation': {
     // What SyncStatus says in a shape beside its word (rule 3): the copy is in step with the

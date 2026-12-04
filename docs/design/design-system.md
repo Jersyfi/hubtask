@@ -2030,9 +2030,9 @@ another device ([`backlog/navigation/README.md`](../backlog/navigation/README.md
   the same glyph, from the group *The products* or one declared before it. The Wiki draws `book`,
   Agents `bot`; `book-open` stays a space of pages and `zap` an event.
 * **Our own marks are domain nouns** from `domain-model.md`: the levels sharing one aggregate, the
-  two container types, the bucket, the jumble, the capability, and the relationships a general set
-  has no word for. Where Lucide already says a noun well — a label `tag`, a comment
-  `message-square`, a reminder `bell` — nothing is drawn.
+  collection, the bucket, the jumble, the capability, and the relationships a general set has no
+  word for. Where Lucide already says a noun well — a label `tag`, a comment `message-square`, a
+  reminder `bell`, a hub `gallery-vertical-end` under our name `hub` — nothing is drawn.
 * **A workspace's own symbol is data, not an icon**: a picture the workspace uploaded, drawn in a
   fixed square box (`WorkspaceSymbol`) with two letters where there is none or it fails to load,
   decorative wherever a name stands beside it - the switcher's row, a navigation row's mark
