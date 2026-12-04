@@ -275,14 +275,18 @@ func (j *jsonStream) entries(each func(name string) error) (bool, error) {
 	return true, j.close()
 }
 
-// pairs reads a list of points written as pairs, `[[x, y], …]`, each number counted against the
-// document's total; a third member of a pair is counted and dropped. A present list is never nil.
+// pairs reads a list of points written as pairs, `[[x, y], …]`, reusing into's room. Each pair
+// is a point, whatever it holds, so it costs the document's total two numbers before it is read,
+// and each member past its second one more; a third member is dropped. A present list is never nil.
 func pairs(j *jsonStream, into *[]domain.Point) error {
 	if ok, err := j.open('['); !ok || err != nil {
 		return err
 	}
 	points := (*into)[:0]
 	for j.decoder.More() {
+		if j.numbers -= 2; j.numbers < 0 {
+			return j.tooLarge()
+		}
 		if ok, err := j.open('['); err != nil {
 			return err
 		} else if !ok {
@@ -290,8 +294,10 @@ func pairs(j *jsonStream, into *[]domain.Point) error {
 		}
 		j.pair = [3]float64{}
 		for n := 0; j.decoder.More(); n++ {
-			if j.numbers--; j.numbers < 0 {
-				return j.tooLarge()
+			if n >= 2 {
+				if j.numbers--; j.numbers < 0 {
+					return j.tooLarge()
+				}
 			}
 			if err := j.scalar(&j.pair[min(n, 2)]); err != nil {
 				return err

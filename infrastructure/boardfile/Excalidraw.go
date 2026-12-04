@@ -536,14 +536,14 @@ func (r *reading) excalidrawConnector(out *domain.Element, e excalidrawElement, 
 	}
 }
 
-// excalidrawStrokes makes a line of points relative to the element's position freehand strokes.
+// excalidrawStrokes makes a line of points relative to the element's position freehand strokes;
+// the points are the element's own and are made absolute in place.
 func (r *reading) excalidrawStrokes(out domain.Element, e excalidrawElement, points []domain.Point) []domain.Element {
 	x, y := coordinate(e.X), coordinate(e.Y)
-	absolute := make([]domain.Point, len(points))
 	for i, p := range points {
-		absolute[i] = domain.Point{X: x + coordinate(p.X), Y: y + coordinate(p.Y)}
+		points[i] = domain.Point{X: x + coordinate(p.X), Y: y + coordinate(p.Y)}
 	}
 	out.Colour, out.Pen = r.paint(e.StrokeColor, false, out.ID).token, domain.PenPen
 	r.excalidrawLine(&out, e)
-	return r.strokes(absolute, out)
+	return r.strokes(points, out)
 }
