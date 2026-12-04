@@ -40,7 +40,7 @@ const ELEMENTS = [
 ];
 const board = (writable, elements = ELEMENTS) => ({
   id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: elements.length, elements, writable, trashed_at: null,
-  scene_bytes: JSON.stringify(elements).length, file_count: 0,
+  scene_version: 2, scene_bytes: JSON.stringify(elements).length, file_count: 0,
   created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
 });
 

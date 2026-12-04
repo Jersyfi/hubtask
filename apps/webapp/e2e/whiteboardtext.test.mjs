@@ -34,7 +34,7 @@ const ELEMENTS = [
   { id: 's3', kind: 'STICKY', x: 640, y: 0, width: 240, height: 200, text: HELD },
 ];
 const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Words', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
-  scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-11-30T09:00:00Z', updated_by: OTHER.id, updated_at: '2026-11-30T09:00:00Z', version: 1 };
+  scene_version: 2, scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-11-30T09:00:00Z', updated_by: OTHER.id, updated_at: '2026-11-30T09:00:00Z', version: 1 };
 
 async function open(browser) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
