@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { beforeLive, coverWords, coveredFor, coveredOut, leftOut, savedCovers } from './cover.ts';
+import { beforeLive, coverWords, coveredFor, coveredOut, leftOut, savedCovers, shownWords } from './cover.ts';
 
 test('UC-CNV-05 check 6: a covered object\'s words leave as blocks, the others as they are', () => {
   assert.equal(coverWords('Flaky **tests**\nnow'), '█████ █████████\n███');
@@ -49,4 +49,14 @@ test('UC-CNV-05 check 6: what leaves the board leaves another person\'s covered 
     { id: 'm', kind: 'CONNECTOR', from: 'a' },
   ];
   assert.deepEqual(leftOut(elements, new Set(['b'])), [{ id: 'a', kind: 'STICKY', text: 'mine' }, { id: 'm', kind: 'CONNECTOR', from: 'a' }]);
+});
+
+test('UC-CNV-05 check 6: a line outside the board names a covered note\'s words to its maker alone, and to nobody before the account is known', () => {
+  const theirs = { id: 'n', text: 'Secret plan', covered_by: 'ada' };
+  assert.equal(shownWords(theirs, 'me'), undefined, 'another person\'s covered words were named');
+  assert.equal(shownWords(theirs, undefined), undefined, 'covered words were named before the account was known');
+  assert.equal(shownWords(theirs, 'ada'), 'Secret plan');
+  assert.equal(shownWords({ id: 'p', text: 'Pairing worked' }, 'me'), 'Pairing worked');
+  assert.equal(shownWords({ id: 'e', text: '' }, 'me'), undefined);
+  assert.equal(shownWords(undefined, 'me'), undefined);
 });

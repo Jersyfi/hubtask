@@ -59,6 +59,15 @@ export function coveredFor(elements: readonly Pick<Element, 'id'>[], board: Cove
 }
 
 /**
+ * The words of one saved object that this person may read, as a line outside the board names it:
+ * none where it has none or where it is covered for them.
+ */
+export function shownWords(object: Pick<Element, 'id' | 'text' | 'covered_by'> | undefined, me: string | undefined): string | undefined {
+  if (!object?.text) return undefined;
+  return coveredFor([object], savedCovers([object]), me).size > 0 ? undefined : object.text;
+}
+
+/**
  * What leaves the board as objects - the clipboard's words, a package, an SVG's carried board, a
  * CSV: the objects covered for this person left out with the connectors attached to them, and no
  * object's cover, so no block ever becomes another board's words.

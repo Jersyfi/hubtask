@@ -20,7 +20,7 @@
   import { formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import BoardCard from './BoardCard.svelte';
-  import { coveredFor, savedCovers } from './store/cover.ts';
+  import { shownWords } from './store/cover.ts';
   import BoardTemplates, { STARTS, type BoardStart } from './BoardTemplates.svelte';
 
   type Comment = WhiteboardCommentList['data'][number];
@@ -86,8 +86,9 @@
   function whereOf(each: ToYou<Comment> & { board: Whiteboard }): string {
     const object = each.thread.element_id ? wordsAt[each.board.id]?.[each.thread.element_id] : undefined;
     // A note private mode covers for the reader names its board alone, as the board draws it (§10.2).
-    if (!object?.text || coveredFor([object], savedCovers([object]), actor.account?.id).size > 0) return each.board.title;
-    return t(object.kind === 'FRAME' ? 'app.product_home.boards_comment_in' : 'app.product_home.boards_comment_on', { board: each.board.title, words: short(object.text) });
+    const words = shownWords(object, actor.account?.id);
+    if (!object || !words) return each.board.title;
+    return t(object.kind === 'FRAME' ? 'app.product_home.boards_comment_in' : 'app.product_home.boards_comment_on', { board: each.board.title, words: short(words) });
   }
   const peopleOf = (board: Whiteboard) =>
     [...new Set([board.created_by, board.updated_by].filter((id): id is string => !!id))].map((id) => accounts.nameOf(id) ?? '').filter(Boolean);
