@@ -132,7 +132,19 @@
 {/each}
 
 <style>
-  .switcher[data-icon-only] .view { padding-inline: var(--sp-100); }
+  /* Icon-only, it stands beside icon buttons in a head: its track is as tall as an `IconButton` of
+     size sm (a button's box holds its border), each view square inside the track's inset. A thumb's
+     target below still widens the views. */
+  .switcher[data-icon-only] {
+    --icon-only-size: var(--density-control-sm-min);
+    flex-wrap: nowrap;
+  }
+  .switcher[data-icon-only] .view {
+    box-sizing: border-box;
+    inline-size: calc(var(--icon-only-size) - 2 * var(--sp-025));
+    block-size: calc(var(--icon-only-size) - 2 * var(--sp-025));
+    padding: 0;
+  }
 
   /* Icon-only: the label is read and not drawn - the name of the radio, never `display: none`. */
   .named { position: absolute; inline-size: var(--sp-025); block-size: var(--sp-025); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

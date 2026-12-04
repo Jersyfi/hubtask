@@ -395,6 +395,16 @@ test('a view switcher\'s targets reach layout.target on a phone or a coarse poin
   assert.match(css, /@media \(pointer: coarse\), \(width < 600px\) \{\s*\.view \{ min-block-size: var\(--layout-target\); min-inline-size: var\(--layout-target\); \}/u);
 });
 
+// F14 of the owner's first feedback round: in an entry's head the panel switch stood taller than the ···.
+test('an icon-only view switcher is as tall as an icon button of size sm beside it', () => {
+  const css = source('ViewSwitcher.svelte');
+  const button = source('IconButton.svelte');
+  assert.match(button, /\.icon-button\[data-size='sm'\] \{\s*width: var\(--density-control-sm-min\);\s*height: var\(--density-control-sm-min\);/, 'the button: a square of control-sm');
+  assert.match(css, /--icon-only-size: var\(--density-control-sm-min\);/);
+  assert.match(css, /\.switcher\[data-icon-only\] \.view \{\s*box-sizing: border-box;\s*inline-size: calc\(var\(--icon-only-size\) - 2 \* var\(--sp-025\)\);\s*block-size: calc\(var\(--icon-only-size\) - 2 \* var\(--sp-025\)\);\s*padding: 0;/, 'each view square inside the track\'s inset');
+  assert.match(css, /\.switcher \{[^}]*padding: var\(--sp-025\);/, 'the track\'s inset');
+});
+
 // --- InsertList ------------------------------------------------------------------------------
 
 import { listKey, markedParts, matchingGroups } from '../src/insert.ts';

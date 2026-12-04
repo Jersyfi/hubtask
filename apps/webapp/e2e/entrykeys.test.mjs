@@ -85,3 +85,24 @@ test('the settings change the prefix, typed in any case, and show what the keys 
     await browser.close();
   }
 });
+
+// F14 of the owner's first feedback round: the head's switch between the side panel and the full
+// page stands as tall as the ··· beside it.
+test('the entry head\'s panel switch is as tall as its ··· menu', async () => {
+  const browser = await chromium.launch();
+  try {
+    const { page, failures, close } = await opened(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${served.origin}/items/${ITEMS[0].id}`);
+    const toggle = page.getByRole('radiogroup', { name: 'Open entries as' });
+    const menu = page.getByRole('button', { name: `Actions for ${ITEMS[0].title}`, exact: true }).first();
+    await toggle.waitFor({ timeout: 10_000 });
+    const [shown, more] = [await toggle.boundingBox(), await menu.boundingBox()];
+    assert.equal(shown.height, more.height, `the switch is ${shown.height} px tall, the ··· ${more.height} px`);
+    assert.equal(Math.round(shown.y + shown.height / 2), Math.round(more.y + more.height / 2), 'on one line');
+    assert.deepEqual(failures, []);
+    await close();
+  } finally {
+    await browser.close();
+  }
+});
