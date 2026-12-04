@@ -22,8 +22,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, dirname } from 'node:path';
+
+import { Board, Doc } from '@hubtask/whiteboard';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
@@ -94,7 +97,7 @@ const PICTURED = {
  * board's placing and a board made. `convert` is the list of answers for each name, the last
  * repeated; every request that matters is written down in `sent`.
  */
-function serverOf(convert = {}) {
+function serverOf(convert = {}, { placing } = {}) {
   const sent = [];
   const objects = new Map();
   const served = new Map();
@@ -150,6 +153,7 @@ function serverOf(convert = {}) {
       if (place && method === 'POST') {
         const { media_id: id } = request.postDataJSON();
         sent.push(['place', objects.get(id)?.name ?? id, place[1]]);
+        if (placing) await placing(id);
         return route.fulfill({ json: { media_id: id } });
       }
       if (path === `/hubs/${HUB.id}/whiteboards` && method === 'POST') {
@@ -163,9 +167,10 @@ function serverOf(convert = {}) {
   };
 }
 
-async function open(browser, { elements = [NOTE], writable = true, server = serverOf(), width = 1440, height = 900, made = [], locale = 'en' } = {}) {
+async function open(browser, { elements = [NOTE], writable = true, server = serverOf(), width = 1440, height = 900, made = [], locale = 'en', live, limits = {} } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    if (live) { live.connect(ws); return; }
     ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
   });
   await context.unroute('**/api/v1/**');
@@ -179,7 +184,7 @@ async function open(browser, { elements = [NOTE], writable = true, server = serv
       if (path === `/whiteboards/${id}/comments`) return route.fulfill({ json: { data: [] } });
     }
     if (path === '/accounts/me' && method === 'GET' && locale !== 'en') return route.fulfill({ json: { ...ACCOUNT, locale } });
-    if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, limits: { ...MANIFEST.limits, ...limits }, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(path)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if ((await server.answer(route, path, method)) === false) return stub(route);
     return undefined;
@@ -190,6 +195,45 @@ async function open(browser, { elements = [NOTE], writable = true, server = serv
   const status = locale === 'de' ? (writable ? 'Gespeichert' : 'Nur lesen') : writable ? 'Saved' : 'Read only';
   await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), status, { timeout: 10_000 });
   return { page, context, failures, canvas, server };
+}
+
+// The Yjs the board package draws with, as its own module: a second copy would not read its documents.
+const Y = await import(pathToFileURL(createRequire(import.meta.resolve('@hubtask/whiteboard')).resolve('yjs').replace(/\.cjs$/, '.mjs')).href);
+
+function varUint(n) {
+  const out = [];
+  while (n > 0x7f) { out.push(0x80 | (n & 0x7f)); n = Math.floor(n / 128); }
+  out.push(n);
+  return out;
+}
+const syncOf = (kind, bytes) => Buffer.from([0, kind, ...varUint(bytes.length), ...bytes]);
+
+/**
+ * The live document the page meets someone else on: seeded with the board's objects; what the
+ * other person does on `board` reaches the page, and the page's own updates are taken in.
+ */
+function liveOf(elements) {
+  const doc = new Doc();
+  const board = new Board(doc);
+  board.seed(elements);
+  const sockets = [];
+  doc.on('update', (update, origin) => { if (origin !== 'page') for (const ws of sockets) ws.send(syncOf(2, update)); });
+  return {
+    board,
+    connect(ws) {
+      sockets.push(ws);
+      ws.onMessage((message) => {
+        const bytes = typeof message === 'string' ? Buffer.from(message) : message;
+        if (bytes[0] !== 0 || (bytes[1] !== 1 && bytes[1] !== 2)) return;
+        let at = 2;
+        let length = 0;
+        for (let shift = 1; ; shift *= 128) { const b = bytes[at++]; length += (b & 0x7f) * shift; if (b < 0x80) break; }
+        Y.applyUpdate(doc, new Uint8Array(bytes.subarray(at, at + length)), 'page');
+      });
+      ws.send(syncOf(1, Y.encodeStateAsUpdate(doc)));
+      ws.send(syncOf(0, Y.encodeStateVector(doc)));
+    },
+  };
 }
 
 /** Waits for a save whose scene the test accepts, registered before the act that causes it. */
@@ -573,6 +617,49 @@ test('chromium: the file step goes back to the sources; the reading row leaves t
   release();
   assert.equal(await dialog.locator('[data-board-import="preview"]').count(), 0, 'the answer that comes later is let fall');
   assert.deepEqual(failures, []);
+});
+
+// The server holds a file placed twice on a board once (`AttachWhiteboardMedia`). A put the board
+// refuses after its pictures were placed - someone else filled the board meanwhile - and pressed
+// again places them again; the board counts each once, so the room it offers the next import is
+// the room the server gives.
+test('chromium: a put refused after its picture was placed and pressed again counts the picture once', async (t) => {
+  const notes = Array.from({ length: 4996 }, (_, i) => ({ ...NOTE, id: `b${i}`, x: (i % 100) * 200, y: Math.floor(i / 100) * 160, text: `${i}` }));
+  const live = liveOf(notes);
+  const theirs = ['p1', 'p2', 'p3'].map((id, i) => ({ ...NOTE, id, x: -2000 - i * 200, y: -2000, text: 'Theirs' }));
+  let page;
+  let isFirst = true;
+  const server = serverOf({ 'drawing.excalidraw': [PICTURED] }, {
+    placing: async () => {
+      if (!isFirst) return;
+      isFirst = false;
+      // While the picture is placed, three objects of someone else fill the board but one place.
+      live.board.addAll(theirs);
+      await page.getByText('4,999 of 5,000 objects.').first().waitFor({ timeout: 10_000 });
+    },
+  });
+  const opened = await open(await sharedChromium(t), { server, elements: notes, live, limits: { max_board_elements: 5000, max_board_files: 2 } });
+  ({ page } = opened);
+  t.after(() => opened.context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('drawing.excalidraw', ''));
+  const bring = dialog.getByRole('button', { name: 'Bring in 2 objects' });
+  await bring.waitFor({ timeout: 10_000 });
+  await bring.click();
+  await page.getByText('A whiteboard may hold at most 5,000 objects.').first().waitFor({ timeout: 10_000 });
+  assert.equal(await dialog.locator('[data-board-import="preview"]').count(), 1, 'the preview stands after the refused put');
+  live.board.remove(theirs.map((e) => e.id));
+  await page.getByText('4,996 of 5,000 objects.').first().waitFor({ timeout: 10_000 });
+  await bring.click();
+  await page.getByText('2 objects brought in.').first().waitFor({ timeout: 10_000 });
+  assert.equal(server.sent.filter(([what]) => what === 'place').length, 2, 'the picture is placed again');
+  // One file on the board of two, as the server holds it: the same file brought in again still fits.
+  const again = await openImport(page);
+  await choose(page, again, fixture('drawing.excalidraw', ''));
+  await again.getByText('1 picture', { exact: true }).waitFor({ timeout: 10_000 });
+  assert.equal(await again.getByText(/there is room for 0/u).count(), 0, 'no room said taken by the picture counted twice');
+  assert.equal(await again.getByRole('button', { name: 'Bring in 2 objects' }).isEnabled(), true);
+  assert.deepEqual(opened.failures, []);
 });
 
 test('chromium: a tile and Next say the tile\'s way above the file field', async (t) => {

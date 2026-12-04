@@ -1754,7 +1754,7 @@ export class BoardStore {
    * centred where things land, their pictures placed first so the board's readers read them - or
    * made a new board of in this board's hub, which then opens. The report stays in the pane.
    */
-  async putImport(conversion: WhiteboardConversion, target: Target, fileName: string): Promise<boolean> {
+  async putImport(conversion: WhiteboardConversion, target: Target, fileName: string, placed: Set<string>): Promise<boolean> {
     const elements = conversion.elements as Element[];
     const report = reportOf(conversion);
     const at = new Date().toISOString();
@@ -1768,8 +1768,8 @@ export class BoardStore {
     if (!this.writable) return false;
     const next = placedAt(elements, this.landing(), () => elementId());
     const said = t('app.whiteboards.import_put', { count: next.length });
-    // Each picture counted as it is placed, as the server counts it, whether the put then stands or not.
-    const { isPut, unplaced } = await bringIn(next, {
+    // Each picture counted once as it is placed, as the server counts it, whether the put then stands or not.
+    const { isPut, unplaced } = await bringIn(next, placed, {
       place: (id) => whiteboards.placeMedia(this.board.id, id),
       placed: () => { this.fileCount += 1; },
       put: () => {

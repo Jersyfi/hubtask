@@ -112,11 +112,14 @@ export function placedAt(elements: readonly Element[], at: Point, newId: () => s
 /**
  * An import put on the open board: the pictures it carried placed first, each counted once placed,
  * as the server counts a board's files at placing; then the objects put. A put refused afterwards
- * leaves the placements counted, since they stand on the server.
+ * leaves the placements counted, since they stand on the server; `counted` holds them, so a put
+ * tried again counts none twice, as the server holds a file placed twice once.
  */
-export async function bringIn(elements: readonly Element[], steps: { place: (mediaId: string) => Promise<unknown>; placed: () => void; put: () => boolean }): Promise<{ isPut: boolean; unplaced: string[] }> {
+export async function bringIn(elements: readonly Element[], counted: Set<string>, steps: { place: (mediaId: string) => Promise<unknown>; placed: () => void; put: () => boolean }): Promise<{ isPut: boolean; unplaced: string[] }> {
   const unplaced = await placeCarried(elements, async (id) => {
     await steps.place(id);
+    if (counted.has(id)) return;
+    counted.add(id);
     steps.placed();
   });
   return { isPut: steps.put(), unplaced };
@@ -145,8 +148,11 @@ export interface FlowHost {
   convert(mediaId: string, valuesAs: ValuesAs | undefined, signal: AbortSignal): Promise<WhiteboardConversion>;
   /** Pictures and a PDF handed to the board's placing. */
   place(files: File[]): void;
-  /** The objects put on this board, or made a board of; answers whether it was done. */
-  put(conversion: WhiteboardConversion, target: Target, fileName: string): Promise<boolean>;
+  /**
+   * The objects put on this board, or made a board of; answers whether it was done. `placed` holds
+   * the pictures already placed on this board by an earlier put of this dialog.
+   */
+  put(conversion: WhiteboardConversion, target: Target, fileName: string, placed: Set<string>): Promise<boolean>;
   /** A failure in the reader's words, and whether trying again can pass. */
   failure(error: unknown): Failure;
   /** The flow's own refusals before a byte leaves. */
@@ -179,6 +185,8 @@ export class ImportFlow {
   #run = 0;
   /** The preview a values re-read replaces; a refused re-read shows it again. */
   #before: Pick<FlowState, 'conversion' | 'valuesAs'> | undefined;
+  /** The pictures placed on this board by a put that was then refused. */
+  readonly #placed = new Set<string>();
 
   constructor(host: FlowHost, target: Target = 'this') {
     this.#host = host;
@@ -292,7 +300,7 @@ export class ImportFlow {
     if (!conversion || !file || this.state.isPutting || this.overflow()) return;
     this.#set({ isPutting: true });
     try {
-      if (await this.#host.put(conversion, this.state.target, file.name)) this.#set({ isClosed: true });
+      if (await this.#host.put(conversion, this.state.target, file.name, this.#placed)) this.#set({ isClosed: true });
     } catch (error) {
       this.#set({ failure: this.#host.failure(error) });
     } finally {

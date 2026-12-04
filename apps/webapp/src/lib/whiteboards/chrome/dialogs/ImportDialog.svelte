@@ -50,7 +50,7 @@
       statusOf: async (id) => uploadStatusOf(await engine.refresh<{ status: string }>({ path: mediaPath(id) })),
       convert: (id, valuesAs, signal) => whiteboards.convert(store.board.hub_id, { media_id: id, ...(valuesAs ? { values_as: valuesAs } : {}) }, signal),
       place: (files) => store.putFiles(files),
-      put: (conversion, target, name) => store.putImport(conversion, target, name),
+      put: (conversion, target, name, placed) => store.putImport(conversion, target, name, placed),
       failure: (error) => {
         const rendered = renderProblem(error as never, messages);
         const e = error as { detailCode?: string; kind?: string; status?: number };

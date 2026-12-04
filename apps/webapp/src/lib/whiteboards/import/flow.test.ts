@@ -292,7 +292,7 @@ for (const isPutTaken of [true, false]) {
       { id: 'f2', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'm3' },
     ] as Element[];
     const said: string[] = [];
-    const brought = await bringIn(elements, {
+    const brought = await bringIn(elements, new Set(), {
       place: async (id) => { if (id === 'm3') throw new Error('refused'); },
       placed: () => said.push('counted'),
       put: () => { said.push('put'); return isPutTaken; },
@@ -302,3 +302,35 @@ for (const isPutTaken of [true, false]) {
     assert.deepEqual(brought.unplaced, ['m3']);
   });
 }
+
+// The server holds a file placed twice on a board once (`AttachWhiteboardMedia`): a put refused and
+// pressed again places the pictures again, and the board counts each once.
+test('a put refused and tried again counts each picture placed once', async () => {
+  const elements = [
+    { id: 'i1', kind: 'IMAGE', x: 0, y: 0, width: 10, height: 10, media_id: 'm1' },
+    { id: 'f1', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'm2' },
+  ] as Element[];
+  const counted = new Set<string>();
+  const said: string[] = [];
+  const steps = (isTaken: boolean) => ({ place: async () => {}, placed: () => said.push('counted'), put: () => isTaken });
+  assert.equal((await bringIn(elements, counted, steps(false))).isPut, false);
+  assert.equal((await bringIn(elements, counted, steps(true))).isPut, true);
+  assert.deepEqual(said, ['counted', 'counted']);
+});
+
+test('the flow hands the same placed pictures to every put of its preview', async () => {
+  const sets: Set<string>[] = [];
+  let isTaken = false;
+  const { host } = hostOf({ put: async (_c, _target, _name, placed) => { sets.push(placed); return isTaken; } });
+  const flow = new ImportFlow(host);
+  flow.choose(file('drawing.excalidraw'));
+  await settled();
+  await flow.put();
+  assert.equal(flow.state.isClosed, false);
+  isTaken = true;
+  await flow.put();
+  assert.equal(flow.state.isClosed, true);
+  assert.equal(sets.length, 2);
+  assert.ok(sets[0] instanceof Set);
+  assert.equal(sets[0], sets[1]);
+});
