@@ -178,6 +178,26 @@ test('chromium: a vote shown at the end shows each person their own votes and ho
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and Take back while a vote runs (UC-CNV-05 check 5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true, width: 390, height: 844 }]);
+  t.after(() => close(people));
+  const [moderator, phone] = people.map(({ page }) => page);
+
+  await moderator.locator('[data-board-sheet=session]').click();
+  await moderator.locator('[data-board-part=session]').getByRole('button', { name: 'Start a vote' }).click();
+  await sessionBar(phone).getByText('3 of 3 votes left').waitFor({ timeout: 10_000 });
+  await chooseNote(phone, 's1');
+  await phone.getByRole('button', { name: 'Properties' }).click();
+  const bar = phone.locator('[data-board-bar]');
+  await bar.getByRole('button', { name: 'Vote', exact: true }).click();
+  await marks(phone, 'mine').getByText('yours').waitFor({ timeout: 5_000 });
+  assert.deepEqual((await bar.locator('[data-bar]').evaluateAll((parts) => parts.map((part) => part.getAttribute('data-bar')))).slice(0, 2), ['vote.give', 'vote.take'], 'the bar does not start with Vote and Take back');
+  await bar.getByRole('button', { name: 'Take back' }).click();
+  await marks(phone, 'mine').waitFor({ state: 'detached', timeout: 5_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: private mode covers what the others put until Reveal, and the pane says the words are not secret (UC-CNV-05 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }, { account: READER, writable: false }]);

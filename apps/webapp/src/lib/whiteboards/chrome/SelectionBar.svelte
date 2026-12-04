@@ -399,7 +399,7 @@
          glyphs alone, named; what does not fit the width folds under ⋯ (§11.2, scene select). -->
     <div class="foot" bind:this={foot} data-board-room>
       <FloatingToolbar {label} room={foot} box={footBox} isHidden={isGesturing} data-board-bar>
-        {#each items as id (id)}{#if id !== '|' && !FOLDED_ON_PHONE.has(id)}{@render item(id, true)}{/if}{/each}
+        {#each items.filter((id) => id !== '|' && !FOLDED_ON_PHONE.has(id)) as id (id)}{@render item(id, true)}{/each}
         {#snippet overflow(folded)}{@render row_([...items.filter((id) => FOLDED_ON_PHONE.has(id)), ...folded])}{/snippet}
       </FloatingToolbar>
     </div>
