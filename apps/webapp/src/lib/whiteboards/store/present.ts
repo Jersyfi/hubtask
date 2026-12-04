@@ -31,6 +31,17 @@ export function placeAfter(at: number, count: number): number | 'end' {
   return Math.min(at, count - 1);
 }
 
+/**
+ * Where presenting stands once the frames changed (`ids`, in the order shown): the frame shown keeps
+ * being shown at its new place, and only where it is gone does the frame in its place show.
+ */
+export function placeKept(at: number, shown: string | undefined, ids: readonly string[]): { at: number; isNew: boolean } | 'end' {
+  const still = shown === undefined ? -1 : ids.indexOf(shown);
+  if (still >= 0) return { at: still, isNew: false };
+  const place = placeAfter(at, ids.length);
+  return place === 'end' ? 'end' : { at: place, isNew: true };
+}
+
 /** A view between two, at `p` from 0 to 1. */
 export function between(from: Viewport, to: Viewport, p: number): Viewport {
   const at = (a: number, b: number) => a + (b - a) * p;

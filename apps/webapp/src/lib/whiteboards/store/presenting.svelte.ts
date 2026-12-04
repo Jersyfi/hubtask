@@ -12,7 +12,7 @@ import { isMotionReduced, parseDuration, parseEasing, tokenLength } from '@hubta
 import { box, fit, type Viewport } from '@hubtask/whiteboard';
 
 import type { BoardStore } from './BoardStore.svelte.ts';
-import { between, passesWhilePresenting, placeAfter, presentKey } from './present.ts';
+import { between, passesWhilePresenting, placeKept, presentKey } from './present.ts';
 import type { Presence } from './presence.svelte.ts';
 
 export class Presenting {
@@ -70,12 +70,16 @@ export class Presenting {
   /** The frame shown, by its id: a change of the frames that moves another into its place shows that one. */
   #shown: string | undefined;
 
-  /** The frames changed while presenting: the frame in the shown one's place is shown, and presenting ends with the last frame gone. */
+  /**
+   * The frames changed while presenting: the frame shown stays, at its new place; where it is gone
+   * the frame in its place is shown, and presenting ends with the last frame gone.
+   */
   keep(): void {
     if (this.at === undefined) return;
-    const place = placeAfter(this.at, this.#store.frames.length);
-    if (place === 'end') this.end();
-    else if (place !== this.at || this.#store.frames[place]?.id !== this.#shown) this.show(place, false);
+    const kept = placeKept(this.at, this.#shown, this.#store.frames.map((frame) => frame.id));
+    if (kept === 'end') this.end();
+    else if (kept.isNew) this.show(kept.at, false);
+    else this.at = kept.at;
   }
 
   #size = { width: 0, height: 0 };

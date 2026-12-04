@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { between, passesWhilePresenting, placeAfter, presentKey } from './present.ts';
+import { between, passesWhilePresenting, placeAfter, placeKept, presentKey } from './present.ts';
 
 test('UC-CNV-05 check 7: presenting is stepped by →, Space and Page Down, back by ← and Page Up, Home and End, and Escape ends it', () => {
   for (const key of ['ArrowRight', ' ', 'PageDown']) assert.equal(presentKey(key, 1, 4), 2, key);
@@ -34,4 +34,16 @@ test('a frame deleted while presenting: the next one is shown in its place, the 
   assert.equal(placeAfter(1, 3), 1);
   assert.equal(placeAfter(3, 3), 2);
   assert.equal(placeAfter(0, 0), 'end');
+});
+
+test('the frames changed while presenting: the frame shown stays shown at its new place; only where it is gone the next one shows, and with none left presenting ends', () => {
+  // A frame added, removed or moved before the one shown.
+  assert.deepEqual(placeKept(1, 'b', ['new', 'a', 'b', 'c']), { at: 2, isNew: false });
+  assert.deepEqual(placeKept(1, 'b', ['b', 'c']), { at: 0, isNew: false });
+  assert.deepEqual(placeKept(2, 'c', ['c', 'a', 'b']), { at: 0, isNew: false });
+  // The frame shown removed: the one in its place, the last where it was the last.
+  assert.deepEqual(placeKept(1, 'b', ['a', 'c']), { at: 1, isNew: true });
+  assert.deepEqual(placeKept(2, 'c', ['a', 'b']), { at: 1, isNew: true });
+  // The last frame removed.
+  assert.equal(placeKept(0, 'a', []), 'end');
 });
