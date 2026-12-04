@@ -272,6 +272,29 @@ entries, 200 workspaces) ran green on `8082009fc` beforehand.
   Planning on and the Wiki off, and by `ModuleGate_test.go`, which holds the notes' operations to
   no product; no walk runs with every product off.
 
+The independent review since S13 (`e0940cbfe`..`21f4ab313`) found four low findings; answered:
+
+- **980** (finding 1, premise false; fixed): with `?hub_id=H`, `ListLevels` answered a workspace
+  level's `position` counting H's own levels, while its change counts the workspace's alone
+  (`writerSees("")`); sent back unchanged, a workspace level moved below H's level, or was refused.
+  And `RankOrder.Seen` moved a level sent to the position it already held past an unseen level
+  next to it. Now the list answers each level's `position` as its change counts it, and a level
+  sent to its own position keeps its place, in `4e586aa5f`; `TestAListedPositionSentBackLeavesTheLevelInPlace`
+  and two new cases of `TestAPositionAmongTheSeenLevels` fail before the fix.
+  `TestAPositionCountsOnlyTheLevelsTheWriterSees` changed on purpose: it asserted `position` equal
+  to the list's index for a hub's list, now the change's number. The openapi text says when
+  `levels.order_hidden` is refused: only where the shape order or a level's children would break
+  against another hub's level. The comment on `placedByLadder` said a workspace level's create
+  counts hubs' own levels; it does not.
+- **981** (finding 2): the `DeleteLevel` row of `docs/evidence/COVERAGE-2026-09-18.md` gives
+  decision 16's reason, *omitted — no human surface*, with choice 975's ground: no use case check
+  and no scene asks for it, in `3a13ee5bd`.
+- **982** (finding 3, not changed): the per-hub `RequireOption` calls in the goals grouping are
+  theoretical; no run or measurement shows their cost, so nothing is built against it
+  (`AGENTS.md`, "Style"). A batched read of the Goals module state is the answer if one does.
+- **983** (finding 4): choice 974 (*Not available* shows its first 50 entries where it showed 200)
+  stands under *Premises* of the pull request's description for the owner.
+
 ### Load and capacity on `8082009fc`
 
 End to end through the binary at 10⁶ entries, 200 workspaces, P95 in ms, measured beside the
@@ -333,6 +356,12 @@ sideways. Not run: a post's settings history live (no demo workspace holds a pos
 written); the panel offline; `make gate-integration`, `make gate-data`, `make gate-upgrade` (the
 server change is one function with its unit test); the walks against the builds before each
 commit.
+
+The review's answers (`4e586aa5f`, `3a13ee5bd` and this record): `make check` green on the tree of
+`3a13ee5bd` with this record; `make generate` and `make api-client` without a diff after the
+contract text; `make e2e SUITES="levels levelviews levels390"` exit 0 (58 walks, none failed);
+`make gate-integration` exit 0. Not run: `make gate-data` and `make gate-upgrade` (no migration),
+the load paths (the list's `position` is computed, nothing read more).
 
 ### Next step
 
