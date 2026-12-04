@@ -148,3 +148,23 @@ func TestTableOutputEscapesFormatCharacters(t *testing.T) {
 		t.Fatalf("the words are not shown escaped: %q", out.String())
 	}
 }
+
+// A line or paragraph separator, a joiner or an invisible operator, the Mongolian vowel separator
+// and a soft hyphen are as unseen as the characters above; a backslash is escaped as well, so that
+// a cell holding the text of an escape never reads like the character it names.
+func TestEscapedCellsReadOneWayOnly(t *testing.T) {
+	for _, tc := range []struct{ cell, want string }{
+		{"a\u2028b\u2029c", `a\u2028b\u2029c`},
+		{"a\u2060b\u2061c\u2062d\u2063e\u2064f", `a\u2060b\u2061c\u2062d\u2063e\u2064f`},
+		{"a\u180eb\u00adc", `a\u180eb\u00adc`},
+		{`a\tb`, `a\\tb`},
+		{"a\tb", `a\tb`},
+		{`a\u202eb`, `a\\u202eb`},
+		{`a\b`, `a\\b`},
+		{"plain words", "plain words"},
+	} {
+		if got := escaped(tc.cell); got != tc.want {
+			t.Errorf("escaped(%q) = %q, want %q", tc.cell, got, tc.want)
+		}
+	}
+}
