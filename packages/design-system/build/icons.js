@@ -271,6 +271,8 @@ export const DECLARED = {
     // Presenting a board and bringing everyone to the caller (scenes board, session, present).
     'presentation': 'presentation',
     'locate-fixed': 'locate-fixed',
+    // The timer's sound turned off on this device, beside `bell` while it is on (scene session).
+    'bell-off': 'bell-off',
   },
 };
 
