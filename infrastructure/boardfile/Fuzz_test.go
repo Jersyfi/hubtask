@@ -105,6 +105,12 @@ func FuzzExcalidraw(f *testing.F) {
 		[]byte(`{"type":"excalidraw","elements":[{"type":"line","polygon":true,"points":[[0,0]]},{"type":"image","fileId":"f","angle":-7},{"type":"freedraw","points":[]}],"files":{"f":{"dataURL":"https://example.invalid/x.png"},"f":{}}}`))
 }
 
+func FuzzDrawio(f *testing.F) {
+	fuzzConvert(f, domain.FormatDrawio, fixture(f, "flow.drawio"),
+		[]byte(`<mxfile><diagram name="a">`+compressed(f, smallModel)+`</diagram><diagram/></mxfile>`),
+		[]byte(`<mxGraphModel><root><mxCell id="a" parent="b" vertex="1"/><mxCell id="b" parent="a" vertex="1"/><mxCell id="e" edge="1" source="e" target="a" parent="e"/><mxCell id="l" vertex="1" parent="e" style="shape=image;image=data:,"/></root></mxGraphModel>`))
+}
+
 func FuzzMarkdown(f *testing.F) {
 	fuzzConvert(f, domain.FormatMarkdown, fixture(f, "outline.md"), []byte(strings.Repeat("  ", 40)+"- deep\n# a\n"))
 }

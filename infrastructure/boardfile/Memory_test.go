@@ -483,6 +483,7 @@ func xmlShapes() []xmlShape {
 	const board = svg + `<metadata><hubtask-board xmlns="urn:hubtask:whiteboard">`
 	const opml = `<?xml version="1.0"?><opml version="2.0"><head><title>t</title></head><body>`
 	const freemind = `<map version="1.0.1"><node TEXT="r">`
+	const drawio, drawioEnd = `<mxfile><diagram><mxGraphModel><root>`, `</root></mxGraphModel></diagram></mxfile>`
 	repeated := func(head, unit, tail string) func(int) []byte {
 		return func(size int) []byte {
 			var out bytes.Buffer
@@ -544,6 +545,14 @@ func xmlShapes() []xmlShape {
 		{"FreeMind: rich content of quotes", whole(freemind+`<richcontent TYPE="NODE"><html><body>`, `"`, `</body></html></richcontent></node></map>`), ""},
 		{"FreeMind: rich content split by comments", repeated(freemind+`<richcontent TYPE="NODE"><html><body>`, "x<!---->", `</body></html></richcontent></node></map>`), ""},
 		{"FreeMind: many icons", repeated(freemind, `<icon BUILTIN="xyzab"/>`, "</node></map>"), ""},
+		{"draw.io: cells", repeated(drawio, `<mxCell vertex="1" parent="1"/>`, drawioEnd), tooMany},
+		{"draw.io: cells of no kind", repeated(drawio, `<mxCell parent="0"/>`, drawioEnd), tooMany},
+		{"draw.io: cells of the most attributes", repeated(drawio, `<mxCell`+thousand+`/>`, drawioEnd), ""},
+		{"draw.io: objects of the most named attributes", repeated(drawio, `<object id="o"`+named.String()+`/>`, drawioEnd), ""},
+		{"draw.io: a cell's HTML of the whole size", whole(drawio+`<mxCell vertex="1" parent="1" style="html=1" value="&lt;b&gt;`, "x ", `"/>`+drawioEnd), ""},
+		{"draw.io: a style of the whole size", whole(drawio+`<mxCell vertex="1" parent="1" style="`, "a=b;", `"/>`+drawioEnd), ""},
+		{"draw.io: an edge's points", whole(drawio+`<mxCell edge="1" parent="1"><mxGeometry><Array as="points">`, "<mxPoint/>", `</Array></mxGeometry></mxCell>`+drawioEnd), ""},
+		{"draw.io: a diagram's text of the whole size", whole(`<mxfile><diagram>`, "A", `</diagram></mxfile>`), malformed},
 		{"a document type of the whole size", whole(`<!DOCTYPE svg [<!-- `, "v", ` -->]>`+svg+`</svg>`), "whiteboards.convert_file_unsafe"},
 	}
 }

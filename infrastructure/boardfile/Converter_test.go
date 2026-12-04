@@ -508,7 +508,7 @@ func TestTheKindIsRecognisedFromTheContent(t *testing.T) {
 		{"tldraw", []byte(`{"tldrawFileFormatVersion":1,"records":[]}`), "", "whiteboards.convert_format_unsupported"},
 		{"JSON Canvas", []byte(`{"nodes":[],"edges":[]}`), "", "whiteboards.convert_format_unsupported"},
 		{"a DOCTYPE", fixture(t, "doctype.opml"), "", "whiteboards.convert_file_unsafe"},
-		{"draw.io", []byte(`<mxfile><diagram/></mxfile>`), "", "whiteboards.convert_format_unsupported"},
+		{"draw.io", []byte(`<mxfile><diagram/></mxfile>`), domain.FormatDrawio, ""},
 		{"OPML", fixture(t, "outline.opml"), domain.FormatOpml, ""},
 		{"FreeMind", fixture(t, "mindmap.mm"), domain.FormatFreemind, ""},
 		{"another SVG", fixture(t, "picture.svg"), domain.FormatPicture, ""},

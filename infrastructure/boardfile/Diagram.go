@@ -140,6 +140,40 @@ func framesFirst(elements []domain.Element) []domain.Element {
 	return out
 }
 
+// pageGap is the room between the frames that hold a file's pages, side by side (§6.4.4, §6.4.5).
+const pageGap = 200
+
+// page is the objects of one page of a file and the page's name.
+type page struct {
+	name     string
+	elements []domain.Element
+}
+
+// sideBySide puts each page in a frame named by it, the frames side by side from the left, each
+// around its page's objects; the frames are counted (page_as_frame).
+func (r *reading) sideBySide(pages []page) []domain.Element {
+	var out []domain.Element
+	left := 0.0
+	for _, p := range pages {
+		elements := p.elements
+		width, height := 2.0*sheetMargin, 2.0*sheetMargin
+		if l, t, right, bottom, ok := (domain.Scene{Elements: elements}).Bounds(); ok {
+			dx, dy := left+sheetMargin-l, sheetMargin-t
+			for i := range elements {
+				elements[i].X += dx
+				elements[i].Y += dy
+			}
+			width, height = right-l+2*sheetMargin, bottom-t+2*sheetMargin
+		}
+		frame := domain.Element{ID: r.ids.mint(), Kind: domain.KindFrame, X: left, Y: 0, Width: width, Height: height, Text: r.words(p.name, "")}
+		out = append(out, frame)
+		out = append(out, elements...)
+		left += width + pageGap
+	}
+	r.report.AddMany(domain.ReportPageAsFrame, len(pages))
+	return out
+}
+
 // groups names each of a source's groups by an identifier of the board's, the source's own where it
 // may be kept.
 type groups struct {

@@ -70,6 +70,8 @@ const (
 	MaxPackageEntries = MaxFiles + 1
 	// MaxDocumentYield bounds a package's board, XMind's content.json and one drawing inflated.
 	MaxDocumentYield = 16 << 20
+	// MaxDrawingsYield bounds what the compressed drawings of one file inflate to in all.
+	MaxDrawingsYield = 32 << 20
 	// MaxArchiveYield bounds what a package yields in all, and the pictures a file carries in all.
 	MaxArchiveYield = 128 << 20
 	// MaxNesting bounds the depth of a JSON or an XML document.
