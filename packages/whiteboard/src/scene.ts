@@ -19,6 +19,7 @@ import * as Y from 'yjs';
 
 import { normalised, normaliseMembers } from './normal.ts';
 import { MAX_COLS, MAX_ROWS, NEW_COL_WIDTH, TABLE_EDIT, columnWidth, gridOf, tableShape, type TableEdit } from './table.ts';
+import { isPrivateOn } from './facilitation.ts';
 import { freedEnds } from './route.ts';
 import { SceneIndex, type Ranked } from './sceneindex.ts';
 import type { Side } from './sides.ts';
@@ -357,9 +358,12 @@ export class Board {
     });
   }
 
-  /** Whether private mode covers the object's words for everyone but its maker. */
+  /**
+   * Whether private mode covers the object's words for everyone but its maker: put while it was
+   * on, and it is on still - a cover an undo or a redo brings back after *Reveal* covers nothing.
+   */
   isCovered(id: string): boolean {
-    return this.#map.get(id)?.get(COVER) === true;
+    return this.#map.get(id)?.get(COVER) === true && isPrivateOn(this.doc);
   }
 
   /** Takes private mode's cover off every object that carries one. */

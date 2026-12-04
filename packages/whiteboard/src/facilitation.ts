@@ -65,13 +65,28 @@ interface Ballot {
   listed?: number;
 }
 
+/** The live document's map of the session: the vote's state, the timer, private mode. */
+const SESSION = 'facilitation';
+
+/**
+ * The origin of *Reveal*'s change: nobody's to undo. Undone, it would cover every note again for
+ * everyone while private mode stays ended.
+ */
+const REVEALED = Symbol('revealed');
+
+/** Whether private mode is on in a board's live document: a cover counts only while it is (§10.2). */
+export function isPrivateOn(doc: Y.Doc): boolean {
+  const raw = doc.getMap(SESSION).get('private') as { on?: unknown } | undefined;
+  return raw?.on === true;
+}
+
 /** A board's voting session and timer in its live document. */
 export class Facilitation {
   readonly #map: Y.Map<unknown>;
   readonly #votes: Y.Map<string[] | string>;
 
   constructor(doc: Y.Doc) {
-    this.#map = doc.getMap('facilitation');
+    this.#map = doc.getMap(SESSION);
     this.#votes = doc.getMap<string[] | string>('votes');
   }
 
@@ -234,7 +249,7 @@ export class Facilitation {
 
   get private(): Private | undefined {
     const raw = this.#map.get('private') as Partial<Private> & { on?: unknown } | undefined;
-    if (!raw || raw.on !== true) return undefined;
+    if (!raw || !this.#map.doc || !isPrivateOn(this.#map.doc)) return undefined;
     return { by: String(raw.by ?? ''), since: Number(raw.since ?? 0) };
   }
 
@@ -243,12 +258,15 @@ export class Facilitation {
     this.#map.set('private', { on: true, by, since: now });
   }
 
-  /** Takes every object's cover off and ends private mode, in one change everyone sees at once. */
+  /**
+   * Takes every object's cover off and ends private mode, in one change everyone sees at once and
+   * nobody undoes.
+   */
   reveal(board: Board): void {
     this.#map.doc?.transact(() => {
       board.uncoverAll();
       this.#map.delete('private');
-    });
+    }, REVEALED);
   }
 
   observe(changed: () => void): () => void {

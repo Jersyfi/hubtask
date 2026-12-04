@@ -131,10 +131,10 @@ test('UC-CNV-05 check 6: private mode covers the notes, shapes and texts put whi
   // The saved scene names the maker of each covered object, so it is drawn covered before the live document arrives.
   assert.deepEqual(coverOf(there.scene()), { before: undefined, n1: 'ana', s1: 'ana', l1: undefined });
   let changes = 0;
-  b.on('update', () => { changes += 1; });
+  a.on('update', () => { changes += 1; });
   session.reveal(board);
   sync();
-  assert.equal(changes, 1, 'reveal reached the other device as more than one change');
+  assert.equal(changes, 1, 'reveal was made as more than one change');
   assert.deepEqual(['n1', 's1'].map((id) => there.isCovered(id)), [false, false]);
   assert.equal(new Facilitation(b).private, undefined);
   assert.deepEqual(coverOf(there.scene()), { before: undefined, n1: undefined, s1: undefined, l1: undefined }, 'the save after reveal kept a cover');
@@ -146,4 +146,23 @@ test('a scene\'s covered_by is never written into an object of the live document
   board.add({ id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'pasted', covered_by: 'ana' }, 'bo');
   assert.equal(JSON.stringify(board.scene()).includes('covered_by'), false);
   assert.equal(board.get('n1')?.extra, undefined);
+});
+
+test('UC-CNV-05 check 6: nobody undoes Reveal, and a cover an undo brings back covers nothing once private mode ended', () => {
+  const doc = new Y.Doc();
+  const board = new Board(doc);
+  const session = new Facilitation(doc);
+  const history = board.history();
+  session.startPrivate('ana', 1);
+  board.add({ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'mine' }, 'bo', true);
+  board.add({ id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'gone' }, 'bo', true);
+  history.stopCapturing();
+  board.remove(['n2']);
+  history.stopCapturing();
+  session.reveal(board);
+  assert.equal(history.undo(), true);
+  // The undo took back the removal, not Reveal: n2 is back with its cover, which covers nothing now.
+  assert.notEqual(board.get('n2'), undefined, 'the undo took back Reveal');
+  assert.deepEqual([board.isCovered('n1'), board.isCovered('n2'), session.private], [false, false, undefined]);
+  assert.equal(JSON.stringify(board.scene()).includes('covered_by'), false);
 });
