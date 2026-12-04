@@ -5,7 +5,8 @@
   // and a mode such as private, each its own part with a seam between, on a `CanvasIsland` at the
   // top centre. Level with the top islands where it clears them; `isBelow` puts it under them. On a
   // phone it spans the width, under the islands. The caller draws each part; the clock in its timer is `role="timer"`.
-  // Where one row is wider than `room`, the parts stand one under another, so no act is cut.
+  // Where one row is wider than `room`, the parts stand one under another and a part alone wraps
+  // its words, so no act is cut.
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
 
@@ -45,7 +46,8 @@
   });
   $effect(() => {
     rowWidth = partsWidth + rowExtra;
-    isStacked = room > 0 && parts.length > 1 && rowWidth > room;
+    // One part alone stacks too: it then wraps its words and keeps its acts.
+    isStacked = room > 0 && rowWidth > room;
   });
 </script>
 

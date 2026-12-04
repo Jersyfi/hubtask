@@ -273,6 +273,11 @@ test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and
   const [moderator, phone] = people.map(({ page }) => page);
 
   await moderator.locator('[data-board-sheet=session]').click();
+  // Private mode alone: its one part, wider than the phone, wraps its words and keeps Reveal.
+  await moderator.locator('[data-board-part=session]').getByRole('switch', { name: 'Cover new notes for others' }).check();
+  await sessionBar(phone).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 10_000 });
+  await phone.waitForFunction(() => document.querySelector('[data-board-session]')?.hasAttribute('data-stacked'), null, { timeout: 5_000 });
+  assert.deepEqual(await cutIn(sessionBar(phone)), [], 'the phone\'s bar of private mode alone cuts these');
   await moderator.locator('[data-board-part=session]').getByRole('button', { name: 'Start a vote' }).click();
   await sessionBar(phone).getByText('3 of 3 votes left').waitFor({ timeout: 10_000 });
   await chooseNote(phone, 's1');
@@ -288,8 +293,7 @@ test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and
   // none, and cuts none of its acts and words.
   const pane = moderator.locator('[data-board-part=session]');
   await pane.getByRole('button', { name: 'Start the timer' }).click();
-  await pane.getByRole('switch', { name: 'Cover new notes for others' }).check();
-  await sessionBar(phone).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
+  await sessionBar(phone).getByRole('timer').waitFor({ timeout: 5_000 });
   await phone.waitForFunction(() => document.querySelector('[data-board-session]')?.hasAttribute('data-stacked'), null, { timeout: 5_000 });
   const [island, strip] = [await phone.locator('[data-board-island=people]').boundingBox(), await sessionBar(phone).boundingBox()];
   // The frames pager and the island of who is here stand side by side, each whole.
