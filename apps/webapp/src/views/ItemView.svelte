@@ -167,8 +167,7 @@
   import { entryParts } from '../lib/frame/parts.ts';
   import { labelTokens } from '@hubtask/design-system';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
-  import { levelColour } from '../lib/data/levelorder.ts';
-  import { levelLooks, shapeIcon } from '../lib/entries/viewshow.ts';
+  import { entryMark, levelColourIn, levelLooks, shapeIcon } from '../lib/entries/viewshow.ts';
   import { childLevelOf, childrenProgressOf, parentFieldOf } from '../lib/entries/parentfield.ts';
   import PartsList from '../lib/entries/PartsList.svelte';
   import LevelField from '../lib/entries/LevelField.svelte';
@@ -338,7 +337,7 @@
     return untrack(() => levelRows.open(at));
   });
   const levelLooksHere = $derived.by(() => {
-    const colour = (level: (typeof levelRows.inUse)[number]) => levelColour(level, entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key)), labelTokens);
+    const colour = levelColourIn(entryTypes.all, labelTokens);
     const everyLevel = levelLooks(levelRows.inUse.map((level) => ({ key: level.key, shape: level.shape })), levelRows.inUse, messages.locale, t, colour);
     const ladder = levelLooks(collection?.structure?.settings.ladder ?? [], levelRows.inUse, messages.locale, t, colour);
     return new Map([...everyLevel, ...ladder]);
@@ -350,6 +349,8 @@
    */
   // Only in a place with a ladder: a plain list draws no levels, as its rows draw none (scene #s6).
   const levelLook = $derived(item?.level && (collection?.structure?.settings.ladder ?? []).length > 0 ? levelLooksHere.get(item.level) : undefined);
+  /** The entry's mark, the same function its row and its card draw by: before its title and on its key. */
+  const ownMark = $derived(item ? entryMark(entryTypes.all, item, levelLook) : undefined);
   const levelChoices = $derived(
     item ? (collection?.structure?.settings.ladder ?? []).filter((rung) => rung.shape === item?.type && rung.key !== item?.level).map((rung) => ({ id: rung.key, label: levelLooksHere.get(rung.key)?.name ?? rung.key })) : [],
   );
@@ -1758,9 +1759,9 @@
         <div class="cover-stripe" data-token={item.cover.color_token} aria-hidden="true"></div>
       {/if}
       <ObjectHead
-        objectKey={{ label: ticketKey ?? typeName(item.type), icon: isDeskEntry ? 'inbox' : 'square-check', product: isDeskEntry ? 'desk' : undefined, color: isDeskEntry ? undefined : 'brand' }}
+        objectKey={isDeskEntry ? { label: ticketKey ?? typeName(item.type), icon: 'inbox', product: 'desk' } : { label: ticketKey ?? typeName(item.type), icon: ownMark?.icon ?? 'square-check', color: ownMark?.colorToken ?? 'brand' }}
         type={levelLook && !(itemType && !itemType.system) ? undefined : { label: itemType?.name ?? typeName(item.type) }}
-        mark={levelLook ? { icon: levelLook.icon, color: levelLook.colorToken } : undefined}
+        mark={ownMark ? { icon: ownMark.icon, color: ownMark.colorToken } : undefined}
         meta={headMeta}
         title={item.title}
         {unsavedTitle}

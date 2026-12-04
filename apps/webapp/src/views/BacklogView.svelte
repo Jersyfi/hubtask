@@ -48,8 +48,7 @@
   import CreateDialog from '../lib/product/CreateDialog.svelte';
   import { createPlaces } from '../lib/product/places.svelte.ts';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
-  import { levelColour } from '../lib/data/levelorder.ts';
-  import { levelLooks, shapeIcon } from '../lib/entries/viewshow.ts';
+  import { levelColourIn, levelLooks, shapeIcon } from '../lib/entries/viewshow.ts';
   import { cardParentOf } from '../lib/entries/cardparent.ts';
   import { labelTokens } from '@hubtask/design-system';
   import { boardShapeIn, statusLabel, workflows } from '../lib/data/workflows.svelte.ts';
@@ -196,7 +195,7 @@
   });
   const looks = $derived(levelLooks(
     ladder, levelRows.inUse, messages.locale, t,
-    (level) => levelColour(level, entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key)), labelTokens),
+    levelColourIn(entryTypes.all, labelTokens),
   ));
   const boardAt = $derived(ladder.findIndex((rung) => rung.board));
   const boardLook = $derived(boardAt >= 0 ? looks.get(ladder[boardAt]?.key ?? '') : undefined);

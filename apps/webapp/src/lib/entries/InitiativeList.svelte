@@ -11,6 +11,7 @@
   import { Icon, LoadMore, ProductTile, ProgressBar, Skeleton, StateLozenge, progressOf, type IconName } from '@hubtask/design-system/components';
   import type { WorkItem } from '@hubtask/sync-engine';
 
+  import { entryTypes } from '../data/entrytypes.svelte.ts';
   import { resource } from '../data/resource.svelte.ts';
   import FailureState from '../frame/FailureState.svelte';
   import { workflows } from '../data/workflows.svelte.ts';
@@ -19,7 +20,7 @@
   import ContainerMark from '../workspace/ContainerMark.svelte';
   import { entryStateOf } from './entrystate.ts';
   import PartsList from './PartsList.svelte';
-  import { shapeIcon } from './viewshow.ts';
+  import { entryMark, shapeIcon } from './viewshow.ts';
 
   interface Page {
     readonly data?: readonly WorkItem[];
@@ -40,6 +41,8 @@
   const { collectionId, look, lookOf, onnavigate, isExpanded = false }: Props = $props();
 
   const page = resource<Page>({ path: untrack(() => `/items?collection_id=${encodeURIComponent(collectionId)}&expand=progress,parts_in`) });
+  // A row wears its type's mark (`entryMark`), so the types are read.
+  $effect(() => untrack(() => entryTypes.open()));
   const rows = $derived(page.state.status === 'ready' ? (page.state.data.data ?? []) : []);
   const failure = $derived(page.state.status === 'failed' ? renderProblem(page.state.error, messages) : undefined);
   const hasMore = $derived(page.state.status === 'ready' && (page.state.data.page?.has_more ?? false));
@@ -85,6 +88,7 @@
         {@const bar = counted ? progressOf(counted.done, counted.total) : undefined}
         {@const isOpen = unfolded.includes(row.id)}
         {@const hasParts = (row.parts_in?.hubs.length ?? 0) + (row.parts_in?.others ?? 0) > 0}
+        {@const mark = entryMark(entryTypes.all, row, look)}
         <li>
           <div class="row">
             <span class="title">
@@ -99,7 +103,7 @@
               {:else}
                 <span class="gap" aria-hidden="true"></span>
               {/if}
-              {#if look?.colorToken}<ProductTile icon={look.icon} color={look.colorToken} size="sm" />{:else}<span class="mark" aria-hidden="true"><Icon name={look?.icon ?? shapeIcon(row.type)} size="sm" /></span>{/if}
+              {#if mark?.colorToken}<ProductTile icon={mark.icon} color={mark.colorToken} size="sm" />{:else}<span class="mark" aria-hidden="true"><Icon name={mark?.icon ?? shapeIcon(row.type)} size="sm" /></span>{/if}
               <a
                 href={`/items/${row.id}`}
                 onclick={(event) => {

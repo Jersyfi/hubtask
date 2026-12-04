@@ -9,9 +9,10 @@
 
 import { parseQuery, segments } from '@hubtask/query';
 import type { IconName } from '@hubtask/design-system/icons';
-import type { LadderLevel, Level } from '@hubtask/sync-engine';
+import type { EntryType, LadderLevel, Level } from '@hubtask/sync-engine';
 
-import { TYPE_ICONS } from '../data/entrytypes.ts';
+import { TYPE_ICONS, rowMarkOf } from '../data/entrytypes.ts';
+import { levelColour, typesOnLevel } from '../data/levelorder.ts';
 
 type Translate = (code: string, params?: Record<string, string>) => string;
 
@@ -114,7 +115,7 @@ export function levelLooks(
   levels: readonly Level[],
   language: string,
   t: Translate,
-  colour: (level: Level) => string,
+  colour: (level: Level, rung: LadderLevel) => string,
 ): ReadonlyMap<string, LevelLook> {
   const looks = new Map<string, LevelLook>();
   for (const rung of ladder) {
@@ -123,9 +124,36 @@ export function levelLooks(
     const name = firstName(rung.name, own?.name, level?.name) ?? t('app.item.type_name', { type: rung.shape });
     const plural = pluralOf(rung, level, own) ?? t('app.view.show_plural', { shape: rung.shape });
     const icon = level && (TYPE_ICONS as readonly string[]).includes(level.icon) ? (level.icon as IconName) : (SHAPE_ICONS[rung.shape] ?? 'tag');
-    looks.set(rung.key, { name, plural, icon, colorToken: level ? colour(level) : 'slate' });
+    looks.set(rung.key, { name, plural, icon, colorToken: level ? colour(level, rung) : 'slate' });
   }
   return looks;
+}
+
+/** The colour `levelLooks` draws a level in, from the workspace's types and the rung's offer. */
+export function levelColourIn(types: readonly EntryType[], palette: readonly string[]): (level: Level, rung?: LadderLevel) => string {
+  return (level, rung) => levelColour(level, typesOnLevel(level, types, rung?.entry_types ?? []), palette);
+}
+
+/** An entry's or a level's symbol and colour, as a row, a card or a head draws it. */
+export interface MarkLook {
+  readonly icon: IconName;
+  readonly colorToken?: string;
+}
+
+/**
+ * An entry's mark in a place with levels - its row, its card, its head and its key: its type's own
+ * icon and colour where the type has them (#s5, #s6: a story's bookmark, a bug's bug), else its
+ * level's look. None where the place draws no levels.
+ */
+export function entryMark(
+  types: readonly EntryType[],
+  entry: { readonly type: string; readonly entry_type?: string | null },
+  look: MarkLook | undefined,
+): MarkLook | undefined {
+  if (!look) return undefined;
+  const own = rowMarkOf(types, entry.type, entry.entry_type ?? undefined);
+  if (!own) return { icon: look.icon, colorToken: look.colorToken };
+  return { icon: own.icon, colorToken: own.colorToken.replace(/^label\./, '') || look.colorToken };
 }
 
 /**

@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 
 import type { LadderLevel, Level } from '@hubtask/sync-engine';
 
-import { boardColumnsBy, boardReadLevel, childRungsOf, columnsOf, estimateSum, hasLevelAbove, outlineLevelsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, portfolioLevelOf, showChoices, showLine, shownLevel } from './viewshow.ts';
+import type { EntryType } from '@hubtask/sync-engine';
+import { boardColumnsBy, boardReadLevel, childRungsOf, columnsOf, entryMark, estimateSum, hasLevelAbove, levelColourIn, outlineLevelsOf, groupingLevel, holdsLevel, levelLooks, levelsAbove, namesOnlyLevel, portfolioLevelOf, showChoices, showLine, shownLevel } from './viewshow.ts';
 
 const t = (code: string, params?: Record<string, string>) => `${code}${params ? JSON.stringify(params) : ''}`;
 const rung = (key: string, shape: LadderLevel['shape'], extra: Partial<LadderLevel> = {}): LadderLevel => ({ key, shape, ...extra });
@@ -198,4 +199,33 @@ test('a group\'s estimates add up in their one unit, and sizes or mixed units ad
   assert.equal(estimateSum([{ estimate: { unit: 'SIZE', value: 3 } }]), undefined, 'a size has no sum');
   assert.equal(estimateSum([points(5), { estimate: { unit: 'HOURS', value: 2 } }]), undefined, 'points and hours do not add up');
   assert.equal(estimateSum([{}, { estimate: null }]), undefined, 'nothing estimated');
+});
+
+// F12 of the owner's first feedback round: the portfolio's Initiative wore a hashed orange and its
+// shape's mark on some surfaces, violet and a rocket on others. A level's look and an entry's mark
+// each come from one function, so the list, the board, the entry's head and its Details agree.
+const typeBase = {
+  completable: true, workflow: false, record: false, schedulable: true, estimable: false,
+  allowed_children: [] as string[], archived: false, version: 1, system: false,
+};
+const initiativeType: EntryType = { ...typeBase, key: 'initiative', level: 'TASK', name: 'Initiative', icon: 'rocket', color_token: 'violet', position: 0 };
+const taskType: EntryType = { ...typeBase, key: 'task', level: 'TASK', system: true, name: null, icon: 'square-check', color_token: 'slate', position: 0, version: 0 };
+const PALETTE = ['slate', 'blue', 'teal', 'green', 'lime', 'amber', 'orange', 'red', 'magenta', 'violet'];
+
+test('a level no type stands on wears the colour of the first type its rung offers, never a hashed one', () => {
+  const initiatives = level('initiatives', 'TASK', { name: 'Initiative', icon: 'compass' });
+  const offered = rung('initiatives', 'TASK', { entry_types: ['initiative'] });
+  assert.equal(levelColourIn([initiativeType, taskType], PALETTE)(initiatives, offered), 'violet', 'the portfolio\'s type is offered on the level by the ladder');
+  const looks = levelLooks([offered], [initiatives], 'en', t, levelColourIn([initiativeType, taskType], PALETTE));
+  assert.deepEqual(looks.get('initiatives'), { name: 'Initiative', plural: 'Initiative', icon: 'compass', colorToken: 'violet' }, 'the level\'s own symbol, drawable');
+  const standing = { ...initiativeType, key: 'theme', level_key: 'initiatives', color_token: 'label.teal' };
+  assert.equal(levelColourIn([initiativeType, standing], PALETTE)(initiatives, offered), 'teal', 'a type that stands on the level comes first');
+});
+
+test('an entry\'s mark is its type\'s own where the type has one, else its level\'s, the same for every surface', () => {
+  const look = { name: 'Initiative', plural: 'Initiatives', icon: 'compass' as const, colorToken: 'violet' };
+  assert.deepEqual(entryMark([initiativeType, taskType], { type: 'TASK', entry_type: 'initiative' }, look), { icon: 'rocket', colorToken: 'violet' });
+  assert.deepEqual(entryMark([initiativeType, taskType], { type: 'TASK', entry_type: null }, look), { icon: 'compass', colorToken: 'violet' }, 'the level\'s own type marks nothing');
+  assert.deepEqual(entryMark([{ ...initiativeType, color_token: 'label.amber' }], { type: 'TASK', entry_type: 'initiative' }, look), { icon: 'rocket', colorToken: 'amber' });
+  assert.equal(entryMark([initiativeType], { type: 'TASK', entry_type: 'initiative' }, undefined), undefined, 'a place without levels draws none');
 });

@@ -16,7 +16,7 @@
 
   import { untrack } from 'svelte';
   import { manifest } from '../data/capabilities.svelte.ts';
-  import { entryTypes, iconOf, rowMarkOf, typeNameOf, typeOf, typeOrder, typesShown } from '../data/entrytypes.svelte.ts';
+  import { entryTypes, iconOf, typeNameOf, typeOf, typeOrder, typesShown } from '../data/entrytypes.svelte.ts';
 
   import {
     Badge,
@@ -52,7 +52,7 @@
 
   import { partition, type Sections } from './simplelist.ts';
   import { DUE_BANDS, dueBandOf, groupRows, isParentGrouping, isServerGrouping, type ListArrangement, type ListField } from './listview.ts';
-  import { childRungsOf, estimateSum, outlineLevelsOf, shapeIcon, type LevelLook } from './viewshow.ts';
+  import { childRungsOf, entryMark, type MarkLook, estimateSum, outlineLevelsOf, shapeIcon, type LevelLook } from './viewshow.ts';
   import { nounInPhrase } from '../i18n/text.ts';
   import { cardParentOf, parentOnLevel } from './cardparent.ts';
   import { buckets } from '../data/buckets.svelte.ts';
@@ -422,10 +422,8 @@
    * A row's tile in a place with levels: its type's own icon and colour where the type has them
    * (#s5, #s6: a story's bookmark, a bug's bug), else its level's.
    */
-  function tileOf(item: WorkItem): Pick<LevelLook, 'icon' | 'colorToken'> | undefined {
-    const look = lookOf?.(item.level ?? '');
-    if (!look) return undefined;
-    return rowMarkOf(entryTypes.all, item.type, item.entry_type ?? undefined) ?? look;
+  function tileOf(item: WorkItem): MarkLook | undefined {
+    return entryMark(entryTypes.all, item, lookOf?.(item.level ?? ''));
   }
 
   /** A figure of what lies below as the reader reads it: a sum the locale's way, a due its day. */

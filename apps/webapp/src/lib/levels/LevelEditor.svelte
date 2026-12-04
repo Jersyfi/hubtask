@@ -27,7 +27,7 @@
   import type { Level, LevelChange, TransportError } from '@hubtask/sync-engine';
 
   import { entryTypes, keyFrom, TYPE_ICONS } from '../data/entrytypes.svelte.ts';
-  import { canSwap, childChoices, levelColour, levelLabel, namedParams, shapesAt } from '../data/levelorder.ts';
+  import { canSwap, childChoices, levelColour, levelLabel, namedParams, shapesAt, typesOnLevel } from '../data/levelorder.ts';
   import { levelRows } from '../data/levelrows.svelte.ts';
   import FailureNote from '../frame/FailureNote.svelte';
   import { toast } from '../frame/toasts.svelte.ts';
@@ -74,7 +74,7 @@
 
   const labelOf = (level: Level) => levelLabel(level, language, t);
   const iconOf = (level: Level) => ((TYPE_ICONS as readonly string[]).includes(level.icon) ? level.icon : DEFAULT_ICON[level.shape] ?? 'tag') as IconName;
-  const typesOn = (level: Level) => entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key));
+  const typesOn = (level: Level) => typesOnLevel(level, entryTypes.all);
   /** Whether this editor changes the level: a hub's editor only the hub's own. */
   const isMine = (level: Level) => mayShape && !isWaiting && (!hubId || level.hub_id === hubId);
   const colourOf = (level: Level) => levelColour(level, typesOn(level), labelTokens);

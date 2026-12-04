@@ -11,12 +11,13 @@
   import type { WorkItem } from '@hubtask/sync-engine';
 
   import { containers } from '../data/containers.svelte.ts';
+  import { entryTypes } from '../data/entrytypes.svelte.ts';
   import { resource } from '../data/resource.svelte.ts';
   import { workflows } from '../data/workflows.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
   import ContainerMark from '../workspace/ContainerMark.svelte';
   import { entryStateOf } from './entrystate.ts';
-  import { shapeIcon } from './viewshow.ts';
+  import { entryMark, shapeIcon } from './viewshow.ts';
 
   interface PartsPage {
     readonly data?: readonly WorkItem[];
@@ -75,7 +76,7 @@
 {#snippet rows()}
   <ul class="parts" data-nested={isNested ? '' : undefined}>
     {#each parts as part (part.id)}
-      {@const look = lookOf?.(part.level)}
+      {@const look = entryMark(entryTypes.all, part, lookOf?.(part.level))}
       {@const place = placeOf(part)}
       {@const state = entryStateOf(part, t)}
       {@const progress = part.progress && part.progress.total > 0 ? progressOf(part.progress.done, part.progress.total) : undefined}

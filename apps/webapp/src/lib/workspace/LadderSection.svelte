@@ -15,7 +15,7 @@
 
   import { announcer } from '../announce.svelte.ts';
   import { entryTypes } from '../data/entrytypes.svelte.ts';
-  import { levelColour, levelLabel } from '../data/levelorder.ts';
+  import { levelColour, levelLabel, typesOnLevel } from '../data/levelorder.ts';
   import { levelRows } from '../data/levelrows.svelte.ts';
   import { presetName, presets, presetValue } from '../data/presets.svelte.ts';
   import { containers } from '../data/containers.svelte.ts';
@@ -60,7 +60,7 @@
   const rank = $derived(levelRows.inUse);
   const language = $derived(messages.locale);
   const levelOf = (key: string): Level | undefined => rank.find((level) => level.key === key);
-  const typesOn = (level: Level) => entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key));
+  const typesOn = (level: Level) => typesOnLevel(level, entryTypes.all, ladder.find((rung) => rung.key === level.key)?.entry_types);
   const colourOf = (key: string): string | undefined => {
     const level = levelOf(key);
     return level ? levelColour(level, typesOn(level), labelTokens) : undefined;

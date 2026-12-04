@@ -86,8 +86,7 @@
   import { chosenColour, markOf } from '../lib/workspace/look.ts';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
   import { modules } from '../lib/data/modules.svelte.ts';
-  import { levelColour } from '../lib/data/levelorder.ts';
-  import { levelLooks, portfolioLevelOf, showChoices, showLine, shownLevel } from '../lib/entries/viewshow.ts';
+  import { levelColourIn, levelLooks, portfolioLevelOf, showChoices, showLine, shownLevel } from '../lib/entries/viewshow.ts';
   import { partsOfEach } from '../lib/data/entryparts.svelte.ts';
   import { partDays, spanOfParts } from '../lib/planning/partbars.ts';
   import { labelTokens } from '@hubtask/design-system';
@@ -376,12 +375,12 @@
   });
   const looks = $derived(levelLooks(
     ladder, levelRows.inUse, messages.locale, t,
-    (level) => levelColour(level, entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key)), labelTokens),
+    levelColourIn(entryTypes.all, labelTokens),
   ));
   /** Every level of the workspace's look, for a part that stands on a rung of another place (#s8's epics). */
   const workspaceLooks = $derived(levelLooks(
     levelRows.inUse.map((level) => ({ key: level.key, shape: level.shape })), levelRows.inUse, messages.locale, t,
-    (level) => levelColour(level, entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key)), labelTokens),
+    levelColourIn(entryTypes.all, labelTokens),
   ));
   const levelOf = $derived(new Map(items.onTimeline(planId).map((each) => [each.id, each.level])));
   const isNumbered = $derived(setup.groupBy === 'outline' && ladder.some((rung) => (rung.nests ?? 0) > 0));

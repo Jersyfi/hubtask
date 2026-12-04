@@ -61,7 +61,7 @@
   import { goesOverLimit } from './wip.ts';
   import { laneOf, lanesOf } from '../data/viewquery.ts';
   import { groupTone } from '../servicedesk/queues.ts';
-  import { hasLevelAbove, shapeIcon, type LevelLook } from './viewshow.ts';
+  import { entryMark, type MarkLook, hasLevelAbove, shapeIcon, type LevelLook } from './viewshow.ts';
   import { cardParentOf } from './cardparent.ts';
   import { NO_COLUMN, columnRefusals, unmappedStatuses } from './boardlevel.ts';
   import StateChip from './StateChip.svelte';
@@ -76,7 +76,7 @@
   import { statusLabel, workflows } from '../data/workflows.svelte.ts';
   import { queue } from '../data/queue.svelte.ts';
   import { labels } from '../data/labels.svelte.ts';
-  import { entryTypes, rowMarkOf, typeNameOf } from '../data/entrytypes.svelte.ts';
+  import { entryTypes, typeNameOf } from '../data/entrytypes.svelte.ts';
   import { media } from '../data/media.svelte.ts';
   import { selection } from '../data/selection.svelte.ts';
   import DueMark from './DueMark.svelte';
@@ -209,10 +209,8 @@
   /** Whether the cards carry their parent and progress: in a place with levels. */
   const withParents = $derived(cardLook !== undefined);
   /** A card's tile where the place has levels: its type's own icon and colour, else its level's (#s5). */
-  function tileOf(card: WorkItem): Pick<LevelLook, 'icon' | 'colorToken'> | undefined {
-    const look = card.level ? cardLook?.(card.level) : undefined;
-    if (!look) return undefined;
-    return rowMarkOf(entryTypes.all, card.type, card.entry_type ?? undefined) ?? look;
+  function tileOf(card: WorkItem): MarkLook | undefined {
+    return entryMark(entryTypes.all, card, card.level ? cardLook?.(card.level) : undefined);
   }
   /** The board's read: with each card's progress and parent in another place where it draws them. */
   const boardQuery = $derived(withParents ? { ...query, withParents: true } : query);
@@ -245,8 +243,9 @@
         buckets.open(wanted),
         items.openBoard(wanted, asked),
         labels.open(wanted),
-        // A board grouped by type heads its columns by the types' names, so it reads them.
-        ...(asked?.group?.field === 'entry_type' ? [entryTypes.open()] : []),
+        // A board grouped by type heads its columns by the types' names, and a card in a place
+        // with levels wears its type's mark (`entryMark`), so either reads them.
+        ...(asked?.group?.field === 'entry_type' || withParents ? [entryTypes.open()] : []),
       ];
       return () => {
         for (const stop of stops) stop();

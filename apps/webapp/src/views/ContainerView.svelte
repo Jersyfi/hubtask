@@ -152,8 +152,7 @@
   import BoardPlacing from '../lib/levels/BoardPlacing.svelte';
   import InitiativeList from '../lib/entries/InitiativeList.svelte';
   import { levelRows } from '../lib/data/levelrows.svelte.ts';
-  import { boardColumnsBy, boardReadLevel, columnsOf, groupingLevel, levelLooks, levelsAbove, outlineLevelsOf, portfolioLevelOf, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
-  import { levelColour } from '../lib/data/levelorder.ts';
+  import { boardColumnsBy, boardReadLevel, columnsOf, groupingLevel, levelColourIn, levelLooks, levelsAbove, outlineLevelsOf, portfolioLevelOf, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
   import { labelTokens } from '@hubtask/design-system';
 
   interface Props {
@@ -1180,7 +1179,7 @@
   /** Each level's names, symbol and colour, for the group heads and the groupings that name them. */
   const looks = $derived(levelLooks(
     container?.structure?.settings.ladder ?? [], levelRows.inUse, messages.locale, t,
-    (level) => levelColour(level, entryTypes.all.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key)), labelTokens),
+    levelColourIn(entryTypes.all, labelTokens),
   ));
   /** A level's look by key, for the cards of a place with levels (UC-WRK-49 check 4). */
   const lookOfLevel = (key: string) => looks.get(key);

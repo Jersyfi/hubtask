@@ -97,6 +97,21 @@ export function namedParams(
   return out;
 }
 
+/**
+ * The types a level is drawn by: those that stand on it, else those the place's rung offers on it.
+ * A shipped type made before its level existed stands on its shape's level - its `level_key` is
+ * fixed - and the ladder offers it on the level, as the portfolio's Initiative is.
+ */
+export function typesOnLevel<T extends { key: string; level: string; level_key?: string | null; archived: boolean }>(
+  level: Pick<Level, 'key' | 'shape' | 'system'>,
+  types: readonly T[],
+  offered: readonly string[] = [],
+): readonly T[] {
+  const standing = types.filter((type) => !type.archived && (type.level_key ?? type.level) === (level.system ? level.shape : level.key));
+  if (standing.length > 0 || level.system) return standing;
+  return types.filter((type) => !type.archived && offered.includes(type.key));
+}
+
 /** Hubtask's own three in the colours the scenes give them (#s3: Task blue, whatever types it holds). */
 const SYSTEM_COLOURS: Readonly<Record<string, string>> = { TASK: 'blue', WORK_PACKAGE: 'teal', ACTIVITY: 'slate' };
 
