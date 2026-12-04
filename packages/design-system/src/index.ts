@@ -158,6 +158,7 @@ export {
   type QueryFieldOption,
   type QueryOperator,
 } from './QueryBuilder.svelte';
+export { default as SegmentedControl, type Segment } from './SegmentedControl.svelte';
 export { default as ViewSwitcher, type View } from './ViewSwitcher.svelte';
 export { default as CommentThread, type ThreadComment, type ThreadEvent } from './CommentThread.svelte';
 export {
