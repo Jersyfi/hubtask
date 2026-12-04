@@ -340,7 +340,9 @@
     return untrack(() => levelRows.open(at));
   });
   const levelLooksHere = $derived.by(() => {
-    const colour = levelColourIn(entryTypes.all, labelTokens);
+    // A level this ladder does not hold wears what the ladders of the places read offer on it: the
+    // parent's own place among them, where the portfolio's Initiative wears its type's colour.
+    const colour = levelColourIn(entryTypes.all, labelTokens, containers.loadedCollections);
     const everyLevel = levelLooks(levelRows.inUse.map((level) => ({ key: level.key, shape: level.shape })), levelRows.inUse, messages.locale, t, colour);
     const ladder = levelLooks(collection?.structure?.settings.ladder ?? [], levelRows.inUse, messages.locale, t, colour);
     return new Map([...everyLevel, ...ladder]);

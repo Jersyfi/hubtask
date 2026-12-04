@@ -26,7 +26,9 @@
   import type { IconName } from '@hubtask/design-system/icons';
   import type { Level, LevelChange, TransportError } from '@hubtask/sync-engine';
 
+  import { containers } from '../data/containers.svelte.ts';
   import { entryTypes, keyFrom, TYPE_ICONS } from '../data/entrytypes.svelte.ts';
+  import { offeredOn } from '../entries/viewshow.ts';
   import { canSwap, childChoices, levelColour, levelLabel, namedParams, shapesAt, typesOnLevel } from '../data/levelorder.ts';
   import { levelRows } from '../data/levelrows.svelte.ts';
   import FailureNote from '../frame/FailureNote.svelte';
@@ -63,6 +65,16 @@
     return untrack(() => levelRows.watchOptions());
   });
   $effect(() => untrack(() => entryTypes.open()));
+  // The ladders that offer types on a level, for its types and its colour: the hub's collections,
+  // or every hub's at the workspace - one read per hub, as the archive pays for it.
+  const hubKey = $derived(hubId ?? containers.hubs.map((hub) => hub.id).join(','));
+  $effect(() => {
+    const ids = hubKey.split(',').filter(Boolean);
+    return untrack(() => {
+      const stops = ids.map((id) => containers.openLevel(id));
+      return () => stops.forEach((stop) => stop());
+    });
+  });
 
   const reading = $derived(levelRows.state);
   const readRefusal = $derived(reading?.status === 'failed' ? renderProblem(reading.error, messages).message : undefined);
@@ -74,7 +86,7 @@
 
   const labelOf = (level: Level) => levelLabel(level, language, t);
   const iconOf = (level: Level) => ((TYPE_ICONS as readonly string[]).includes(level.icon) ? level.icon : DEFAULT_ICON[level.shape] ?? 'tag') as IconName;
-  const typesOn = (level: Level) => typesOnLevel(level, entryTypes.all);
+  const typesOn = (level: Level) => typesOnLevel(level, entryTypes.all, offeredOn(level.key, containers.loadedCollections));
   /** Whether this editor changes the level: a hub's editor only the hub's own. */
   const isMine = (level: Level) => mayShape && !isWaiting && (!hubId || level.hub_id === hubId);
   const colourOf = (level: Level) => levelColour(level, typesOn(level), labelTokens);

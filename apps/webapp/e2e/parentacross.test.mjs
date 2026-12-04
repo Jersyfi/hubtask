@@ -82,7 +82,20 @@ const LEVEL_STEP = {
 const SUBTASK = entry('31', 'Check the card number', 'sub_task', { parent_id: STORY.id, depth: 2 });
 const ENTRIES = [CHECKOUT, PAYMENT, OLD, STORY, VEILED, LONE, OPENED_INITIATIVE, COUNTED, SUBTASK];
 
-async function opened(t, entryId, { onLevel, onPartOf, width, height, app = APP } = {}) {
+/**
+ * The portfolio's ladder offers its own type on the level: the type's violet and rocket are the
+ * level's look there, which no type standing on the level and no ladder of the epic's place says.
+ */
+const INITIATIVE_TYPE = {
+  key: 'initiative', level: 'TASK', level_key: null, system: false, name: 'Initiative', icon: 'rocket', color_token: 'violet', position: 1,
+  completable: true, workflow: false, record: false, schedulable: true, estimable: false, allowed_children: [], archived: false, version: 1, hub_id: null,
+};
+const OFFERING = {
+  ...INITIATIVES,
+  structure: { preset: null, settings: { ladder: [{ key: 'initiative', shape: 'TASK', name: 'Initiative', plural_name: 'Initiatives', children: [], standalone: true, nests: 0, board: false, entry_types: ['initiative'] }] } },
+};
+
+async function opened(t, entryId, { onLevel, onPartOf, width, height, app = APP, offering = false } = {}) {
   const walk = await productWalk(await sharedChromium(t), {
     modules: ['WORKFLOWS'],
     ...(width ? { width } : {}),
@@ -104,7 +117,8 @@ async function opened(t, entryId, { onLevel, onPartOf, width, height, app = APP 
       if (path === '/containers' && query.get('parent_id') === APP.parent_id) return { json: { data: [app], items: [], page: { next_cursor: null, has_more: false } } };
       if (path === `/containers/${MOBILE.id}`) return { json: MOBILE };
       if (path === `/containers/${PORTFOLIO.id}`) return { json: PORTFOLIO };
-      if (path === `/containers/${INITIATIVES.id}`) return { json: INITIATIVES };
+      if (path === `/containers/${INITIATIVES.id}`) return { json: offering ? OFFERING : INITIATIVES };
+      if (path === '/entry-types' && offering) return { json: { data: [INITIATIVE_TYPE] } };
       const one = /^\/items\/([^/:]+)$/.exec(path);
       const found = one ? ENTRIES.find((each) => each.id === one[1]) : undefined;
       if (found) return { json: found.id === COUNTED.id && query.get('expand')?.split(',').includes('estimate') ? { ...found, estimate: { unit: 'POINTS', value: 5, size: null } } : found };
@@ -133,6 +147,17 @@ test('chromium: a story names its epic in the field Parent, which opens it (UC-W
   const link = row.getByRole('link', { name: 'Checkout redesign' });
   assert.equal(await link.getAttribute('href'), `/items/${CHECKOUT.id}`, 'the tree parent opens');
   assert.doesNotMatch(await row.textContent(), /›/, 'a tree parent names no other place');
+  assert.deepEqual(errors(), []);
+});
+
+// The parent's chip wears the look its own place gives its level, never a colour picked from the
+// level's key, which no other surface draws it in.
+test('chromium: an epic\'s parent in the portfolio wears the colour its own ladder gives the initiative (scene #s7)', async (t) => {
+  const { page, errors } = await opened(t, CHECKOUT.id, { offering: true });
+  const row = await drawnRow(page);
+  const tile = row.locator('.parent-chip .tile').first();
+  await page.waitForFunction((element) => element.getAttribute('data-token') === 'violet', await tile.elementHandle(), { timeout: 5_000 }).catch(() => {});
+  assert.equal(await tile.getAttribute('data-token'), 'violet', 'the parent chip wears a colour picked from the level\'s key');
   assert.deepEqual(errors(), []);
 });
 

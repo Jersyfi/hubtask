@@ -380,7 +380,7 @@
   /** Every level of the workspace's look, for a part that stands on a rung of another place (#s8's epics). */
   const workspaceLooks = $derived(levelLooks(
     levelRows.inUse.map((level) => ({ key: level.key, shape: level.shape })), levelRows.inUse, messages.locale, t,
-    levelColourIn(entryTypes.all, labelTokens),
+    levelColourIn(entryTypes.all, labelTokens, containers.loadedCollections),
   ));
   const levelOf = $derived(new Map(items.onTimeline(planId).map((each) => [each.id, each.level])));
   const isNumbered = $derived(setup.groupBy === 'outline' && ladder.some((rung) => (rung.nests ?? 0) > 0));

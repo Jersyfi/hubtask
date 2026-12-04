@@ -9,7 +9,7 @@
 
 import { parseQuery, segments } from '@hubtask/query';
 import type { IconName } from '@hubtask/design-system/icons';
-import type { EntryType, LadderLevel, Level } from '@hubtask/sync-engine';
+import type { Container, EntryType, LadderLevel, Level } from '@hubtask/sync-engine';
 
 import { TYPE_ICONS, rowMarkOf } from '../data/entrytypes.ts';
 import { levelColour, typesOnLevel } from '../data/levelorder.ts';
@@ -129,9 +129,21 @@ export function levelLooks(
   return looks;
 }
 
-/** The colour `levelLooks` draws a level in, from the workspace's types and the rung's offer. */
-export function levelColourIn(types: readonly EntryType[], palette: readonly string[]): (level: Level, rung?: LadderLevel) => string {
-  return (level, rung) => levelColour(level, typesOnLevel(level, types, rung?.entry_types ?? []), palette);
+/**
+ * The types the ladders of these places offer on a level: what a level wears where no rung of its
+ * own is at hand - a parent in another place, the workspace's list of levels.
+ */
+export function offeredOn(key: string, places: readonly Pick<Container, 'structure'>[]): readonly string[] {
+  return [...new Set(places.flatMap((place) => (place.structure?.settings.ladder ?? []).filter((rung) => rung.key === key).flatMap((rung) => rung.entry_types ?? [])))];
+}
+
+/**
+ * The colour `levelLooks` draws a level in, from the workspace's types and the rung's offer; without
+ * a rung, from what the given places' ladders offer on it, so it is never a colour its key picks
+ * while a type is offered on it somewhere.
+ */
+export function levelColourIn(types: readonly EntryType[], palette: readonly string[], places: readonly Pick<Container, 'structure'>[] = []): (level: Level, rung?: LadderLevel) => string {
+  return (level, rung) => levelColour(level, typesOnLevel(level, types, rung?.entry_types ?? offeredOn(level.key, places)), palette);
 }
 
 /** An entry's or a level's symbol and colour, as a row, a card or a head draws it. */

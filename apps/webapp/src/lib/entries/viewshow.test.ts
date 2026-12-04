@@ -221,6 +221,13 @@ test('a level no type stands on wears the colour of the first type its rung offe
   assert.equal(levelColourIn([initiativeType, standing], PALETTE)(initiatives, offered), 'teal', 'a type that stands on the level comes first');
 });
 
+test('without a rung of its own a level wears what another place\'s ladder offers on it, never a hashed colour', () => {
+  const initiatives = level('initiatives', 'TASK', { name: 'Initiative', icon: 'compass' });
+  const portfolio = { structure: { settings: { ladder: [rung('initiatives', 'TASK', { entry_types: ['initiative'] })] } } };
+  assert.equal(levelColourIn([initiativeType, taskType], PALETTE, [portfolio] as never)(initiatives), 'violet', 'the parent\'s place offers the type on the level');
+  assert.equal(levelColourIn([initiativeType, taskType], PALETTE)(initiatives), 'orange', 'with no place read, the key picks the colour');
+});
+
 test('an entry\'s mark is its type\'s own where the type has one, else its level\'s, the same for every surface', () => {
   const look = { name: 'Initiative', plural: 'Initiatives', icon: 'compass' as const, colorToken: 'violet' };
   assert.deepEqual(entryMark([initiativeType, taskType], { type: 'TASK', entry_type: 'initiative' }, look), { icon: 'rocket', colorToken: 'violet' });
