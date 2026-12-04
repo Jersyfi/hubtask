@@ -12,6 +12,7 @@
 import { paste, type Element, type Point } from '@hubtask/whiteboard';
 import type { WhiteboardConversion, WhiteboardReportRow } from '@hubtask/sync-engine';
 
+import { placeCarried } from '../../data/whiteboards.ts';
 import { PICTURE_TYPES } from '../media/place.ts';
 
 export type Step = 'source' | 'file' | 'converting' | 'preview' | 'failed';
@@ -106,6 +107,19 @@ export function reportOf(conversion: Pick<WhiteboardConversion, 'counts' | 'repo
 /** The objects as they are put: new identifiers, centred on the point things land at (§8.1). */
 export function placedAt(elements: readonly Element[], at: Point, newId: () => string): Element[] {
   return paste({ format: 'hubtask.whiteboard', version: 2, elements: [...elements] }, at, newId);
+}
+
+/**
+ * An import put on the open board: the pictures it carried placed first, each counted once placed,
+ * as the server counts a board's files at placing; then the objects put. A put refused afterwards
+ * leaves the placements counted, since they stand on the server.
+ */
+export async function bringIn(elements: readonly Element[], steps: { place: (mediaId: string) => Promise<unknown>; placed: () => void; put: () => boolean }): Promise<{ isPut: boolean; unplaced: string[] }> {
+  const unplaced = await placeCarried(elements, async (id) => {
+    await steps.place(id);
+    steps.placed();
+  });
+  return { isPut: steps.put(), unplaced };
 }
 
 /** A new board's name: the file's own title, else the file's name without its extension (a package's two). */

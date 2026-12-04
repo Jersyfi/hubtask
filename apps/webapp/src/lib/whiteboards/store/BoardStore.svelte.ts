@@ -69,7 +69,7 @@ import { LiveScene } from './livescene.ts';
 import { uploadLimitOf } from '../../data/media.ts';
 import { actLayout, gridOf as actGrid, standing, viewAfterPut } from '../media/place.ts';
 import { Uploads } from '../media/uploads.svelte.ts';
-import { placedAt, reportOf, titleOf, type Target } from '../import/flow.ts';
+import { bringIn, placedAt, reportOf, titleOf, type Target } from '../import/flow.ts';
 import { forgetHanded, handTo, handedTo, type Imported } from '../import/imported.ts';
 import { linesOf } from '../media/place.ts';
 
@@ -1760,15 +1760,19 @@ export class BoardStore {
     }
     if (!this.writable) return false;
     const next = placedAt(elements, this.landing(), () => elementId());
-    const carried = new Set(next.flatMap((e) => ((e.kind === 'IMAGE' || e.kind === 'FILE') && e.media_id ? [e.media_id] : [])));
-    const unplaced = await placeCarried(next, (id) => whiteboards.placeMedia(this.board.id, id));
     const said = t('app.whiteboards.import_put', { count: next.length });
-    this.history.stopCapturing();
-    const isPut = this.putAll(next, said, true);
-    this.history.stopCapturing();
+    // Each picture counted as it is placed, as the server counts it, whether the put then stands or not.
+    const { isPut, unplaced } = await bringIn(next, {
+      place: (id) => whiteboards.placeMedia(this.board.id, id),
+      placed: () => { this.fileCount += 1; },
+      put: () => {
+        this.history.stopCapturing();
+        const isTaken = this.putAll(next, said, true);
+        this.history.stopCapturing();
+        return isTaken;
+      },
+    });
     if (!isPut) return false;
-    // Counted once the objects that hold them stand: a put refused leaves the board's room as it was.
-    this.fileCount += carried.size - unplaced.length;
     this.selected = [];
     this.imported = { name: fileName, at, target, report, ids: next.map((e) => e.id), unplaced: unplaced.length };
     // Fitted to what came in, where it stands after stepping aside, in the room the pane leaves.

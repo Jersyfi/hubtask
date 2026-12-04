@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import type { WhiteboardConversion } from '@hubtask/sync-engine';
 import type { Element } from '@hubtask/whiteboard';
 
-import { ImportFlow, isTableTooLarge, overflowOf, placedAt, placesItself, reportOf, titleOf, tooManyOf, uploadStatusOf, type FlowHost, type Target, type ValuesAs } from './flow.ts';
+import { ImportFlow, bringIn, isTableTooLarge, overflowOf, placedAt, placesItself, reportOf, titleOf, tooManyOf, uploadStatusOf, type FlowHost, type Target, type ValuesAs } from './flow.ts';
 
 const conversion = (elements: number, extra: Partial<WhiteboardConversion> = {}): WhiteboardConversion => ({
   format: 'EXCALIDRAW', title: null, width: 400, height: 200, files: [],
@@ -279,3 +279,26 @@ test('Next without a tile chosen leads to the file step with no way said', () =>
   assert.equal(flow.state.step, 'file');
   assert.equal(flow.state.tile, undefined);
 });
+
+// The server counts a board's files as they are placed (`whiteboards.placeMedia`), before the objects
+// are put: the board's count follows each placement, so it never stands below the server's, whether
+// the put then succeeds or is refused.
+for (const isPutTaken of [true, false]) {
+  test(`an import's pictures are counted as each is placed, before the put, which ${isPutTaken ? 'succeeds' : 'is refused'}`, async () => {
+    const elements = [
+      { id: 'i1', kind: 'IMAGE', x: 0, y: 0, width: 10, height: 10, media_id: 'm1' },
+      { id: 'i2', kind: 'IMAGE', x: 0, y: 0, width: 10, height: 10, media_id: 'm1' },
+      { id: 'f1', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'm2' },
+      { id: 'f2', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'm3' },
+    ] as Element[];
+    const said: string[] = [];
+    const brought = await bringIn(elements, {
+      place: async (id) => { if (id === 'm3') throw new Error('refused'); },
+      placed: () => said.push('counted'),
+      put: () => { said.push('put'); return isPutTaken; },
+    });
+    assert.deepEqual(said, ['counted', 'counted', 'put']);
+    assert.equal(brought.isPut, isPutTaken);
+    assert.deepEqual(brought.unplaced, ['m3']);
+  });
+}
