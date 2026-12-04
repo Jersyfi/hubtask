@@ -110,6 +110,12 @@ export class PictureQueue {
   /** Drawn, and what from: it keeps that address while it stays on the stage. */
   readonly #drawn = new Map<string, string>();
   readonly #pictures = new Map<string, Picture>();
+  /**
+   * Addresses given to a picture element. A new element given one of them again may be answered
+   * from what the browser holds for it, a refusal too, without a load or error event, and its
+   * place would never be freed: it is read instead, which asks the server anew.
+   */
+  readonly #handed = new Set<string>();
   /** In the view, asked and not let load for want of a place: these go first. */
   readonly #waitingInView = new Set<string>();
   #pausedUntil = 0;
@@ -147,7 +153,7 @@ export class PictureQueue {
     if (drawn !== undefined) return drawn;
     const picture = this.#pictures.get(id);
     const place = this.#places.get(id);
-    if (place) return picture?.bytes ?? (place.isRead ? undefined : place.url);
+    if (place) return picture?.bytes ?? (place.isRead ? undefined : this.#hand(place.url));
     if (picture?.bytes) {
       // Read before it left the stage: drawn from those bytes, which no download costs.
       this.#places.set(id, { url: picture.bytes, isRead: false, afterPause: false });
@@ -162,12 +168,12 @@ export class PictureQueue {
     const places = this.#isCareful ? 1 : this.#most;
     if (this.#deps.now() < this.#pausedUntil || this.#places.size >= places || (!inView && this.#waitingInView.size > 0)) return undefined;
     this.#waitingInView.delete(id);
-    const granted: Place = { url, isRead: this.#isCareful, afterPause: this.#isPaced };
+    const granted: Place = { url, isRead: this.#isCareful || (url !== undefined && this.#handed.has(url)), afterPause: this.#isPaced };
     this.#isPaced = false;
     this.#places.set(id, granted);
     if (url === undefined) this.#deps.read(id);
     else if (granted.isRead) void this.#probe(id, url);
-    return granted.isRead ? undefined : url;
+    return granted.isRead ? undefined : this.#hand(url);
   }
 
   /** The record read for a picture with a place: its address, or none, which frees the place. */
@@ -175,7 +181,10 @@ export class PictureQueue {
     const place = this.#places.get(id);
     if (!place || place.url !== undefined) return;
     if (url === undefined) this.#places.delete(id);
-    else {
+    else if (!place.isRead && this.#handed.has(url)) {
+      this.#places.set(id, { ...place, url, isRead: true });
+      void this.#probe(id, url);
+    } else {
       place.url = url;
       if (place.isRead) void this.#probe(id, url);
     }
@@ -251,11 +260,17 @@ export class PictureQueue {
     this.#drawn.clear();
     this.#waitingInView.clear();
     this.#places.clear();
+    this.#handed.clear();
     this.#pausedUntil = 0;
     this.#isCareful = false;
     this.#refusals = 0;
     this.#isPaced = false;
     this.#pacedDrawn = 0;
+  }
+
+  #hand(url: string | undefined): string | undefined {
+    if (url !== undefined) this.#handed.add(url);
+    return url;
   }
 
   #entry(id: string): Picture {
