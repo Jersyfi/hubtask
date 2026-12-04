@@ -27,6 +27,7 @@
   import { renderProblem } from '../problem.ts';
   import { Layouts, measurer } from './stage/measure.ts';
   import BoardSvg from './stage/BoardSvg.svelte';
+  import { coveredFor, savedCovers } from './store/cover.ts';
   import type { RenderContext } from './stage/render/context.ts';
 
   interface Props {
@@ -182,8 +183,12 @@
 
   // The picture's words as text (SC 1.1.1, 1.3.1, 1.4.4): drawn at the board's scale they are
   // unreadably small on a large board and hidden from a screen reader inside role="img".
-  /** Private mode covers the words of what someone else put meanwhile, here as on the board (§10.2). */
-  const isCovered = (e: Element) => model.isCovered(e.id) && model.makerOf(e.id) !== actor.account?.id;
+  /**
+   * Private mode covers the words of what someone else put meanwhile, here as on the board (§10.2):
+   * from the live document, or from the saved scene while it is drawn.
+   */
+  const covered = $derived(coveredFor(all, live ? model : savedCovers((board?.elements ?? []) as Element[]), actor.account?.id));
+  const isCovered = (e: Element) => covered.has(e.id);
   const wordsOf = (e: Element) => {
     if (isCovered(e)) return t('app.whiteboards.covered');
     if (e.kind === 'CARD') {

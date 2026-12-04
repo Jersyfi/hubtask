@@ -17,7 +17,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, dirname } from 'node:path';
 
-import { Board, Doc } from '@hubtask/whiteboard';
+import { Board, Doc, Facilitation } from '@hubtask/whiteboard';
 
 import { sharedChromium } from './browser.mjs';
 
@@ -37,9 +37,9 @@ const ELEMENTS = [
   { id: 's2', kind: 'STICKY', x: 620, y: 40, width: 180, height: 150, text: 'Review earlier', color_token: 'blue' },
   { id: 's3', kind: 'STICKY', x: 204, y: 40, width: 180, height: 150, text: 'Short standups', color_token: 'green' },
 ];
-const board = (writable) => ({
-  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: ELEMENTS.length, elements: ELEMENTS, writable, trashed_at: null,
-  scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0,
+const board = (writable, elements = ELEMENTS) => ({
+  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: elements.length, elements, writable, trashed_at: null,
+  scene_bytes: JSON.stringify(elements).length, file_count: 0,
   created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
 });
 
@@ -50,10 +50,16 @@ function varUint(n) {
   return out;
 }
 const Y = await import(pathToFileURL(createRequire(import.meta.resolve('@hubtask/whiteboard')).resolve('yjs').replace(/\.cjs$/, '.mjs')).href);
-/** The server's hand-out of a drawing that holds these objects: its updates, then its state vector. */
-function drawingOf(elements) {
+/**
+ * The server's hand-out of a drawing that holds these objects: its updates, then its state vector.
+ * `covered`: objects put by their maker while private mode is on, as the live document holds them.
+ */
+function drawingOf(elements, covered = []) {
   const doc = new Doc();
-  new Board(doc).seed(elements);
+  const model = new Board(doc);
+  model.seed(elements);
+  if (covered.length > 0) new Facilitation(doc).startPrivate(OTHER.id, 1);
+  for (const { element, by } of covered) model.add(element, by, true);
   const update = Y.encodeStateAsUpdate(doc);
   const vector = Y.encodeStateVector(doc);
   return [Buffer.from([0, 1, ...varUint(update.length), ...update]), Buffer.from([0, 0, ...varUint(vector.length), ...vector])];
@@ -63,12 +69,12 @@ function drawingOf(elements) {
  * The people of one session, each in a context of their own, joined by the relay. A person is
  * `{ account, writable, width, height }`; the first is the moderator.
  */
-async function session(browser, people, { clock = false } = {}) {
+async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held } = {}) {
   const sockets = [];
   // The last awareness each page told, handed at once to a page that comes later. The server keeps
   // none: each client renews its own within half of `AWARENESS_TIMEOUT_MS`, which a walk does not wait out.
   const told = [];
-  const drawing = drawingOf(ELEMENTS);
+  const handedOut = [];
   const opened = [];
   for (const [index, person] of people.entries()) {
     const { page, context, failures } = await signedIn(browser, person.width ?? 1440, person.height ?? 900);
@@ -77,18 +83,22 @@ async function session(browser, people, { clock = false } = {}) {
       sockets[index] = ws;
       ws.onMessage((message) => {
         if (message[0] === 1) told[index] = message;
-        for (const [other, socket] of sockets.entries()) if (other !== index) socket?.send(message);
+        // As the server does, a page hears the others only after the drawing's hand-out.
+        for (const [other, socket] of sockets.entries()) if (other !== index) void handedOut[other]?.then(() => socket?.send(message));
       });
-      for (const message of drawing) ws.send(message);
-      for (const [other, message] of told.entries()) if (other !== index && message) ws.send(message);
+      // `held`: the socket answers once the walk lets it, as a slow or a refused connection.
+      handedOut[index] = (held ?? Promise.resolve()).then(() => {
+        for (const message of drawing) ws.send(message);
+        for (const [other, message] of told.entries()) if (other !== index && message) ws.send(message);
+      });
     });
     await context.unroute('**/api/v1/**');
     await context.route('**/api/v1/**', (route) => {
       const request = route.request();
       const at = new URL(request.url()).pathname;
       if (at.endsWith('/api/v1/accounts/me')) return route.fulfill({ json: person.account });
-      if (at.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') return route.fulfill({ json: board(person.writable) });
-      if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board(person.writable) });
+      if (at.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') return route.fulfill({ json: board(person.writable, saved) });
+      if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board(person.writable, saved) });
       if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
       if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [board(person.writable)] } });
       if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -100,7 +110,7 @@ async function session(browser, people, { clock = false } = {}) {
     opened.push({ page, context, failures });
   }
   // Everyone knows the others: each page shows who else is here once their awareness arrived.
-  if (people.length > 1) for (const { page } of opened) await page.locator('[data-board-here]').waitFor({ timeout: 10_000 });
+  if (people.length > 1 && !held) for (const { page } of opened) await page.locator('[data-board-here]').waitFor({ timeout: 10_000 });
   return opened;
 }
 
@@ -296,6 +306,38 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   await sessionBar(moderator).getByRole('button', { name: 'Reveal' }).click();
   await participant.getByText('Revealed. Every note shows its words.').first().waitFor({ timeout: 10_000 });
   for (const page of [moderator, reader]) await page.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+test('chromium: before the live document arrives, a covered note shows its words to its maker alone, as the saved scene says, and still after it arrives (UC-CNV-05 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan' };
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }, { account: READER, writable: false }], {
+    saved: [...ELEMENTS, { ...secret, covered_by: OTHER.id }], drawing: drawingOf(ELEMENTS, [{ element: secret, by: OTHER.id }]), held,
+  });
+  t.after(() => close(people));
+  const [writer, maker, reader] = people.map(({ page }) => page);
+  const coveredOn = (page) => page.getByRole('application').locator('g.object[data-id=c1] [data-board-covered]');
+
+  // The socket held back: each page draws the saved scene, which names the note's maker.
+  for (const page of [writer, reader]) {
+    await coveredOn(page).waitFor({ timeout: 10_000 });
+    assert.equal((await page.content()).includes('Secret plan'), false, 'a covered word stands in the page before the live document');
+  }
+  await maker.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
+
+  // The live document arrives, holding the note covered while private mode is on.
+  release();
+  // Private mode's part of the session bar stands once the live document is in.
+  for (const page of [writer, reader]) await sessionBar(page).waitFor({ timeout: 10_000 });
+  for (const page of [writer, reader]) {
+    await coveredOn(page).waitFor({ timeout: 10_000 });
+    assert.equal((await page.content()).includes('Secret plan'), false, 'a covered word stands in the page after the live document');
+  }
+  await maker.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
+  assert.equal(await coveredOn(maker).count(), 0, 'the maker sees their own note covered');
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 

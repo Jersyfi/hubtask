@@ -63,7 +63,7 @@ import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
 import { landAside, landingPoint, placed } from './placing.ts';
-import { coveredOut, coveredFor } from './cover.ts';
+import { coveredOut, coveredFor, savedCovers, type Covers } from './cover.ts';
 import { fitShown } from './reveal.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
@@ -115,9 +115,12 @@ export class BoardStore {
   version = $state(0);
   /** Who put each note on the board, by account, as the live document knows it (`Board.makerOf`). */
   makers = $state.raw<ReadonlyMap<string, string>>(new Map());
-  /** The objects private mode covers for this person: put while it was on, by someone else (§10.2). */
+  /**
+   * The objects private mode covers for this person: put while it was on, by someone else (§10.2);
+   * while the saved scene is drawn, as it says (`covered_by`), so no word shows before the live document.
+   */
   // Derived, not set with a change: the account can arrive after the board (§10.2).
-  covered = $derived<ReadonlySet<string>>(coveredFor(this.elements, this.model, actor.account?.id));
+  covered = $derived<ReadonlySet<string>>(coveredFor(this.elements, this.#covers, actor.account?.id));
   selected = $state<string[]>([]);
   status = $state<LiveStatus | 'reading'>('connecting');
   failedAttempts = $state(0);
@@ -351,6 +354,7 @@ export class BoardStore {
     this.#heldKey = key;
   }
   readonly #saved: readonly Element[];
+  readonly #savedCovers: Covers;
   /** When this device's person last changed the board, for the save on leaving. */
   #ownAt = Number.NEGATIVE_INFINITY;
   /** The tables whose rows or columns past the limits the toast has said (§3.2). */
@@ -377,6 +381,7 @@ export class BoardStore {
     this.#navigate = navigate;
     this.writable = board.writable;
     this.#saved = (board.elements ?? []) as Element[];
+    this.#savedCovers = savedCovers(this.#saved);
     this.scene = new LiveScene(this.#saved, !this.writable);
     this.elements = this.scene.elements;
     this.sceneBytes = typeof board.scene_bytes === 'number' ? board.scene_bytes : this.#size.bytes;
@@ -428,6 +433,11 @@ export class BoardStore {
 
   get model() {
     return this.scene.model;
+  }
+
+  /** Where the covers are read: the saved scene while it is drawn, then the live document. */
+  get #covers(): Covers {
+    return this.scene.holdsSaved ? this.#savedCovers : this.model;
   }
 
   get history() {

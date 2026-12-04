@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { coverWords, coveredFor, coveredOut } from './cover.ts';
+import { coverWords, coveredFor, coveredOut, savedCovers } from './cover.ts';
 
 test('UC-CNV-05 check 6: a covered object\'s words leave as blocks, the others as they are', () => {
   assert.equal(coverWords('Flaky **tests**\nnow'), '█████ █████████\n███');
@@ -17,4 +17,10 @@ test('UC-CNV-05 check 6: another person\'s covered object is covered, the own on
   const elements = [{ id: 'mine' }, { id: 'theirs' }, { id: 'plain' }, { id: 'nobody' }];
   assert.deepEqual([...coveredFor(elements, board, 'me')], ['theirs', 'nobody']);
   assert.deepEqual([...coveredFor(elements, board, undefined)], ['mine', 'theirs', 'nobody']);
+});
+
+test('UC-CNV-05 check 6: before the live document, the saved scene covers what it names covered, for all but its maker', () => {
+  const saved = [{ id: 'mine', covered_by: 'me' }, { id: 'theirs', covered_by: 'ada' }, { id: 'plain' }];
+  assert.deepEqual([...coveredFor(saved, savedCovers(saved), 'me')], ['theirs']);
+  assert.deepEqual([...coveredFor(saved, savedCovers(saved), undefined)], ['mine', 'theirs']);
 });

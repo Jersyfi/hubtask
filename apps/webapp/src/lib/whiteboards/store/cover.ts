@@ -15,11 +15,27 @@ export function coverWords(text: string): string {
   return text.replace(/\S/gu, BLOCK);
 }
 
+/** Which objects are covered, and who made each: the live document (`Board`), or a saved scene (`savedCovers`). */
+export interface Covers {
+  isCovered(id: string): boolean;
+  makerOf(id: string): string | undefined;
+}
+
+/**
+ * The covers a saved scene carries (`covered_by`), for whatever draws it before the live document
+ * holds the board - the board's opening, the embed, a socket that never connects.
+ */
+export function savedCovers(elements: readonly Pick<Element, 'id' | 'covered_by'>[]): Covers {
+  const makers = new Map<string, string>();
+  for (const e of elements) if (typeof e.covered_by === 'string' && e.covered_by !== '') makers.set(e.id, e.covered_by);
+  return { isCovered: (id) => makers.has(id), makerOf: (id) => makers.get(id) };
+}
+
 /**
  * The objects whose words this person does not see: covered, and made by someone else. Before the
  * person's account is known every covered object is, so no words show at opening.
  */
-export function coveredFor(elements: readonly Pick<Element, 'id'>[], board: { isCovered(id: string): boolean; makerOf(id: string): string | undefined }, me: string | undefined): ReadonlySet<string> {
+export function coveredFor(elements: readonly Pick<Element, 'id'>[], board: Covers, me: string | undefined): ReadonlySet<string> {
   return new Set(elements.filter((e) => board.isCovered(e.id) && (me === undefined || board.makerOf(e.id) !== me)).map((e) => e.id));
 }
 

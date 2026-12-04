@@ -6,7 +6,8 @@
 // board's frames, Whole board first, and inserts the live board or one frame of it as the page's
 // block. A board's address pasted on an empty line becomes the block; pasted inside words it stays
 // a link. The embed draws what the board draws - a picture as itself, a file card - and a reader
-// of the page sees it too. Mouse and keyboard; Chromium.
+// of the page sees it too; a note private mode covers stays covered in it, as the saved scene says
+// (UC-CNV-05 check 6). Mouse and keyboard; Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,7 +50,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
  * The retro board's scene, its pictures' records and their bytes; a page whose body is `body`, where
  * given; with `isMoreRefused`, the hub's boards a page at a time, the next page refused.
  */
-function extraFor({ body, isMoreRefused = false } = {}) {
+function extraFor({ body, isMoreRefused = false, elements = RETRO_ELEMENTS } = {}) {
   const later = new Date(Date.now() + 10 * 60_000).toISOString();
   const record = (id, name, type, size) => ({
     id, usage: 'ATTACHMENT', status: 'READY', file_name: name, content_type: type, size, ref_count: 1, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z',
@@ -65,7 +66,7 @@ function extraFor({ body, isMoreRefused = false } = {}) {
     if (path.endsWith(`/api/v1/whiteboards/${RETRO.id}`) && request.method() === 'GET') {
       await route.fulfill({
         json: {
-          ...RETRO, elements: RETRO_ELEMENTS, element_count: RETRO_ELEMENTS.length, scene_bytes: JSON.stringify(RETRO_ELEMENTS).length, file_count: 2, trashed_at: null,
+          ...RETRO, elements, element_count: elements.length, scene_bytes: JSON.stringify(elements).length, file_count: 2, trashed_at: null,
           created_by: ACCOUNT.id, created_at: '2026-11-01T08:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-11-06T10:00:00Z', writable: false,
         },
       });
@@ -82,8 +83,8 @@ function extraFor({ body, isMoreRefused = false } = {}) {
   };
 }
 
-async function opened(browser, { owner = true, body, isMoreRefused } = {}) {
-  const { page, failures, close } = await open(browser, { modulesOn: ALL, owner, extra: extraFor({ body, isMoreRefused }) });
+async function opened(browser, { owner = true, body, isMoreRefused, elements } = {}) {
+  const { page, failures, close } = await open(browser, { modulesOn: ALL, owner, extra: extraFor({ body, isMoreRefused, elements }) });
   await page.context().routeWebSocket(/\/realtime\/documents\/(page|whiteboard)\//, (ws) => {
     ws.onMessage(() => {});
     ws.send(EMPTY_DOCUMENT);
@@ -227,5 +228,18 @@ test('chromium: a reader of the page sees the embedded board with its picture (U
   const words = page.locator('[data-board-words]');
   await words.getByText('File: Notes.txt').waitFor({ state: 'attached', timeout: 5_000 });
   assert.equal(await words.getByText(/^Picture/u).count(), 1);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a note private mode covers is covered in the embed and in its words for whoever did not write it, before any live document (UC-CNV-05 check 6)', async (t) => {
+  const body = `Welcome to the team.\n\n![](hubtask:whiteboard/${RETRO.id})\n`;
+  const maker = '01a0e2e0-0000-7000-8000-0000000000f1';
+  const elements = RETRO_ELEMENTS.map((e) => (e.id === 'n1' ? { ...e, text: 'Secret plan', covered_by: maker } : e));
+  const { page, failures, close } = await opened(await sharedChromium(t), { owner: false, body, elements });
+  t.after(close);
+  const drawn = embed(page);
+  await drawn.locator('[data-board-covered]').first().waitFor({ timeout: 10_000 });
+  await page.locator('[data-board-words]').getByText('Covered').waitFor({ state: 'attached', timeout: 5_000 });
+  assert.equal((await page.content()).includes('Secret plan'), false, 'a covered word stands in the page');
   assert.deepEqual(failures, []);
 });

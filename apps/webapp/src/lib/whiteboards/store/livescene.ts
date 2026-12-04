@@ -85,6 +85,11 @@ export class LiveScene {
     return element && z !== undefined ? { element, z } : undefined;
   }
 
+  /** Whether what is drawn is the saved scene: the live document has not filled it yet. */
+  get holdsSaved(): boolean {
+    return this.#holdsSaved;
+  }
+
   /** The objects in drawing order, the last on top: a new array after every change taken in. */
   get elements(): readonly Element[] {
     return this.#index.ordered;
