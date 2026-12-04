@@ -1486,8 +1486,9 @@ and folds (UX-4).
 * **Advanced**, folded under one `Disclosure`: comparing two versions, the sandbox, an agent's
   right to apply, and **the configuration file** in force (read-only, with *Copy*). The fold
   opens by itself where the sandbox exists, so nothing that is running is hidden.
-* Every settings page keeps *View as file*, its own part of the same document (A10); the page
-  names nothing the file cannot hold.
+* Every settings page whose part a door imports keeps *View as file*, its own part of the same
+  document (A10); the page names nothing the file cannot hold. *Products* shows none: no door
+  imports its values.
 
 As built: a proposal's preview, the sandbox's promotion and a rollback say their plan through
 `PlanSummary` (`planLines`: each refusal, then each change, as the block's word and name), and a

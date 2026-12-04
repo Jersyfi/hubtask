@@ -32,7 +32,6 @@
   import { changesOf, isChangedHere, startedFrom } from '../product/hub.ts';
   import { bundleFrom } from '../product/bundle.ts';
   import { alsoAdds, isOffered } from '../product/addsheet.ts';
-  import ViewAsFile from '../settings/ViewAsFile.svelte';
   import SectionFindings from '../settings/SectionFindings.svelte';
   import { asksFirst, isSetHere, moduleCodes, modules, offReach, unavailableBecause } from '../data/modules.svelte.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
@@ -52,13 +51,9 @@
     hubId?: string;
     /** Where a hub made from a *Start with…* template is opened. */
     onnavigate?: (path: string) => void;
-    /** The workspace's *View as file*, opened from the page's head. */
-    isFileOpen?: boolean;
-    /** Whether the head draws *View as file*, so the list draws no trigger of its own. */
-    isTriggerHidden?: boolean;
   }
 
-  let { hubId, onnavigate, isFileOpen = $bindable(false), isTriggerHidden = false }: Props = $props();
+  const { hubId, onnavigate }: Props = $props();
   const place = $derived(hubId ? 'HUB' : 'WORKSPACE');
   /** Whom may shape the workspace is offered its switches; anybody else reads them as words (P-05). */
   const shapes = $derived(holdsHere('STRUCTURE') === true);
@@ -83,15 +78,6 @@
   });
   const standardOf = (module: ModuleState['module']): readonly ModuleOption[] | undefined =>
     workspaceReading.status === 'ready' ? workspaceReading.data.modules.find((state) => state.module === module)?.options : undefined;
-  /** The page's values as its part of the configuration document (configuration/ui.md A10). */
-  const shown = $derived(
-    all.map((state) => ({
-      key: `module.${state.module.toLowerCase()}`,
-      value: state.on,
-      source: state.source,
-      lockedBy: state.locked_by,
-    })),
-  );
   const readRefusal = $derived(
     reading.status === 'failed' ? renderProblem(reading.error, messages) : undefined,
   );
@@ -445,8 +431,6 @@
     {/if}
     {#if hubId}
       <SectionFindings sections={['scheme', 'tolerance']} {hubId} />
-    {:else}
-      <ViewAsFile values={shown} {place} bind:isOpen={isFileOpen} {isTriggerHidden} />
     {/if}
   {/if}
 </div>

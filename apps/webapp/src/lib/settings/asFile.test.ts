@@ -62,8 +62,8 @@ test('a collection\'s file holds only its own blocks of the hub\'s collection se
   assert.deepEqual(JSON.parse(pagePartFile(DOCUMENT, placePart(true))).scheme, { incident: { workflow: 'itil' } });
 });
 
-// Every workspace screen the catalogue names draws *View as file* with its own part: a screen added
-// to the catalogue without it fails here.
+// Every workspace screen the catalogue names draws *View as file* with its own part, unless nothing
+// imports its file: a screen added to the catalogue without it fails here.
 const VIEW_OF: Readonly<Record<string, string>> = {
   '/administration/sign-in': 'SignInSettingsView',
   '/administration/legal': 'SignInSettingsView',
@@ -74,10 +74,16 @@ const VIEW_OF: Readonly<Record<string, string>> = {
   '/time/settings': 'TimeSettingsView',
   '/administration/rules': 'RulesView',
 };
-/** The screens that show the file by other means: the whole document, a module's own values. */
+/** The screens that show the file by other means: the whole document. */
 const OWN_FILE: Readonly<Record<string, string>> = {
   '/administration/changes': '../lib/changes/FileDialog',
-  '/administration/modules': '../lib/workspace/ModuleSwitches',
+};
+/**
+ * The screens whose values no door imports - `/config:plan` refuses a `module` section of this
+ * shape - so a file of them would be of no use: they draw none (owner's decision, 2026-12-04).
+ */
+const NO_FILE: Readonly<Record<string, readonly string[]>> = {
+  '/administration/modules': ['ModulesView', '../lib/workspace/ModuleSwitches'],
 };
 
 test('every workspace settings screen shows its part of the configuration document', async () => {
@@ -86,6 +92,10 @@ test('every workspace settings screen shows its part of the configuration docume
   const missing: string[] = [];
   const paths = new Set([...Object.values(workspaceScreens()).map((screen) => screen.path), '/administration/rules']);
   for (const path of paths) {
+    if (NO_FILE[path]) {
+      for (const view of NO_FILE[path]) if (/ViewAsFile|ViewSectionsAsFile|viewAsFileAction/.test(await source(view))) missing.push(`${path} draws a file nothing imports`);
+      continue;
+    }
     if (OWN_FILE[path]) {
       if (!/ViewAsFile|ViewSectionsAsFile|<CodeBlock/.test(await source(OWN_FILE[path]))) missing.push(path);
       continue;

@@ -41,7 +41,7 @@ Providers · AI · Backup targets · Platform · Encryption · Operators · Jour
 | A7 | **Settings search** | the palette finds a setting by words and lists it at every level the reader may reach |
 | A8 | **Basic first, advanced folded** | advanced controls fold out on the same page, never a second page |
 | A9 | **Start from a template** | empty sections offer templates first |
-| A10 | **View as file** | every page shows its part of the configuration document — the bridge to `hubctl` and agents |
+| A10 | **View as file** | every page whose part a door imports shows its part of the configuration document — the bridge to `hubctl` and agents; a page no door imports (*Products*) shows none |
 | A11 | **Who may do what** | a matrix of settings × levels × roles generated from the catalogue, filterable by person ("why may Lukas edit SLAs? — role *Service lead* at hub *Support*") |
 
 ## 3. By the person in front of it
