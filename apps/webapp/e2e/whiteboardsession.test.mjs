@@ -402,11 +402,23 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   await moderator.keyboard.press('Escape');
 
   // On a reload the account may answer after the board stands: until it does, every covered note
-  // stays covered, and then the maker's own show their words.
-  const held = (route) => participant.getByRole('application').locator('[data-board-covered]').first().waitFor({ timeout: 20_000 }).then(() => route.fallback());
+  // stays covered, and then the maker's own show their words. A note put meanwhile becomes theirs.
+  let answer;
+  const answered = new Promise((resolve) => { answer = resolve; });
+  const held = (route) => answered.then(() => route.fallback());
   await people[1].context.route('**/api/v1/accounts/me', held);
   await participant.reload();
+  await participant.getByRole('application').locator('[data-board-covered]').first().waitFor({ timeout: 20_000 });
+  await sessionBar(participant).waitFor({ timeout: 20_000 });
+  await people[1].context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
+  await participant.evaluate(() => navigator.clipboard.writeText('Early thought'));
+  await participant.getByRole('application').focus();
+  await participant.keyboard.press('ControlOrMeta+v');
+  await participant.getByRole('application').locator('g.object.sticky').nth(5).waitFor({ timeout: 5_000 });
+  answer();
   await participant.getByRole('application').getByText('Secret plan').first().waitFor({ timeout: 20_000 });
+  await participant.getByRole('application').getByText('Early thought').waitFor({ timeout: 10_000 });
+  assert.equal(await moderator.getByRole('application').getByText('Early thought').count(), 0, 'a note put before the account was known shows its words to others');
   await people[1].context.unroute('**/api/v1/accounts/me', held);
 
   await sessionBar(moderator).getByRole('button', { name: 'Reveal' }).click();
@@ -416,7 +428,7 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   // Undo after Reveal takes back the moderator's own last step, never Reveal: nothing is covered again.
   await moderator.getByRole('application').focus();
   await moderator.keyboard.press('ControlOrMeta+z');
-  await moderator.getByRole('application').locator('g.object.sticky').nth(4).waitFor({ state: 'detached', timeout: 5_000 });
+  await moderator.getByRole('application').locator('g.object.sticky').nth(5).waitFor({ state: 'detached', timeout: 5_000 });
   for (const page of [moderator, participant, reader]) {
     assert.equal(await page.getByRole('application').locator('[data-board-covered]').count(), 0, 'an undo covered a note again');
     assert.equal(await sessionBar(page).count(), 0, 'an undo brought private mode back');

@@ -12,7 +12,7 @@
  * reconnects.
  */
 
-import { tick } from 'svelte';
+import { tick, untrack } from 'svelte';
 import { tokenLength } from '@hubtask/design-system/components';
 import { AWARENESS_TIMEOUT_MS, LiveDocument, type LiveSocket, type LiveStatus } from '@hubtask/editor';
 import type {
@@ -387,6 +387,11 @@ export class BoardStore {
     this.elements = this.scene.elements;
     this.sceneBytes = typeof board.scene_bytes === 'number' ? board.scene_bytes : this.#size.bytes;
     this.fileCount = typeof board.file_count === 'number' ? board.file_count : 0;
+    // The account can answer after the board stands: what this person put covered meanwhile becomes theirs.
+    $effect(() => {
+      const account = actor.account?.id;
+      if (account) untrack(() => this.#claim(account));
+    });
     this.uploads = new Uploads({
       // Where its placeholders stood: the act stepped aside as it was laid out (§8.1).
       put: (elements, said) => {
@@ -434,6 +439,20 @@ export class BoardStore {
 
   get model() {
     return this.scene.model;
+  }
+
+  /** Objects put covered before this person's account was known: named theirs once it is (§10.2). */
+  readonly #makerless = new Set<string>();
+
+  #unmade(put: readonly Element[]): void {
+    if (actor.account?.id !== undefined || !this.isPrivate) return;
+    for (const e of put) this.#makerless.add(e.id);
+  }
+
+  #claim(account: string): void {
+    if (this.#makerless.size === 0) return;
+    this.model.claim([...this.#makerless], account);
+    this.#makerless.clear();
   }
 
   /**
@@ -818,6 +837,7 @@ export class BoardStore {
       toast.show({ text: this.fullText(), tone: 'danger' });
       return undefined;
     }
+    this.#unmade([element]);
     if (landed?.view) this.view = landed.view;
     // A frame drawn round other frames lies under them and over the frames round it (§3.3).
     const z = kind === 'FRAME' ? nestedFrameZ(box(element), this.model.entries().filter((row) => row.element.id !== element.id)) : undefined;
@@ -839,6 +859,7 @@ export class BoardStore {
       toast.show({ text: this.fullText(), tone: 'danger' });
       return false;
     }
+    this.#unmade(next.filter((e) => !covers?.has(e.id)));
     if (view) this.view = view;
     this.selected = next.filter((e) => e.kind !== 'CONNECTOR').map((e) => e.id);
     announcer.say(said);
@@ -1686,6 +1707,7 @@ export class BoardStore {
     const added = this.model.addAll([next, line], actor.account?.id, this.isPrivate);
     history.stopCapturing();
     if (!added) { toast.show({ text: this.fullText(), tone: 'danger' }); return; }
+    this.#unmade([next, line]);
     this.choose([next.id]);
     this.edit(next.id);
   }
@@ -1975,6 +1997,7 @@ export class BoardStore {
     const added = this.model.addAll(then ? [then, connector] : [connector], actor.account?.id, this.isPrivate);
     history.stopCapturing();
     if (!added) { toast.show({ text: this.fullText(), tone: 'danger' }); return undefined; }
+    this.#unmade(then ? [then, connector] : [connector]);
     if (line.announce) announcer.say(t('app.whiteboards.connected'));
     return id;
   }

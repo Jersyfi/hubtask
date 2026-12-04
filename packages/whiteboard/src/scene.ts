@@ -215,6 +215,8 @@ type Stored = Y.Map<unknown>;
 const SEEDED = Symbol('seeded');
 /** The origin of a table settled after another writer's change (`Board.settleTable`): nobody's to undo. */
 const SETTLED = Symbol('settled');
+/** The origin of a maker named after the putting (`Board.claim`): nobody's to undo. */
+const CLAIMED = Symbol('claimed');
 
 /**
  * The JSON of one seed's update at most. Measured, an update is about 1.45 times its objects' JSON
@@ -380,6 +382,19 @@ export class Board {
   /** Whether the object was put covered, whether private mode is on in this document or not. */
   carriesCover(id: string): boolean {
     return this.#map.get(id)?.get(COVER) === true;
+  }
+
+  /**
+   * Names `by` as the maker of those objects that have none: put before this device knew its
+   * person, so a cover counts for the others only and the save names its maker (§10.2).
+   */
+  claim(ids: readonly string[], by: string): void {
+    this.doc.transact(() => {
+      for (const id of ids) {
+        const stored = this.#map.get(id);
+        if (stored && !stored.has(MAKER)) stored.set(MAKER, by);
+      }
+    }, CLAIMED);
   }
 
   /** Takes private mode's cover off every object that carries one. */

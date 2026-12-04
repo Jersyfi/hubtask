@@ -228,6 +228,22 @@ test('UC-CNV-06: a version brought back while private mode is on is covered as i
   assert.equal(board.carriesCover('n1'), false, 'a version brought back with private mode off left a cover behind');
 });
 
+test('UC-CNV-05 check 6: a note put covered before the person was known gets them as its maker, the save names them, and no undo takes that back', () => {
+  const doc = new Y.Doc();
+  const board = new Board(doc);
+  const history = board.history();
+  new Facilitation(doc).startPrivate(board, 'ana', 1);
+  board.add({ id: 'early', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'mine' }, undefined, true);
+  board.add({ id: 'theirs', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'theirs' }, 'cy', true);
+  history.stopCapturing();
+  assert.equal(board.scene().find((e) => e.id === 'early')?.covered_by, undefined);
+  board.claim(['early', 'theirs'], 'bo');
+  assert.deepEqual([board.makerOf('early'), board.makerOf('theirs')], ['bo', 'cy']);
+  assert.equal(board.scene().find((e) => e.id === 'early')?.covered_by, 'bo');
+  assert.equal(history.undo(), true);
+  assert.equal(board.get('early'), undefined, 'the undo took back the maker, not the putting');
+});
+
 test('a copy of a covered object put with its maker stays covered for the same people', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);
