@@ -21,6 +21,8 @@
  * bytes it read, which it keeps until the board is left.
  */
 
+import { PICTURE_TYPES } from './place.ts';
+
 /** How many pictures of a board load at once: each is a request the browser makes. */
 export const LOADS_AT_ONCE = 4;
 
@@ -53,6 +55,11 @@ export interface PictureQueueDeps {
   /** Something a picture is drawn from changed: every picture asks again. */
   changed(): void;
   forget(url: string): void;
+}
+
+/** Whether bytes read are of a type a board's picture is stored as, the only ones drawn from them. */
+export function isPictureType(type: string): boolean {
+  return PICTURE_TYPES.has((type.split(';')[0] ?? '').trim().toLowerCase());
 }
 
 /** The rest after the `count`th refusal or failure: the answer's time where it names one, capped. */

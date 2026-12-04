@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FAILURES_BEFORE_BROKEN, LOADS_AT_ONCE, LONGEST_REST_MS, PACED_BEFORE_TRIAL, PictureQueue, READ_PACE_MS, ReadPace, restAfter, type Probe } from './pictures.ts';
+import { FAILURES_BEFORE_BROKEN, LOADS_AT_ONCE, LONGEST_REST_MS, PACED_BEFORE_TRIAL, PictureQueue, READ_PACE_MS, ReadPace, isPictureType, restAfter, type Probe } from './pictures.ts';
 
 function queueWith(answers: (id: string) => Probe | Promise<Probe>) {
   const clock = { now: 0 };
@@ -328,4 +328,9 @@ test(`record reads go at once until one is refused, then wait its time and go on
   assert.equal(pace.wait(10_000), READ_PACE_MS);
   pace.reset();
   assert.deepEqual([pace.wait(20_000), pace.wait(20_000)], [0, 0]);
+});
+
+test('only the types a board\'s picture is stored as are drawn from bytes read', () => {
+  for (const type of ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/svg+xml; charset=utf-8', 'IMAGE/PNG']) assert.equal(isPictureType(type), true, type);
+  for (const type of ['text/html', 'application/octet-stream', '', 'image/heic', 'image/png-ish']) assert.equal(isPictureType(type), false, type);
 });

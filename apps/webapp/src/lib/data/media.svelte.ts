@@ -24,7 +24,7 @@
 import { TransportError, type CiAttachments, type CoverInput, type ItemAttachments, type MediaObject, type MediaPage, type WorkItem } from '@hubtask/sync-engine';
 
 import { fewAtATime } from '../whiteboards/media/natural.ts';
-import { LONGEST_REST_MS, PictureQueue, ReadPace, type Probe } from '../whiteboards/media/pictures.ts';
+import { LONGEST_REST_MS, PictureQueue, ReadPace, isPictureType, type Probe } from '../whiteboards/media/pictures.ts';
 
 import { engine } from './engine.ts';
 import { etagFor } from './etag.ts';
@@ -438,6 +438,8 @@ class Media {
   async #probe(mediaId: string, url: string): Promise<Probe> {
     try {
       const bytes = await engine.receive({ url, timeoutMs: transferTimeoutFor(this.#records[mediaId]?.size ?? 0) });
+      // Bytes of another type are no picture of a board's, whatever a browser would make of them.
+      if (!isPictureType(bytes.type)) return { kind: 'gone' };
       return { kind: 'bytes', url: URL.createObjectURL(bytes) };
     } catch (cause) {
       if (!(cause instanceof TransportError) || cause.kind !== 'problem') return { kind: 'failed' };
