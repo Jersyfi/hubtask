@@ -182,6 +182,31 @@ test('chromium: a vote shown at the end shows each person their own votes and ho
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: at 820 beside the open pane the session bar cuts none of a timer, an ended vote and private mode, its parts one under another (UC-CNV-05 check 4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true, width: 820, height: 1180 }]);
+  t.after(() => close(people));
+  const [{ page }] = people;
+  await page.locator('[data-board-sheet=session]').click();
+  const pane = page.locator('[data-board-part=session]');
+  await pane.getByRole('button', { name: 'Start the timer' }).click();
+  await pane.getByRole('button', { name: 'Start a vote' }).click();
+  await pane.getByRole('button', { name: 'End and show' }).click();
+  await pane.getByRole('switch', { name: 'New notes show their words only to the person who writes them' }).check();
+  const bar = sessionBar(page);
+  await bar.getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => document.querySelector('[data-board-session]')?.hasAttribute('data-stacked'), null, { timeout: 5_000 });
+  const cut = await bar.evaluate((element) => {
+    const room = element.getBoundingClientRect();
+    const parts = [...element.querySelectorAll('button, strong, [role=timer]')];
+    return parts.filter((part) => { const box = part.getBoundingClientRect(); return box.left < room.left || box.right > room.right + 0.5 || part.scrollWidth > part.clientWidth + 1; }).map((part) => part.textContent.trim() || part.getAttribute('aria-label'));
+  });
+  assert.deepEqual(cut, [], 'the session bar cuts these');
+  const [paneBox, barBox] = [await pane.boundingBox(), await bar.boundingBox()];
+  assert.ok(barBox.x + barBox.width <= paneBox.x, 'the session bar stands under the pane');
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and Take back while a vote runs (UC-CNV-05 check 5)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true, width: 390, height: 844 }]);

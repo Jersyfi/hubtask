@@ -25,10 +25,13 @@
     isLevel: boolean;
     /** Below the islands, a pane stands open at the same height: the bar centres beside it. */
     isBeside: boolean;
+    /** The width the bar may take where it stands; wider in one row, its parts stack. */
+    room: number;
+    /** The bar's width in one row, which decides whether it stands level. */
     width?: number;
   }
 
-  let { store, sessionState, presence, isLevel, isBeside, width = $bindable(0) }: Props = $props();
+  let { store, sessionState, presence, isLevel, isBeside, room, width = $bindable(0) }: Props = $props();
   const writable = $derived(store.writable);
   const voting = $derived(sessionState.voting);
   const remaining = $derived(sessionState.remaining);
@@ -105,8 +108,9 @@
   mode={privacy ? mode : undefined}
   isBelow={!isLevel}
   class={['island', !isLevel && isBeside && 'beside']}
+  {room}
   data-board-session
-  bind:width
+  bind:rowWidth={width}
 />
 
 <style>

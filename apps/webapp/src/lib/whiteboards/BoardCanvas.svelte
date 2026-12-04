@@ -114,6 +114,8 @@
     const { title, people, titleWidth, peopleWidth, sessionWidth } = store.islands;
     return !title || !people || isLevelWithIslands(store.view.width, sessionWidth, [titleWidth, peopleWidth], Math.min(title.offsetLeft, people.offsetLeft));
   });
+  const isSessionBeside = $derived(!!store.pane && store.pane !== 'frames' && !viewport.isCompact);
+  let sessionRoom = $state(0);
   /** The new board's sheet (scene wnew): open on a board just made and still empty. */
   store.isBeginning = untrack(() => isNew) && writable && saved.length === 0;
 
@@ -255,7 +257,9 @@
 
     <FramePager {store} />
 
-    <SessionStrip {store} {sessionState} {presence} isBeside={!!store.pane && store.pane !== 'frames' && !viewport.isCompact} isLevel={isSessionLevel} bind:width={store.islands.sessionWidth} />
+    <!-- The width the session bar may take where it stands: beside an open pane, or across the board. -->
+    <div class="session-room" bind:clientWidth={sessionRoom} aria-hidden="true" data-beside-pane={isSessionBeside && !isSessionLevel ? '' : undefined}></div>
+    <SessionStrip {store} {sessionState} {presence} isBeside={isSessionBeside} isLevel={isSessionLevel} room={viewport.isCompact ? 0 : sessionRoom} bind:width={store.islands.sessionWidth} />
 
     <FileHint {store} />
     {#if writable}<StepsIsland {store} />{/if}
@@ -305,6 +309,8 @@
     pointer-events: none;
   }
   .menu-room[data-beside-pane] { inset-inline-end: calc(var(--sp-200) + min(var(--layout-pane-width), 100% - 2 * var(--sp-200)) + var(--sp-100)); }
+  .session-room { position: absolute; inset-inline: var(--sp-200); block-size: 0; pointer-events: none; }
+  .session-room[data-beside-pane] { inset-inline-end: calc(3 * var(--sp-200) + min(var(--layout-pane-width), calc(100% - 2 * var(--sp-200)))); }
   /* Following someone: a frame in their colour round the board (W-5). */
   .stage.following { box-shadow: inset 0 0 0 var(--bw-ring) var(--follow); }
 
