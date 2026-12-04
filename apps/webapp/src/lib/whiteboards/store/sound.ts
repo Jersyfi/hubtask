@@ -28,6 +28,15 @@ export function toneTimes(count: number, tone: number, gap: number): { start: nu
 }
 
 /** Whether this device plays the sound: on unless it was turned off here. */
+/** `localStorage` where it can be reached; nothing where reaching it throws (storage blocked). */
+export function soundStorage(): Storage | undefined {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 export function isSoundOn(store: Pick<Storage, 'getItem'> | undefined): boolean {
   try { return store?.getItem(SOUND_KEY) !== 'off'; } catch { return true; }
 }

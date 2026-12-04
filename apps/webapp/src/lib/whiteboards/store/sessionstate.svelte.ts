@@ -16,7 +16,7 @@ import { actor } from '../../data/account.svelte.ts';
 import { voterKey } from '../../data/whiteboards.svelte.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
 import { t } from '../../i18n/i18n.svelte.ts';
-import { TimerSound, isSoundOn, keepSound } from './sound.ts';
+import { TimerSound, isSoundOn, keepSound, soundStorage } from './sound.ts';
 
 /** How often a running timer is read again, in milliseconds. */
 const TICK = 250;
@@ -31,7 +31,7 @@ export class SessionState {
   /** The counts this device draws on the objects, and whether they are its person's own. */
   shown = $state<ReturnType<Facilitation['shownTo']>>({ counts: new Map(), isOwn: false });
   /** Whether this device plays the timer's sound. */
-  isSoundOn = $state(isSoundOn(globalThis.localStorage));
+  isSoundOn = $state(isSoundOn(soundStorage()));
   readonly sound = new TimerSound();
   now = $state(Date.now());
   /** The session pane's choices for the next vote and timer. */
@@ -133,6 +133,6 @@ export class SessionState {
 
   setSound(isOn: boolean): void {
     this.isSoundOn = isOn;
-    keepSound(globalThis.localStorage, isOn);
+    keepSound(soundStorage(), isOn);
   }
 }
