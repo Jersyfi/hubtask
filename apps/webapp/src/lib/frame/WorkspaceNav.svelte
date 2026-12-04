@@ -61,7 +61,7 @@
   import { actor } from '../data/account.svelte.ts';
   import { requestsPath } from '../data/agents.ts';
   import { myApprovalsPath } from '../data/approvals.svelte.ts';
-  import { holds, holdsHere, hubCreationHere, mayReadWorkspace, reachesAdministrationArea, roleOrder } from '../data/capability.svelte.ts';
+  import { holds, holdsHere, hubCreationHere, reachesAdministrationArea, roleOrder } from '../data/capability.svelte.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
   import { containers } from '../data/containers.svelte.ts';
   import { emergencyNotices } from '../data/emergencynotices.svelte.ts';
@@ -90,7 +90,6 @@
   import { stars } from '../data/stars.svelte.ts';
   import { isStarred } from '../data/stars.ts';
   import { boardsPath } from '../data/whiteboards.svelte.ts';
-  import { workspace } from '../data/workspace.svelte.ts';
   import { defaultName, messages, t } from '../i18n/i18n.svelte.ts';
   import {
     COLLECTIONS_FILTER_FROM,
@@ -159,13 +158,7 @@
 
   const workspaceOn = $derived(manifest.value?.modules_on);
   const hasJumble = $derived(holdsHere('READ') === true);
-  // Whether the workspace offers private hubs decides *My notes* (UC-DOC-19 check 2).
-  // Read only by whoever may read the workspace, as the frame reads it (a guest of one hub may not).
-  $effect(() => {
-    if (mayReadWorkspace() !== true) return;
-    return untrack(() => workspace.open());
-  });
-  const topRows = $derived(forYou({ hasJumble, modulesOn: workspaceOn, besideBar: !hasForYou || step !== undefined, hasOwnNotes: workspace.ownNotesOffered }));
+  const topRows = $derived(forYou({ hasJumble, modulesOn: workspaceOn, besideBar: !hasForYou || step !== undefined }));
   const footRows = $derived(foot({ isAdministrationReachable: reachesAdministrationArea() === true }));
 
   // What waits for the reader's yes - approvals, held agent acts, page reviews (§2.2).

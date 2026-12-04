@@ -615,15 +615,12 @@ export function primary(options: {
   readonly hasCapture?: boolean;
   /** The modules switched on (`modules_on`); a place of a module that is off is not drawn. */
   readonly modulesOn?: readonly string[];
-  /** The workspace offers private hubs, so the reader has notes of their own (UC-DOC-19 check 2). */
-  readonly hasOwnNotes?: boolean;
 }): readonly Destination[] {
   const on = options.modulesOn ?? [];
   return DESTINATIONS.filter(
     (destination) =>
       destination.group === 'primary' &&
       (destination.id !== 'jumble' || options.hasJumble) &&
-      (destination.id !== 'notes' || options.hasOwnNotes === true) &&
       (!destination.module || on.includes(destination.module)) &&
       (destination.target.kind !== 'capture' || options.hasCapture === true),
   );
