@@ -98,7 +98,7 @@ export type Pane = 'session' | 'comments' | 'history' | 'links' | 'frames' | 'ex
 
 /**
  * The account a new board's report is kept under. At a page load the board may stand before the
- * account is read; the account last signed in on this device is the same one then.
+ * account is read; until then the account last signed in on this device stands for it.
  */
 const handing = () => actor.account?.id ?? platform.lastAccount();
 

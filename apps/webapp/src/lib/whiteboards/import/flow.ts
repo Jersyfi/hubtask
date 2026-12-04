@@ -294,7 +294,7 @@ export class ImportFlow {
     return conversion ? overflowOf(conversion, this.#host.room(this.state.target)) : undefined;
   }
 
-  /** *Put on the board* or *Make the board*. */
+  /** *Bring in* or *Make the whiteboard*. */
   async put(): Promise<void> {
     const { conversion, file } = this.state;
     if (!conversion || !file || this.state.isPutting || this.overflow()) return;
