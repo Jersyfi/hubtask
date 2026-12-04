@@ -33,7 +33,7 @@ test('without a tree parent the parent in another place, else none', () => {
   assert.deepEqual(cardParentOf({ parent_id: null }, [], false), { variant: 'none' });
 });
 
-// Finding 38 of S13's coherence review: a column named by a level shows a parent of that level; a
+// A column named by a level shows a parent of that level; a
 // feature whose capability was skipped names no epic under CAPABILITY.
 test('a parent of another level than the column\'s is not shown in it', () => {
   const epic = cardParentOf({ parent_id: EPIC }, heads, false);

@@ -143,7 +143,7 @@
       </section>
     {/each}
     <div class="tours">
-      <!-- *again* only once the account took it (S13 choice 921): a newcomer starts it here first. -->
+      <!-- *again* only once the account took it: a newcomer starts it here first. -->
       <Button icon="compass" onclick={takeTour}>{t(actor.account?.onboarding_completed_at ? 'app.help.tour_again' : 'app.help.tour')}</Button>
       {#if productRow && onproducttour}
         <Button icon="compass" data-product-tour={productRow.module} onclick={() => takeProductTour(productRow.module)}>

@@ -151,8 +151,8 @@ export function estimateSum(entries: readonly { readonly estimate?: { readonly u
 
 /**
  * Whether an entry of this level may stand under one of another level here: some rung of the
- * ladder holds it. A card of a top level says nothing of a parent it does not have (#s10c, S13's
- * findings 30 and 24), a level that only nests in itself (Kanban's cards) included.
+ * ladder holds it. A card of a top level says nothing of a parent it does not have (#s10c), a
+ * level that only nests in itself (Kanban's cards) included.
  */
 export function hasLevelAbove(ladder: readonly LadderLevel[], level: string | null | undefined): boolean {
   if (!level || !ladder.some((rung) => rung.key === level)) return true;

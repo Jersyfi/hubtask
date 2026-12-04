@@ -90,7 +90,7 @@ test('chromium: an account that has seen the product meets no mark on its home',
   assert.deepEqual(failures, []);
 });
 
-// S13 choice 921: the base tour never taken holds no product's mark back, and Help offers the tour
+// The base tour never taken holds no product's mark back, and Help offers the tour
 // as a first one.
 test('chromium: a newcomer who never took the base tour meets the product\'s mark, and Help says Take the tour', async (t) => {
   const browser = await sharedChromium(t);

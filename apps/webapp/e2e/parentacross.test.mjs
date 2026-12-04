@@ -346,7 +346,7 @@ test('chromium: offline the field Parent says why and offers nothing; nothing is
   await page.context().setOffline(false);
 });
 
-// S13 choice 893: a place's own name for a level carries its own plural, and the section reads it.
+// A place's own name for a level carries its own plural, and the section reads it.
 test('chromium: an epic\'s children stand under the plural the place gave its own name for their level (UC-WRK-47 check 5, scene #s7)', async (t) => {
   const ladder = APP.structure.settings.ladder.map((rung) => (rung.key === 'story' ? { ...rung, name: 'Kundenwunsch', plural_name: 'Kundenwünsche' } : rung));
   const app = { ...APP, structure: { ...APP.structure, settings: { ...APP.structure.settings, ladder } } };
@@ -401,7 +401,7 @@ test('chromium: an epic\'s stories stand under their level\'s name with a bar an
   assert.equal(await section.getByRole('progressbar', { name: '2 of 3' }).count(), 1, 'the bar, named by the count');
   assert.match(await section.locator('header').first().textContent(), /Stories\s*2 of 3/, 'the count in words');
   const mark = page.getByRole('navigation', { name: /^Sections of / }).getByRole('link', { name: /^Stories/ });
-  assert.match((await mark.textContent()).replace(/\s+/g, ' ').trim(), /^Stories\s*2 of 3$/, 'the jump mark names and counts as the heading does (S13 finding 8)');
+  assert.match((await mark.textContent()).replace(/\s+/g, ' ').trim(), /^Stories\s*2 of 3$/, 'the jump mark names and counts as the heading does');
   await section.getByRole('link', { name: 'Store the card token safely' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(errors(), []);
 });
@@ -508,7 +508,7 @@ test('chromium: the portfolio\'s saved view of its one level, whose parts stand 
   assert.equal(await main.getByText('Progress, from its parts').count(), 1, 'the view naming the one level is #s8\'s list');
   assert.ok(asked.some((expand) => expand.split(',').includes('parts_in')), 'the list asks the parts\' places');
   assert.equal(await main.getByRole('progressbar', { name: '0 of 3' }).count(), 1, 'its progress for this reader');
-  // One tab per name: the place's own list keeps its name beside the saved view of the same level (S13 finding 28).
+  // One tab per name: the place's own list keeps its name beside the saved view of the same level.
   assert.equal(await main.getByRole('link', { name: 'Initiatives with progress' }).count(), 1, 'two tabs carry the view\'s name');
   assert.deepEqual(errors(), []);
 });
@@ -563,10 +563,10 @@ test('chromium: the roadmap by initiative draws each initiative\'s parts below i
   const order = await chart.locator('[data-row]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-row')));
   assert.deepEqual(order.filter((id) => [INITIATIVE_ID, CHECKOUT.id, QUIET.id, quietPart.id].includes(id)), [INITIATIVE_ID, CHECKOUT.id, QUIET.id, quietPart.id], 'each part stands below its initiative');
   assert.equal(await partRow.getByText(HUB.name, { exact: true }).count(), 1, 'the part names its hub');
-  // The hub as its small tile after the part's full title, never a chip cut to a few letters (S13 finding 9).
+  // The hub as its small tile after the part's full title, never a chip cut to a few letters (#s8).
   assert.equal(await partRow.locator('.place').getAttribute('title'), HUB.name, 'the part\'s hub is no tile');
   assert.equal(await partRow.locator('.tag').count(), 0, 'the hub stands as a cut chip');
-  // *Bars: Initiatives*: the roadmap draws the level a person picks (S13 finding 10).
+  // *Bars: Initiatives*: the roadmap draws the level a person picks (#s8).
   const bars = page.getByRole('button', { name: 'Bars: Initiatives', exact: true });
   assert.equal(await bars.count(), 1, 'no Bars control names the level drawn');
   await bars.click();

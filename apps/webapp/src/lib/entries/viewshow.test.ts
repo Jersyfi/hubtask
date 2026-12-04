@@ -89,7 +89,7 @@ test('a level is drawn by the place\'s name, its own symbol, or its shape\'s', (
 });
 
 
-// Findings 38 and 8 of S13's coherence review: a place that calls a level by the level's own name
+// A place that calls a level by the level's own name
 // counts it by the level's plural; a place's own name, and a system level's word, stay plural too.
 test('a level the place names by its own name is counted by its plural; a system level by its shape\'s', () => {
   const ladder = [rung('features', 'TASK', { name: 'Feature' }), rung('task', 'TASK', { name: 'Story' }), rung('work_package', 'WORK_PACKAGE')];
@@ -101,7 +101,7 @@ test('a level the place names by its own name is counted by its plural; a system
   assert.deepEqual(showChoices(ladder, levels, 'en', t).map((each) => each.label), ['Features', 'Story', 'app.view.show_plural{"shape":"WORK_PACKAGE"}']);
 });
 
-// Choice 893 of S13: a place's own name carries its own plural (#s7 *Sub-tasks 2 of 3*), first over
+// A place's own name carries its own plural (#s7 *Sub-tasks 2 of 3*), first over
 // every other; without one it falls back as before.
 test('a rung\'s own plural names the level here before any other', () => {
   const ladder = [rung('task', 'TASK', { name: 'Story', plural_name: 'Stories' }), rung('work_package', 'WORK_PACKAGE', { name: 'Teilaufgabe', plural_name: 'Teilaufgaben' }), rung('features', 'TASK', { name: 'Feature', plural_name: '  ' })];
@@ -114,7 +114,7 @@ test('a rung\'s own plural names the level here before any other', () => {
   assert.deepEqual(showChoices(ladder, levels, 'en', t).map((each) => each.label), ['Stories', 'Teilaufgaben', 'Features']);
 });
 
-// Findings 38 and 44: a row adds what its own level holds on the ladder, not what its shape may.
+// A row adds what its own level holds on the ladder, not what its shape may.
 test('the rungs below a level are its children on the ladder; a level the ladder names no children for keeps the shapes\' answer', () => {
   const ladder = [rung('epics', 'TASK', { children: ['task'] }), rung('task', 'TASK', { name: 'Story', children: ['work_package'] }), rung('work_package', 'WORK_PACKAGE', { children: [] })];
   assert.deepEqual(childRungsOf(ladder, 'epics')?.map((each) => each.key), ['task'], 'an epic holds stories, not sub-tasks');
@@ -155,7 +155,7 @@ test('a ladder of one level that tops the rank or names children is #s8\'s level
   assert.equal(portfolioLevelOf(ladder, [level('epic', 'TASK'), level('initiative', 'TASK', { children: ['epic'] })], ''), 'initiative', 'a level with children');
   assert.equal(portfolioLevelOf([rung('task', 'TASK')], [level('task', 'TASK')], ''), undefined, 'a list of tasks alone');
   const own = { system: true, children: ['work_package'] };
-  assert.equal(portfolioLevelOf([rung('task', 'TASK', { name: 'Card' })], [level('task', 'TASK', own), level('work_package', 'WORK_PACKAGE', { system: true })], ''), undefined, 'Kanban\'s one rung of cards (S13 finding 25)');
+  assert.equal(portfolioLevelOf([rung('task', 'TASK', { name: 'Card' })], [level('task', 'TASK', own), level('work_package', 'WORK_PACKAGE', { system: true })], ''), undefined, 'Kanban\'s one rung of cards');
   assert.equal(portfolioLevelOf([...ladder, rung('epic', 'TASK')], ranked, ''), undefined, 'a ladder of two');
 });
 
@@ -167,7 +167,7 @@ test('a board that shows no level reads the ladder\'s board level; a list, a cho
   assert.equal(boardReadLevel(ladder.slice(1, 2), undefined, 'KANBAN'), undefined);
 });
 
-// Finding 27 of S13's coherence review: the classic project's log stands beside the plan's outline.
+// The classic project's log stands beside the plan's outline.
 test('the outline numbers the levels from a nesting rung down, never a level beside it', () => {
   const ladder = [
     rung('task', 'TASK', { name: 'Phase', nests: 3, children: ['work_package'] }),
@@ -179,7 +179,7 @@ test('the outline numbers the levels from a nesting rung down, never a level bes
   assert.equal(outlineLevelsOf([rung('task', 'TASK', { children: [] })]).size, 0, 'a ladder that nests nowhere numbers nothing');
 });
 
-// S13's finding 30, rest: a plain list's cards carry no *No parent*, its top level has none above.
+// A plain list's cards carry no *No parent*, its top level has none above.
 test('a level has one above where a rung holds it; a level unknown to the ladder is left to the answer', () => {
   const plain = [rung('task', 'TASK', { children: ['work_package', 'activity'] }), rung('work_package', 'WORK_PACKAGE', { children: ['activity'] }), rung('activity', 'ACTIVITY', { children: [] })];
   assert.equal(hasLevelAbove(plain, 'task'), false, 'the top level of a plain list');
@@ -190,7 +190,7 @@ test('a level has one above where a rung holds it; a level unknown to the ladder
   assert.equal(hasLevelAbove(plain, undefined), true);
 });
 
-// S13's finding 5, rest: the group head's sum of points (#s6).
+// The group head's sum of points (#s6).
 test('a group\'s estimates add up in their one unit, and sizes or mixed units add up to nothing', () => {
   const points = (value: number) => ({ estimate: { unit: 'POINTS', value } });
   assert.deepEqual(estimateSum([points(5), points(8), { estimate: null }, {}]), { unit: 'POINTS', value: 13 });

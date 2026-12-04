@@ -294,7 +294,7 @@ test('chromium: a hub\'s Settings → Products says where it started, Lists and 
 });
 
 // #s10f draws no *Reset* on a product the hub does not use: there it would only switch the product
-// on, which its switch does (S13 finding 6). Reset stays where it changes what the hub uses (choice 903).
+// on, which its switch does. Reset stays where it changes what the hub uses (UC-WRK-50 check 13).
 test('chromium: a product switched off here and allowed by the workspace offers its switch, no Reset', async (t) => {
   const walk = await hubProducts(await sharedChromium(t), { goalsOffHere: true });
   t.after(walk.close);

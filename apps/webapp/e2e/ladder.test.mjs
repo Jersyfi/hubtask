@@ -137,7 +137,7 @@ test('chromium: a hub adds a level of the workspace in its place and names one f
   assert.equal(await field.evaluate((element) => element === document.activeElement), true, 'the field takes the focus');
   await page.keyboard.type('Ticket');
   assert.deepEqual(await rungNames(ladderBox), ['Epic', 'Feature', 'Ticket', 'Sub-task']);
-  // Its plural beside the name (S13 choice 893), for a child section and a group's count.
+  // Its plural beside the name (#s7), for a child section and a group's count.
   await page.getByRole('textbox', { name: 'Plural of Ticket here' }).fill('Tickets');
 
   await saved(page, () => page.getByRole('button', { name: 'Save', exact: true }).click());
@@ -149,7 +149,7 @@ test('chromium: a hub adds a level of the workspace in its place and names one f
   assert.deepEqual(errors(), []);
 });
 
-test('chromium: the types table names each type\'s level as the ladder names it, and a level\'s own type by its shape\'s word, never twice (#s4, S13 finding 33)', async (t) => {
+test('chromium: the types table names each type\'s level as the ladder names it, and a level\'s own type by its shape\'s word, never twice (#s4)', async (t) => {
   // As Scrum's hub: the system task level is called Story here, and the type Story stands on it.
   const hub = { ...HUB, id: '01a0e2e0-0000-7000-8000-0000000048f1' };
   const ladder = [{ key: 'epic', shape: 'TASK', name: null, standalone: true, nests: 0, board: false }, { key: 'task', shape: 'TASK', name: 'Story', standalone: true, nests: 0, board: true }];
@@ -182,7 +182,7 @@ test('chromium: a collection starts its ladder from a preset, and names the task
   assert.deepEqual(sent[0].body.settings.ladder.map((rung) => rung.key), ['task', 'work_package', 'activity']);
 });
 
-// S13 finding 32: the hub's ladder came from the template it took (the record *Started from* reads),
+// The hub's ladder came from the template it took (the record *Started from* reads),
 // so its source is that template, chosen; changed since, it is the hub's own.
 const TEMPLATE_LADDER = [
   { key: 'epic', shape: 'TASK', name: null, done_name: null, children: ['story'], standalone: true, nests: 0, board: false },

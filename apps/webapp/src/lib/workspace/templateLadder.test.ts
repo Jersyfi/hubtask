@@ -50,7 +50,7 @@ test('a template without a ladder draws none, and an unnamed system level takes 
   assert.equal(ladderOf(shipped('bug_tracking'), words)[0]?.name, '[TASK]');
 });
 
-// S13 finding 32: a hub's ladder reads *From a template: Scrum team* while it is the ladder Scrum's
+// A hub's ladder reads *From a template: Scrum team* while it is the ladder Scrum's
 // hub part gave it - in the workspace's words or the template's - and the hub's own once changed.
 test('a hub holds a template\'s ladder while nothing in it changed since', () => {
   const scrum = shipped('scrum_team');

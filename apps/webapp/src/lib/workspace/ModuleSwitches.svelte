@@ -62,7 +62,7 @@
   const place = $derived(hubId ? 'HUB' : 'WORKSPACE');
   /** Whom may shape the workspace is offered its switches; anybody else reads them as words (P-05). */
   const shapes = $derived(holdsHere('STRUCTURE') === true);
-  /** Whether *Reset* would change what the place uses (choice 900 of the levels record). */
+  /** Whether *Reset* would change what the place uses (UC-WRK-50 check 13), not only switch it on. */
   const resets = (state: ModuleState): boolean =>
     shapes && !state.locked_by && isSetHere(state, place)
     && (place === 'HUB' ? state.on !== (manifest.value?.modules_on ?? []).includes(state.module) : !state.on);

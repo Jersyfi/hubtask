@@ -70,7 +70,7 @@ test('the tour looks for its collection in the hub the starter made first, then 
   assert.deepEqual(hubsInTourOrder(['general'], 'gone'), ['general'], 'a hub no longer listed is not walked');
 });
 
-// Concept §7.8 and S13 finding 19: in a workspace full of levels the levels step opens an entry of
+// Concept §7.8: in a workspace full of levels the levels step opens an entry of
 // a collection with levels, never the first list's empty *Show what is inside*.
 test('the levels step opens an entry of a collection with levels where the first collection has none or no entry', () => {
   const empty = stepsFor({ collectionId: 'first', hasJumble: false, hasLevels: true, levelsItemId: 'epic' });

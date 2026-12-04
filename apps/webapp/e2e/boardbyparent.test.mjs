@@ -217,7 +217,7 @@ test('chromium: stories laned by their epic, each head the epic with its state a
 });
 
 // Scaled agile's programme board: the stories' columns are their own workflow's, and a lane's head
-// is a feature running another (S13's second live check). Its status is named by that workflow.
+// is a feature running another workflow. Its status is named by that workflow.
 test('chromium: a lane\'s head names its epic\'s status by the workflow its own type runs, not the cards\' (#s5)', async (t) => {
   const shape = (statuses) => ({ statuses: statuses.map(([key, name, category]) => ({ key, name, category, color_token: 'label-blue' })), steps: [] });
   const flow = (key, name, statuses) => ({ key, system: false, name, published: shape(statuses), draft: null, published_at: null, version: 1 });
@@ -442,7 +442,7 @@ test('chromium: not laned, the parents\' read continues past its first page, so 
   assert.deepEqual(errors(), []);
 });
 
-// The epic tops the ladder: one without a parent elsewhere draws no chip (S13 choice 898).
+// The epic tops the ladder: one without a parent elsewhere draws no chip.
 test('chromium: a board of epics shows each epic\'s parent in another place, and no chip where it has none (UC-WRK-49 check 4, scene #s6e)', async (t) => {
   CHECKOUT.part_of = { id: '01a0e2e0-0000-7000-8000-0000000059a1', available: true, title: 'Faster checkout everywhere', collection_id: '01a0e2e0-0000-7000-8000-0000000059a2', type: 'TASK', level: 'initiative' };
   CHECKOUT.progress = { done: 5, total: 8 };

@@ -39,7 +39,7 @@ test('the first visit is marked on a product home not yet seen, while neither th
   assert.equal(marksFirstVisit('SERVICE_DESK', undefined, free), false);
   assert.equal(marksFirstVisit('SERVICE_DESK', {}, { ...free, baseTourOpen: true }), false);
   assert.equal(marksFirstVisit('SERVICE_DESK', {}, { ...free, baseTourMayStart: false }), false);
-  // A newcomer who never takes the base tour still finds each product's mark (S13 choice 921).
+  // A newcomer who never takes the base tour still finds each product's mark.
   assert.equal(marksFirstVisit('TIME', { products_seen: ['SERVICE_DESK'] }, { baseTourOpen: false, baseTourMayStart: true }), true);
 });
 

@@ -88,7 +88,7 @@ test('the cards carry the catalogue\'s marks and cores (#s10g)', () => {
   assert.equal(core('WHITEBOARD'), 'Boards — the live canvas, drawing together, templates, entry cards; history, export, files, backlinks');
 });
 
-// S13 finding 7: *Administration → Products* in #s10h's order, whatever order the server answers.
+// *Administration → Products* in #s10h's order, whatever order the server answers.
 test('the products stand in #s10h\'s order: Workflows, Wiki, Posts, Planning', () => {
   const answered = (['PLANNING', 'KNOWLEDGE', 'AGENTS', 'POSTS', 'WORKFLOWS', 'TIME'] as const).map((module) => ({ module }));
   assert.deepEqual(inProductOrder(answered).map((state) => state.module), ['WORKFLOWS', 'KNOWLEDGE', 'POSTS', 'PLANNING', 'TIME', 'AGENTS']);

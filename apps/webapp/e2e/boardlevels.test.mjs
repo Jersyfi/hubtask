@@ -296,7 +296,7 @@ for (const level of ['COLUMNS', 'WORKFLOW']) {
     assert.ok(Math.abs(c.height - m.height) < 1, `the chip is ${c.height} px beside a ${m.height} px mark`);
   });
 
-  // #s6 and #s9 at 390 (S13 finding 46): the title takes the row's width beside the mark, the chip
+  // #s6 and #s9 at 390: the title takes the row's width beside the mark, the chip
   // stands under it on the meta line beside the key (UC-WRK-45 check 9).
   test(`chromium: ${tier} - at 390 px a row holds mark and title on one line, the chip under the title; the chip opens the sheet`, async (t) => {
     const browser = await sharedChromium(t);

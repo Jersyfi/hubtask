@@ -850,7 +850,7 @@ test('chromium 1280: the affected items are named as their jump mark, both with 
 });
 
 // The place's own products answer after the entry: until then nothing the place may rule out is
-// asked, so Goals and Assets, on in the workspace and off here, are never asked (S13 finding 16).
+// asked, so Goals and Assets, on in the workspace and off here, are never asked.
 test('chromium 1280: an entry asks nothing of Goals or Assets where its place has them off, even before the place answers', { timeout: 60_000 }, async () => {
   const asked = [];
   let release;

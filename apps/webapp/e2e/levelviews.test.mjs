@@ -329,9 +329,8 @@ test('chromium: a saved view of the stories by the epic level groups them by the
   assert.deepEqual(errors(), []);
 });
 
-// The chips over a saved view say each field and value by its name, never a key (S13 findings 23,
-// 26 and 27): a type by its name, a stored NOT around a level and a parent that is not none, in
-// English and in German.
+// The chips over a saved view say each field and value by its name, never a key: a type by its
+// name, a stored NOT around a level and a parent that is not none, in English and in German.
 test('chromium: a saved view\'s chips name the field and the value, a negated one with not, in the reader\'s language', async (t) => {
   const kind = {
     key: 'bug', level: 'TASK', level_key: 'story', system: false, name: 'Bug', description: '', icon: 'bug', color_token: 'red',
@@ -393,7 +392,7 @@ test('chromium: Backlog by epic shows each story\'s points in a Points column wh
   assert.equal((await cellOf(STORIES[0].id).innerText()).trim(), '5', 'points as a number');
   assert.equal((await cellOf(STORIES[1].id).innerText()).trim(), 'M', 'a size by its letter');
   const headOf = (title) => page.locator('.parent-head').filter({ hasText: title }).locator('.cell[data-field="estimate"]');
-  assert.equal((await headOf('Checkout redesign').innerText()).trim(), '5 points', 'the epic\'s head adds up its stories\' points (S13 finding 5)');
+  assert.equal((await headOf('Checkout redesign').innerText()).trim(), '5 points', 'the epic\'s head adds up its stories\' points (#s6)');
   assert.equal((await headOf('Offline mode').innerText()).trim(), '', 'a size adds up to nothing');
   assert.deepEqual(errors(), []);
 
@@ -406,7 +405,7 @@ test('chromium: Backlog by epic shows each story\'s points in a Points column wh
   assert.equal(quiet.reads.some((body) => body.expand?.includes('estimate')), false, 'no estimate is asked where the option is off');
 });
 
-test('chromium: 390 × 844 — Backlog by epic keeps the sum of the points on the epic\'s head (UC-WRK-49 check 7, S13 finding 2)', async (t) => {
+test('chromium: 390 × 844 — Backlog by epic keeps the sum of the points on the epic\'s head (UC-WRK-49 check 7)', async (t) => {
   const view = {
     id: '01a0e2e0-0000-7000-8000-0000000049a5', key: 'backlog_by_epic', scope_type: 'COLLECTION', scope_id: APP.id, owner_id: ACCOUNT.id,
     name: 'Backlog by epic', layout: 'LIST_COLLAPSED', query: { scope_container_id: APP.id, filter: { field: 'level', op: 'EQ', value: 'story' } },
@@ -454,7 +453,7 @@ test('chromium: sub-tasks grouped by the epic two levels up, a level above (UC-W
   assert.deepEqual(errors(), []);
 });
 
-test('chromium: each row adds the level its own level holds on the ladder, an epic a story and only a story a sub-task (#s6, S13 findings 38 and 44)', async (t) => {
+test('chromium: each row adds the level its own level holds on the ladder, an epic a story and only a story a sub-task (#s6)', async (t) => {
   const { page, errors } = await collection(t);
   const inside = (name) => page.getByRole('button', { name, exact: true });
   await inside('Add Story inside Checkout redesign').waitFor({ state: 'attached', timeout: 5_000 });
@@ -463,7 +462,7 @@ test('chromium: each row adds the level its own level holds on the ladder, an ep
   assert.deepEqual(errors(), []);
 });
 
-test('chromium: the tree numbers the outline from the level that nests, and a level beside it stands unnumbered (#s9, S13 finding 27)', async (t) => {
+test('chromium: the tree numbers the outline from the level that nests, and a level beside it stands unnumbered (#s9)', async (t) => {
   // As the classic project's phases nest and its RAID log stands beside them: here the epics nest
   // and the stories stand beside, holding nothing.
   const ladder = [
@@ -480,7 +479,7 @@ test('chromium: the tree numbers the outline from the level that nests, and a le
   assert.deepEqual(errors(), []);
 });
 
-test('chromium: 390 × 844 — a numbered row drops its indent, which its number says, and a long word breaks at a syllable (#s9, S13 finding 51)', async (t) => {
+test('chromium: 390 × 844 — a numbered row drops its indent, which its number says, and a long word breaks at a syllable (#s9)', async (t) => {
   const ladder = [
     { key: 'epic', shape: 'TASK', name: null, children: ['story'], standalone: true, nests: 1, board: false },
     { key: 'story', shape: 'TASK', name: null, children: ['sub_task'], standalone: true, nests: 0, board: true },
@@ -507,7 +506,7 @@ test('chromium: 390 × 844 — a numbered row drops its indent, which its number
   assert.deepEqual(errors(), []);
 });
 
-test('chromium: 390 × 844 — a title takes the language it is written in, the workspace\'s where the entry states none, so it hyphenates by that language in an English session (#s9, S13 finding 51)', async (t) => {
+test('chromium: 390 × 844 — a title takes the language it is written in, the workspace\'s where the entry states none, so it hyphenates by that language in an English session (#s9)', async (t) => {
   const french = STORIES[0].id;
   const was = STORIES[0].content_language;
   STORIES[0].content_language = 'fr';
@@ -543,7 +542,7 @@ test('chromium: in a place with levels every row carries its level\'s tile, its 
 });
 
 // #s5 and #s6 draw a row's tile as its type's own (a story's bookmark, a bug's bug); a type without
-// its own look keeps the level's (S13 finding 1).
+// its own look keeps the level's.
 test('chromium: a row whose type has its own icon and colour wears them as its tile, the others their level\'s', async (t) => {
   const bug = {
     key: 'bug_kind', level: 'WORK_PACKAGE', level_key: 'sub_task', system: false, name: 'Bug', description: '', icon: 'bug', color_token: 'red',
@@ -798,7 +797,7 @@ test('chromium: sub-tasks grouped by their epic name each one\'s story in a Stor
   assert.deepEqual(errors(), []);
 });
 
-// S13 finding 38: where the ladder lets an epic hold a sub-task directly, the story between is
+// Where the ladder lets an epic hold a sub-task directly, the story between is
 // skipped; the Story column names no epic for that sub-task.
 test('chromium: a sub-task whose story was skipped names no parent in the Story column (UC-WRK-49 check 4, scene #s6c)', async (t) => {
   const ladder = [{ ...SCRUM_APP.structure.settings.ladder[0], children: ['story', 'sub_task'] }, ...SCRUM_APP.structure.settings.ladder.slice(1)];
@@ -815,7 +814,7 @@ test('chromium: a sub-task whose story was skipped names no parent in the Story 
   assert.deepEqual(errors(), []);
 });
 
-// S13 finding 38: a view of one level adds that level at its foot, by its first type, and names it,
+// A view of one level adds that level at its foot, by its first type, and names it,
 // never the level of the collection's top.
 test('chromium: the foot of a view of sub-tasks adds a sub-task and says so; without a type it says Entry (#s6)', async (t) => {
   const kind = {
@@ -905,7 +904,7 @@ test('chromium: the stories by epic, each head with the sum of the points and th
 test('chromium: everything as a tree is exported as CSV at every depth, each row named by its level; one level shown, that level (UC-WRK-47 check 7, the CSV)', async (t) => {
   const { page, errors } = await collection(t);
   const exported = [];
-  // The level's name is the server's last column (S2's export); the walk hands the file over as answered.
+  // The level's name is the server's last column; the walk hands the file over as answered.
   const csv = 'id,title,level_name\n1,Checkout redesign,Epic\n2,Pay with a saved card,Story\n3,Card picker sheet,Sub-task\n';
   await page.route('**/api/v1/items:export', (route) => {
     exported.push(route.request().postDataJSON());
@@ -955,7 +954,7 @@ const firstOf = (key, rows, limit, parentHead) => ({
 /** The leaf a continuation names its group by, beside the level. */
 const groupLeafOf = (filter) => (filter?.nodes ?? []).find((node) => node.field === 'parent');
 
-// Finding 970: the groups read by *Show more groups* draw their rows under their heads, not their heads alone.
+// The groups read by *Show more groups* draw their rows under their heads, not their heads alone.
 test('chromium: stories grouped by their epic beyond 200 epics: the next groups come with their stories (UC-WRK-49 check 2)', async (t) => {
   const epics = Array.from({ length: 202 }, (_, n) => pagedEpic(n + 1));
   const stories = epics.map((epic, n) => pagedStory(n + 1, epic));
@@ -983,7 +982,7 @@ test('chromium: stories grouped by their epic beyond 200 epics: the next groups 
   assert.deepEqual(errors(), []);
 });
 
-// Premise 969: a group with more stories than its first page offers the rest, a page at a time; the
+// A group with more stories than its first page offers the rest, a page at a time; the
 // parents out of sight are one group no leaf can name, so it offers none.
 test('chromium: a group of 260 stories shows its first page and *Show more* brings the next stories of that epic (UC-WRK-49 check 2)', async (t) => {
   const many = Array.from({ length: 260 }, (_, n) => pagedStory(n + 1, CHECKOUT));
