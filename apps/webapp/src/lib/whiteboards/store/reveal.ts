@@ -34,15 +34,16 @@ export function fitInRoom(view: Viewport, area: Box, room: Box): Viewport {
 
 /**
  * The view that shows what a board opens with or what an import brought: whole and centred in the
- * room, never larger than its own size. A room narrower than half the stage (a pane beside a narrow
- * stage) shows too little to read, so there the whole stage is used; a sheet from the foot keeps
- * the room above it, since what lies under the sheet is not seen at all.
+ * room, never larger than its own size. What does not fit at its own size beside a pane that
+ * leaves less than half the stage would be too small to read there, so it takes the whole stage;
+ * a sheet from the foot always keeps the room above it, since what lies under it is not seen.
  */
 export function fitShown(view: Viewport, area: Box, room: Box): Viewport {
-  const isUseful = (room.right - room.left) * 2 >= view.width;
+  const inRoom = fitInRoom(view, area, room);
+  const isNarrow = (room.right - room.left) * 2 < view.width;
   // design-system-lint-ignore: a box on the stage, in its own pixels.
-  const within = isUseful ? room : { left: 0, top: 0, right: view.width, bottom: view.height };
-  const fitted = fitInRoom(view, area, within);
+  const within = inRoom.zoom < 1 && isNarrow ? { left: 0, top: 0, right: view.width, bottom: view.height } : room;
+  const fitted = within === room ? inRoom : fitInRoom(view, area, within);
   if (fitted.zoom <= 1) return fitted;
   // At its own size, its middle at the room's middle.
   return { ...view, zoom: 1, x: (area.left + area.right) / 2 - (within.left + within.right) / 2, y: (area.top + area.bottom) / 2 - (within.top + within.bottom) / 2 };
