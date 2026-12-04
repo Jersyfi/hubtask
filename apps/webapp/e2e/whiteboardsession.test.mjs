@@ -484,3 +484,44 @@ test('chromium: the timer plays three tones when its time is up, unless this dev
   assert.equal(await page.evaluate(() => window.tones), 3, 'a muted device played the sound');
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
+
+test('chromium: a reader, who has no pane, mutes the timer\'s tones in the session bar on their device (UC-CNV-05 check 9)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: READER, writable: false }], { clock: true });
+  t.after(() => close(people));
+  const [moderator, reader] = people.map(({ page }) => page);
+  for (const page of [moderator, reader]) {
+    await page.evaluate(() => {
+      window.tones = 0;
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...args) { window.tones += 1; return start.apply(this, args); };
+    });
+  }
+  // A press on the board lets the page make sound (the browsers' rule).
+  await reader.getByRole('application').click({ position: { x: 700, y: 600 } });
+  await moderator.locator('[data-board-sheet=session]').click();
+  const pane = moderator.locator('[data-board-part=session]');
+  await pane.getByRole('combobox', { name: 'Minutes' }).selectOption('1');
+  const ring = async () => {
+    await pane.getByRole('button', { name: 'Start the timer' }).click();
+    await sessionBar(reader).getByRole('timer').waitFor({ timeout: 10_000 });
+    for (const page of [moderator, reader]) await page.clock.runFor(62_000);
+    await sessionBar(reader).getByRole('timer').getByText('00:00').waitFor({ timeout: 5_000 });
+    await pane.getByRole('button', { name: 'Stop' }).click();
+  };
+  await ring();
+  await reader.waitForFunction(() => window.tones === 3, null, { timeout: 5_000 });
+
+  // The reader mutes in the bar while the next timer runs; their device stays silent, the moderator's not.
+  await pane.getByRole('button', { name: 'Start the timer' }).click();
+  const mute = sessionBar(reader).getByRole('button', { name: 'Sound when the time is up' });
+  assert.equal(await mute.getAttribute('aria-pressed'), 'true');
+  await mute.click();
+  assert.equal(await mute.getAttribute('aria-pressed'), 'false');
+  assert.equal(await reader.evaluate(() => localStorage.getItem('hubtask.board.timer-sound')), 'off', 'the choice is not kept on the device');
+  for (const page of [moderator, reader]) await page.clock.runFor(62_000);
+  await moderator.waitForFunction(() => window.tones === 6, null, { timeout: 5_000 });
+  await sessionBar(reader).getByRole('timer').getByText('00:00').waitFor({ timeout: 5_000 });
+  assert.equal(await reader.evaluate(() => window.tones), 3, 'a muted reader heard the tones');
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
