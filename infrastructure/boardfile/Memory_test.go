@@ -368,7 +368,6 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 			if bytes.Equal(first, second) {
 				return
 			}
-			first = nil
 			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(second), yields, tc.code)
 			grownBy(t, "held at once", peak, peakAfter, readAfter-read, peakPerByte)
 			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, totalPerByte)
