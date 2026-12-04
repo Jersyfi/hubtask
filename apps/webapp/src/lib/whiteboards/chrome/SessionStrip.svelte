@@ -55,6 +55,7 @@
   {#if remaining}
     <Icon name="timer" size="sm" />
     <span class="clock" class:over={!remaining.running && remaining.left === 0} role="timer" aria-label={t('app.whiteboards.timer_left', { time: clockOf(remaining.left) })}>{clockOf(remaining.left)}</span>
+    {#if !remaining.running && remaining.left > 0}<span class="quiet small">{t('app.whiteboards.session_paused')}</span>{/if}
     <!-- Each person mutes the tones on their device, a reader too (UC-CNV-05 check 9). -->
     <IconButton size="sm" icon="bell" label={t('app.whiteboards.timer_sound')} aria-pressed={sessionState.isSoundOn} onclick={() => sessionState.setSound(!sessionState.isSoundOn)} />
     {#if writable}
