@@ -457,11 +457,18 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   await people[1].context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
   await participant.evaluate(() => navigator.clipboard.writeText('Early thought'));
   await participant.getByRole('application').focus();
+  // Whoever saves, the save names the note's maker before the account answers: the account last
+  // signed in on the device stands for it.
+  const early = (request) => request.method() === 'PATCH' && (request.postData() ?? '').includes('Early thought');
+  const saved = Promise.race([moderator, participant].map((page) => page.waitForRequest(early, { timeout: 20_000 })));
   await participant.keyboard.press('ControlOrMeta+v');
   await participant.getByRole('application').locator('g.object.sticky').nth(5).waitFor({ timeout: 5_000 });
+  const note = ((await saved).postDataJSON().elements ?? []).find((e) => e.text === 'Early thought');
+  assert.equal(note?.covered_by, OTHER.id, 'a note put before the account answered is saved without its maker');
   answer();
   await participant.getByRole('application').getByText('Secret plan').first().waitFor({ timeout: 20_000 });
   await participant.getByRole('application').getByText('Early thought').waitFor({ timeout: 10_000 });
+  await moderator.getByRole('application').locator('g.object.sticky').nth(5).locator('[data-board-covered]').waitFor({ timeout: 10_000 });
   assert.equal(await moderator.getByRole('application').getByText('Early thought').count(), 0, 'a note put before the account was known shows its words to others');
   await people[1].context.unroute('**/api/v1/accounts/me', held);
 

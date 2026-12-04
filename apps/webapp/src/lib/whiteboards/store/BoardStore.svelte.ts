@@ -98,8 +98,9 @@ type EntryKind = Parameters<typeof entryOfNote>[2];
 export type Pane = 'session' | 'comments' | 'history' | 'links' | 'frames' | 'export' | 'import';
 
 /**
- * The account a new board's report is kept under. At a page load the board may stand before the
- * account is read; until then the account last signed in on this device stands for it.
+ * The account a new board's report is kept under, and the maker of what this person puts. At a page
+ * load the board may stand before the account is read; until then the account last signed in on
+ * this device stands for it.
  */
 const handing = () => actor.account?.id ?? platform.lastAccount();
 
@@ -440,11 +441,14 @@ export class BoardStore {
     return this.scene.model;
   }
 
-  /** Objects put covered before this person's account was known: named theirs once it is (§10.2). */
+  /**
+   * Objects put covered before this person's account was known, on a device that knows no last
+   * account either: named theirs once it is (§10.2). Where it knows one, that one is their maker at once.
+   */
   readonly #makerless = new Set<string>();
 
   #unmade(put: readonly Element[]): void {
-    if (actor.account?.id !== undefined || !this.isPrivate) return;
+    if (handing() !== undefined || !this.isPrivate) return;
     for (const e of put) this.#makerless.add(e.id);
   }
 
@@ -833,7 +837,7 @@ export class BoardStore {
     const landed = aside ? this.#aside(box(element), kind === 'FRAME') : undefined;
     element.x += landed?.dx ?? 0;
     element.y += landed?.dy ?? 0;
-    if (!this.model.add(element, actor.account?.id, this.isPrivate)) {
+    if (!this.model.add(element, handing(), this.isPrivate)) {
       toast.show({ text: this.fullText(), tone: 'danger' });
       return undefined;
     }
@@ -855,7 +859,7 @@ export class BoardStore {
     const { dx, dy, view } = area ? this.#aside(area, next0.some((e) => e.kind === 'FRAME')) : { dx: 0, dy: 0, view: undefined };
     const next = dx === 0 && dy === 0 ? next0 : next0.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
     if (next.length === 0) return false;
-    if (!this.model.addAll(next, actor.account?.id, this.isPrivate, covers)) {
+    if (!this.model.addAll(next, handing(), this.isPrivate, covers)) {
       toast.show({ text: this.fullText(), tone: 'danger' });
       return false;
     }
@@ -1704,7 +1708,7 @@ export class BoardStore {
     };
     const { history } = this;
     history.stopCapturing();
-    const added = this.model.addAll([next, line], actor.account?.id, this.isPrivate);
+    const added = this.model.addAll([next, line], handing(), this.isPrivate);
     history.stopCapturing();
     if (!added) { toast.show({ text: this.fullText(), tone: 'danger' }); return; }
     this.#unmade([next, line]);
@@ -1994,7 +1998,7 @@ export class BoardStore {
     };
     const { history } = this;
     history.stopCapturing();
-    const added = this.model.addAll(then ? [then, connector] : [connector], actor.account?.id, this.isPrivate);
+    const added = this.model.addAll(then ? [then, connector] : [connector], handing(), this.isPrivate);
     history.stopCapturing();
     if (!added) { toast.show({ text: this.fullText(), tone: 'danger' }); return undefined; }
     this.#unmade(then ? [then, connector] : [connector]);
