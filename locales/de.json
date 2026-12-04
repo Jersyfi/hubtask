@@ -16647,6 +16647,7 @@
   "app.whiteboards.vote_bar_left_short": "Noch {remaining} von {count} Stimmen",
   "app.whiteboards.vote_bar_voters_short": "{voters} {voters, plural, one {hat} other {haben}} abgestimmt",
   "app.whiteboards.vote_bar_most": "Meiste Stimmen: „{words}“ · {count}",
+  "app.whiteboards.vote_bar_tie": "{notes, plural, one {# Notiz hat} other {# Notizen teilen sich}} die meisten Stimmen · {count}",
   "app.whiteboards.private": "Privat",
   "app.whiteboards.private_switch": "Neue Notizen für andere verdecken",
   "app.whiteboards.private_switch_hint": "Bis jemand aufdeckt. Ausschalten deckt alle Notizen auf.",

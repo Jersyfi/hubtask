@@ -35,9 +35,19 @@ export function mostVoted(counts: ReadonlyMap<string, number>): Set<string> {
   return new Set(most > 0 ? [...counts].filter(([, count]) => count === most).map(([id]) => id) : []);
 }
 
-/** An object's words cut to a few, for a line that names it: at most `WORDS_SHOWN` characters and an ellipsis. */
+/**
+ * An object's words cut to a few, for a line that names it: at most `WORDS_SHOWN` characters, cut
+ * after a whole word where one ends within them, and an ellipsis.
+ */
 export const WORDS_SHOWN = 24;
 export function shortWords(words: string): string {
   const one = words.replace(/\s+/gu, ' ').trim();
-  return one.length > WORDS_SHOWN ? `${one.slice(0, WORDS_SHOWN).trimEnd()} …` : one;
+  if (one.length <= WORDS_SHOWN) return one;
+  const space = one.lastIndexOf(' ', WORDS_SHOWN);
+  return `${(space > 0 ? one.slice(0, space) : one.slice(0, WORDS_SHOWN)).trimEnd()} …`;
+}
+
+/** How many objects share the most votes: one names its words, more are a tie the line names as such. */
+export function sharingTheMost(counts: ReadonlyMap<string, number>): number {
+  return mostVoted(counts).size;
 }

@@ -13,7 +13,7 @@
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Presence } from '../store/presence.svelte.ts';
   import type { SessionState } from '../store/sessionstate.svelte.ts';
-  import { eligibleVoters, shortWords, topResults } from '../store/votes.ts';
+  import { eligibleVoters, sharingTheMost, shortWords, topResults } from '../store/votes.ts';
 
   interface Props {
     store: BoardStore;
@@ -53,6 +53,7 @@
   const isPhone = $derived(viewport.isCompact);
   const eligible = $derived(eligibleVoters(results.voters, presence.peers.filter((peer) => peer.writes).length + (writable ? 1 : 0)));
   const top = $derived(voting && !voting.open ? topResults(results.counts, store.byId)[0] : undefined);
+  const tied = $derived(sharingTheMost(results.counts));
 </script>
 
 {#snippet timer()}
@@ -91,7 +92,8 @@
           : t('app.whiteboards.voted_of', { voters: String(results.voters), count: String(eligible) })}</span>
       {:else}
         <strong class="small">{t('app.whiteboards.vote_bar_closed', { voters: String(results.voters) })}</strong>
-        {#if top}<span class="quiet small">{t('app.whiteboards.vote_bar_most', { words: shortWords(store.wordsOf(top.element)) || t(`app.whiteboards.kind_${top.element.kind.toLowerCase()}`), count: String(top.count) })}</span>{/if}
+        {#if top && tied > 1}<span class="quiet small">{t('app.whiteboards.vote_bar_tie', { notes: String(tied), count: String(top.count) })}</span>
+        {:else if top}<span class="quiet small">{t('app.whiteboards.vote_bar_most', { words: shortWords(store.wordsOf(top.element)) || t(`app.whiteboards.kind_${top.element.kind.toLowerCase()}`), count: String(top.count) })}</span>{/if}
       {/if}
     </span>
     {#if writable && voting.open && !isPhone}

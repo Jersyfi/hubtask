@@ -16647,6 +16647,7 @@
   "app.whiteboards.vote_bar_left_short": "{remaining} of {count} votes left",
   "app.whiteboards.vote_bar_voters_short": "{voters} voted",
   "app.whiteboards.vote_bar_most": "Most votes: “{words}” · {count}",
+  "app.whiteboards.vote_bar_tie": "{notes, plural, one {# note has} other {# notes share}} the most votes · {count}",
   "app.whiteboards.private": "Private",
   "app.whiteboards.private_switch": "Cover new notes for others",
   "app.whiteboards.private_switch_hint": "Until someone reveals them. Switching it off reveals every note.",
