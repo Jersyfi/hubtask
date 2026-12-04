@@ -212,7 +212,7 @@ in the head. The former hub-tab addresses stay as moved addresses (`movedTo`).
   bottom bar. A long press opens the context sheet; ordering happens in reorder mode.
 * **`medium`**: the sidebar is a drawer with both levels; no bottom bar.
 * **≥ `expanded`**: the pinned sidebar, 200–400 px wide by drag (264 by default, the device's),
-  foldable to the 56 px rail with a peek on hover.
+  foldable to the rail of its marks (56 px and the column's hairline) with a peek on hover.
 
 ### 2.7 The words of the navigation
 
