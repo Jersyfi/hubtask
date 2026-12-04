@@ -5,9 +5,9 @@ context: whiteboard
 actors: [PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-05, P-18]
-state: verified
+state: partial
 tasks: []
-checked_by: [packages/whiteboard/test/tools.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/src/lib/whiteboards/peers.test.ts, presentation/realtime/Handler_test.go, apps/webapp/e2e/whiteboardpeers.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs, packages/whiteboard/test/facilitation.test.ts, apps/webapp/src/lib/whiteboards/store/votes.test.ts, apps/webapp/src/lib/whiteboards/store/cover.test.ts, apps/webapp/src/lib/whiteboards/store/present.test.ts, apps/webapp/src/lib/whiteboards/store/sound.test.ts, apps/webapp/e2e/whiteboardsession.test.mjs]
+checked_by: [packages/whiteboard/test/tools.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/src/lib/whiteboards/peers.test.ts, presentation/realtime/Handler_test.go, apps/webapp/e2e/whiteboardpeers.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs, packages/whiteboard/test/facilitation.test.ts, apps/webapp/src/lib/whiteboards/store/votes.test.ts, apps/webapp/src/lib/whiteboards/store/cover.test.ts, apps/webapp/src/lib/whiteboards/store/present.test.ts, apps/webapp/src/lib/whiteboards/store/sound.test.ts, apps/webapp/e2e/whiteboardsession.test.mjs, apps/webapp/e2e/pagewhiteboard.test.mjs, core/application/service/whiteboard/Cover_test.go, infrastructure/postgres/WhiteboardScene_test.go]
 ---
 
 # Run a session on a whiteboard
@@ -42,3 +42,10 @@ Bert opens the retro board; the cursors of Anna and Carla move across it with th
 * No visitors by link, reactions or polls - the research's *Should* and *Later* rows. Private mode
   is a courtesy of the screen, not a secret.
 * Votes and the timer live with the board's live drawing, not in its saved objects or its history.
+
+## Today
+
+* Check 1: not met — not re-walked since the whiteboard concept's stage G changed the pane and the bar; `facilitation.test.ts` and the walks from before stand, no walk shows it on stage G's screen.
+* Check 2: not met — not re-walked since stage G; `whiteboardpeers` from before stands.
+* Check 3: not met — not re-walked since stage G; `whiteboardpeers` from before stands.
+* Check 6: not met — the board, the embed, the clipboard, a duplicate and the SVG export are walked (`whiteboardsession`, `pagewhiteboard`); the list view, the CSV and the package under private mode are proven by unit tests only (`cover.test.ts`), and the boards' home line of a comment on a covered note by none.
