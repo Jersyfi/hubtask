@@ -55,14 +55,7 @@ func (r *reading) lineWidth(width, thick float64, exact bool, id string) domain.
 // that a turn written in radians reads as the degrees it was; a kind that does not turn keeps none
 // and is counted (rotation_dropped).
 func (r *reading) turn(e *domain.Element, degrees float64) {
-	degrees = math.Round(math.Mod(degrees, 360)*1e6) / 1e6
-	if degrees < 0 {
-		degrees += 360
-	}
-	if degrees >= 360 || math.IsNaN(degrees) {
-		degrees = 0
-	}
-	if degrees == 0 {
+	if degrees = degreesOf(degrees); degrees == 0 {
 		return
 	}
 	switch e.Kind {
@@ -71,6 +64,18 @@ func (r *reading) turn(e *domain.Element, degrees float64) {
 	default:
 		r.report.Add(domain.ReportRotationDropped, e.ID)
 	}
+}
+
+// degreesOf brings a turn in degrees to [0, 360) and to a millionth of a degree; 0 for none.
+func degreesOf(degrees float64) float64 {
+	degrees = math.Round(math.Mod(degrees, 360)*1e6) / 1e6
+	if degrees < 0 {
+		degrees += 360
+	}
+	if degrees >= 360 || math.IsNaN(degrees) {
+		return 0
+	}
+	return degrees
 }
 
 // textSize is a size in pixels as a board's whole text size, the nearest bound past 12 or 144

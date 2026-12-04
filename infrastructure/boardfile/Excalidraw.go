@@ -423,6 +423,7 @@ func (r *reading) excalidrawObject(e excalidrawElement, id string, label *excali
 		if e.Polygon && points[0] != points[len(points)-1] {
 			points = append(slices.Clip(points), points[0])
 		}
+		excalidrawTurn(points, e.Angle)
 		return r.excalidrawStrokes(out, e, points)
 	case "freedraw":
 		if len(e.Points) == 0 {
@@ -431,6 +432,7 @@ func (r *reading) excalidrawObject(e excalidrawElement, id string, label *excali
 		if e.pressures {
 			r.report.Add(domain.ReportPressureDropped, id)
 		}
+		excalidrawTurn(e.Points, e.Angle)
 		return r.excalidrawStrokes(out, e, e.Points)
 	case "image":
 		ref, ok := refs[e.FileID]
@@ -488,12 +490,14 @@ func (r *reading) excalidrawLabel(out *domain.Element, text *excalidrawElement) 
 // they bind to an object, free at their points otherwise.
 func (r *reading) excalidrawConnector(out *domain.Element, e excalidrawElement, label *excalidrawElement, idOf map[string]string) {
 	x, y := coordinate(e.X), coordinate(e.Y)
-	startX, startY, endX, endY := x, y, x+coordinate(e.Width), y+coordinate(e.Height)
-	if n := len(e.Points); n > 0 {
-		first, last := e.Points[0], e.Points[n-1]
-		startX, startY = x+coordinate(first.X), y+coordinate(first.Y)
-		endX, endY = x+coordinate(last.X), y+coordinate(last.Y)
+	points := e.Points
+	if len(points) == 0 {
+		points = []domain.Point{{}, {X: coordinate(e.Width), Y: coordinate(e.Height)}}
 	}
+	excalidrawTurn(points, e.Angle)
+	first, last := points[0], points[len(points)-1]
+	startX, startY := x+coordinate(first.X), y+coordinate(first.Y)
+	endX, endY := x+coordinate(last.X), y+coordinate(last.Y)
 	out.Kind, out.X, out.Y, out.Width, out.Height = domain.KindConnector, startX, startY, endX-startX, endY-startY
 	out.Colour = r.paint(e.StrokeColor, false, out.ID).token
 	r.excalidrawLine(out, e)
@@ -533,6 +537,28 @@ func (r *reading) excalidrawConnector(out *domain.Element, e excalidrawElement, 
 		if label.font {
 			r.report.Add(domain.ReportFontDropped, out.ID)
 		}
+	}
+}
+
+// excalidrawTurn turns a line's points, relative to its element's position and its own, by the
+// element's angle in radians about the middle of their box, as Excalidraw draws a turned line: an
+// arrow's, a line's or a freedraw's turn is kept in its points, since a connector and a stroke
+// keep none of their own.
+func excalidrawTurn(points []domain.Point, angle float64) {
+	degrees := degreesOf(angle * 180 / math.Pi)
+	if degrees == 0 || len(points) == 0 {
+		return
+	}
+	left, top, right, bottom := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
+	for i, p := range points {
+		points[i] = domain.Point{X: coordinate(p.X), Y: coordinate(p.Y)}
+		left, top, right, bottom = math.Min(left, points[i].X), math.Min(top, points[i].Y), math.Max(right, points[i].X), math.Max(bottom, points[i].Y)
+	}
+	middleX, middleY := (left+right)/2, (top+bottom)/2
+	sin, cos := math.Sincos(degrees * math.Pi / 180)
+	for i, p := range points {
+		dx, dy := p.X-middleX, p.Y-middleY
+		points[i] = domain.Point{X: middleX + dx*cos - dy*sin, Y: middleY + dx*sin + dy*cos}
 	}
 }
 

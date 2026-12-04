@@ -5,6 +5,7 @@ package boardfile
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 
@@ -168,5 +169,43 @@ func TestExcalidrawPastTheBoardsBoundIsRefused(t *testing.T) {
 	got := refusal(t, source([]byte(content.String())))
 	if got.DetailCode != "whiteboards.convert_too_many_elements" || got.Params["found"] != fmt.Sprint(domain.MaxElements+1) {
 		t.Fatalf("got %v", got)
+	}
+}
+
+// An arrow's, a line's and a freedraw's angle turns their points about the middle of their box, as
+// Excalidraw draws them, so that nothing of the turn is lost; a frame cannot turn and is counted.
+func TestExcalidrawsLinesKeepTheirTurn(t *testing.T) {
+	content := `{"type":"excalidraw","elements":[` +
+		`{"id":"a","type":"arrow","x":10,"y":20,"angle":1.5707963267948966,"points":[[0,0],[100,0]]},` +
+		`{"id":"r","type":"line","x":10,"y":20,"angle":1.5707963267948966,"points":[[0,0],[100,0]]},` +
+		`{"id":"b","type":"arrow","x":10,"y":20,"width":100,"height":0,"angle":1.5707963267948966},` +
+		`{"id":"l","type":"line","x":10,"y":20,"angle":1.5707963267948966,"points":[[0,0],[100,0],[100,50]]},` +
+		`{"id":"f","type":"freedraw","x":10,"y":20,"angle":1.5707963267948966,"points":[[0,0],[100,0],[100,50]]},` +
+		`{"id":"s","type":"freedraw","x":10,"y":20,"angle":6.283185307179586,"points":[[0,0],[100,0]]},` +
+		`{"id":"fr","type":"frame","x":0,"y":0,"width":9,"height":9,"angle":1}]}`
+	converted := convert(t, source([]byte(content)))
+	at := byID(converted.Scene)
+	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+	for _, id := range []string{"a", "r", "b"} {
+		if e := at[id]; e.Kind != domain.KindConnector || !near(e.X, 60) || !near(e.Y, -30) || !near(e.Width, 0) || !near(e.Height, 100) {
+			t.Errorf("%s, a connector turned a quarter: %+v", id, e)
+		}
+	}
+	want := []domain.Point{{X: 50, Y: 0}, {X: 50, Y: 100}, {X: 0, Y: 100}}
+	for _, id := range []string{"l", "f"} {
+		e := at[id]
+		ok := e.Kind == domain.KindStroke && near(e.X, 35) && near(e.Y, -5) && near(e.Width, 50) && near(e.Height, 100) && len(e.Points) == 3
+		for i := 0; ok && i < 3; i++ {
+			ok = near(e.Points[i].X, want[i].X) && near(e.Points[i].Y, want[i].Y)
+		}
+		if !ok {
+			t.Errorf("%s, a stroke turned a quarter: %+v", id, e)
+		}
+	}
+	if s := at["s"]; s.X != 10 || s.Y != 20 || s.Width != 100 {
+		t.Errorf("a whole turn is none: %+v", s)
+	}
+	if got := converted.Report.Count(domain.ReportRotationDropped); got != 1 {
+		t.Errorf("rotation_dropped %d, want the frame's alone: %v", got, rows(converted.Report))
 	}
 }
