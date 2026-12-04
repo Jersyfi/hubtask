@@ -16929,7 +16929,7 @@
   "whiteboards.convert_table_too_large": "These values make a table of {rows} rows and {cols} columns; a table holds at most {max_rows} rows and {max_cols} columns. Bring them in as notes instead.",
   "whiteboards.convert_timeout": "Reading this file took longer than {seconds} seconds and was stopped.",
   "whiteboards.convert_too_deep": "This file is nested more than {maximum} levels deep.",
-  "whiteboards.convert_too_large": "This file unpacks to more than {maximum} and is not read.",
+  "whiteboards.convert_too_large": "This file holds or unpacks to more than a whiteboard can read, so it is not read.",
   "whiteboards.convert_too_many_elements": "This file makes {found} objects; the whiteboard has room for {room}.",
   "whiteboards.convert_too_many_files": "This file carries {found} pictures and files; the whiteboard has room for {maximum}.",
   "whiteboards.element_align_unknown": "An object's alignment is not one the board knows.",

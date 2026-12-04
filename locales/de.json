@@ -16929,7 +16929,7 @@
   "whiteboards.convert_table_too_large": "Diese Werte ergeben eine Tabelle mit {rows} Zeilen und {cols} Spalten; eine Tabelle fasst höchstens {max_rows} Zeilen und {max_cols} Spalten. Lies sie stattdessen als Notizen ein.",
   "whiteboards.convert_timeout": "Das Einlesen dieser Datei dauerte länger als {seconds} Sekunden und wurde abgebrochen.",
   "whiteboards.convert_too_deep": "Diese Datei ist tiefer als {maximum} Ebenen verschachtelt.",
-  "whiteboards.convert_too_large": "Diese Datei entpackt zu mehr als {maximum} und wird nicht gelesen.",
+  "whiteboards.convert_too_large": "Diese Datei enthält oder entpackt zu mehr, als ein Whiteboard lesen kann, und wird nicht gelesen.",
   "whiteboards.convert_too_many_elements": "Diese Datei ergibt {found} Objekte; das Whiteboard hat Platz für {room}.",
   "whiteboards.convert_too_many_files": "Diese Datei bringt {found} Bilder und Dateien mit; das Whiteboard hat Platz für {maximum}.",
   "whiteboards.element_align_unknown": "Die Ausrichtung eines Objekts kennt das Board nicht.",

@@ -366,3 +366,22 @@ test('a file refused as too large names the limit as a file\'s size is written, 
   const german = createMessages({ locale: 'de', catalogues: [GERMAN as Record<string, string>, SOURCE], onProblem: () => {} });
   assert.equal(renderProblem(error, german).sentence, 'Die Datei ist größer, als diese Installation annimmt (67,1 MB).');
 });
+
+// UC-CNV-11 check 5: the number a file holds is said as the reader writes numbers.
+test('a file refused for its objects or files names the numbers as the reader writes them', () => {
+  const objects = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_too_many_elements', params: { found: '7412', room: '5000', maximum: '5000' } });
+  const files = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_too_many_files', params: { found: '1200', maximum: '500' } });
+  assert.equal(renderProblem(objects, messages).sentence, 'This file makes 7,412 objects; the whiteboard has room for 5,000.');
+  assert.equal(renderProblem(files, messages).sentence, 'This file carries 1,200 pictures and files; the whiteboard has room for 500.');
+  const german = createMessages({ locale: 'de', catalogues: [GERMAN as Record<string, string>, SOURCE], onProblem: () => {} });
+  assert.equal(renderProblem(objects, german).sentence, 'Diese Datei ergibt 7.412 Objekte; das Whiteboard hat Platz für 5.000.');
+});
+
+// `convert_too_large` names a bound in bytes for one reader and a count for another, and the answer
+// does not say which: the sentence shows neither as a bare number.
+test('a file refused as unpacking to too much shows no bare bound', () => {
+  for (const maximum of ['200000', '134217728']) {
+    const error = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_too_large', params: { maximum } });
+    assert.doesNotMatch(renderProblem(error, messages).message, /\d/u);
+  }
+});

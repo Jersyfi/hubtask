@@ -82,6 +82,13 @@ const IN_BYTES: Readonly<Record<string, { code: string; params: readonly string[
   'whiteboards.convert_file_too_large': { code: 'app.whiteboards.convert_file_too_large', params: ['maximum'] },
 };
 
+/** Refusals whose parameters are counts: written as the reader's locale writes numbers (7,412; 7.412). */
+const IN_COUNTS: Readonly<Record<string, readonly string[]>> = {
+  'whiteboards.convert_too_many_elements': ['found', 'room', 'maximum'],
+  'whiteboards.convert_too_many_files': ['found', 'maximum'],
+  'whiteboards.convert_table_too_large': ['rows', 'cols', 'max_rows', 'max_cols'],
+};
+
 /** The refusal's parameters with its excess, `over`, where its entry names one. */
 function withExcess(params: Readonly<Record<string, string>> | undefined, detailCode: string | undefined): Readonly<Record<string, string>> | undefined {
   const over = detailCode ? IN_BYTES[detailCode]?.over : undefined;
@@ -117,10 +124,11 @@ function candidates(error: TransportError): string[] {
  * names it, a rate limit's `level` by what it guards (user-experience.md §5.8); a key this build has
  * no name for stays as it arrived, which is still truer than nothing.
  */
-function readable(params: Readonly<Record<string, string>> | undefined, messages: Messages, bytes: readonly string[] = []): MessageParams {
-  const out: Record<string, string> = {};
+function readable(params: Readonly<Record<string, string>> | undefined, messages: Messages, bytes: readonly string[] = [], counts: readonly string[] = []): MessageParams {
+  const out: Record<string, string | number> = {};
   for (const [name, value] of Object.entries(params ?? {})) {
     out[name] = bytes.includes(name) && Number.isFinite(Number(value)) ? formatFileSize(Number(value), messages.locale, (code, p) => messages.t(code, p))
+      : counts.includes(name) && value.trim() !== '' && Number.isFinite(Number(value)) ? Number(value)
       : name.endsWith('_at') ? formatDateTime(value, messages.locale)
       : name === 'permission' ? named(messages, `app.permissions.name.${value.toLowerCase()}`, value)
       : name === 'level' ? named(messages, `app.limit_level.${value}`, value)
@@ -158,7 +166,7 @@ export function renderProblem(error: TransportError, messages: Messages, now: nu
   // inside its own sentence. Where it does, showing it again beneath would say it twice.
   const params: MessageParams = {
     retry_at: retryAt(error, messages, now),
-    ...readable(withExcess(error.params, error.detailCode), messages, (error.detailCode ? IN_BYTES[error.detailCode]?.params : undefined) ?? []),
+    ...readable(withExcess(error.params, error.detailCode), messages, (error.detailCode ? IN_BYTES[error.detailCode]?.params : undefined) ?? [], (error.detailCode ? IN_COUNTS[error.detailCode] : undefined) ?? []),
     ...(error.requestId ? { request_id: error.requestId } : {}),
   };
 
