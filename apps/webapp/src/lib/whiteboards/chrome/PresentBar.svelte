@@ -18,6 +18,12 @@
   // Presenting starts on ›, as the scene draws it, so Enter and Space step on at once.
   onMount(() => document.querySelector<HTMLElement>('[data-board-presenting] [data-present-next]')?.focus());
 
+  // A frame removed while presenting: its place shows the next, and none left ends presenting.
+  $effect(() => {
+    void store.frames;
+    untrack(() => presenting.keep());
+  });
+
   // The board changed size (full screen granted, a window resized): the frame is fitted again.
   const width = $derived(store.view.width);
   const height = $derived(store.view.height);

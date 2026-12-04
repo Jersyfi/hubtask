@@ -25,6 +25,12 @@ export function passesWhilePresenting(key: string, isOnTheBar: boolean): boolean
   return isOnTheBar && key === 'Enter';
 }
 
+/** Where presenting stands once the frames changed: the same place, the last frame where it was past the end, or the end where no frame is left. */
+export function placeAfter(at: number, count: number): number | 'end' {
+  if (count === 0) return 'end';
+  return Math.min(at, count - 1);
+}
+
 /** A view between two, at `p` from 0 to 1. */
 export function between(from: Viewport, to: Viewport, p: number): Viewport {
   const at = (a: number, b: number) => a + (b - a) * p;

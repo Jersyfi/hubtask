@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { between, passesWhilePresenting, presentKey } from './present.ts';
+import { between, passesWhilePresenting, placeAfter, presentKey } from './present.ts';
 
 test('UC-CNV-05 check 7: presenting is stepped by →, Space and Page Down, back by ← and Page Up, Home and End, and Escape ends it', () => {
   for (const key of ['ArrowRight', ' ', 'PageDown']) assert.equal(presentKey(key, 1, 4), 2, key);
@@ -28,4 +28,10 @@ test('while presenting the board\'s own keys reach nothing; Tab, a modifier, a f
   for (const key of ['/', '?', 'q', 's', 'c', 'Delete', 'Enter']) assert.equal(passesWhilePresenting(key, false), false, key);
   for (const key of ['Tab', 'Shift', 'Meta', 'F11']) assert.equal(passesWhilePresenting(key, false), true, key);
   assert.equal(passesWhilePresenting('Enter', true), true, 'Enter on the counter\'s button');
+});
+
+test('a frame deleted while presenting: the next one is shown in its place, the last where it was the last; none left ends presenting', () => {
+  assert.equal(placeAfter(1, 3), 1);
+  assert.equal(placeAfter(3, 3), 2);
+  assert.equal(placeAfter(0, 0), 'end');
 });
