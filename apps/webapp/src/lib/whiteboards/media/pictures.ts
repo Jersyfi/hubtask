@@ -170,6 +170,11 @@ export class PictureQueue {
   }
 
   failed(id: string): void {
+    if (this.#drawn.delete(id)) {
+      // Drawn once, its element made anew, and its address no longer opens: it asks again.
+      this.#deps.changed();
+      return;
+    }
     const place = this.#places.get(id);
     if (!place?.url) return;
     const picture = this.#entry(id);
@@ -194,13 +199,19 @@ export class PictureQueue {
     void this.#probe(id, place.url);
   }
 
-  /** The picture left the stage: its place is free, and what it waited out is forgotten. */
+  /**
+   * The picture left the stage: its place is free, and what it waited out is forgotten. A drawn
+   * picture keeps its address: drawn again from it, the browser may answer from the picture it
+   * holds without a load event, and a place given for it would wait for that event for ever.
+   */
   left(id: string): void {
     this.#waitingInView.delete(id);
     const picture = this.#pictures.get(id);
-    if (picture?.bytes) this.#deps.forget(picture.bytes);
+    if (picture?.bytes) {
+      this.#deps.forget(picture.bytes);
+      this.#drawn.delete(id);
+    }
     this.#pictures.delete(id);
-    this.#drawn.delete(id);
     if (this.#places.delete(id)) this.#deps.changed();
   }
 

@@ -86,15 +86,19 @@ test('a picture whose address is not known holds its place while its record is r
   assert.deepEqual(reads, ['a', 'b', 'c', 'd', 'e']);
 });
 
-test('a drawn picture keeps the address it was drawn from until it leaves the stage', () => {
+test('a drawn picture keeps the address it was drawn from, and takes no place when it comes back', () => {
   const { queue } = queueWith(() => ({ kind: 'failed' }));
   queue.ask('a', url('a'), true);
   queue.loaded('a');
   assert.equal(queue.ask('a', undefined, true), url('a'), 'its address expired: it is not loaded again');
   assert.equal(queue.ask('a', 'https://media.test/a:content?token=new', true), url('a'), 'a new address loads nothing again');
-  assert.equal(queue.drawnFrom('a'), url('a'));
   queue.left('a');
-  assert.equal(queue.drawnFrom('a'), undefined);
+  assert.equal(queue.ask('a', url('a'), true), url('a'), 'back on the stage it is drawn from the same address');
+  assert.equal(queue.inFlight, 0, 'and holds no place, whose load event the browser may never send');
+  queue.failed('a');
+  assert.equal(queue.drawnFrom('a'), undefined, 'its element failed: the address no longer opens');
+  assert.equal(queue.ask('a', undefined, true), undefined);
+  assert.equal(queue.inFlight, 1, 'it asks again for a place and an address');
 });
 
 test('a picture in the view loads before one beside it, and the order follows the view', () => {
