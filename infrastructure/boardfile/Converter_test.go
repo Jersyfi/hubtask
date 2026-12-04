@@ -885,3 +885,23 @@ func TestAPackagePastItsYieldNamesTheBoundThatApplies(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+// TestALabelsLinkIsALink: a link of a label's HTML to an http or https address is a board's link,
+// its parentheses escaped and its address its label where it has none; any other is its words.
+func TestALabelsLinkIsALink(t *testing.T) {
+	for _, tc := range []struct {
+		html, words string
+		rich        bool
+	}{
+		{`<a href="https://example.invalid/a(b)">site</a> and more`, "[site](https://example.invalid/a%28b%29) and more", false},
+		{`<b><a href="http://example.invalid/">bold</a></b>`, "**[bold](http://example.invalid/)**", false},
+		{`<a href="https://example.invalid/x"></a>`, "[https://example.invalid/x](https://example.invalid/x)", false},
+		{`<a href="javascript:alert(1)">no</a>`, "no", true},
+		{`<a href="https://example.invalid/x">open`, "[open](https://example.invalid/x)", false},
+	} {
+		words, rich, _ := htmlWords(strings.NewReader(tc.html))
+		if words != tc.words || rich != tc.rich {
+			t.Errorf("%s: %q rich %v, want %q rich %v", tc.html, words, rich, tc.words, tc.rich)
+		}
+	}
+}

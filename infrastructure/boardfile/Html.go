@@ -9,11 +9,13 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
+
+	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 )
 
 // htmlWords writes an HTML label as a board's words (specification.md §2.4): bold, italic and
-// struck through as their marks, a list item as a bulleted line, a paragraph or a break as a new
-// line, every other tag left out. rich is whether a tag beyond those was left out, which the report
+// struck through as their marks, a link to an http or https address as a link, a list item as a
+// bulleted line, a paragraph or a break as a new line, every other tag left out. rich is whether a tag beyond those was left out, which the report
 // names (rich_text_plain). Nothing the HTML names is fetched: the tokenizer only reads. A label is
 // read to its first maxLabelHTML bytes; cut is whether it went on, and its words are then shortened
 // (text_shortened), as the board keeps far fewer, and keep no piece of a tag or escape cut there.
@@ -27,6 +29,8 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 		}
 	}
 	skip := 0
+	// The link being written: where its label starts in out, and its address; -1 for none.
+	link, address := -1, ""
 	// The last token's text as written, and where it starts in out; -1 when the last was no text.
 	lastText, lastRaw := -1, ""
 	for {
@@ -62,6 +66,17 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 					newLine()
 					out.WriteString("- ")
 				}
+			case "a":
+				switch href := attribute(token, "href"); {
+				case start && link < 0 && domain.WebAddress(href):
+					link, address = out.Len(), href
+					out.WriteByte('[')
+				case !start && link >= 0:
+					closeLink(&out, link, address)
+					link = -1
+				default:
+					rich = true
+				}
 			case "script", "style":
 				if start && kind == html.StartTagToken {
 					skip++
@@ -73,6 +88,9 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 				rich = true
 			}
 		}
+	}
+	if link >= 0 {
+		closeLink(&out, link, address)
 	}
 	if limited.N == 0 {
 		var one [1]byte
@@ -86,6 +104,27 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 		}
 	}
 	return plainWords(out.String()), rich, false
+}
+
+// closeLink ends a link whose label starts at link: its address after the label, written with `(`
+// and `)` escaped, and the address as its label where it has none.
+func closeLink(out *strings.Builder, link int, address string) {
+	if strings.TrimSpace(out.String()[link+1:]) == "" {
+		out.WriteString(address)
+	}
+	out.WriteString("](")
+	out.WriteString(strings.NewReplacer("(", "%28", ")", "%29").Replace(address))
+	out.WriteByte(')')
+}
+
+// attribute answers a tag's attribute by its name.
+func attribute(token html.Token, name string) string {
+	for _, a := range token.Attr {
+		if a.Key == name {
+			return a.Val
+		}
+	}
+	return ""
 }
 
 func plainWords(written string) string {
