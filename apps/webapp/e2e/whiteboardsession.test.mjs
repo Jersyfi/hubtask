@@ -353,6 +353,8 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   assert.deepEqual(offered.filter((id) => /^text\.(bold|italic|list|align)$/u.test(id)), [], `a covered note's bar offers marks on its words: ${offered.join(', ')}`);
   await moderator.keyboard.press('ControlOrMeta+c');
   await moderator.getByText('Covered notes of others were left out.', { exact: false }).first().waitFor({ timeout: 5_000 });
+  // Nothing was copied, so no count is said: the note that covered ones were left out speaks alone.
+  assert.equal(await moderator.getByRole('status').filter({ hasText: 'copied. Paste' }).count(), 0, 'a copy of nothing announced a count');
   await moderator.waitForFunction(async () => (await navigator.clipboard.readText()).includes('hubtask.whiteboard'), null, { timeout: 5_000 });
   const clipped = await moderator.evaluate(() => navigator.clipboard.readText());
   assert.ok(!clipped.includes('Secret plan') && !clipped.includes('STICKY') && !clipped.includes('█'), `the clipboard carries a covered note: ${clipped}`);

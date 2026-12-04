@@ -18,6 +18,7 @@ import { notesInFrame } from '../data/whiteboards.ts';
 import { t } from '../i18n/i18n.svelte.ts';
 import { BOARD_SHORTCUTS, keyNameCode } from '../shortcuts.ts';
 import type { BoardStore } from './store/BoardStore.svelte.ts';
+import { copiedCount } from './store/cover.ts';
 
 /**
  * An act's keys: its first way drawn, key by key, as the palette draws a row's key; every way in
@@ -188,7 +189,8 @@ export function runAct(store: BoardStore, id: string): void {
   const one = store.chosen;
   if (id === 'copy') {
     const text = JSON.stringify(store.copied(store.selected));
-    void navigator.clipboard?.writeText(text).then(() => announcer.say(t('app.whiteboards.copied', { count: String(store.selected.length) })));
+    const count = copiedCount(store.selected, store.covered);
+    void navigator.clipboard?.writeText(text).then(() => { if (count > 0) announcer.say(t('app.whiteboards.copied', { count: String(count) })); });
   } else if (id === 'comment') store.commentHere();
   else if (id === 'lock') store.lockAll(store.selected.map((each) => store.byId.get(each)).filter((e): e is Element => !!e));
   else if (id === 'edit' && one) store.edit(one.id);

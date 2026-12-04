@@ -32,6 +32,7 @@
   import { keyAct } from '../keymap.ts';
   import { cellKeyAct, type CellAct } from '../tablekeys.ts';
   import { clipboardValues } from '../tablepaste.ts';
+  import { copiedCount } from '../store/cover.ts';
   import { fitShown, revealed } from '../store/reveal.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Presence } from '../store/presence.svelte.ts';
@@ -429,7 +430,9 @@
       return;
     }
     event.clipboardData.setData('text/plain', JSON.stringify(store.copied(store.selected)));
-    announcer.say(t('app.whiteboards.copied', { count: String(store.selected.length) }));
+    // With nothing copied, only the note that covered objects were left out speaks.
+    const count = copiedCount(store.selected, store.covered);
+    if (count > 0) announcer.say(t('app.whiteboards.copied', { count: String(count) }));
     if (cut && store.writable) store.remove();
   }
 

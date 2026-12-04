@@ -82,6 +82,11 @@ export function leftOut<T extends Pick<Element, 'id' | 'kind' | 'from' | 'to' | 
   });
 }
 
+/** How many chosen objects a copy carries, the ones covered for this person left out: what the copy announces. */
+export function copiedCount(chosen: readonly string[], covered: ReadonlySet<string>): number {
+  return chosen.filter((id) => !covered.has(id)).length;
+}
+
 /** The objects with the covered ones' words as blocks, for a picture drawn as the screen draws them. */
 export function coveredOut<T extends Pick<Element, 'id' | 'text'>>(elements: readonly T[], covered: ReadonlySet<string>): T[] {
   return elements.map((e) => (covered.has(e.id) && e.text ? { ...e, text: coverWords(e.text) } : e));

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { beforeLive, coverWords, coveredFor, coveredOut, leftOut, savedCovers, shownWords } from './cover.ts';
+import { beforeLive, copiedCount, coverWords, coveredFor, coveredOut, leftOut, savedCovers, shownWords } from './cover.ts';
 
 test('UC-CNV-05 check 6: a covered object\'s words leave as blocks, the others as they are', () => {
   assert.equal(coverWords('Flaky **tests**\nnow'), '█████ █████████\n███');
@@ -59,4 +59,10 @@ test('UC-CNV-05 check 6: a line outside the board names a covered note\'s words 
   assert.equal(shownWords({ id: 'p', text: 'Pairing worked' }, 'me'), 'Pairing worked');
   assert.equal(shownWords({ id: 'e', text: '' }, 'me'), undefined);
   assert.equal(shownWords(undefined, 'me'), undefined);
+});
+
+test('UC-CNV-05 check 6: a copy counts what it carries, never another person\'s covered note it left out', () => {
+  assert.equal(copiedCount(['a', 'b'], new Set()), 2);
+  assert.equal(copiedCount(['a', 'theirs'], new Set(['theirs'])), 1);
+  assert.equal(copiedCount(['theirs'], new Set(['theirs'])), 0, 'a copy of nothing counted the chosen note');
 });
