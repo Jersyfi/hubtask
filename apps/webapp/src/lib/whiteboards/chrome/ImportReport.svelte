@@ -12,30 +12,33 @@
 
   const { report }: { report: Report } = $props();
 
-  /** A number as a message's parameter: the message writes it as the reader's locale writes numbers. */
-  const count = (n: number) => n;
   /** A row's sentence; a code this build does not know is said by its count alone, never left out. */
-  const rowWords = (row: { code: string; count: number; sources?: readonly string[] }) => {
+  const rowWords = (row: { code: string; count: number }) => {
     const code = `app.whiteboards.import_report_${row.code}`;
-    const sentence = messages.has(code) ? t(code, { count: count(row.count) }) : t('app.whiteboards.import_report_other', { count: count(row.count) });
-    return row.sources && row.sources.length > 0 ? t('app.whiteboards.import_report_sources', { sentence, sources: row.sources.join(', ') }) : sentence;
+    return messages.has(code) ? t(code, { count: row.count }) : t('app.whiteboards.import_report_other', { count: row.count });
   };
   const approximated = $derived(report.approximated.reduce((sum, row) => sum + row.count, 0));
   const leftOut = $derived(report.leftOut.reduce((sum, row) => sum + row.count, 0));
 </script>
 
+<!-- The source's own names of what a row counts (`specification.md` §6.3, `sources`) stand after
+     its sentence, quieter, as the file's words rather than the board's. -->
+{#snippet said(row: { code: string; count: number; sources?: readonly string[] })}
+  {rowWords(row)}{#if row.sources && row.sources.length > 0}{' '}<span class="sources" dir="auto">{row.sources.join(', ')}</span>{/if}
+{/snippet}
+
 <div class="report" data-board-import-report>
-  <Callout tone="success" icon="check" title={t('app.whiteboards.import_brought', { count: count(report.brought) })}>
+  <Callout tone="success" icon="check" title={t('app.whiteboards.import_brought', { count: report.brought })}>
     <p class="words">{t('app.whiteboards.import_brought_words', { list: report.counts.map((each) => kindWords(messages, each.kind, each.count)).join(t('app.whiteboards.import_list_joiner')) })}</p>
   </Callout>
   {#if report.approximated.length > 0}
-    <Callout tone="warning" icon="triangle-alert" title={t('app.whiteboards.import_approximated', { count: count(approximated) })}>
-      <ul class="rows">{#each report.approximated as row (row.code)}<li>{rowWords(row)}</li>{/each}</ul>
+    <Callout tone="warning" icon="triangle-alert" title={t('app.whiteboards.import_approximated', { count: approximated })}>
+      <ul class="rows">{#each report.approximated as row (row.code)}<li>{@render said(row)}</li>{/each}</ul>
     </Callout>
   {/if}
   {#if report.leftOut.length > 0}
-    <Callout tone="info" icon="ban" title={t('app.whiteboards.import_left_out', { count: count(leftOut) })}>
-      <ul class="rows">{#each report.leftOut as row (row.code)}<li>{rowWords(row)}</li>{/each}</ul>
+    <Callout tone="info" icon="ban" title={t('app.whiteboards.import_left_out', { count: leftOut })}>
+      <ul class="rows">{#each report.leftOut as row (row.code)}<li>{@render said(row)}</li>{/each}</ul>
     </Callout>
   {/if}
 </div>
@@ -43,5 +46,6 @@
 <style>
   .report { display: grid; gap: var(--sp-100); align-content: start; }
   .words { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
+  .sources { color: var(--text-subtle); }
   .rows { margin: 0; padding-inline-start: var(--sp-200); display: grid; gap: var(--sp-025); color: var(--text-secondary); font-size: var(--fs-075); }
 </style>

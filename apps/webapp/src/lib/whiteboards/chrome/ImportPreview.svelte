@@ -23,7 +23,14 @@
   const elements = $derived(drawingOrder([...given]));
   const byId = $derived(new Map(elements.map((e) => [e.id, e])));
   const area = $derived(bounds(elements));
-  const view = $derived<Viewport>(area ? { x: area.left - 24, y: area.top - 40, width: area.right - area.left + 48, height: area.bottom - area.top + 64, zoom: 1 } : { x: 0, y: 0, width: 400, height: 200, zoom: 1 });
+  /** Board units of air around the drawing, and above it for a frame's name, which stands over its box. */
+  const AIR = 16;
+  const FRAME_NAME = 24;
+  /** What an empty result shows: a board area of the preview's proportions. */
+  const EMPTY: Viewport = { x: 0, y: 0, width: 400, height: 200, zoom: 1 };
+  const view = $derived<Viewport>(area
+    ? { x: area.left - AIR, y: area.top - AIR - FRAME_NAME, width: area.right - area.left + 2 * AIR, height: area.bottom - area.top + 2 * AIR + FRAME_NAME, zoom: 1 }
+    : EMPTY);
 
   onDestroy(media.openBoard());
   const mediaIds = $derived(elements.filter((e) => (e.kind === 'FILE' || e.kind === 'IMAGE') && e.media_id).map((e) => e.media_id).join(','));

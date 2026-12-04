@@ -42,8 +42,21 @@ export function placesItself(type: string): boolean {
 /** Whether the file's kind asks how its values arrive (*a table*, *one note per row*, *one note per cell*). */
 export const isValues = (format: string | undefined) => format === 'CSV' || format === 'TSV';
 
-/** A failure as the dialog says it; `tooMany` where the file makes more objects than a board holds. */
-export interface Failure { text: string; canRetry: boolean; tooMany?: { found: number; room: number } }
+/**
+ * A failure as the dialog says it; `tooMany` where the file makes more objects than a board holds,
+ * `asNotes` where its values make a table past a table's bounds and can be read as notes instead.
+ */
+export interface Failure { text: string; canRetry: boolean; tooMany?: { found: number; room: number }; asNotes?: boolean }
+
+/** Whether a refusal is of values past a table's bounds, which one note per row reads (`specification.md` §6.4.8). */
+export const isTableTooLarge = (error: unknown) => (error as { detailCode?: string } | undefined)?.detailCode === 'whiteboards.convert_table_too_large';
+
+/** An upload's state as read again: its status, or the read's own failure, never a guess. */
+export function uploadStatusOf(read: { status: 'ready'; data: { status: string } } | { status: 'failed'; error: unknown } | { status: 'idle' | 'loading' }): string {
+  if (read.status === 'ready') return read.data.status;
+  if (read.status === 'failed') throw read.error;
+  return 'PENDING_SCAN';
+}
 
 /** The numbers of a file refused for making more objects than a board holds, read from its refusal. */
 export function tooManyOf(error: unknown): Failure['tooMany'] {
@@ -73,8 +86,15 @@ export interface Report {
   leftOut: readonly WhiteboardReportRow[];
 }
 
+/**
+ * The order the counts are said in, as scene import says them: shapes, connectors, texts, frames,
+ * pictures, with notes first and the rarer kinds after; a kind this build does not know comes last.
+ */
+const KIND_ORDER = ['STICKY', 'SHAPE', 'CONNECTOR', 'TEXT', 'FRAME', 'IMAGE', 'FILE', 'STROKE', 'TABLE', 'LINK', 'CARD'];
+const rankOf = (kind: string) => (KIND_ORDER.includes(kind) ? KIND_ORDER.indexOf(kind) : KIND_ORDER.length);
+
 export function reportOf(conversion: Pick<WhiteboardConversion, 'counts' | 'report'>): Report {
-  const counts = conversion.counts.filter((each) => each.count > 0);
+  const counts = conversion.counts.filter((each) => each.count > 0).sort((a, b) => rankOf(a.kind) - rankOf(b.kind));
   return {
     brought: counts.reduce((sum, each) => sum + each.count, 0),
     counts,
@@ -143,6 +163,8 @@ export class ImportFlow {
   #controller: AbortController | undefined;
   /** The run under way; an answer of an earlier run is let fall. */
   #run = 0;
+  /** The preview a values re-read replaces; a refused re-read shows it again. */
+  #before: Pick<FlowState, 'conversion' | 'valuesAs'> | undefined;
 
   constructor(host: FlowHost, target: Target = 'this') {
     this.#host = host;
@@ -199,10 +221,15 @@ export class ImportFlow {
       this.#set({ phase: 'read' });
       const conversion = await this.#host.convert(this.#upload.id, this.state.valuesAs === 'TABLE' ? undefined : this.state.valuesAs, controller.signal);
       if (run !== this.#run) return;
-      this.#set({ step: 'preview', conversion, target: this.state.target });
+      this.#before = undefined;
+      this.#set({ step: 'preview', conversion, target: this.state.target, failure: undefined });
     } catch (error) {
       if (run !== this.#run || controller.signal.aborted) return;
-      this.#set({ step: 'failed', failure: this.#host.failure(error) });
+      const before = this.#before;
+      this.#before = undefined;
+      // Values read again and refused: the preview they replaced stands, with the refusal said there.
+      if (before?.conversion) this.#set({ step: 'preview', ...before, failure: this.#host.failure(error) });
+      else this.#set({ step: 'failed', failure: this.#host.failure(error) });
     }
   }
 
@@ -216,8 +243,23 @@ export class ImportFlow {
   /** Values read again as the person chose: a table, a note per row or a note per cell. */
   valuesAs(next: ValuesAs): void {
     if (!this.#upload || next === this.state.valuesAs) return;
-    this.#set({ valuesAs: next, step: 'converting', phase: 'read' });
+    this.#before = { conversion: this.state.conversion, valuesAs: this.state.valuesAs };
+    this.#set({ valuesAs: next, step: 'converting', phase: 'read', failure: undefined });
     void this.#go();
+  }
+
+  /** Values past a table's bounds read again from the same upload, as one note per row; no second upload. */
+  asNotes(): void {
+    if (!this.#upload || !this.state.failure?.asNotes) return;
+    this.#before = undefined;
+    this.#set({ valuesAs: 'NOTE_PER_ROW', step: 'converting', phase: 'read', failure: undefined });
+    void this.#go();
+  }
+
+  /** *Back* from the file step: the sources again. */
+  toSource(): void {
+    this.cancel();
+    this.#set({ step: 'source' });
   }
 
   target(next: Target): void {
@@ -249,6 +291,7 @@ export class ImportFlow {
     this.#run += 1;
     this.#controller?.abort();
     this.#upload = undefined;
+    this.#before = undefined;
     this.#set({ step: 'file', conversion: undefined, failure: undefined, sent: 0 });
   }
 

@@ -5,10 +5,11 @@
   // from, the file, read by the server once uploaded, its objects drawn small with their counts and
   // the report before anything is made, then put on this board as one step or made a new board.
   // Pictures and a PDF leave for the board's own placing. The states live in `import/flow.ts`.
-  import { Badge, Banner, Button, ChoiceCards, Dialog, Icon, ProgressBar, Radio, StepBar, UploadField, ViewSwitcher, type DialogAction } from '@hubtask/design-system/components';
+  import { Badge, Banner, Button, ChoiceCards, Dialog, Icon, IconButton, ProgressBar, Radio, StepBar, UploadField, ViewSwitcher, type DialogAction } from '@hubtask/design-system/components';
   import { MAX_ELEMENTS, type Element } from '@hubtask/whiteboard';
   import { untrack } from 'svelte';
 
+  import { announcer } from '../../../announce.svelte.ts';
   import { manifest } from '../../../data/capabilities.svelte.ts';
   import { containers } from '../../../data/containers.svelte.ts';
   import { engine } from '../../../data/engine.ts';
@@ -18,8 +19,9 @@
   import { formatFileSize } from '../../../i18n/bytes.ts';
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
   import FailureNote from '../../../frame/FailureNote.svelte';
+  import { viewport } from '../../../frame/viewport.svelte.ts';
   import { renderProblem } from '../../../problem.ts';
-  import { FORMAT_TILES, ImportFlow, TOOL_TILES, isValues, reportOf, titleOf, tooManyOf, type FlowState, type Tile, type ValuesAs } from '../../import/flow.ts';
+  import { FORMAT_TILES, ImportFlow, TOOL_TILES, isTableTooLarge, isValues, reportOf, titleOf, tooManyOf, uploadStatusOf, type FlowState, type Tile, type ValuesAs } from '../../import/flow.ts';
   import { kindIcon, kindWords } from '../../import/kinds.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
   import { limitsOf } from '../../store/size.ts';
@@ -29,8 +31,6 @@
   const { store }: { store: BoardStore } = $props();
 
   const size = (bytes: number) => formatFileSize(bytes, messages.locale, (code, params) => messages.t(code, params));
-  /** A number as a message's parameter: the message writes it as the reader's locale writes numbers. */
-  const count = (n: number) => n;
   const limit = $derived(uploadLimitOf(manifest.value));
   /** Failures that pass when tried again: a busy server, a read cut short, a connection gone. */
   const RETRIED = new Set(['whiteboards.convert_busy', 'whiteboards.convert_timeout']);
@@ -47,10 +47,7 @@
       // gives an ending such as .xmind is refused as not the bytes'. Only an SVG claims its type:
       // passed through as a picture, it is stored as what it claims, and its bytes sniff as text.
       upload: (file, signal, progress) => media.upload(file.type === 'image/svg+xml' ? file : new File([file], file.name), 'IMPORT', { idempotencyKey: crypto.randomUUID(), signal, invalidates: [], onProgress: progress }),
-      statusOf: async (id) => {
-        const read = await engine.refresh<{ status: string }>({ path: mediaPath(id) });
-        return read.status === 'ready' ? read.data.status : 'PENDING_SCAN';
-      },
+      statusOf: async (id) => uploadStatusOf(await engine.refresh<{ status: string }>({ path: mediaPath(id) })),
       convert: (id, valuesAs, signal) => whiteboards.convert(store.board.hub_id, { media_id: id, ...(valuesAs ? { values_as: valuesAs } : {}) }, signal),
       place: (files) => store.putFiles(files),
       put: (conversion, target, name) => store.putImport(conversion, target, name),
@@ -58,14 +55,25 @@
         const rendered = renderProblem(error as never, messages);
         const e = error as { detailCode?: string; kind?: string; status?: number };
         const tooMany = tooManyOf(error);
-        return { text: rendered.message, canRetry: RETRIED.has(e.detailCode ?? '') || (e.kind !== undefined && e.kind !== 'problem') || (e.status ?? 0) >= 500, ...(tooMany ? { tooMany } : {}) };
+        return {
+          text: rendered.message,
+          canRetry: RETRIED.has(e.detailCode ?? '') || (e.kind !== undefined && e.kind !== 'problem') || (e.status ?? 0) >= 500,
+          ...(tooMany ? { tooMany } : {}),
+          ...(isTableTooLarge(error) ? { asNotes: true } : {}),
+        };
       },
       words: {
         empty: t('app.whiteboards.upload_empty'),
         tooLarge: (most) => t('app.media.too_large', { limit_bytes: size(most) }),
         held: t('app.whiteboards.import_held'),
       },
-      changed: () => { shown = { ...flow.state }; },
+      changed: () => {
+        const was = shown;
+        shown = { ...flow.state };
+        // What a reader cannot see change: the reading starting, and the preview arriving.
+        if (shown.step === 'converting' && shown.phase === 'read' && (was.step !== 'converting' || was.phase !== 'read')) announcer.say(t('app.whiteboards.import_reading'));
+        if (shown.step === 'preview' && shown.conversion && shown.conversion !== was.conversion) announcer.say(t('app.whiteboards.import_preview_arrived', { count: shown.conversion.elements.length }));
+      },
     });
   let shown = $state<FlowState>({ ...flow.state });
 
@@ -97,15 +105,17 @@
   const report = $derived(conversion ? reportOf(conversion) : undefined);
   const overflow = $derived(shown.step === 'preview' ? flow.overflow() : undefined);
   const overflowWords = $derived(
-    overflow?.kind === 'objects' ? t(shown.target === 'new' ? 'app.whiteboards.import_too_many_new' : 'app.whiteboards.import_too_many', { found: count(overflow.found), room: count(overflow.room) })
-      : overflow ? t('app.whiteboards.import_too_many_files', { found: count(overflow.found), room: count(overflow.room) }) : undefined,
+    overflow?.kind === 'objects' ? t(shown.target === 'new' ? 'app.whiteboards.import_too_many_new' : 'app.whiteboards.import_too_many', { found: overflow.found, room: overflow.room })
+      : overflow ? t('app.whiteboards.import_too_many_files', { found: overflow.found, room: overflow.room }) : undefined,
   );
   const targets = $derived([
     { id: 'this', label: t('app.whiteboards.import_target_this') },
     { id: 'new', label: t('app.whiteboards.import_target_new') },
   ]);
   const valuesChoices = $derived((['TABLE', 'NOTE_PER_ROW', 'NOTE_PER_CELL'] as const).map((id) => ({ value: id, label: t(`app.whiteboards.import_values_${id.toLowerCase()}`) })));
-  const putLabel = $derived(shown.target === 'new' ? t('app.whiteboards.import_make') : t('app.whiteboards.import_put_button', { count: count(conversion?.elements.length ?? 0) }));
+  // On a phone the primary stands in the bar beside the title, which a long label would break.
+  const putLabel = $derived(shown.target === 'new' ? t('app.whiteboards.import_make')
+    : viewport.isCompact ? t('app.whiteboards.import_put_short') : t('app.whiteboards.import_put_button', { count: conversion?.elements.length ?? 0 }));
 
   const tooMany = $derived(shown.step === 'failed' ? shown.failure?.tooMany : undefined);
 
@@ -118,6 +128,7 @@
     shown.step === 'converting' ? { label: t('app.whiteboards.import_cancel'), onclick: () => flow.cancel() }
       : shown.step === 'preview' ? { label: t('app.whiteboards.import_back'), onclick: () => flow.back() }
       : shown.step === 'failed' ? { label: t('app.whiteboards.import_another'), onclick: () => flow.back() }
+      : shown.step === 'file' ? { label: t('app.whiteboards.import_back'), onclick: () => flow.toSource() }
       : { label: t('app.links.cancel'), onclick: () => { store.isImporting = false; } },
   );
   const primary = $derived<DialogAction | undefined>(
@@ -127,6 +138,7 @@
           ...(overflowWords ? { disabledReason: overflowWords } : (conversion?.elements.length ?? 0) === 0 ? { disabledReason: t('app.whiteboards.import_nothing') } : {}),
         }
       : shown.step === 'failed' && shown.failure?.canRetry ? { label: t('app.whiteboards.import_retry'), onclick: (): void => flow.retry() }
+        : shown.step === 'failed' && shown.failure?.asNotes ? { label: t('app.whiteboards.import_as_notes'), onclick: (): void => flow.asNotes() }
         : shown.step === 'failed' ? { label: t('app.whiteboards.import_close'), onclick: (): void => { store.isImporting = false; } }
           : undefined,
   );
@@ -146,19 +158,20 @@
     {:else if shown.step === 'converting'}
       <div class="file">
         <span class="glyph" aria-hidden="true"><Icon name="file" /></span>
-        <span class="named"><span class="name" dir="auto">{shown.file?.name}</span><span class="quiet">{size(shown.file?.size ?? 0)}</span></span>
+        <span class="named grow"><span class="name" dir="auto">{shown.file?.name}</span><span class="quiet">{size(shown.file?.size ?? 0)}</span></span>
+        <IconButton icon="x" size="sm" tone="subtle" label={t('app.whiteboards.import_leave_file', { name: shown.file?.name ?? '' })} onclick={() => flow.cancel()} />
       </div>
+      <!-- The bar's value is said as it changes (`ProgressBar`'s live value): the amount sent, then the reading. -->
       {#if shown.phase === 'upload'}
         <ProgressBar label={t('app.whiteboards.import_uploading')} value={shown.total > 0 ? Math.round((shown.sent / shown.total) * 100) : 0} valueLabel={t('app.whiteboards.import_sent', { sent: size(shown.sent), total: size(shown.total) })} />
-        <p class="quiet" aria-hidden="true">{t('app.whiteboards.import_uploading')} · {t('app.whiteboards.import_sent', { sent: size(shown.sent), total: size(shown.total) })}</p>
+        <p class="quiet" aria-hidden="true">{t('app.whiteboards.import_uploading')}</p>
       {:else}
-        <ProgressBar label={t('app.whiteboards.import_reading')} />
-        <p class="quiet" aria-hidden="true">{t('app.whiteboards.import_reading')}</p>
+        <ProgressBar label={t('app.whiteboards.import_reading')} valueLabel={t('app.whiteboards.import_reading')} />
       {/if}
     {:else if shown.step === 'preview' && conversion && report}
       <div class="preview">
         <div class="left">
-          <ImportPreview elements={conversion.elements as Element[]} label={t('app.whiteboards.import_preview_said', { count: count(conversion.elements.length), name: shown.file?.name ?? '' })} />
+          <ImportPreview elements={conversion.elements as Element[]} label={t('app.whiteboards.import_preview_said', { count: conversion.elements.length, name: shown.file?.name ?? '' })} />
           <div class="chips" data-board-import-chips>
             <Badge tone="success" size="sm">{t('app.whiteboards.import_recognised', { format: t(`app.whiteboards.import_format_${conversion.format.toLowerCase()}`) })}</Badge>
             {#each report.counts as each (each.kind)}<Badge size="sm" icon={kindIcon(each.kind)}>{kindWords(messages, each.kind, each.count)}</Badge>{/each}
@@ -183,8 +196,12 @@
       <FailureNote problem={shown.failure.text} />
     {/if}
     {#if shown.step !== 'source'}
-      <!-- A full-screen dialog has no foot (below `medium`): the way back of the step stands here. -->
-      <div class="back"><Button tone="secondary" onclick={secondary.onclick}>{secondary.label}</Button></div>
+      <!-- A full-screen dialog has no foot (below `medium`): the way back of the step stands here,
+           and what the foot says beside it. -->
+      <div class="back">
+        {#if shown.step === 'preview'}<span class="quiet">{t('app.whiteboards.import_nothing_yet')}</span>{/if}
+        <Button tone="secondary" onclick={secondary.onclick}>{secondary.label}</Button>
+      </div>
     {/if}
   </div>
   {#snippet actions()}
@@ -214,7 +231,7 @@
   .left { display: grid; gap: var(--sp-150); }
   .ask { display: grid; gap: var(--sp-050); justify-items: start; }
   .caption { color: var(--text-secondary); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
-  .back { display: none; }
+  .back { display: none; gap: var(--sp-150); flex-direction: column; align-items: flex-start; }
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
     .preview { grid-template-columns: minmax(0, 1fr); }

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import type { WhiteboardConversion } from '@hubtask/sync-engine';
 import type { Element } from '@hubtask/whiteboard';
 
-import { ImportFlow, overflowOf, placedAt, placesItself, reportOf, titleOf, tooManyOf, type FlowHost, type Target, type ValuesAs } from './flow.ts';
+import { ImportFlow, isTableTooLarge, overflowOf, placedAt, placesItself, reportOf, titleOf, tooManyOf, uploadStatusOf, type FlowHost, type Target, type ValuesAs } from './flow.ts';
 
 const conversion = (elements: number, extra: Partial<WhiteboardConversion> = {}): WhiteboardConversion => ({
   format: 'EXCALIDRAW', title: null, width: 400, height: 200, files: [],
@@ -132,6 +132,68 @@ test('values are read again as the person chooses, from the same upload', async 
   assert.deepEqual(asked, ['upload retro.csv', 'convert m1 TABLE', 'convert m1 NOTE_PER_ROW']);
 });
 
+/** A refusal as the engine hands it over. */
+const refusal = (detailCode: string) => Object.assign(new Error(detailCode), { detailCode });
+
+test('values past a table\'s bounds are refused with a way to read them as one note per row, from the same upload', async () => {
+  const { host, asked } = hostOf({
+    convert: async (id, valuesAs) => {
+      asked.push(`convert ${id} ${valuesAs ?? 'TABLE'}`);
+      if (!valuesAs) throw refusal('whiteboards.convert_table_too_large');
+      return conversion(40, { format: 'CSV' });
+    },
+    failure: (error) => ({ text: 'too large', canRetry: false, ...(isTableTooLarge(error) ? { asNotes: true } : {}) }),
+  });
+  const flow = new ImportFlow(host);
+  flow.choose(file('wide.csv', 'text/csv'));
+  await settled();
+  assert.equal(flow.state.step, 'failed');
+  assert.equal(flow.state.failure?.asNotes, true);
+  flow.asNotes();
+  await settled();
+  assert.equal(flow.state.step, 'preview');
+  assert.equal(flow.state.valuesAs, 'NOTE_PER_ROW');
+  assert.deepEqual(asked, ['upload wide.csv', 'convert m1 TABLE', 'convert m1 NOTE_PER_ROW'], 'no second upload');
+  assert.equal(isTableTooLarge(refusal('whiteboards.convert_busy')), false);
+});
+
+test('a re-read the server refuses keeps the preview it would have replaced, and says the refusal there', async () => {
+  const { host } = hostOf({
+    convert: async (_id, valuesAs) => {
+      if (valuesAs === 'NOTE_PER_CELL') throw refusal('whiteboards.convert_too_many_elements');
+      return conversion(2, { format: 'CSV' });
+    },
+    failure: () => ({ text: 'too many', canRetry: false }),
+  });
+  const flow = new ImportFlow(host);
+  flow.choose(file('retro.csv', 'text/csv'));
+  await settled();
+  const shown = flow.state.conversion;
+  flow.valuesAs('NOTE_PER_CELL');
+  await settled();
+  assert.equal(flow.state.step, 'preview');
+  assert.equal(flow.state.conversion, shown);
+  assert.equal(flow.state.valuesAs, 'TABLE', 'the choice shows what the preview holds');
+  assert.equal(flow.state.failure?.text, 'too many');
+  flow.valuesAs('NOTE_PER_ROW');
+  await settled();
+  assert.equal(flow.state.failure, undefined, 'a re-read that passes clears it');
+});
+
+test('Back from the file step shows the sources again', () => {
+  const flow = new ImportFlow(hostOf().host);
+  flow.next('drawio');
+  assert.equal(flow.state.step, 'file');
+  flow.toSource();
+  assert.equal(flow.state.step, 'source');
+});
+
+test('an upload\'s state read again answers its status, or the read\'s own failure, never "still checked"', () => {
+  assert.equal(uploadStatusOf({ status: 'ready', data: { status: 'READY' } }), 'READY');
+  const offline = new Error('offline');
+  assert.throws(() => uploadStatusOf({ status: 'failed', error: offline }), (error) => error === offline);
+});
+
 test('Cancel stops the upload or the reading, and an answer that arrives later is let fall', async () => {
   let release!: () => void;
   const { host } = hostOf({ convert: (_id, _v, signal) => new Promise((done, fail) => { release = () => done(conversion(3)); signal.addEventListener('abort', () => fail(new Error('aborted'))); }) });
@@ -162,6 +224,11 @@ test('a result past the target\'s room offers no Put: nothing is cut, and a new 
   assert.ok(asked.includes('put new'));
   assert.deepEqual(overflowOf({ elements: [], files: [{}, {}] as never }, { objects: 5, files: 1 }), { kind: 'files', found: 2, room: 1 });
   assert.deepEqual(overflowOf({ elements: [{}] as never, files: [] }, { objects: -3, files: 1 }), { kind: 'objects', found: 1, room: 0 });
+});
+
+test('the counts are said in the scene\'s order of kinds, a kind this build does not know last', () => {
+  const report = reportOf({ counts: [{ kind: 'IMAGE', count: 1 }, { kind: 'GADGET', count: 2 }, { kind: 'FRAME', count: 2 }, { kind: 'TEXT', count: 9 }, { kind: 'CONNECTOR', count: 14 }, { kind: 'SHAPE', count: 18 }], report: { approximated: [], left_out: [] } });
+  assert.deepEqual(report.counts.map((each) => each.kind), ['SHAPE', 'CONNECTOR', 'TEXT', 'FRAME', 'IMAGE', 'GADGET']);
 });
 
 test('the report groups what came in by kind, what was approximated and what was left out', () => {
