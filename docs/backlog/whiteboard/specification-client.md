@@ -1624,40 +1624,47 @@ drawn small; the pane's part is `chrome/panes/ImportPane.svelte`.
   endings and what arrives; `import/flow.ts`, `FORMAT_TILES`) and the three tools without an open
   file; `file` says the chosen tile's way above the `UploadField`. The reading draws the file in a
   framed row above the upload's bar; the preview's chips say the kind recognised and the counts by
-  kind (`import/kinds.ts`) above the choices; values ask *a table*, *one note per row* or *one
-  note per cell* as a `Radio`. Below `medium` the dialog is the whole screen without a foot, so
-  the step's way back (*Back*, *Cancel*, *Choose another file*) stands in its body, with "Nothing is
-  made until you bring it in" in the preview, and the primary is *Bring in* alone, so that the
-  bar's title keeps one line. *Back* in `file` returns to the sources; the reading's row has ✕,
-  which cancels as *Cancel* does; the amount sent is the bar's value, and the reading and the
-  preview's arrival are said to a reader. The file is
-  uploaded without a claimed type, but for an SVG, which is passed through as a picture and stored
-  as what it claims. The file is uploaded once as an `IMPORT` upload and converted without
-  `whiteboard_id`: the room of this board is judged on the screen (objects and files against the
-  capabilities' `limits`), and the pictures a file carried are placed by `placeCarried` before the
-  objects are put. A CSV or TSV is read again from the same upload when *One note per row* or *One
-  note per cell* is chosen; values past a table's bounds (`whiteboards.convert_table_too_large`)
-  are refused with *Read as one note per row*, which reads the same upload again, and a re-read the
-  server refuses keeps the preview it would have replaced and says the refusal there. A file the
-  scanner still holds is said so before it is converted; a failed read of its state is said as
-  the failure it is. The counts are said in scene import's order of kinds (`reportOf`), and a
-  report row's `sources` stand after its sentence in the subtle tone.
-* **Bringing in** puts the objects with new identifiers where things land, stepping aside as an
-  act does, as one undo step (`putAll` between two `stopCapturing`), opens the pane, fits the view
-  to them at most at their own size, in the room the pane leaves where that room is at least half
-  the stage and else in the whole stage (`store/reveal.ts`, `fitShown`; a board's opening fit
-  beside a pane it opens with is the same), and says it in a toast with *Undo*, but on a phone,
-  where the sheet says it. The board's count of files rises once the put succeeded. *A new
-  whiteboard* makes a board of the objects in this board's hub, named by the file's title or its
-  name, places its pictures and opens it with the report in its pane and, at its first opening,
-  the same toast, whose *Undo* there is *Take back*.
-* **The pane** keeps the report until its own pane is closed: another pane opened over it gives
-  way to it again when it closes. A new board's report waits for it in the tab's session storage
-  under the account that brought the file in (`import/imported.ts`), shown to that account only
-  and removed at sign-out. Its *Take back* (German *Zurücknehmen*, apart from *Undo*) takes the
-  import's objects still on the board off as one step, which the board's undo brings back; with
-  none of them left it is unavailable and the pane says so, and the put's toast leaves once the
-  import is taken back or undone.
+  kind (`import/kinds.ts`) above the choices; values ask *a table*, *one note per row* or *one note
+  per cell* as a `Radio`. Below `medium` the dialog is the whole screen without a foot, so the
+  step's way back (*Back*, *Cancel*, *Choose another file*) stands in its body, with "Nothing is
+  made until you bring it in" in the preview, and the primary is short (*Bring in*, *Make board*,
+  *Try again*, *As notes*), so that the bar's title keeps one line in German too. *Back* in `file`
+  returns to the sources; the reading's row has ✕, which cancels as *Cancel* does; the amount sent
+  and then the reading are the bar's live value, and the preview's arrival is said by the announcer.
+  The file is uploaded without a claimed type, but for an SVG, which is passed through as a picture
+  and stored as what it claims. The file is uploaded once as an `IMPORT` upload and converted
+  without `whiteboard_id`: the room of this board is judged on the screen (objects and files against
+  the capabilities' `limits`), and the pictures a file carried are placed by `placeCarried` before
+  the objects are put. A CSV or TSV is read again from the same upload when *One note per row* or
+  *One note per cell* is chosen; values past a table's bounds
+  (`whiteboards.convert_table_too_large`) are refused with *Read as one note per row*, which reads
+  the same upload again, and a re-read the server refuses keeps the preview it would have replaced
+  and says the refusal there; a re-read cancelled (*Cancel*, ✕) lets the upload and that preview go,
+  as any cancelled reading does, and returns to the file. A file the scanner still holds is said so
+  before it is converted; a failed read of its state is said as the failure it is. The counts are
+  said in scene import's order of kinds (`reportOf`), and a report row's `sources` stand after its
+  sentence in the subtle tone.
+* **Bringing in** puts the objects with new identifiers where things land, stepping aside as an act
+  does, as one undo step (`putAll` between two `stopCapturing`), opens the pane, fits the view to
+  them at most at their own size, in the room the pane leaves: above a phone's sheet always, beside
+  a pane where that room is at least half the stage's width, else in the whole stage
+  (`store/reveal.ts`, `fitShown`; a board's opening fit beside a pane it opens with is the same),
+  and says it in a toast with *Undo*, and the pictures it could not place in a second, but on a
+  phone, where the sheet says both. The board's count of files rises with each picture placed, as
+  the server counts it, before the objects are put (`bringIn`). *A new whiteboard* makes a board of
+  the objects in this board's hub, named by the file's title or its name, places its pictures and
+  opens it with the report in its pane and, at its first opening, the same toast, whose *Undo* there
+  is *Take back*.
+* **The pane** keeps the report until its own pane is closed: another pane opened over it gives way
+  to it again when it closes. A new board's report waits for it in the tab's session storage under
+  the account that brought the file in (`import/imported.ts`), shown to that account only and
+  removed at sign-out; a file brought onto an open board is kept there too, replacing the one
+  before, so a page load shows the latest. At a page load the board may stand before the account is
+  read: the account last signed in on this device (`platform.lastAccount()`) stands for it. Its
+  *Take back* (German *Zurücknehmen*, apart from *Undo*) takes the import's objects still on the
+  board off as one step, which the board's undo brings back; with none of them left it is
+  unavailable and the pane says so, and the put's toast leaves once the import is taken back or
+  undone.
 * **A file past what a board holds** (`whiteboards.convert_too_many_elements`) is said as the
   scene's refusal: the dialog's title "This file is too large for a whiteboard", the number it
   makes and the number a board holds, and the hint to split it; *Choose another file* and *Close*.
