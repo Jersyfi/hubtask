@@ -459,8 +459,8 @@ export class BoardStore {
   }
 
   /**
-   * Where the covers are read: the saved scene while it is drawn, the saved scene and the copies put
-   * since while only this writer's changes are drawn, then the live document.
+   * Where the covers are read: the saved scene while it is drawn alone, the saved scene and the live
+   * document's entries while both are drawn before the document has arrived, then the live document.
    */
   get #covers(): Covers {
     if (this.scene.holdsSaved) return this.#savedCovers;
@@ -536,6 +536,7 @@ export class BoardStore {
       onSynced: () => {
         if (this.isLive) return;
         this.isLive = true;
+        this.scene.arrived();
         // A board with a saved scene and no live document yet: the first writer seeds it, beside
         // what this device put before the server answered.
         if (writable && this.connection?.handedEmpty) model.seed(this.#saved, Date.now(), true);

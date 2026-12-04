@@ -39,6 +39,7 @@ function scattered(random: () => number, count: number): Element[] {
 test('a press and the culling answer what a pass over every object answers, after changes taken in one by one', () => {
   const random = seeded(5);
   const scene = new LiveScene([], false);
+  scene.arrived();
   scene.model.addAll(scattered(random, 600));
   scene.refresh();
   scene.model.observe((ids) => scene.refresh(ids));
@@ -78,10 +79,34 @@ test('a reader whose board has no live document yet sees the scene as last saved
   scene.destroy();
 });
 
-test('a writer\'s board is the live document\'s from the first change, the saved scene not mixed in', () => {
+test('once the live document has arrived, a writer\'s board is the document\'s alone, the saved scene not mixed in', () => {
   const scene = new LiveScene([{ id: 's', kind: 'STICKY', x: 0, y: 0, width: 160, height: 160 }], false);
+  scene.arrived();
   scene.refresh();
   assert.deepEqual(scene.elements, []);
+  scene.destroy();
+});
+
+test('before the live document arrives, a writer\'s board is the saved scene with the document\'s own entries on top; after, the document alone', () => {
+  const saved: Element[] = [
+    { id: 's', kind: 'STICKY', x: 0, y: 0, width: 160, height: 160, text: 'Saved' },
+    { id: 't', kind: 'SHAPE', x: 400, y: 0, width: 100, height: 100 },
+  ];
+  const scene = new LiveScene(saved, false);
+  scene.model.observe((ids) => scene.refresh(ids));
+  scene.refresh();
+  assert.deepEqual(scene.elements.map((e) => e.id), ['s', 't'], 'nothing kept: the saved scene alone');
+  assert.equal(scene.holdsSaved, true);
+  // Unsent changes kept from an earlier visit, applied before the server answers.
+  scene.model.add({ id: 'kept', kind: 'STICKY', x: 10, y: 10, width: 160, height: 160 });
+  assert.deepEqual(scene.elements.map((e) => e.id), ['s', 't', 'kept'], 'the kept note on top of the saved scene, which stays drawn');
+  assert.equal(scene.holdsSaved, false);
+  assert.equal(scene.hitAt({ x: 450, y: 50 })?.id, 't', 'a saved object is still hit');
+  assert.equal(scene.hitAt({ x: 20, y: 20 })?.id, 'kept', 'the kept note lies on top');
+  assert.equal(scene.stored('s')?.text, 'Saved');
+  scene.arrived();
+  scene.refresh();
+  assert.deepEqual(scene.elements.map((e) => e.id), ['kept'], 'arrived: the document alone');
   scene.destroy();
 });
 
@@ -114,6 +139,7 @@ test('a locked frame carries nothing: what it holds stays with it (§5.4)', () =
 
 test('an object whose words need more height than it stores is drawn, hit and chosen at that height, and nothing is written', () => {
   const scene = new LiveScene([], false);
+  scene.arrived();
   scene.model.add({ id: 'small', kind: 'STICKY', x: 0, y: 0, width: 160, height: 100, text: '- 1\n- 2\n- 3\n- 4\n- 5\n- 6\n- 7\n- 8\n- 9\n- 10\n- 11\n- 12' });
   scene.refresh();
   assert.equal(hit(scene.elements, { x: 80, y: 300 }, scene.byId), undefined);

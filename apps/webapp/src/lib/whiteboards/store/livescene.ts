@@ -34,8 +34,14 @@ export class LiveScene {
    * note): drawn, hit and chosen at the height their words need, written only by an edit (§4.4).
    */
   readonly #fits = new Map<string, number>();
-  /** Whether the index holds the saved scene rather than the live document's. */
-  #holdsSaved: boolean;
+  /**
+   * What the index holds: the saved scene; the saved scene with the live document's own entries on
+   * top (a writer's board before the live document arrived, `before` keeping each entry); or the live document.
+   */
+  #holds: 'saved' | 'before' | 'live' = 'saved';
+  #before = new Map<string, Ranked>();
+  /** Whether the live document has arrived: a writer's board draws it alone from then on. */
+  #hasArrived = false;
 
   /**
    * `showsSaved`: a reader whose board has no live document yet sees the scene as last saved.
@@ -44,7 +50,6 @@ export class LiveScene {
     this.#saved = saved;
     saved.forEach((e, z) => this.#savedAt.set(e.id, z));
     this.#showsSaved = showsSaved;
-    this.#holdsSaved = true;
     this.#index = new SceneIndex(saved.map((element, z) => ({ element, z })));
     this.#rebuildGrid();
   }
@@ -65,7 +70,7 @@ export class LiveScene {
       if (this.#fits.get(id) === height) continue;
       if (height === undefined) this.#fits.delete(id);
       else this.#fits.set(id, height);
-      const entry = this.#holdsSaved ? this.#savedEntry(id) : this.model.entry(id);
+      const entry = this.#entry(id);
       if (entry) changed.set(id, this.#fitted(entry));
     }
     if (changed.size === 0) return false;
@@ -76,7 +81,12 @@ export class LiveScene {
 
   /** An object as stored, before any height its words need. */
   stored(id: string): Element | undefined {
-    return (this.#holdsSaved ? this.#savedEntry(id) : this.model.entry(id))?.element;
+    return this.#entry(id)?.element;
+  }
+
+  #entry(id: string): Ranked | undefined {
+    if (this.#holds === 'saved') return this.#savedEntry(id);
+    return this.#holds === 'before' ? this.#before.get(id) : this.model.entry(id);
   }
 
   #savedEntry(id: string): Ranked | undefined {
@@ -87,7 +97,12 @@ export class LiveScene {
 
   /** Whether what is drawn is the saved scene: the live document has not filled it yet. */
   get holdsSaved(): boolean {
-    return this.#holdsSaved;
+    return this.#holds === 'saved';
+  }
+
+  /** The live document has arrived: the next refresh reads it whole, and a writer's board draws it alone. */
+  arrived(): void {
+    this.#hasArrived = true;
   }
 
   /** The objects in drawing order, the last on top: a new array after every change taken in. */
@@ -101,22 +116,21 @@ export class LiveScene {
 
   /**
    * Takes a change of the live document in: the objects it touched are read again. Before the live
-   * document holds anything, a reader keeps the saved scene; the first change that fills it, or
-   * any change after the saved scene was shown, reads the document whole.
+   * document holds anything, a reader keeps the saved scene. Before it has arrived, a writer's board
+   * is the saved scene with the document's own entries on top - unsent changes kept from an earlier
+   * visit - so none of them hides the scene (§3). Otherwise the first change reads the document whole.
    */
   refresh(ids?: ReadonlySet<string>): void {
     if (this.#showsSaved && this.model.size === 0) {
-      if (!this.#holdsSaved) {
-        this.#index = new SceneIndex(this.#saved.map((element, z) => this.#fitted({ element, z }) as Ranked));
-        this.#holdsSaved = true;
-        this.#rebuildGrid();
-      }
+      if (this.#holds !== 'saved') this.#hold('saved', this.#saved.map((element, z) => this.#fitted({ element, z }) as Ranked));
       return;
     }
-    if (this.#holdsSaved || !ids) {
-      this.#index = new SceneIndex(this.model.entries().map((entry) => this.#fitted(entry) as Ranked));
-      this.#holdsSaved = false;
-      this.#rebuildGrid();
+    if (!this.#showsSaved && !this.#hasArrived) {
+      if (this.model.size > 0 || this.#holds !== 'saved') this.#hold('before', this.#beforeLive());
+      return;
+    }
+    if (this.#holds !== 'live' || !ids) {
+      this.#hold('live', this.model.entries().map((entry) => this.#fitted(entry) as Ranked));
       return;
     }
     const changed = new Map<string, Ranked | undefined>();
@@ -183,6 +197,23 @@ export class LiveScene {
       .filter((each) => each.rank >= 0)
       .sort((a, b) => a.rank - b.rank)
       .map((each) => this.#index.get(each.id) as Element);
+  }
+
+  #hold(what: 'saved' | 'before' | 'live', entries: Ranked[]): void {
+    this.#holds = what;
+    this.#index = new SceneIndex(entries);
+    this.#rebuildGrid();
+  }
+
+  /** The saved scene, each object the document holds as the document has it, and the document's others on top. */
+  #beforeLive(): Ranked[] {
+    const own = new Map(this.model.entries().map((entry) => [entry.element.id, entry.element]));
+    this.#before = new Map();
+    const take = (element: Element, z: number) => this.#before.set(element.id, { element, z });
+    this.#saved.forEach((e, z) => take(own.get(e.id) ?? e, z));
+    let z = this.#saved.length;
+    for (const element of own.values()) if (!this.#savedAt.has(element.id)) take(element, z++);
+    return [...this.#before.values()].map((entry) => this.#fitted(entry) as Ranked);
   }
 
   #rebuildGrid(): void {
