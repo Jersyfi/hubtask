@@ -246,7 +246,7 @@
     <FirstUse {store} {onbegin} />
 
     {#if store.mode === 'list'}
-      <BoardList {elements} frames={store.frames} cardOf={(e) => store.cardOf(e)} votes={sessionState.shown.counts} pins={store.pins} {writable} wordsOf={(e) => store.wordsOf(e)} chipName={(ref) => store.chipName(ref)}
+      <BoardList {elements} frames={store.frames} cardOf={(e) => store.cardOf(e)} votes={sessionState.shown.counts} isOwnVotes={sessionState.shown.isOwn} pins={store.pins} {writable} wordsOf={(e) => store.wordsOf(e)} chipName={(ref) => store.chipName(ref)}
         onshow={showListed} ontick={(e) => void store.tick(e)} />
     {/if}
 

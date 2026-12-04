@@ -15,6 +15,8 @@
     frames: readonly Element[];
     cardOf: (e: Element) => ReferenceTarget | undefined;
     votes: ReadonlyMap<string, number>;
+    /** The counts are this person's own votes, while a vote shown at the end runs (§10.2). */
+    isOwnVotes?: boolean;
     pins: readonly { thread: { element_id?: string | null }; count: number }[];
     writable: boolean;
     wordsOf: (e: Element) => string;
@@ -24,7 +26,7 @@
     ontick: (e: Element) => void;
   }
 
-  const { elements, frames, cardOf, votes, pins, writable, wordsOf, chipName, onshow, ontick }: Props = $props();
+  const { elements, frames, cardOf, votes, isOwnVotes = false, pins, writable, wordsOf, chipName, onshow, ontick }: Props = $props();
 
   /** A table's name in the list, so two tables are told apart: its head row's first words, else its size. */
   function tableName(e: Element): string {
@@ -75,7 +77,7 @@
             {/if}
             <span class="kind">{t(`app.whiteboards.kind_${e.kind.toLowerCase()}`)}</span>
             <span class="words">{card ? `${card.key ?? ''} ${card.title ?? t('app.whiteboards.card_unavailable')}` : wordsOf(e) || '—'}</span>
-            {#if votes.get(e.id)}<span class="meta">{t('app.whiteboards.votes_on', { count: String(votes.get(e.id)) })}</span>{/if}
+            {#if votes.get(e.id)}<span class="meta">{isOwnVotes ? t('app.whiteboards.votes_mine', { count: votes.get(e.id) ?? 0 }) : t('app.whiteboards.votes_on', { count: String(votes.get(e.id)) })}</span>{/if}
             {#if commentsOn(e.id) > 0}<span class="meta">{t('app.whiteboards.comment_pin', { count: String(commentsOn(e.id)) })}</span>{/if}
             <Button size="sm" tone="subtle" onclick={() => onshow(e.id)}>{t('app.whiteboards.list_show')}</Button>
           </li>
