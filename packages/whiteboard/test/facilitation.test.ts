@@ -116,7 +116,7 @@ test('UC-CNV-05 check 6: private mode covers the notes, shapes and texts put whi
   const board = new Board(a);
   const session = new Facilitation(a);
   board.add({ id: 'before', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'open' }, 'ana', false);
-  session.startPrivate('ana', 1000);
+  session.startPrivate(board, 'ana', 1000);
   assert.deepEqual(session.private, { by: 'ana', since: 1000 });
   const covered = session.private !== undefined;
   board.add({ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'mine' }, 'ana', covered);
@@ -171,7 +171,7 @@ test('UC-CNV-05 check 6: nobody undoes Reveal, and a cover an undo brings back c
   const board = new Board(doc);
   const session = new Facilitation(doc);
   const history = board.history();
-  session.startPrivate('ana', 1);
+  session.startPrivate(board, 'ana', 1);
   board.add({ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'mine' }, 'bo', true);
   board.add({ id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'gone' }, 'bo', true);
   history.stopCapturing();
@@ -185,10 +185,32 @@ test('UC-CNV-05 check 6: nobody undoes Reveal, and a cover an undo brings back c
   assert.equal(JSON.stringify(board.scene()).includes('covered_by'), false);
 });
 
+test('UC-CNV-05 check 6: a cover an undo brought back after Reveal covers nothing when private mode starts anew, nor is it saved', () => {
+  const doc = new Y.Doc();
+  const board = new Board(doc);
+  const session = new Facilitation(doc);
+  const history = board.history();
+  session.startPrivate(board, 'ana', 1);
+  board.add({ id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'gone' }, 'bo', true);
+  history.stopCapturing();
+  board.remove(['n2']);
+  history.stopCapturing();
+  session.reveal(board);
+  assert.equal(history.undo(), true);
+  session.startPrivate(board, 'cy', 2);
+  // n2 was shown to everyone after Reveal; the new private mode covers only what is put from now on.
+  assert.equal(board.isCovered('n2'), false);
+  assert.equal(JSON.stringify(board.scene()).includes('covered_by'), false);
+  // Nobody's undo puts that cover back: the next undo takes back the note's putting.
+  history.stopCapturing();
+  assert.equal(history.undo(), true);
+  assert.equal(board.get('n2'), undefined, 'an undo brought the old cover back');
+});
+
 test('a copy of a covered object put with its maker stays covered for the same people', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);
-  new Facilitation(doc).startPrivate('ana', 1);
+  new Facilitation(doc).startPrivate(board, 'ana', 1);
   board.addAll([{ id: 'c', kind: 'STICKY', x: 0, y: 0, width: 10, height: 10, text: 'theirs' }, { id: 'd', kind: 'STICKY', x: 0, y: 0, width: 10, height: 10, text: 'mine' }], 'bo', false, new Map([['c', 'ana']]));
   assert.deepEqual([board.isCovered('c'), board.makerOf('c'), board.get('c')?.text], [true, 'ana', 'theirs']);
   assert.deepEqual([board.isCovered('d'), board.makerOf('d')], [false, 'bo']);

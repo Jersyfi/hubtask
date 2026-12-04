@@ -59,7 +59,7 @@ function drawingOf(elements, covered = []) {
   const doc = new Doc();
   const model = new Board(doc);
   model.seed(elements);
-  if (covered.length > 0) new Facilitation(doc).startPrivate(OTHER.id, 1);
+  if (covered.length > 0) new Facilitation(doc).startPrivate(model, OTHER.id, 1);
   for (const { element, by } of covered) model.add(element, by, true);
   const update = Y.encodeStateAsUpdate(doc);
   const vector = Y.encodeStateVector(doc);

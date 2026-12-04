@@ -624,7 +624,7 @@ export class Board {
           if (over) for (const id of [...this.#map.keys()]) this.#map.delete(id);
           if (marked) this.#seeding.set(SEEDER, this.doc.clientID);
           else if (over) this.#seeding.delete(SEEDER);
-          if (firstMaker && !isPrivateOn(this.doc)) new Facilitation(this.doc).startPrivate(firstMaker, now);
+          if (firstMaker && !isPrivateOn(this.doc)) new Facilitation(this.doc).startPrivate(this, firstMaker, now);
         }
         part();
         if (marked && index === parts.length - 1) this.#seeding.delete(SEEDER);

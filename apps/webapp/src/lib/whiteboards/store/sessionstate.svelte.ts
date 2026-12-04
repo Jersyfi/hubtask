@@ -131,7 +131,7 @@ export class SessionState {
   /** Switches private mode on, or reveals every covered object and ends it. */
   setPrivate(isOn: boolean, board: Board): void {
     if (isOn) {
-      this.session.startPrivate(actor.account?.id ?? '', Date.now());
+      this.session.startPrivate(board, actor.account?.id ?? '', Date.now());
       announcer.say(t('app.whiteboards.private_started'));
     } else this.session.reveal(board);
   }

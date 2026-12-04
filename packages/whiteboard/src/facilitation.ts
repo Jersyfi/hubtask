@@ -74,6 +74,9 @@ const SESSION = 'facilitation';
  */
 const REVEALED = Symbol('revealed');
 
+/** The origin of private mode's start: the old covers it takes off are nobody's to undo either. */
+const STARTED = Symbol('started');
+
 /** Whether private mode is on in a board's live document: a cover counts only while it is (§10.2). */
 export function isPrivateOn(doc: Y.Doc): boolean {
   const raw = doc.getMap(SESSION).get('private') as { on?: unknown } | undefined;
@@ -253,9 +256,18 @@ export class Facilitation {
     return { by: String(raw.by ?? ''), since: Number(raw.since ?? 0) };
   }
 
-  /** Switches private mode on: the objects put from now on are covered for all but their maker. */
-  startPrivate(by: string, now: number): void {
-    this.#map.set('private', { on: true, by, since: now });
+  /**
+   * Switches private mode on: the objects put from now on are covered for all but their maker. A
+   * cover an undo brought back after an earlier *Reveal* comes off in the same change, so it never
+   * counts again.
+   */
+  startPrivate(board: Board, by: string, now: number): void {
+    const start = () => {
+      board.uncoverAll();
+      this.#map.set('private', { on: true, by, since: now });
+    };
+    if (this.#map.doc) this.#map.doc.transact(start, STARTED);
+    else start();
   }
 
   /**
