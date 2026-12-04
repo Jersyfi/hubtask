@@ -33,6 +33,7 @@
     gap: var(--sp-100);
     padding-inline-start: var(--sp-100);
   }
-  :global(.canvas-island.follow-bar.after-session[data-board-following]) { inset-block-start: calc(2 * (var(--sp-200) + var(--density-control-md-min)) + var(--sp-200)); }
+  /* Under the session bar as it is drawn, one row or stacked (`--session-end`, the board's). */
+  :global(.canvas-island.follow-bar.after-session[data-board-following]) { inset-block-start: calc(var(--session-end, calc(2 * (var(--sp-200) + var(--density-control-md-min)))) + var(--sp-200)); }
   .words { font-size: var(--fs-090); font-weight: var(--fw-semibold); }
 </style>

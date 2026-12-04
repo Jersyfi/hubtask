@@ -29,9 +29,19 @@
     room: number;
     /** The bar's width in one row, which decides whether it stands level. */
     width?: number;
+    /** Where the bar ends, from the top of what holds it; 0 while no bar stands. */
+    end?: number;
   }
 
-  let { store, sessionState, presence, isLevel, isBeside, room, width = $bindable(0) }: Props = $props();
+  let { store, sessionState, presence, isLevel, isBeside, room, width = $bindable(0), end = $bindable(0) }: Props = $props();
+  let bar = $state<HTMLElement | null>(null);
+  $effect(() => {
+    const element = bar;
+    if (!element) { end = 0; return; }
+    const observer = new ResizeObserver(() => (end = element.offsetTop + element.offsetHeight));
+    observer.observe(element);
+    return () => observer.disconnect();
+  });
   const writable = $derived(store.writable);
   const voting = $derived(sessionState.voting);
   const remaining = $derived(sessionState.remaining);
@@ -111,6 +121,7 @@
   {room}
   data-board-session
   bind:rowWidth={width}
+  bind:element={bar}
 />
 
 <style>

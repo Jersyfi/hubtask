@@ -112,10 +112,14 @@
   /** The session bar stands level with the top islands at the centre, below them where it would touch one (W-5). */
   const isSessionLevel = $derived.by(() => {
     const { title, people, titleWidth, peopleWidth, sessionWidth } = store.islands;
+    // A phone's bar spans the width: it clears no island.
+    if (viewport.isCompact) return false;
     return !title || !people || isLevelWithIslands(store.view.width, sessionWidth, [titleWidth, peopleWidth], Math.min(title.offsetLeft, people.offsetLeft));
   });
   const isSessionBeside = $derived(!!store.pane && store.pane !== 'frames' && !viewport.isCompact);
   let sessionRoom = $state(0);
+  /** Where the session bar ends, from the board's top: what stands under it starts there. */
+  let sessionEnd = $state(0);
   /** The new board's sheet (scene wnew): open on a board just made and still empty. */
   store.isBeginning = untrack(() => isNew) && writable && saved.length === 0;
 
@@ -207,7 +211,7 @@
   let menuRoom = $state<HTMLElement | null>(null);
 </script>
 
-<div class="board" data-board data-page-kind="work" data-presenting={presenting.isOn ? '' : undefined} bind:this={boardElement}>
+<div class="board" data-board data-page-kind="work" data-presenting={presenting.isOn ? '' : undefined} bind:this={boardElement} style:--session-end={sessionEnd > 0 ? `${sessionEnd}px` : undefined}>
   <!-- The drag's events on the whole frame, so a file let go on an island lands on the board (§8.2). -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
@@ -259,7 +263,7 @@
 
     <!-- The width the session bar may take where it stands: beside an open pane, or across the board. -->
     <div class="session-room" bind:clientWidth={sessionRoom} aria-hidden="true" data-beside-pane={isSessionBeside && !isSessionLevel ? '' : undefined}></div>
-    <SessionStrip {store} {sessionState} {presence} isBeside={isSessionBeside} isLevel={isSessionLevel} room={viewport.isCompact ? 0 : sessionRoom} bind:width={store.islands.sessionWidth} />
+    <SessionStrip {store} {sessionState} {presence} isBeside={isSessionBeside} isLevel={isSessionLevel} room={sessionRoom} bind:width={store.islands.sessionWidth} bind:end={sessionEnd} />
 
     <FileHint {store} />
     {#if writable}<StepsIsland {store} />{/if}
@@ -329,6 +333,7 @@
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
+    .session-room { inset-inline: var(--sp-100); }
     .board :global(.top-left) { max-inline-size: calc(100% - 2 * var(--sp-100) - var(--sp-1600)); }
     .board :global(.bottom-left) { display: none; }
   }

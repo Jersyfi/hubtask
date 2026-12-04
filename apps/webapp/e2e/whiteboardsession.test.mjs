@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A session on a board with two or three people at once (UC-CNV-05 checks 5, 6, 7, 8 and 9,
-// UC-CNV-01 check 11's vote keys): a vote shown at the end, given and taken back by the bar and by
-// + and −; private mode covering and revealing; presenting by its keys with the trail the others
-// see; *Bring everyone to me*; the timer's sound and its mute; a reader without *Moderate*.
+// A session on a board with two or three people at once (UC-CNV-05 checks 4, 5, 6, 7, 8 and 9,
+// UC-CNV-01 check 11's vote keys): a vote shown at the end, given and taken back by the bar, by
+// + and − and on a phone's bar; the session bar beside an open pane at 820; private mode covering
+// and revealing, in a copy too; presenting by its keys with the trail the others see; *Bring
+// everyone to me*; the timer's sound and its mute; a reader without *Moderate*.
 //
 // Each person is a browser context of their own. The realtime socket is played by the test as a
 // relay: every page gets the server's hand-out of the drawing, and what one page sends reaches the
@@ -118,6 +119,12 @@ async function chooseNote(page, id) {
 const marks = (page, kind) => page.getByRole('application').locator(`[data-board-votes=${kind}]`);
 const sessionBar = (page) => page.locator('[data-board-session]');
 const close = (people) => Promise.all(people.map(({ context }) => context.close()));
+/** The acts, the clock and the bold words of a bar that stand past its edge or are cut short. */
+const cutIn = (bar) => bar.evaluate((element) => {
+  const room = element.getBoundingClientRect();
+  const parts = [...element.querySelectorAll('button, strong, [role=timer]')];
+  return parts.filter((part) => { const box = part.getBoundingClientRect(); return box.left < room.left || box.right > room.right + 0.5 || part.scrollWidth > part.clientWidth + 1; }).map((part) => part.textContent.trim() || part.getAttribute('aria-label'));
+});
 
 test('chromium: a vote shown at the end shows each person their own votes and how many voted, given and taken back by the bar and by + and −, and everyone\'s at the end (UC-CNV-05 check 5, UC-CNV-01 check 11)', async (t) => {
   const browser = await sharedChromium(t);
@@ -197,12 +204,7 @@ test('chromium: at 820 beside the open pane the session bar cuts none of a timer
   const bar = sessionBar(page);
   await bar.getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
   await page.waitForFunction(() => document.querySelector('[data-board-session]')?.hasAttribute('data-stacked'), null, { timeout: 5_000 });
-  const cut = await bar.evaluate((element) => {
-    const room = element.getBoundingClientRect();
-    const parts = [...element.querySelectorAll('button, strong, [role=timer]')];
-    return parts.filter((part) => { const box = part.getBoundingClientRect(); return box.left < room.left || box.right > room.right + 0.5 || part.scrollWidth > part.clientWidth + 1; }).map((part) => part.textContent.trim() || part.getAttribute('aria-label'));
-  });
-  assert.deepEqual(cut, [], 'the session bar cuts these');
+  assert.deepEqual(await cutIn(bar), [], 'the session bar cuts these');
   const [paneBox, barBox] = [await pane.boundingBox(), await bar.boundingBox()];
   assert.ok(barBox.x + barBox.width <= paneBox.x, 'the session bar stands under the pane');
   for (const { failures } of people) assert.deepEqual(failures, []);
@@ -225,6 +227,17 @@ test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and
   assert.deepEqual((await bar.locator('[data-bar]').evaluateAll((parts) => parts.map((part) => part.getAttribute('data-bar')))).slice(0, 2), ['vote.give', 'vote.take'], 'the bar does not start with Vote and Take back');
   await bar.getByRole('button', { name: 'Take back' }).click();
   await marks(phone, 'mine').waitFor({ state: 'detached', timeout: 5_000 });
+
+  // With a timer and private mode beside the vote, the bar stands under the top islands, covering
+  // none, and cuts none of its acts and words.
+  const pane = moderator.locator('[data-board-part=session]');
+  await pane.getByRole('button', { name: 'Start the timer' }).click();
+  await pane.getByRole('switch', { name: 'New notes show their words only to the person who writes them' }).check();
+  await sessionBar(phone).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
+  await phone.waitForFunction(() => document.querySelector('[data-board-session]')?.hasAttribute('data-stacked'), null, { timeout: 5_000 });
+  const [island, strip] = [await phone.locator('[data-board-island=people]').boundingBox(), await sessionBar(phone).boundingBox()];
+  assert.ok(strip.y >= island.y + island.height, `the session bar (from ${strip.y}) covers the top islands (to ${island.y + island.height})`);
+  assert.deepEqual(await cutIn(sessionBar(phone)), [], 'the phone\'s session bar cuts these');
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
