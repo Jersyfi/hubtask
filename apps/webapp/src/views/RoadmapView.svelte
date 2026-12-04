@@ -12,7 +12,7 @@
   // opens the hub, the project's plan or the entry.
 
   import { untrack } from 'svelte';
-  import { Badge, Button, DataTable, IconButton, PageHeader, Skeleton, Timeline, ViewSwitcher, VisuallyHidden, WorkPage, type DataColumn } from '@hubtask/design-system/components';
+  import { Badge, Button, DataTable, IconButton, PageHeader, SegmentedControl, Skeleton, Timeline, ViewSwitcher, VisuallyHidden, WorkPage, type DataColumn } from '@hubtask/design-system/components';
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import ProductEmpty from '../lib/product/ProductEmpty.svelte';
   import type { PortfolioRoadmap } from '@hubtask/sync-engine';
@@ -163,10 +163,10 @@
         <button type="button" onclick={() => { anchor = today; shown = undefined; }}>{t('app.timeline.today')}</button>
         <IconButton size="sm" icon="chevron-right" label={t('app.timeline.next')} onclick={() => move(1)} />
       </div>
-      <div class="segments quiet-segments" role="group" aria-label={t('app.planning.zoom')} data-zoom>
-        {#each ['month', 'quarter', 'year'] as const as each (each)}
-          <button type="button" aria-pressed={scale === each} data-scale={each} onclick={() => { scale = scaleOf(each); anchor = current.from; shown = undefined; }}>{t(`app.planning.scale_${each}`)}</button>
-        {/each}
+      <div data-zoom>
+        <SegmentedControl label={t('app.planning.zoom')} size="sm" idAttribute="scale"
+          segments={(['month', 'quarter', 'year'] as const).map((each) => ({ id: each, label: t(`app.planning.scale_${each}`) }))}
+          selected={scale} onselect={(id) => { scale = scaleOf(id as 'month' | 'quarter' | 'year'); anchor = current.from; shown = undefined; }} />
       </div>
       <Button size="sm" tone="subtle" icon="maximize-2" data-fit onclick={fit}>{t('app.roadmap.fit')}</Button>
       <VisuallyHidden>{t('app.timeline.window', { from: dayLabel(current.from), to: dayLabel(current.to) })}</VisuallyHidden>
@@ -222,7 +222,6 @@
   .segments { display: inline-flex; align-items: center; border-radius: var(--r-md); overflow: hidden; }
   .segments button { display: inline-flex; align-items: center; min-block-size: var(--layout-target); padding-inline: var(--sp-150); font: inherit; font-size: var(--fs-075); color: var(--text-primary); background: transparent; border: none; cursor: pointer; }
   .quiet-segments { background: var(--bg-surface-sunken); }
-  .quiet-segments button[aria-pressed='true'] { background: var(--bg-surface); font-weight: var(--fw-semibold); }
   .window { min-width: 0; }
   .block { display: flex; flex-direction: column; gap: var(--sp-100); }
   .heading { margin: 0; font-size: var(--fs-100); font-weight: var(--fw-medium); }

@@ -32,7 +32,7 @@
 
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import {
-    Banner, Button, Checkbox, DataTable, DetailPane, Dialog, Icon, IconButton, Menu, StateLozenge, Inline, Input, Popover, Select, Sheet, Skeleton, Stack, Timeline, VisuallyHidden, WorkPage,
+    Banner, Button, Checkbox, DataTable, DetailPane, Dialog, Icon, IconButton, Menu, StateLozenge, Inline, Input, Popover, SegmentedControl, Select, Sheet, Skeleton, Stack, Timeline, VisuallyHidden, WorkPage,
     type DataColumn, type DataRowMenu, type IconName, type PageAction, type TimelineCarry, type TimelineColumn, type TimelineDependency, type TimelineLink, type TimelineRow,
   } from '@hubtask/design-system/components';
   import type { QueryKey } from '@hubtask/query';
@@ -1158,23 +1158,19 @@
     <div class="bars">
       <div class="controls" role="group" aria-label={t('app.planning.chart')}>
         {#if !isEntriesOnly}
-          <div class="segments quiet-segments" role="group" aria-label={t('app.planning.presentation')}>
-            {#each ['timeline', 'gantt'] as const as each (each)}
-              <button type="button" aria-pressed={setup.presentation === each} data-plan-presentation={each} onclick={() => (setup = { ...setup, presentation: each })}>
-                <Icon name={each === 'gantt' ? 'list' : 'clock'} size="sm" />{t(`app.planning.presentation_${each}`)}
-              </button>
-            {/each}
-          </div>
+          <SegmentedControl label={t('app.planning.presentation')} size="sm" idAttribute="plan-presentation"
+            segments={(['timeline', 'gantt'] as const).map((each) => ({ id: each, label: t(`app.planning.presentation_${each}`), icon: each === 'gantt' ? 'list' : 'clock' }))}
+            selected={setup.presentation} onselect={(id) => (setup = { ...setup, presentation: id as 'timeline' | 'gantt' })} />
         {/if}
         <div class="segments quiet-segments">
           <IconButton size="sm" icon="chevron-left" label={t('app.timeline.previous')} onclick={() => move(-1)} />
           <button type="button" onclick={() => { anchor = today; shown = undefined; }}>{t('app.timeline.today')}</button>
           <IconButton size="sm" icon="chevron-right" label={t('app.timeline.next')} onclick={() => move(1)} />
         </div>
-        <div class="segments quiet-segments" role="group" aria-label={t('app.planning.zoom')} data-zoom>
-          {#each scales as each (each.value)}
-            <button type="button" aria-pressed={scale === each.value} data-scale={each.value} onclick={() => { scale = scaleOf(each.value); anchor = current.from; shown = undefined; }}>{each.label}</button>
-          {/each}
+        <div data-zoom>
+          <SegmentedControl label={t('app.planning.zoom')} size="sm" idAttribute="scale"
+            segments={scales.map((each) => ({ id: each.value, label: each.label }))}
+            selected={scale} onselect={(id) => { scale = scaleOf(id as typeof scale); anchor = current.from; shown = undefined; }} />
         </div>
         <Button size="sm" tone="subtle" icon="maximize-2" data-fit onclick={fit}>{t('app.planning.fit')}</Button>
         <span class="grow-bar"></span>
@@ -1553,8 +1549,6 @@
   .segments { display: inline-flex; align-items: center; border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-md); overflow: hidden; background: var(--bg-surface); }
   .segments button { display: inline-flex; align-items: center; gap: var(--sp-050); min-block-size: var(--layout-target); padding-inline: var(--sp-150); font: inherit; font-size: var(--fs-075); color: var(--text-primary); background: transparent; border: none; cursor: pointer; }
   .quiet-segments { background: var(--bg-surface-sunken); border-color: transparent; }
-  /* One selected look for every segmented control: the density switch's white chip (T-2). */
-  .quiet-segments button[aria-pressed='true'] { color: var(--text-primary); background: var(--bg-surface); font-weight: var(--fw-semibold); }
   .initials { display: inline-flex; align-items: center; justify-content: center; inline-size: var(--sp-300); block-size: var(--sp-300); border-radius: var(--r-full); font-size: var(--fs-065); font-weight: var(--fw-semibold); color: var(--text-brand); background: var(--accent-primary-subtle); }
   .warn { color: var(--text-danger); }
   .band { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-150); padding: var(--sp-200); border-radius: var(--r-md); background: var(--status-warning-surface); border: var(--bw-hairline) solid var(--status-warning-border); }

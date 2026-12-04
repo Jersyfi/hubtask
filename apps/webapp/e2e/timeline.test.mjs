@@ -109,7 +109,7 @@ test('chromium: 1280 px — a scale, dated gridlines, today marked, and a tray t
   // The zoom is the plan's five, each a real control, the chosen one pressed.
   const scales = page.locator('[data-zoom] [data-scale]');
   assert.deepEqual((await scales.allTextContents()).map((each) => each.trim()), ['Days', 'Weeks', 'Months', 'Quarters', 'Years']);
-  assert.equal(await page.locator('[data-zoom] [aria-pressed="true"]').count(), 1);
+  assert.equal(await page.locator('[data-zoom] [aria-checked="true"]').count(), 1);
 
   // Without the planning module the timeline is the plan's light presentation, and only that:
   // the Gantt needs the module (E-16).

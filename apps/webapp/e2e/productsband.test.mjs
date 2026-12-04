@@ -524,7 +524,7 @@ for (const [width, scheme] of [[1280, 'light'], [375, 'dark']]) {
     await chip.click();
     const queues = page.locator('[data-desk-queues]');
     await queues.getByRole('radio', { name: 'Mine (1)' }).waitFor({ timeout: 10_000 });
-    assert.deepEqual((await queues.getByRole('radio').evaluateAll((nodes) => nodes.map((node) => node.labels?.[0]?.textContent ?? ''))).map((each) => each.trim()), ['Mine (1)', 'Unassigned (2)', 'About to breach (0)', 'All open (3)']);
+    assert.deepEqual((await queues.getByRole('radio').evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ''))).map((each) => each.trim()), ['Mine (1)', 'Unassigned (2)', 'About to breach (0)', 'All open (3)']);
     // Only the desk is asked, by what breaks first, counted.
     assert.ok(queries.length > 0 && queries.every((body) => JSON.stringify(body.filter.nodes[0]) === JSON.stringify({ op: 'IN', field: 'collection_id', value: [DESK.id] }) && body.sort[0].field === 'sla_due' && body.count === 'exact'), JSON.stringify(queries));
     // §7.4: the open requests as a table, the SLA said in words beside its bar, never by colour alone.

@@ -354,7 +354,6 @@ test('the controls the press walk still found short reach a thumb\'s target on a
   grows('lib/media/AttachmentPanel.svelte', 'button.name');
   grows('lib/pages/PageCover.svelte', '.tabs button');
   grows('views/SearchView.svelte', '.orders button');
-  grows('lib/capture/CaptureDialog.svelte', '.mode');
   overhangs('lib/capture/CaptureDialog.svelte', 'button.pill');
   overhangs('lib/capture/CaptureDialog.svelte', '.token');
   grows('lib/pages/LiveEmbed.svelte', '.row');
@@ -366,7 +365,6 @@ test('the controls the press walk still found short reach a thumb\'s target on a
   overhangs('views/PagesView.svelte', '.which button');
   overhangs('views/SprintView.svelte', '.card-title');
   overhangs('lib/files/EntryFiles.svelte', '.what a');
-  grows('lib/posts/PostPublish.svelte', '.when button');
   overhangs('lib/assets/Care.svelte', '.act');
   overhangs('lib/assets/Care.svelte', '.more');
   assert.match(block('lib/assets/Health.svelte'), /\.row > a::after \{ content: ''; position: absolute; inset: 0; \}/u, 'a health row is pressed whole');

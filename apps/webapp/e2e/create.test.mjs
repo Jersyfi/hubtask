@@ -269,8 +269,8 @@ test('chromium: from a template and an import stand at the foot and open capture
     await summon(page);
     await createOf(page).locator('footer').getByRole('button', { name: foot }).click();
     await captureOf(page).waitFor({ timeout: 5_000 });
-    const tab = captureOf(page).getByRole('tablist', { name: 'How to add' }).getByRole('tab', { name: mode });
-    assert.equal(await tab.getAttribute('aria-selected'), 'true', `${foot} opened capture in another mode`);
+    const tab = captureOf(page).getByRole('radiogroup', { name: 'How to add' }).getByRole('radio', { name: mode });
+    assert.equal(await tab.getAttribute('aria-checked'), 'true', `${foot} opened capture in another mode`);
     await page.keyboard.press('Escape');
     await captureOf(page).waitFor({ state: 'hidden', timeout: 5_000 });
   }

@@ -446,7 +446,7 @@ test('chromium: every add opens capture pointed at its place - the chip, suggest
     return stub(route);
   });
   const place = () => dialogOf(page).locator('[data-chip="place"]');
-  const modes = () => dialogOf(page).getByRole('tablist', { name: 'How to add' });
+  const modes = () => dialogOf(page).getByRole('radiogroup', { name: 'How to add' });
   const keep = () => dialogOf(page).getByRole('checkbox', { name: 'Keep capturing' });
 
   // A collection of several levels: the head's one add opens capture there, one entry at a time.
@@ -457,10 +457,10 @@ test('chromium: every add opens capture pointed at its place - the chip, suggest
   assert.match(await place().innerText(), /Kitchen/u, 'the chip names the collection the add stood in');
   assert.equal(await keep().isChecked(), false);
   assert.deepEqual(
-    (await modes().getByRole('tab').allTextContents()).map((each) => each.trim()),
+    (await modes().getByRole('radio').allTextContents()).map((each) => each.trim()),
     ['One entry', 'Several lines', 'From a template', 'Import a file'],
   );
-  assert.equal(await modes().getByRole('tab', { name: 'One entry' }).getAttribute('aria-selected'), 'true');
+  assert.equal(await modes().getByRole('radio', { name: 'One entry' }).getAttribute('aria-checked'), 'true');
 
   // `@` lists the collections as they are typed; picking one writes the whole name.
   await fieldOf(page).pressSequentially('Tiles @Kit');
@@ -480,7 +480,7 @@ test('chromium: every add opens capture pointed at its place - the chip, suggest
   await fieldOf(page).waitFor({ timeout: 5_000 });
   assert.match(await place().innerText(), /Groceries/u);
   assert.equal(await keep().isChecked(), true, 'a list keeps the field open for the next line');
-  await modes().getByRole('tab', { name: 'Several lines' }).click();
+  await modes().getByRole('radio', { name: 'Several lines' }).click();
   assert.equal(await fieldOf(page).getAttribute('rows'), '4');
   await place().click();
   await page.getByRole('menuitem', { name: /Kitchen/u }).click();

@@ -110,7 +110,7 @@ async function plan(browser, width = 1280, schedule = SCHEDULE, { extra = () => 
   });
   await page.goto(`${served.origin}${at}`);
   await page.locator('.timeline .scroller').waitFor({ timeout: 15_000 });
-  await page.getByRole('group', { name: 'Zoom' }).getByRole('button', { name: 'Days' }).click();
+  await page.getByRole('radiogroup', { name: 'Zoom' }).getByRole('radio', { name: 'Days' }).click();
   await page.waitForTimeout(200);
   return { page, failures, written, read, close: () => context.close(), unstubbed };
 }

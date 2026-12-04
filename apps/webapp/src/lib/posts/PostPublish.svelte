@@ -6,7 +6,7 @@
   // discussion. On a published post the same panel changes what still can change. It stands in the
   // popover its button opens.
 
-  import { Button, Checkbox, CheckboxGroup, Input, Select } from '@hubtask/design-system/components';
+  import { Button, Checkbox, CheckboxGroup, Input, SegmentedControl, Select } from '@hubtask/design-system/components';
   import type { Post, PostSettings } from '@hubtask/sync-engine';
   import { untrack } from 'svelte';
 
@@ -82,10 +82,9 @@
 <section class="publish" aria-labelledby="post-publish" data-post-publish>
   <h2 id="post-publish">{t(isPublished ? 'app.posts.settings' : 'app.posts.publish')}</h2>
   {#if !isPublished}
-    <div class="when" role="radiogroup" aria-label={t('app.posts.when')}>
-      <button type="button" role="radio" aria-checked={!isScheduled} data-post-when="now" onclick={() => (isScheduled = false)}>{t('app.posts.now')}</button>
-      <button type="button" role="radio" aria-checked={isScheduled} data-post-when="schedule" onclick={() => (isScheduled = true)}>{t('app.posts.schedule')}</button>
-    </div>
+    <SegmentedControl label={t('app.posts.when')} idAttribute="post-when"
+      segments={[{ id: 'now', label: t('app.posts.now') }, { id: 'schedule', label: t('app.posts.schedule') }]}
+      selected={isScheduled ? 'schedule' : 'now'} onselect={(id) => (isScheduled = id === 'schedule')} />
     {#if isScheduled}
       <div class="row">
         <Input type="date" size="sm" label={t('app.posts.day')} bind:value={day} data-post-day />
@@ -118,17 +117,7 @@
 <style>
   .publish { display: flex; flex-direction: column; gap: var(--sp-150); }
   h2 { margin: 0; font-size: var(--fs-200); font-weight: var(--fw-semibold); }
-  .when { display: grid; grid-template-columns: 1fr 1fr; border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); overflow: hidden; }
-  .when button { border: none; background: none; padding: var(--sp-100); font: inherit; cursor: pointer; color: var(--text-secondary); }
-  .when button[aria-checked='true'] { background: var(--accent-primary-subtle); color: var(--text-primary); font-weight: var(--fw-semibold); }
-  .when button:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
   .row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--sp-100); }
   .foot { display: flex; justify-content: flex-end; gap: var(--sp-100); }
 
-  /* A thumb's target (§7): where the pointer is coarse or the window a phone's, the control's press
-     reaches layout.target, by its own height or beyond its drawn box. */
-  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (pointer: coarse), (width < 600px) {
-    .when button { min-block-size: var(--layout-target); }
-  }
 </style>
