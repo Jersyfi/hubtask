@@ -368,16 +368,20 @@ test('chromium: a file past the open board\'s room offers no Bring in; nothing i
   await pane.getByText('Import · flow.drawio').waitFor({ state: 'detached', timeout: 5_000 });
   await page.getByRole('button', { name: 'Comments' }).click();
   await pane.getByText('Import · flow.drawio').waitFor({ timeout: 5_000 });
+  // On a page load the account may answer after the board stands: the report is still shown to it.
+  const held = (route) => page.getByRole('application').waitFor({ timeout: 20_000 }).then(() => route.fallback());
+  await context.route('**/api/v1/accounts/me', held);
   await page.reload();
   await pane.getByText('Import · flow.drawio').waitFor({ timeout: 20_000 });
-  assert.equal(await page.getByText('9 objects brought in.').count(), 0, 'the put is said once, not at every opening');
+  await context.unroute('**/api/v1/accounts/me', held);
+  assert.equal(await page.locator('[role="presentation"]', { hasText: '9 objects brought in.' }).count(), 0, 'the put is said once, not at every opening');
   // Closing the report's own pane forgets it: the next opening has no pane.
   await pane.getByRole('button', { name: 'Close' }).last().click();
   await pane.getByText('Import · flow.drawio').waitFor({ state: 'detached', timeout: 5_000 });
   await page.reload();
   await page.getByRole('application').waitFor({ timeout: 20_000 });
   await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), undefined, { timeout: 10_000 });
-  assert.equal(await page.getByText('Import · flow.drawio').count(), 0);
+  assert.equal(await page.getByText(/Import · /u).count(), 0);
   assert.deepEqual(failures, []);
 });
 

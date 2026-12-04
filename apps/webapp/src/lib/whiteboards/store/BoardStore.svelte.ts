@@ -71,6 +71,7 @@ import { actLayout, gridOf as actGrid, standing, viewAfterPut } from '../media/p
 import { Uploads } from '../media/uploads.svelte.ts';
 import { bringIn, placedAt, reportOf, titleOf, type Target } from '../import/flow.ts';
 import { forgetHanded, handTo, handedTo, type Imported } from '../import/imported.ts';
+import { platform } from '../../platform/index.ts';
 import { linesOf } from '../media/place.ts';
 
 /** An emoji put alone from *Insert* stands at this text size (§4.5), in a box that holds one at it. */
@@ -94,6 +95,12 @@ type EntryKind = Parameters<typeof entryOfNote>[2];
 
 /** The one pane open beside the board at a time; `links` is *Pointing here*, `import` the last import's report. */
 export type Pane = 'session' | 'comments' | 'history' | 'links' | 'frames' | 'export' | 'import';
+
+/**
+ * The account a new board's report is kept under. At a page load the board may stand before the
+ * account is read; the account last signed in on this device is the same one then.
+ */
+const handing = () => actor.account?.id ?? platform.lastAccount();
 
 export class BoardStore {
   readonly board: WhiteboardRead;
@@ -403,13 +410,13 @@ export class BoardStore {
       },
     });
     // A board just made of a file opens with that import's report in its pane.
-    const handed = handedTo(actor.account?.id, board.id);
+    const handed = handedTo(handing(), board.id);
     this.imported = handed;
     if (handed) this.pane = 'import';
     // Its first opening says the put, as this board's put does; *Undo* here is *Take back*, since the
     // objects came with the board and no step of this screen put them.
     if (handed?.isUnsaid) {
-      handTo(actor.account?.id, board.id, { ...handed, isUnsaid: false });
+      handTo(handing(), board.id, { ...handed, isUnsaid: false });
       if (!viewport.isCompact) this.#putSaid = toast.show({ text: t('app.whiteboards.import_put', { count: handed.ids.length }), tone: 'success', undo: () => this.takeBackImport() });
     }
   }
@@ -1129,7 +1136,7 @@ export class BoardStore {
   #paneClosed(was: Pane | undefined): void {
     if (was === 'import') {
       this.imported = undefined;
-      forgetHanded(actor.account?.id, this.board.id);
+      forgetHanded(handing(), this.board.id);
     } else if (this.imported) this.pane = 'import';
   }
 
@@ -1754,7 +1761,7 @@ export class BoardStore {
     if (target === 'new') {
       const made = await whiteboards.create(this.board.hub_id, { title: titleOf(conversion.title, fileName), elements: elements as never });
       const unplaced = await placeCarried(elements, (id) => whiteboards.placeMedia(made.id, id));
-      handTo(actor.account?.id, made.id, { name: fileName, at, target, report, ids: elements.map((e) => e.id), unplaced: unplaced.length, isUnsaid: true });
+      handTo(handing(), made.id, { name: fileName, at, target, report, ids: elements.map((e) => e.id), unplaced: unplaced.length, isUnsaid: true });
       this.#navigate(`/whiteboards/${made.id}`);
       return true;
     }
