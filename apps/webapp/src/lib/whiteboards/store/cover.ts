@@ -19,7 +19,12 @@ export function coverWords(text: string): string {
 export interface Covers {
   isCovered(id: string): boolean;
   makerOf(id: string): string | undefined;
+  /** Whether any object may be covered at all: false lets a board without private mode skip every object. */
+  readonly mayCover: boolean;
 }
+
+/** No object covered, one set for every board without a cover, so what reads it is not drawn again. */
+const NONE: ReadonlySet<string> = new Set();
 
 /**
  * The covers a saved scene carries (`covered_by`), for whatever draws it before the live document
@@ -28,7 +33,7 @@ export interface Covers {
 export function savedCovers(elements: readonly Pick<Element, 'id' | 'covered_by'>[]): Covers {
   const makers = new Map<string, string>();
   for (const e of elements) if (typeof e.covered_by === 'string' && e.covered_by !== '') makers.set(e.id, e.covered_by);
-  return { isCovered: (id) => makers.has(id), makerOf: (id) => makers.get(id) };
+  return { isCovered: (id) => makers.has(id), makerOf: (id) => makers.get(id), mayCover: makers.size > 0 };
 }
 
 /**
@@ -36,6 +41,7 @@ export function savedCovers(elements: readonly Pick<Element, 'id' | 'covered_by'
  * person's account is known every covered object is, so no words show at opening.
  */
 export function coveredFor(elements: readonly Pick<Element, 'id'>[], board: Covers, me: string | undefined): ReadonlySet<string> {
+  if (!board.mayCover) return NONE;
   return new Set(elements.filter((e) => board.isCovered(e.id) && (me === undefined || board.makerOf(e.id) !== me)).map((e) => e.id));
 }
 

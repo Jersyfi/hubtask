@@ -362,6 +362,11 @@ export class Board {
    * Whether private mode covers the object's words for everyone but its maker: put while it was
    * on, and it is on still - a cover an undo or a redo brings back after *Reveal* covers nothing.
    */
+  /** Whether any object may be covered now: private mode is on. */
+  get mayCover(): boolean {
+    return isPrivateOn(this.doc);
+  }
+
   isCovered(id: string): boolean {
     return this.#map.get(id)?.get(COVER) === true && isPrivateOn(this.doc);
   }

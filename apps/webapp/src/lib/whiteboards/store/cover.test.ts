@@ -15,7 +15,7 @@ test('UC-CNV-05 check 6: a covered object\'s words leave as blocks, the others a
 });
 
 test('UC-CNV-05 check 6: another person\'s covered object is covered, the own one not, and every one before the account is known', () => {
-  const board = { isCovered: (id: string) => id !== 'plain', makerOf: (id: string) => ({ mine: 'me', theirs: 'ada', plain: 'ada' })[id] };
+  const board = { isCovered: (id: string) => id !== 'plain', makerOf: (id: string) => ({ mine: 'me', theirs: 'ada', plain: 'ada' })[id], mayCover: true };
   const elements = [{ id: 'mine' }, { id: 'theirs' }, { id: 'plain' }, { id: 'nobody' }];
   assert.deepEqual([...coveredFor(elements, board, 'me')], ['theirs', 'nobody']);
   assert.deepEqual([...coveredFor(elements, board, undefined)], ['mine', 'theirs', 'nobody']);
@@ -25,6 +25,12 @@ test('UC-CNV-05 check 6: before the live document, the saved scene covers what i
   const saved = [{ id: 'mine', covered_by: 'me' }, { id: 'theirs', covered_by: 'ada' }, { id: 'plain' }];
   assert.deepEqual([...coveredFor(saved, savedCovers(saved), 'me')], ['theirs']);
   assert.deepEqual([...coveredFor(saved, savedCovers(saved), undefined)], ['mine', 'theirs']);
+});
+
+test('a board without a cover answers one and the same empty set, so nothing that reads it is drawn again', () => {
+  const plain = [{ id: 'a' }, { id: 'b' }];
+  assert.equal(coveredFor(plain, savedCovers(plain), 'me'), coveredFor([{ id: 'c' }], savedCovers([]), undefined));
+  assert.equal(coveredFor(plain, savedCovers(plain), 'me').size, 0);
 });
 
 test('UC-CNV-05 check 6: what leaves the board leaves another person\'s covered objects out, the connectors to them too, and no cover', () => {
