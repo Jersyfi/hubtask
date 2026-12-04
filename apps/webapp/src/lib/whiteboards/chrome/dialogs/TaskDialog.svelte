@@ -6,10 +6,13 @@
   // twenty-two types still fit every width (L-7). The words become the title, the note the card.
   import { Button, Dialog, Radio, Select } from '@hubtask/design-system/components';
   import type { Element } from '@hubtask/whiteboard';
+  import { untrack } from 'svelte';
 
   import { manifest } from '../../../data/capabilities.svelte.ts';
   import { entryTypes, entryTypesOffered, offeredTypes, typesShown } from '../../../data/entrytypes.svelte.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
+  import { toast } from '../../../frame/toasts.svelte.ts';
+  import { leavesCoveredOut } from '../../objectacts.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
 
   interface Props {
@@ -30,6 +33,8 @@
     return offeredTypes(entryTypes.all, 'TASK', entryTypesOffered(chosen?.settings, 'TASK'), store.board.hub_id);
   });
   const options = $derived(kinds.map((each) => ({ value: each.key, label: each.name ?? t('app.whiteboards.entry_type_task') })));
+  // Another person's covered notes become no task; said once as the dialog opens, as every other way out says it.
+  $effect(() => { if (isOpen) untrack(() => { if (leavesCoveredOut(store)) toast.show({ text: t('app.whiteboards.covered_left_out') }); }); });
   const many = $derived(notes.length > 1 || store.chosen?.kind === 'FRAME');
 
   function make() {

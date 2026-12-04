@@ -32,11 +32,21 @@ export function keys(id: string): MenuItem['shortcut'] {
   return { drawn, aria: shortcut.aria.join(' ') };
 }
 
-/** The notes *Task from it* turns: a chosen frame's, or the chosen notes and shapes that carry words. */
-export function taskNotes(store: BoardStore): Element[] {
+/** The notes *Task from it* would turn if no cover held one back: a chosen frame's, or the chosen notes and shapes that carry words. */
+function taskCandidates(store: BoardStore): Element[] {
   const { chosen, byId } = store;
-  if (chosen?.kind === 'FRAME') return notesInFrame(store.elements, chosen).filter((e) => !store.covered.has(e.id));
-  return store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e && !e.locked && (e.kind === 'STICKY' || e.kind === 'SHAPE') && !!(e.text ?? '').trim() && !store.covered.has(e.id));
+  if (chosen?.kind === 'FRAME') return notesInFrame(store.elements, chosen);
+  return store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e && !e.locked && (e.kind === 'STICKY' || e.kind === 'SHAPE') && !!(e.text ?? '').trim());
+}
+
+/** The notes *Task from it* turns: the candidates, another person's covered notes left out (§10.2). */
+export function taskNotes(store: BoardStore): Element[] {
+  return taskCandidates(store).filter((e) => !store.covered.has(e.id));
+}
+
+/** Whether *Task from it* leaves a covered note of someone else out, which the person is told (§10.2). */
+export function leavesCoveredOut(store: BoardStore): boolean {
+  return taskCandidates(store).some((e) => store.covered.has(e.id));
 }
 
 /**

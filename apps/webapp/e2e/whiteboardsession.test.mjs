@@ -327,6 +327,25 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   assert.ok(!covering.markup.includes('Secret plan') && !covering.markup.includes('>Mara<'), 'the picture carries a covered note\'s words or maker');
   assert.ok(covering.carried.includes('Pairing worked') && !covering.carried.includes('█') && !covering.carried.includes('Secret plan'), 'the carried board holds a covered note');
 
+  // *Task from it* over a covered note and a readable one turns the readable one and says why once.
+  const leftOutSaid = moderator.locator('.toast', { hasText: 'Covered notes of others were left out.' });
+  for (const shown of await leftOutSaid.all()) await shown.getByRole('button', { name: 'Dismiss' }).click();
+  await leftOutSaid.first().waitFor({ state: 'detached', timeout: 5_000 });
+  await chooseNote(moderator, 's1');
+  const second = await hidden.first().boundingBox();
+  await moderator.keyboard.down('Shift');
+  await moderator.mouse.click(second.x + second.width / 2, second.y + second.height / 2);
+  await moderator.keyboard.up('Shift');
+  await moderator.getByRole('application').locator('g.object.chosen:has([data-board-covered])').first().waitFor({ timeout: 5_000 });
+  assert.equal(await moderator.getByRole('application').locator('g.object.chosen').count(), 2);
+  await moderator.locator('[data-board-bar]').getByRole('button', { name: 'Task from it' }).click();
+  const making = moderator.getByRole('dialog', { name: 'Make a task from it' });
+  await making.waitFor({ timeout: 5_000 });
+  await leftOutSaid.first().waitFor({ timeout: 5_000 });
+  await making.getByRole('button', { name: 'Cancel' }).last().click();
+  await making.waitFor({ state: 'detached', timeout: 5_000 });
+  await moderator.keyboard.press('Escape');
+
   // On a reload the account may answer after the board stands: until it does, every covered note
   // stays covered, and then the maker's own show their words.
   const held = (route) => participant.getByRole('application').locator('[data-board-covered]').first().waitFor({ timeout: 20_000 }).then(() => route.fallback());
