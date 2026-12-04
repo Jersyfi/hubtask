@@ -777,7 +777,7 @@ test('chromium: Insert names its groups as scene dock does, chooses several file
   await page.locator('[data-board-insert]').click();
   const menu = page.getByRole('menu');
   assert.deepEqual(await menu.getByRole('menuitem').evaluateAll((items) => items.map((i) => i.querySelector('.label')?.textContent)),
-    ['Table', 'Picture or file', 'Web link', 'Entry', 'Emoji', 'Template']);
+    ['Table', 'Picture or file', 'Web link', 'Entry', 'Emoji', 'Template', 'Import …']);
   await menu.getByText('From Hubtask', { exact: true }).waitFor();
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), menu.getByRole('menuitem', { name: /Picture or file/ }).click()]);
   assert.ok(chooser.isMultiple(), 'the chooser takes several files');
