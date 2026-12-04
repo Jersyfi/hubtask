@@ -395,7 +395,7 @@ test('a view switcher\'s targets reach layout.target on a phone or a coarse poin
   assert.match(css, /@media \(pointer: coarse\), \(width < 600px\) \{\s*\.view \{ min-block-size: var\(--layout-target\); min-inline-size: var\(--layout-target\); \}/u);
 });
 
-// F14 of the owner's first feedback round: in an entry's head the panel switch stood taller than the ···.
+// In an entry's head the panel switch stands as tall as the ··· beside it.
 test('an icon-only view switcher is as tall as an icon button of size sm beside it', () => {
   const css = source('ViewSwitcher.svelte');
   const button = source('IconButton.svelte');

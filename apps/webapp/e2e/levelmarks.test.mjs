@@ -7,7 +7,7 @@
 // the level `initiatives`, whose own symbol is the compass. The list of initiatives' row (#s8), the board's card, the
 // mark before the entry's title and its key carry the same symbol and colour, and the level in
 // *Details* the same colour; none is a colour picked from the level's key.
-// No use case check: it holds the owner's finding F12 of the first feedback round.
+// No use case check: it holds that an entry's level and type draw one mark on every surface.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -85,7 +85,7 @@ const tileOf = async (tile) => {
   return tile.evaluate((element) => ({ token: element.getAttribute('data-token'), glyph: element.querySelector('svg')?.innerHTML ?? '' }));
 };
 
-test('chromium: an initiative wears one symbol and one colour on its row, its card, its head, its key and its level (F12)', async (t) => {
+test('chromium: an initiative wears one symbol and one colour on its row, its card, its head, its key and its level', async (t) => {
   const { page, errors } = await walked(t);
   await page.goto(`${served.origin}/collections/${APP.id}`);
   await page.getByText(INITIATIVE.title).first().waitFor({ timeout: 10_000 });

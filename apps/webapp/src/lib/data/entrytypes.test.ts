@@ -85,7 +85,7 @@ test('every icon offered for a type is in the design system set', () => {
   for (const icon of TYPE_ICONS) assert.ok((ICON_NAMES as readonly string[]).includes(icon), icon);
 });
 
-// F12: the portfolio's level named `compass`, which no list offered, so it was drawn as its shape.
+// A level whose icon no list offers is drawn as its shape's mark, unlike everywhere it is named.
 test('every icon a shipped template names for a type or a level is offered and drawable', () => {
   const shipped = new URL('../../../../../core/application/service/config/shipped/', import.meta.url);
   const files = readdirSync(shipped).filter((name) => name.endsWith('.json'));
@@ -101,8 +101,8 @@ test('every icon a shipped template names for a type or a level is offered and d
   }
 });
 
-// F12: the portfolio's level drew a compass and its one type a rocket, so the entry showed two
-// symbols for one thing. A type a template names as its level wears the level's symbol.
+// A type a template names as its level wears the level's symbol, or an entry of it shows two
+// symbols for one thing.
 test('a shipped type named as the level its rung offers it on wears that level\'s icon', () => {
   const shipped = new URL('../../../../../core/application/service/config/shipped/', import.meta.url);
   type Row = { name?: string; icon?: string };

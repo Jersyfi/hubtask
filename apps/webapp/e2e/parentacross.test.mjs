@@ -207,8 +207,8 @@ async function entryMenuOf(page, title) {
   return menu;
 }
 
-// The owner's finding F13 of the first feedback round: *Change level* is an item of the entry's ···
-// menu, one for each other level of its shape, and no button beside the level in *Details*.
+// *Change level* is an item of the entry's ··· menu, one for each other level of its shape, and no
+// button beside the level in *Details*, where it read as a field of its own.
 test('chromium: Change level offers the other levels of its shape in the entry\'s menu and writes the one chosen (UC-WRK-47 check 11, scene #s7)', async (t) => {
   const story = { ...STORY };
   ENTRIES[3] = story;

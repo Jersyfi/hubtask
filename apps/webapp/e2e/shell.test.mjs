@@ -384,7 +384,7 @@ for (const width of [905, 1280]) {
     await page.mouse.move(width - 40, 400);
     await page.waitForFunction(() => !document.querySelector('aside.sidenav')?.hasAttribute('data-peek'), undefined, { timeout: 5_000 });
     assert.equal(await aside.getByRole('link', { name: HUB.name, exact: true }).getAttribute('aria-current'), 'page', `${width}: the rail does not hold the hub's level`);
-    // In the hub, the hub's own mark at the head of its level stands centred too (the owner's F5).
+    // In the hub, the hub's own mark at the head of its level stands centred too.
     const hubMark = await aside.getByRole('link', { name: HUB.name, exact: true }).evaluate((link) => Boolean(link.closest('li.row')?.querySelector('.mark svg')));
     assert.ok(hubMark, `${width}: the hub's level draws no mark of the hub`);
     assert.deepEqual(await offCentreOf(), [], `${width}: a mark of the hub's level stands between pixels or off its row's centre`);

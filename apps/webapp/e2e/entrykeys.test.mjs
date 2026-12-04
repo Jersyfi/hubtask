@@ -49,7 +49,7 @@ test('a row, a card and the panel draw the key with the prefix, or the handle wh
       const card = page.locator(`[data-card="${ITEMS[0].id}"]`);
       await card.locator('[data-entry-key]').getByText(key, { exact: true }).waitFor({ timeout: 15_000 });
       await page.goto(`${served.origin}/items/${ITEMS[0].id}`);
-      // The key stands above the title (UC-JUM-12 check 1); the head offers no copy of it (F14).
+      // The key stands above the title (UC-JUM-12 check 1); the head offers no copy of it.
       await page.getByRole('heading', { name: ITEMS[0].title }).first().waitFor({ timeout: 10_000 });
       await page.getByText(key, { exact: true }).first().waitFor({ timeout: 10_000 });
       assert.equal(await page.getByRole('button', { name: /^Copy the key/ }).count(), 0, 'no copy of the key');
@@ -86,8 +86,8 @@ test('the settings change the prefix, typed in any case, and show what the keys 
   }
 });
 
-// F14 of the owner's first feedback round: the head's switch between the side panel and the full
-// page stands as tall as the ··· beside it.
+// The head's tools stand on one line of one height: the switch between the side panel and the
+// full page is as tall as the ··· beside it.
 test('the entry head\'s panel switch is as tall as its ··· menu', async () => {
   const browser = await chromium.launch();
   try {

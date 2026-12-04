@@ -3,11 +3,10 @@
 
 /**
  * Which sections an entry's rail draws (ET-1, ET-6): each only where it can hold something here,
- * so no section opens onto nothing (the owner's finding F22 of the first feedback round). A section
- * whose component draws nothing without content - deadlines, the requester, approvals, goals, code,
- * the origin of values - stands only once its read has answered with something; a section that
- * holds a control of its own - the timer - stands wherever its product is on. Pure, so the rule is
- * tested without a page.
+ * so no section opens onto nothing. A section whose component draws nothing without content -
+ * deadlines, the requester, approvals, goals, code, the origin of values - stands only once its
+ * read has answered with something; a section that holds a control of its own - the timer - stands
+ * wherever its product is on. Pure, so the rule is tested without a page.
  */
 
 /** What the page knows about the entry and its place, for the rail. */

@@ -929,9 +929,8 @@ test('chromium 1280: the rail groups the fields as the type\'s form does, the em
   }
 });
 
-// F21 of the owner's first feedback round: under *More fields* a long name ran under *Add*, which
-// stood on the name's baseline rather than in its middle. The longest one-word field names of the
-// shipped German templates, at the rail's width.
+// A field name of one long word stays in its column, clear of *Add*, which stands in the name's
+// middle: the longest one-word field names of the shipped German templates, at the rail's width.
 test('chromium 1280: a long field name wraps inside its column and Add stands in its middle', { timeout: 60_000 }, async () => {
   const field = (n, key, name) => ({ id: `01a0e2e0-0000-7000-8000-0000000004e${n}`, collection_id: null, hub_id: null, key, name, kind: 'TEXT', options: [], is_required: false, restricted: false, read_restricted: false, applies_to: ['TASK'] });
   const names = ['Eintrittswahrscheinlichkeit', 'Informationssicherheitsrisiko', 'Wirksamkeitsprüfung'];
@@ -961,9 +960,9 @@ test('chromium 1280: a long field name wraps inside its column and Add stands in
   }
 });
 
-// F22 of the owner's first feedback round: *Code* stood on every entry and *Origin* opened onto
-// nothing. An entry with no code link and no value from AI draws neither (railsections.test.ts
-// holds the rule for every section).
+// A section of the rail stands only where it holds something: an entry with no code link and no
+// value from AI draws neither *Code* nor *Origin* (railsections.test.ts holds the rule for every
+// section).
 test('chromium 1280: an entry without code and without a value from AI draws no Code and no Origin', { timeout: 60_000 }, async () => {
   const { page, close } = await open(1280, { runs: false });
   try {

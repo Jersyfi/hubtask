@@ -201,9 +201,8 @@ test('a group\'s estimates add up in their one unit, and sizes or mixed units ad
   assert.equal(estimateSum([{}, { estimate: null }]), undefined, 'nothing estimated');
 });
 
-// F12 of the owner's first feedback round: the portfolio's Initiative wore a hashed orange and its
-// shape's mark on some surfaces, violet and a rocket on others. A level's look and an entry's mark
-// each come from one function, so the list, the board, the entry's head and its Details agree.
+// A level's look and an entry's mark each come from one function, so the list, the board, the
+// entry's head and its Details agree, and none wears a colour hashed from a key a type is offered on.
 const typeBase = {
   completable: true, workflow: false, record: false, schedulable: true, estimable: false,
   allowed_children: [] as string[], archived: false, version: 1, system: false,

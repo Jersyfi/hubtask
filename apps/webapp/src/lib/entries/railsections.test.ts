@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// F22 of the owner's first feedback round: *Code* stood on every entry, *Origin* opened onto
-// nothing. Each section of the rail stands only where it can hold something.
+// Each section of the rail stands only where it can hold something.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
