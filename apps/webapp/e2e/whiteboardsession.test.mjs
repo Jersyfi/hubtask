@@ -214,6 +214,18 @@ test('chromium: a vote shown at the end shows each person their own votes and ho
   await participant.getByRole('menuitem', { name: 'Show as a surface' }).click();
   await listed.waitFor({ state: 'detached', timeout: 5_000 });
 
+  // On a reload whose account answers after the board stands, the participant's own vote shows once it does.
+  let answer;
+  const answered = new Promise((resolve) => { answer = resolve; });
+  const held = (route) => answered.then(() => route.fallback());
+  await people[1].context.route('**/api/v1/accounts/me', held);
+  await participant.reload();
+  await sessionBar(participant).waitFor({ timeout: 20_000 });
+  assert.equal(await marks(participant, 'mine').count(), 0, 'an own vote showed before the account was known: the step below proves nothing');
+  answer();
+  await marks(participant, 'mine').getByText('yours', { exact: true }).waitFor({ timeout: 10_000 });
+  await people[1].context.unroute('**/api/v1/accounts/me', held);
+
   // At the end everyone sees everyone's count, the most voted ringed, and the bar names it.
   await sessionBar(moderator).getByRole('button', { name: 'End and show' }).click();
   for (const page of people.map((each) => each.page)) {
