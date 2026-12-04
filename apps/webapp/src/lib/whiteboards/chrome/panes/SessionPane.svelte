@@ -63,6 +63,7 @@
       <p class="small">{t('app.whiteboards.voting_per_person', { count: voting.perPerson })}</p>
       <Switch label={t('app.whiteboards.voting_shown_at_end')} hint={t('app.whiteboards.voting_shown_at_end_hint')} checked={voting.shownAtEnd} disabledReason={t('app.whiteboards.vote_fixed')} />
       <Switch label={t('app.whiteboards.anonymous')} checked={voting.anonymous} disabledReason={t('app.whiteboards.vote_fixed')} />
+      <p class="quiet small" data-session-fixed>{t('app.whiteboards.vote_fixed')}</p>
       <ProgressBar size="sm" label={t('app.whiteboards.voting')} value={eligible > 0 ? Math.round((results.voters / eligible) * 100) : 0} valueLabel={t('app.whiteboards.voted_of', { voters: String(results.voters), count: String(eligible) })} />
       <p class="quiet small">{t('app.whiteboards.votes_where')}</p>
       <Button tone="primary" onclick={() => session.endVoting()}>{t('app.whiteboards.vote_show')}</Button>
