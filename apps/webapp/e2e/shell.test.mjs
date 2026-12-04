@@ -362,7 +362,7 @@ for (const width of [905, 1280]) {
     assert.deepEqual(marks.filter((mark) => !mark.inside || mark.width === 0), [], `${width}: a mark of the rail is clipped or missing`);
     // Every mark and every tile's symbol stands on whole pixels, centred in its row: half a pixel
     // off, the browser snaps the symbol one way and its tile the other, and it reads off-centre.
-    const offCentre = await aside.evaluate((el) => [...el.querySelectorAll('li.row')].flatMap((row) => {
+    const offCentreOf = () => aside.evaluate((el) => [...el.querySelectorAll('li.row')].flatMap((row) => {
       const link = (row.querySelector('.link') ?? row).getBoundingClientRect();
       const svg = row.querySelector('.mark svg')?.getBoundingClientRect();
       if (!svg) return [];
@@ -371,7 +371,7 @@ for (const width of [905, 1280]) {
       return Number.isInteger(svg.left) && Number.isInteger(svg.top) && dx === 0 && dy === 0
         ? [] : [`${row.querySelector('.link')?.getAttribute('aria-label')}: ${svg.left},${svg.top} off ${dx},${dy}`];
     }));
-    assert.deepEqual(offCentre, [], `${width}: a mark of the rail stands between pixels or off its row's centre`);
+    assert.deepEqual(await offCentreOf(), [], `${width}: a mark of the rail stands between pixels or off its row's centre`);
     // The label is announced although it is not drawn, so the rail is navigable by name.
     assert.equal(await top.getByRole('link', { name: 'Inbox' }).count(), 1, `${width}: the rail's rows lost their names`);
 
@@ -384,6 +384,10 @@ for (const width of [905, 1280]) {
     await page.mouse.move(width - 40, 400);
     await page.waitForFunction(() => !document.querySelector('aside.sidenav')?.hasAttribute('data-peek'), undefined, { timeout: 5_000 });
     assert.equal(await aside.getByRole('link', { name: HUB.name, exact: true }).getAttribute('aria-current'), 'page', `${width}: the rail does not hold the hub's level`);
+    // In the hub, the hub's own mark at the head of its level stands centred too (the owner's F5).
+    const hubMark = await aside.getByRole('link', { name: HUB.name, exact: true }).evaluate((link) => Boolean(link.closest('li.row')?.querySelector('.mark svg')));
+    assert.ok(hubMark, `${width}: the hub's level draws no mark of the hub`);
+    assert.deepEqual(await offCentreOf(), [], `${width}: a mark of the hub's level stands between pixels or off its row's centre`);
     await page.getByRole('button', { name: 'Expand the navigation' }).click();
     assert.equal(await aside.evaluate((el) => el.getBoundingClientRect().width), pinned);
     await aside.getByRole('region', { name: HUB.name }).getByRole('treeitem', { name: COLLECTION.name }).waitFor({ timeout: 5_000 })
