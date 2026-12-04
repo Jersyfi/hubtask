@@ -205,6 +205,15 @@ test('chromium: a vote shown at the end shows each person their own votes and ho
   assert.equal(await reader.locator('[data-board-bar]').count(), 0, 'a reader has a bar');
   assert.equal(await marks(reader, 'all').count() + await marks(reader, 'mine').count(), 0, 'a reader sees counts while the votes are shown at the end');
 
+  // As a list, the participant's row says the vote is their own.
+  const listed = participant.locator('[data-board-list]');
+  await participant.locator('[data-board-menu]').first().click();
+  await participant.getByRole('menuitem', { name: 'Show as a list' }).click();
+  await listed.getByText('1 vote of yours', { exact: true }).waitFor({ timeout: 5_000 });
+  await participant.locator('[data-board-menu]').first().click();
+  await participant.getByRole('menuitem', { name: 'Show as a surface' }).click();
+  await listed.waitFor({ state: 'detached', timeout: 5_000 });
+
   // At the end everyone sees everyone's count, the most voted ringed, and the bar names it.
   await sessionBar(moderator).getByRole('button', { name: 'End and show' }).click();
   for (const page of people.map((each) => each.page)) {
