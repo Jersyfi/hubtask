@@ -30,7 +30,7 @@
   import { keyAct } from '../keymap.ts';
   import { cellKeyAct, type CellAct } from '../tablekeys.ts';
   import { clipboardValues } from '../tablepaste.ts';
-  import { revealed } from '../store/reveal.ts';
+  import { fitInRoom, revealed } from '../store/reveal.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Presence } from '../store/presence.svelte.ts';
   import type { SessionState } from '../store/sessionstate.svelte.ts';
@@ -64,8 +64,11 @@
       if (first) { store.view = fit(store.view, box(first)); return; }
       const all = bounds(elements);
       if (!all) return;
-      const fitted = fit(store.view, all);
-      store.view = fitted.zoom <= 1 ? fitted : { ...store.view, zoom: 1, x: (all.left + all.right) / 2 - store.view.width / 2, y: (all.top + all.bottom) / 2 - store.view.height / 2 };
+      // Beside a pane it opens with (an import's report), in the room the pane leaves.
+      // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
+      const room = store.pane ? store.room() : { left: 0, top: 0, right: store.view.width, bottom: store.view.height };
+      const fitted = fitInRoom(store.view, all, room);
+      store.view = fitted.zoom <= 1 ? fitted : { ...store.view, zoom: 1, x: (all.left + all.right) / 2 - (room.left + room.right) / 2, y: (all.top + all.bottom) / 2 - (room.top + room.bottom) / 2 };
     });
   });
 

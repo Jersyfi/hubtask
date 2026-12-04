@@ -8,7 +8,7 @@
  * tested without a screen.
  */
 
-import type { Box, Viewport } from '@hubtask/whiteboard';
+import { fit, type Box, type Viewport } from '@hubtask/whiteboard';
 
 /** The view moved so the board box lies in the room (stage pixels), or `undefined` where it does already. */
 export function revealed(view: Viewport, box: Box, room: Box): Viewport | undefined {
@@ -24,4 +24,10 @@ export function revealed(view: Viewport, box: Box, room: Box): Viewport | undefi
   const dy = along(top, bottom, room.top, room.bottom);
   if (dx === 0 && dy === 0) return undefined;
   return { ...view, x: view.x + dx / z, y: view.y + dy / z };
+}
+
+/** The view that shows a board box whole and centred in the room (stage pixels), as `fit` shows it in the whole stage. */
+export function fitInRoom(view: Viewport, area: Box, room: Box): Viewport {
+  const inner = fit({ ...view, width: Math.max(1, room.right - room.left), height: Math.max(1, room.bottom - room.top) }, area);
+  return { ...view, zoom: inner.zoom, x: inner.x - room.left / inner.zoom, y: inner.y - room.top / inner.zoom };
 }

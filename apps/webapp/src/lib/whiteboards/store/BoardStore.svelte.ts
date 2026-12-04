@@ -63,13 +63,14 @@ import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
 import { landAside, landingPoint, placed } from './placing.ts';
+import { fitInRoom } from './reveal.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
 import { uploadLimitOf } from '../../data/media.ts';
 import { actLayout, gridOf as actGrid, standing, viewAfterPut } from '../media/place.ts';
 import { Uploads } from '../media/uploads.svelte.ts';
 import { placedAt, reportOf, titleOf, type Target } from '../import/flow.ts';
-import { handTo, takeHanded, type Imported } from '../import/imported.ts';
+import { forgetHanded, handTo, handedTo, type Imported } from '../import/imported.ts';
 import { linesOf } from '../media/place.ts';
 
 /** An emoji put alone from *Insert* stands at this text size (§4.5), in a box that holds one at it. */
@@ -400,7 +401,7 @@ export class BoardStore {
       },
     });
     // A board just made of a file opens with that import's report in its pane.
-    this.imported = takeHanded(board.id);
+    this.imported = handedTo(board.id);
     if (this.imported) this.pane = 'import';
   }
 
@@ -1100,7 +1101,10 @@ export class BoardStore {
     const was = this.pane;
     this.pane = undefined;
     // The import's report is kept until its pane is closed (§9.1).
-    if (was === 'import') this.imported = undefined;
+    if (was === 'import') {
+      this.imported = undefined;
+      forgetHanded(this.board.id);
+    }
     const opener = (this.paneOpener?.isConnected ? this.paneOpener : undefined) ?? document.querySelector<HTMLElement>(`[data-board-sheet="${was}"]`);
     this.paneOpener = undefined;
     if (opener) opener.focus();
@@ -1742,12 +1746,13 @@ export class BoardStore {
     const isPut = this.putAll(next, said, true);
     this.history.stopCapturing();
     if (!isPut) return false;
-    // Fitted to what came in, where it stands after stepping aside.
-    const area = bounds(next.map((e) => this.byId.get(e.id) ?? e));
-    if (area) this.view = fit(this.view, area);
     this.selected = [];
     this.imported = { name: fileName, at, target, report, ids: next.map((e) => e.id), unplaced: unplaced.length };
-    void this.openPane('import');
+    // Fitted to what came in, where it stands after stepping aside, in the room the pane leaves.
+    await this.openPane('import');
+    await tick();
+    const area = bounds(next.map((e) => this.byId.get(e.id) ?? e));
+    if (area) this.view = fitInRoom(this.view, area, this.room());
     toast.show({ text: said, tone: 'success', undo: () => this.undo() });
     if (unplaced.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: unplaced.length }), tone: 'warning' });
     return true;
