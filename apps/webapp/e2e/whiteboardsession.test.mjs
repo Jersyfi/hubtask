@@ -359,6 +359,17 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   assert.equal(await canvas.locator('[data-board-covered]').count(), 0, 'the maker sees their own words covered');
   // An earlier note stays readable.
   assert.equal(await moderator.getByRole('application').getByText('Pairing worked').count(), 1);
+  // As a list, the covered note's words stand neither for the other writer nor for the reader.
+  for (const page of [moderator, reader]) {
+    const listed = page.locator('[data-board-list]');
+    await page.locator('[data-board-menu]').first().click();
+    await page.getByRole('menuitem', { name: 'Show as a list' }).click();
+    await listed.getByText('Covered', { exact: true }).waitFor({ timeout: 5_000 });
+    assert.equal(await listed.getByText('Secret plan').count(), 0, 'a covered note\'s words stand in the list');
+    await page.locator('[data-board-menu]').first().click();
+    await page.getByRole('menuitem', { name: 'Show as a surface' }).click();
+    await listed.waitFor({ state: 'detached', timeout: 5_000 });
+  }
 
   // Copied by someone else, a covered note stays out of the clipboard, and they are told why; no
   // block character ever becomes words.
