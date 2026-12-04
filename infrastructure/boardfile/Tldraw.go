@@ -52,8 +52,12 @@ type tldrawProps struct {
 	W, H, GrowY, Scale, Bend                                                      float64
 	hasText, cropped, unreadable                                                  bool
 	rich                                                                          richText
-	Points                                                                        []tldrawPoint
+	Points                                                                        []domain.Point
 	Start, End                                                                    tldrawEnd
+	// indexed holds the points given by their ids until they are put in their order, and point the
+	// point being read: kept here, so that a record reuses them.
+	indexed []tldrawPoint
+	point   tldrawPoint
 }
 
 type tldrawPoint struct {
@@ -78,7 +82,7 @@ var tldrawMembers = []member[tldrawDocument]{
 // object a board holds (a group makes none), a page for each frame, the ends of an arrow for each
 // shape kept, an asset for each. A kind past its bound is counted, and the file is refused.
 func (d *tldrawDocument) record(j *jsonStream) error {
-	d.scratch = tldrawRecord{Props: tldrawProps{Points: d.scratch.Props.Points[:0]}}
+	d.scratch = tldrawRecord{Props: tldrawProps{Points: d.scratch.Props.Points[:0], indexed: d.scratch.Props.indexed[:0]}}
 	if _, err := object(j, &d.scratch, tldrawRecordMembers); err != nil {
 		return err
 	}
@@ -86,7 +90,7 @@ func (d *tldrawDocument) record(j *jsonStream) error {
 	switch record.TypeName {
 	case "shape":
 		if d.shapeCount++; d.shapeCount <= 2*domain.MaxElements {
-			record.Props.Points = slices.Clone(record.Props.Points)
+			record.Props.Points, record.Props.indexed = slices.Clone(record.Props.Points), nil
 			d.shapes = append(d.shapes, record)
 		}
 	case "page":
@@ -234,16 +238,20 @@ var tldrawPointMembers = []member[tldrawPoint]{
 	lenientMember("index", func(p *tldrawPoint) *string { return &p.Index }),
 }
 
-// tldrawPoints reads points given as a list, or as an object of points by their ids, each counted
-// against the document's numbers.
+// tldrawPoints reads points given as a list, or as an object of points by their ids put in the
+// order of their index, each counted against the document's numbers before it is read.
 func tldrawPoints(j *jsonStream, p *tldrawProps) error {
-	read := func() error {
+	read := func(indexed bool) error {
 		if j.numbers -= 2; j.numbers < 0 {
 			return j.tooLarge()
 		}
-		var point tldrawPoint
-		_, err := object(j, &point, tldrawPointMembers)
-		p.Points = append(p.Points, point)
+		p.point = tldrawPoint{}
+		_, err := object(j, &p.point, tldrawPointMembers)
+		if indexed {
+			p.indexed = append(p.indexed, p.point)
+		} else {
+			p.Points = append(p.Points, domain.Point{X: p.point.X, Y: p.point.Y})
+		}
 		return err
 	}
 	if err := j.tick(); err != nil {
@@ -260,15 +268,19 @@ func tldrawPoints(j *jsonStream, p *tldrawProps) error {
 		if j.depth++; j.depth > domain.MaxNesting {
 			return domain.ConvertTooDeep()
 		}
+		p.indexed = p.indexed[:0]
 		for j.decoder.More() {
 			if _, err := j.decoder.Token(); err != nil {
 				return j.malformed()
 			}
-			if err := read(); err != nil {
+			if err := read(true); err != nil {
 				return err
 			}
 		}
-		slices.SortStableFunc(p.Points, func(a, b tldrawPoint) int { return strings.Compare(a.Index, b.Index) })
+		slices.SortStableFunc(p.indexed, func(a, b tldrawPoint) int { return strings.Compare(a.Index, b.Index) })
+		for _, point := range p.indexed {
+			p.Points = append(p.Points, domain.Point{X: point.X, Y: point.Y})
+		}
 		return j.close()
 	default:
 		return j.malformed()
@@ -277,7 +289,7 @@ func tldrawPoints(j *jsonStream, p *tldrawProps) error {
 		return domain.ConvertTooDeep()
 	}
 	for j.decoder.More() {
-		if err := read(); err != nil {
+		if err := read(false); err != nil {
 			return err
 		}
 	}
