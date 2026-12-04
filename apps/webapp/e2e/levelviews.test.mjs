@@ -479,6 +479,51 @@ test('chromium: the tree numbers the outline from the level that nests, and a le
   assert.deepEqual(errors(), []);
 });
 
+// A numbered row is one line of a table (feedback round 1): its number, its marks and a one-line
+// title stand on the row's middle, and the row's tint under the pointer covers the number too.
+test('chromium: a numbered row stands centred, and its tint under the pointer covers its number (#s9)', async (t) => {
+  const ladder = [
+    { key: 'epic', shape: 'TASK', name: null, children: ['sub_task'], standalone: true, nests: 1, board: false },
+    { key: 'story', shape: 'TASK', name: null, children: [], standalone: true, nests: 0, board: true },
+    { key: 'sub_task', shape: 'WORK_PACKAGE', name: null, children: [], standalone: false, nests: 0, board: false },
+  ];
+  const { page, errors } = await collection(t, { ladder });
+  const row = page.locator('.task-row').filter({ has: page.getByRole('link', { name: 'Offline mode', exact: true }) });
+  await row.locator('.number').waitFor({ timeout: 5_000 });
+  // Measured once the rows' arrival has settled.
+  await page.waitForFunction(() => document.getAnimations().every((each) => each.playState !== 'running'), null, { timeout: 5_000 });
+  const middles = await row.evaluate((element) => {
+    const middle = (node) => { const box = node.getBoundingClientRect(); return box.top + box.height / 2; };
+    const title = element.querySelector('.title');
+    const line = parseFloat(getComputedStyle(title).lineHeight);
+    return {
+      row: middle(element),
+      number: middle(element.querySelector('.number')),
+      lead: middle(element.querySelector('.leading')),
+      title: title.getBoundingClientRect().top + line / 2,
+    };
+  });
+  for (const part of ['number', 'lead', 'title']) assert.ok(Math.abs(middles[part] - middles.row) <= 1, `the ${part} stands ${middles[part] - middles.row} px off the row's middle`);
+  await row.locator('.number').hover();
+  const tints = await row.evaluate((element) => {
+    const fill = (node) => {
+      for (let at = node; at; at = at.parentElement) {
+        const colour = getComputedStyle(at).backgroundColor;
+        if (colour !== 'rgba(0, 0, 0, 0)') return colour;
+      }
+      return '';
+    };
+    const probe = document.createElement('span');
+    probe.style.background = 'var(--bg-surface-hover)';
+    element.append(probe);
+    const hover = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return { number: fill(element.querySelector('.number')), title: fill(element.querySelector('.title')), hover };
+  });
+  assert.deepEqual(tints, { number: tints.hover, title: tints.hover, hover: tints.hover }, 'the row under the pointer is not tinted across its number');
+  assert.deepEqual(errors(), []);
+});
+
 test('chromium: 390 × 844 — a numbered row drops its indent, which its number says, and a long word breaks at a syllable (#s9)', async (t) => {
   const ladder = [
     { key: 'epic', shape: 'TASK', name: null, children: ['story'], standalone: true, nests: 1, board: false },

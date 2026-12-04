@@ -239,6 +239,16 @@
   }
   .task-row[data-numbered] > :global(.row) > :global(.leading),
   .task-row[data-numbered] > :global(.row) > :global(.trailing) { min-block-size: var(--density-control-sm-min); }
+  /* The row's air split evenly above and below the twist's line, so a one-line row stands on its
+     middle and the number, given the same air, on the same line; a longer title grows downwards. */
+  .task-row[data-numbered] { --numbered-air: calc(var(--sp-025) + (var(--sp-500) - var(--density-control-sm-min)) / 2); }
+  :global([data-density='compact']) .task-row[data-numbered] { --numbered-air: calc((var(--density-row-height) - var(--density-control-sm-min)) / 2); }
+  .task-row[data-numbered][data-one-line] { --numbered-air: calc((var(--sp-400) - var(--density-control-sm-min)) / 2); }
+  .task-row[data-numbered] > :global(.row),
+  :global([data-density='compact']) .task-row[data-numbered] > :global(.row) {
+    min-block-size: var(--density-control-sm-min);
+    padding-block: var(--numbered-air);
+  }
   /* The title's first line on the twist's middle. The content is no taller than its words: on a
      phone its press still reaches layout.target through ListRow's own hit area, so the trailing
      line does not stand a target's height under a one-line title. */
@@ -256,7 +266,7 @@
     .task-row[data-numbered] > :global(.row) > :global(.trailing) { grid-column: 2; justify-self: start; margin-inline-start: 0; }
   }
   .number {
-    padding-block-start: calc(var(--sp-025) + var(--bw-hairline));
+    padding-block: calc(var(--numbered-air) + var(--bw-hairline));
     line-height: var(--density-control-sm-min);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -309,6 +319,12 @@
   .task-row[data-ruled][data-numbered] > :global(.row),
   .task-row[data-ruled][data-numbered] > :global(.row:hover) { border-color: transparent; }
   .task-row[data-ruled][data-numbered] .number { padding-inline-start: var(--sp-150); }
+  /* The line is one row of the table: under the pointer and while open beside the list it is
+     tinted across the number too, not only the part the number stands before. */
+  .task-row[data-numbered]:is([data-ruled], [data-one-line]) > :global(.row),
+  .task-row[data-numbered]:is([data-ruled], [data-one-line]) > :global(.row:hover) { background: transparent; }
+  .task-row[data-numbered]:is([data-ruled], [data-one-line]):hover { background: var(--bg-surface-hover); }
+  .task-row[data-numbered]:is([data-ruled], [data-one-line]):has(> :global(.row[data-selected])) { background: var(--accent-primary-subtle); }
   /* One line from a tablet's width, also in a list a panel narrows: the viewport decides (N14). */
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width >= 600px) {
