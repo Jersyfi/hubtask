@@ -3,16 +3,20 @@
 <script lang="ts">
   // The last import's report, kept beside the board until the pane is closed (§9.1, scene import):
   // when and where it came in, and the report's three parts.
-  import { formatDateTime } from '../../../i18n/datetime.ts';
+  import { formatDateTime, formatTime } from '../../../i18n/datetime.ts';
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
   import type { Imported } from '../../import/imported.ts';
   import ImportReport from '../ImportReport.svelte';
 
   const { imported }: { imported: Imported } = $props();
   const total = $derived(imported.report.counts.reduce((sum, each) => sum + each.count, 0));
+  /** "Today 10:42" for an import of today, as the pane is mostly read; the date and time otherwise. */
+  const when = $derived(new Date(imported.at).toDateString() === new Date().toDateString()
+    ? t('app.whiteboards.import_pane_today', { time: formatTime(imported.at, messages.locale) })
+    : formatDateTime(imported.at, messages.locale));
 </script>
 
-<p class="quiet">{t(imported.target === 'new' ? 'app.whiteboards.import_pane_new' : 'app.whiteboards.import_pane_this', { when: formatDateTime(imported.at, messages.locale), count: total })}</p>
+<p class="quiet">{t(imported.target === 'new' ? 'app.whiteboards.import_pane_new' : 'app.whiteboards.import_pane_this', { when, count: total })}</p>
 {#if imported.unplaced > 0}<p class="quiet">{t('app.whiteboards.carried_unplaced', { count: imported.unplaced })}</p>{/if}
 <ImportReport report={imported.report} />
 

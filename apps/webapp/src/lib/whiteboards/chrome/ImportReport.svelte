@@ -42,6 +42,6 @@
 
 <style>
   .report { display: grid; gap: var(--sp-100); align-content: start; }
-  .words { margin: 0; }
-  .rows { margin: 0; padding-inline-start: var(--sp-200); display: grid; gap: var(--sp-025); }
+  .words { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
+  .rows { margin: 0; padding-inline-start: var(--sp-200); display: grid; gap: var(--sp-025); color: var(--text-secondary); font-size: var(--fs-075); }
 </style>

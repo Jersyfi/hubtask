@@ -5,7 +5,7 @@
   // from, the file, read by the server once uploaded, its objects drawn small with their counts and
   // the report before anything is made, then put on this board as one step or made a new board.
   // Pictures and a PDF leave for the board's own placing. The states live in `import/flow.ts`.
-  import { Badge, Banner, Button, ChoiceCards, Dialog, Icon, ProgressBar, StepBar, UploadField, ViewSwitcher, type DialogAction } from '@hubtask/design-system/components';
+  import { Badge, Banner, Button, ChoiceCards, Dialog, Icon, ProgressBar, Radio, StepBar, UploadField, ViewSwitcher, type DialogAction } from '@hubtask/design-system/components';
   import { MAX_ELEMENTS, type Element } from '@hubtask/whiteboard';
   import { untrack } from 'svelte';
 
@@ -43,7 +43,10 @@
         const files = limits.files ?? Number.POSITIVE_INFINITY;
         return target === 'new' ? { objects, files } : { objects: objects - store.elements.length, files: files - store.fileCount };
       },
-      upload: (file, signal, progress) => media.upload(file, 'IMPORT', { idempotencyKey: crypto.randomUUID(), signal, invalidates: [], onProgress: progress }),
+      // The conversion knows a file by its content (`specification.md` §6.2); a type the system
+      // gives an ending such as .xmind is refused as not the bytes'. Only an SVG claims its type:
+      // passed through as a picture, it is stored as what it claims, and its bytes sniff as text.
+      upload: (file, signal, progress) => media.upload(file.type === 'image/svg+xml' ? file : new File([file], file.name), 'IMPORT', { idempotencyKey: crypto.randomUUID(), signal, invalidates: [], onProgress: progress }),
       statusOf: async (id) => {
         const read = await engine.refresh<{ status: string }>({ path: mediaPath(id) });
         return read.status === 'ready' ? read.data.status : 'PENDING_SCAN';
@@ -74,11 +77,13 @@
     { id: 'done', label: t('app.whiteboards.import_step_done') },
   ]);
   const current = $derived(shown.step === 'source' ? 'source' : shown.step === 'preview' ? 'preview' : 'file');
+  // What arrives is the tile's line, said whole; where it comes from is its summary, cut after two
+  // lines (`ChoiceCards`), which a reader hears whole.
   const tileOf = (value: Tile) => ({
     value,
     label: t(`app.whiteboards.import_tile_${value}`),
-    ...(messages.has(`app.whiteboards.import_tile_${value}_about`) ? { description: t(`app.whiteboards.import_tile_${value}_about`) } : {}),
-    summary: t(`app.whiteboards.import_tile_${value}_arrives`),
+    description: t(`app.whiteboards.import_tile_${value}_arrives`),
+    ...(messages.has(`app.whiteboards.import_tile_${value}_about`) ? { summary: t(`app.whiteboards.import_tile_${value}_about`) } : {}),
   });
   const tileGroups = $derived([
     { label: t('app.whiteboards.import_formats'), options: (Object.entries(FORMAT_TILES) as [Tile, readonly string[]][]).map(([value, endings]) => ({ ...tileOf(value), icon: 'file' as const, chips: endings })) },
@@ -99,7 +104,7 @@
     { id: 'this', label: t('app.whiteboards.import_target_this') },
     { id: 'new', label: t('app.whiteboards.import_target_new') },
   ]);
-  const valuesChoices = $derived((['TABLE', 'NOTE_PER_ROW', 'NOTE_PER_CELL'] as const).map((id) => ({ id, label: t(`app.whiteboards.import_values_${id.toLowerCase()}`) })));
+  const valuesChoices = $derived((['TABLE', 'NOTE_PER_ROW', 'NOTE_PER_CELL'] as const).map((id) => ({ value: id, label: t(`app.whiteboards.import_values_${id.toLowerCase()}`) })));
   const putLabel = $derived(shown.target === 'new' ? t('app.whiteboards.import_make') : t('app.whiteboards.import_put_button', { count: count(conversion?.elements.length ?? 0) }));
 
   const tooMany = $derived(shown.step === 'failed' ? shown.failure?.tooMany : undefined);
@@ -136,7 +141,7 @@
       {/if}
       <UploadField variant="target" label={t('app.whiteboards.import_file')} {hint} chooseLabel={t('app.whiteboards.import_choose')} dropLabel={t('app.whiteboards.import_drop_here')} onChoose={(file) => flow.choose(file)} />
       {#if shown.step === 'source'}
-        <ChoiceCards label={t('app.whiteboards.import_from')} isLabelHidden groups={tileGroups} layout="grid" size="sm" mark="dot" bind:value={() => tile ?? '', (value) => (tile = value as Tile)} />
+        <ChoiceCards label={t('app.whiteboards.import_from')} isLabelHidden groups={tileGroups} layout="grid" mark="dot" bind:value={() => tile ?? '', (value) => (tile = value as Tile)} />
       {/if}
     {:else if shown.step === 'converting'}
       <div class="file">
@@ -145,8 +150,10 @@
       </div>
       {#if shown.phase === 'upload'}
         <ProgressBar label={t('app.whiteboards.import_uploading')} value={shown.total > 0 ? Math.round((shown.sent / shown.total) * 100) : 0} valueLabel={t('app.whiteboards.import_sent', { sent: size(shown.sent), total: size(shown.total) })} />
+        <p class="quiet" aria-hidden="true">{t('app.whiteboards.import_uploading')} · {t('app.whiteboards.import_sent', { sent: size(shown.sent), total: size(shown.total) })}</p>
       {:else}
         <ProgressBar label={t('app.whiteboards.import_reading')} />
+        <p class="quiet" aria-hidden="true">{t('app.whiteboards.import_reading')}</p>
       {/if}
     {:else if shown.step === 'preview' && conversion && report}
       <div class="preview">
@@ -157,8 +164,8 @@
             {#each report.counts as each (each.kind)}<Badge size="sm" icon={kindIcon(each.kind)}>{kindWords(messages, each.kind, each.count)}</Badge>{/each}
           </div>
           {#if isValues(conversion.format)}
-            <div class="ask"><span class="caption" aria-hidden="true">{t('app.whiteboards.import_values')}</span>
-              <ViewSwitcher label={t('app.whiteboards.import_values')} views={valuesChoices} selected={shown.valuesAs} onselect={(id) => flow.valuesAs(id as ValuesAs)} /></div>
+            <!-- Three answers of several words do not fit a switcher's row beside the drawing. -->
+            <Radio label={t('app.whiteboards.import_values')} options={valuesChoices} bind:value={() => shown.valuesAs, (id) => flow.valuesAs(id as ValuesAs)} />
           {/if}
           <div class="ask"><span class="caption" aria-hidden="true">{t('app.whiteboards.import_target')}</span>
             <ViewSwitcher label={t('app.whiteboards.import_target')} views={targets} selected={shown.target} onselect={(id) => flow.target(id as 'this' | 'new')} />
@@ -169,11 +176,15 @@
         <ImportReport {report} />
       </div>
     {:else if tooMany}
-      <Banner tone="danger" title={t('app.whiteboards.import_too_big_found', { count: tooMany.found })}>{t('app.whiteboards.import_too_big_body', { count: tooMany.found, name: shown.file?.name ?? '', room: tooMany.room })}</Banner>
+      <Banner tone="danger"><strong>{t('app.whiteboards.import_too_big_found', { count: tooMany.found })}</strong> {t('app.whiteboards.import_too_big_body', { count: tooMany.found, name: shown.file?.name ?? '', room: tooMany.room })}</Banner>
       <p class="quiet">{t('app.whiteboards.import_too_big_hint')}</p>
     {:else if shown.step === 'failed' && shown.failure}
       <p class="name" dir="auto">{t('app.whiteboards.import_failed', { name: shown.file?.name ?? '' })}</p>
       <FailureNote problem={shown.failure.text} />
+    {/if}
+    {#if shown.step !== 'source'}
+      <!-- A full-screen dialog has no foot (below `medium`): the way back of the step stands here. -->
+      <div class="back"><Button tone="secondary" onclick={secondary.onclick}>{secondary.label}</Button></div>
     {/if}
   </div>
   {#snippet actions()}
@@ -203,8 +214,10 @@
   .left { display: grid; gap: var(--sp-150); }
   .ask { display: grid; gap: var(--sp-050); justify-items: start; }
   .caption { color: var(--text-secondary); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
+  .back { display: none; }
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
     .preview { grid-template-columns: minmax(0, 1fr); }
+    .back { display: flex; }
   }
 </style>

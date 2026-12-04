@@ -17139,6 +17139,7 @@
   "app.whiteboards.sheet_import": "Import · {name}",
   "app.whiteboards.import_pane_this": "{when} by you · {count, plural, one {# object} other {# objects}} onto this whiteboard",
   "app.whiteboards.import_pane_new": "{when} by you · {count, plural, one {# object} other {# objects}} onto the new whiteboard",
+  "app.whiteboards.import_pane_today": "Today {time}",
   "app.whiteboards.import_brought": "Brought in · {count}",
   "app.whiteboards.import_approximated": "Approximated · {count}",
   "app.whiteboards.import_left_out": "Left out · {count}",

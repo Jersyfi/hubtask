@@ -63,7 +63,7 @@ const DRAWIO = {
 };
 const notesOf = (rows) => ({
   format: 'CSV', title: null, width: 400, height: 200, files: [],
-  elements: rows.map((text, i) => ({ id: `cv${i + 1}`, kind: 'STICKY', x: i * 180, y: 0, width: 160, height: 120, text, color_token: 'amber' })),
+  elements: rows.map((text, i) => ({ id: `cv${i + 1}`, kind: 'STICKY', x: i * 180, y: 0, width: 160, height: 120, text })),
   counts: [{ kind: 'STICKY', count: rows.length }], report: { approximated: [], left_out: [] },
 });
 const TABLE = {
@@ -94,7 +94,7 @@ function serverOf(convert = {}) {
         next += 1;
         const id = `01a0e2e0-0000-7000-8000-${String(next).padStart(12, '0')}`;
         objects.set(id, { name: body.file_name, type: body.content_type ?? 'application/octet-stream', size: body.size, usage: body.usage });
-        sent.push(['stage', body.file_name, body.usage]);
+        sent.push(['stage', body.file_name, body.usage, ...(body.usage === 'IMPORT' ? [body.content_type] : [])]);
         return route.fulfill({ status: 201, json: { ...recordOf(id), status: 'PENDING', upload: { url: `${served.origin}/api/v1/media/${id}:content?token=up`, method: 'PUT', expires_at: later } } });
       }
       const bytes = /^\/media\/([^/:]+):content$/.exec(path);
@@ -199,7 +199,8 @@ test('chromium: Import … reads a file, shows it small with its counts and repo
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
   await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });
   // Uploaded once as an import, read once by its upload, for no board: nothing is placed before Put.
-  assert.deepEqual(server.sent.filter(([what]) => what === 'stage'), [['stage', 'flow.drawio', 'IMPORT']]);
+  // Without a claimed type: the server knows the file by its content.
+  assert.deepEqual(server.sent.filter(([what]) => what === 'stage'), [['stage', 'flow.drawio', 'IMPORT', null]]);
   const converts = server.sent.filter(([what]) => what === 'convert');
   assert.equal(converts.length, 1);
   assert.deepEqual(Object.keys(converts[0][2]), ['media_id']);
@@ -252,6 +253,13 @@ test('chromium: a picture and a PDF chosen in the dialog are placed by the board
   await choose(page, again, fixture('card.pdf', 'application/pdf'));
   await again.waitFor({ state: 'detached', timeout: 5_000 });
   assert.equal(server.sent.filter(([what]) => what === 'convert').length, 0, 'a PDF is not converted');
+  // An SVG is read by the server, and claims its type: passed through as a picture, it is stored as
+  // what it claims, since its bytes sniff as text.
+  const svg = await openImport(page);
+  await choose(page, svg, fixture('picture.svg', 'image/svg+xml'));
+  await svg.locator('[data-board-import="failed"]').waitFor({ timeout: 10_000 });
+  assert.deepEqual(server.sent.filter(([what, name]) => what === 'stage' && name === 'picture.svg'), [['stage', 'picture.svg', 'IMPORT', 'image/svg+xml']]);
+  assert.equal(server.sent.filter(([what]) => what === 'convert').length, 1);
   assert.deepEqual(failures, []);
 });
 
@@ -367,5 +375,8 @@ test('chromium: on a phone Import … is under ＋, and the dialog fills the scr
   assert.ok(box.width >= 380, `the dialog is ${box.width} wide on a phone`);
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
   await dialog.getByRole('button', { name: 'Bring in 9 objects' }).waitFor({ timeout: 10_000 });
+  // A full-screen dialog has no foot: the way back of the step stands in its body.
+  await dialog.getByRole('button', { name: 'Back', exact: true }).click();
+  await dialog.locator('[data-board-import="file"]').waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
