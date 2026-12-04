@@ -34,12 +34,17 @@ type richNode struct {
 	bold, italic, strike, other bool
 	href                        string
 	children                    []string
-	// size is what the children's words take, a byte for each child beside its words.
+	// size is what the children's words take, with childCost for each child beside its words.
 	size int
 }
 
-// richReader reads one rich text: a node for each level, reused, so that a text of many nodes
-// allocates only its words.
+// childCost is the most a child is written with beside its words: an ordered list's prefix of up
+// to nine digits, and a line's break. Counting it keeps a node of many empty children within
+// richMost, and a list written in full.
+const childCost = len("999999999. \n")
+
+// richReader reads a document's rich texts: a node for each level, reused, so that a text of many
+// nodes, and a document of many texts, allocates only their words.
 type richReader struct {
 	levels    [domain.MaxNesting]richNode
 	mark      richNode
@@ -47,9 +52,13 @@ type richReader struct {
 	rich, cut bool
 }
 
-// readRichText reads a rich text document.
+// readRichText reads a rich text document with the stream's reader.
 func readRichText(j *jsonStream) (richText, error) {
-	reader := &richReader{}
+	if j.rich == nil {
+		j.rich = &richReader{}
+	}
+	reader := j.rich
+	reader.depth, reader.rich, reader.cut = 0, false, false
 	words, ok, err := reader.node(j)
 	if err != nil || !ok {
 		return richText{}, err
@@ -90,7 +99,7 @@ func (r *richReader) cutAt(words string) string {
 func (r *richReader) render(n *richNode) string {
 	switch n.Type {
 	case "text":
-		words := n.Text
+		words := r.cutAt(n.Text)
 		if n.href != "" {
 			words = "[" + words + "](" + strings.NewReplacer("(", "%28", ")", "%29").Replace(n.href) + ")"
 		}
@@ -118,15 +127,21 @@ func (r *richReader) render(n *richNode) string {
 		if n.Type == "orderedList" && n.Start >= 1 && n.Start < 1e9 {
 			number = int(n.Start)
 		}
-		lines := make([]string, len(n.children))
+		var out strings.Builder
+		var digits [20]byte
 		for i, item := range n.children {
-			prefix := "- "
-			if n.Type == "orderedList" {
-				prefix = strconv.Itoa(number+i) + ". "
+			if i > 0 {
+				out.WriteByte('\n')
 			}
-			lines[i] = prefix + item
+			if n.Type == "orderedList" {
+				out.Write(strconv.AppendInt(digits[:0], int64(number+i), 10))
+				out.WriteString(". ")
+			} else {
+				out.WriteString("- ")
+			}
+			out.WriteString(item)
 		}
-		return strings.Join(lines, "\n")
+		return out.String()
 	case "doc", "listItem":
 		return strings.Join(n.children, "\n")
 	}
@@ -181,7 +196,7 @@ func init() {
 					n.reader.cut = true
 				default:
 					n.children = append(n.children, words)
-					n.size += len(words) + 1
+					n.size += len(words) + childCost
 				}
 				return err
 			})

@@ -412,6 +412,15 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 			`{"type":"text","text":"words"}`, `]}]}}}]}`)), ""},
 		shape{"tldraw: marks", alone(sized(tldraw+`{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{"type":"text","text":"a","marks":[`,
 			`{"type":"bold"}`, `]}}}]}`)), ""},
+		shape{"tldraw: notes of ordered lists of empty items", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
+			`{"type":"orderedList","attrs":{"start":999999999},"content":[`+strings.Repeat(`{},`, 16_100)+`{}]}}}`, `]}`)), ""},
+		shape{"tldraw: notes of bullet lists of empty items", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
+			`{"type":"bulletList","content":[`+strings.Repeat(`{},`, 16_100)+`{}]}}}`, `]}`)), ""},
+		shape{"tldraw: notes of empty rich text", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{}}}`, `]}`)), tooMany},
+		shape{"tldraw: notes of marked texts", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
+			`{"type":"paragraph","content":[`+strings.Repeat(`{"type":"text","text":"a","marks":[{"type":"bold"},{"type":"italic"},{"type":"strike"}]},`, 2_000)+`{}]}}}`, `]}`)), ""},
+		shape{"tldraw: notes of a long marked text", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
+			`{"type":"text","text":"`+strings.Repeat("a", 60_000)+`","marks":[{"type":"bold"},{"type":"italic"},{"type":"strike"},{"type":"link","attrs":{"href":"https://a.example/"}}]}}}`, `]}`)), ""},
 		shape{"tldraw: nested lists", alone(sized(tldraw+`{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{"type":"doc","content":[`,
 			strings.Repeat(`{"type":"bulletList","content":[`, 20)+`{"type":"text","text":"x"}`+strings.Repeat(`]}`, 20), `]}}}]}`)), ""},
 		shape{"JSON Canvas: nodes of nothing", alone(sized(canvas, `{}`, `]}`)), ""},

@@ -42,6 +42,7 @@ type jsonStream struct {
 	row     []string
 	scanned scanned
 	pair    [3]float64
+	rich    *richReader
 }
 
 func newJSONStream(ctx context.Context, data []byte, format domain.Format) *jsonStream {
