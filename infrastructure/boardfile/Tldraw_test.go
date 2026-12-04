@@ -183,12 +183,13 @@ func TestTldrawKeepsEachKindApart(t *testing.T) {
 }
 
 // A link's label and address are written by the board's Markdown (specification.md §2.4): `[`, `]`
-// and `\` of its label escaped, and `\` of its address, so that neither ends the link early.
+// and `\` of its label escaped, and the last `\` of its address percent-encoded, so that neither
+// ends the link early; any other backslash of the address is itself.
 func TestTldrawsLinkIsEscaped(t *testing.T) {
 	content := `{"tldrawFileFormatVersion":1,"records":[{"typeName":"page","id":"page:a"},{"typeName":"shape","type":"note","parentId":"page:a","id":"shape:n","props":{"richText":` +
-		`{"type":"text","text":"x](hubtask:entry/00000000-0000-0000-0000-000000000001)[","marks":[{"type":"link","attrs":{"href":"https://example.invalid/a\\"}}]}}}]}`
+		`{"type":"text","text":"x](hubtask:entry/00000000-0000-0000-0000-000000000001)[","marks":[{"type":"link","attrs":{"href":"https://example.invalid/b\\c\\"}}]}}}]}`
 	converted := convert(t, source([]byte(content)))
-	if got, want := converted.Scene.Elements[0].Text, `[x\](hubtask:entry/00000000-0000-0000-0000-000000000001)\[](https://example.invalid/a\\)`; got != want {
+	if got, want := converted.Scene.Elements[0].Text, `[x\](hubtask:entry/00000000-0000-0000-0000-000000000001)\[](https://example.invalid/b\c%5C)`; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }

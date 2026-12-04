@@ -1997,8 +1997,9 @@ the order they are read; what stands between a node's children is put in when it
 A picture is counted once, however many images draw it. Positions and sizes are left to `PlaceAt`
 (§6.6 step 6); the converter's tests judge a result as the use case does, placed first. `Html.go`
 keeps a link to an http or https address as a board's link (§2.4), in an OPML outline's text too:
-`\`, `[` and `]` of its label and `\` of its address escaped, `(` and `)` of its address written
-`%28` and `%29`; a link inside a link is its words. Any other address is its words, counted
+`\`, `[` and `]` of its label escaped; its address written as the client's writer writes it, `(`
+and `)` as `%28` and `%29`, and a last `\`, which would escape the closing `)`, as `%5C`; any other
+`\` of it stays, as the client reads it as itself. A link inside a link is its words. Any other address is its words, counted
 `rich_text_plain`. The tldraw reader writes a link the same way.
 
 * Excalidraw: a label's font is counted `font_dropped` as a free text's is; a picture's `dataURL`

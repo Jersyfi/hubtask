@@ -122,18 +122,24 @@ func closeLink(out *strings.Builder, link int, address string) {
 		out.WriteString(linkLabel.Replace(address))
 	}
 	out.WriteString("](")
-	out.WriteString(linkAddress.Replace(address))
+	out.WriteString(linkAddress(address))
 	out.WriteByte(')')
 }
 
-// A link's label and address as the board's Markdown writes them (specification.md §2.4): `\`,
-// `[` and `]` of a label escaped, so that its words cannot end it and start a link of their own; a
-// backslash of an address escaped, so that it cannot escape the closing `)`, and `(` and `)`
-// written `%28` and `%29`.
-var (
-	linkLabel   = strings.NewReplacer(`\`, `\\`, `[`, `\[`, `]`, `\]`)
-	linkAddress = strings.NewReplacer(`\`, `\\`, `(`, `%28`, `)`, `%29`)
-)
+// linkLabel escapes a link's label as the board's Markdown writes it (specification.md §2.4): `\`,
+// `[` and `]`, so that its words cannot end it and start a link of their own.
+var linkLabel = strings.NewReplacer(`\`, `\\`, `[`, `\[`, `]`, `\]`)
+
+// linkAddress writes a link's address as the board's writer does (specification.md §2.4): `(` and
+// `)` as `%28` and `%29`. A backslash before neither is read as itself, so it stays, but a last one
+// would escape the closing `)` and is written `%5C`.
+func linkAddress(address string) string {
+	written := strings.NewReplacer(`(`, `%28`, `)`, `%29`).Replace(address)
+	if strings.HasSuffix(written, `\`) {
+		written = written[:len(written)-1] + "%5C"
+	}
+	return written
+}
 
 // labelled answers words escaped as a link's label where they are one.
 func labelled(words string, label bool) string {

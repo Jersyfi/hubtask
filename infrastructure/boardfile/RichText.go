@@ -181,7 +181,7 @@ func (r *richReader) marked(n *richNode) {
 		r.write("[")
 		r.write(linkLabel.Replace(words))
 		r.write("](")
-		r.write(linkAddress.Replace(n.href))
+		r.write(linkAddress(n.href))
 		r.write(")")
 	} else {
 		r.write(words)

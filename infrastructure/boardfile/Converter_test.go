@@ -887,7 +887,9 @@ func TestAPackagePastItsYieldNamesTheBoundThatApplies(t *testing.T) {
 }
 
 // TestALabelsLinkIsALink: a link of a label's HTML to an http or https address is a board's link,
-// its parentheses escaped and its address its label where it has none; any other is its words.
+// its address written as the board's writer writes it (parentheses and a last backslash
+// percent-encoded, any other backslash itself) and its address its label where it has none; any
+// other is its words.
 func TestALabelsLinkIsALink(t *testing.T) {
 	for _, tc := range []struct {
 		html, words string
@@ -899,7 +901,8 @@ func TestALabelsLinkIsALink(t *testing.T) {
 		{`<a href="javascript:alert(1)">no</a>`, "no", true},
 		{`<a href="https://example.invalid/x">open`, "[open](https://example.invalid/x)", false},
 		{`<a href="https://example.invalid/x\">l](hubtask:entry/00000000-0000-0000-0000-000000000001)[</a>`,
-			`[l\](hubtask:entry/00000000-0000-0000-0000-000000000001)\[](https://example.invalid/x\\)`, false},
+			`[l\](hubtask:entry/00000000-0000-0000-0000-000000000001)\[](https://example.invalid/x%5C)`, false},
+		{`<a href="https://example.invalid/x\y\\z">c</a>`, `[c](https://example.invalid/x\y\\z)`, false},
 		{`<a href="https://example.invalid/a">out <a href="https://example.invalid/b">in</a> more</a> after`,
 			"[out in more](https://example.invalid/a) after", true},
 		{`<a href="https://example.invalid/a">out <a href="https://example.invalid/b"/>more</a>`, "[out more](https://example.invalid/a)", true},
