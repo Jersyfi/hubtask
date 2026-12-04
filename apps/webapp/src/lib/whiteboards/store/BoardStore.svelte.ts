@@ -63,7 +63,7 @@ import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
 import { landAside, landingPoint, placed } from './placing.ts';
-import { fitInRoom } from './reveal.ts';
+import { fitShown } from './reveal.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
 import { uploadLimitOf } from '../../data/media.ts';
@@ -720,7 +720,8 @@ export class BoardStore {
     const tops = [this.islands.title, this.islands.people].map(rect).filter((r): r is DOMRect => !!r && r.height > 0);
     const feet = [this.parts.tools, this.parts.zoombar].map(rect).filter((r): r is DOMRect => !!r && r.height > 0);
     const pane = this.pane === undefined ? undefined : rect(document.querySelector<HTMLElement>('[data-board-side]'));
-    const isSheet = !!pane && pane.left <= surface.left + surface.width / 2;
+    // Below `medium` the pane is a sheet from the foot (`CanvasPane`); above it, it stands beside the board.
+    const isSheet = !!pane && viewport.isCompact;
     if (pane && pane.height > 0 && isSheet) feet.push(pane);
     // The bar stands above the chosen object, as tall as a control with its air above and below.
     const style = getComputedStyle(document.documentElement);
@@ -1752,7 +1753,7 @@ export class BoardStore {
     await this.openPane('import');
     await tick();
     const area = bounds(next.map((e) => this.byId.get(e.id) ?? e));
-    if (area) this.view = fitInRoom(this.view, area, this.room());
+    if (area) this.view = fitShown(this.view, area, this.room());
     toast.show({ text: said, tone: 'success', undo: () => this.undo() });
     if (unplaced.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: unplaced.length }), tone: 'warning' });
     return true;
