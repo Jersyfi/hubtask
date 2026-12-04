@@ -17,12 +17,25 @@ var canvasColours = map[string]shared.LabelToken{
 	"4": shared.LabelTokenGreen, "5": shared.LabelTokenTeal, "6": shared.LabelTokenViolet,
 }
 
-// canvasDocument is a JSON Canvas: its nodes and edges kept, how many objects they make, and the
-// item being read.
+// canvasDocument is a JSON Canvas: its nodes that make an object and its edges, kept up to the most
+// a board holds, how many objects they make, and the item being read. A node that makes nothing is
+// reported as it is read and not kept. Where an edge names such a node, the document is read a
+// second time for those nodes' middles only (wanted, middles).
 type canvasDocument struct {
 	nodes, edges []canvasItem
 	found        int
 	scratch      canvasItem
+	report       domain.Report
+	leftOut      bool
+	wanted       map[string]bool
+	middles      map[string]box
+}
+
+// box is a node's middle.
+type box struct{ x, y float64 }
+
+func (c canvasItem) middle() box {
+	return box{coordinate(c.X) + max(0, coordinate(c.Width))/2, coordinate(c.Y) + max(0, coordinate(c.Height))/2}
 }
 
 // canvasItem is a node or an edge with only what is read of it.
@@ -38,18 +51,40 @@ var canvasMembers = []member[canvasDocument]{
 }
 
 // items reads a list of nodes or edges into the scratch item, keeping at most as many as a board
-// holds objects; a node of a type that makes nothing is counted as no object.
+// holds objects: a node of a type that makes nothing is reported at once and not kept.
 func (d *canvasDocument) items(j *jsonStream, into *[]canvasItem) error {
 	_, err := j.list(func() error {
 		d.scratch = canvasItem{}
 		if _, err := object(j, &d.scratch, canvasItemMembers); err != nil {
 			return err
 		}
-		if into == &d.edges || slices.Contains(canvasObjects, d.scratch.Type) {
-			d.found++
+		if into == &d.nodes && !slices.Contains(canvasObjects, d.scratch.Type) {
+			d.leftOut = true
+			if d.scratch.Type == "file" {
+				d.report.AddSource(domain.ReportVaultFileLeftOut, d.scratch.Type)
+			} else {
+				d.report.AddSource(domain.ReportUnknownElementLeftOut, d.scratch.Type)
+			}
+			return nil
 		}
-		if len(*into) < domain.MaxElements {
+		if d.found++; d.found <= domain.MaxElements {
 			*into = append(*into, d.scratch)
+		}
+		return nil
+	})
+	return err
+}
+
+// leftOutMiddles reads the nodes again for the middle of each node left out that an edge names,
+// the first of each id, so that an edge to it is free there.
+func (d *canvasDocument) leftOutMiddles(j *jsonStream) error {
+	_, err := j.list(func() error {
+		d.scratch = canvasItem{}
+		if _, err := object(j, &d.scratch, canvasItemMembers); err != nil {
+			return err
+		}
+		if _, taken := d.middles[d.scratch.ID]; d.wanted[d.scratch.ID] && !taken {
+			d.middles[d.scratch.ID] = d.scratch.middle()
 		}
 		return nil
 	})
@@ -100,7 +135,7 @@ func (r *reading) jsonCanvas(data []byte) error {
 	if document.found > domain.MaxElements {
 		return tooMany(document.found)
 	}
-	type box struct{ x, y float64 }
+	r.report.Merge(document.report)
 	middle := map[string]box{}
 	idOf := map[string]string{}
 	var out []domain.Element
@@ -112,7 +147,7 @@ func (r *reading) jsonCanvas(data []byte) error {
 		}
 		x, y, width, height := coordinate(node.X), coordinate(node.Y), max(0, coordinate(node.Width)), max(0, coordinate(node.Height))
 		if _, seen := middle[node.ID]; !seen {
-			middle[node.ID] = box{x + width/2, y + height/2}
+			middle[node.ID] = node.middle()
 		}
 		e := domain.Element{X: x, Y: y, Width: width, Height: height}
 		switch node.Type {
@@ -126,12 +161,6 @@ func (r *reading) jsonCanvas(data []byte) error {
 			e.Kind, e.URL = domain.KindLink, node.URL
 		case "group":
 			e.Kind = domain.KindFrame
-		case "file":
-			r.report.AddSource(domain.ReportVaultFileLeftOut, node.Type)
-			continue
-		default:
-			r.report.AddSource(domain.ReportUnknownElementLeftOut, node.Type)
-			continue
 		}
 		e.ID = r.ids.take(node.ID)
 		if _, seen := idOf[node.ID]; !seen {
@@ -148,6 +177,9 @@ func (r *reading) jsonCanvas(data []byte) error {
 		}
 		e.Colour = r.named(canvasColours, node.Color, e.Kind != domain.KindLink, e.ID).token
 		out = append(out, e)
+	}
+	if err := r.canvasMiddles(data, &document, middle); err != nil {
+		return err
 	}
 	for i, edge := range document.edges {
 		if i%tick == 0 {
@@ -166,6 +198,34 @@ func (r *reading) jsonCanvas(data []byte) error {
 		out = append(out, e)
 	}
 	r.elements = framesFirst(attachedOnly(out))
+	return nil
+}
+
+// canvasMiddles finds the middles of the nodes left out that the edges name and no node kept has,
+// reading the document's nodes a second time where there are any.
+func (r *reading) canvasMiddles(data []byte, document *canvasDocument, middle map[string]box) error {
+	if !document.leftOut {
+		return nil
+	}
+	document.wanted, document.middles = map[string]bool{}, map[string]box{}
+	for _, edge := range document.edges {
+		for _, end := range []string{edge.FromNode, edge.ToNode} {
+			if _, kept := middle[end]; !kept {
+				document.wanted[end] = true
+			}
+		}
+	}
+	if len(document.wanted) == 0 {
+		return nil
+	}
+	j := newJSONStream(r.ctx, data, domain.FormatJSONCanvas)
+	members := []member[canvasDocument]{{name: "nodes", read: func(j *jsonStream, d *canvasDocument) error { return d.leftOutMiddles(j) }}}
+	if _, err := object(j, document, members); err != nil {
+		return err
+	}
+	for id, at := range document.middles {
+		middle[id] = at
+	}
 	return nil
 }
 

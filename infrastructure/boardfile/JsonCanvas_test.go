@@ -69,3 +69,35 @@ func TestJsonCanvasPastTheBoardsBoundIsRefused(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+// A node that makes nothing is counted at once and never takes the room of one that makes an
+// object; an edge to it is still free at its middle, wherever the node stands in the file.
+func TestJsonCanvasLeavesNothingOutUnreported(t *testing.T) {
+	for _, tc := range []struct {
+		name, node string
+		code       domain.ReportCode
+	}{
+		{"files of the vault", `{"type":"file","file":"a.png"}`, domain.ReportVaultFileLeftOut},
+		{"unknown nodes", `{"type":"x"}`, domain.ReportUnknownElementLeftOut},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			content := `{"edges":[{"id":"e","fromNode":"t","toNode":"far"}],"nodes":[` + strings.Repeat(tc.node+",", 3*domain.MaxElements) +
+				`{"id":"far","type":"file","x":100,"y":100,"width":20,"height":40},{"id":"t","type":"text","text":"kept"}]}`
+			converted := convert(t, source([]byte(content)))
+			at := byID(converted.Scene)
+			if at["t"].Kind != domain.KindSticky || at["t"].Text != "kept" {
+				t.Fatalf("the text node is lost: %+v", converted.Scene.Elements)
+			}
+			if e := at["e"]; e.To != "" || e.X+e.Width != 110 || e.Y+e.Height != 120 {
+				t.Fatalf("the edge's free end %+v", e)
+			}
+			left := 3*domain.MaxElements + 1
+			if tc.code == domain.ReportUnknownElementLeftOut {
+				left = 3 * domain.MaxElements
+			}
+			if converted.Report.Count(tc.code) != left {
+				t.Fatalf("report %v", rows(converted.Report))
+			}
+		})
+	}
+}

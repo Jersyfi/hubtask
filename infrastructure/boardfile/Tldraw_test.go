@@ -137,3 +137,44 @@ func TestTldrawsRichTextIsBounded(t *testing.T) {
 		t.Fatalf("%d characters, report %v", len([]rune(text)), rows(converted.Report))
 	}
 }
+
+// Records of each kind are kept apart, so that no kind takes the room of another: a shape after
+// many bindings, pages or assets is read; a kind past what a board can use is refused.
+func TestTldrawKeepsEachKindApart(t *testing.T) {
+	const head = `{"tldrawFileFormatVersion":1,"records":[{"typeName":"page","id":"page:a"},`
+	const shape = `{"typeName":"shape","type":"geo","parentId":"page:a","id":"shape:s","props":{"w":10,"h":10}}`
+	for _, tc := range []struct{ name, record string }{
+		{"bindings", `{"typeName":"binding","type":"arrow","fromId":"shape:s","toId":"shape:s"}`},
+		{"assets", `{"typeName":"asset","id":"i"}`},
+		{"cameras", `{"typeName":"camera"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			converted := convert(t, source([]byte(head+strings.Repeat(tc.record+",", 3*domain.MaxElements)+shape+`]}`)))
+			if len(converted.Scene.Elements) != 1 || converted.Scene.Elements[0].ID != "s" {
+				t.Fatalf("got %+v", converted.Scene.Elements)
+			}
+		})
+	}
+	numbered := func(record string, n int) string {
+		var out strings.Builder
+		for i := range n {
+			fmt.Fprintf(&out, record, i)
+		}
+		return out.String()
+	}
+	for _, tc := range []struct {
+		name, records, code string
+		found               int
+	}{
+		{"pages", numbered(`{"typeName":"page","id":"page:%d"},`, domain.MaxElements), "whiteboards.convert_too_many_elements", domain.MaxElements + 1},
+		{"arrows bound", numbered(`{"typeName":"binding","type":"arrow","fromId":"shape:%d"},`, 2*domain.MaxElements+1), "whiteboards.convert_too_many_elements", 2*domain.MaxElements + 1},
+		{"assets", numbered(`{"typeName":"asset","id":"asset:%d"},`, 2*domain.MaxElements+1), "whiteboards.convert_too_many_files", 2*domain.MaxElements + 1},
+	} {
+		t.Run(tc.name+" past the bound", func(t *testing.T) {
+			got := refusal(t, source([]byte(head+tc.records+shape+`]}`)))
+			if got.DetailCode != tc.code || got.Params["found"] != fmt.Sprint(tc.found) {
+				t.Fatalf("got %v", got)
+			}
+		})
+	}
+}

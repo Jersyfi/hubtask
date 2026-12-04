@@ -21,12 +21,21 @@ var tldrawColours = map[string]shared.LabelToken{
 	"light-red": shared.LabelTokenRed, "red": shared.LabelTokenRed, "white": "",
 }
 
-// tldrawDocument is a tldraw file: the records kept, the shapes it holds, and the record being read.
+// tldrawDocument is a tldraw file as it is read: each kind of record a conversion reads kept apart,
+// each up to the most a board can use and counted on past it, and the record being read.
 type tldrawDocument struct {
-	records []tldrawRecord
-	shapes  int
-	scratch tldrawRecord
+	shapes []tldrawRecord
+	pages  []tldrawPage
+	// bound holds each arrow's bound ends, start and end, by the arrow's id; assets each asset's
+	// source by its id.
+	bound                                             map[string][2]string
+	assets                                            map[string]string
+	shapeCount, pageCount, arrowsPassed, assetsPassed int
+	scratch                                           tldrawRecord
 }
+
+// tldrawPage is a page record: its id, name and place in the file's order.
+type tldrawPage struct{ ID, Name, Index string }
 
 // tldrawRecord is a record of a tldraw file with only what is read of it: a shape, a page, a binding
 // or an asset. Its members are read leniently: one of another kind reads as absent.
@@ -64,26 +73,67 @@ var tldrawMembers = []member[tldrawDocument]{
 	}},
 }
 
-// tldrawKept are the records a conversion reads.
-var tldrawKept = []string{"shape", "page", "binding", "asset"}
-
-// record reads one record into the scratch record and keeps it where it is one a conversion reads:
-// at most two for each object a board holds, so that a file of many small records holds no more
-// than a board's.
+// record reads one record into the scratch record and keeps what a conversion reads of it, each
+// kind within its own bound, so that no kind takes another's room: at most two shapes for each
+// object a board holds (a group makes none), a page for each frame, the ends of an arrow for each
+// shape kept, an asset for each. A kind past its bound is counted, and the file is refused.
 func (d *tldrawDocument) record(j *jsonStream) error {
 	d.scratch = tldrawRecord{Props: tldrawProps{Points: d.scratch.Props.Points[:0]}}
 	if _, err := object(j, &d.scratch, tldrawRecordMembers); err != nil {
 		return err
 	}
 	record := d.scratch
-	if record.TypeName == "shape" {
-		d.shapes++
+	switch record.TypeName {
+	case "shape":
+		if d.shapeCount++; d.shapeCount <= 2*domain.MaxElements {
+			record.Props.Points = slices.Clone(record.Props.Points)
+			d.shapes = append(d.shapes, record)
+		}
+	case "page":
+		if d.pageCount++; d.pageCount <= domain.MaxElements {
+			d.pages = append(d.pages, tldrawPage{ID: record.ID, Name: record.Name, Index: record.Index})
+		}
+	case "binding":
+		if record.Type != "arrow" {
+			return nil
+		}
+		ends, seen := d.bound[record.FromID]
+		if !seen && len(d.bound) >= 2*domain.MaxElements {
+			d.arrowsPassed++
+			return nil
+		}
+		switch record.Props.Terminal {
+		case "start":
+			ends[0] = record.ToID
+		case "end":
+			ends[1] = record.ToID
+		}
+		d.bound[record.FromID] = ends
+	case "asset":
+		if _, seen := d.assets[record.ID]; seen {
+			return nil
+		}
+		if len(d.assets) >= 2*domain.MaxElements {
+			d.assetsPassed++
+			return nil
+		}
+		d.assets[record.ID] = record.Props.Src
 	}
-	if !slices.Contains(tldrawKept, record.TypeName) || len(d.records) >= 2*domain.MaxElements {
-		return nil
+	return nil
+}
+
+// refusal answers the refusal of a file holding a kind past its bound; nil for none.
+func (d *tldrawDocument) refusal() error {
+	switch {
+	case d.shapeCount > 2*domain.MaxElements:
+		return tooMany(d.shapeCount)
+	case d.pageCount > domain.MaxElements:
+		return tooMany(d.pageCount)
+	case d.arrowsPassed > 0:
+		return tooMany(len(d.bound) + d.arrowsPassed)
+	case d.assetsPassed > 0:
+		return domain.ConvertTooManyFiles(len(d.assets)+d.assetsPassed, domain.MaxFiles)
 	}
-	record.Props.Points = slices.Clone(record.Props.Points)
-	d.records = append(d.records, record)
 	return nil
 }
 
@@ -238,7 +288,7 @@ func tldrawPoints(j *jsonStream, p *tldrawProps) error {
 // hold them, its arrows' bindings as a connector's ends, several pages as frames side by side.
 func (r *reading) tldraw(data []byte) error {
 	j := newJSONStream(r.ctx, data, domain.FormatTldraw)
-	document := &tldrawDocument{}
+	document := &tldrawDocument{bound: map[string][2]string{}, assets: map[string]string{}}
 	if ok, err := object(j, document, tldrawMembers); err != nil {
 		return err
 	} else if !ok {
@@ -247,10 +297,10 @@ func (r *reading) tldraw(data []byte) error {
 	if err := j.end(); err != nil {
 		return err
 	}
-	if document.shapes > 2*domain.MaxElements {
-		return tooMany(document.shapes)
+	if err := document.refusal(); err != nil {
+		return err
 	}
-	t := newTldrawBoard(document.records)
+	t := newTldrawBoard(document)
 	laidOut := t.layout()
 	for _, shapes := range laidOut {
 		for _, each := range shapes {
@@ -267,7 +317,7 @@ func (r *reading) tldraw(data []byte) error {
 		}
 		name := ""
 		if p := t.pages[n]; p >= 0 {
-			name = t.records[p].Name
+			name = t.pageList[p].Name
 		}
 		pages = append(pages, page{name: name, elements: elements})
 	}
@@ -285,9 +335,10 @@ func (r *reading) tldraw(data []byte) error {
 }
 
 // tldrawBoard is a file's records as a conversion reads them: shapes by id and by the record holding
-// them, pages in their order, arrows' bindings, assets.
+// them, pages in their order (an index into pageList, -1 for none), arrows' bindings, assets.
 type tldrawBoard struct {
 	records  []tldrawRecord
+	pageList []tldrawPage
 	at       map[string]int
 	children map[string][]int
 	pages    []int
@@ -297,40 +348,24 @@ type tldrawBoard struct {
 	idOf     map[string]string
 }
 
-func newTldrawBoard(records []tldrawRecord) *tldrawBoard {
+func newTldrawBoard(d *tldrawDocument) *tldrawBoard {
+	records := d.shapes
 	t := &tldrawBoard{
-		records: records, at: map[string]int{}, children: map[string][]int{}, bound: map[string][2]string{},
-		assets: map[string]string{}, idOf: map[string]string{},
+		records: records, pageList: d.pages, at: map[string]int{}, children: map[string][]int{}, bound: d.bound,
+		assets: d.assets, idOf: map[string]string{},
 		pictures: &drawioPictures{refs: map[string]string{}, all: newBudget(domain.MaxArchiveYield)},
 	}
 	for i, record := range records {
-		switch record.TypeName {
-		case "shape":
-			if _, seen := t.at[record.ID]; !seen {
-				t.at[record.ID] = i
-				t.children[record.ParentID] = append(t.children[record.ParentID], i)
-			}
-		case "page":
-			t.pages = append(t.pages, i)
-		case "binding":
-			if record.Type == "arrow" {
-				ends := t.bound[record.FromID]
-				switch record.Props.Terminal {
-				case "start":
-					ends[0] = record.ToID
-				case "end":
-					ends[1] = record.ToID
-				}
-				t.bound[record.FromID] = ends
-			}
-		case "asset":
-			if _, seen := t.assets[record.ID]; !seen {
-				t.assets[record.ID] = record.Props.Src
-			}
+		if _, seen := t.at[record.ID]; !seen {
+			t.at[record.ID] = i
+			t.children[record.ParentID] = append(t.children[record.ParentID], i)
 		}
 	}
+	for i := range d.pages {
+		t.pages = append(t.pages, i)
+	}
+	slices.SortStableFunc(t.pages, func(a, b int) int { return strings.Compare(d.pages[a].Index, d.pages[b].Index) })
 	byIndex := func(a, b int) int { return strings.Compare(records[a].Index, records[b].Index) }
-	slices.SortStableFunc(t.pages, byIndex)
 	for parent := range t.children {
 		slices.SortStableFunc(t.children[parent], byIndex)
 	}
@@ -386,15 +421,15 @@ func (t *tldrawBoard) layout() [][]laid {
 	for n, p := range t.pages {
 		order = nil
 		if p >= 0 {
-			for _, i := range t.children[t.records[p].ID] {
+			for _, i := range t.children[t.pageList[p].ID] {
 				visit(i, spot{})
 			}
 		}
 		pages[n] = order
 	}
 	order = pages[0]
-	for i, s := range t.records {
-		if s.TypeName == "shape" && !seen[i] {
+	for i := range t.records {
+		if !seen[i] {
 			visit(i, spot{})
 		}
 	}
