@@ -72,12 +72,13 @@
               </div>
             </li>
           {:else}
+          {@const words = card ? `${card.key ?? ''} ${(card.available ? card.title : undefined) ?? t('app.whiteboards.card_unavailable')}` : wordsOf(e) || '—'}
           <li class="row">
             {#if card?.available && card.kind === 'ENTRY' && writable}
               <Checkbox label={card.title ?? ''} checked={card.completed ?? false} isLabelHidden onchange={() => ontick(e)} />
             {/if}
             <span class="kind">{t(e.kind === 'CARD' ? `app.whiteboards.kind_card_${cardKind(e).toLowerCase()}` : `app.whiteboards.kind_${e.kind.toLowerCase()}`)}</span>
-            <span class="words">{card ? `${card.key ?? ''} ${(card.available ? card.title : undefined) ?? t('app.whiteboards.card_unavailable')}` : wordsOf(e) || '—'}</span>
+            <span class="words" title={words}>{words}</span>
             {#if votes.get(e.id)}<span class="meta">{isOwnVotes ? t('app.whiteboards.votes_mine', { count: votes.get(e.id) ?? 0 }) : t('app.whiteboards.votes_on', { count: String(votes.get(e.id)) })}</span>{/if}
             {#if commentsOn(e.id) > 0}<span class="meta">{t('app.whiteboards.comment_pin', { count: String(commentsOn(e.id)) })}</span>{/if}
             <Button size="sm" tone="subtle" onclick={() => onshow(e.id)}>{t('app.whiteboards.list_show')}</Button>
@@ -97,17 +98,19 @@
     inset: 0;
     overflow-y: auto;
     padding: calc(var(--sp-600) + var(--sp-200)) var(--sp-300) calc(var(--sp-600) + var(--sp-300));
-    /* Below the session bar where it stands under the islands (`--room-start`, the board's). */
-    padding-block-start: max(calc(var(--sp-600) + var(--sp-200)), calc(var(--room-start, var(--sp-600)) + var(--sp-200)));
+    /* Below all that stands above it - the islands, the session bar (`--list-start`, the board's). */
+    padding-block-start: max(calc(var(--sp-600) + var(--sp-200)), calc(var(--list-start, var(--sp-600)) + var(--sp-200)));
     background: var(--bg-surface);
     display: grid;
+    /* One column no wider than the list: a long title is cut, never pushing past its edge. */
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: var(--sp-300);
   }
-  .group { display: grid; gap: var(--sp-100); max-inline-size: var(--layout-reading); margin-inline: auto; inline-size: 100%; }
+  .group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-100); max-inline-size: var(--layout-reading); margin-inline: auto; inline-size: 100%; }
   .group-title { margin: 0; display: flex; gap: var(--sp-100); align-items: baseline; font-size: var(--fs-200); font-weight: var(--fw-semibold); }
   .count { color: var(--text-subtle); font-size: var(--fs-075); font-weight: var(--fw-regular); }
-  .rows { margin: 0; padding: 0; list-style: none; display: grid; }
+  .rows { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); }
   .row {
     display: flex;
     align-items: center;

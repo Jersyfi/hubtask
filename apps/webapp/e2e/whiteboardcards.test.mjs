@@ -202,6 +202,34 @@ test('chromium: the list view names each card by its kind: an entry\'s, a page\'
   assert.deepEqual(failures, []);
 });
 
+for (const width of [1440, 820]) {
+  test(`chromium: at ${width} the list starts below the islands, and a long title is cut at the list's edge, whole in its row's title`, async (t) => {
+    const browser = await sharedChromium(t);
+    const long = 'Check the overview page\'s resizing for screen readers and the focus order across all dialogs before the release';
+    const elements = [{ id: 'e1', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: START } }];
+    const { page, context, failures, canvas } = await open(browser, { elements, width, targets: [entryTarget(START, 'TAMA-18', `${long} ${long}`)] });
+    t.after(() => context.close());
+    await canvas.locator('g.card[data-id=e1] g.state').waitFor({ timeout: 10_000 });
+    await page.locator('[data-board-menu]').click();
+    await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'Show as a list' }).click();
+    const list = page.locator('[data-board-list]');
+    await list.locator('h2').first().waitFor({ timeout: 5_000 });
+    const at = await page.evaluate(() => {
+      const box = (selector) => document.querySelector(selector)?.getBoundingClientRect();
+      const words = document.querySelector('[data-board-list] .words');
+      return {
+        heading: box('[data-board-list] h2').top, islands: Math.max(box('[data-board-island="title"]').bottom, box('[data-board-island="people"]').bottom),
+        row: box('[data-board-list] .row').right, list: box('[data-board-list]').right, cut: words.scrollWidth > words.clientWidth, title: words.title,
+      };
+    });
+    assert.ok(at.heading >= at.islands, `the first heading stands under an island: ${JSON.stringify(at)}`);
+    assert.ok(at.row <= at.list, `a long title runs past the list's edge: ${JSON.stringify(at)}`);
+    assert.ok(at.cut, 'the long title is not cut');
+    assert.equal(at.title, `TAMA-18 ${long} ${long}`);
+    assert.deepEqual(failures, []);
+  });
+}
+
 test('chromium: *Page or whiteboard* in *Insert* puts a page\'s card; a Hubtask address pasted alone becomes its card (UC-CNV-02 checks 10 and 11)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };

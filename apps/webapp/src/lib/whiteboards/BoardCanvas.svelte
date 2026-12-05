@@ -131,6 +131,22 @@
   let followEnd = $state(0);
   /** Where the selection's room starts: below the session bar and the follow note where they stand lower than the islands (§11.2). */
   const roomStart = $derived(Math.max(sessionEnd, followEnd));
+  /** Where the top islands end, from the board's top, while the list is shown. */
+  let islandsEnd = $state(0);
+  $effect(() => {
+    const { title, people } = store.islands;
+    if (store.mode !== 'list' || !title) { islandsEnd = 0; return; }
+    const measure = () => {
+      const top = title.offsetParent?.getBoundingClientRect().top ?? 0;
+      islandsEnd = Math.max(...[title, people].map((each) => (each ? each.getBoundingClientRect().bottom - top : 0)));
+    };
+    const observer = new ResizeObserver(measure);
+    for (const each of [title, people, title.offsetParent]) if (each) observer.observe(each);
+    measure();
+    return () => observer.disconnect();
+  });
+  /** Where the list starts: below everything that stands above it - the islands, the session bar, *You follow …*. */
+  const listStart = $derived(Math.max(roomStart, islandsEnd));
   /** The new board's sheet (scene wnew): open on a board just made and still empty. */
   store.isBeginning = untrack(() => isNew) && store.writable && saved.length === 0;
 
@@ -262,7 +278,7 @@
   let menuRoom = $state<HTMLElement | null>(null);
 </script>
 
-<div class="board" data-board data-page-kind="work" data-presenting={presenting.isOn ? '' : undefined} bind:this={boardElement} style:--session-end={sessionEnd > 0 ? `${sessionEnd}px` : undefined} style:--room-start={roomStart > 0 ? `${roomStart}px` : undefined} style:--people-width={store.islands.peopleWidth > 0 ? `${store.islands.peopleWidth}px` : undefined}>
+<div class="board" data-board data-page-kind="work" data-presenting={presenting.isOn ? '' : undefined} bind:this={boardElement} style:--session-end={sessionEnd > 0 ? `${sessionEnd}px` : undefined} style:--room-start={roomStart > 0 ? `${roomStart}px` : undefined} style:--list-start={listStart > 0 ? `${listStart}px` : undefined} style:--people-width={store.islands.peopleWidth > 0 ? `${store.islands.peopleWidth}px` : undefined}>
   <LookingBand {store} />
   <!-- The drag's events on the whole frame, so a file let go on an island lands on the board (§8.2). -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
