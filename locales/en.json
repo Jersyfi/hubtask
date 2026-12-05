@@ -15327,8 +15327,6 @@
   "app.dashboards.open_list": "Open as list",
   "app.dashboards.inherited": "Inherited from the dashboard",
   "app.dashboards.inherited_hint": "Release a filter to ignore it in this widget.",
-  "app.dashboards.release": "Release: this widget ignores it",
-  "app.dashboards.inherit": "Inherit again",
   "app.dashboards.field_link_type": "Link type",
   "app.dashboards.field_work_type": "Kind of work",
   "app.dashboards.field_bucket_id": "Column",

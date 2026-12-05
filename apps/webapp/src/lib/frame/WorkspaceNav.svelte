@@ -13,6 +13,7 @@
     Button,
     Dialog,
     EmptyState,
+    FilterChips,
     Icon,
     Menu,
     NavFlyout,
@@ -1517,20 +1518,20 @@
     </ul>
   {:else if hub && step.kind === 'contents'}
     <div class="chips">
-      <button type="button" class="chip" aria-pressed={isStepFiltering} onclick={() => { isStepFiltering = !isStepFiltering; if (!isStepFiltering) stepFilter = ''; }}>
-        <span class="pill"><Icon name="search" size="sm" />{t('app.nav.filter')}</span>
-      </button>
+      <FilterChips label={t('app.nav.filter_contents')} size="sm" isMultiple chips={[{ id: 'filter', label: t('app.nav.filter'), icon: 'search' }]}
+        selected={isStepFiltering ? ['filter'] : []}
+        onchange={(on) => { isStepFiltering = on.length > 0; if (!isStepFiltering) stepFilter = ''; }} />
       {#if isOn('WHITEBOARD')}
         <Menu isAnchored label={t('app.nav.kind_label')} items={(['all', 'page', 'whiteboard'] as const).map((id) => ({ id, label: t(id === 'all' ? 'app.nav.kind_all' : id === 'page' ? pagesWord : 'app.nav.kind_whiteboards'), kind: 'radio' as const, checked: id === stepKind }))}
           onselect={(id) => (stepKind = id as typeof stepKind)}>
           {#snippet trigger(props)}
-            <button type="button" class="chip" {...props}><span class="pill">{t(stepKind === 'all' ? 'app.nav.kind_all' : stepKind === 'page' ? pagesWord : 'app.nav.kind_whiteboards')}<Icon name="chevron-down" size="sm" /></span></button>
+            <Button size="sm" tone="secondary" isRound iconEnd="chevron-down" {...props}>{t(stepKind === 'all' ? 'app.nav.kind_all' : stepKind === 'page' ? pagesWord : 'app.nav.kind_whiteboards')}</Button>
           {/snippet}
         </Menu>
       {/if}
       <Menu isAnchored label={contentsMenu.label} items={contentsMenu.items ?? []} onselect={(id) => contentsMenu.onselect(id)}>
         {#snippet trigger(props)}
-          <button type="button" class="chip" {...props}><span class="pill">{t(`app.nav.mode_${contentsMode.toLowerCase()}`)}<Icon name="chevron-down" size="sm" /></span></button>
+          <Button size="sm" tone="secondary" isRound iconEnd="chevron-down" {...props}>{t(`app.nav.mode_${contentsMode.toLowerCase()}`)}</Button>
         {/snippet}
       </Menu>
     </div>
@@ -2020,32 +2021,7 @@
   .card:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   .card-name { overflow: hidden; margin-block-start: var(--sp-050); font-weight: var(--fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
   .card-kind { color: var(--text-subtle); font-size: var(--fs-065); }
-  .chips { display: flex; flex-wrap: wrap; gap: var(--sp-050); }
-  /* A chip's pill is small, its target a thumb's height (§9: 44 px targets). */
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--layout-nav-touchrow);
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--text-primary);
-    font: inherit;
-    cursor: pointer;
-  }
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-050);
-    padding: var(--sp-050) calc(var(--sp-100) + var(--sp-025));
-    border: var(--bw-hairline) solid var(--border-subtle);
-    border-radius: var(--r-full);
-    background: var(--bg-surface);
-    font-size: var(--fs-075);
-    font-weight: var(--fw-medium);
-  }
-  .chip[aria-pressed='true'] .pill { border-color: var(--accent-primary); }
-  .chip:focus-visible .pill { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050); }
   .step-filter {
     display: flex;
     align-items: center;
