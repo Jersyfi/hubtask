@@ -752,6 +752,31 @@ test('chromium: a version looked at is drawn read-only with a band across the bo
   assert.deepEqual(failures, []);
 });
 
+test('chromium: Ctrl+Z while a version is looked at takes back nothing on the live board, and the board\'s *Undo* toast closes as looking starts (UC-CNV-06 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
+  t.after(() => context.close());
+  // A live note removed: its toast offers *Undo*.
+  await canvas.locator('g.object[data-id=n2]').click();
+  await page.keyboard.press('Delete');
+  const removed = page.locator('.toast').filter({ has: page.getByRole('button', { name: 'Undo' }) });
+  await removed.waitFor({ timeout: 5_000 });
+  await page.locator('[data-board-sheet=history]').click();
+  await page.locator('[data-board-side]').getByRole('radio', { name: /Before the retro/ }).check();
+  await looked(page).waitFor({ timeout: 10_000 });
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.equal(await removed.count(), 0, 'a toast offers an *Undo* that would change the live board unseen');
+  await looked(page).getByRole('button', { name: 'Back to now' }).click();
+  await looked(page).waitFor({ state: 'detached', timeout: 5_000 });
+  assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of now'], 'the key took the removal back while a version was looked at');
+  // The next save, of a change made now, still lacks the removed note.
+  const next = saveWhere(page, (elements) => elements.some((e) => e.id !== 'n1' && e.id !== 'n2'));
+  await canvas.focus();
+  await page.keyboard.press('n');
+  assert.deepEqual((await next).postDataJSON().elements.filter((e) => e.id === 'n2'), [], 'the live board got the removed note back');
+  assert.deepEqual(failures, []);
+});
+
 const FRAMED = [...NOW, { id: 'f1', kind: 'FRAME', x: -40, y: -60, width: 500, height: 260, text: 'Sprint' }];
 const looked = (page) => page.getByRole('status').filter({ hasText: 'read only. Nothing here changes the whiteboard.' });
 

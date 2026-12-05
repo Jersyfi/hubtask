@@ -240,6 +240,8 @@ export class BoardStore {
   imported = $state.raw<Imported | undefined>(undefined);
   /** The toast that said the last import was put, while its *Undo* (*Take back* on a new board) still has something to take back. */
   #putSaid: ToastHandle | undefined;
+  /** The toasts open whose act changes the board (`#offer`). */
+  #offers: ToastHandle[] = [];
   isLinking = $state(false);
   linkDraft = $state('');
   linkAt = $state<Point | undefined>(undefined);
@@ -495,7 +497,7 @@ export class BoardStore {
     // (Ctrl+Z) would not take them off.
     if (handed?.isUnsaid) {
       handTo(handing(), board.id, { ...handed, isUnsaid: false });
-      if (!viewport.isCompact) this.#putSaid = toast.show({ text: t('app.whiteboards.import_put', { count: handed.ids.length }), tone: 'success', action: { label: t('app.whiteboards.import_take_back'), run: () => this.takeBackImport() } });
+      if (!viewport.isCompact) this.#putSaid = this.#offer({ text: t('app.whiteboards.import_put', { count: handed.ids.length }), tone: 'success', action: { label: t('app.whiteboards.import_take_back'), run: () => this.takeBackImport() } });
     }
   }
 
@@ -984,7 +986,7 @@ export class BoardStore {
     // Everyone drawing sees it gone at once, so the way back is offered where it happened.
     const removed = t('app.whiteboards.removed');
     const said = [removed, ...(stayed > 0 ? [t('app.whiteboards.locked_stayed', { count: String(stayed) })] : []), ...(freed > 0 ? [t('app.whiteboards.locked_lines_freed', { count: String(freed) })] : [])];
-    toast.show({ text: said.join(' '), tone: 'info', undo: () => this.undo() });
+    this.#offer({ text: said.join(' '), tone: 'info', undo: () => this.undo() });
   }
 
   /** What the person asked for leaves a locked object as it is (W-10, §5.4). */
@@ -1109,18 +1111,35 @@ export class BoardStore {
     announcer.say(t('app.whiteboards.frame_moved', { name: frame.text || t('app.whiteboards.kind_frame'), at: String(to + 1), count: String(order.length) }));
   }
 
-  /** Takes back this device's last change, for everyone drawing. */
+  /**
+   * Takes back this device's last change, for everyone drawing. Never while a version is looked
+   * at: the live board would change unseen beneath it.
+   */
   undo(): void {
-    if (this.isConnecting) return;
+    if (this.isConnecting || this.#refuseLooking()) return;
     this.selected = [];
     announcer.say(t(this.history.undo() ? 'app.whiteboards.undone' : 'app.whiteboards.nothing_to_undo'));
     this.#importGone();
   }
 
   redo(): void {
-    if (this.isConnecting) return;
+    if (this.isConnecting || this.#refuseLooking()) return;
     this.selected = [];
     announcer.say(t(this.history.redo() ? 'app.whiteboards.redone' : 'app.whiteboards.nothing_to_redo'));
+  }
+
+  /** Whether a version is looked at, said with the reason the board's changing acts give then. */
+  #refuseLooking(): boolean {
+    if (!this.looking) return false;
+    announcer.say(t('app.whiteboards.looking_menu_reason'));
+    return true;
+  }
+
+  /** A toast whose act changes the board: closed when a version is looked at, where it cannot act. */
+  #offer(spec: Parameters<typeof toast.show>[0]): ToastHandle {
+    const handle = toast.show(spec);
+    this.#offers.push(handle);
+    return handle;
   }
 
   /**
@@ -1400,6 +1419,7 @@ export class BoardStore {
       this.editing = undefined;
       this.tool = 'select';
       this.looking = { version, scene: new LiveScene(elements, true), covers: savedCovers(elements) };
+      for (const offered of this.#offers.splice(0)) offered.dismiss();
       this.elements = this.looking.scene.elements;
       this.version += 1;
     } catch (error) {
@@ -1459,7 +1479,7 @@ export class BoardStore {
       }, seq, t('app.whiteboards.before_restore', { when }));
       if (!back) return;
       this.selected = [];
-      toast.show({ text: t('app.whiteboards.version_back', { when }), tone: 'success', undo: () => this.undo() });
+      this.#offer({ text: t('app.whiteboards.version_back', { when }), tone: 'success', undo: () => this.undo() });
       await this.openHistory();
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
@@ -2066,7 +2086,7 @@ export class BoardStore {
     // On a phone the pane is a sheet from the foot, where a toast would cover its words; it says the
     // put and the pictures left unplaced too.
     if (!viewport.isCompact) {
-      this.#putSaid = toast.show({ text: said, tone: 'success', undo: () => this.undo() });
+      this.#putSaid = this.#offer({ text: said, tone: 'success', undo: () => this.undo() });
       if (unplaced.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: unplaced.length }), tone: 'warning' });
     }
     return true;
@@ -2086,7 +2106,7 @@ export class BoardStore {
 
   /** The import's objects that still stand taken off the board, as one step that *Undo* brings back. */
   takeBackImport(): void {
-    if (this.isConnecting) return;
+    if (this.isConnecting || this.#refuseLooking()) return;
     const ids = this.importLeft();
     if (ids.length === 0) return;
     this.history.stopCapturing();
@@ -2095,7 +2115,7 @@ export class BoardStore {
     this.selected = this.selected.filter((id) => !ids.includes(id));
     this.#importGone();
     // On a phone the sheet says it ("None of these objects …"), where a toast would cover its words.
-    if (!viewport.isCompact) toast.show({ text: t('app.whiteboards.import_taken_back', { count: ids.length }), tone: 'info', undo: () => this.undo() });
+    if (!viewport.isCompact) this.#offer({ text: t('app.whiteboards.import_taken_back', { count: ids.length }), tone: 'info', undo: () => this.undo() });
   }
 
   /** A board point in the window's pixels: where a small menu opens for it. */
