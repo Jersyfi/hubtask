@@ -190,6 +190,34 @@ test('chromium 1280: the panel stands beside the list, which stays usable and sh
   assert.deepEqual(failures, []);
 });
 
+test('chromium 1280: scrolled, the panel\'s head stays above its fields and takes its own presses', async (t) => {
+  const browser = await sharedChromium(t);
+  const { context, page, failures } = await open(browser, 1280, 900);
+  t.after(() => context.close());
+
+  await viewButton(page).click();
+  const side = page.locator('[data-view-side]');
+  await panelOf(page).waitFor({ timeout: 5_000 });
+  // The fields' ticks pass under the head as the pane scrolls; each point of the head must still
+  // be the head's, or a press on its title or its close lands on a tick behind it.
+  const covered = await side.evaluate(async (pane) => {
+    const head = pane.querySelector('.side-head');
+    const hits = [];
+    for (let top = 0; top <= pane.scrollHeight; top += 40) {
+      pane.scrollTop = top;
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      const box = head.getBoundingClientRect();
+      for (let x = box.left + 4; x < box.right - 4; x += 12) {
+        const hit = document.elementFromPoint(x, box.top + box.height / 2);
+        if (hit && !head.contains(hit)) hits.push(`${top}:${Math.round(x)} ${hit.tagName}.${hit.className}`);
+      }
+    }
+    return hits;
+  });
+  assert.deepEqual(covered.slice(0, 3), [], 'something in the panel paints over its sticky head');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium 1280: the calendar places the entries on the days of the date the view names, saved as grouping.date_field (UC-WRK-17 check 14)', async (t) => {
   const browser = await sharedChromium(t);
   const { context, page, failures, saved } = await open(browser, 1280, 900);
