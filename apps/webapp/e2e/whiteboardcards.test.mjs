@@ -613,7 +613,7 @@ test('chromium: a board writer who may not change the start entry - a viewer of 
   assert.deepEqual(failures, []);
 });
 
-for (const [menu, refused] of [['object', false], ['object', true]]) {
+for (const [menu, refused] of [['object', false], ['object', true], ['bar', true]]) {
   test(`chromium: a connector's ${menu === 'bar' ? 'bar\'s ⋯ menu' : 'menu'} opened while the role is read keeps *Make it a dependency* in its place, saying what it waits for, then ${refused ? 'refused with its reason' : 'offered'}: no row moves (UC-CNV-02 check 13)`, async (t) => {
     const browser = await sharedChromium(t);
     const { page, context, failures, canvas } = await open(browser, { elements: JOINED, privateHub: refused });

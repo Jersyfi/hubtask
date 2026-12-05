@@ -47,6 +47,9 @@
   const view = $derived(store.view);
 
   let isColouring = $state(false);
+  let isMoreOpen = $state(false);
+  /** Each opening of ⋯ is one: a row it drew waiting keeps its place in it, as in the object's menu. */
+  const moreOpening = $derived(isMoreOpen ? {} : undefined);
   let isOutlining = $state(false);
   let isLining = $state(false);
   // The object's menu asks for the outlines' pictures: they open at the bar.
@@ -170,7 +173,7 @@
       id: `bar:${id}`, label: t(LABELS[id] ?? 'app.whiteboards.more'), hasSeparatorBefore: i === 0 ? false : undefined,
       disabledReason: id === 'table.row.add' ? tableFull(chosen, 'row') : id === 'table.col.add' ? tableFull(chosen, 'col') : undefined,
     }));
-    const acts = actsOf(store);
+    const acts = actsOf(store, moreOpening);
     if (out.length > 0 && acts[0]) acts[0] = { ...acts[0], hasSeparatorBefore: true };
     return [...out, ...acts];
   }
@@ -401,7 +404,7 @@
 {/snippet}
 
 {#snippet row_(folded: readonly string[])}
-  <Menu label={t('app.whiteboards.more')} items={moreOf(folded)} onselect={chose} placement={{ side: 'block-start', align: 'end' }}>
+  <Menu label={t('app.whiteboards.more')} items={moreOf(folded)} bind:isOpen={isMoreOpen} onselect={chose} placement={{ side: 'block-start', align: 'end' }}>
     {#snippet trigger(props)}<IconButton size="sm" icon="ellipsis" label={t('app.whiteboards.more')} data-bar="more" {...props} />{/snippet}
   </Menu>
 {/snippet}
