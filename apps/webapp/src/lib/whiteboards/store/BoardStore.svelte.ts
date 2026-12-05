@@ -567,10 +567,9 @@ export class BoardStore {
 
   /**
    * Connects the live document; answers the disconnection, which saves what is unsaved and frees
-   * the document. `awareness` is this device's first state; `onSynced` runs once, when the document
-   * has first arrived.
+   * the document. `awareness` is this device's first state.
    */
-  connect(options: { awareness: Record<string, unknown>; onSynced: () => void; onPeers: () => void }): () => void {
+  connect(options: { awareness: Record<string, unknown>; onPeers: () => void }): () => void {
     const { board, mayWrite: writable, model, history } = this;
     const stop = model.observe((ids, _structural, own) => {
       if (own) this.#ownAt = Date.now();
@@ -607,7 +606,6 @@ export class BoardStore {
         if (writable && this.connection?.handedEmpty) model.seed(this.#saved, Date.now(), true);
         this.#syncedAt = Date.now();
         this.#changed();
-        options.onSynced();
         if (writable) seedTimer = setTimeout(() => this.#seedCheck(), AWARENESS_TIMEOUT_MS);
       },
     });
@@ -1330,6 +1328,17 @@ export class BoardStore {
     // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
     const room = this.pane ? this.room() : { left: 0, top: 0, right: this.view.width, bottom: this.view.height };
     this.view = fitShown(this.view, all, room);
+  }
+
+  /**
+   * The frame an address names (`/whiteboards/<id>#<frame>`, a frame's card, a page's embed), fitted
+   * into the room the islands and the dock leave, nothing chosen; false where it names no frame.
+   */
+  fitNamedFrame(named: string): boolean {
+    const frame = named ? this.byId.get(named) : undefined;
+    if (frame?.kind !== 'FRAME') return false;
+    this.view = fitShown(this.view, box(frame), this.room());
+    return true;
   }
 
   /** Brings a thread's place into the middle of the view, its object chosen; `stopFollowing` ends a follow. */

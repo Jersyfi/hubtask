@@ -59,15 +59,15 @@
   const viewBox = $derived(`${store.view.x} ${store.view.y} ${store.view.width / store.view.zoom} ${store.view.height / store.view.zoom}`);
 
   // A board opens showing all it holds, never larger than its own size, once the stage has been
-  // measured - unless its address names a frame, which the live document's sync then opens on.
+  // measured - or on the frame its address names, for a reader as for a writer.
   let isFitted = false;
   $effect(() => {
     if (isFitted || store.view.width <= 1 || store.view.height <= 1) return;
     untrack(() => {
       isFitted = true;
       // A thread asked for by the address opens the board on it, once the comments arrive (BoardCanvas).
-      if (location.hash.length > 1 || store.threadAsked) return;
-      store.fitOpening();
+      if (store.threadAsked) return;
+      if (!store.fitNamedFrame(decodeURIComponent(location.hash.slice(1)))) store.fitOpening();
     });
   });
 

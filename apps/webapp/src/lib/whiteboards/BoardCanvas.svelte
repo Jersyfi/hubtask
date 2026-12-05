@@ -102,7 +102,7 @@
   if (untrack(() => thread)) store.pane = 'comments';
   store.openThread = untrack(() => thread);
   store.threadAsked = untrack(() => thread);
-  const { model, doc, session } = store;
+  const { doc, session } = store;
   // The palette lists the board's commands that apply now and, with something chosen, the
   // selection's acts (§11.4); *Insert* and the board's menu add theirs where they are drawn.
   $effect(() => palette.provide('whiteboard', {
@@ -140,12 +140,6 @@
       const disconnect = store.connect({
         awareness: { name: actor.account?.display_name ?? '', view: viewCentre(store.view) },
         onPeers: presence.changed,
-        onSynced: () => {
-          // An address naming a frame (`/whiteboards/<id>#<frame>`, a page's embed) opens on it.
-          const named = decodeURIComponent(location.hash.slice(1));
-          const target = named ? model.get(named) : undefined;
-          if (target?.kind === 'FRAME') { store.view = fit(store.view, box(target)); store.selected = [target.id]; }
-        },
       });
       return () => {
         stopSession();

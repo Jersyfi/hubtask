@@ -284,6 +284,34 @@ for (const writable of [true, false]) {
   });
 }
 
+for (const writable of [true, false]) {
+  test(`chromium: an address naming a frame opens on it, the frame and its name inside the room the islands and the dock leave, nothing chosen (${writable ? 'a writer' : 'a reader'})`, async (t) => {
+    const browser = await sharedChromium(t);
+    const elements = [
+      { id: 'n0', kind: 'STICKY', x: -3000, y: -2000, width: 180, height: 150, text: 'Far away', color_token: 'yellow' },
+      { id: 'q1', kind: 'FRAME', x: 1200, y: 900, width: 1600, height: 900, text: 'Quarter one' },
+      { id: 'n1', kind: 'STICKY', x: 1300, y: 1000, width: 180, height: 150, text: 'In the frame', color_token: 'green' },
+    ];
+    const { page, context, failures, canvas } = await open(browser, { elements, writable, path: `/whiteboards/${BOARD_ID}#q1` });
+    t.after(() => context.close());
+    const inRoom = () => {
+      const frame = document.querySelector('[role="application"] g.frame')?.getBoundingClientRect();
+      const title = document.querySelector('[data-board-island="title"]')?.getBoundingClientRect();
+      const dock = document.querySelector('[data-board-tools]')?.getBoundingClientRect();
+      if (!frame || !title || !dock) return undefined;
+      return { frame: [frame.left, frame.top, frame.right, frame.bottom].map(Math.round), titleBottom: Math.round(title.bottom), dockTop: Math.round(dock.top), width: window.innerWidth };
+    };
+    await page.waitForFunction(() => document.querySelector('[data-board-island="title"]') && document.querySelector('[data-board-tools]'), null, { timeout: 10_000 });
+    const at = await page.evaluate(inRoom);
+    assert.ok(at, 'the frame, the title island or the dock is not drawn');
+    const [left, top, right, bottom] = at.frame;
+    assert.ok(left >= 0 && right <= at.width && top >= at.titleBottom && bottom <= at.dockTop, `the frame does not lie in the room: ${JSON.stringify(at)}`);
+    assert.ok(right - left > at.width / 3, `the frame is not fitted: ${JSON.stringify(at)}`);
+    assert.equal(await canvas.locator('.chosen').count(), 0, 'the frame is chosen');
+    assert.deepEqual(failures, []);
+  });
+}
+
 const comment = (id, extra = {}) => ({
   id, whiteboard_id: BOARD_ID, parent_id: null, author_id: ACCOUNT.id, body: 'The flaky tests run at night now.', element_id: 'n1', x: 0, y: 0,
   resolved: false, resolved_at: null, resolved_by: null, created_at: '2026-12-05T10:05:00Z', edited_at: null, deleted: false, version: 1, ...extra,
