@@ -22,7 +22,7 @@
 
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import {
-    Button, Dialog, Icon, IconButton, Inline, Input, Menu, PageHeader, Select, Skeleton, Stack, VisuallyHidden, WorkPage,
+    Button, Dialog, FilterChips, Icon, IconButton, Inline, Input, Menu, PageHeader, Select, Skeleton, Stack, VisuallyHidden, WorkPage,
   } from '@hubtask/design-system/components';
   import { formatQuery, parseQuery, type QueryKey } from '@hubtask/query';
   import type { Dashboard, DashboardDigest, DashboardFigures, DashboardWidgetWrite, GoalList } from '@hubtask/sync-engine';
@@ -823,11 +823,13 @@
         <aside class="side" aria-label={t('app.dashboards.library')} data-widget-library>
           <header class="side-head"><h2 class="heading">{t('app.dashboards.library')}</h2><IconButton icon="x" size="sm" tone="subtle" label={t('app.links.cancel')} onclick={() => (isLibraryOpen = false)} /></header>
           <Input label={t('app.dashboards.library_search')} isLabelHidden placeholder={t('app.dashboards.library_search')} bind:value={librarySearch} />
-          <div class="kinds" role="group" aria-label={t('app.dashboards.library_groups')}>
-            {#each ['all', 'figures', 'charts', 'lists', 'goals', 'text'] as group (group)}
-              <button type="button" class="kind-chip" aria-pressed={libraryGroup === group} onclick={() => (libraryGroup = group)}>{t(`app.dashboards.library_${group}`)}</button>
-            {/each}
-          </div>
+          <FilterChips
+            label={t('app.dashboards.library_groups')}
+            size="sm"
+            chips={['all', 'figures', 'charts', 'lists', 'goals', 'text'].map((group) => ({ id: group, label: t(`app.dashboards.library_${group}`) }))}
+            selected={[libraryGroup]}
+            onchange={([chosen]) => chosen && (libraryGroup = chosen)}
+          />
           <ul class="cards">
             {#each libraryKinds as kind (kind)}
               <li>
@@ -952,9 +954,6 @@
   .band { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-100); padding: var(--sp-100) var(--sp-150); border-radius: var(--r-lg); background: var(--accent-primary-subtle); }
   .side { display: flex; flex-direction: column; gap: var(--sp-150); padding: var(--sp-200); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-lg); background: var(--bg-surface); }
   .side-head { display: flex; align-items: center; justify-content: space-between; }
-  .kinds { display: flex; flex-wrap: wrap; gap: var(--sp-050); }
-  .kind-chip { padding: var(--sp-025) var(--sp-100); border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-full); background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: var(--fs-075); cursor: pointer; }
-  .kind-chip[aria-pressed='true'] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); color: var(--text-brand); }
   .cards { display: flex; flex-direction: column; gap: var(--sp-100); margin: 0; padding: 0; list-style: none; }
   .card { display: grid; grid-template-columns: var(--sp-1000) minmax(0, 1fr); gap: var(--sp-150); inline-size: 100%; padding: var(--sp-100); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface); color: var(--text-primary); font: inherit; text-align: start; cursor: grab; }
   .card:hover { border-color: var(--border-strong); }

@@ -717,10 +717,10 @@ test('chromium: a dashboard is laid out by its handles and the keyboard, undone,
   assert.equal(await library.locator('.card').count(), 9, 'the library offers the nine kinds');
   await library.locator('[data-kind="BAR"] [data-chart="BAR"]').getByText('4', { exact: true }).waitFor({ timeout: 5_000 });
   assert.ok(walk.written.some((each) => each.path === '/items:aggregate' && each.body?.scope?.workspace === true), 'the previews count where the dashboard lives');
-  await library.getByRole('button', { name: 'Lists' }).click();
+  await library.getByRole('radio', { name: 'Lists' }).click();
   assert.equal(await library.locator('.card').count(), 2, 'a kind filter narrows the cards');
   // The editor's three tabs (UC-GOL-04 check 21): a text is written under Display, a target set under Look.
-  await library.getByRole('button', { name: 'Text' }).click();
+  await library.getByRole('radio', { name: 'Text' }).click();
   await library.locator('[data-kind="TEXT"]').click();
   // The editor stands beside the grid, the others dimmed (scene wedit).
   const editor = page.locator('[data-widget-editor]');

@@ -26,7 +26,7 @@
 
   import { tick, untrack } from 'svelte';
 
-  import { Button, ChoiceCards, CreatePage, Dialog, Disclosure, Icon, Input, SearchField, Switch, Textarea, type ChoiceCardGroup } from '@hubtask/design-system/components';
+  import { Button, ChoiceCards, CreatePage, Dialog, Disclosure, FilterChips, Icon, Input, SearchField, Switch, Textarea, type ChoiceCardGroup } from '@hubtask/design-system/components';
   import type { LabelToken } from '@hubtask/design-system';
   import type { ConfigTemplate, ConfigTemplateList, TransportError } from '@hubtask/sync-engine';
 
@@ -410,14 +410,14 @@
       {/if}
     </div>
     {#if families.length > 0}
-      <div class="families" role="radiogroup" aria-label={t('app.workspace.hub_families')} data-family-filter>
-        {#each [{ family: 'all' as const, count: starts.length }, ...counts] as each (each.family)}
-          <label class="family">
-            <input type="radio" name="{uid}-family" value={each.family} checked={family === each.family} onchange={() => (family = each.family)} />
-            {each.family === 'all' ? t('app.workspace.hub_family_all') : familyName(each.family)}
-            <small>{each.count}</small>
-          </label>
-        {/each}
+      <div class="families" data-family-filter>
+        <FilterChips
+          label={t('app.workspace.hub_families')}
+          size="sm"
+          chips={[{ family: 'all' as const, count: starts.length }, ...counts].map((each) => ({ id: each.family, label: each.family === 'all' ? t('app.workspace.hub_family_all') : familyName(each.family), count: each.count }))}
+          selected={[family]}
+          onchange={([chosen]) => chosen && (family = chosen as typeof family)}
+        />
       </div>
       <!-- The status region is always there, empty until a filter: a region that appears already
            filled is often not announced. -->
@@ -665,31 +665,6 @@
   .tools-top h2 { flex: 1; min-inline-size: 8ch; margin: 0; font-size: var(--fs-200); font-weight: var(--fw-semibold); }
   .search { flex: 0 1 var(--layout-field-md); min-inline-size: var(--layout-field-sm); }
 
-  .families { display: flex; flex-wrap: wrap; gap: var(--sp-050); }
-
-  .family {
-    box-sizing: border-box;
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-050);
-    min-block-size: var(--density-control-sm-min);
-    padding: 0 var(--sp-150);
-    border: var(--bw-hairline) solid var(--border-subtle);
-    border-radius: var(--r-full);
-    background: var(--bg-surface);
-    color: var(--text-secondary);
-    font-size: var(--fs-090);
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .family input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
-  .family small { color: var(--text-subtle); font-size: var(--fs-050); }
-  .family:hover { border-color: var(--border-strong); }
-  .family:has(input:checked) { border-color: var(--accent-primary); background: var(--accent-primary-subtle); color: var(--text-brand); font-weight: var(--fw-medium); }
-  .family:has(input:focus-visible) { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
-
   .count { margin: 0; color: var(--text-subtle); font-size: var(--fs-075); }
   .count p { margin: 0; }
   .count p[hidden] { display: none; }
@@ -740,8 +715,8 @@
     .tools { position: static; padding: 0; background: none; }
     .search { flex: 1 1 100%; min-inline-size: 0; }
 
+    .families :global([role='radiogroup']) { flex-wrap: nowrap; }
     .families {
-      flex-wrap: nowrap;
       overflow-x: auto;
       margin-inline: calc(var(--sp-200) * -1);
       padding: var(--sp-025) var(--sp-200);

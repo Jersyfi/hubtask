@@ -275,7 +275,7 @@ test('chromium: the whole path by keyboard - arrows choose, five presses ask one
   await page.waitForFunction(() => document.activeElement?.tagName === 'INPUT', null, { timeout: 5_000 });
   const focused = () => page.evaluate(() => {
     const element = document.activeElement;
-    return `${element?.getAttribute('role') ?? element?.getAttribute('type') ?? element?.tagName}:${element?.getAttribute('aria-label') ?? element?.closest('label')?.innerText?.split('\n')[0] ?? ''}`;
+    return `${element?.getAttribute('role') ?? element?.getAttribute('type') ?? element?.tagName}:${element?.getAttribute('aria-label') ?? element?.closest('label')?.innerText?.split('\n')[0] ?? (element?.tagName === 'BUTTON' ? element.innerText.split('\n')[0] : '')}`;
   });
   const order = [];
   for (let step = 0; step < 6; step++) {
@@ -824,7 +824,7 @@ test('chromium: 390 × 844 - the details are the page, Create hub stands at the 
   assert.equal(await step.getByRole('radio', { name: /^Empty hub/u, checked: true }).count(), 1, 'Empty hub is not chosen');
   // Its families are one row that scrolls sideways; its tiles one per row.
   const families = step.getByRole('radiogroup', { name: 'Families' });
-  assert.equal(await families.evaluate((row) => row.scrollWidth > row.clientWidth && getComputedStyle(row).flexWrap === 'nowrap'), true, 'the families are not one row');
+  assert.equal(await families.evaluate((row) => row.parentElement.scrollWidth > row.parentElement.clientWidth && getComputedStyle(row).flexWrap === 'nowrap'), true, 'the families are not one row');
   const columns = await step.locator('label.card').evaluateAll((cards) => cards.slice(0, 3).map((card) => Math.round(card.getBoundingClientRect().x)));
   assert.equal(new Set(columns).size, 1, `the tiles are not one per row: ${columns}`);
 
