@@ -1335,6 +1335,12 @@ of the native export, made on the screen (`Boards.go:491-493`): the pictures nee
 measured lines and drawing, and the notes as values hold only facts the native export answers —
 each note's words, colour and frame. Every door reads those same facts from `exportWhiteboard`.
 
+**As J1 built it** (`decisions.md` D-01). One read is added: `listWhiteboardMedia`,
+`GET /whiteboards/{whiteboardId}/media`, the board's files as a page of `MediaObject` by the file's
+id (`size` to 200, a signed cursor), each READY one with the `download` target `getMedia` mints,
+a deleted one left out. It needs read access to the board and the `media:read` scope; MCP has it
+through the catalogue and `hubctl` as `whiteboard files`.
+
 ---
 
 ## 5. Application layer and doors
@@ -2082,7 +2088,15 @@ is decoded to that child's end, the XML bounds held to that part, and the rest o
 `TestAFullBoardsSvgStaysWithinItsMemory`); `DOCTYPE` and `ENTITY` stay refused anywhere in the
 file. A LINK's address writes each control, format or separator character outside the host as
 `%XX` and is refused with one in its host (`NormalWebAddress`). A colour is a grey only below the
-muted label colour's paper chroma (§6.4.0 step 2, `labelOf`).
+muted label colour's paper chroma (§6.4.0 step 2, `labelOf`). A download with a valid signed link
+counts per link, at the anonymous rate, and per workspace, apart from its API budget, not against
+the address (refusal levels `capability` and `media`, `security.md` §9; D-01). A drawn board and a
+page's embedded board read their files' addresses from the board's list (`listWhiteboardMedia`,
+`BoardLists`), a page of 200 at a time, the list refused 429 asked again after its `Retry-After`
+up to six times; a record asked while the list is read waits for it, and one the list does not
+hold is read by itself; an address of a listed file that no longer opens reads the list again
+once the list is a minute old. The import's preview keeps its record reads: its files are placed
+on no board yet.
 
 ---
 
