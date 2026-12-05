@@ -64,10 +64,13 @@ async function open(browser, { elements, writable = true, width = 1280, height =
   // Connecting: the socket opens and the server hands nothing out, so the board stays read from its saved scene.
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { if (!connecting) for (const message of EMPTY_DRAWING) ws.send(message); });
   const asked = [];
+  /** Every request to the API, by its path, in the order asked. */
+  const requested = [];
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const request = route.request();
     const at = new URL(request.url()).pathname;
+    requested.push(at);
     if (at.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') return route.fulfill({ json: board(request.postDataJSON().elements ?? elements, writable) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board(elements, writable) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`) && request.method() === 'POST') {
@@ -116,7 +119,7 @@ async function open(browser, { elements, writable = true, width = 1280, height =
   await canvas.locator('[data-id]').first().waitFor({ timeout: 20_000 });
   // Before its live document arrives a writer's board takes no change: a person acts once it says it is saved.
   if (writable && !connecting) await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
-  return { page, context, failures, canvas, asked, comments };
+  return { page, context, failures, canvas, asked, comments, requested };
 }
 
 /** Where a board point is on the screen, read from the canvas's viewBox. */
@@ -1112,20 +1115,18 @@ test('chromium: a thread asked for whose comments cannot be read: the pane says 
   const browser = await sharedChromium(t);
   const note = { id: 'n1', kind: 'STICKY', x: 2400, y: 1600, width: 180, height: 150, text: 'Far away', color_token: 'red' };
   const near = { id: 'n0', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Near', color_token: 'yellow' };
-  const { page, context, failures, canvas } = await open(browser, { elements: [near, note], writable: false, path: `/whiteboards/${BOARD_ID}?comment=${THREAD}`, failComments: true });
+  const { page, context, failures, canvas, requested } = await open(browser, { elements: [near, note], writable: false, path: `/whiteboards/${BOARD_ID}?comment=${THREAD}`, failComments: true });
   t.after(() => context.close());
-  const reads = [];
-  page.on('request', (request) => {
-    const at = new URL(request.url()).pathname;
-    if (at.endsWith('/api/v1/stream')) reads.push('stream');
-    if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) reads.push('comments');
-  });
   await page.locator('[data-board-side]').getByText(/^This needs a connection\./u).first().waitFor({ timeout: 10_000 });
-  // The stream asked to be come back to in an hour: no reconnect reads the comments again behind
-  // the person's back, replacing the *Try again* they are about to press.
-  await page.waitForTimeout(2_000);
-  const opened = reads.indexOf('stream');
-  assert.equal(opened < 0 ? 0 : reads.slice(opened + 1).filter((each) => each === 'comments').length, 0, `read again after the stream opened: ${reads}`);
+  // The stream asked to be come back to in an hour: no reconnect - its catch-up, then the comments
+  // read again - takes the *Try again* away from under the person's pointer.
+  const isComments = (at) => at.endsWith(`/whiteboards/${BOARD_ID}/comments`);
+  const step = (at) => (at.endsWith('/api/v1/stream') ? 'stream' : at.endsWith('/api/v1/sync:pull') ? 'pull' : isComments(at) ? 'comments' : undefined);
+  const steps = () => requested.map(step).filter(Boolean).join(',');
+  const afterReconnect = /stream,(?:[a-z]+,)*pull,(?:[a-z]+,)*comments/u;
+  const isReadAgain = afterReconnect.test(steps()) || await page.waitForRequest((request) => isComments(new URL(request.url()).pathname) && /stream,(?:[a-z]+,)*pull/u.test(steps()), { timeout: 2_000 })
+    .then(() => true, () => false);
+  assert.equal(isReadAgain, false, `the comments were read again after a reconnect: ${steps()}`);
   assert.equal(await page.locator('[data-board-side]').getByText('No comments yet.').count(), 0, 'a failed read reads as a board without comments');
   // No counts while the read has failed: nothing is known to count.
   const views = page.locator('[data-board-side]').getByRole('radiogroup', { name: 'Which comments' });
