@@ -1212,10 +1212,11 @@
       fitCount = count;
       hasColumns = style.display !== 'none';
     };
+    // No first measure here: the observer's first answer arrives before the frame is painted, and
+    // a write from this effect would break the keyed columns' update (known-traps.md, "Clients").
     const observer = new ResizeObserver(measure);
     observer.observe(head);
     if (level) observer.observe(level);
-    measure();
     return () => observer.disconnect();
   });
 
