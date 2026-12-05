@@ -950,10 +950,11 @@
       carriedLane = partsOf(zone).lane;
       return { id: cardId, index, level: { key: zone, elements: elementsOf(zone) } };
     },
-    // Which column the pointer is over. `elementFromPoint` rather than a rectangle kept from the
-    // start of the gesture: a board scrolls sideways while a card is being carried across it.
+    // Which column the pointer is over. Hit-tested rather than a rectangle kept from the start of
+    // the gesture: a board scrolls sideways while a card is being carried across it. Every element
+    // at the point, so a column under a stuck head still takes the drop.
     levelAt: ({ x, y }) => {
-      const zone = document.elementFromPoint(x, y)?.closest('[data-column-zone]');
+      const zone = document.elementsFromPoint(x, y).map((element) => element.closest('[data-column-zone]')).find((each) => each !== null);
       const key = zone?.getAttribute('data-column-zone');
       return key === null || key === undefined ? null : { key, elements: elementsOf(key) };
     },
