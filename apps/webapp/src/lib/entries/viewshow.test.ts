@@ -128,12 +128,28 @@ test('the rungs below a level are its children on the ladder; a level the ladder
 
 test('a board of a level other than the board\'s groups by status, or by done without a workflow', () => {
   const ladder = [rung('epic', 'TASK'), rung('story', 'TASK', { board: true }), rung('sub_task', 'WORK_PACKAGE')];
-  assert.deepEqual(boardColumnsBy(ladder, 'epic', 'bucket_id', true), { field: 'status', ownsColumns: false });
-  assert.deepEqual(boardColumnsBy(ladder, 'sub_task', 'bucket_id', false), { field: 'is_completed', ownsColumns: false });
-  assert.deepEqual(boardColumnsBy(ladder, 'epic', 'assignee_id', true), { field: 'assignee_id', ownsColumns: false }, 'a grouping the reader chose stays');
-  assert.deepEqual(boardColumnsBy(ladder, 'story', 'bucket_id', true), { field: 'bucket_id', ownsColumns: true }, 'the board\'s level keeps its columns');
-  assert.deepEqual(boardColumnsBy(ladder, undefined, 'bucket_id', true), { field: 'bucket_id', ownsColumns: true }, 'everything keeps the columns');
-  assert.deepEqual(boardColumnsBy([rung('task', 'TASK')], 'task', 'bucket_id', false), { field: 'bucket_id', ownsColumns: true }, 'a ladder without a board level keeps them');
+  const always = () => true;
+  const never = () => false;
+  assert.deepEqual(boardColumnsBy(ladder, 'epic', 'bucket_id', always), { field: 'status', ownsColumns: false });
+  assert.deepEqual(boardColumnsBy(ladder, 'sub_task', 'bucket_id', never), { field: 'is_completed', ownsColumns: false });
+  assert.deepEqual(boardColumnsBy(ladder, 'epic', 'assignee_id', always), { field: 'assignee_id', ownsColumns: false }, 'a grouping the reader chose stays');
+  assert.deepEqual(boardColumnsBy(ladder, 'story', 'bucket_id', always), { field: 'bucket_id', ownsColumns: true }, 'the board\'s level keeps its columns');
+  assert.deepEqual(boardColumnsBy(ladder, undefined, 'bucket_id', always), { field: 'bucket_id', ownsColumns: true }, 'everything keeps the columns');
+  assert.deepEqual(boardColumnsBy([rung('task', 'TASK')], 'task', 'bucket_id', never), { field: 'bucket_id', ownsColumns: true }, 'a ladder without a board level keeps them');
+});
+
+// §3.5a: whether a board of another level groups by status is its own types' question - the
+// risks of a log level run a workflow while the phases on the board level stand in columns.
+test('a board of another level groups by status where its own types run a workflow', () => {
+  const ladder = [rung('task', 'TASK', { board: true, entry_types: ['task', 'deliverable'] }), rung('log_entry', 'TASK', { entry_types: ['raid_item', 'risk'] })];
+  const asked: (readonly string[] | undefined)[] = [];
+  const risksRun = (types: readonly string[] | undefined) => {
+    asked.push(types);
+    return types?.includes('risk') ?? false;
+  };
+  assert.deepEqual(boardColumnsBy(ladder, 'log_entry', 'bucket_id', risksRun), { field: 'status', ownsColumns: false });
+  assert.deepEqual(asked, [['raid_item', 'risk']], 'asked for the shown level\'s types');
+  assert.deepEqual(boardColumnsBy([rung('task', 'TASK', { board: true }), rung('log_entry', 'TASK')], 'log_entry', 'bucket_id', (types) => types !== undefined), { field: 'is_completed', ownsColumns: false }, 'a level naming no types asks for every one');
 });
 
 // #s10c 2: a list's own board, like the one the ＋ adds, groups by open and done.

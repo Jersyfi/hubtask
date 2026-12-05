@@ -1248,7 +1248,10 @@
   const shownKey = $derived(shownLevel(line));
   const aboveShown = $derived(levelsAbove(container?.structure?.settings.ladder ?? [], shownKey));
   /** A board of a level other than the board's has no columns of its own (scene #s6e). */
-  const boardColumns = $derived(boardColumnsBy(container?.structure?.settings.ladder ?? [], shownKey, columnsOf(columnsBy, stateMode), stateMode === 'WORKFLOW' && boardShape !== undefined));
+  const boardColumns = $derived(boardColumnsBy(
+    container?.structure?.settings.ladder ?? [], shownKey, columnsOf(columnsBy, stateMode),
+    (types) => container?.type === 'COLLECTION' && boardShapeIn(workflows.list, container.id, container.parent_id ?? undefined, types) !== undefined,
+  ));
   /** The board's status columns: the workflows of the level it shows, else of every type here. */
   const boardTypes = $derived.by(() => {
     const ladder = container?.structure?.settings.ladder ?? [];

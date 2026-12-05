@@ -249,19 +249,21 @@ export const columnsOf = (columnsBy: string, stateMode: string | undefined): str
 
 /**
  * What a board's columns are (scene #s6e, L-6): the collection's columns carry the board's level
- * alone, so a board showing another level has none of its own and groups by status where the
- * place runs a workflow, else by done. A grouping the reader chose other than the columns stays.
+ * alone, so a board showing another level has none of its own and groups by status where that
+ * level's types run a workflow (`runsWorkflow`, asked for its rung's types, undefined for every
+ * type), else by done. A grouping the reader chose other than the columns stays.
  */
 export function boardColumnsBy(
   ladder: readonly LadderLevel[],
   shown: string | undefined,
   columnsBy: string,
-  runsWorkflow: boolean,
+  runsWorkflow: (types: readonly string[] | undefined) => boolean,
 ): { readonly field: string; readonly ownsColumns: boolean } {
   const board = ladder.find((rung) => rung.board)?.key;
   const ownsColumns = shown === undefined || board === undefined || shown === board;
   if (ownsColumns || columnsBy !== 'bucket_id') return { field: columnsBy, ownsColumns };
-  return { field: runsWorkflow ? 'status' : 'is_completed', ownsColumns };
+  const types = ladder.find((rung) => rung.key === shown)?.entry_types ?? undefined;
+  return { field: runsWorkflow(types) ? 'status' : 'is_completed', ownsColumns };
 }
 
 /**
