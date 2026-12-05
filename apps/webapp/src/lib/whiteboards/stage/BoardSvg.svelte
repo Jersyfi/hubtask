@@ -68,6 +68,7 @@
     isWritable: boolean;
     onhandle: (event: PointerEvent, handle: HandleId | LineHandle) => void;
     pins: readonly { thread: WhiteboardComment; count: number; at: Point }[];
+    pending?: ComponentProps<typeof Overlays>['pending'];
     openThread: string | undefined;
     onpin: (thread: string) => void;
     peers: readonly Peer[];
@@ -79,7 +80,7 @@
   }
 
   const {
-    view, isLifted, isGridOn, moving, shown, ctx, votes, votesOwn = false, ringed, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, openThread, onpin, peers, edges, spotlight, ownTrail,
+    view, isLifted, isGridOn, moving, shown, ctx, votes, votesOwn = false, ringed, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, pending, openThread, onpin, peers, edges, spotlight, ownTrail,
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
@@ -129,7 +130,7 @@
   {#if framing}
     <rect class="drafting framing" x={Math.min(framing.from.x, framing.to.x)} y={Math.min(framing.from.y, framing.to.y)} width={Math.abs(framing.to.x - framing.from.x)} height={Math.abs(framing.to.y - framing.from.y)} data-board-framing />
   {/if}
-  <Overlays zoom={view.zoom} {guides} {gaps} {drafting} {marquee} {pen} {connecting} {pins} {openThread} {onpin} {peers} {ownTrail}>
+  <Overlays zoom={view.zoom} {guides} {gaps} {drafting} {marquee} {pen} {connecting} {pins} {pending} {openThread} {onpin} {peers} {ownTrail}>
     {#if handled}
       <Handles chosen={handled.map((id) => ctx.byId.get(id)).filter((e): e is Element => !!e)} byId={ctx.byId} {view} {isWritable} {onhandle} />
     {/if}
@@ -230,6 +231,8 @@
     .pin text { fill: var(--text-inverse); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
     .pin.open path { stroke: var(--text-primary); stroke-width: 2.5; }
     .pin.resolved path { fill: var(--border-strong); }
+    .pin.pending path { fill: var(--bg-raised); stroke: var(--accent-primary); stroke-width: 2; }
+    .pin.pending text { fill: var(--text-brand); font-weight: var(--fw-bold); }
     .peer { pointer-events: none; }
     .peer path { fill: currentColor; stroke: var(--bg-surface); stroke-width: 1; }
     .peer text { fill: currentColor; font-size: var(--fs-075); font-weight: var(--fw-semibold); }

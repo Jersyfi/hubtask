@@ -21,9 +21,11 @@
     pin: () => { element_id?: string; x: number; y: number };
     /** What the new thread stands at, in words: the object chosen, or the view. */
     pinLabel: string;
+    /** The thread was written: its own pin stands now. */
+    onsent?: () => void;
   }
 
-  const { boardId, pin, pinLabel }: Props = $props();
+  const { boardId, pin, pinLabel, onsent }: Props = $props();
 
   let draft = $state('');
   let naming = $state('');
@@ -47,6 +49,7 @@
       await whiteboards.addComment(boardId, { body: mentionsBack(draft.trim(), named), ...pin() });
       draft = '';
       named = [];
+      onsent?.();
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
     }

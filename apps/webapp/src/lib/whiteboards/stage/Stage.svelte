@@ -21,6 +21,7 @@
 
   import { announcer } from '../../announce.svelte.ts';
   import { actor } from '../../data/account.svelte.ts';
+  import { initialsOf } from '../../data/grants.ts';
   import { accounts } from '../../data/accounts.svelte.ts';
   import { media } from '../../data/media.svelte.ts';
   import { peerColour } from '../../data/whiteboards.svelte.ts';
@@ -648,6 +649,7 @@
     isWritable={store.writable}
     onhandle={handleStart}
     {pins}
+    pending={store.pendingPin && { at: store.pendingPin, initials: initialsOf(actor.account?.display_name ?? ''), label: t('app.whiteboards.comment_at_click') }}
     openThread={store.openThread}
     onpin={(id) => { store.openThread = id; store.pane = 'comments'; }}
     peers={presence.peers}

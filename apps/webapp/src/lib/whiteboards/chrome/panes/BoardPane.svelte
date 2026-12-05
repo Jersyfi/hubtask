@@ -55,6 +55,7 @@
     boardId={store.board.id}
     pin={() => store.pinHere()}
     pinLabel={chosen ? t('app.whiteboards.comment_at_object', { kind: t(`app.whiteboards.kind_${chosen.kind.toLowerCase()}`) }) : store.commentAt ? t('app.whiteboards.comment_at_click') : t('app.whiteboards.comment_at_view')}
+    onsent={() => (store.commentAt = undefined)}
   />
 {/snippet}
 

@@ -32,6 +32,11 @@
      */
     connecting: { d: string; from?: Element; fromSide?: Side | null; ring?: Element; side?: Side; set?: { start: Point; end: Point; angle: number } } | undefined;
     pins: readonly Pin[];
+    /**
+     * The new thread's pin where the comment tool was pressed, until it is sent or given up: this
+     * device's alone, in no document and no awareness (scene comments).
+     */
+    pending?: { at: Point; initials: string; label: string };
     openThread: string | undefined;
     onpin: (thread: string) => void;
     peers: readonly Peer[];
@@ -43,7 +48,7 @@
   /** The glyph that points the way a side faces. */
   const SIDE_ICON = { TOP: 'arrow-up', RIGHT: 'arrow-right', BOTTOM: 'arrow-down', LEFT: 'arrow-left' } as const;
 
-  const { zoom, guides, gaps, drafting, marquee, pen, connecting, pins, openThread, onpin, peers, ownTrail, children }: Props = $props();
+  const { zoom, guides, gaps, drafting, marquee, pen, connecting, pins, pending, openThread, onpin, peers, ownTrail, children }: Props = $props();
 
   // The marks a line's drawing puts at the screen's size, from the tokens (rule 15): a side's dot as
   // a handle, the side it leaves a ring wider, the side it would keep the turn's knob; the ring a
@@ -55,6 +60,7 @@
   const ROUND = tokenLength('--r-sm');
   const TARGET = tokenLength('--layout-target');
   const CHIP = { width: 2 * tokenLength('--sp-1000'), height: tokenLength('--sp-400'), gap: tokenLength('--sp-100') };
+  const TIP = { width: tokenLength('--layout-tooltip-max'), height: tokenLength('--sp-500') };
 </script>
 
 {#if marquee}
@@ -132,6 +138,15 @@
     <text x="17" y="-12" text-anchor="middle">{pin.count}</text>
   </g>
 {/each}
+{#if pending}
+  <g class="pin pending" transform={`translate(${pending.at.x} ${pending.at.y}) scale(${1 / zoom})`} aria-hidden="true" data-board-pending-pin>
+    <path d="M 0 0 L 0 -22 Q 0 -30 8 -30 L 26 -30 Q 34 -30 34 -22 L 34 -12 Q 34 -4 26 -4 L 8 -4 Z" />
+    <text x="17" y="-12" text-anchor="middle">{pending.initials}</text>
+    <foreignObject x={17 - TIP.width / 2} y={CHIP.gap} width={TIP.width} height={TIP.height}>
+      <div class="tip-row"><span class="tip">{pending.label}</span></div>
+    </foreignObject>
+  </g>
+{/if}
 {#each peers as peer (peer.id)}
   {#if peer.trail && peer.presenting}<Trail points={peer.trail} colour={tokens.label[peerColour(peer.id)].fg} {zoom} />{/if}
 {/each}
@@ -166,6 +181,19 @@
     color: var(--text-secondary);
     font-size: var(--fs-075);
     line-height: var(--sp-250);
+    white-space: nowrap;
+  }
+  .pending { pointer-events: none; }
+  .tip-row { display: flex; justify-content: center; }
+  .tip {
+    padding: var(--sp-050) var(--sp-100);
+    border-radius: var(--r-sm);
+    background: var(--text-primary);
+    color: var(--bg-surface);
+    box-shadow: var(--shadow-bubble);
+    font-size: var(--fs-075);
+    font-weight: var(--fw-semibold);
+    line-height: var(--lh-snug);
     white-space: nowrap;
   }
   .gap { pointer-events: none; }

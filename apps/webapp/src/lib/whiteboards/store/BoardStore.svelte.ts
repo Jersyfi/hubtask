@@ -369,6 +369,11 @@ export class BoardStore {
   withResolved = $state(false);
   /** Where the comment tool was pressed: the next thread stands there. */
   commentAt = $state<Point | undefined>(undefined);
+  /**
+   * The new thread's pin, drawn where the comment tool was pressed while its comment is written:
+   * until it is sent, Escape, or the pane closes. No object is chosen then; one chosen takes the pin.
+   */
+  pendingPin = $derived(this.pane === 'comments' && this.writable && !this.chosen ? this.commentAt : undefined);
   openThreads = $derived(threadsOf(this.comments, false).length);
 
   /** The board's versions, newest first, once asked for; the one being named and its name. */
@@ -1288,6 +1293,7 @@ export class BoardStore {
    * gives way to it again when it closes, so the report is never lost unseen.
    */
   #paneClosed(was: Pane | undefined): void {
+    this.commentAt = undefined;
     if (was === 'import') {
       this.imported = undefined;
       forgetHanded(handing(), this.board.id);

@@ -58,9 +58,10 @@ const TARGETS = [
 // vector, which a writer answers and so turns live, seeding the saved scene.
 const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
 
-async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false }) {
+async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false, connecting = false }) {
   const { page, context, failures } = await signedIn(browser, width, height);
-  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { for (const message of EMPTY_DRAWING) ws.send(message); });
+  // Connecting: the socket opens and the server hands nothing out, so the board stays read from its saved scene.
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { if (!connecting) for (const message of EMPTY_DRAWING) ws.send(message); });
   const asked = [];
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
@@ -108,7 +109,7 @@ async function open(browser, { elements, writable = true, width = 1280, height =
   const canvas = page.getByRole('application');
   await canvas.locator('[data-id]').first().waitFor({ timeout: 20_000 });
   // Before its live document arrives a writer's board takes no change: a person acts once it says it is saved.
-  if (writable) await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  if (writable && !connecting) await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
   return { page, context, failures, canvas, asked, comments };
 }
 
@@ -848,6 +849,70 @@ test('chromium: a comment pinned with C stands where the board was clicked, and 
   const body = (await sent).postDataJSON();
   assert.ok(Math.abs(body.x - 400) <= 2 && Math.abs(body.y - 300) <= 2 && body.element_id === undefined, `the comment is pinned at ${JSON.stringify(body)}`);
   await pane.locator('[data-board-thread]').getByText('The roadmap goes here').waitFor({ timeout: 10_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the new thread\'s pin stands with the writer\'s initials where the board was clicked, until it is sent, Escape or the pane closes (scene comments)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note] });
+  t.after(() => context.close());
+  const pending = canvas.locator('[data-board-pending-pin]');
+  const pane = page.locator('[data-board-side]');
+  const pinAt = async () => {
+    await canvas.focus();
+    await page.keyboard.press('c');
+    const place = await screenOf(page, 400, 300);
+    await page.mouse.click(place.x, place.y);
+    await pending.waitFor({ timeout: 5_000 });
+  };
+  await pinAt();
+  assert.equal((await pending.locator('text').textContent()).trim(), 'JW', 'the pin does not carry the writer\'s initials');
+  const drawn = await pending.locator('path').boundingBox();
+  assert.equal((await pending.textContent()).replace('JW', '').trim(), 'Pinned where you clicked.');
+  // Escape gives it up.
+  await page.keyboard.press('Escape');
+  await pending.waitFor({ state: 'detached', timeout: 5_000 });
+  // Closing the pane gives it up.
+  await pinAt();
+  await pane.getByRole('button', { name: 'Close' }).click();
+  await pending.waitFor({ state: 'detached', timeout: 5_000 });
+  // Opened again, the comments hold no pin given up.
+  await page.getByRole('button', { name: 'Comments', exact: true }).click();
+  await pane.getByRole('textbox', { name: 'New comment' }).waitFor({ timeout: 5_000 });
+  assert.equal(await pending.count(), 0, 'a pin given up stands again');
+  await pane.getByRole('button', { name: 'Close' }).click();
+  // Sent, it is the thread's own pin.
+  await pinAt();
+  await pane.getByRole('textbox', { name: 'New comment' }).fill('The roadmap goes here');
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/whiteboards/${BOARD_ID}/comments`));
+  await pane.getByRole('button', { name: 'Send', exact: true }).click();
+  const body = (await sent).postDataJSON();
+  assert.ok(Math.abs(body.x - 400) <= 2 && Math.abs(body.y - 300) <= 2, `the comment is pinned at ${JSON.stringify(body)}`);
+  await pending.waitFor({ state: 'detached', timeout: 10_000 });
+  // The thread's own pin stands where the pending one stood: at the click.
+  const own = await canvas.getByRole('button', { name: 'Comment, 1 in the thread' }).locator('path').boundingBox();
+  assert.ok(Math.abs(own.x - drawn.x) <= 2 && Math.abs(own.y - drawn.y) <= 2, `the pending pin stood at ${JSON.stringify(drawn)}, the thread's at ${JSON.stringify(own)}`);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: while the board connects, C and a click still pin a new comment there: a comment is no change of the drawing (scene comments)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note], connecting: true });
+  t.after(() => context.close());
+  await page.locator('[data-board-status]').filter({ hasText: 'Connecting' }).waitFor({ timeout: 10_000 });
+  await canvas.focus();
+  await page.keyboard.press('c');
+  const place = await screenOf(page, 400, 300);
+  await page.mouse.click(place.x, place.y);
+  await canvas.locator('[data-board-pending-pin]').waitFor({ timeout: 5_000 });
+  const pane = page.locator('[data-board-side]');
+  await pane.getByRole('textbox', { name: 'New comment' }).fill('Asked while connecting');
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/whiteboards/${BOARD_ID}/comments`));
+  await pane.getByRole('button', { name: 'Send', exact: true }).click();
+  const body = (await sent).postDataJSON();
+  assert.ok(Math.abs(body.x - 400) <= 2 && Math.abs(body.y - 300) <= 2, `the comment is pinned at ${JSON.stringify(body)}`);
   assert.deepEqual(failures, []);
 });
 
