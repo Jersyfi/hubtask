@@ -15,6 +15,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
 import { ids, productWalk } from './productwalk.mjs';
+import { chosenLabel } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -166,7 +167,7 @@ for (const [name, key, shows] of [
     await take(page, name);
     assert.deepEqual(world.applied, [{ key, hub_id: null }], 'the workspace did not take it, or a hub did');
     await page.getByRole('combobox', { name: 'Period' }).waitFor({ timeout: 10_000 });
-    assert.equal(await page.getByRole('combobox', { name: 'Period' }).locator('option:checked').innerText(), PERIOD);
+    assert.equal(await chosenLabel(page.getByRole('combobox', { name: 'Period' })), PERIOD);
     for (const title of shows) await page.getByRole('link', { name: title }).waitFor({ timeout: 5_000 });
     if (shows.length === 0) await page.getByText('No goal in this period yet.').waitFor({ timeout: 5_000 });
     assert.equal(await page.locator('[data-empty-templates]').count(), 0, 'the cards stay once a goal set is taken');

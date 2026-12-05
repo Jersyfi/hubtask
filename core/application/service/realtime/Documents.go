@@ -17,6 +17,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -53,6 +54,15 @@ type Place struct {
 	// PresenceOnly is a document that carries awareness alone - who is here, who is replying -
 	// and never an update or a snapshot: nothing of it is stored.
 	PresenceOnly bool
+	// Product is the product a document is part of, asked at HubID before it is opened or
+	// written; empty is the base, which every place has (a note's document).
+	Product module.Key
+	HubID   shared.ID
+}
+
+// ModulesInUse refuses a product off at a hub (setting.Modules).
+type ModulesInUse interface {
+	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
 }
 
 // Locator is a kind's answer to "where does this document sit". It runs inside a read-only
@@ -74,6 +84,9 @@ type Documents struct {
 	Store      repository.Documents
 	Kinds      map[domain.Kind]Locator
 	Authorizer Authorizer
+	// Modules answers whether a document's product is on at its hub; nil refuses every document
+	// of a product.
+	Modules    ModulesInUse
 	UnitOfWork persistence.UnitOfWork
 	Clock      clock.Clock
 }
@@ -93,6 +106,9 @@ type Opened struct {
 func (d Documents) Open(ctx context.Context, actor appshared.ActorContext, ref domain.Ref) (Opened, error) {
 	place, err := d.locate(ctx, actor, ref)
 	if err != nil {
+		return Opened{}, err
+	}
+	if err := d.productOn(ctx, actor, place); err != nil {
 		return Opened{}, err
 	}
 	if err := d.Authorizer.Authorize(ctx, actor, d.request(ref, place, place.Read, DocumentReadAction, documentsRead)); err != nil {
@@ -127,13 +143,17 @@ func (d Documents) Open(ctx context.Context, actor appshared.ActorContext, ref d
 }
 
 // Since answers the updates after a place, for a connection woken by a write or catching up. The
-// reader is asked again, without a record: access ended while connected ends the connection on
-// the next update rather than at the next opening.
+// product and the reader are asked again, the reader without a record: a product switched off or
+// access ended while connected ends the connection on the next update rather than at the next
+// opening.
 func (d Documents) Since(
 	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, after int64,
 ) ([]domain.Update, error) {
 	place, err := d.locate(ctx, actor, ref)
 	if err != nil {
+		return nil, err
+	}
+	if err := d.productOn(ctx, actor, place); err != nil {
 		return nil, err
 	}
 	may, err := d.Authorizer.Permits(ctx, actor, d.request(ref, place, place.Read, DocumentReadAction, documentsRead))
@@ -279,6 +299,9 @@ func (d Documents) authorizeWrite(ctx context.Context, actor appshared.ActorCont
 	if place.PresenceOnly {
 		return shared.ErrForbidden.WithDetail("realtime.read_only")
 	}
+	if err := d.productOn(ctx, actor, place); err != nil {
+		return err
+	}
 	return d.Authorizer.Authorize(ctx, actor, d.request(ref, place, place.Write, DocumentWriteAction, documentsWrite))
 }
 
@@ -287,6 +310,19 @@ func (d Documents) mayWrite(ctx context.Context, actor appshared.ActorContext, r
 		return false, nil
 	}
 	return d.Authorizer.Permits(ctx, actor, d.request(ref, place, place.Write, DocumentWriteAction, documentsWrite))
+}
+
+// productOn refuses a document whose product is off at its hub, as the module gate refuses the
+// product's operations there (application §6): no catalogue operation carries a live document.
+func (d Documents) productOn(ctx context.Context, actor appshared.ActorContext, place Place) error {
+	if place.Product == "" {
+		return nil
+	}
+	ref := module.OptionRef{Module: place.Product}
+	if d.Modules == nil {
+		return module.OptionRefusal(ref, module.OffCode)
+	}
+	return d.Modules.RequireOption(ctx, actor, place.HubID, "", ref)
 }
 
 // locate asks the document's kind where it sits. An unknown kind is not found: a client cannot

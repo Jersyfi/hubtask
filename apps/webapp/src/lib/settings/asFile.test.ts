@@ -73,11 +73,11 @@ const VIEW_OF: Readonly<Record<string, string>> = {
   '/agents/settings': 'AgentsSettingsView',
   '/time/settings': 'TimeSettingsView',
   '/administration/rules': 'RulesView',
+  '/administration/modules': 'ModulesView',
 };
-/** The screens that show the file by other means: the whole document, a module's own values. */
+/** The screens that show the file by other means: the whole document. */
 const OWN_FILE: Readonly<Record<string, string>> = {
   '/administration/changes': '../lib/changes/FileDialog',
-  '/administration/modules': '../lib/workspace/ModuleSwitches',
 };
 
 test('every workspace settings screen shows its part of the configuration document', async () => {
@@ -100,7 +100,9 @@ test('every workspace settings screen shows its part of the configuration docume
   }
   for (const [area, screen] of Object.entries(workspaceScreens())) {
     const part = PAGE_PARTS[screen.path];
-    if (part && area !== 'structure' && !(part.settings ?? []).includes(area)) missing.push(`${area} on ${screen.path}`);
+    // The products' switches and options are the document's modules section, not settings.
+    const isSection = area === 'structure' || (area === 'module' && part?.sections.includes('modules'));
+    if (part && !isSection && !(part.settings ?? []).includes(area)) missing.push(`${area} on ${screen.path}`);
   }
   assert.deepEqual(missing, []);
 });

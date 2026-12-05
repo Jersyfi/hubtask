@@ -131,9 +131,10 @@ type RegisterAgent struct{ Desk Desk }
 
 func (h RegisterAgent) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       RegisterAgentName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              RegisterAgentName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "Registers an agent: a non-human principal with a service account of its own, acting " +
 			"for a person and never doing what they may not. It states its purpose, kind, risk class " +
 			"(HIGH is refused), the scopes it may use, its model, what it may do without a person and " +
@@ -197,9 +198,10 @@ type ListAgents struct{ Desk Desk }
 
 func (h ListAgents) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       ListAgentsName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              ListAgentsName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "The workspace's agents by name: kind, owner, status, model, policy, budget, whether " +
 			"its approval still covers its model, what it spent this hour and today and when its latest " +
 			"job started. Whoever does not administer agents is answered the agents they own.",
@@ -273,9 +275,10 @@ type ReadAgent struct{ Desk Desk }
 
 func (h ReadAgent) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       ReadAgentName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              ReadAgentName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "One agent with what it spent this hour and today. Its owner, an administrator of " +
 			"agents, and the agent itself read it.",
 		SideEffects: "None. Reads only.",
@@ -327,9 +330,10 @@ type ChangeAgent struct{ Desk Desk }
 
 func (h ChangeAgent) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       ChangeAgentName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              ChangeAgentName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "Changes an agent's purpose, scopes, model, policy, budget or evaluation bar. A change " +
 			"that lets it do more - wider scopes, another model, a looser rule, a lower bar, another " +
 			"owner, kind or risk class - takes it back to a draft until it is approved again; a smaller " +
@@ -453,7 +457,8 @@ func (d Desk) transition(
 func lifecycle(name, summary string, action audit.Action, h func(context.Context, appshared.ActorContext, usecase.Input) (usecase.Output, error)) usecase.Descriptor {
 	return usecase.Descriptor{
 		Name: name, Module: moduleOf(), Permission: service.PermissionManageMembers, Summary: summary,
-		SideEffects: "Writes the agent and an audit entry.", TokenScope: scopeWrite,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		SideEffects:       "Writes the agent and an audit entry.", TokenScope: scopeWrite,
 		Input:    []usecase.Field{{Name: "agent_id", Kind: usecase.KindID, Required: true}},
 		Audit:    usecase.AuditDeclaration{Action: action, TargetType: agentTarget, Severity: audit.SeverityNotice, Required: true},
 		Activity: usecase.ActivityDeclaration{Exempt: "an agent is no entry."},
@@ -560,9 +565,10 @@ type SetAgentHalt struct{ Desk Desk }
 
 func (h SetAgentHalt) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       SetAgentHaltName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              SetAgentHaltName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "The workspace's kill switch for every agent at once: halted, every act any registered " +
 			"agent attempts is refused with agents.halted until it is released. Needs MANAGE_MEMBERS " +
 			"at the workspace.",
@@ -598,15 +604,16 @@ type ReadAgentHalt struct{ Desk Desk }
 
 func (h ReadAgentHalt) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:        ReadAgentHaltName,
-		Module:      moduleOf(),
-		Permission:  service.PermissionManageMembers,
-		Summary:     "Whether the workspace's agents are halted, by whom and since when. Needs MANAGE_MEMBERS at the workspace.",
-		SideEffects: "None. Reads only.",
-		TokenScope:  scopeRead,
-		ReadOnly:    true,
-		Audit:       usecase.AuditDeclaration{Action: ReadAction, TargetType: agentTarget, Severity: audit.SeverityInfo},
-		Activity:    usecase.ActivityDeclaration{Exempt: "a read changes nothing."},
+		Name:              ReadAgentHaltName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
+		Summary:           "Whether the workspace's agents are halted, by whom and since when. Needs MANAGE_MEMBERS at the workspace.",
+		SideEffects:       "None. Reads only.",
+		TokenScope:        scopeRead,
+		ReadOnly:          true,
+		Audit:             usecase.AuditDeclaration{Action: ReadAction, TargetType: agentTarget, Severity: audit.SeverityInfo},
+		Activity:          usecase.ActivityDeclaration{Exempt: "a read changes nothing."},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, _ usecase.Input) (usecase.Output, error) {
 			d := h.Desk
 			if err := d.administer(ctx, actor, ReadAction, scopeRead, agentTarget, ""); err != nil {

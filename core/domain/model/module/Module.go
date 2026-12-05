@@ -32,10 +32,12 @@ const (
 	Assets      Key = "ASSETS"
 	Time        Key = "TIME"
 	Goals       Key = "GOALS"
-	Agents      Key = "AGENTS"
+	// Insight is dashboards, digests and figures over saved views, whole, without options.
+	Insight Key = "INSIGHT"
+	Agents  Key = "AGENTS"
 )
 
-var keys = [...]Key{Workflows, Planning, Knowledge, Posts, Whiteboard, ServiceDesk, Assets, Time, Goals, Agents}
+var keys = [...]Key{Workflows, Planning, Knowledge, Posts, Whiteboard, ServiceDesk, Assets, Time, Goals, Insight, Agents}
 
 // Keys is every module, in the order a screen draws them.
 func Keys() []Key { return keys[:] }
@@ -97,14 +99,20 @@ func (k Key) Definition() setting.Definition {
 func (k Key) NarrowsReplica() bool { return k == Goals }
 
 // Needs answers the modules this one cannot work without, switched on with it: a desk is entry
-// types and their workflows, so its screens read what Workflows serves; a post is a page of the
-// hub's space, written and read through what Knowledge serves.
+// types and their workflows, so its screens read what Workflows serves. A post's page is a note,
+// and notes are the base.
 func (k Key) Needs() []Key {
-	switch k {
-	case ServiceDesk:
+	if k == ServiceDesk {
 		return []Key{Workflows}
-	case Posts:
-		return []Key{Knowledge}
+	}
+	return nil
+}
+
+// NeedsOptions answers the options this module cannot work without: a desk's requests are entries
+// of the types its channels name, with their forms, so the desk needs Types and forms in use.
+func (k Key) NeedsOptions() []OptionRef {
+	if k == ServiceDesk {
+		return []OptionRef{TypesForms}
 	}
 	return nil
 }

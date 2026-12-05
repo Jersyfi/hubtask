@@ -17,6 +17,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
@@ -129,6 +130,10 @@ func (s *store) Update(_ context.Context, board domain.Board, expected int) erro
 	board.Version = expected + 1
 	s.boards[board.ID] = board
 	return nil
+}
+
+func (s *store) MoveToHub(ctx context.Context, board domain.Board, expected int) error {
+	return s.Update(ctx, board, expected)
 }
 
 func (s *store) List(_ context.Context, hubID shared.ID, trashed bool, _ shared.ID, _ int) ([]repository.Summary, error) {
@@ -310,8 +315,13 @@ func TestABoardKeepsItsHubsMemberships(t *testing.T) {
 	if _, _, err := (ReadWhiteboard{Studio: s}).Execute(context.Background(), actor(bert), secret.ID); err == nil {
 		t.Fatal("a private hub's board was read by another person")
 	}
-	if _, err := (Locator{Studio: s}).Locate(context.Background(), actor(anna), secret.ID); err != nil {
+	place, err := (Locator{Studio: s}).Locate(context.Background(), actor(anna), secret.ID)
+	if err != nil {
 		t.Fatalf("the live document is not located: %v", err)
+	}
+	// Application §6: the realtime door asks Whiteboards at the board's hub.
+	if place.Product != module.Whiteboard || place.HubID != private {
+		t.Fatalf("the live document sits at %q of %v, want Whiteboards at the board's hub", place.Product, place.HubID)
 	}
 }
 
@@ -565,5 +575,25 @@ func TestATrashBeyondAPageNamesTheNextPage(t *testing.T) {
 	}
 	if _, next, err := (ListWhiteboards{Studio: s}).Execute(context.Background(), actor(anna), hub, true, "", 5, false); err != nil || !next.IsZero() {
 		t.Fatalf("the last page names a next one: %v, %v", next, err)
+	}
+}
+
+// UC-WRK-50 check 18: a board is exported within the reader's rights - one who may not read its hub
+// gets it as not found, and nothing is recorded as an export.
+func TestABoardIsNotExportedToAReaderWithoutRead(t *testing.T) {
+	s, _, sink := studio(gate{})
+	board, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: private, Title: "Mine"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := len(sink.entries)
+	export := ExportWhiteboard{Studio: s}.Descriptor().Handler
+	if _, err := export.Invoke(context.Background(), actor(bert), usecase.Input{"whiteboard_id": board.ID.String()}); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("a reader without READ exported the board: %v", err)
+	}
+	for _, entry := range sink.entries[before:] {
+		if entry.Action == BoardExportedAction {
+			t.Error("a refused export was recorded as an export")
+		}
 	}
 }

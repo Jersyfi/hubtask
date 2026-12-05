@@ -1,6 +1,7 @@
 {
   "key": "bug_tracking",
-  "version": 2,
+  "version": 3,
+  "requires_floor": 451,
   "document": {
     "modules": {
       "workflows": {
@@ -218,6 +219,75 @@
     "scheme": {
       "defect": {
         "workflow": "defect"
+      }
+    },
+    "structure": {
+      "ladder": {
+        "value": [
+          {
+            "key": "task",
+            "shape": "TASK",
+            "name": null,
+            "done_name": null,
+            "children": [
+              "work_package"
+            ],
+            "standalone": true,
+            "nests": 0,
+            "board": true,
+            "entry_types": [
+              "defect"
+            ]
+          },
+          {
+            "key": "work_package",
+            "shape": "WORK_PACKAGE",
+            "name": "Sub-task",
+            "plural_name": "Sub-tasks",
+            "done_name": null,
+            "children": [],
+            "standalone": false,
+            "nests": 0,
+            "board": false,
+            "entry_types": [
+              "work_package"
+            ]
+          }
+        ]
+      }
+    },
+    "views": {
+      "by_parent": {
+        "name": "By parent",
+        "layout": "LIST_COLLAPSED",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "work_package"
+          }
+        },
+        "grouping": {
+          "field": "parent"
+        }
+      }
+    },
+    "samples": {
+      "login_after_reset": {
+        "title": "Sign-in fails after the password is reset",
+        "entry_type": "defect"
+      },
+      "csv_umlauts": {
+        "title": "The CSV export drops umlauts",
+        "entry_type": "defect"
+      }
+    },
+    "template_pages": {
+      "how_we_handle_defects": {
+        "title": "How we handle defects",
+        "icon": "🧭",
+        "body": "Every **defect** says what happened, what was expected and how to reproduce it. A sub-task splits the fix where several people work on it.\n\n- Take the defect that hurts most people first.\n- Close a defect only once the fix is released.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

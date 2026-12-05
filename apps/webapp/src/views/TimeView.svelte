@@ -25,6 +25,8 @@
 
   import { create } from '../lib/create/create.svelte.ts';
   import { homeTabs } from '../lib/product/home.ts';
+  import { optionsAnywhere } from '../lib/data/optionsanywhere.svelte.ts';
+  import ObjectHistory from '../lib/history/ObjectHistory.svelte';
   import { untrack } from 'svelte';
 
   import FailureNote from '../lib/frame/FailureNote.svelte';
@@ -74,7 +76,7 @@
 
   // The time's tabs are the home's (the shared vocabulary, `homeTabs`): Settings last, for whoever
   // may change one of the kinds of work, the lock and the rates (user-experience.md §5.1, §8.2).
-  const TABS = homeTabs('TIME');
+  const TABS = $derived(homeTabs('TIME', optionsAnywhere.on));
   const maySetUp = $derived(
     holdsHere('STRUCTURE') === true || holdsHere('APPROVE_TIME') === true || holdsHere('MANAGE_COSTS') === true || holdsHere('MANAGE_MEMBERS') === true,
   );
@@ -200,14 +202,31 @@
   // The verb repeats in the menu: a phone draws the menu's sheet, not the verb.
   const isCorrectable = (record: PlacedTimeRecord) =>
     !!sheet && record.source !== 'CORRECTION' && (sheet.state === 'APPROVED' || sheet.days.some((d) => d.day === record.day && d.locked));
-  const recordMenu = (record: PlacedTimeRecord): DataRowMenu | undefined => {
+  const recordMenu = (record: PlacedTimeRecord): DataRowMenu => {
     const label = t('app.page.more_for', { name: record.entry_title || t('app.time.no_entry') });
+    const history = { id: 'history', label: t('app.history.show') };
     if (sheet && isChangeable(record, sheet)) {
-      return { label, items: [{ id: 'change', label: t('app.time.change') }, { id: 'remove', label: t('app.time.remove'), isDestructive: true, hasSeparatorBefore: true }] };
+      return { label, items: [{ id: 'change', label: t('app.time.change') }, history, { id: 'remove', label: t('app.time.remove'), isDestructive: true, hasSeparatorBefore: true }] };
     }
-    return isCorrectable(record) ? { label, items: [{ id: 'correct', label: t('app.time.correct') }] } : undefined;
+    return { label, items: [...(isCorrectable(record) ? [{ id: 'correct', label: t('app.time.correct') }] : []), history] };
   };
+  /** The record whose history is open. */
+  let historyOf = $state<PlacedTimeRecord | undefined>(undefined);
+  let isHistoryOpen = $state(false);
+  function openHistory(record: PlacedTimeRecord) {
+    historyOf = record;
+    isHistoryOpen = true;
+  }
+  /** The entry, the kind of work and the record a correction corrects, as this week names them. */
+  function historyName(field: string, value: string): string | undefined {
+    if (field === 'work_type') return kinds.find((each) => each.key === value)?.name;
+    const named = sheet?.records.find((each) => (field === 'entry_id' ? each.entry_id : each.id) === value);
+    if (field === 'entry_id') return named?.entry_title || undefined;
+    if (field === 'corrects' && named) return `${named.entry_title || t('app.time.no_entry')} · ${dayHeading(named.day, locale)}`;
+    return undefined;
+  }
   function onRecordMenu(record: PlacedTimeRecord, id: string) {
+    if (id === 'history') openHistory(record);
     if (id === 'change') openRecord(record);
     else if (id === 'correct') openCorrection(record);
     else if (id === 'remove') void act(() => time.remove(record, [monday]), t('app.time.removed'));
@@ -475,6 +494,7 @@
                   {#if record.entry_id}<a href={`/items/${record.entry_id}`} class="booking-title">{record.entry_title || t('app.time.entry_unreadable')}</a>{:else}<span class="booking-title">{t('app.time.no_entry')}</span>{/if}
                   <span class="number strong">{minutesText(record.minutes)}</span>
                   {#if isChangeable(record, sheet)}<IconButton size="sm" icon="pencil" label={t('app.time.change')} onclick={() => openRecord(record)} />{/if}
+                  <IconButton size="sm" icon="clock" label={t('app.history.show_record', { name: record.entry_title || t('app.time.no_entry') })} onclick={() => openHistory(record)} />
                 </li>
               {/each}
             </ul>
@@ -700,6 +720,8 @@
   {/if}
 {/snippet}
 
+{#if historyOf}<ObjectHistory kind="time_record" id={historyOf.id} name={historyOf.entry_title || t('app.time.no_entry')} nameOf={historyName} bind:isOpen={isHistoryOpen} />{/if}
+
 {#if isRecording}
   <Dialog bind:isOpen={isRecording} title={editing ? t('app.time.change') : t('app.time.add')} dismissLabel={t('app.links.cancel')} size="m"
     primary={{ label: editing ? t('app.time.save') : t('app.time.record'), onclick: () => void saveRecord() }}>
@@ -788,7 +810,7 @@
   /* design-system-lint-ignore: tracking in em follows the type step it spaces */
   .eyebrow { letter-spacing: 0.06em; }
   .bookings { display: grid; gap: var(--sp-050); margin: 0; padding: 0; list-style: none; }
-  .booking { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-100); padding: var(--sp-100) var(--sp-150); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface); }
+  .booking { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-columns: auto; grid-auto-flow: column; align-items: center; gap: var(--sp-100); padding: var(--sp-100) var(--sp-150); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface); }
   .booking-title { overflow: hidden; color: var(--text-primary); text-overflow: ellipsis; white-space: nowrap; }
   .hand-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-100); }
   .hand-in p { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }

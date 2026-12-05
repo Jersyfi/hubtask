@@ -969,14 +969,14 @@ func TestEveryForbiddenCombinationIsRefusedWithItsReason(t *testing.T) {
 		wantIs     error
 	}{
 		{
-			name: "an activity under an activity, which ends the hierarchy",
+			name: "an activity under an activity, whose level does not nest (L-5)",
 			command: func(h *itemHarness) CreateWorkItemCommand {
 				task := h.withTask()
 				return CreateWorkItemCommand{
 					Type: domain.ItemActivity, ParentID: h.withActivity(task).ID, Title: "Milk",
 				}
 			},
-			wantDetail: "items.parent_type_invalid", wantIs: shared.ErrValidation,
+			wantDetail: "items.nesting_too_deep", wantIs: shared.ErrValidation,
 		},
 		{
 			name: "a note on an activity directly in a task, which carries none either",

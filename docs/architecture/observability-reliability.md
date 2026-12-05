@@ -408,7 +408,52 @@ budget without a cursor, as §3.1 of offline-sync.md intends. Live delivery to 6
 P95 302 ms; 30 writers on one live document ended equal once two faults were fixed (a socket cut
 at the request timeout, a ping that stalled a busy connection). The CMDB views at the hub's ceiling
 peaked at 796 MiB resident, over the 768 MiB `GOMEMLIMIT` of the run, and health and the service
-map at P95 248 and 390 ms, over SLO-2. A connector's reconciliation at volume is *not measured*. Every
+map at P95 248 and 390 ms, over SLO-2. **The levels ran at 10⁶ on 2026-11-27**
+([evidence](../evidence/levels-1000000-2026-11-27.md)): upgraded from migration 0450 over the
+seeded rows, 0453 built its five indexes in 2.2 s, 0456 and 0457 validated in 0.3 and 0.2 s. In the
+170 124-entry workspace a level's checks (`LevelInUse`, `LevelInLadder`, `ListLadders`,
+`CountPartsBrokenByRank`) held P95 2.4 ms of database time with eight callers, within a millisecond of
+an empty transaction; the option gate's read added 1.1 ms; a board's level changed inline over
+4 726 entries in 279 ms P95, 21 ms inside SLO-3; one batch of 500 moved to another level in 60 ms;
+the board on its level held P95 44 ms through the binary. A twelve-deep completion's roll-up and
+the levels at 10⁷ are *not measured*. **The levels' views ran at 10⁶ on 2026-11-28**
+([evidence](../evidence/levels-s2-1000000-2026-11-28.md), "After the fixes", three runs): in a
+collection of 56 745 entries, eight callers through the binary, P95 end to end. A page of one level
+held 22 to 29 ms; its statement took 13.8 to 23.5 ms under auto_explain's instrumentation and 5 to
+7 ms by hand, against a budget of 15. `rollup` added 25 to 40 ms to the same page's 11 ms,
+`DescendantFigures` 14.9 to 20.9 ms of it, within 40. Grouped by parent the page held 125 to
+126 ms, its statement 29.4 to 41.8 ms; grouped by ancestor 294 to 297 ms, its statement 122.4 to
+137.0 ms, against 150. In a hub of 2 000 collections the two groupings held 404 to 411 and 366 to
+506 ms, their statements 33.4 to 42.4 and 124.1 to 138.8 ms. Measured once: `expand=progress` 28
+ms against 23 without, grouped by labels 83 ms (statement 37.6 ms), grouped by due bucket 15 ms.
+Migration 0459 rewrote the views of 800 containers and 200 workspaces in under 0.1 s. Every
+statement held its database budget; end to end, both groupings across the wide hub did not, and
+the grouping by ancestor met SLO-2 only with **an index of its own, built on 2026-11-29**
+([evidence](../evidence/levels-s4-1000000-2026-11-29.md)): with `wi_by_level_path_idx` (migration
+0465: the level and the path range, the type only included) it held 189 ms P95 end to end, its
+statement 70.9 ms over 113 723 buffers, where without it the statement read 177 251 buffers and
+the grouping held 561 ms beside another session's load. Over the wide hub it held 403 ms.
+**The products' options ran at 10⁶ on 2026-11-29**
+([evidence](../evidence/levels-s3-1000000-2026-11-29.md)): migration 0460 wrote the options of 200
+workspaces and 2 199 hubs in 0.3 s; the products in use across 2 000 hubs (`hubs_using`) held P95
+23 ms end to end, P99 1 121 ms. **All of it ran again at 10⁶ on 2026-12-03**, at the build's last
+state, beside the machine's other load (load average about 10 on 14 vCPUs), P95 end to end: a page
+of one level 33 ms, with progress 43, the epics 13, with `rollup` 53; grouped by parent 141, by
+ancestor 199, by labels 204, by due bucket 27; across the wide hub by parent 279 and by ancestor
+268; the board on its level 54; `hubs_using` 25, P99 991; an option's reach 4 to 6; no path
+refused, no server error. **A grouped answer at its bounds, measured on 2026-12-03** (200 parents
+of 200 stories, four custom number fields over every story and sub-task; `make capacity`,
+`group_by_parent_200`): eight callers held P95 5 127 ms end to end without `rollup`, the grouping's
+statement 572 ms; with four `rollup` figures 8 738 ms, `DescendantFigures` 479 ms a statement under
+auto_explain, run once per key. **With every key in one statement**, measured the same day: P95
+6 872 ms with `rollup`, its one statement 718 ms a call; 5 134 ms without, the grouping's statement
+531 ms, whose plan is right and whose cost is the 40 000 rows it answers. At 50 rows a group: P95
+474 ms (statement 196 ms), with `rollup` 1 579 ms (`DescendantFigures` 541 ms). All are over SLO-2
+or the roll-up's 40 ms; the web app's list grouped by parent asks 50 a group with its figures
+and reads a group's further rows on request. Not bounded.
+The server's share there - the heads read with their progress, the rows, the
+readable collections read over 2 000 collections - is *not measured* call by call. *Without
+<level>* on an ancestor grouping's last page and the views at 10⁷ are *not measured*. A connector's reconciliation at volume is *not measured*. Every
 ceiling the code enforces stands beside the largest size measured in
 [support-matrix.md](./support-matrix.md) §9.
 

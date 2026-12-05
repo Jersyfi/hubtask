@@ -168,8 +168,8 @@ an agent, a held act and a run reach the agent's owner, whom a held act's and a 
 `owner_id`, and every row reaches whoever administers agents (`MANAGE_MEMBERS` at the workspace), as
 the registry's lists answer. An agent's record says whether its approval covers its model's revision
 when it was written; a changed model records its agents again. The ledger, the jobs and the
-spending are read online. The service desk's records about an entry - an approval with its trail
-(`approval`), one goal's SLA record (`entry_sla`) and a request's score (`satisfaction_rating`) -
+spending are read online. The records Workflows and the service desk keep about an entry - an
+approval with its trail (`approval`), one goal's SLA record (`entry_sla`) and a request's score (`satisfaction_rating`) -
 are filed under the entry's collection and reach whoever reads the entry, as `ReadEntryApprovals`
 and `ReadEntrySla` ask; every write of one records it as now stored, the stores themselves
 announcing it, so the clocks and the timers do too. An approval's record grants nobody the leave to
@@ -190,10 +190,14 @@ copy until its next walk; a client that shows a board's threads reads them from 
 it can. The module switches (`setting`, UC-INS-21) are one record per place, by the
 place's identifier: the workspace's under no container, reaching every member and no requester, as
 the capabilities' `modules_on` does; a hub's filed under the hub, reaching whoever may read it, as
-`ListContainerModules` answers. A record carries each module and whether it is on there - keys and
-booleans, never which level decided or locked it, which `ListModules` answers whoever may shape the
-place. `SetModule` records the place it wrote - with a workspace's switch also each hub it wrote
-a value into, the hubs chosen and the hubs given their state as their own. A change of the
+`ListContainerModules` answers. A record carries each module and whether it is on there, each of its
+options and whether it is in use there, and `collection_id` null - keys and booleans, never which
+level decided or locked it, which `ListModules` answers whoever may shape the place. A
+collection's record is filed under the collection, names its hub and itself, and carries only the
+options a collection may decide; the rest it answers as its hub, so a walk hands a collection's
+record only where the collection stores an option of its own. `SetModule`, `SetModuleOption`
+and `SetModuleStandardSet` record the place they wrote - with a workspace's write also each hub it
+wrote a value into, the hubs chosen and the hubs given their state as their own. A change of the
 workspace's name or look - its name, its pictures, what its header shows, or whether it may show
 its own name and logo (UC-INS-22) - writes the workspace's record as well, as it stands, in the
 change's transaction ([ADR-0112](../adr/ADR-0112-a-workspace-shows-its-own-name-and-logo.md)): same
@@ -204,9 +208,11 @@ A workspace's switch records no hub it wrote nothing into, also where the hub's 
 it: a hub that stores on is off under a workspace switched off and on again when the workspace
 is, and neither turn records the hub. A hub's record in a device's copy is therefore what the hub
 resolved to when it was written or walked, not what it resolves to now, and a client never derives
-a hub's modules from it: on any `setting` record it re-reads every place's modules. The web app
-does, with the workspace's switches and the manifest, and answers no module read from the copy
-(`apps/webapp/src/lib/data/replica.ts` maps none). The
+a hub's modules from it while the server answers: on any `setting` record it re-reads every
+place's modules. The web app does, with the workspace's switches and the manifest. While the
+server is away, the web app answers a place's modules and options in use from the copy
+(`apps/webapp/src/lib/data/replica.ts`, `GET /containers/{id}/modules`): the hub's record as last
+written or walked, narrowed at a collection by the options its own record leaves out. The
 switch of a module that narrows the replica still advances the epoch (§8): the record tells the
 screens, the epoch moves the copy. A
 mid-walk page cursor names the kind and key it resumes after; the pull continues it, the stream
@@ -308,6 +314,7 @@ logged.
 | Maps | Custom field values (`custom_fields`) | **LWW per key**, via the HLC: one change log entry per key, carrying only that key, one key written per call. A cleared key travels as an explicit null; an absent key means "not touched" |
 | Ordering / position | Order in lists and boards | **Fractional indexing**: a lexicographic key between the neighbours, so devices insert without renumbering; collisions resolve through the device ID |
 | Hierarchy | `parent_id`, moving | LWW with server-side cycle detection; a cycle is rejected (`sync.cycle_detected`) and shown to the user |
+| An entry's level and its parent in another place | `level`, `part_of_id` on an entry ([domain-model.md](./domain-model.md) §2, §3.4) | **Server-side, never merged.** `ITEM_CREATE` takes `level`, judged as `CreateWorkItem` judges it (a door that names none gets the default level), and refuses `part_of_id`; `ITEM_PATCH` refuses both (`sync.field_not_mergeable`). A change of an entry's level (`ChangeEntryLevel`) and a parent in another place set or cleared are written online only. Every entry record carries `level`, a system level's key included. `part_of_id` reaches only a device whose account may read the parent's collection, named beside it in the record; any other device gets `part_of: {available: false}` and no id, and a record that names the id without that collection loses it. The initial sync judges the same way (`StreamChanges.partOfNarrowed`) |
 | Appending lists | Comments, activities | Append-only, no conflicts |
 | Child entities with an identity | Reminders | **Whole** for creation and deletion (an `UPSERT` with the whole reminder, a payload-less `DELETE`), then **LWW per field**, one entry per field that moved. `channels` and `recipients` merge as scalars. `fire_at` (derived from the offset and the due date) and `state` are the server's and never merge; `state` reaches a device as its own entry when a reminder fires or is cancelled, for reconciling local notifications (§8) |
 | Series definitions | The recurrence rule | Like a reminder: whole on creation and deletion, **LWW per field** between. `last_materialized_at` never merges; the occurrences are the server's (§4.3) |
@@ -359,8 +366,8 @@ server.
 
 ### 4.3 What the server always decides itself
 
-Permissions, the tenant boundary, the capability matrix's invariants (which type under which, the
-maximum depth), uniqueness, quotas, recurring follow-up instances, automatic assignment. A client may
+Permissions, the tenant boundary, the capability matrix's invariants, the ladder's rules (which
+level under which, the depth, the default level), uniqueness, quotas, recurring follow-up instances, automatic assignment. A client may
 predict them to show something at once, but adopts the server's result.
 
 To predict, a device holds **its own person's grants of custom roles** and nobody else's. A grant
@@ -401,9 +408,13 @@ travels as one record (`workflow_scheme`, under the workspace's identifier and n
 every member as `ListWorkflows` does), recorded whenever a hub or collection takes or drops a workflow
 and carrying the shipped workflow as the domain defines it, so a device that holds no row of it still
 knows its statuses; the shipped workflow's first row, stored when it is first used, is recorded as a
-`workflow` too. Custom field definitions are in
-the replica but have no entity mutation; they, grants of a role, the configuration document and
-settings are written online.
+`workflow` too. The workspace's **levels** travel as the entity `level` (walk kind `level`, the
+record `ListLevels` answers with the rank's key `rank_key` in place of the rank, so a device orders
+them as the server does): a workspace's level reaches every member, as an entry type does, and a
+hub's own is filed under its hub, so the stream decides it by the hub. The web app holds them under
+`levels` and answers `GET /levels` from them. Custom field definitions and the
+levels are in the replica but have no entity mutation (`sync.entity_unknown`); they, grants of a
+role, the configuration document and settings - a ladder among them - are written online.
 
 A client queues them like an entry's: the web app maps a type's, link type's, workflow's or role's
 creation, change and deletion and a link drawn or removed to the entity mutation
@@ -429,7 +440,8 @@ The person's own time records are the second: `time_record` (user-experience.md 
 records time through `LogTime` - its key is the identifier the device minted, which the server's
 answer replaces - or, carrying `corrects`, records a correction of that record through
 `CorrectTimeRecord`; a patch changes the record its key names through `UpdateTimeRecord`, a deletion
-deletes it through `DeleteTimeRecord`, each at the version the copy holds as `base_version`. A
+puts it in the trash through `DeleteTimeRecord`, each at the version the copy holds as
+`base_version`. A
 change or a deletion of a record the copy does not hold goes online. A refusal (a locked period, a
 week handed in) is kept and opens as a draft at `/time`. A record recorded and then changed before
 one push still names the minted identifier in its change, which the server does not hold; that
@@ -502,7 +514,7 @@ The classic bug: a device offline for eight weeks recreates an item deleted mean
 * **Recurring tasks:** only the server creates a follow-up instance, bound to the status transition rather than to the event. An `ON_COMPLETION` series owes an occurrence only while nothing of it is open, so a second completion writes and seeds nothing; two concurrent passes are decided by the watermark's compare-and-set. **No client expands an RRULE**, for a series or a backup schedule ([ADR-0008](../adr/ADR-0008-jobs-and-scheduling.md)).
 * **Reminders** fire server-side. A client may schedule local notifications but must reconcile them on sync. `LAPSED` — a reminder whose moment passed while the data sat in an archive ([backup-restore.md](./backup-restore.md) §8.4) — means to a device what a cancellation means: do not remind.
 * **A structure change too large to send row by row resynchronises the workspace.** A change of the workspace's or a hub's structure that more than a thousand containers inherit advances the workspace's epoch rather than recording a row for each (§4.2); so does a migration that narrows the installation's capability profile, which changes the structure in force of containers without writing them.
-* **The goals reach a device only while their module is on.** Periods, goals, check-ins, dashboards and portfolios are withheld by the walk and the stream while the GOALS module is off at the workspace, the question the registry's gate asks ([UC-INS-21](../usecases/admin/UC-INS-21-switch-a-module-on.md) check 5); a removal is withheld alike. A switch at the workspace that changes what the module resolves to advances the epoch, so every device walks again and holds the goals exactly while they are on. Every other module's records stay in the copy - the base product's screens draw from them - and the client hides them. A hub's narrowing narrows nothing in the copy - the registry's gate refuses the module's operations that name a place in that hub; a switch at the installation or a plan advances no workspace's epoch and reaches a device that walked before it at its next walk.
+* **The goals reach a device only while their module is on.** Periods, goals, check-ins and portfolios are withheld by the walk and the stream while the GOALS module is off at the workspace, the question the registry's gate asks ([UC-INS-21](../usecases/admin/UC-INS-21-switch-a-module-on.md) check 5); a removal is withheld alike. A switch at the workspace that changes what the module resolves to advances the epoch, so every device walks again and holds the goals exactly while they are on. A dashboard is Insight's, which narrows no copy, so it stays whatever Goals. Every other module's records stay in the copy - the base product's screens draw from them - and the client hides them. A hub's narrowing narrows nothing in the copy - the registry's gate refuses the module's operations that name a place in that hub; a switch at the installation or a plan advances no workspace's epoch and reaches a device that walked before it at its next walk.
 * **A restored workspace resynchronises by itself.** A restore writes rows without change log entries, so a successful restore into a workspace advances its synchronisation epoch, and a cursor from an older one is `sync.cursor_too_old` (§3.1, [backup-restore.md](./backup-restore.md) §8.3). A restore into a new workspace advances nothing.
 
 ---
@@ -588,6 +600,12 @@ to QS-27 of [arc42.md](./arc42.md) §10) is filed under `docs/evidence/SY-<date>
 A page or a whiteboard is edited by several people at once (F-8). It is not an entry and does not
 travel through §3: its content is a CRDT, merged by the editors, and the server's part is to keep
 it, order it and decide who may touch it.
+
+A page reaches a device through the initial synchronisation and the change log, judged by its
+hub's read permission, whether or not the hub uses the Wiki (`KNOWLEDGE`): a note is read offline.
+A page is not in the vocabulary written offline (§4.4), so a note is written online, through the
+page operations or its live document, and a client without a connection says that the note waits
+for one.
 
 * **The store** (migration 0251): per document a head (`realtime_document`: the last place given,
   the place the newest snapshot covers), an append-only log of updates (`realtime_update`, each at

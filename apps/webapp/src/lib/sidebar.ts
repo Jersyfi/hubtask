@@ -26,7 +26,7 @@ export interface LevelRoute {
 /** Routes whose `:id` is a hub. */
 const HUB_ROUTES = new Set([
   'hub', 'hub-pages', 'hub-posts', 'hub-contents', 'hub-desk', 'hub-plan', 'hub-plan-table', 'hub-plan-dependencies', 'hub-plan-releases', 'hub-plan-sprints', 'hub-inventory', 'hub-inventory-section',
-  'hub-time', 'hub-time-workload', 'hub-time-budget', 'hub-goals', 'hub-goals-dashboards', 'hub-settings', 'hub-settings-section',
+  'hub-time', 'hub-time-workload', 'hub-time-budget', 'hub-goals', 'hub-insight', 'hub-settings', 'hub-settings-section',
 ]);
 /** Routes whose `:id` is a collection. */
 const COLLECTION_ROUTES = new Set(['collection', 'collection-timeline', 'collection-sprint', 'collection-backlog', 'collection-time', 'collection-workload', 'collection-settings', 'collection-settings-section']);
@@ -66,8 +66,8 @@ export function levelOf(
  * The fixed top (§2.2): `places` without Search, which is the palette's field, and without Capture.
  * `besideBar` on `compact`, where the bottom bar carries *Today* and *Inbox*: only what it does not.
  */
-export function forYou(options: { readonly hasJumble: boolean; readonly modulesOn?: readonly string[]; readonly besideBar?: boolean }): readonly Destination[] {
-  return primary({ hasJumble: options.hasJumble, modulesOn: options.modulesOn })
+export function forYou(options: { readonly hasJumble: boolean; readonly modulesOn?: readonly string[]; readonly optionsOn?: readonly string[]; readonly besideBar?: boolean }): readonly Destination[] {
+  return primary({ hasJumble: options.hasJumble, modulesOn: options.modulesOn, optionsOn: options.optionsOn })
     .filter((destination) => destination.id !== 'search' && (!options.besideBar || destination.isOffBar === true));
 }
 
@@ -295,6 +295,14 @@ export function contentsTree(pages: readonly PageInput[], boards: readonly Board
         children: node.kind === 'page' && !seen.has(node.id) ? build(node.id, new Set([...seen, node.id])) : [],
       }));
   return build('', new Set());
+}
+
+/**
+ * A hub's contents where it does not use the Wiki (scene #s12 *Before*, concept §7.9): the tree
+ * sleeps and its pages read as a flat list of notes, in the tree's reading order.
+ */
+export function asNotes(nodes: readonly ContentNode[]): ContentNode[] {
+  return nodes.flatMap((node) => [{ ...node, children: [] }, ...asNotes(node.children)]);
 }
 
 /** How many pages and boards a tree holds, for the section's count (*Contents · 131*). */

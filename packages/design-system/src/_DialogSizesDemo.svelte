@@ -56,6 +56,7 @@
       {/each}
     </Stack>
     {#snippet actions()}<Button tone="subtle" onclick={() => (isOpen = false)}>Cancel</Button>{/snippet}
+    {#snippet footnote()}The group’s page lists who added each person and when.{/snippet}
   </Dialog>
 {:else if size === 'step'}
   <Dialog bind:isOpen size="l" isStep title="Choose a template" dismissLabel="Back to the details" primary={{ label: 'Done', onclick: () => (isOpen = false) }}>

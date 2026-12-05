@@ -38,11 +38,13 @@
     Icon,
     IconButton,
     LabelChip,
+    LevelChip,
     LoadMore,
     FoldingSection,
     PriorityMark,
     JumpMarks,
     ObjectHead,
+    ParentChip,
     PropertyRail,
     provideReasonGroup,
     ReadOnlyNotice,
@@ -60,6 +62,7 @@
   } from '@hubtask/design-system/components';
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import FailureState from '../lib/frame/FailureState.svelte';
+  import { toast } from '../lib/frame/toasts.svelte.ts';
   import type { ActivityEntry, ActivityPage, CommentPage, MediaPage, ResourceState, Suggestion, SuggestionPage, WorkItem } from '@hubtask/sync-engine';
 
   import { actor } from '../lib/data/account.svelte.ts';
@@ -68,6 +71,8 @@
     accountsNamedBy,
     actorCodes,
     changesOf,
+    customFieldKeyOf,
+    fieldCode,
     mediaNamedBy,
     namesInstant,
     namesMedia,
@@ -88,7 +93,7 @@
   import { myRequestPath } from '../lib/data/portal.svelte.ts';
   import { modules, modulesHere } from '../lib/data/modules.svelte.ts';
   import TypeDropsDialog from '../lib/entries/TypeDropsDialog.svelte';
-  import type { EntryFormState, PortalRequestDetail } from '@hubtask/sync-engine';
+  import type { EntryFormState, PortalRequestDetail, ValueProvenanceList } from '@hubtask/sync-engine';
   import { formatDecimal } from '../lib/i18n/number.ts';
   import { formatDuration } from '../lib/i18n/duration.ts';
   import { commentsPath } from '../lib/data/comments.svelte.ts';
@@ -96,9 +101,11 @@
   import { engine } from '../lib/data/engine.ts';
   import { entryEditOf, entryShown, inlineWriteOf, type EntryDraft, type EntryEdit, type TextField } from '../lib/data/edits.ts';
   import { items } from '../lib/data/items.svelte.ts';
+  import { shapesFor, statusNamed, stepNamed, workflows } from '../lib/data/workflows.svelte.ts';
   import { labels } from '../lib/data/labels.svelte.ts';
   import { attachmentsPath, media } from '../lib/data/media.svelte.ts';
   import { coverImageIdOf } from '../lib/data/media.ts';
+  import { pages } from '../lib/data/pages.svelte.ts';
   import { people } from '../lib/data/people.svelte.ts';
   import { reminders, series } from '../lib/data/reminders.svelte.ts';
   import { celebration } from '../lib/celebration.svelte.ts';
@@ -151,6 +158,9 @@
   import { activityPath, itemPath } from '../lib/data/item.svelte.ts';
   import { resource, resourceWhen } from '../lib/data/resource.svelte.ts';
   import { codeLinksPath } from '../lib/data/code.ts';
+  import { aiFields, provenancePath } from '../lib/data/agents.ts';
+  import { entrySlaPath } from '../lib/data/desk.svelte.ts';
+  import { railSectionsOf } from '../lib/entries/railsections.ts';
   import { entryGoalsPath } from '../lib/data/goals.svelte.ts';
   import { entryApprovalsPath } from '../lib/data/approvals.svelte.ts';
   import { actor as signedIn } from '../lib/data/account.svelte.ts';
@@ -159,7 +169,17 @@
   import { ticketKeyOf } from '../lib/data/ticket.ts';
   import { announcer } from '../lib/announce.svelte.ts';
   import { entryParts } from '../lib/frame/parts.ts';
+  import { labelTokens } from '@hubtask/design-system';
+  import { levelRows } from '../lib/data/levelrows.svelte.ts';
+  import { entryMark, levelColourIn, levelLooks, shapeIcon } from '../lib/entries/viewshow.ts';
+  import { childLevelOf, childrenProgressOf, parentFieldOf } from '../lib/entries/parentfield.ts';
+  import PartsList from '../lib/entries/PartsList.svelte';
+  import ParentEditor from '../lib/entries/ParentEditor.svelte';
+  import ParentPanel from '../lib/entries/ParentPanel.svelte';
+  import { live } from '../lib/data/live.svelte.ts';
+  import { withLevelNames } from '../lib/data/levels.ts';
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
+  import { humanise } from '../lib/i18n/messages.ts';
   import { languageName } from '../lib/i18n/locale.ts';
   import { renderProblem, type RenderedProblem } from '../lib/problem.ts';
   import { actionsOfHead } from '../lib/palette/actions.ts';
@@ -190,7 +210,7 @@
   /** The ticket's one deadline chip in the action bar (ET-6). */
   let deadlineChip = $state<DeadlineChip | undefined>(undefined);
   /** The sections a phone draws under the description instead of as a mark of their own. */
-  const PHONE_FOLDED = { task: ['entry-links', 'entry-affected'], ticket: ['entry-links', 'entry-files'] } as const;
+  const PHONE_FOLDED = { task: ['entry-parts', 'entry-links', 'entry-affected'], ticket: ['entry-links', 'entry-files'] } as const;
   /** The section the jump marks stand at; on a phone the one shown (§7). */
   let mark = $state('entry-description');
 
@@ -199,7 +219,7 @@
   // Read once, and `untrack` says the once is deliberate: `App.svelte` keys this view on the id,
   // so a different entry is a different component rather than the same one asking again. A
   // resource that followed the prop would be a second answer to which entry this screen is.
-  const entry = resource<WorkItem>(untrack(() => itemPath(id)));
+  const entry = resource<WorkItem>(untrack(() => itemPath(id, { withEstimate: true })));
   const history = resource<ActivityPage>(untrack(() => activityPath(id)));
 
   /** What the reader's last edit in place answered, held until a read of it lands (`entryShown`). */
@@ -289,13 +309,105 @@
    */
   const isCollectionArchived = $derived(collection !== undefined && archivalOf(collection) !== 'active');
   const hub = $derived(collection?.parent_id ? containers.find(collection.parent_id) : undefined);
+
+  /*
+   * The field *Parent* (scene #s7, UC-WRK-48 checks 1, 2 and 4): the tree parent is the trail's
+   * first read; a parent in another place is named with its hub and collection, read like the
+   * trail's own. Out of reach it is *Not available*, which carries no id to read.
+   */
+  const partOfCollection = $derived(item?.part_of?.available ? (item.part_of.collection_id ?? undefined) : undefined);
+  const partOfHub = $derived(item?.part_of?.available ? (item.part_of.hub_id ?? undefined) : undefined);
+  $effect(() => {
+    const wanted = partOfCollection;
+    if (!wanted) return;
+    return untrack(() => containers.openSingle(wanted));
+  });
+  $effect(() => {
+    const wanted = partOfHub;
+    if (!wanted) return;
+    return untrack(() => containers.openSingle(wanted));
+  });
+  const placeName = (collectionId: string, hubId?: string): string | undefined => {
+    const named = containers.find(collectionId)?.name;
+    const above = hubId ? containers.find(hubId)?.name : undefined;
+    return named && above ? `${above} › ${named}` : named;
+  };
+  const parentField = $derived(item ? parentFieldOf(item, ancestors.find((each) => each.id === item?.parent_id), placeName) : undefined);
+  // The levels by the reader's words: the place's ladder names its own, every other level the
+  // workspace's - a parent in another place stands on a level this ladder may not hold.
+  $effect(() => {
+    const at = hubIdOfTrail;
+    return untrack(() => levelRows.open(at));
+  });
+  const levelLooksHere = $derived.by(() => {
+    // A level this ladder does not hold wears what the ladders of the places read offer on it: the
+    // parent's own place among them, where the portfolio's Initiative wears its type's colour.
+    const colour = levelColourIn(entryTypes.all, labelTokens, containers.loadedCollections);
+    const everyLevel = levelLooks(levelRows.inUse.map((level) => ({ key: level.key, shape: level.shape })), levelRows.inUse, messages.locale, t, colour);
+    const ladder = levelLooks(collection?.structure?.settings.ladder ?? [], levelRows.inUse, messages.locale, t, colour);
+    return new Map([...everyLevel, ...ladder]);
+  });
+  /*
+   * *Change level* (UC-WRK-47 check 11): an item of the entry's ··· menu for each other level of its
+   * shape on this place's ladder, so none where the place has one level of it; online only, so
+   * offline each says why. A refusal names the levels by the reader's names.
+   */
+  // Only in a place with a ladder: a plain list draws no levels, as its rows draw none (scene #s6).
+  const levelLook = $derived(item?.level && (collection?.structure?.settings.ladder ?? []).length > 0 ? levelLooksHere.get(item.level) : undefined);
+  /** The entry's mark, the same function its row and its card draw by: before its title and on its key. */
+  const ownMark = $derived(item ? entryMark(entryTypes.all, item, levelLook) : undefined);
+  const levelChoices = $derived(
+    item ? (collection?.structure?.settings.ladder ?? []).filter((rung) => rung.shape === item?.type && rung.key !== item?.level).map((rung) => ({ id: rung.key, label: levelLooksHere.get(rung.key)?.name ?? rung.key })) : [],
+  );
+  const levelOffline = $derived(live.state === 'offline' ? t('app.level.change_offline') : undefined);
+  // A refusal is said as the menu's other refused acts say theirs, not under the Level row.
+  async function changeLevel(key: string) {
+    if (!item || levelOffline) return;
+    try {
+      await items.setLevel(item.id, key, item.version);
+      announcer.say(t('app.level.changed', { level: levelLooksHere.get(key)?.name ?? key }));
+    } catch (error) {
+      toast.show({ text: renderProblem(withLevelNames(error as never, (level: string) => levelLooksHere.get(level)?.name), messages).message, tone: 'danger' });
+    }
+  }
+  /*
+   * Giving and removing a parent in another place (UC-WRK-48 checks 1 and 5): for whoever may write
+   * an entry without a parent in its own list, among the entries on a level ranked above its own.
+   * Online only, as *Change level*; a refusal names the level.
+   */
+  const levelsAbove = $derived.by(() => {
+    const at = levelRows.inUse.findIndex((level) => level.key === item?.level);
+    return at > 0 ? levelRows.inUse.slice(0, at).map((level) => level.key) : [];
+  });
+  const partOfOffline = $derived(live.state === 'offline' ? t('app.level.parent_offline') : undefined);
+  let partOfFailure = $state<string | undefined>(undefined);
+  async function writePartOf(write: () => Promise<unknown>, said: string): Promise<boolean> {
+    if (partOfOffline) return false;
+    partOfFailure = undefined;
+    try {
+      await write();
+      announcer.say(said);
+      return true;
+    } catch (error) {
+      partOfFailure = renderProblem(withLevelNames(error as never, (level: string) => levelLooksHere.get(level)?.name), messages).message;
+      return false;
+    }
+  }
+  /**
+   * Removed, the parent's row and its pencil are gone and the field stands under *More fields*:
+   * focus goes to its *Add* there, or to that section's head while it is folded (WCAG 2.4.3).
+   */
+  async function clearPartOf(id: string, version: number) {
+    if (!(await writePartOf(() => items.clearPartOf(id, version), t('app.level.parent_cleared')))) return;
+    await tick();
+    const shown = (each: Element | null): each is HTMLElement => each instanceof HTMLElement && each.checkVisibility();
+    const add = [...document.querySelectorAll('[data-more-fields] [data-detail="parent"]')].find(shown);
+    const head = [...document.querySelectorAll('button[aria-controls$="-more-fields"]')].find(shown);
+    (add ?? head)?.focus();
+  }
   /** The entry's ticket key, `EINKAUF-42` (ADR-0094): what a mail subject quotes to reach it. */
   const ticketKey = $derived(ticketKeyOf(collection, item?.number));
 
-  async function copyTicketKey(key: string) {
-    await navigator.clipboard.writeText(key);
-    announcer.say(t('app.entries.ticket_key_copied', { key }));
-  }
   /** Whether the collection's structure in force gives this entry an amount (UC-WRK-25 check 2). */
   const offersAmount = $derived(
     item ? (collection?.structure?.settings?.fields?.[item.type]?.capabilities ?? []).includes('AMOUNT') : false,
@@ -394,6 +506,8 @@
     }));
   });
   const modulesOn = $derived(modulesHere(manifest.value?.modules_on, placeModules));
+  /** What a product's read may be asked of: only once the place answered, which may rule it out. */
+  const readsOn = $derived(placeModules === undefined ? [] : modulesOn);
   // An entry of a desk collection, not every entry where the module is on: a Scrum story beside
   // an ITIL desk has no requester, no promised times and no internal notes (UC-SVC-05).
   const isDeskEntry = $derived(
@@ -590,7 +704,14 @@
   const heldTypes = $derived(item ? offer.childTypes(item.type) : []);
   /** A level as a name standing on its own - a heading, a badge - by the name the collection gave it. */
   const typeName = (type: string) => offer.level(type).label;
-  const subtreeHeading = $derived(heldTypes.length === 1 ? typeName(heldTypes[0] ?? '') : t('app.item.children'));
+  // Scene #s7: the level the children stand on names them, *Sub-tasks*, where the entry's level
+  // holds one; the figures are the server's count for this reader, children and parts.
+  // The place's ladder says what its level holds here; the workspace's levels where it has none.
+  const placeLadder = $derived(collection?.structure?.settings.ladder ?? []);
+  const childLevel = $derived(childLevelOf(item?.level, placeLadder.some((rung) => rung.children) ? placeLadder : levelRows.inUse));
+  const subtreeHeading = $derived(
+    (childLevel ? levelLooksHere.get(childLevel)?.plural : undefined) ?? (heldTypes.length === 1 ? typeName(heldTypes[0] ?? '') : t('app.item.children')),
+  );
   let subtree = $state<EntryList | undefined>(undefined);
   let isSubtreeOpen = $state(true);
 
@@ -617,11 +738,23 @@
             level: actions?.levelOf(item),
           },
           t,
-        ).flatMap((each) => (each.id === 'copy-link' && phoneKeyCopy ? [each, { id: 'copy-key', label: t('app.entries.ticket_key', { key: phoneKeyCopy }) }] : [each]))
+        ).flatMap((each) => (each.id === 'elsewhere'
+          ? [each, ...(isWritable ? levelChoices : []).map((choice, position) => ({
+              id: `level:${choice.id}`,
+              label: t('app.level.change_to', { level: choice.label }),
+              disabledReason: each.disabledReason ?? levelOffline,
+              hasSeparatorBefore: position === 0,
+            }))]
+          : each.id === 'copy-link'
+          ? [
+              each,
+              // A note about the entry (UC-DOC-19 check 6), after its links and before what puts it away:
+              // where the reader writes in its hub; it does not write the entry.
+              ...(mayWriteNote ? [{ id: 'write-note', label: t('app.notes.write_note_about') }] : []),
+            ]
+          : [each]))
       : [],
   );
-  /** On a phone the key's copy is a row of the bar's ⋯ (the `deskentry` phone scene draws no icons under the head). */
-  const phoneKeyCopy = $derived(viewport.isCompact && !isInPane ? ticketKey : undefined);
   let actions = $state<EntryActions | undefined>(undefined);
   // The moves need the entry's level, which a page does not otherwise hold. It is read when the
   // reader reaches for the menu - its trigger in the head, the pane or the bar - as search reads a
@@ -687,8 +820,21 @@
   /** Who raised the ticket: the reply tab's words (ET-7). */
   const requesterName = $derived(isDeskEntry && item?.created_by ? accounts.nameOf(item.created_by) : undefined);
 
+  const mayWriteNote = $derived(
+    hub ? holds(people.roleOf({ hubId: hub.id }, actor.account?.id, roleOrder()) ?? undefined, 'WRITE_ITEMS').status === 'permitted' : false,
+  );
+  async function writeNote(itemId: string) {
+    try {
+      const note = await pages.writeNoteAbout(itemId);
+      onnavigate?.(`/pages/${note.id}`);
+    } catch (error) {
+      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+    }
+  }
+
   function chooseFromMenu(chosen: string) {
-    if (chosen === 'copy-key' && phoneKeyCopy) void copyTicketKey(phoneKeyCopy);
+    if (chosen === 'write-note' && item) void writeNote(item.id);
+    else if (chosen.startsWith('level:')) void changeLevel(chosen.slice('level:'.length));
     else if (item) void actions?.run(item, chosen);
   }
 
@@ -830,6 +976,24 @@
       : formatDateTime(value, messages.locale);
   }
 
+  // A status or a step the history keeps by its key is named as the entry's workflow names it.
+  $effect(() => untrack(() => workflows.open()));
+  const historyShapes = $derived(item ? shapesFor(workflows.list, item.collection_id, hubIdOfTrail, item.entry_type ?? 'task') : []);
+
+  /** A status or a step by its name, a comment as one: the reader never meets a key or an id. */
+  function workflowNamed(value: string | undefined, field: string): string | undefined {
+    if (value === undefined) return undefined;
+    if (field === 'status') return statusNamed(value, historyShapes, t);
+    if (field === 'step') return stepNamed(value, historyShapes, t);
+    return value;
+  }
+
+  /** A level the history keeps by its key, by the reader's name for it (UC-WRK-47 check 7). */
+  function levelNamed(value: string | undefined, field: string): string | undefined {
+    if (value === undefined || field !== 'level') return value;
+    return levelLooksHere.get(value)?.name ?? value;
+  }
+
   function detailOf(
     change: ReturnType<typeof changesOf>[number],
     zone: string | undefined = undefined,
@@ -837,8 +1001,10 @@
     // A field whose values the history does not keep says so and nothing else. A note is the
     // worked example, and looking for its text would be looking for what ADR-0017 kept out.
     if (change.isOpaque) return t('app.activity.changed');
-    const from = instantOf(fileOf(personOf(change.from, change.field), change.field), change.field, zone);
-    const to = instantOf(fileOf(personOf(change.to, change.field), change.field), change.field, zone);
+    // The sentence already says somebody commented; the comment's id answers nothing.
+    if (change.field === 'comment_id') return t(change.to !== undefined ? 'app.activity.comment_added' : 'app.activity.comment_removed');
+    const from = workflowNamed(levelNamed(instantOf(fileOf(personOf(change.from, change.field), change.field), change.field, zone), change.field), change.field);
+    const to = workflowNamed(levelNamed(instantOf(fileOf(personOf(change.to, change.field), change.field), change.field, zone), change.field), change.field);
     // Handing an entry from one person to another is one step with both sides, which is what the
     // model says a hand-over is (domain-model.md §3.5) rather than an unassignment and an
     // assignment that happen to be adjacent.
@@ -848,6 +1014,28 @@
     if (to !== undefined) return t('app.activity.set_to', { to });
     if (from !== undefined) return t('app.activity.cleared_from', { from });
     return t('app.activity.no_detail');
+  }
+
+  // A custom field is named by its definition, as its panel names it; any other field by its word.
+  function fieldWord(field: string): string {
+    const key = customFieldKeyOf(field);
+    if (key !== undefined) {
+      const all = item ? customFields.of(item.collection_id) : [];
+      return fieldName(all.find((definition) => definition.key === key), key);
+    }
+    return messages.has(fieldCode(field)) ? t(fieldCode(field)) : humanise(field);
+  }
+
+  /** A step's sentence; a workflow step says where it moved the entry. */
+  function sentenceOf(step: ActivityEntry, who: string | undefined, name: string | undefined): string {
+    const isReader = who === 'app.activity.actor_you';
+    const actorWord = name ?? t(who ?? 'app.activity.actor_someone');
+    const status = (step.change_set as Record<string, { to?: unknown } | undefined> | undefined)?.status?.to;
+    if (step.code === 'activity.item_step_taken' && typeof status === 'string') {
+      const named = statusNamed(status, historyShapes, t);
+      return isReader ? t('app.activity.step_taken_to_you', { status: named }) : t('app.activity.step_taken_to', { actor: actorWord, status: named });
+    }
+    return isReader && messages.has(`${step.code}_you`) ? t(`${step.code}_you`) : t(step.code, { actor: actorWord });
   }
 
   function stepOf(step: ActivityEntry): ActivityStep {
@@ -865,13 +1053,11 @@
       // renders as `humanise` makes of it — readable, never a key and never a blank.
       // The reader's own step in the second person ("Du hast …"): German conjugates the verb by
       // its subject, so "you" cannot be one more value of `{actor}`.
-      sentence: who === 'app.activity.actor_you' && messages.has(`${step.code}_you`)
-        ? t(`${step.code}_you`)
-        : t(step.code, { actor: name ?? t(who ?? 'app.activity.actor_someone') }),
+      sentence: sentenceOf(step, who, name),
       when: formatDateTime(step.occurred_at, messages.locale),
       at: step.occurred_at,
       changes: changesOf(step.change_set as Record<string, unknown>).map((change, _, all) => ({
-        field: change.field,
+        field: fieldWord(change.field),
         // The zone the step itself recorded, where it recorded one. A due date that moved from
         // Berlin to São Paulo says so on both sides, because both sides are in this one step.
         detail: detailOf(change, all.find((each) => each.field === 'due_time_zone')?.to),
@@ -988,6 +1174,8 @@
   const readOnlyReason = $derived(roleReason ?? frozenReason);
   /** Whether anything on this entry may be written: the role allows it and nothing is archived. */
   const isWritable = $derived(isChangeable && frozenReason === undefined);
+  /** Whether the reader may give or remove a parent in another place: an entry without a tree parent. */
+  const mayTakePartOf = $derived(item !== undefined && isWritable && !item.parent_id);
   const instanceId = $props.id();
   const readOnlyNoticeId = `item-${instanceId}-read-only`;
   const pausedNoticeId = `item-${instanceId}-paused`;
@@ -1096,6 +1284,11 @@
     keptEmpty = new Set([...baseRows.filter((row) => !row.isSet).map((row) => row.id), ...customShown.filter((row) => !isFieldSet(row)).map((row) => `field-${row.key}`)]);
     return { destroy: () => (keptEmpty = new Set()) };
   }
+  /** An estimate as the list's column writes it (#s6): points a number, a size its letter, hours with *h*. */
+  const estimateWord = (estimate: NonNullable<WorkItem['estimate']>) =>
+    estimate.unit === 'SIZE' ? (estimate.size ?? '')
+      : estimate.unit === 'HOURS' ? t('app.sprints.column_value', { value: new Intl.NumberFormat(messages.locale).format(estimate.value), unit: t('app.sprints.unit_short_HOURS') })
+        : new Intl.NumberFormat(messages.locale).format(estimate.value);
   const isEmptyRow = (rowId: string, isSet: boolean) => keptEmpty.has(rowId) || !isSet;
   /** Whether a base row stands among `which`: the set ones in *Details*, the empty ones under *More fields*. */
   const standsIn = (which: 'set' | 'empty', rowId: string) =>
@@ -1114,11 +1307,11 @@
       .filter((group) => group.rows.length > 0),
   );
   const emptyCustomRows = $derived(customShown.filter((row) => !isCustomSet(row) && isWritable && !row.readOnly));
-  const setCount = $derived(baseRows.filter((row) => row.isSet).length + customShown.filter(isFieldSet).length);
-  const emptyCount = $derived(baseRows.filter((row) => !row.isSet && !row.isReadOnly).length + emptyCustomRows.length);
+  const setCount = $derived(baseRows.filter((row) => row.isSet).length + customShown.filter(isFieldSet).length + (parentField ? 1 : 0) + (levelLook ? 1 : 0));
+  const emptyCount = $derived(baseRows.filter((row) => !row.isSet && !row.isReadOnly).length + emptyCustomRows.length + (mayTakePartOf && !item?.part_of ? 1 : 0));
   /** Whether *Details* holds a row: a value set there - or, while the type is unknown, why there are none. */
   const holdsDetails = $derived(
-    item !== undefined && (!(isTypeKnown && isTypeOffered) || baseRows.some((row) => standsIn('set', row.id)) || customShown.some((row) => !formSectionOf.has(row.key) && isCustomSet(row))),
+    item !== undefined && (!(isTypeKnown && isTypeOffered) || parentField !== undefined || levelLook !== undefined || baseRows.some((row) => standsIn('set', row.id)) || customShown.some((row) => !formSectionOf.has(row.key) && isCustomSet(row))),
   );
   /** The translation, open under the head once *Read in another language* was chosen. */
   let isTranslating = $state(false);
@@ -1147,6 +1340,9 @@
     return untrack(() => items.openSubtree(id));
   });
   const children = $derived(takesChildren ? items.childrenOf(id) : []);
+  // The server's figures stand over the children where there are any, else over the parts alone.
+  const subtreeProgress = $derived(item && children.length > 0 ? childrenProgressOf(item, children) : undefined);
+  const partsProgress = $derived(item?.progress && children.length === 0 && item.progress.total > 0 ? item.progress : undefined);
   /**
    * The title and the notes edited in place: drawn as text until they have focus, saved when the
    * reader leaves them or presses Enter in the title, restored by Escape. Only what moved is
@@ -1258,7 +1454,7 @@
       return 'written';
     } catch (error) {
       if ((error as { isVersionConflict?: boolean }).isVersionConflict) {
-        await engine.refresh<WorkItem>({ path: itemPath(id) });
+        await engine.refresh<WorkItem>({ path: itemPath(id, { withEstimate: true }) });
         if (!isLastTry) return 'stale';
       }
       const problem = error as { detailCode?: string };
@@ -1313,7 +1509,7 @@
       return;
     }
     inlineBase = { ...(inlineBase ?? base), ...('title' in edit ? { title: sent.title } : {}), ...('notes' in edit ? { notes: sent.notes } : {}) };
-    await engine.refresh<WorkItem>({ path: itemPath(item.id) });
+    await engine.refresh<WorkItem>({ path: itemPath(item.id, { withEstimate: true }) });
     await commitInline();
   }
 
@@ -1364,7 +1560,7 @@
     } catch (error) {
       overwriteFailure = renderProblem(error as never, messages);
       announcer.say(t('app.sync.meanwhile.not_written'));
-      if ((error as { isVersionConflict?: boolean }).isVersionConflict) await engine.refresh<WorkItem>({ path: itemPath(id) });
+      if ((error as { isVersionConflict?: boolean }).isVersionConflict) await engine.refresh<WorkItem>({ path: itemPath(id, { withEstimate: true }) });
       return;
     } finally {
       isOverwriting = false;
@@ -1437,9 +1633,9 @@
   const jumpMarks = $derived.by(() => {
     const marks = [
     ...(!isTypeKnown || carries('NOTES') ? [{ id: 'entry-description', label: t('app.entry.mark_description') }] : []),
-    ...(takesChildren ? [{ id: 'entry-parts', label: t('app.entry.mark_parts'), count: children.length > 0 ? `${children.filter((child) => child.completion?.is_completed).length}/${children.length}` : undefined }] : []),
+    ...(takesChildren ? [{ id: 'entry-parts', label: childLevel ? subtreeHeading : t('app.entry.mark_parts'), count: subtreeProgress ? t('app.view.progress', { done: String(subtreeProgress.done), total: String(subtreeProgress.total) }) : undefined }] : []),
     { id: 'entry-links', label: t('app.entry.mark_links'), count: linkCount ? String(linkCount) : undefined },
-    ...(modulesOn.includes('ASSETS') ? [{ id: 'entry-affected', label: t('app.entry.mark_affected'), count: affectedCount ? String(affectedCount) : undefined }] : []),
+    ...(readsOn.includes('ASSETS') ? [{ id: 'entry-affected', label: t('app.entry.mark_affected'), count: affectedCount ? String(affectedCount) : undefined }] : []),
     { id: 'entry-files', label: t('app.entry.mark_files'), count: attachmentCount ? String(attachmentCount) : undefined },
     { id: 'entry-conversation', label: t('app.entry.mark_conversation'), count: commentCount !== undefined ? String(commentCount) : undefined },
     ];
@@ -1451,36 +1647,60 @@
     return isDeskEntry ? [...shown.slice(-1), ...shown.slice(0, -1)] : shown;
   });
   /** The rail's sections (ET-1, ET-6): deadlines and *Einordnung* first on a ticket; a module switched off registers none (P-17). */
-  // A folded rail section says how many it holds (the scene's *Code 3*, *Approvals 0*): the
-  // section's own list read once more, first page only, so a long one says "20+".
+  // A folded rail section says how many it holds (the scene's *Code 3*): the section's own list
+  // read once more, first page only, so a long one says "20+"; one that holds nothing is not drawn.
   type Counted = { data?: readonly unknown[]; page?: { has_more?: boolean } };
   const codeRead = resource<Counted>(untrack(() => codeLinksPath(id)));
-  const goalsRead = resourceWhen<Counted>(() => (modulesOn.includes('GOALS') ? entryGoalsPath(id) : undefined));
-  const approvalsRead = resourceWhen<Counted>(() => (modulesOn.includes('SERVICE_DESK') ? entryApprovalsPath(id) : undefined));
+  const goalsRead = resourceWhen<Counted>(() => (readsOn.includes('GOALS') ? entryGoalsPath(id) : undefined));
+  const approvalsRead = resourceWhen<Counted>(() => (readsOn.includes('SERVICE_DESK') ? entryApprovalsPath(id) : undefined));
   function countOf(read: { state: ResourceState<Counted> }): string | undefined {
     if (read.state.status !== 'ready') return undefined;
     const rows = read.state.data.data ?? [];
     return read.state.data.page?.has_more ? `${rows.length}+` : String(rows.length);
   }
 
-  const railSections = $derived.by((): RailSection[] => {
-    const out: RailSection[] = [];
-    if (isDeskEntry) out.push({ id: 'deadlines', title: t('app.entry.rail_deadlines'), tile: { icon: 'clock', product: 'desk' } });
-    if (triageRows.length > 0 && carries('CUSTOM_FIELDS')) out.push({ id: 'triage', title: t('app.entry.rail_triage') });
-    if (holdsDetails) out.push({ id: 'details', title: t('app.entry.rail_details') });
-    if (isTypeKnown && isTypeOffered) for (const group of formGroups) out.push({ id: `form:${group.key}`, title: group.name });
-    if (isDeskEntry) out.push({ id: 'requester', title: t('app.entry.rail_requester') });
-    if (modulesOn.includes('SERVICE_DESK')) {
-      const count = countOf(approvalsRead);
-      out.push({ id: 'approvals', title: t('app.entry.rail_approvals'), count, isFolded: !isDeskEntry || count === '0' });
-    }
-    if (modulesOn.includes('TIME')) out.push({ id: 'time', title: t('app.entry.rail_time'), tile: { icon: 'timer', product: 'time' } });
-    if (modulesOn.includes('GOALS')) out.push({ id: 'goals', title: t('app.entry.rail_goals'), tile: { icon: 'flag', product: 'goals' }, count: countOf(goalsRead), isFolded: true });
-    if (isTypeKnown && isTypeOffered && emptyCount > 0) out.push({ id: 'more-fields', title: t('app.entry.rail_more'), count: String(emptyCount), isFolded: true });
-    out.push({ id: 'code', title: t('app.entry.rail_code'), count: countOf(codeRead), isFolded: true });
-    out.push({ id: 'origin', title: t('app.entry.rail_origin'), isFolded: true });
-    return out;
-  });
+  // What the rail's sections hold, read once more as their components read it (the engine shares
+  // the read): a section stands only where it holds something (`railSectionsOf`).
+  const slaRead = resourceWhen<Counted>(() => (isDeskEntry ? entrySlaPath(id) : undefined));
+  const requesterRead = resourceWhen<unknown>(() => (isDeskEntry ? `/items/${id}/requester` : undefined));
+  const provenanceRead = resource<ValueProvenanceList>(untrack(() => provenancePath(id)));
+  const RAIL_LOOKS: Partial<Record<string, Pick<RailSection, 'title' | 'tile'>>> = {
+    deadlines: { title: 'app.entry.rail_deadlines', tile: { icon: 'clock', product: 'desk' } },
+    triage: { title: 'app.entry.rail_triage' },
+    details: { title: 'app.entry.rail_details' },
+    requester: { title: 'app.entry.rail_requester' },
+    approvals: { title: 'app.entry.rail_approvals' },
+    time: { title: 'app.entry.rail_time', tile: { icon: 'timer', product: 'time' } },
+    goals: { title: 'app.entry.rail_goals', tile: { icon: 'flag', product: 'goals' } },
+    'more-fields': { title: 'app.entry.rail_more' },
+    code: { title: 'app.entry.rail_code' },
+    origin: { title: 'app.entry.rail_origin' },
+  };
+  const railSections = $derived.by((): RailSection[] =>
+    railSectionsOf({
+      isDeskEntry,
+      triageRows: carries('CUSTOM_FIELDS') ? triageRows.length : 0,
+      holdsDetails,
+      formGroups: isTypeKnown && isTypeOffered ? formGroups : [],
+      emptyFields: isTypeKnown && isTypeOffered ? emptyCount : 0,
+      modulesOn: readsOn,
+      deadlines: slaRead.state.status === 'ready' ? (slaRead.state.data.data ?? []).length : undefined,
+      hasRequester: requesterRead.state.status === 'ready',
+      approvals: countOf(approvalsRead),
+      goals: countOf(goalsRead),
+      code: countOf(codeRead),
+      hasOrigin: provenanceRead.state.status === 'ready' && aiFields(provenanceRead.state.data.data).length > 0,
+    }).map((place) => {
+      const look = RAIL_LOOKS[place.id];
+      return {
+        id: place.id,
+        title: place.name ?? t(look?.title ?? place.id),
+        ...(look?.tile ? { tile: look.tile } : {}),
+        ...(place.count !== undefined ? { count: place.count } : {}),
+        ...(place.isFolded !== undefined ? { isFolded: place.isFolded } : {}),
+      };
+    }),
+  );
 
   // On a phone the head draws no ⋯ of its own: its menu goes to the bar (ADR-0061 §1), as the
   // page head handed it over before.
@@ -1552,7 +1772,9 @@
         <Banner tone="info" icon="pause" title={t('app.entries.workflow_paused_title')}>{t('app.entries.workflow_paused_text')}</Banner>
       </div>
     {/if}
-    <!-- `data-tour`: where the tour points for "what an entry carries". -->
+    <!-- `data-tour`: where the tour points for "what an entry carries". In a place with levels the
+         level's symbol stands before the title (#s7), and a shape's name beside the key would say
+         less than it; a type of the workspace's own still stands there. -->
     <div class="head" data-tour="entry" data-celebrating={moment && moment.item.id === item.id ? '' : undefined}>
       {#if moment && moment.item.id === item.id}
         <CelebrationSlot current={moment} />
@@ -1565,8 +1787,9 @@
         <div class="cover-stripe" data-token={item.cover.color_token} aria-hidden="true"></div>
       {/if}
       <ObjectHead
-        objectKey={{ label: ticketKey ?? typeName(item.type), icon: isDeskEntry ? 'inbox' : 'square-check', product: isDeskEntry ? 'desk' : undefined, color: isDeskEntry ? undefined : 'brand' }}
-        type={{ label: itemType?.name ?? typeName(item.type) }}
+        objectKey={isDeskEntry ? { label: ticketKey ?? typeName(item.type), icon: 'inbox', product: 'desk' } : { label: ticketKey ?? typeName(item.type), icon: ownMark?.icon ?? 'square-check', color: ownMark?.colorToken ?? 'brand' }}
+        type={levelLook && !(itemType && !itemType.system) ? undefined : { label: itemType?.name ?? typeName(item.type) }}
+        mark={ownMark ? { icon: ownMark.icon, color: ownMark.colorToken } : undefined}
         meta={headMeta}
         title={item.title}
         {unsavedTitle}
@@ -1688,25 +1911,30 @@
         <!-- The whole subtree (decisions 6 and 7): the same tree the expanded list draws, one level
              down, with the line to type at its foot - the capture field in place (C-4). -->
         <div data-tour="levels">
-          <FoldingSection id="entry-parts" title={subtreeHeading} count={children.length > 0 ? `${children.filter((child) => child.completion?.is_completed).length}/${children.length}` : undefined} actions={partsActions}>
+          <FoldingSection id="entry-parts" title={subtreeHeading} count={subtreeProgress ? t('app.view.progress', { done: String(subtreeProgress.done), total: String(subtreeProgress.total) }) : undefined} progress={subtreeProgress} actions={partsActions}>
             {#if hasAi}
               <AiPlace {item} place="steps" proposals={proposalsAt('steps')} mayChange={isChangeable && !isCollectionArchived} onclose={closeProposal} />
             {/if}
-            <EntryList bind:this={subtree} collectionId={item.collection_id} root={item} rowLimit={8} isReadOnly={isCollectionArchived} readOnlyReason={isCollectionArchived ? readOnlyReason : undefined} readOnlyNoticeId={readOnlyNoticeId} {onnavigate} mayShare={mayShareHere} changeRefusal={changeRefusalOf} mayCreate={mayCreateHere} isAddedInPlace />
+            <EntryList bind:this={subtree} collectionId={item.collection_id} root={item} rowLimit={8} isReadOnly={isCollectionArchived} readOnlyReason={isCollectionArchived ? readOnlyReason : undefined} readOnlyNoticeId={readOnlyNoticeId} {onnavigate} mayShare={mayShareHere} changeRefusal={changeRefusalOf} mayCreate={mayCreateHere} isAddedInPlace lookOf={(key) => levelLooksHere.get(key)} />
             {#if mayCreateHere && !isCollectionArchived && item.collection_id}
               <div class="parts-capture" data-parts-capture>
-                <CaptureDialog inPlace={{ collectionId: item.collection_id, parentId: item.id, parentTitle: item.title, types: heldTypes, keepsOpen: true }} inPlaceLabel={heldTypes.length === 1 ? t('app.entries.add_named_in', { name: typeName(heldTypes[0] ?? ''), group: item.title }) : t('app.entries.add_in', { group: item.title })} />
+                <CaptureDialog inPlace={{ collectionId: item.collection_id, parentId: item.id, parentTitle: item.title, types: heldTypes, keepsOpen: true }} inPlaceLabel={childLevel && levelLooksHere.get(childLevel) ? t('app.entries.add_named_in', { name: levelLooksHere.get(childLevel)?.name ?? '', group: item.title }) : heldTypes.length === 1 ? t('app.entries.add_named_in', { name: typeName(heldTypes[0] ?? ''), group: item.title }) : t('app.entries.add_in', { group: item.title })} />
               </div>
             {/if}
           </FoldingSection>
         </div>
       {/if}
 
+      <!-- The parts in other places (UC-WRK-48 check 3): only where the server answers one. -->
+      {#if isTypeKnown}
+        {#key item.id}<PartsList itemId={item.id} section={{ id: 'entry-parts-elsewhere', title: t('app.level.parts') }} progress={partsProgress} lookOf={(level) => (level ? levelLooksHere.get(level) : undefined)} {onnavigate} />{/key}
+      {/if}
+
       <!-- Links from both sides, backlinks and what the notes mention (UC-PLN-01), grouped by
            relation. Keyed, so each entry reads its own. -->
       <section id="entry-links" class="plain" tabindex="-1">{#key item.id}<LinksSection {item} mayChange={isWritable} bind:count={linkCount} />{/key}</section>
       <!-- The configuration items it is about, where the assets module is on (UC-AST-09 check 6). -->
-      {#if modulesOn.includes('ASSETS')}
+      {#if readsOn.includes('ASSETS')}
         <section id="entry-affected" class="plain" tabindex="-1">{#key item.id}<AffectedCis itemId={item.id} mayChange={isWritable} bind:count={affectedCount} hubId={hub?.id} />{/key}</section>
       {/if}
       <!-- One place for files (ET-4): uploaded and linked together - the store's files by address
@@ -1767,10 +1995,6 @@
   {#snippet headTools()}
     {#if hasAi}<AiAsk {item} place="title" mayChange={isWritable} standing={standingAt('title')} ontranslate={() => (isTranslating = true)} />{/if}
     <IconButton icon="link" label={t('app.entry_menu.copy_link')} size="sm" tone="subtle" data-copy-link onclick={() => chooseFromMenu('copy-link')} />
-    {#if ticketKey}
-      {@const key = ticketKey}
-      <IconButton icon="copy" label={t('app.entries.ticket_key', { key })} size="sm" tone="subtle" onclick={() => void copyTicketKey(key)} />
-    {/if}
     <!-- The panel's switch, the way back: where an entry could open beside its list, *Side panel*
          opens this one there and every one after it (design-system.md §11.8). -->
     {#if !isInPane && viewport.isLarge && item?.collection_id}
@@ -1842,10 +2066,16 @@
         foldLabel={(title) => t('app.entry.fold', { title })}
         unfoldLabel={(title) => t('app.entry.unfold', { title })}
         allLabel={t('app.entry.all_properties', { count: String(setCount + railSections.length) })}
+        summary={viewport.isCompact && !isInPane ? phoneProperties : undefined}
         sheetTitle={t('app.entry.all_properties_title')}
         closeLabel={t('app.workflows.close')}
       />
     </div>
+  {/snippet}
+
+  <!-- #s7 at 390: the entry's place and its plan in view above *All properties*, the rest behind it. -->
+  {#snippet phoneProperties()}
+    <div class="rows" data-phone-properties>{@render detailRows('phone')}</div>
   {/snippet}
 
   {#snippet railSection(section: RailSection)}
@@ -1907,6 +2137,57 @@
 {#snippet labelsAsk()}
   {#if item}<AiAsk {item} place="labels" mayChange={isWritable} choices={aiChoices} standing={standingAt('labels')} />{/if}
 {/snippet}
+{#snippet levelField()}
+  {#if item && levelLook}
+    <LevelChip name={levelLook.name} shape={item.type} colorToken={levelLook.colorToken} />
+  {/if}
+{/snippet}
+{#snippet parentPanel()}
+  {#if item}
+    {@const current = item.part_of?.available ? (item.part_of.title ?? '') : undefined}
+    <ParentPanel
+      levelName={levelLooksHere.get(item.level ?? '')?.name ?? item.level ?? ''}
+      above={levelsAbove}
+      entryId={item.id}
+      collectionId={item.collection_id ?? ''}
+      {current}
+      offline={partOfOffline}
+      failure={partOfFailure}
+      onset={(parent) => { const id = item?.id; const version = item?.version; if (id && version !== undefined) void writePartOf(() => items.setPartOf(id, parent.id, version), t('app.level.parent_given', { title: parent.title })); }}
+      onclear={() => { const id = item?.id; const version = item?.version; if (id && version !== undefined) void clearPartOf(id, version); }}
+    />
+  {/if}
+{/snippet}
+{#snippet parentValue()}
+  <!-- #s7's chip whole, and for whoever may change a parent in another place the pencil after it,
+       on a line of its own where the rail is narrow. -->
+  <span class="parent-value">
+    {@render parentChip()}
+    {#if item && mayTakePartOf && item.part_of?.available}
+      <ParentEditor label={t('app.level.parent_change_of', { title: item.title })} title={t('app.level.parent')}>{@render parentPanel()}</ParentEditor>
+    {/if}
+  </span>
+{/snippet}
+{#snippet parentChip()}
+  {#if parentField?.variant === 'parent'}
+    {@const look = parentField.level ? levelLooksHere.get(parentField.level) : undefined}
+    {@const parentId = parentField.id}
+    <ParentChip
+      title={parentField.title}
+      icon={look?.icon ?? shapeIcon(parentField.type)}
+      colorToken={look?.colorToken}
+      place={parentField.place}
+      href={`/items/${parentId}`}
+      onOpen={onnavigate ? () => onnavigate?.(`/items/${parentId}`) : undefined}
+      isTrashed={parentField.isTrashed}
+      trashedLabel={t('app.level.parent_trashed')}
+      isHidden={parentField.isHidden}
+      hiddenLabel={t('app.level.hidden')}
+    />
+  {:else}
+    <ParentChip variant="not-available" title={t('app.level.not_available')} />
+  {/if}
+{/snippet}
 {#snippet labelChips()}
   <span class="chips">{#each carriedLabels as label (label.id)}<LabelChip name={label.name} colorToken={label.color_token} description={label.description} />{/each}</span>
 {/snippet}
@@ -1914,14 +2195,28 @@
   {#if item}<AiPlace {item} place="labels" proposals={proposalsAt('labels')} mayChange={isWritable} onclose={closeProposal} />{/if}
 {/snippet}
 
-{#snippet detailRows(which: 'set' | 'empty')}
+{#snippet detailRows(which: 'set' | 'empty' | 'phone')}
   {#if item}
-            {#if standsIn(which, 'assignee') && (carries('ASSIGNMENT') || carries('MEMBERS'))}
+            {@const among = which === 'phone' ? 'set' : which}
+            {#if which !== 'empty' && parentField}
+              <DetailRow id="parent" label={t('app.level.parent')} isWideValue value={parentField.variant === 'parent' ? (parentField.place ? t('app.level.parent_elsewhere', { title: parentField.title, place: parentField.place }) : parentField.title) : t('app.level.not_available')} shown={parentValue} isReadOnly>
+                {#snippet children()}{/snippet}
+              </DetailRow>
+            {/if}
+            {#if which === 'empty' && mayTakePartOf && !item.part_of}
+              <DetailRow id="parent" label={t('app.level.parent')}>{@render parentPanel()}</DetailRow>
+            {/if}
+            {#if which !== 'empty' && item.level && levelLook}
+              <DetailRow id="level" label={t('app.level.level')} value={levelLook.name} shown={levelField} isReadOnly>
+                {#snippet children()}{/snippet}
+              </DetailRow>
+            {/if}
+            {#if standsIn(among, 'assignee') && (carries('ASSIGNMENT') || carries('MEMBERS'))}
               <DetailRow id="assignee" label={t('app.people.assignee')} value={item.assignee_id ? (accounts.nameOf(item.assignee_id) ?? t('app.people.unnamed')) : undefined} isReadOnly={!isWritable}>
                 <AssigneePanel {item} path={peoplePath} />
               </DetailRow>
             {/if}
-            {#if standsIn(which, 'due') && carries('DUE_DATE')}
+            {#if standsIn(among, 'due') && carries('DUE_DATE')}
               <!-- One row, because `DuePanel` is one editor: it writes the start and the due
                    together, and two rows opening it showed the reader the other date wherever
                    they pressed. -->
@@ -1929,6 +2224,13 @@
                 <DuePanel {item} />
               </DetailRow>
             {/if}
+            {#if which !== 'empty' && item.estimate}
+              <!-- #s7's *Points 5*: answered only where the hub uses Estimates; set where sprints are planned. -->
+              <DetailRow id="estimate" label={t('app.list.col_estimate')} value={estimateWord(item.estimate)} isReadOnly>
+                {#snippet children()}{/snippet}
+              </DetailRow>
+            {/if}
+            {#if which !== 'phone'}
             {#if standsIn(which, 'amount') && offersAmount}
               <DetailRow id="amount" label={t('app.entries.amount_label')} value={item.amount ?? undefined} isReadOnly={!isChangeable}>
                 <AmountPanel {item} disabledReason={frozenReason} />
@@ -1996,6 +2298,7 @@
               {#each customShown.filter((row) => !formSectionOf.has(row.key) && isCustomSet(row)) as row (row.definition.id)}{@render fieldRow(row)}{/each}
             {:else}
               {#each emptyCustomRows as row (row.definition.id)}{@render fieldRow(row)}{/each}
+            {/if}
             {/if}
   {/if}
 {/snippet}
@@ -2101,6 +2404,7 @@
     .entry-main[data-show] > [data-tour='levels'] { display: none; }
     .entry-main[data-show='entry-description'] > :global(#entry-description),
     .entry-main[data-show='entry-parts'] > [data-tour='levels'],
+    .entry-main[data-show='entry-parts'] > :global(#entry-parts-elsewhere),
     .entry-main[data-show='entry-links'] > :global(#entry-links),
     .entry-main[data-show='entry-affected'] > :global(#entry-affected),
     .entry-main[data-show='entry-files'] > :global(#entry-files),
@@ -2108,9 +2412,13 @@
     .entry-main[data-show='entry-description'] > :global(#entry-links),
     .entry-main[data-show='entry-description'][data-kind='task'] > :global(#entry-affected),
     .entry-main[data-show='entry-description'][data-kind='ticket'] > :global(#entry-files) { display: flex; }
+    /* #s7: a task's parts stand as its checklist under the properties, whichever section shows. */
+    .entry-main[data-kind='task'] > [data-tour='levels'],
+    .entry-main[data-kind='task'] > :global(#entry-parts-elsewhere) { display: flex; order: -1; }
   }
 
   .failure { margin: 0; color: var(--text-danger); font-size: var(--fs-075); max-width: 64ch; }
+  .parent-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050); min-inline-size: 0; }
 
   /* What is missing and why, where the rows would be. Inside the fold's padding, because it
      stands in for the rows rather than beside them. */

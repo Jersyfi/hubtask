@@ -6,6 +6,8 @@ package work
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -21,9 +23,11 @@ import (
 
 // trashStore answers what is in the trash, and records what it was asked.
 type trashStore struct {
-	page       repository.TrashPage
-	asked      repository.Page
-	askedKind  domain.TrashKind
+	page      repository.TrashPage
+	asked     repository.Page
+	askedKind domain.TrashKind
+	// askedFor is the reader the store narrowed the owned kinds to.
+	askedFor   shared.ID
 	listErr    error
 	subtree    []shared.ID
 	purgedItem []shared.ID
@@ -33,8 +37,8 @@ type trashStore struct {
 	askedBatches []shared.ID
 }
 
-func (s *trashStore) List(_ context.Context, page repository.Page, kind domain.TrashKind) (repository.TrashPage, error) {
-	s.asked, s.askedKind = page, kind
+func (s *trashStore) List(_ context.Context, page repository.Page, kind domain.TrashKind, reader shared.ID) (repository.TrashPage, error) {
+	s.asked, s.askedKind, s.askedFor = page, kind, reader
 	if s.listErr != nil {
 		return repository.TrashPage{}, s.listErr
 	}
@@ -571,6 +575,9 @@ func TestTheTrashIsNarrowedToOneKindOrRefusesAnUnknownOne(t *testing.T) {
 	if store.askedKind != domain.TrashPageKind {
 		t.Errorf("the store was asked for %q, want PAGE", store.askedKind)
 	}
+	if store.askedFor != itemActor().AccountID {
+		t.Errorf("the store narrowed to %s, want the caller: a private dashboard is listed to its owner alone", store.askedFor)
+	}
 	_, err := handler.Execute(t.Context(), itemActor(), ListTrashQuery{Kind: "PAGES"})
 	if !errors.Is(err, shared.ErrValidation) {
 		t.Errorf("an unknown kind answered %v, want a validation error", err)
@@ -626,5 +633,77 @@ func TestATrashedPageOrBoardIsHeldByItsHubOrItsContributors(t *testing.T) {
 				t.Errorf("the board held = %v, want %v", got, c.board)
 			}
 		})
+	}
+}
+
+// The one trash narrows a trashed goal, dashboard, release and sprint by their place as their own
+// endpoints do: a goal, a dashboard and a release on their hub, a workspace goal at the workspace,
+// a sprint in its collection; what sits where the reader reads nothing is left out.
+func TestTheOneTrashNarrowsTheOtherKindsByTheirPlace(t *testing.T) {
+	var (
+		closedHub        = shared.MustParseID("0192f000-0000-7000-8000-0000000006a1")
+		closedCollection = shared.MustParseID("0192f000-0000-7000-8000-0000000006a2")
+		id               = func(n int) shared.ID {
+			return shared.MustParseID(fmt.Sprintf("0192f000-0000-7000-8000-0000000006%02d", n))
+		}
+	)
+	entries := []domain.TrashEntry{
+		trashEntry(domain.TrashGoalKind, id(1), hubID, "", "GOAL"),
+		trashEntry(domain.TrashGoalKind, id(2), closedHub, "", "GOAL"),
+		trashEntry(domain.TrashGoalKind, id(3), "", "", "GOAL"),
+		trashEntry(domain.TrashDashboardKind, id(4), hubID, "", "DASHBOARD"),
+		trashEntry(domain.TrashDashboardKind, id(5), closedHub, "", "DASHBOARD"),
+		trashEntry(domain.TrashReleaseKind, id(6), hubID, "", "RELEASE"),
+		trashEntry(domain.TrashReleaseKind, id(7), closedHub, "", "RELEASE"),
+		trashEntry(domain.TrashSprintKind, id(8), hubID, collectionID, "SPRINT"),
+		trashEntry(domain.TrashSprintKind, id(9), closedHub, closedCollection, "SPRINT"),
+	}
+	handler, _, permitted := newTrashReader(entries...)
+	permitted.permit = map[shared.ID]bool{hubID: true, collectionID: true}
+
+	listing, err := handler.Execute(t.Context(), itemActor(), ListTrashQuery{})
+	if err != nil {
+		t.Fatalf("reading the trash was refused: %v", err)
+	}
+	var got []shared.ID
+	for _, entry := range listing.Entries {
+		got = append(got, entry.ID)
+	}
+	if want := []shared.ID{id(1), id(4), id(6), id(8)}; !slices.Equal(got, want) {
+		t.Errorf("the trash lists %v, want %v", got, want)
+	}
+	for i, path := range permitted.asked {
+		want := []identity.Scope{identity.TenantScope()}
+		if !entries[i].HubID.IsZero() {
+			want = append(want, identity.HubScope(entries[i].HubID))
+		}
+		if !entries[i].CollectionID.IsZero() {
+			want = append(want, identity.CollectionScope(entries[i].CollectionID))
+		}
+		if !slices.Equal(path, want) {
+			t.Errorf("%s %s was judged at %v, want %v", entries[i].Kind, entries[i].ID, path, want)
+		}
+	}
+}
+
+// A time record in the trash is its person's alone, and the store lists it to them alone: a member
+// of one hub only, who reads nothing at the workspace, still finds their own records, with the
+// trash's token scope. Without that scope none is listed.
+func TestAHubOnlyMemberFindsTheirOwnTrashedTimeRecords(t *testing.T) {
+	record := shared.MustParseID("0192f000-0000-7000-8000-0000000007a1")
+	handler, _, permitted := newTrashReader(trashEntry(domain.TrashTimeRecordKind, record, "", "", "TIME_RECORD"))
+	permitted.permit = map[shared.ID]bool{hubID: true}
+	member := itemActor()
+	member.Scopes = []string{trashRead}
+
+	listing, err := handler.Execute(t.Context(), member, ListTrashQuery{})
+	if err != nil {
+		t.Fatalf("reading the trash was refused: %v", err)
+	}
+	if len(listing.Entries) != 1 || listing.Entries[0].ID != record {
+		t.Errorf("the trash lists %+v, want the member's own record", listing.Entries)
+	}
+	if listing, err = handler.Execute(t.Context(), itemActor(), ListTrashQuery{}); err != nil || len(listing.Entries) != 0 {
+		t.Errorf("without the trash's scope the trash lists %+v (%v), want nothing", listing.Entries, err)
 	}
 }

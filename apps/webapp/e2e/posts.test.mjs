@@ -22,6 +22,11 @@
 //
 // A post's pictures and files open the one viewer as a page's do (UC-MED-05/2); that only those the
 // post is for read them is proven by Posts_test.go.
+//
+// Every walk here runs in a hub that uses Posts and not the Wiki: Posts needs nothing but the base's
+// notes (UC-WRK-50 check 5, UC-DOC-17 check 8, UC-DOC-18 check 7), with Posts_test.go proving the
+// server's half. A reader opens a post's settings history from the page's ⋯ (UC-WRK-50 check 19),
+// PostHistory_test.go proving that only those the post is for read it.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,6 +37,7 @@ import { chromium } from 'playwright';
 
 import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -67,7 +73,7 @@ function hubPosts() {
  * A tab whose server keeps the hub's posts. `writer` decides whether the reader writes in the hub,
  * `wide` whether every member of the workspace reads it.
  */
-async function opened(browser, { width = 1280, isPhone = false, modulesOn = ['KNOWLEDGE', 'POSTS'], writer = false, wide = false, rows = hubPosts(), replies = [], words = {}, media = () => undefined } = {}) {
+async function opened(browser, { width = 1280, isPhone = false, modulesOn = ['POSTS'], writer = false, wide = false, rows = hubPosts(), replies = [], words = {}, media = () => undefined, histories = {} } = {}) {
   const written = [];
   const kept = new Map(rows.map((each) => [each.page_id, structuredClone(each)]));
   const bodies = new Map(Object.entries(words));
@@ -136,6 +142,7 @@ async function opened(browser, { width = 1280, isPhone = false, modulesOn = ['KN
         if (!writer) return route.fulfill({ status: 403, contentType: 'application/problem+json', body: JSON.stringify({ status: 403, code: 'forbidden', detail_code: 'posts.writers_only' }) });
         return route.fulfill({ json: { confirmed: 21, audience: 45, confirm_by: one.confirm_by, may_remind: true, overdue: false, confirmed_ids: [OTHER.id] } });
       }
+      if (below === 'history' && method === 'GET') return route.fulfill({ json: histories[one.page_id] ?? empty });
       if (below === 'replies' && method === 'GET') return route.fulfill({ json: { data: thread } });
       if (below === 'replies' && method === 'POST') {
         const reply = { id: id(60 + thread.length), page_id: one.page_id, author_id: ACCOUNT.id, created_at: new Date().toISOString(), deleted: false, reactions: [], parent_id: null, ...request.postDataJSON() };
@@ -212,6 +219,8 @@ test("a hub's overview has its posts' tile where posts are on, and none where th
     await tile.waitFor({ timeout: 15_000 });
     assert.match(await tile.innerText(), /^Posts\s+1\s+unread\s+Monday release$/u);
     assert.equal(await tile.locator('a').getAttribute('href'), `/hubs/${HUB.id}/posts`);
+    // A product has one colour wherever it stands: the posts' tile wears their sidebar row's red.
+    assert.equal(await tile.locator('[data-token]').first().getAttribute('data-token'), 'red', 'the posts\' tile is not drawn in their sidebar row\'s colour');
     assert.deepEqual(on.failures, []);
     await on.close();
 
@@ -297,10 +306,10 @@ test('who sees it offers everyone in the workspace only where all read the hub, 
       const panel = page.locator('[data-post-publish]');
       const audience = panel.getByLabel('Who sees it');
       await audience.waitFor({ timeout: 5_000 });
-      const offered = await audience.locator('option').allTextContents();
+      const offered = await labelsOffered(audience);
       assert.deepEqual(offered.map((each) => each.trim()), [wide ? 'Everyone in the workspace' : `Everyone who reads ${HUB.name}`, 'Selected groups']);
       if (!wide) {
-        await audience.selectOption('GROUPS');
+        await choose(audience, 'GROUPS');
         await panel.getByRole('group', { name: 'Groups' }).getByLabel(GROUP.name).check();
         await panel.getByLabel('Notify').uncheck();
         await panel.locator('[data-post-publish-go]').click();
@@ -353,7 +362,7 @@ test("a writer's list: featured on top, scheduled ones for writers only, unread,
     await narrowed('By me', [id(3)]);
     await narrowed('Scheduled', [id(5)]);
     await narrowed('All', [id(40), id(5), id(1), id(3)]);
-    await page.locator('[data-posts-labels] select').selectOption('Security');
+    await choose(page.locator('[data-posts-labels] [role="combobox"]'), 'Security');
     for (let tries = 0; tries < 50 && (await cards()).length !== 1; tries++) await page.waitForTimeout(100);
     assert.deepEqual(await cards(), [id(40)]);
     assert.deepEqual(failures, []);
@@ -826,12 +835,49 @@ test('with posts off there is no Posts row and its home says so (UC-INS-21/4)', 
     const { page, failures, close } = await opened(browser, { modulesOn: ['KNOWLEDGE'] });
     await page.goto(`${served.origin}/`);
     const products = page.locator('aside.sidenav').getByRole('region', { name: 'Products' });
-    await products.getByRole('treeitem', { name: 'Pages' }).waitFor({ timeout: 15_000 });
+    await products.getByRole('treeitem', { name: 'Wiki' }).waitFor({ timeout: 15_000 });
     assert.equal(await products.getByRole('treeitem', { name: 'Posts' }).count(), 0);
     await page.goto(`${served.origin}/posts`);
     await page.locator('[data-module-off-note]').waitFor({ timeout: 15_000 });
     assert.deepEqual(failures, []);
     await close();
+  } finally {
+    await browser.close();
+  }
+});
+
+// UC-WRK-50 check 19: a reader who does not write opens the post's settings history from the
+// page's ⋯ - who made, changed and published it, the audience and the days by their words.
+test('a reader opens a post\'s settings history from the page\'s menu, in words', async () => {
+  const browser = await chromium.launch();
+  try {
+    const [shown] = hubPosts();
+    const step = (n, action, actor, changes) => ({ id: id(80 + n), action, actor: { type: 'USER', id: actor.id }, occurred_at: ago(n), changes });
+    const confirmBy = '2026-12-18T12:00:00Z';
+    const histories = { [shown.page_id]: { data: [
+      step(1, 'post.published', OTHER, [{ field: 'audience', to: 'GROUPS' }, { field: 'confirm_by', to: confirmBy }, { field: 'featured_until', to: null }, { field: 'publish_at', to: null }]),
+      step(2, 'post.created', OTHER, [{ field: 'audience', to: 'HUB' }, { field: 'confirm_by', to: null }, { field: 'featured_until', to: null }, { field: 'publish_at', to: null }]),
+    ], page: { next_cursor: null, has_more: false } } };
+    const { page, failures, close } = await opened(browser, { histories });
+    try {
+      await page.goto(`${served.origin}/posts/${shown.page_id}`);
+      await page.getByRole('button', { name: 'More for this page' }).click();
+      await page.getByRole('menuitem', { name: 'Settings history' }).click();
+      const told = page.getByRole('dialog', { name: 'Settings history' }).getByRole('list', { name: `History of ${shown.title}` });
+      await told.waitFor({ timeout: 10_000 });
+      const steps = await told.getByRole('listitem').evaluateAll((all) => all.map((each) => [
+        each.querySelector('p')?.textContent?.trim(),
+        [...each.querySelectorAll('dt')].map((term) => `${term.textContent?.trim()}: ${term.nextElementSibling?.textContent?.trim()}`),
+      ]));
+      const day = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(confirmBy));
+      assert.deepEqual(steps, [
+        ['Mara Lind published the post', ['Who sees it: set to Selected groups', `Confirm by: set to ${day}`]],
+        ['Mara Lind created the post', [`Who sees it: set to Everyone who reads ${HUB.name}`]],
+      ]);
+      assert.deepEqual(failures, []);
+    } finally {
+      await close();
+    }
   } finally {
     await browser.close();
   }

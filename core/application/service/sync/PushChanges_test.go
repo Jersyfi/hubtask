@@ -463,3 +463,31 @@ func TestAPushAnswerCarriesNoHiddenMark(t *testing.T) {
 		t.Error("the use case's own answer was changed in place")
 	}
 }
+
+// contract.md §16: a pushed create carries the entry's level to the use case as sent; one naming a
+// parent in another place is refused sync.field_not_mergeable and performs nothing.
+func TestAPushedCreateTakesALevelAndNoParentInAnotherPlace(t *testing.T) {
+	f := pushing(t)
+	leveled := creation(opA)
+	leveled.Payload["level"] = "epic"
+	response, err := f.push.Push(t.Context(), pusher(), PushRequest{
+		DeviceID: device, Platform: "hubctl", Mutations: []Mutation{leveled},
+	})
+	if err != nil || len(f.catalogue.calls) != 1 || f.catalogue.calls[0].in["level"] != "epic" {
+		t.Fatalf("the level did not reach the create: %v %+v", err, response.Results)
+	}
+
+	f = pushing(t)
+	parted := creation(opA)
+	parted.Payload["part_of_id"] = itemX.String()
+	response, err = f.push.Push(t.Context(), pusher(), PushRequest{
+		DeviceID: device, Platform: "hubctl", Mutations: []Mutation{parted},
+	})
+	if err != nil {
+		t.Fatalf("pushing: %v", err)
+	}
+	if len(response.Results) != 1 || response.Results[0].Result != domain.Rejected ||
+		response.Results[0].Error.MessageCode != "sync.field_not_mergeable" || len(f.catalogue.calls) != 0 {
+		t.Errorf("a create naming part_of_id answered %+v after %d calls", response.Results, len(f.catalogue.calls))
+	}
+}

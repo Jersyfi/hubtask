@@ -770,7 +770,7 @@
 
   /* A thumb's target (design-system.md §9) where the list is the bottom sheet. */
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (width < 600px) {
+  @media (pointer: coarse), (width < 600px) {
     .option { min-block-size: var(--layout-target); align-items: center; }
   }
 
@@ -783,8 +783,8 @@
     inline-size: var(--sp-250);
     block-size: var(--sp-250);
     margin-block-start: calc((1lh - var(--sp-250)) / 2);
-    border: var(--bw-thick) solid var(--border-strong);
-    border-radius: var(--r-xs);
+    border: var(--bw-thick) solid var(--border-default);
+    border-radius: var(--r-sm);
     background: var(--bg-surface);
     color: var(--text-inverse);
   }

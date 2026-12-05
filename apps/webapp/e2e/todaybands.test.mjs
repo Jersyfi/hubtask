@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Today's product bands (user-experience.md §3.3, UC-WRK-34 check 8): *Needs your answer* and
-// *Waiting for your yes* where the service desk is on - the latter with page reviews where pages
-// are on -, *Time today* where time is on, *Sprint* where planning is on, each fed by its
-// product's own read, and none - nor its read - where the module is off. Walked at desk and phone
-// width, light and dark.
+// Today's product bands (user-experience.md §3.3, UC-WRK-34 check 8): *Needs your answer* where
+// the service desk is on, *Waiting for your yes* with its approvals where Workflows is on, with or
+// without the desk (UC-WRK-50 check 15) - and with page reviews where pages are on -, *Time today*
+// where time is on, *Sprint* where planning is on, each fed by its product's own read, and none -
+// nor its read - where the module is off. Walked at desk and phone width, light and dark.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 
-import { PERMISSIONS, fallback } from './fixture.mjs';
+import { PERMISSIONS, fallback, modulesAt } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -73,8 +73,8 @@ function stubFor({ modulesOn, asked, decided, twoHubs = false }) {
     }
     if (path.endsWith(`/api/v1/items/${DESK_ENTRY.id}/sla`)) return route.fulfill({ json: { data: [SLA_GOAL] } });
     if (path.endsWith(`/api/v1/items/${SOONER.id}/sla`)) return route.fulfill({ json: { data: [SOONER_GOAL] } });
-    if (path.endsWith(`/api/v1/containers/${HUB_2.id}/modules`)) return route.fulfill({ json: { modules_on: modulesOn } });
-    if (path.endsWith(`/api/v1/containers/${HUB.id}/modules`)) return route.fulfill({ json: { modules_on: modulesOn } });
+    if (path.endsWith(`/api/v1/containers/${HUB_2.id}/modules`)) return route.fulfill({ json: modulesAt(modulesOn) });
+    if (path.endsWith(`/api/v1/containers/${HUB.id}/modules`)) return route.fulfill({ json: modulesAt(modulesOn) });
     if (path.endsWith(`/api/v1/hubs/${HUB.id}/pages`)) {
       asked.push('pages');
       return route.fulfill({ json: { data: [REVIEW] } });
@@ -155,11 +155,12 @@ async function open(browser, { width, scheme = 'light', modulesOn, twoHubs = fal
   return { page, failures, asked, decided, close: () => context.close() };
 }
 
-// The scheme changes no row or box asserted here: each width once, in one of them.
+// The scheme changes no row or box asserted here: each width once, in one of them. The desk is
+// never on without Workflows, which holds the approvals (`Key.Needs` in `module/Module.go`).
 for (const [width, scheme] of [[1280, 'light'], [375, 'dark']]) {
   test(`chromium ${width} px, ${scheme}: the desk's and time's bands stand on Today where they are on`, async (t) => {
     const browser = await sharedChromium(t);
-    const { page, failures, decided, close } = await open(browser, { width, scheme, modulesOn: ['SERVICE_DESK', 'TIME'] });
+    const { page, failures, decided, close } = await open(browser, { width, scheme, modulesOn: ['SERVICE_DESK', 'WORKFLOWS', 'TIME'] });
     t.after(close);
 
     // The approval waits in *Needs you*, one row and one act; the card counts it.
@@ -191,6 +192,18 @@ for (const [width, scheme] of [[1280, 'light'], [375, 'dark']]) {
     assert.deepEqual(failures, []);
   });
 }
+
+// Approvals are Workflows': without the desk the approval waits on Today and the row counts it.
+test('chromium 1280 px: with Workflows on and the desk off, the approval waits on Today (UC-WRK-50 check 15)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, asked, close } = await open(browser, { width: 1280, modulesOn: ['WORKFLOWS'] });
+  t.after(close);
+  const yes = page.getByRole('region', { name: 'Needs you' });
+  await yes.getByText('#42 New laptop for the design team').waitFor({ timeout: 10_000 });
+  await waitingRowOf(page).filter({ has: page.locator('.figure', { hasText: /^1$/u }) }).waitFor({ timeout: 10_000 });
+  assert.equal(asked.includes('desk'), false, 'the desk was asked while it is off');
+  assert.deepEqual(failures, []);
+});
 
 test('chromium 1280 px: with the products off, Today draws no product band and asks no product read', async (t) => {
   const browser = await sharedChromium(t);
@@ -235,7 +248,7 @@ for (const [width, scheme] of [[1280, 'dark'], [375, 'light']]) {
 for (const [width, scheme] of [[1280, 'light'], [375, 'dark']]) {
   test(`chromium ${width} px, ${scheme}: Needs your answer, a page review and the Sprint stand on Today`, async (t) => {
     const browser = await sharedChromium(t);
-    const { page, failures, asked, close } = await open(browser, { width, scheme, modulesOn: ['SERVICE_DESK', 'KNOWLEDGE', 'PLANNING'] });
+    const { page, failures, asked, close } = await open(browser, { width, scheme, modulesOn: ['SERVICE_DESK', 'WORKFLOWS', 'KNOWLEDGE', 'PLANNING'] });
     t.after(close);
 
     const desk = page.getByRole('region', { name: 'Needs you' });
@@ -282,7 +295,7 @@ for (const [width, scheme] of [[1280, 'light'], [375, 'dark']]) {
 // above the first hub's, although the navigation draws the first hub first.
 test('chromium 1280 px: Needs your answer puts the entry due soonest first across hubs', async (t) => {
   const browser = await sharedChromium(t);
-  const { page, failures, close } = await open(browser, { width: 1280, modulesOn: ['SERVICE_DESK'], twoHubs: true });
+  const { page, failures, close } = await open(browser, { width: 1280, modulesOn: ['SERVICE_DESK', 'WORKFLOWS'], twoHubs: true });
   t.after(close);
   const desk = page.getByRole('region', { name: 'Needs you' });
   await desk.getByRole('link', { name: DESK_ENTRY.title }).waitFor({ timeout: 10_000 });

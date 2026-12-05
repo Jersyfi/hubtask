@@ -44,6 +44,13 @@ class Buckets {
     });
   }
 
+  /** The columns as the server holds them now, read past the cache: what `columns:add` just made. */
+  async read(collectionId: string): Promise<readonly Bucket[]> {
+    const answer = await engine.refresh<readonly Bucket[]>({ path: bucketsPath(collectionId) });
+    if (answer.status === 'failed') throw answer.error;
+    return answer.status === 'ready' ? answer.data : [];
+  }
+
   async create(
     collectionId: string,
     body: { name: string; wip_limit?: number | null; is_done_bucket?: boolean },
@@ -109,6 +116,20 @@ export const boardLevels = {
   async switchTo(collectionId: string, to: 'NONE' | 'COLUMNS', dryRun: boolean): Promise<BoardSwitch> {
     return engine.mutate<BoardSwitch>('POST', `/containers/${collectionId}/board:switch`, { to, dry_run: dryRun }, {
       ...(dryRun ? {} : { idempotencyKey: crypto.randomUUID() }),
+      invalidates: TOUCHES,
+    });
+  },
+  /** `columns:add`: an open and a done column, the entries placed in them; the stages are written after. */
+  async addColumns(collectionId: string): Promise<void> {
+    await engine.mutate<unknown>('POST', `/containers/${collectionId}/columns:add`, undefined, {
+      idempotencyKey: crypto.randomUUID(),
+      invalidates: TOUCHES,
+    });
+  },
+  /** `columns:remove`: every column off, each entry keeping whether it is done. */
+  async removeColumns(collectionId: string): Promise<void> {
+    await engine.mutate<unknown>('POST', `/containers/${collectionId}/columns:remove`, undefined, {
+      idempotencyKey: crypto.randomUUID(),
       invalidates: TOUCHES,
     });
   },

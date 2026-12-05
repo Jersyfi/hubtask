@@ -155,7 +155,7 @@ test('chromium: the intake is set up, read and used in the places it reaches', {
 
     // An entry's ticket key, above its title.
     await page.goto(`${served.origin}/items/${ITEMS[0].id}`);
-    await page.getByRole('button', { name: 'Copy the key KITCHEN-31' }).waitFor({ timeout: 10_000 });
+    await page.getByText('KITCHEN-31', { exact: true }).first().waitFor({ timeout: 10_000 });
 
     assert.deepEqual(failures, []);
   } finally {

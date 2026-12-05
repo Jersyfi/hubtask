@@ -7,7 +7,9 @@
 // name the statuses they show, the statuses no column shows stand folded in *Ohne Spalte*; a drop
 // several steps reach asks which (`CHOOSE`); a column a carried card may not enter dims with its
 // reason; the done column stands folded. Columns a collection keeps without offering a board are
-// named in its settings with *Remove columns*, confirmed as final (UC-WRK-05 check 13).
+// named in its settings with *Remove columns*, confirmed as final (UC-WRK-05 check 13). While a new
+// board level's entries are placed, the board says so and the unplaced ones stand in *Without
+// column* (UC-WRK-47 check 13).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,7 +46,7 @@ const WORKFLOW = {
 };
 
 /** The fixture's collection at a level, with every write recorded and `:drop` answered by `drop`. */
-async function at(browser, level, { width = 1280, view = 'List', drop, workflowsOn = level === 'WORKFLOW', answer, types = {}, columnless = [] } = {}) {
+async function at(browser, level, { width = 1280, view = 'List', drop, workflowsOn = level === 'WORKFLOW', answer, types = {}, columnless = [], structure } = {}) {
   const written = [];
   const tab = await signedIn(browser, width, 900);
   const columns = level === 'WORKFLOW'
@@ -58,7 +60,7 @@ async function at(browser, level, { width = 1280, view = 'List', drop, workflows
     if (request.method() !== 'GET') written.push({ method: request.method(), path, query: new URL(request.url()).search, body: request.postDataJSON() });
     const particular = answer?.(request, path);
     if (particular) return route.fulfill(particular);
-    if (request.method() === 'GET' && path === `/containers/${COLLECTION.id}`) return route.fulfill({ json: { ...COLLECTION, state_mode: level } });
+    if (request.method() === 'GET' && path === `/containers/${COLLECTION.id}`) return route.fulfill({ json: { ...COLLECTION, state_mode: level, ...(structure ? { structure } : {}) } });
     if (workflowsOn && request.method() === 'GET' && path === '/meta/capabilities') {
       return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WORKFLOWS'], workspace_permissions: PERMISSIONS.OWNER } });
     }
@@ -91,7 +93,7 @@ async function at(browser, level, { width = 1280, view = 'List', drop, workflows
     const placed = (value) => Array.isArray(value)
       ? value.map(placed)
       : value && typeof value === 'object'
-        ? Object.fromEntries(Object.entries(byId.has(value.id) ? { ...value, bucket_id: byId.get(value.id).bucket_id, status: byId.get(value.id).status, entry_type: byId.get(value.id).entry_type ?? value.entry_type } : value).map(([key, each]) => [key, placed(each)]))
+        ? Object.fromEntries(Object.entries(byId.has(value.id) ? { ...value, bucket_id: byId.get(value.id).bucket_id, status: byId.get(value.id).status, entry_type: byId.get(value.id).entry_type ?? value.entry_type } : structure && value.id === COLLECTION.id && value.type === 'COLLECTION' ? { ...value, structure } : value).map(([key, each]) => [key, placed(each)]))
         : value;
     return stub(new Proxy(route, { get: (target, name) => name === 'fulfill' ? (answer) => target.fulfill(answer?.json ? { ...answer, json: placed(answer.json) } : answer) : target[name].bind(target) }));
   });
@@ -103,6 +105,17 @@ async function at(browser, level, { width = 1280, view = 'List', drop, workflows
 // UC-WRK-05 check 11 and UC-FLW-06 check 5, with the Workflows module off (it is off in this
 // suite unless a level runs a workflow): the row's mark and its column chip; a column is the base
 // product's write, `PATCH bucket_id`, never the module's `:drop`; the mark completes (E6).
+// A list draws a state, not a board's place: an entry that stands in no column reads Open in its
+// row, never the board's *No column* as if it were a status (classic's open phases, #s9).
+test('chromium: L1 - a task row in no column reads Open, not No column', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context } = await at(browser, 'COLUMNS', { columnless: [ITEMS[3].id] });
+  t.after(() => context.close());
+  const chip = page.locator(`[data-row="${ITEMS[3].id}"] [data-state-chip]`);
+  await chip.waitFor({ timeout: 15_000 });
+  assert.equal((await chip.textContent())?.trim(), 'Open');
+});
+
 test('chromium: L1 - a task row shows the mark and its column chip; a column is written by PATCH with Workflows off', async (t) => {
   const browser = await sharedChromium(t);
   const { page, written, context } = await at(browser, 'COLUMNS');
@@ -283,7 +296,9 @@ for (const level of ['COLUMNS', 'WORKFLOW']) {
     assert.ok(Math.abs(c.height - m.height) < 1, `the chip is ${c.height} px beside a ${m.height} px mark`);
   });
 
-  test(`chromium: ${tier} - at 390 px a row holds mark, chip and title on one line; the chip opens the sheet`, async (t) => {
+  // #s6 and #s9 at 390: the title takes the row's width beside the mark, the chip
+  // stands under it on the meta line beside the key (UC-WRK-45 check 9).
+  test(`chromium: ${tier} - at 390 px a row holds mark and title on one line, the chip under the title; the chip opens the sheet`, async (t) => {
     const browser = await sharedChromium(t);
     const { page, context } = await at(browser, level, { width: 390 });
     t.after(() => context.close());
@@ -293,13 +308,9 @@ for (const level of ['COLUMNS', 'WORKFLOW']) {
     const chip = row.locator('[data-state-chip]');
     const title = row.getByRole('link', { name: ITEMS[0].title });
     const [m, c, ti] = await Promise.all([mark.boundingBox(), chip.boundingBox(), title.boundingBox()]);
-    assert.ok(c.x > m.x && c.x - (m.x + m.width) <= 12, `the chip is ${Math.round(c.x - (m.x + m.width))} px from the mark`);
-    assert.ok(Math.abs((m.y + m.height / 2) - (c.y + c.height / 2)) < 3, 'mark and chip are not on one line');
-    assert.ok(ti.x > c.x + c.width - 1, 'the title does not follow the chip');
-    // The title's first line: the top of its words and half a line.
-    const line = await title.evaluate((node) => { const words = node.querySelector('.title') ?? node; return words.getBoundingClientRect().y + parseFloat(getComputedStyle(words).lineHeight) / 2; });
-    assert.ok(Math.abs((c.y + c.height / 2) - line) < 4, 'the chip is not on the title\'s first line');
-    assert.ok(ti.x > 0);
+    assert.ok(ti.x > m.x + m.width - 1 && ti.x - (m.x + m.width) <= 16, `the title does not follow the mark: ${JSON.stringify({ m, ti })}`);
+    assert.equal(await row.locator('.phone-meta [data-state-chip]').count(), 1, 'the chip is not on the meta line');
+    assert.ok(c.y >= ti.y + ti.height - 1, `the chip is not under the title: ${JSON.stringify({ c, ti })}`);
     await chip.click();
     const sheet = page.getByRole('dialog');
     await sheet.waitFor({ timeout: 5_000 });
@@ -388,9 +399,24 @@ test('chromium: L1 - a carried card whose type runs a workflow dims the column n
   assert.equal(written.filter((each) => each.path.endsWith(':drop') || each.method === 'PATCH').length, 0, `a refused column was written: ${JSON.stringify(written)}`);
 });
 
+/**
+ * How a column is marked while a card is carried over it: whether its column draws the accent ring
+ * inside its edge, and whether the zone draws an outline of its own (the dashed one with a gap).
+ */
+const dropMark = (zone) => zone.evaluate((element) => {
+  const probe = document.createElement('i');
+  probe.style.color = 'var(--accent-primary)';
+  document.body.append(probe);
+  const accent = getComputedStyle(probe).color;
+  probe.remove();
+  const shadow = getComputedStyle(element.querySelector('.column')).boxShadow;
+  return { accentRing: shadow.includes(accent) && shadow.includes('inset'), outline: getComputedStyle(element).outlineStyle };
+});
+
 // The other columns a carried card may not enter: *Ohne Spalte* on a board whose tasks keep
-// columns, and a column that shows no status under a workflow. Each dims while carried, and a drop
-// there says why and writes nothing.
+// columns, and a column that shows no status under a workflow. Each dims while carried and draws
+// no drop ring, and a drop there says why and writes nothing. The column the card would enter draws
+// the accent ring inside its edge, with no gap.
 for (const { level, reason, into, columns, columnless } of [
   { level: 'COLUMNS', reason: 'Choose a column.', into: 'none', columnless: [ITEMS[3].id] },
   { level: 'WORKFLOW', reason: 'This column shows no status yet.', into: BUCKETS[1].id, columns: [{ ...BUCKETS[0], statuses: ['open'] }, { ...BUCKETS[1], statuses: [] }, { ...BUCKETS[2], statuses: ['done'] }] },
@@ -411,15 +437,55 @@ for (const { level, reason, into, columns, columnless } of [
     // A folded column opens once a card is carried, so the target is measured after the lift.
     const refused = zone.locator('[data-refused]').filter({ hasText: reason });
     await refused.waitFor({ timeout: 5_000 }).catch(() => assert.fail('the column the card may not enter is not dimmed'));
+    if (level === 'COLUMNS') {
+      const open = page.locator(`[data-column-zone="${BUCKETS[1].id}"]`);
+      const over = await open.boundingBox();
+      for (let step = 1; step <= 6; step += 1) await page.mouse.move(start.x + 20 + ((over.x + over.width / 2 - start.x - 20) * step) / 6, start.y);
+      await open.and(page.locator('[data-target]')).waitFor({ timeout: 5_000 }).catch(() => assert.fail('the column under the card is not the target'));
+      assert.deepEqual(await dropMark(open), { accentRing: true, outline: 'none' }, 'the target column draws the accent ring inside its edge, no outline with a gap');
+      // Forced colours paint no shadow: the ring is an outline there, inside the column's edge.
+      await page.emulateMedia({ forcedColors: 'active' });
+      const forced = await open.locator('.column').evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { style: style.outlineStyle, painted: style.outlineColor !== 'rgba(0, 0, 0, 0)', inside: parseFloat(style.outlineOffset) < 0 };
+      });
+      assert.deepEqual(forced, { style: 'solid', painted: true, inside: true }, 'in forced colours the target column draws its ring as an outline inside its edge');
+      await page.emulateMedia({ forcedColors: 'none' });
+    }
     await zone.scrollIntoViewIfNeeded();
     const to = await zone.boundingBox();
     for (let step = 1; step <= 12; step += 1) await page.mouse.move(start.x + 20 + ((to.x + to.width / 2 - start.x - 20) * step) / 12, start.y);
+    assert.deepEqual(await dropMark(zone), { accentRing: false, outline: 'none' }, 'a column the card may not enter draws no drop mark');
     await page.mouse.up();
     await page.getByRole('alert').filter({ hasText: reason }).waitFor({ timeout: 5_000 })
       .catch(() => assert.fail('the drop onto the dimmed column does not say why it was refused'));
     assert.equal(written.filter((each) => each.path.endsWith(':drop') || each.method === 'PATCH').length, 0, `a refused column was written: ${JSON.stringify(written)}`);
   });
 }
+
+// The board scrolls sideways, and its last item is Create column: focused at the scroller's end,
+// its focus ring stands whole inside the scroller rather than cut by its edge.
+test('chromium: Create column, focused at the end of a board that scrolls sideways, shows its whole focus ring', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context } = await at(browser, 'COLUMNS', { view: 'Board', width: 700 });
+  t.after(() => context.close());
+  const create = page.getByRole('button', { name: 'Create column', exact: true });
+  await create.waitFor({ timeout: 15_000 });
+  await create.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  const measured = await create.evaluate((element) => {
+    const board = element.closest('.board');
+    board.scrollLeft = board.scrollWidth;
+    const style = getComputedStyle(element);
+    const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const box = element.getBoundingClientRect();
+    const edge = board.getBoundingClientRect().left + board.clientLeft + board.clientWidth;
+    return { scrolls: board.scrollWidth > board.clientWidth, focused: element.matches(':focus-visible'), ringEnd: box.right + ring, edge };
+  });
+  assert.ok(measured.scrolls && measured.focused, `the board scrolls and the button shows focus: ${JSON.stringify(measured)}`);
+  assert.ok(measured.ringEnd <= measured.edge + 0.5, `the focus ring ends inside the scroller: ${JSON.stringify(measured)}`);
+});
 
 // UC-FLW-03 check 8: a drop several steps reach offers them and writes nothing until one is chosen.
 test('chromium: L2 - a drop several steps reach asks which, and sends the one chosen', async (t) => {
@@ -460,6 +526,31 @@ test('chromium: L1 - Alt and an arrow carry a card into the next column by keybo
   assert.equal(written.filter((each) => each.path.endsWith(':drop')).length, 0);
   // The card carries the mark and its column chip in its foot (UC-WRK-05 check 11).
   assert.equal(await card.getByRole('checkbox', { name: `Mark ${ITEMS[0].title} as done` }).count(), 1, 'the card has no mark');
+});
+
+// UC-WRK-47 check 13: the ladder's level in the columns changed, and the server is placing its
+// entries (`board_placing`); the board says so, and an entry not yet placed has no column.
+test('chromium: L1 - while a new board level is placed the board says so, the unplaced entries in Without column', async (t) => {
+  const browser = await sharedChromium(t);
+  // The rung carries no name of its own, as a ladder's rungs normally do not: the workspace's level names it.
+  const settings = { ...COLLECTION.structure.settings, ladder: [{ key: 'story', shape: 'TASK', name: null, board: true }], board_placing: true };
+  const story = {
+    key: 'story', shape: 'TASK', system: false, name: 'Story', plural_name: null, translations: {}, icon: 'flag', rank: 0, children: [],
+    standalone: true, nests: 0, board: true, hub_id: null, archived: false, version: 1,
+  };
+  const answer = (request, path) => (request.method() === 'GET' && path === '/levels' ? { json: { data: [story], release_waiting: false } } : undefined);
+  const { page, context } = await at(browser, 'COLUMNS', { view: 'Board', columnless: [ITEMS[1].id], structure: { ...COLLECTION.structure, settings }, answer });
+  t.after(() => context.close());
+  const notice = page.locator('[data-board-placing]');
+  await notice.waitFor({ timeout: 15_000 });
+  // The workspace's levels arrive after the board: the message names the level once they have.
+  const named = await notice.getByText('Placing the entries on Story in the columns.').waitFor({ timeout: 5_000 }).then(() => true, () => false);
+  assert.equal(named, true, 'the level is named from the workspace\'s levels');
+  await notice.getByText('The board shows the entries not yet placed in Without column.').waitFor();
+  assert.equal(await notice.locator('b').filter({ hasText: 'Placing the entries on Story in the columns.' }).count(), 1, 'the message leads with its words in bold, as scene #s4 says it');
+  const unplaced = page.locator('[data-column-zone="none"]');
+  await unplaced.waitFor({ timeout: 5_000 });
+  assert.match((await unplaced.textContent()) ?? '', /Without column/);
 });
 
 /** Opens the collection's own menu and one of its items. */

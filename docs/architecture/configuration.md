@@ -18,8 +18,8 @@ too. One mechanism serves all three.
   §5), workspace, hub. A workspace document
   contains its hubs' and collections' configuration; a hub document its own. A hub's and its
   collections' blocks are read and applied as the hub's document (`hub_id`): a collection's own
-  structure settings, time tolerance, shared views, rules and custom fields in the `collection_*`
-  sections, and its key prefix as `collection_attributes.<handle>.key_prefix` (written through the
+  structure settings, time tolerance, shared views, rules, custom fields and the options it leaves
+  out in the `collection_*` sections, and its key prefix as `collection_attributes.<handle>.key_prefix` (written through the
   rename, never removed by a document: an older export applied whole would turn its keys back to
   the handle's - `config.not_removable`), each
   block under the collection's handle, a dot and the block's key (`collection_views.network.open`);
@@ -94,6 +94,19 @@ existing hubs to switch the module on in as well - the hub a template is taken f
 workspace part does not leave that very hub without the module its hub part builds on. The hubs are
 no part of the document or its plan; a proposal carries none.
 
+**A module's block carries its options.** Besides its `switch`, a `modules` block names the options
+the place decides itself under `options`, by the option's key: `ON`, `AVAILABLE` or `OFF` at the
+workspace, `ON` or `OFF` at a hub (`modules.workflows.options.approvals`). In `MERGE` the options
+merge by key: one the block names is set, one it does not name stays as the place set it, and
+`INHERIT` leaves one to the level above - so a template taken keeps the options a person set that
+it does not name. `REPLACE` states them whole: one left out goes to the level above. An upgrade
+leaves to the level above an option the previous version named and the newer no longer names. The apply writes a switch on before the options it allows
+and a switch off after them. A flag option is no member of `options`: it travels as its setting.
+A collection's options are the hub document's `collection_options` section, a block per collection
+handle, module and option (`collection_options.network.workflows.types_forms`) with the
+collection's own `ON` or `OFF`, and only for an option marked *collection*. A key the product does
+not have is refused at its path.
+
 **Apply is all or nothing,** carries the version it was planned against (`If-Match`; a configuration
 somebody changed since is refused with `version_conflict`), writes one configuration version and
 one trail entry naming the actor (`actor.type = AI_AGENT` for an agent) and the counts — never
@@ -137,7 +150,9 @@ procedure (no other product's name in the implementation).
 ## 5. The same thing without an agent
 
 The administration's *Changes* group shows versions, compares two, and offers *View as file* on
-every settings page, so the document is never a hidden second representation. A change made
+every settings page - *Products* its `modules` section, each product's switch and the options the
+workspace decides - so the document is never a hidden second representation, and each part plans
+back through `hubctl config apply` or `POST /config:apply`. A change made
 outside a plan - on a screen, through REST or `hubctl` - since a scope's latest version becomes a
 version of its own before the next apply (actor kind `DIRECT`, its counts against that version, the
 sections the applier reads; who made each change is the audit trail's), so an apply's version holds
@@ -219,7 +234,9 @@ ordinary page, marked under its key (`template_page`) - and a hub's document rea
 marked page out of the trash by its title and icon alone, since a page's text is not configuration
 (§1). They come with a hub's first take of the template only; an upgrade compares none of them, so
 a guide the hub rewrote is never rewritten or trashed by a newer version. A block naming a written
-page's body differently is refused (`config.attribute_fixed`): the page is changed as a page.
+page's body differently is refused (`config.attribute_fixed`): the page is changed as a page. A
+marked page moved to another hub keeps its mark there, so the hub it stands in reads it back; a
+key that hub marks already refuses the move (`pages.move_template_key_taken`).
 `itil_service_desk@9` switches knowledge on and brings *How we work with this desk* - what the
 organisation still decides itself (`standards.md` §3) - and a knowledge base with its first pages.
 
@@ -304,7 +321,24 @@ from.
   **three-way comparison**: what the template changed between the two versions, against what the
   place changed itself. Each change is taken or left one by one; a change the place made itself is
   never overwritten without being shown. Taking changes is a plan and an apply like any other
-  (§2).
+  (§2). A hub's product option the older version did not name is no change of the hub's own where
+  the hub holds it at the workspace's standard set - switching a product on stores every option at
+  the hub - or where the newer version switches it on, which hides nothing.
+* **A bundle on an existing hub.** Taking a template into a hub that has things of its own may add
+  only what the hub lacks (`add_only`): a change to a value the hub has, or a removal, is left out
+  of the plan and answered `KEPT`, and a product the template switches on counts as lacking and is
+  added. So does, at a hub, a product option the template switches on: it hides nothing, and the
+  template's parts may need it at the apply (a ladder of own levels needs *Own levels*). An option
+  the workspace locks or switches off is refused by the plan already, with the code its write would
+  answer (`setting.locked`, `setting.not_allowed`), as the option's row says what the hub may store
+  (`storable`). The plan names what it adds by section and key (`adds`) and, per level its ladder leaves
+  out where entries stand, where those entries go (`relevel`), each keeping its rank to a parent in
+  another place and to its parts or the plan is refused `links.part_of_level`. Afterwards a hub's
+  modules name the template whose part switched each product on (`bundle`).
+* **A version that waits for the release.** A version of one of Hubtask's own templates may need a
+  migration (`requires_floor`); until every server of the installation runs it, the list answers
+  the newest version that can be taken now with `update_waiting`, and taking the newer one by its
+  version is refused `levels.release_incomplete`.
 * A template is linted before it is published (§11); a broken template is not offered.
 
 ## 9. Hubtask's catalogue (the direction it gives)
@@ -328,10 +362,29 @@ are the presets of those names, offered as templates. One test holds the files t
 what a workspace can take: every block one the applying use cases accept, the configuration check
 (§11) finding no error, an approval waiting only on a role the template brings, and a key two
 templates share - a field, a type, a workflow, a role - defined the same in both, so a workspace may
-take any two. The project templates share one RAID record type (`raid_item`).
+take any two. The Classic, the Client and the Hybrid project share one RAID record type (`raid_item`).
 A template's hub part names the view its collections open on (`structure.views`,
 `user-experience.md` §7.5): the Kanban and the Scrum team the board, the Classic project the
 timeline; a collection inherits it from its hub and may set its own.
+
+The method templates bring their ladder and views in their hub part (`structure.ladder`, `views`;
+`docs/backlog/levels/README.md` §6): Scrum team Epic → Story → Sub-task, Scaled agile Epic →
+Capability → Feature → Story → Sub-task, Kanban team one Card level that nests once, Portfolio the
+Initiative, Classic project Phase (nesting) → Work package → Activity, Hybrid and Client project
+task → work package → activity, Bug tracking, Content calendar and Event planning task → sub-task,
+ITIL service desk Ticket (nesting once, offering its four types on the rung) → Sub-task. Their own
+levels - Epic, Capability, Feature, Initiative - are the workspace's, made by the workspace part.
+A level the workspace already has is reused where it stands; a new one is placed by the template's
+ladder, directly below the level a rung names it under or above the level it names as a child, so
+the portfolio and Scrum taken in either order rank the initiative above the epic. Each reworked file
+is a new version with `requires_floor` 451; the version before stays shipped under
+`shipped/previous/` and is offered with `update_waiting` until the release gate opens. A test lints
+every file: no product or option switched on that it does not use, every ladder valid over the
+system levels and the template's own, every view's level on the hub's ladder, a previous version
+beside every file with `requires_floor`, no level keyed as a type any shipped version brings (the
+own levels are `epics`, `capabilities`, `features`, `initiatives`), and no sample of a type its
+form or level refuses without more than a title. An integration test takes every file through the
+real use cases on a fresh workspace, and each reworked one over its previous version.
 
 ## 10. Tolerances
 

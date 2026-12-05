@@ -31,3 +31,4 @@ Somebody rewrote the travel policy last week. Anna opens its history, compares T
 
 * No diff computed by the server: the client compares two versions.
 * Page history is thinned by the retention kind `PAGE_VERSION` (UC-LIF-04, data-retention.md): named versions and each day's last stay.
+* Versions are not an option of the Wiki: a note in a hub without the Wiki keeps them too ([UC-DOC-19](./UC-DOC-19-write-a-note-without-setting-anything-up.md) check 3).

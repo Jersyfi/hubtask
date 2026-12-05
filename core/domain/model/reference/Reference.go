@@ -119,6 +119,13 @@ func (r Reference) Address() string {
 	return address
 }
 
+// Link is the reference as a mention in a text, labelled on one line. A bracket would end the
+// label early and Extract would not read the reference, so the label drops them.
+func (r Reference) Link(label string) string {
+	label = strings.Join(strings.Fields(strings.NewReplacer("[", "", "]", "").Replace(label)), " ")
+	return "[" + label + "](" + r.Address() + ")"
+}
+
 // Found is one reference in a text, with how it is drawn there.
 type Found struct {
 	Reference Reference

@@ -13,7 +13,7 @@ import { join, dirname } from 'node:path';
 
 import { chromium } from 'playwright';
 
-import { ACCOUNT, HUB, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, HUB, MANIFEST, signedIn, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 import { chipsOf, focused, pick } from './several.mjs';
 
@@ -44,6 +44,9 @@ async function opened(browser, rows, width = 1280, { body = BODY, unpublished = 
     const path = new URL(request.url()).pathname.replace('/api/v1', '');
     const query = new URL(request.url()).searchParams;
     if (request.method() !== 'GET') written.push({ method: request.method(), path, body: request.postDataJSON() });
+    // The space is the Wiki's: the workspace and the hub use it (UC-DOC-19 check 4 draws a note without it).
+    if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: ['KNOWLEDGE'] } });
+    if (/^\/containers\/[^/]+\/modules$/.test(path)) return route.fulfill({ json: { modules_on: ['KNOWLEDGE'] } });
     if (path === `/hubs/${HUB.id}/pages` && request.method() === 'GET') {
       return route.fulfill({ json: { ...empty, data: query.get('templates') ? rows.filter((each) => each.template) : rows } });
     }
@@ -90,7 +93,7 @@ test('an empty space offers a wiki import that opens on the wikis and documents'
     const start = page.locator('[data-space-start]');
     await start.getByText("Start this hub's pages").waitFor({ timeout: 15_000 });
     await start.locator('[data-space-import]').getByRole('button', { name: 'Choose a source' }).click();
-    const panel = page.getByRole('dialog', { name: 'Capture' }).getByRole('tabpanel');
+    const panel = page.getByRole('dialog', { name: 'Capture' });
     await panel.getByText('Wikis and documents').first().waitFor({ timeout: 10_000 });
     assert.equal(await panel.getByText('Spreadsheets', { exact: true }).count(), 0, 'a source that lands no pages is offered first');
     await panel.getByRole('button', { name: 'Every source' }).click();
@@ -139,7 +142,8 @@ test('a full space opens on its home page: the path on top, the title once, the 
     const margin = page.locator('[data-page-margin]');
     await margin.waitFor();
     assert.equal(await page.locator('[data-page-side]').count(), 0, 'the side sheet is closed at first');
-    await head.locator('[data-page-comments]').click();
+    // The comments are one of the page's acts in its row (#s12 *After*).
+    await reading.locator('[data-page-acts] [data-page-comments]').click();
     assert.equal(await margin.locator('[data-page-comment-new] textarea').evaluate((field) => field === document.activeElement), true, 'the count leads to the writing field');
     // The reading column keeps its measure; a writer's column has the handle's gutter before it.
     const measure = await reading.locator('article').evaluate((column) => column.clientWidth - parseFloat(getComputedStyle(column).paddingInlineStart) - parseFloat(getComputedStyle(column).paddingInlineEnd));

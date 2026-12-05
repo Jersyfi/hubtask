@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The Hubtask to-do application in the browser. Embedded into the server binary (ADR-0028).",
+  "description": "The Hubtask web app. Embedded into the server binary (ADR-0028).",
   "license": "Apache-2.0",
   "scripts": {
     "dev": "vite",

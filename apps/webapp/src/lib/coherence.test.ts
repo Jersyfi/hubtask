@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { parse } from 'svelte/compiler';
+
 const srcDir = fileURLToPath(new URL('../', import.meta.url));
 
 function svelteFiles(dir = srcDir): string[] {
@@ -127,8 +129,8 @@ test('the reader’s own acts in the hub’s activity are sentences of their own
 
 test('the products are named as the navigation names them, and the app says du (V-2, V-4)', () => {
   const de = JSON.parse(readFileSync(new URL('../../../../locales/de.json', import.meta.url), 'utf8')) as Record<string, string>;
-  assert.equal(de['app.modules.name_service_desk'], de['app.nav.desk']);
-  assert.equal(de['app.modules.name_planning'], de['app.nav.plans']);
+  assert.equal(de['app.products.service_desk.name'], de['app.nav.desk']);
+  assert.equal(de['app.products.planning.name'], de['app.nav.plans']);
   // Formal address: an imperative with "Sie" or a "Sie" before a verb of the reader. The
   // inventory's screens are their own family's (concept §6.10) and are swept there.
   const formal = /\b(Wählen|Geben|Nennen|Bitten|Prüfen|Versuchen|Kopieren|Planen|Verschieben|Halten|Legen|Fügen|Haken|Übernehmen|Erfassen|Holen) Sie\b|\b(mit|als) Ihnen\b|\bSie (haben|dürfen)\b/u;
@@ -149,7 +151,7 @@ test('a list row\'s labels carry no ✕ and its type one look: a mark and a word
   const list = sources.find(({ path }) => path === 'lib/entries/EntryList.svelte')?.text ?? '';
   const values = list.slice(list.indexOf('{#snippet fieldValue'), list.indexOf('{/snippet}', list.indexOf('{#snippet fieldValue')));
   assert.doesNotMatch(values, /onRemove=/u);
-  assert.match(values, /<span class="type-word" data-entry-type=\{type\.key\}><Icon name=\{iconOf\(type\)\} size="sm" \/>\{typeName\(type\.key\)\}<\/span>/u);
+  assert.match(values, /<span class="type-word" data-entry-type=\{type\.key\}><Icon name=\{iconOf\(type\)\} size="sm" \/>\{typeWord\(type, row\.item\.level\)\}<\/span>/u);
   // A desk's list names its columns as its queue does (§6.2).
   assert.match(list, /requester: 'app\.desk_queues\.col_requester', people: 'app\.desk_queues\.col_assignee'/u);
 });
@@ -157,7 +159,9 @@ test('a list row\'s labels carry no ✕ and its type one look: a mark and a word
 test('every list\'s row on a phone is the stacked row: title, meta line, no grip (L-3, §7)', () => {
   const list = sources.find(({ path }) => path === 'lib/entries/EntryList.svelte')?.text ?? '';
   assert.match(list, /const isPhoneRow = \$derived\(viewport\.isCompact && !root\);/u);
-  assert.match(list, /trailing=\{isPhoneRow \? phoneEnd : rowEnd\}/u);
+  assert.match(list, /trailing=\{isPhoneRow \? phoneEnd : isChecklistRow \? checklistEnd : rowEnd\}/u);
+  // An entry's parts on a phone are its checklist, one line each (#s7).
+  assert.match(list, /const isChecklistRow = \$derived\(viewport\.isCompact && root !== undefined\);/u);
   assert.match(list, /!isArranged && !isPhoneRow && \(!isSimple/u, 'no grip on a phone row');
 });
 
@@ -166,7 +170,7 @@ test('a collection\'s foot add says where it adds, as every group\'s does (L-6, 
   assert.match(list, /<AddRow label=\{root \? control\.label : footAddLabel\}/u);
   assert.match(list, /t\('app\.entries\.add_named_in', \{ name, group \}\) : t\('app\.entries\.add_in', \{ group \}\)/u);
   // The empty collection's add and a board column's say it the same way (L-6).
-  assert.match(list, /data-opener="add-entry" onclick=\{\(\) => startAdding\('root', control\.type\)\}>\{root \? control\.label : footAddLabel\}<\/Button>/u);
+  assert.match(list, /data-opener="add-entry" onclick=\{\(\) => startFootAdding\(control\.type\)\}>\{root \? control\.label : footAddLabel\}<\/Button>/u);
   const board = sources.find(({ path }) => path === 'lib/entries/Board.svelte')?.text ?? '';
   assert.match(board, /<AddRow label=\{t\('app\.entries\.add_in', \{ group: bucket\?\.name \?\? noColumnName \}\)\}/u);
 });
@@ -186,10 +190,11 @@ test('the agents\' home opens with its product band and figures line, as every p
   assert.match(view, /<ListPage \{head\} top=\{isProductHome \? band : undefined\}/u);
 });
 
-test('every tab of the goals\' home starts with its figures, the dashboards\' and portfolios\' too (H-4, WB-5)', () => {
+test('every tab of the goals\' home starts with its figures, the portfolios\' too, and Insight\'s dashboards (H-4, WB-5)', () => {
   const view = sources.find(({ path }) => path === 'views/GoalsView.svelte')?.text ?? '';
   assert.match(view, /current === 'portfolios' \? \(portfolioList \? \[t\('app\.goals\.figure_portfolios'/u);
-  assert.match(view, /current === 'dashboards' \? \(dashboardList \? \[t\('app\.goals\.figure_dashboards'/u);
+  const insight = sources.find(({ path }) => path === 'views/InsightView.svelte')?.text ?? '';
+  assert.match(insight, /dashboardList\s*\? \[t\('app\.goals\.figure_dashboards'/u);
 });
 
 test('the portal\'s titles take the two sizes every head has: a page head\'s and a band\'s (H-5)', () => {
@@ -275,7 +280,7 @@ test('a switched-off product is its start page: its glyph, its name, its sentenc
   assert.match(off, /module === 'TIME' \? timeWays\(starts\.cards/u);
   const time = sources.find(({ path }) => path === 'views/TimeView.svelte')?.text ?? '';
   assert.match(time, /timeWays\(starts\.cards/u, 'time\'s start page draws other cards');
-  assert.match(off, /GOALS: \{ code: 'app\.goals\.empty_side_dashboard'/u);
+  assert.doesNotMatch(off, /GOALS: \{ code: 'app\.goals\.empty_side_dashboard'/u, 'the dashboards are Insight\'s, not a way of Goals\' start');
   const cards = sources.find(({ path }) => path === 'lib/product/TemplateCards.svelte')?.text ?? '';
   assert.match(cards, /\.cards\[data-shape='row'\] \{ grid-template-columns: repeat\(var\(--cards\), minmax\(0, 1fr\)\); \}/u);
 });
@@ -348,8 +353,6 @@ test('the controls the press walk still found short reach a thumb\'s target on a
     assert.ok(block(path).includes(`${selector} { min-block-size: var(--layout-target); }`), `${path} ${selector}`);
   grows('lib/media/AttachmentPanel.svelte', 'button.name');
   grows('lib/pages/PageCover.svelte', '.tabs button');
-  grows('views/SearchView.svelte', '.orders button');
-  grows('lib/capture/CaptureDialog.svelte', '.mode');
   overhangs('lib/capture/CaptureDialog.svelte', 'button.pill');
   overhangs('lib/capture/CaptureDialog.svelte', '.token');
   grows('lib/pages/LiveEmbed.svelte', '.row');
@@ -358,14 +361,67 @@ test('the controls the press walk still found short reach a thumb\'s target on a
   overhangs('views/PortalView.svelte', '.card-head a');
   overhangs('views/AgentsView.svelte', '.agent-card a.name');
   overhangs('lib/pages/PageStarts.svelte', 'button.link');
-  overhangs('views/PagesView.svelte', '.which button');
   overhangs('views/SprintView.svelte', '.card-title');
   overhangs('lib/files/EntryFiles.svelte', '.what a');
-  grows('lib/posts/PostPublish.svelte', '.when button');
   overhangs('lib/assets/Care.svelte', '.act');
   overhangs('lib/assets/Care.svelte', '.more');
   assert.match(block('lib/assets/Health.svelte'), /\.row > a::after \{ content: ''; position: absolute; inset: 0; \}/u, 'a health row is pressed whole');
   assert.match(block('lib/assets/MapTab.svelte'), /\.what::after \{ content: ''; position: absolute; inset: 0; \}/u, 'a map row is pressed whole');
   assert.match(block('lib/assets/ServiceGraph.svelte'), /\.name a::after \{ content: ''; position: absolute; inset: 0; \}/u, 'a map node is pressed whole');
   assert.match(block('lib/workspace/PlacePeople.svelte'), /\.members \{ position: relative; z-index: 1; \}/u, 'the members\' overhang is painted over');
+});
+
+/** The fields whose shell is one control high, and the buttons that stand beside them. */
+const ONE_LINE_FIELDS = new Set(['Input', 'Select', 'SearchField', 'MultiSelect', 'SegmentedControl', 'ViewSwitcher']);
+const BUTTONS = new Set(['Button', 'IconButton']);
+
+interface Node { type: string; name?: string; start: number; attributes?: { type: string; name: string; value: unknown }[]; [key: string]: unknown }
+
+/** A component's `size`, `md` when it sets none, `undefined` when it is an expression. */
+function sizeOf(node: Node): string | undefined {
+  // The view switcher draws `sm` whatever it is given: a head's control.
+  if (node.name === 'ViewSwitcher') return 'sm';
+  const attribute = node.attributes?.find((each) => each.type === 'Attribute' && each.name === 'size');
+  if (!attribute) return 'md';
+  const value = Array.isArray(attribute.value) ? attribute.value[0] : attribute.value;
+  return (value as Node | undefined)?.type === 'Text' ? ((value as unknown as { data: string }).data) : undefined;
+}
+
+/** A parent's children, the branches of its blocks flattened into it: what stands in one row. */
+function childrenOf(nodes: readonly Node[] | undefined): Node[] {
+  const out: Node[] = [];
+  for (const node of nodes ?? []) {
+    if (['IfBlock', 'EachBlock', 'KeyBlock', 'AwaitBlock'].includes(node.type)) {
+      for (const part of ['consequent', 'alternate', 'body', 'fallback']) out.push(...childrenOf((node[part] as { nodes?: Node[] } | null)?.nodes));
+    } else out.push(node);
+  }
+  return out;
+}
+
+test('a button beside a field takes the field\'s size: one control height in a row (design-system.md §5)', () => {
+  const offenders: string[] = [];
+  for (const { path, text } of sources) {
+    const line = (node: Node) => text.slice(0, node.start).split('\n').length;
+    const visit = (node: unknown): void => {
+      if (!node || typeof node !== 'object') return;
+      const own = node as Node;
+      // A snippet's body is a row as much as an element's children: heads and toolbars are snippets.
+      const nodes = ((own.fragment ?? own.body) as { nodes?: Node[] } | undefined)?.nodes;
+      if (nodes && own.type !== 'Root') {
+        const row = childrenOf(nodes).filter((each) => each.type === 'Component');
+        for (const field of row.filter((each) => ONE_LINE_FIELDS.has(each.name ?? ''))) {
+          for (const button of row.filter((each) => BUTTONS.has(each.name ?? ''))) {
+            const [a, b] = [sizeOf(field), sizeOf(button)];
+            if (a && b && a !== b) offenders.push(`${path}:${line(button)} ${field.name} ${a} beside ${button.name} ${b}`);
+          }
+        }
+      }
+      for (const value of Object.values(own)) {
+        if (Array.isArray(value)) value.forEach(visit);
+        else if (value && typeof value === 'object' && 'type' in value) visit(value);
+      }
+    };
+    visit(parse(text, { modern: true }).fragment);
+  }
+  assert.deepEqual([...new Set(offenders)], []);
 });

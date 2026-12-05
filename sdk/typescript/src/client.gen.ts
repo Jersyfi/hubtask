@@ -199,9 +199,19 @@ export class HubtaskClient {
     return this.call("PATCH", "/releases/{releaseId}", { "releaseId": releaseId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
-  /** Delete a planned release */
+  /** Put a planned release in the trash */
   deleteRelease(releaseId: string, options: CallOptions = {}): Promise<void> {
     return this.call("DELETE", "/releases/{releaseId}", { "releaseId": releaseId }, undefined, {  }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** A release's history */
+  listReleaseHistory(releaseId: string, options: CallOptions & { readonly query?: NonNullable<operations["listReleaseHistory"]['parameters']['query']> } = {}): Promise<operations["listReleaseHistory"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/releases/{releaseId}/history", { "releaseId": releaseId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Bring a release back from the trash */
+  restoreRelease(releaseId: string, options: CallOptions = {}): Promise<operations["restoreRelease"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/releases/{releaseId}:restore", { "releaseId": releaseId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** Release it */
@@ -254,9 +264,19 @@ export class HubtaskClient {
     return this.call("PATCH", "/sprints/{sprintId}", { "sprintId": sprintId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
-  /** Delete a planned sprint */
+  /** Put a planned sprint in the trash */
   deleteSprint(sprintId: string, options: CallOptions = {}): Promise<void> {
     return this.call("DELETE", "/sprints/{sprintId}", { "sprintId": sprintId }, undefined, {  }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** A sprint's history */
+  listSprintHistory(sprintId: string, options: CallOptions & { readonly query?: NonNullable<operations["listSprintHistory"]['parameters']['query']> } = {}): Promise<operations["listSprintHistory"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/sprints/{sprintId}/history", { "sprintId": sprintId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Bring a sprint back from the trash */
+  restoreSprint(sprintId: string, options: CallOptions = {}): Promise<operations["restoreSprint"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/sprints/{sprintId}:restore", { "sprintId": sprintId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** Start a sprint */
@@ -329,9 +349,24 @@ export class HubtaskClient {
     return this.call("PUT", "/goals/{goalId}", { "goalId": goalId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
-  /** Delete a goal */
+  /** Put a goal in the trash */
   deleteGoal(goalId: string, options: CallOptions & { readonly ifMatch?: string } = {}): Promise<void> {
     return this.call("DELETE", "/goals/{goalId}", { "goalId": goalId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** A goal's history */
+  listGoalHistory(goalId: string, options: CallOptions & { readonly query?: NonNullable<operations["listGoalHistory"]['parameters']['query']> } = {}): Promise<operations["listGoalHistory"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/goals/{goalId}/history", { "goalId": goalId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Bring a goal back from the trash */
+  restoreGoal(goalId: string, options: CallOptions = {}): Promise<operations["restoreGoal"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/goals/{goalId}:restore", { "goalId": goalId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Copy a goal */
+  copyGoal(goalId: string, body: NonNullable<operations["copyGoal"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["copyGoal"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/goals/{goalId}:copy", { "goalId": goalId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
   }
 
   /** Link entries to a goal */
@@ -444,9 +479,19 @@ export class HubtaskClient {
     return this.call("PUT", "/dashboards/{dashboardId}", { "dashboardId": dashboardId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
-  /** Delete a dashboard */
+  /** Put a dashboard in the trash */
   deleteDashboard(dashboardId: string, options: CallOptions & { readonly ifMatch?: string } = {}): Promise<void> {
     return this.call("DELETE", "/dashboards/{dashboardId}", { "dashboardId": dashboardId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** A dashboard's history */
+  listDashboardHistory(dashboardId: string, options: CallOptions & { readonly query?: NonNullable<operations["listDashboardHistory"]['parameters']['query']> } = {}): Promise<operations["listDashboardHistory"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/dashboards/{dashboardId}/history", { "dashboardId": dashboardId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Bring a dashboard back from the trash */
+  restoreDashboard(dashboardId: string, options: CallOptions = {}): Promise<operations["restoreDashboard"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/dashboards/{dashboardId}:restore", { "dashboardId": dashboardId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** A dashboard's numbers, for the caller */
@@ -629,9 +674,19 @@ export class HubtaskClient {
     return this.call("PATCH", "/time-records/{recordId}", { "recordId": recordId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
-  /** Remove a record of one's own */
+  /** Put a record of one's own in the trash */
   deleteTimeRecord(recordId: string, options: CallOptions & { readonly ifMatch?: string } = {}): Promise<void> {
     return this.call("DELETE", "/time-records/{recordId}", { "recordId": recordId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** A time record's history */
+  listTimeRecordHistory(recordId: string, options: CallOptions & { readonly query?: NonNullable<operations["listTimeRecordHistory"]['parameters']['query']> } = {}): Promise<operations["listTimeRecordHistory"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/time-records/{recordId}/history", { "recordId": recordId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Bring a record of one's own back from the trash */
+  restoreTimeRecord(recordId: string, options: CallOptions = {}): Promise<operations["restoreTimeRecord"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/time-records/{recordId}:restore", { "recordId": recordId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** Correct an approved record */
@@ -1059,6 +1114,11 @@ export class HubtaskClient {
     return this.call("POST", "/hubs/{hubId}/cis:reconcile", { "hubId": hubId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** A hub's objects, as a file */
+  exportCis(hubId: string, body: NonNullable<operations["exportCis"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<Response> {
+    return this.call("POST", "/hubs/{hubId}/cis:export", { "hubId": hubId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "raw", options.signal);
+  }
+
   /** Import a file of objects */
   importCiFile(hubId: string, body: NonNullable<operations["importCiFile"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["importCiFile"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/hubs/{hubId}/cis:import", { "hubId": hubId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
@@ -1226,6 +1286,11 @@ export class HubtaskClient {
   /** Change an object by hand */
   updateCi(ciId: string, body: NonNullable<operations["updateCi"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["updateCi"]['responses'][200]['content']["application/json"]> {
     return this.call("PATCH", "/cis/{ciId}", { "ciId": ciId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Copy an object */
+  copyCi(ciId: string, body: NonNullable<operations["copyCi"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["copyCi"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/cis/{ciId}:copy", { "ciId": ciId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
   }
 
   /** Confirm an object is as recorded */
@@ -1496,6 +1561,11 @@ export class HubtaskClient {
   /** Turn an entry into work */
   convertJumbleEntry(entryId: string, body: NonNullable<operations["convertJumbleEntry"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["convertJumbleEntry"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/jumble/entries/{entryId}:convert", { "entryId": entryId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** File an entry as a note */
+  fileJumbleEntryAsNote(entryId: string, body: NonNullable<operations["fileJumbleEntryAsNote"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["fileJumbleEntryAsNote"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/jumble/entries/{entryId}:file-as-note", { "entryId": entryId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
   }
 
   /** Ask AI what this entry should become */
@@ -2011,6 +2081,11 @@ export class HubtaskClient {
   /** Determine the effect of a rule without executing it */
   previewRetentionPolicy(policyId: string, options: CallOptions = {}): Promise<operations["previewRetentionPolicy"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/retention-policies/{policyId}:preview", { "policyId": policyId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Write a note about an entry */
+  writeNoteAboutEntry(itemId: string, body: NonNullable<operations["writeNoteAboutEntry"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["writeNoteAboutEntry"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/items/{itemId}:write-note", { "itemId": itemId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
   }
 
   /** Take an object out of the running retention period */
@@ -3347,6 +3422,31 @@ export class HubtaskClient {
     return this.call("POST", "/tenant/structure:preview", {  }, undefined, {  }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** The workspace's levels in rank order */
+  listLevels(options: CallOptions & { readonly query?: NonNullable<operations["listLevels"]['parameters']['query']> } = {}): Promise<operations["listLevels"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/levels", {  }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Add a level of the workspace's own, or of a hub's own */
+  createLevel(body: NonNullable<operations["createLevel"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["createLevel"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/levels", {  }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Change a level */
+  changeLevel(key: string, body: NonNullable<operations["changeLevel"]['requestBody']>['content']["application/merge-patch+json"], options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["changeLevel"]['responses'][200]['content']["application/json"]> {
+    return this.call("PATCH", "/levels/{key}", { "key": key }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/merge-patch+json", "json", options.signal);
+  }
+
+  /** Delete a level nothing names */
+  deleteLevel(key: string, options: CallOptions = {}): Promise<void> {
+    return this.call("DELETE", "/levels/{key}", { "key": key }, undefined, {  }, undefined, "none", undefined, "void", options.signal);
+  }
+
+  /** What a change of rank would break, without writing */
+  previewLevelChange(key: string, body: NonNullable<operations["previewLevelChange"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["previewLevelChange"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/levels/{key}:change-preview", { "key": key }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** The workspace's entry types */
   listEntryTypes(options: CallOptions = {}): Promise<operations["listEntryTypes"]['responses'][200]['content']["application/json"]> {
     return this.call("GET", "/entry-types", {  }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
@@ -3447,9 +3547,34 @@ export class HubtaskClient {
     return this.call("POST", "/items/{itemId}:drop", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** Drop an entry onto a group of a board */
+  dropItemOnGroup(itemId: string, body: NonNullable<operations["dropItemOnGroup"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly ifMatch?: string; readonly idempotencyKey?: string } = {}): Promise<operations["dropItemOnGroup"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/items/{itemId}:drop-on-group", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch, "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Change an entry's type */
   setItemEntryType(itemId: string, body: NonNullable<operations["setItemEntryType"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["setItemEntryType"]['responses'][200]['content']["application/json"]> {
     return this.call("PUT", "/items/{itemId}/entry-type", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Move an entry to another level of the same shape */
+  changeEntryLevel(itemId: string, body: NonNullable<operations["changeEntryLevel"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["changeEntryLevel"]['responses'][200]['content']["application/json"]> {
+    return this.call("PUT", "/items/{itemId}/level", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Give an entry a parent in another place */
+  setEntryPartOf(itemId: string, body: NonNullable<operations["setEntryPartOf"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["setEntryPartOf"]['responses'][200]['content']["application/json"]> {
+    return this.call("PUT", "/items/{itemId}/part-of", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Remove an entry's parent in another place */
+  clearEntryPartOf(itemId: string, options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["clearEntryPartOf"]['responses'][200]['content']["application/json"]> {
+    return this.call("DELETE", "/items/{itemId}/part-of", { "itemId": itemId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** The parts of an entry in other places, as the reader may see them */
+  listEntryParts(itemId: string, options: CallOptions & { readonly query?: NonNullable<operations["listEntryParts"]['parameters']['query']> } = {}): Promise<operations["listEntryParts"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/items/{itemId}/parts", { "itemId": itemId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** The workspace's link types */
@@ -3620,6 +3745,26 @@ export class HubtaskClient {
   /** How many people switching a module off would leave without it */
   previewModuleReach(module: string, options: CallOptions & { readonly query?: NonNullable<operations["previewModuleReach"]['parameters']['query']> } = {}): Promise<operations["previewModuleReach"]['responses'][200]['content']["application/json"]> {
     return this.call("GET", "/tenant/modules/{module}/reach", { "module": module }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** The options of a product at the workspace, a hub or a collection */
+  listModuleOptions(module: string, options: CallOptions & { readonly query?: NonNullable<operations["listModuleOptions"]['parameters']['query']> } = {}): Promise<operations["listModuleOptions"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/tenant/modules/{module}/options", { "module": module }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Add an option of a product, leave it out, or leave it to the level above */
+  setModuleOption(module: string, option: string, body: NonNullable<operations["setModuleOption"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["setModuleOption"]['responses'][200]['content']["application/json"]> {
+    return this.call("PUT", "/tenant/modules/{module}/options/{option}", { "module": module, "option": option }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** What leaving an option out would hide */
+  previewModuleOptionReach(module: string, option: string, options: CallOptions & { readonly query?: NonNullable<operations["previewModuleOptionReach"]['parameters']['query']> } = {}): Promise<operations["previewModuleOptionReach"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/tenant/modules/{module}/options/{option}/reach", { "module": module, "option": option }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Save which options a hub gets when it adds a product */
+  setModuleStandardSet(module: string, body: NonNullable<operations["setModuleStandardSet"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["setModuleStandardSet"]['responses'][200]['content']["application/json"]> {
+    return this.call("PUT", "/tenant/modules/{module}/standard-set", { "module": module }, undefined, {  }, body, "json", "application/json", "json", options.signal);
   }
 
   /** The presets a hub or collection can start from */
@@ -3815,6 +3960,16 @@ export class HubtaskClient {
   /** Show a collection's tasks as a board, or as a list again */
   switchBoard(containerId: string, body: NonNullable<operations["switchBoard"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["switchBoard"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/containers/{containerId}/board:switch", { "containerId": containerId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Give a list columns */
+  addColumns(containerId: string, options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["addColumns"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/containers/{containerId}/columns:add", { "containerId": containerId }, undefined, { "Idempotency-Key": options.idempotencyKey }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Take a list's columns off */
+  removeColumns(containerId: string, options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["removeColumns"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/containers/{containerId}/columns:remove", { "containerId": containerId }, undefined, { "Idempotency-Key": options.idempotencyKey }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** Make a workflow from a board's columns */
@@ -4315,6 +4470,21 @@ export class HubtaskClient {
     return this.call("POST", "/pages/{pageId}:move", { "pageId": pageId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** Make an entry from a note */
+  makeEntryFromNote(pageId: string, body: NonNullable<operations["makeEntryFromNote"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["makeEntryFromNote"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/pages/{pageId}:make-entry", { "pageId": pageId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Move a page to another hub */
+  movePageToHub(pageId: string, body: NonNullable<operations["movePageToHub"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string; readonly ifMatch?: string } = {}): Promise<operations["movePageToHub"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/pages/{pageId}:move-to-hub", { "pageId": pageId }, undefined, { "Idempotency-Key": options.idempotencyKey, "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Preview a page's move to another hub */
+  previewPageMoveToHub(pageId: string, body: NonNullable<operations["previewPageMoveToHub"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["previewPageMoveToHub"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/pages/{pageId}:move-to-hub-preview", { "pageId": pageId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Copy a page */
   copyPage(pageId: string, body: NonNullable<operations["copyPage"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["copyPage"]['responses'][201]['content']["application/json"]> {
     return this.call("POST", "/pages/{pageId}:copy", { "pageId": pageId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
@@ -4398,6 +4568,11 @@ export class HubtaskClient {
   /** Schedule, feature or narrow a post */
   setPostSettings(pageId: string, body: NonNullable<operations["setPostSettings"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["setPostSettings"]['responses'][200]['content']["application/json"]> {
     return this.call("PUT", "/posts/{pageId}", { "pageId": pageId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** A post's settings history */
+  listPostHistory(pageId: string, options: CallOptions & { readonly query?: NonNullable<operations["listPostHistory"]['parameters']['query']> } = {}): Promise<operations["listPostHistory"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/posts/{pageId}/history", { "pageId": pageId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** Publish a post now */
@@ -4684,6 +4859,21 @@ export class HubtaskClient {
   /** Bring a whiteboard back from the trash */
   restoreWhiteboard(whiteboardId: string, options: CallOptions = {}): Promise<operations["restoreWhiteboard"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/whiteboards/{whiteboardId}:restore", { "whiteboardId": whiteboardId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Move a whiteboard to another hub */
+  moveWhiteboardToHub(whiteboardId: string, body: NonNullable<operations["moveWhiteboardToHub"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string; readonly ifMatch?: string } = {}): Promise<operations["moveWhiteboardToHub"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/whiteboards/{whiteboardId}:move-to-hub", { "whiteboardId": whiteboardId }, undefined, { "Idempotency-Key": options.idempotencyKey, "If-Match": options.ifMatch }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Preview a whiteboard's move to another hub */
+  previewWhiteboardMoveToHub(whiteboardId: string, body: NonNullable<operations["previewWhiteboardMoveToHub"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["previewWhiteboardMoveToHub"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/whiteboards/{whiteboardId}:move-to-hub-preview", { "whiteboardId": whiteboardId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Copy a whiteboard */
+  copyWhiteboard(whiteboardId: string, body: NonNullable<operations["copyWhiteboard"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["copyWhiteboard"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/whiteboards/{whiteboardId}:copy", { "whiteboardId": whiteboardId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
   }
 
   /** Export a whiteboard */

@@ -5,8 +5,10 @@ package config
 
 import (
 	"context"
+	"slices"
 	"strings"
 
+	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/config"
@@ -28,6 +30,9 @@ const (
 	sectionCollectionViews     = "collection_views"
 	sectionCollectionRules     = "collection_rules"
 	sectionCollectionFields    = "collection_fields"
+	// sectionCollectionOptions holds what a collection leaves out of the options marked collection
+	// (contract §13): `<handle>.<module>.<option>` with the collection's own ON or OFF.
+	sectionCollectionOptions = "collection_options"
 	// sectionCollectionAttributes holds a collection's own attributes, today its key prefix
 	// (user-experience.md §5.6), changed through the rename the collection's settings call.
 	sectionCollectionAttributes = "collection_attributes"
@@ -65,10 +70,29 @@ func collectionSections() []section {
 	ruleAttributes := []string{"name", "enabled", "run_as", "trigger", "conditions", "entries", "actions", "throttle", "on_error"}
 	return []section{
 		{
+			name: sectionCollectionOptions, list: settingservice.ListModuleOptionsName, collection: true,
+			listsFor: collectionOptionLists,
+			rowsFor: func(answer map[string]any, _ string) []any {
+				return rowsWhere(answer, func(row map[string]any) bool {
+					return text(row["source"]) == sourceLevel && row["collection"] == true
+				})
+			},
+			key: "option", attributes: []string{settingValueField}, changeable: []string{settingValueField},
+			create: settingservice.SetModuleOptionName, change: settingservice.SetModuleOptionName, remove: settingservice.SetModuleOptionName,
+			block: func(row map[string]any) (string, domain.Block) {
+				return strings.ToLower(text(row["module"])) + "." + text(row["option"]),
+					domain.Block{settingValueField: row[settingValueField]}
+			},
+			opsAt: collectionOptionOps,
+			hides: func(change domain.BlockChange) bool {
+				return change.Op != domain.OpRemove && text(change.After[settingValueField]) == module.ValueOff
+			},
+		},
+		{
 			name: sectionCollectionStructure, list: "GetContainer", collection: true,
 			listFor: func(c string) usecase.Input { return usecase.Input{"container_id": c} },
 			rowsFor: func(answer map[string]any, _ string) []any { return hubStructureRows(answer) },
-			key:     "setting", attributes: []string{settingValueField},
+			key:     "setting", attributes: []string{settingValueField, removedLevelsAttribute},
 			create: "SetContainerStructure", change: "SetContainerStructure", remove: "SetContainerStructure",
 			changeable: []string{settingValueField},
 			block: func(row map[string]any) (string, domain.Block) {
@@ -79,6 +103,11 @@ func collectionSections() []section {
 			},
 			opsAt: func(now current, change domain.BlockChange, _ map[string]any) ([]operation, error) {
 				collection, inner := now.Places.collection(change.Key)
+				if inner == structureLadder {
+					in := ladderInput(change)
+					in["container_id"] = collection
+					return []operation{{UseCase: "SetContainerStructure", Path: change.Path(), Input: in}}, nil
+				}
 				if _, err := work.ParseStructureSetting(inner); err != nil {
 					return nil, refused("config.key_unknown", change.Path(), nil)
 				}
@@ -256,7 +285,13 @@ func (p places) collection(key string) (string, string) {
 func (p places) collectionKeyRefusal(section, key string) *shared.FieldError {
 	path := section + "." + key
 	handle, inner, cut := strings.Cut(key, ".")
-	if !cut || handle == "" || !domain.ValidKey(inner) {
+	valid := domain.ValidKey(inner)
+	if section == sectionCollectionOptions {
+		// An option's block is keyed by its product and its own key.
+		product, option, both := strings.Cut(inner, ".")
+		valid = both && domain.ValidKey(product) && domain.ValidKey(option)
+	}
+	if !cut || handle == "" || !valid {
 		refusal := domain.Refusal("config.key_invalid", path, nil)
 		return &refusal
 	}
@@ -275,7 +310,12 @@ func (d Desk) exportCollections(ctx context.Context, actor appshared.ActorContex
 	var shared map[string]any
 	for _, id := range out.Places.order {
 		answer := shared
-		if answer == nil {
+		if s.listsFor != nil {
+			var err error
+			if answer, err = d.listEach(ctx, actor, s, s.listsFor(id)); err != nil {
+				return err
+			}
+		} else if answer == nil {
 			read := s
 			if s.listFor != nil {
 				read.listInput = s.listFor(id)
@@ -313,4 +353,65 @@ func (d Desk) exportCollections(ctx context.Context, actor appshared.ActorContex
 	out.Document[s.name] = blocks
 	out.Rows[s.name] = byKey
 	return nil
+}
+
+// collectionOptionLists reads a collection's options once per product that has an option marked
+// collection.
+func collectionOptionLists(collection string) []usecase.Input {
+	var out []usecase.Input
+	for _, key := range module.Keys() {
+		if slices.ContainsFunc(key.Options(), func(o module.Option) bool { return o.Collection }) {
+			out = append(out, usecase.Input{"module": string(key), "collection_id": collection})
+		}
+	}
+	return out
+}
+
+// collectionOptionOps writes a collection's option: ON or OFF, or INHERIT where the block goes.
+// A block of an option no collection may leave out is refused as the write would refuse it.
+func collectionOptionOps(now current, change domain.BlockChange, _ map[string]any) ([]operation, error) {
+	collection, inner := now.Places.collection(change.Key)
+	name, key, _ := strings.Cut(inner, ".")
+	product, err := module.Parse(strings.ToUpper(name))
+	option, known := module.LookupOption(module.OptionRef{Module: product, Option: key})
+	if err != nil || !known {
+		return nil, shared.ErrValidation.WithDetail(module.OptionUnknownCode).
+			WithFields(shared.FieldError{Code: module.OptionUnknownCode})
+	}
+	if !option.Collection {
+		return nil, shared.ErrValidation.WithDetail(module.OptionHubOnlyCode).
+			WithFields(shared.FieldError{Code: module.OptionHubOnlyCode})
+	}
+	value := settingservice.OptionInherit
+	if change.Op != domain.OpRemove {
+		value = text(change.After[settingValueField])
+		if value != module.ValueOn && value != module.ValueOff {
+			return nil, shared.ErrValidation.WithDetail(module.OptionValueInvalidCode).
+				WithFields(shared.FieldError{Path: "/" + settingValueField, Code: module.OptionValueInvalidCode})
+		}
+	}
+	return []operation{{UseCase: settingservice.SetModuleOptionName, Path: change.Path(), Input: usecase.Input{
+		"module": string(product), "option": key, "value": value, "collection_id": collection,
+	}}}, nil
+}
+
+// listEach reads one listing per input and answers their `data` rows together.
+func (d Desk) listEach(ctx context.Context, actor appshared.ActorContext, s section, inputs []usecase.Input) (map[string]any, error) {
+	var rows []any
+	for _, in := range inputs {
+		read := s
+		read.listInput = in
+		raw, err := d.list(ctx, actor, read)
+		if err != nil {
+			return nil, err
+		}
+		normal, err := normalise(map[string]any(raw))
+		if err != nil {
+			return nil, err
+		}
+		answer, _ := normal.(map[string]any)
+		listed, _ := answer["data"].([]any)
+		rows = append(rows, listed...)
+	}
+	return map[string]any{"data": rows}, nil
 }

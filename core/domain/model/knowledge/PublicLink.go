@@ -14,20 +14,10 @@ import (
 // (products.md M3: a public link only where the workspace allows it, lock-able per plan).
 const PublicLinksKey setting.Key = "knowledge.public_links"
 
-// PublicLinksDefinition is its declaration: off by default; the installation and a plan may set
-// it and lock it - a plan that offers no public pages locks it off -, the workspace switches it
-// freely inside that.
-func PublicLinksDefinition() setting.Definition {
-	return setting.Definition{
-		Key: PublicLinksKey, Kind: setting.KindFlag,
-		Levels:   []setting.Level{setting.LevelInstance, setting.LevelPlan, setting.LevelWorkspace},
-		Lockable: true, May: setting.MayReplace, Default: false,
-		Writers: map[setting.Level]string{
-			setting.LevelInstance: "admin:instance", setting.LevelPlan: "admin:instance",
-			setting.LevelWorkspace: "MANAGE_MEMBERS",
-		},
-	}
-}
+// PublicLinksDefinition is its declaration (setting.PublicFlag): off by default; the installation
+// and a plan may set it and lock it - a plan that offers no public pages locks it off -, the
+// workspace switches it inside that, and a hub only narrows it - the Wiki's *Sharing outside*.
+func PublicLinksDefinition() setting.Definition { return setting.PublicFlag(PublicLinksKey) }
 
 // PublicLinksOf reads the resolved switch; anything but true is off.
 func PublicLinksOf(r setting.Resolution) bool {

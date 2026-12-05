@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
 func TestAnAggregationIsReadFromTheClosedVocabulary(t *testing.T) {
@@ -52,6 +53,10 @@ func TestAnAggregationIsReadFromTheClosedVocabulary(t *testing.T) {
 		{"a sum of an unknown field", map[string]any{"function": "SUM", "field": "price"}, "query.field_unknown"},
 		{"a grouping by a title", map[string]any{"function": "COUNT", "group_by": "title"},
 			"query.field_not_groupable"},
+		{"a summary per label", map[string]any{"function": "COUNT", "group_by": "labels"}, ""},
+		{"a summary per parent across places", map[string]any{"function": "COUNT", "group_by": "parent"}, ""},
+		{"a summary per ancestor", map[string]any{"function": "COUNT", "group_by": "ancestor.epic"}, ""},
+		{"a summary per due bucket", map[string]any{"function": "COUNT", "group_by": "due_bucket"}, ""},
 		{"an unknown period", map[string]any{"function": "COUNT",
 			"bucket": map[string]any{"field": "created_at", "period": "fortnight"}}, "query.bucket_period_unknown"},
 		{"a bucket over a non-time field", map[string]any{"function": "COUNT",
@@ -90,6 +95,8 @@ func TestAnAggregationIsReadFromTheClosedVocabulary(t *testing.T) {
 			"query.aggregate_time_minutes_only"},
 		{"minutes of entries", map[string]any{"function": "SUM", "field": "minutes"}, "query.field_unknown"},
 		{"entries per person", map[string]any{"function": "COUNT", "group_by": "person"}, "query.field_unknown"},
+		// Each entry counts once, and grouped by goals it would stand in each of its goals.
+		{"entries per goal", map[string]any{"function": "COUNT", "group_by": "goals"}, "query.field_not_groupable"},
 		{"entries per record day", map[string]any{"function": "COUNT",
 			"bucket": map[string]any{"field": "day", "period": "day"}}, "query.field_unknown"},
 	}
@@ -138,6 +145,8 @@ func TestAnAggregationIsShapedByItsDefinitions(t *testing.T) {
 			map[string]CustomShape{"k": number}, "query.field_not_bucketable"},
 		{"a set does not group", map[string]any{"function": "COUNT", "group_by": "custom_fields.k"},
 			map[string]CustomShape{"k": set}, "query.field_not_groupable"},
+		{"several choices group a summary", map[string]any{"function": "COUNT", "group_by": "custom_fields.k"},
+			map[string]CustomShape{"k": ShapeOf([]work.CustomFieldKind{work.CustomFieldMultiSelect})}, ""},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

@@ -196,9 +196,9 @@ test('UC-WRK-38 check 7, UC-WRK-37 check 6: hubs ordered in the shared order wit
   await page.getByRole('button', { name: 'Undo' }).last().waitFor();
   assert.deepEqual(written.stars.at(-1).stars.map((each) => each.kind), ['COLLECTION', 'HUB']);
 
-  // Products: Alt+↓ on Plans writes the person's order.
+  // Products: Alt+↓ on Planning writes the person's order.
   const products = side(page).getByRole('tree', { name: 'Products' });
-  await products.getByRole('treeitem', { name: /^Plans/ }).focus();
+  await products.getByRole('treeitem', { name: /^Planning/ }).focus();
   await page.keyboard.press('Alt+ArrowDown');
   await page.waitForFunction(() => document.body.innerText.includes('Position 2 of'));
   assert.deepEqual(written.preferences.at(-1).nav_products.slice(0, 2), ['KNOWLEDGE', 'PLANNING']);

@@ -49,6 +49,9 @@ func workItemResponse(out usecase.Output) openapi.WorkItem {
 	if entryType := out.String("entry_type"); entryType != "" {
 		item.EntryType = &entryType
 	}
+	if level := out.String("level"); level != "" {
+		item.Level = &level
+	}
 	if status := out.String("status"); status != "" {
 		item.Status = &status
 	}
@@ -96,6 +99,29 @@ func workItemResponse(out usecase.Output) openapi.WorkItem {
 		}
 		below, _ := mark["below"].(int)
 		item.Hidden = &openapi.EntryHidden{Level: level, Capabilities: capabilities, Below: below}
+	}
+	// The parent in another place and the progress, where the read answered them for this reader.
+	if ref, held := out["part_of"].(usecase.Output); held {
+		item.PartOf = entryParentRefResponse(ref)
+	}
+	if matched, held := out["matched"].(bool); held {
+		item.Matched = &matched
+	}
+	if figures, held := out["rollup"].(map[string]any); held {
+		item.Rollup = rollupResponse(figures)
+		truncated, _ := out["rollup_truncated"].(bool)
+		item.RollupTruncated = &truncated
+	}
+	if progress, held := out["progress"].(map[string]any); held {
+		done, _ := progress["done"].(int)
+		total, _ := progress["total"].(int)
+		item.Progress = &openapi.EntryProgress{Done: done, Total: total}
+	}
+	if in, held := out["parts_in"].(usecase.Output); held {
+		item.PartsIn = entryPartsInResponse(in)
+	}
+	if estimate, held := out["estimate"].(usecase.Output); held {
+		item.Estimate = estimateResponse(estimate)
 	}
 	// Present exactly when automatic assignment ran: the outcome of an :auto-assign call,
 	// or of a create a policy applied to. Absent means it did not run, which is a different
@@ -244,4 +270,98 @@ func retentionStateResponse(value any) *openapi.RetentionState {
 		state.BlockedBy = &reason
 	}
 	return state
+}
+
+// partsInHub is one hub of EntryPartsIn, which the generator declares inline.
+type partsInHub = struct {
+	ColorToken *string            `json:"color_token,omitempty"`
+	Icon       *string            `json:"icon,omitempty"`
+	Id         openapi_types.UUID `json:"id"` //nolint:revive // var-naming: the generated type's field
+	Name       string             `json:"name"`
+}
+
+// estimateResponse is an entry's estimate as `expand=estimate` answered it (Estimate).
+func estimateResponse(in usecase.Output) *openapi.Estimate {
+	unit, _ := in["unit"].(string)
+	value, _ := in["value"].(float64)
+	out := &openapi.Estimate{Unit: openapi.EstimateUnit(unit), Value: value}
+	if size, held := in["size"].(string); held {
+		named := openapi.EstimateSize(size)
+		out.Size = &named
+	}
+	return out
+}
+
+// entryPartsInResponse is the hubs of an entry's parts as the read answered them (EntryPartsIn).
+func entryPartsInResponse(in usecase.Output) *openapi.EntryPartsIn {
+	out := &openapi.EntryPartsIn{Hubs: []partsInHub{}}
+	out.Others, _ = in["others"].(int)
+	hubs, _ := in["hubs"].([]map[string]any)
+	for _, hub := range hubs {
+		id, _ := hub["id"].(string)
+		row := partsInHub{Id: uuidValue(id)}
+		row.Name, _ = hub["name"].(string)
+		if icon, set := hub["icon"].(string); set {
+			row.Icon = &icon
+		}
+		if colour, set := hub["color_token"].(string); set {
+			row.ColorToken = &colour
+		}
+		out.Hubs = append(out.Hubs, row)
+	}
+	return out
+}
+
+// entryParentRefResponse draws a parent in another place or a group's head: an unavailable one
+// carries nothing but that it is unavailable.
+func entryParentRefResponse(ref usecase.Output) *openapi.EntryParentRef {
+	available, _ := ref["available"].(bool)
+	out := &openapi.EntryParentRef{Available: available}
+	if !available {
+		return out
+	}
+	id, collection := uuidValue(ref.String("id")), uuidValue(ref.String("collection_id"))
+	title, level := ref.String("title"), ref.String("level")
+	itemType := openapi.ItemType(ref.String("type"))
+	completed, _ := ref["is_completed"].(bool)
+	trashed, _ := ref["trashed"].(bool)
+	hidden, _ := ref["hidden"].(bool)
+	out.Id, out.CollectionId, out.Title, out.Level, out.Type = &id, &collection, &title, &level, &itemType
+	out.IsCompleted, out.Trashed, out.Hidden = &completed, &trashed, &hidden
+	if hub := ref.String("hub_id"); hub != "" {
+		hubID := uuidValue(hub)
+		out.HubId = &hubID
+	}
+	if status := ref.String("status"); status != "" {
+		out.Status = &status
+	}
+	if progress, held := ref["progress"].(map[string]any); held {
+		done, _ := progress["done"].(int)
+		total, _ := progress["total"].(int)
+		out.Progress = &openapi.EntryProgress{Done: done, Total: total}
+	}
+	if figures, held := ref["rollup"].(map[string]any); held {
+		out.Rollup = rollupResponse(figures)
+		truncated, _ := ref["rollup_truncated"].(bool)
+		out.RollupTruncated = &truncated
+	}
+	return out
+}
+
+// rollupResponse renders a row's figures: a decimal as the use case spelled it, a moment as JSON
+// spells a time, nothing as null.
+func rollupResponse(figures map[string]any) *map[string]*string {
+	rendered := make(map[string]*string, len(figures))
+	for name, value := range figures {
+		switch figure := value.(type) {
+		case string:
+			rendered[name] = &figure
+		case time.Time:
+			at := figure.Format(time.RFC3339Nano)
+			rendered[name] = &at
+		default:
+			rendered[name] = nil
+		}
+	}
+	return &rendered
 }

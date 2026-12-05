@@ -5,9 +5,9 @@ context: whiteboard
 actors: [PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-19]
-state: verified
+state: partial
 tasks: []
-checked_by: [core/domain/model/whiteboard/Comment_test.go, core/application/service/whiteboard/Comments_test.go, core/application/service/notification/RecordWhiteboardMention_test.go, test/integration/whiteboard_repository_test.go, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/e2e/whiteboardwork.test.mjs, core/application/service/sync/InitialSyncWhiteboards_test.go, apps/webapp/src/lib/data/live.test.ts, apps/webapp/e2e/livechanges.test.mjs]
+checked_by: [core/domain/model/whiteboard/Comment_test.go, core/application/service/whiteboard/Comments_test.go, core/application/service/notification/RecordWhiteboardMention_test.go, test/integration/whiteboard_repository_test.go, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/e2e/whiteboardwork.test.mjs, core/application/service/sync/InitialSyncWhiteboards_test.go, apps/webapp/src/lib/data/live.test.ts, apps/webapp/e2e/livechanges.test.mjs, core/application/service/setting/ModuleGate_test.go]
 ---
 
 # Discuss a whiteboard where it is drawn
@@ -28,9 +28,14 @@ After the retro, Emil pins a comment to the sticky note "Deploys take too long" 
 4. Another workspace neither finds nor changes a board's comments, and the comments travel with the board in the workspace's archive and a person's copy of their data.
 5. The whiteboards' home lists the open threads in which someone else names the reader, each with the object it is pinned to, and opens its board at the thread.
 6. A comment written, resolved or taken back appears on every other open client that may read the board without a reload, and is in a device's copy after its next synchronisation.
+7. Comments on a board are Whiteboards' option *Comments*, in the standard set: where a hub leaves it out, no pin, thread or comment is offered and a comment written through any door is refused `module.option_off`; the comments are kept and are there again when the option is back.
 
 ## Where it ends
 
 * A comment is not part of the live drawing: it reaches another client once it is written, never while it is typed, and who is writing one is not shown.
 * At most 1,000 comments of a board are listed, and a comment names at most 20 people.
 * A mention names a person of the workspace; a group or a role is not named.
+
+## Today
+
+* Check 7: not met — the web app offers pins, threads and comments whether or not *Comments* is in use.

@@ -83,7 +83,7 @@ func TestTheHiddenMarkAgreesWithTheSharedFixture(t *testing.T) {
 			}
 			offered := domain.NewOffered(bound, domain.EffectiveStructure{Values: values})
 
-			got := offered.Hidden(tc.Type, tc.Ancestors)
+			got := offered.Hidden(tc.Type, "", tc.Ancestors)
 			if got.Level != tc.Hidden.Level {
 				t.Errorf("level hidden = %v, the fixture says %v", got.Level, tc.Hidden.Level)
 			}
@@ -96,7 +96,7 @@ func TestTheHiddenMarkAgreesWithTheSharedFixture(t *testing.T) {
 				t.Errorf("RequireLevel = %v, the mark says level hidden = %v", refused, tc.Hidden.Level)
 			}
 			profile, _ := bound.Profile(tc.Type)
-			narrowed := offered.Narrow(profile)
+			narrowed := offered.Narrow(profile, "")
 			for _, capability := range profile.Capabilities {
 				hidden := slices.Contains(tc.Hidden.Capabilities, capability)
 				if err := narrowed.Require(capability, "/x"); (err != nil) != hidden {
@@ -149,7 +149,7 @@ func TestWhatIsHiddenBelowAgreesWithTheSharedFixture(t *testing.T) {
 			for _, entry := range tc.Entries {
 				want := tc.Below[entry.ID]
 				got := 0
-				if offered.HidesALevel() && !offered.Hidden(entry.Type, ancestorsOf(entry.ID)).Level {
+				if offered.HidesALevel() && !offered.Hidden(entry.Type, "", ancestorsOf(entry.ID)).Level {
 					for _, other := range tc.Entries {
 						seen := []domain.ItemType{}
 						under := false

@@ -261,15 +261,22 @@ func startDatabase(ctx context.Context) (*tcpostgres.PostgresContainer, string, 
 	return container, appDSN, nil
 }
 
+// upTo stops migrate at that version instead of the newest: the levels' run seeds the schema an
+// upgrade starts from (levels_test.go).
+var upTo string
+
 func migrate(ctx context.Context, dsn string) error {
 	goose := filepath.Join(repositoryRoot(), ".tools", "goose")
 	if _, err := os.Stat(goose); err != nil {
 		return fmt.Errorf("goose is missing - run 'make tools': %w", err)
 	}
-	cmd := exec.CommandContext(ctx, goose,
-		"-dir", filepath.Join(repositoryRoot(), "db", "migrations"), "postgres", dsn, "up")
+	args := []string{"-dir", filepath.Join(repositoryRoot(), "db", "migrations"), "postgres", dsn, "up"}
+	if upTo != "" {
+		args = append(args[:len(args)-1], "up-to", upTo)
+	}
+	cmd := exec.CommandContext(ctx, goose, args...)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("goose up: %w: %s", err, out)
+		return fmt.Errorf("goose %s: %w: %s", args[len(args)-1], err, out)
 	}
 	return nil
 }

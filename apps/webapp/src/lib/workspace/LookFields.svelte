@@ -9,7 +9,8 @@
   // between is the tiles themselves - a colour's round swatch, a symbol's square (the create-hub
   // draft). Every option has a name in words (rule 3): a colour is never told by its colour alone,
   // a symbol never by its shape alone. The chosen colour is ringed, the chosen symbol takes the
-  // chosen surface and edge, as a chosen tile does; "none" is dashed, as the start from nothing is.
+  // chosen surface, as a chosen tile does, and both carry one ring, the hairline edge in the accent;
+  // "none" is dashed, as the start from nothing is.
   // The tiles do not preview the pair: the caller does, with the place's mark - beside the name on
   // the create-hub page and in a place's *General*, at the closed row's end in *Create collection*.
   //
@@ -37,47 +38,52 @@
   let symbolChoice = $derived<string>(symbol ?? '');
 </script>
 
-<fieldset class="choices">
-  <legend>{t('app.workspace.colour')}</legend>
-  <div class="options">
-    {#each ['', ...labelTokens] as token (token)}
-      {@const name = token === '' ? t('app.look.colour_none') : t(`app.colour.${token}`)}
-      <label class="option swatch" data-token={token || undefined} data-none={token === '' ? '' : undefined} title={name}>
-        <input
-          type="radio"
-          name="{id}-colour"
-          value={token}
-          aria-label={name}
-          checked={colourChoice === token}
-          onchange={() => (colour = token === '' ? undefined : (token as LabelToken))}
-        />
-        {#if token === ''}<Icon name="ban" size="sm" />{/if}
-      </label>
-    {/each}
-  </div>
-</fieldset>
+<div class="look">
+  <fieldset class="choices">
+    <legend>{t('app.workspace.colour')}</legend>
+    <div class="options">
+      {#each ['', ...labelTokens] as token (token)}
+        {@const name = token === '' ? t('app.look.colour_none') : t(`app.colour.${token}`)}
+        <label class="option swatch" data-token={token || undefined} data-none={token === '' ? '' : undefined} title={name}>
+          <input
+            type="radio"
+            name="{id}-colour"
+            value={token}
+            aria-label={name}
+            checked={colourChoice === token}
+            onchange={() => (colour = token === '' ? undefined : (token as LabelToken))}
+          />
+          {#if token === ''}<Icon name="ban" size="sm" />{/if}
+        </label>
+      {/each}
+    </div>
+  </fieldset>
 
-<fieldset class="choices">
-  <legend>{t('app.look.symbol')}</legend>
-  <div class="options">
-    {#each ['', ...SYMBOLS] as each (each)}
-      {@const name = each === '' ? t('app.look.symbol_none') : t(`app.symbol.${each}`)}
-      <label class="option symbol" data-none={each === '' ? '' : undefined} title={name}>
-        <input
-          type="radio"
-          name="{id}-symbol"
-          value={each}
-          aria-label={name}
-          checked={symbolChoice === each}
-          onchange={() => (symbol = each === '' ? undefined : (each as PlaceSymbol))}
-        />
-        <Icon name={each === '' ? 'ban' : (each as PlaceSymbol)} size="sm" />
-      </label>
-    {/each}
-  </div>
-</fieldset>
+  <fieldset class="choices">
+    <legend>{t('app.look.symbol')}</legend>
+    <div class="options">
+      {#each ['', ...SYMBOLS] as each (each)}
+        {@const name = each === '' ? t('app.look.symbol_none') : t(`app.symbol.${each}`)}
+        <label class="option symbol" data-none={each === '' ? '' : undefined} title={name}>
+          <input
+            type="radio"
+            name="{id}-symbol"
+            value={each}
+            aria-label={name}
+            checked={symbolChoice === each}
+            onchange={() => (symbol = each === '' ? undefined : (each as PlaceSymbol))}
+          />
+          <Icon name={each === '' ? 'ban' : (each as PlaceSymbol)} size="sm" />
+        </label>
+      {/each}
+    </div>
+  </fieldset>
+</div>
 
 <style>
+  /* The two rows stand apart as two fields of a form do, so a ring never meets the next legend. */
+  .look { display: grid; gap: var(--sp-200); min-inline-size: 0; }
+
   .choices { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 
   .choices legend {
@@ -87,7 +93,8 @@
     font-weight: var(--fw-medium);
   }
 
-  .options { display: flex; flex-wrap: wrap; gap: var(--sp-050); margin-block-start: var(--sp-050); }
+  /* Further apart than a focus ring reaches (its width and offset), so no ring touches a neighbour. */
+  .options { display: flex; flex-wrap: wrap; gap: var(--sp-100); margin-block-start: var(--sp-050); }
 
   .option {
     box-sizing: border-box;
@@ -107,7 +114,10 @@
     border-radius: var(--r-full);
   }
 
-  .swatch:has(input:checked) { box-shadow: 0 0 0 var(--bw-ring) var(--bg-surface), 0 0 0 calc(var(--bw-ring) * 2) var(--accent-primary); }
+  /* One ring for both choices, the option's own hairline edge in the accent: on the swatch's edge,
+     inside its box, nothing drawn over the next swatch or the row below. */
+  .option:has(input:checked) { border-style: solid; border-color: var(--accent-primary); }
+  .swatch[data-none]:has(input:checked) { color: var(--text-brand); }
 
   .symbol {
     inline-size: var(--density-control-sm-min);
@@ -118,11 +128,11 @@
 
   .symbol :global(svg) { inline-size: var(--fs-200); block-size: var(--fs-200); }
   .symbol:hover { background: var(--bg-surface-hover); }
-  .symbol:has(input:checked) { border-color: var(--accent-primary); background: var(--accent-primary-subtle); color: var(--text-brand); }
+  .symbol:has(input:checked) { background: var(--accent-primary-subtle); color: var(--text-brand); }
 
   /* "None" is dashed, as the start from nothing is: a choice that sets nothing reads as one. */
   .option[data-none] { border: var(--bw-hairline) dashed var(--border-default); color: var(--text-subtle); }
-  .symbol[data-none]:has(input:checked) { border-style: solid; color: var(--text-brand); }
+  .symbol[data-none]:has(input:checked) { color: var(--text-brand); }
 
   .option:has(input:focus-visible) { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
 

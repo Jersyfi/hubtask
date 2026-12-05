@@ -44,6 +44,7 @@
   import { renderProblem } from '../lib/problem.ts';
   import ProductEmpty from '../lib/product/ProductEmpty.svelte';
   import { homeTabs, recentRuns } from '../lib/product/home.ts';
+  import { optionsAnywhere } from '../lib/data/optionsanywhere.svelte.ts';
 
   interface Props {
     /** The tab the address names (`?tab=`); the agents where it names none or an unknown one. */
@@ -226,7 +227,7 @@
   // --- The head and the strip -------------------------------------------------------------------
 
   const tabs = $derived<ViewLink[]>(
-    homeTabs('AGENTS').filter((each) => administers || each.id !== 'settings').map((each) => ({
+    homeTabs('AGENTS', optionsAnywhere.on).filter((each) => administers || each.id !== 'settings').map((each) => ({
       id: each.id,
       label: t(each.code),
       href: hrefOf(each.id),
@@ -371,10 +372,10 @@
     <ProductEmpty product="AGENTS"
       kind="unused"
       icon="zap"
-      title={t('app.modules.name_agents')}
+      title={t('app.products.agents.name')}
       description={t('app.agents.empty_body')}
       create={administers ? { label: t('app.agents.add_agent'), onclick: () => (drafting = {}) } : undefined}
-      templates={administers ? SHIPPED_ROLES.slice(0, 3).map((kind) => ({ label: t(`app.agents.kind.${kind}`), description: t(`app.agents.role_purpose.${kind}`), icon: 'zap' as const, onclick: () => (drafting = { role: kind }) })) : []}
+      templates={administers ? SHIPPED_ROLES.slice(0, 3).map((kind) => ({ label: t(`app.agents.kind.${kind}`), description: t(`app.agents.role_purpose.${kind}`), icon: 'bot' as const, onclick: () => (drafting = { role: kind }) })) : []}
       whoCan={t('app.agents.empty_who')}
       isProductHome
       templateShape="row"

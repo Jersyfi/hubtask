@@ -4,7 +4,9 @@
   // One section of settings at its own address (page-system §6, PS-9, PS-10): its heading, a
   // sentence and its state on the canvas; below them one region of `SettingRow`s, the rare ones
   // folded under *Advanced* at its end; and one save model - the `SaveBar` in `save` for values,
-  // or controls that act at once. A region, never a raised card (§4.2 rule 3).
+  // or controls that act at once. A region, never a raised card (§4.2 rule 3); where the section
+  // holds cards that carry their own hairline (`ProductCard`, #s10f, #s10h), they stand on the
+  // canvas and the region draws no frame around them.
   import type { Snippet } from 'svelte';
 
   import Button from './Button.svelte';
@@ -12,7 +14,13 @@
   import RegionHead from './_RegionHead.svelte';
 
   interface Props {
+    /** The section's name; the outline always holds it as a heading. */
     title: string;
+    /**
+     * Whether only assistive technology reads the title: for a page of one section, whose own
+     * title already says it (`#s10h`, *Products* under *Products*).
+     */
+    isTitleHidden?: boolean;
     description?: string;
     /** More about it on demand, behind an ⓘ beside the heading (`HelpTip`): the why, not the how. */
     more?: string;
@@ -20,7 +28,9 @@
     status?: string;
     /** *View as file*: the section's values as the configuration reads them. */
     viewAsFile?: { label: string; onclick: () => void };
-    /** The rows. */
+    /** What the region holds: rows in its frame, or cards on the canvas with no frame around them. */
+    content?: 'rows' | 'cards';
+    /** The rows, or the cards. */
     children: Snippet;
     /** The rare rows, folded at the region's end. */
     advanced?: { label: string; description?: string; rows: Snippet };
@@ -28,16 +38,15 @@
     save?: Snippet;
   }
 
-  const { title, description, more, status, viewAsFile, children, advanced, save }: Props = $props();
+  const { title, isTitleHidden = false, content = 'rows', description, more, status, viewAsFile, children, advanced, save }: Props = $props();
 </script>
 
 <section class="settings-section">
-  <RegionHead {title} note={status} {description} {more}>
-    {#snippet acts()}
-      {#if viewAsFile}<Button tone="subtle" size="sm" onclick={viewAsFile.onclick}>{viewAsFile.label}</Button>{/if}
-    {/snippet}
-  </RegionHead>
-  <div class="region">
+  {#snippet file()}
+    {#if viewAsFile}<Button tone="subtle" size="sm" onclick={viewAsFile.onclick}>{viewAsFile.label}</Button>{/if}
+  {/snippet}
+  <RegionHead {title} {isTitleHidden} note={status} {description} {more} acts={viewAsFile ? file : undefined} />
+  <div class="region" data-content={content}>
     {@render children()}
     {#if advanced}
       <div class="advanced">
@@ -59,6 +68,8 @@
     background: var(--bg-surface);
     overflow: clip;
   }
+  /* Each card draws its own hairline; a focus ring on a card's control is not clipped. */
+  .region[data-content='cards'] { border: 0; border-radius: 0; background: none; overflow: visible; }
 
   .advanced {
     padding: var(--sp-150) var(--sp-250);

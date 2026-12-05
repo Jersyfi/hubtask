@@ -52,7 +52,10 @@
 
   import { HOLD_MS, columnAt, hasLeftTheHandle } from './reorder.ts';
   import VisuallyHidden from './VisuallyHidden.svelte';
+  import Icon from './Icon.svelte';
+  import ProductTile from './ProductTile.svelte';
   import { rovingIndex } from './focus.ts';
+  import type { IconName } from './icons/index.ts';
 
   /** One entry on the axis. Both dates absent means it cannot be placed and is trayed instead. */
   export interface TimelineRow {
@@ -85,6 +88,34 @@
     readonly note?: string;
     /** A colour of the chart's categorical palette (1-7), when bars are coloured by a field. */
     readonly tone?: number;
+    /**
+     * The row's outline number - "1.1.2", `outlineNumber` in structure.ts - in a column before
+     * the indent, where the tree is numbered (scene #s9).
+     */
+    readonly outlineNumber?: string;
+    /** The level's symbol before the title, in a tile of `colorToken` where one is given. */
+    readonly icon?: IconName;
+    /**
+     * One of the ten label tokens: the level's colour, for the tile and, in the light look, the
+     * bar, unless `tone` colours the bar by a field.
+     */
+    readonly colorToken?: string;
+    /** A title drawn bold, as #s9 draws a phase's. */
+    readonly hasStrongTitle?: boolean;
+    /**
+     * Whether the row's parts are shown under it. Absent, the row has no parts and draws no twist;
+     * the caller hides the folded rows, since it knows the tree.
+     */
+    readonly isOpen?: boolean;
+    /** The twist's name, already worded: *Parts of Preparation*. */
+    readonly foldLabel?: string;
+    /** A few words after the title, as #s9 marks a phase in a phase. Already worded. */
+    readonly tag?: string;
+    /**
+     * The place a row stands in, where it is not the chart's own (#s8: a part's hub): its symbol
+     * in a small tile after the title, the name said to a screen reader and on hover.
+     */
+    readonly place?: { readonly name: string; readonly icon: IconName; readonly colorToken?: string };
   }
 
   /** One outline column left of the axis (a Gantt's start, end, duration): its id and its head. */
@@ -196,6 +227,13 @@
     look?: 'light' | 'gantt';
     /** The head over the titles (*Entry*, *Task*); without it the titles have none. */
     titleHead?: string;
+    /** The head over the outline numbers (*No.*), where the rows carry them. */
+    numberHead?: string;
+    /**
+     * A twist pressed, or the arrow key that opens or folds pressed on the row's title, on a row
+     * with `isOpen`. Without it no twist is drawn.
+     */
+    onFold?: (id: string) => void;
     /** Outline columns between the titles and the axis; their cells are `outlineCell`'s. */
     outline?: readonly TimelineColumn[];
     outlineCell?: Snippet<[string, string]>;
@@ -231,6 +269,8 @@
     resizeLabel,
     look = 'gantt',
     titleHead,
+    numberHead,
+    onFold,
     outline = [],
     outlineCell,
     hasWeekends = false,
@@ -296,6 +336,10 @@
     return Number.isNaN(last) || last <= at.last ? undefined : last;
   }
 
+  /** A tree numbered anywhere is numbered in a column on every row, so the titles line up. */
+  const isNumbered = $derived(rows.some((row) => row.outlineNumber !== undefined));
+  /** A tree with a twist anywhere keeps the twist's place on every row, so the titles line up. */
+  const hasTwists = $derived(onFold !== undefined && rows.some((row) => row.isOpen !== undefined));
   /** The indent step a depth is drawn at; deeper than four is drawn as four. */
   const depthOf = (row: TimelineRow) => String(Math.min(4, Math.max(0, row.depth ?? 0)));
 
@@ -414,6 +458,21 @@
   // On the rows themselves rather than on the list: a `<ul>` is not interactive, and a keyboard
   // listener on one is a control a screen reader never announces as such.
   function onKeydown(event: KeyboardEvent) {
+    // The tree's keys on a title (WAI-ARIA's tree pattern): the arrow towards the reading
+    // direction opens a folded row, the one against it folds an open one.
+    // The title pressed, not the roving index: focus can arrive by a press or a script.
+    const at = event.currentTarget instanceof HTMLElement ? Number(event.currentTarget.dataset.index) : active;
+    const row = placed[at]?.row;
+    if (onFold && row?.isOpen !== undefined && event.currentTarget instanceof HTMLElement) {
+      const isRtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+      const opens = isRtl ? 'ArrowLeft' : 'ArrowRight';
+      const folds = isRtl ? 'ArrowRight' : 'ArrowLeft';
+      if (event.key === opens ? row.isOpen === false : event.key === folds && row.isOpen === true) {
+        event.preventDefault();
+        onFold(row.id);
+        return;
+      }
+    }
     const next = rovingIndex(event.key, active, placed.length, { orientation: 'vertical' });
     if (next === null) return;
     event.preventDefault();
@@ -516,16 +575,18 @@
   /*
    * The titles take the room the chart leaves: the widest step at which the chart still does not
    * scroll, never narrower than the default, until the reader sets the column. Measured by drawing
-   * each step, as the grip does, because only the layout knows the steps' pixels.
+   * each step, as the grip does, because only the layout knows the steps' pixels. A numbered tree
+   * opens at the widest step, as scene #s9's entry column: its number, twist and indent would
+   * otherwise leave a title a few letters, and the chart scrolls instead.
    */
   $effect(() => {
-    void [placed.length, undated.length, from, to, scale];
+    void [placed.length, undated.length, from, to, scale, isNumbered];
     const root = section;
     if (!root || isTitleSet) return;
     const scroller = root.querySelector<HTMLElement>('.scroller');
     if (!scroller) return;
-    let fitting = 1;
-    for (let step = TITLE_STEPS - 1; step > 1; step -= 1) {
+    let fitting = isNumbered ? TITLE_STEPS - 1 : 1;
+    for (let step = TITLE_STEPS - 1; step > fitting; step -= 1) {
       root.dataset.title = String(step);
       if (scroller.scrollWidth <= scroller.clientWidth) {
         fitting = step;
@@ -653,7 +714,7 @@
   }
 </script>
 
-<section class="timeline" aria-label={label} data-scale={scale} data-title={String(titleStep)} data-look={look} data-wide={String(wide)} data-narrow={String(narrow)} bind:this={section} {@attach attach}>
+<section class="timeline" aria-label={label} data-scale={scale} data-title={String(titleStep)} data-look={look} data-wide={String(wide)} data-narrow={String(narrow)} data-numbered={isNumbered ? '' : undefined} bind:this={section} {@attach attach}>
   {#if placed.length === 0 && undated.length === 0}
     <p class="empty">{emptyLabel}</p>
   {:else}
@@ -708,11 +769,11 @@
         <!-- The heads of the titles and the outline columns, in the axis's margin: the axis keeps
              its columns where the tracks have them. -->
         <div class="heads" aria-hidden="true">
-          <span class="head-title">{titleHead ?? ''}</span>
+          <span class="head-title">{#if numberHead && isNumbered}<span class="head-number">{numberHead}</span>{/if}{titleHead ?? ''}</span>
           {#each outline as column (column.id)}<span class="outline-cell" data-narrow={column.isNarrow ? '' : undefined}>{column.label}</span>{/each}
         </div>
       {/if}
-      <div class="axis" bind:this={axis}>
+      <div class="axis" bind:this={axis} data-marked={todayMark ? '' : undefined}>
         {#each columns as column (column)}
           <span
             class="tick"
@@ -738,10 +799,14 @@
             onfocusin={() => (lit = entry.row.id)}
             onfocusout={() => { if (lit === entry.row.id) lit = undefined; }}
           >
-            <span class="lead" data-depth={depthOf(entry.row)}>
+            <span class="lead" data-depth={depthOf(entry.row)} data-numbered={isNumbered ? '' : undefined}>
+              {#if isNumbered}<span class="number" title={entry.row.outlineNumber}>{entry.row.outlineNumber ?? ''}</span>{/if}
+              {#if hasTwists}<span class="twist">{#if entry.row.isOpen !== undefined}<button type="button" class="fold" tabindex="-1" aria-label={entry.row.foldLabel} aria-expanded={entry.row.isOpen} onclick={() => onFold?.(entry.row.id)}><Icon name={entry.row.isOpen ? 'chevron-down' : 'chevron-right'} size="sm" /></button>{/if}</span>{/if}
+              {#if entry.row.icon}<span class="tile" aria-hidden="true"><ProductTile icon={entry.row.icon} color={entry.row.colorToken} size="sm" /></span>{/if}
               <button
                 type="button"
                 class="title"
+                data-strong={entry.row.hasStrongTitle ? '' : undefined}
                 data-index={index}
                 data-hold
                 data-current={entry.row.id === currentId ? '' : undefined}
@@ -756,6 +821,8 @@
               >
                 {entry.row.title}{#if entry.row.isCritical && criticalLabel}<VisuallyHidden>, {criticalLabel}</VisuallyHidden>{/if}
               </button>
+              {#if entry.row.tag}<span class="tag">{entry.row.tag}</span>{/if}
+              {#if entry.row.place}<span class="place" title={entry.row.place.name}><ProductTile icon={entry.row.place.icon} color={entry.row.place.colorToken ?? 'slate'} size="sm" /><VisuallyHidden>{entry.row.place.name}</VisuallyHidden></span>{/if}
               {#if rowAction}<span class="action" data-action>{@render rowAction(entry.row.id)}</span>{/if}
             </span>
             {#if outline.length > 0}
@@ -786,6 +853,7 @@
                   data-critical={isFilled && entry.row.isCritical ? '' : undefined}
                   data-done={isFilled && entry.row.isDone ? '' : undefined}
                   data-tone={isFilled && entry.row.tone ? String(entry.row.tone) : undefined}
+                  data-color={isFilled && !entry.row.tone && entry.row.colorToken ? entry.row.colorToken : undefined}
                   data-weekend={weekendColumns.has(column) ? '' : undefined}
                   data-slack={entry.slack !== undefined && column > entry.at.last && column <= entry.slack ? '' : undefined}
                 >
@@ -897,6 +965,12 @@
   .timeline[data-title='1'] { --title: var(--sp-1600); }
   .timeline[data-title='2'] { --title: calc(var(--sp-1600) + var(--sp-800)); }
   .timeline[data-title='3'] { --title: calc(var(--sp-1600) + var(--sp-1600)); }
+  /* A numbered tree (scene #s9) keeps each step's room for the title: the number's column and the
+     twist come on top, as the scene's wide entry column holds them. */
+  .timeline[data-numbered][data-title='0'] { --title: calc(var(--sp-1000) + var(--layout-level-number) + var(--sp-300)); }
+  .timeline[data-numbered][data-title='1'] { --title: calc(var(--sp-1600) + var(--layout-level-number) + var(--sp-300)); }
+  .timeline[data-numbered][data-title='2'] { --title: calc(var(--sp-1600) + var(--sp-800) + var(--layout-level-number) + var(--sp-300)); }
+  .timeline[data-numbered][data-title='3'] { --title: calc(var(--sp-1600) + var(--sp-1600) + var(--layout-level-number) + var(--sp-300)); }
 
   .timeline[data-scale='day'] { --column: var(--sp-300); }
   .timeline[data-scale='week'] { --column: var(--sp-100); }
@@ -947,9 +1021,12 @@
   /* Today is the one mark that runs through the whole picture, so that a bar is read against it
      without counting columns. Rule 3: it is drawn on the axis and said in words below. */
   .tick[data-today] { position: relative; border-inline-start: var(--bw-ring) solid var(--accent-primary); }
+  /* The word on the today line keeps a line of the axis to itself, under the ticks' labels: on the
+     labels' line it ran into the next tick's label wherever columns are narrow. */
+  .axis[data-marked] .tick { padding-block-end: calc(var(--sp-025) + var(--fs-075) * var(--lh-normal)); }
   .today-mark {
     position: absolute;
-    inset-block-end: 0;
+    inset-block-end: var(--sp-025);
     inset-inline-start: var(--sp-050);
     color: var(--accent-primary);
     font-size: var(--fs-075);
@@ -1038,7 +1115,7 @@
       background: var(--bg-surface);
     }
     .row[data-kind='summary'] .action { background: var(--bg-surface-sunken); }
-    .row:not(:hover, :focus-within, :has([aria-expanded='true'])) .action:not(:has(button:not([aria-haspopup]))) {
+    .row:not(:hover, :focus-within, :has(.action [aria-expanded='true'])) .action:not(:has(button:not([aria-haspopup]))) {
       inline-size: var(--sp-025);
       block-size: var(--sp-025);
       padding: 0;
@@ -1053,6 +1130,72 @@
   .lead[data-depth='2'] { padding-inline-start: var(--sp-300); }
   .lead[data-depth='3'] { padding-inline-start: var(--sp-400); }
   .lead[data-depth='4'] { padding-inline-start: var(--sp-500); }
+
+  /* A numbered tree (scene #s9): the number stands before the indent, so the titles of a level
+     line up however long their numbers grow; the indent is the space after the number. */
+  .lead[data-numbered] { padding-inline-start: 0; }
+  .number,
+  .head-number {
+    flex: none;
+    box-sizing: border-box;
+    inline-size: var(--layout-level-number);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .head-number { display: inline-block; overflow: visible; }
+  .number {
+    color: var(--text-subtle);
+    font-family: var(--font-mono);
+    font-size: var(--fs-050);
+    font-weight: var(--fw-semibold);
+    font-variant-numeric: tabular-nums;
+  }
+  .lead[data-numbered][data-depth='1'] .number { margin-inline-end: var(--sp-150); }
+  .lead[data-numbered][data-depth='2'] .number { margin-inline-end: var(--sp-300); }
+  .lead[data-numbered][data-depth='3'] .number { margin-inline-end: var(--sp-400); }
+  .lead[data-numbered][data-depth='4'] .number { margin-inline-end: var(--sp-500); }
+  .tile { display: inline-flex; flex: none; }
+  /* The twist's place, kept on a row without parts. Out of the tab order: the title's arrow keys
+     are the keyboard's way, so a tree of many rows is not a tab stop per row twice. */
+  .twist { display: inline-flex; flex: none; inline-size: var(--sp-300); justify-content: center; }
+  .fold {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--sp-300);
+    block-size: var(--sp-300);
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text-subtle);
+    font: inherit;
+    cursor: pointer;
+  }
+  .fold:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+  .fold:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  /* A tag gives way before the title: it grows from nothing up to its own width into what the
+     title leaves. */
+  .title:has(+ .tag) { flex: 0 1 auto; }
+  .place { display: inline-flex; flex: none; }
+  .tag {
+    flex: 1 1 0;
+    max-inline-size: max-content;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-inline: var(--sp-050);
+    border-radius: var(--r-xs);
+    background: var(--status-neutral-surface);
+    color: var(--status-neutral-text);
+    font-family: var(--font-mono);
+    font-size: var(--fs-050);
+    font-weight: var(--fw-medium);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .title[data-strong] { font-weight: var(--fw-semibold); }
 
   .lanes { display: flex; flex-direction: column; }
 
@@ -1371,7 +1514,7 @@
   .heads .outline-cell { overflow: visible; }
 
   /* A phase (a summary) is a band across the row, so the outline reads in sections. */
-  .row[data-kind='summary'] { background: var(--bg-surface-sunken); font-weight: var(--fw-medium); }
+  .timeline[data-look='gantt'] .row[data-kind='summary'] { background: var(--bg-surface-sunken); font-weight: var(--fw-medium); }
 
   /* A few words after the bar; they overflow into the free columns and take no pointer. */
   .cell[data-filled]:has(.note) { position: relative; overflow: visible; }
@@ -1429,6 +1572,40 @@
   }
   .timeline[data-look='light'] .cell[data-filled][data-summary] { background: var(--text-primary); }
 
+  /* In the light look a bar takes its level's colour (scene #s9); a parent without dates of its
+     own spans what is below as a hatched, dashed band, so it does not read as dates set. */
+  .cell[data-color='slate'] { --bar-bg: var(--label-slate-bg); --bar-fg: var(--label-slate-fg); }
+  .cell[data-color='blue'] { --bar-bg: var(--label-blue-bg); --bar-fg: var(--label-blue-fg); }
+  .cell[data-color='teal'] { --bar-bg: var(--label-teal-bg); --bar-fg: var(--label-teal-fg); }
+  .cell[data-color='green'] { --bar-bg: var(--label-green-bg); --bar-fg: var(--label-green-fg); }
+  .cell[data-color='lime'] { --bar-bg: var(--label-lime-bg); --bar-fg: var(--label-lime-fg); }
+  .cell[data-color='amber'] { --bar-bg: var(--label-amber-bg); --bar-fg: var(--label-amber-fg); }
+  .cell[data-color='orange'] { --bar-bg: var(--label-orange-bg); --bar-fg: var(--label-orange-fg); }
+  .cell[data-color='red'] { --bar-bg: var(--label-red-bg); --bar-fg: var(--label-red-fg); }
+  .cell[data-color='magenta'] { --bar-bg: var(--label-magenta-bg); --bar-fg: var(--label-magenta-fg); }
+  .cell[data-color='violet'] { --bar-bg: var(--label-violet-bg); --bar-fg: var(--label-violet-fg); }
+  .timeline[data-look='light'] .cell[data-filled][data-color]:not([data-summary]):not([data-milestone]):not([data-done]):not([data-point]) {
+    background: var(--bar-fg);
+    box-shadow: none;
+  }
+  /* A bar in its level's colour is drawn whole, as #s9 draws it; its ends mark themselves only
+     under the pointer, in the surface's colour so they read on every level's colour. */
+  .timeline[data-look='light'] .cell[data-filled][data-color] .end::before { background: var(--bg-surface); visibility: hidden; }
+  .timeline[data-look='light'] .cell[data-filled][data-color]:hover .end::before { visibility: visible; }
+  /* A point is a ring in its level's colour, filled once done, as #s9 draws an activity's date;
+     as specific as the outlined one-day bar, which it would otherwise lose to. */
+  .timeline[data-look='light'] .cell[data-filled][data-color][data-point] { justify-self: center; inline-size: var(--sp-150); }
+  .timeline[data-look='light'] .cell[data-filled][data-first][data-last][data-color][data-point]:not([data-done]) { background: var(--bg-surface); box-shadow: inset 0 0 0 var(--bw-thick) var(--bar-fg); }
+  .timeline[data-look='light'] .cell[data-filled][data-first][data-last][data-color][data-point][data-done] { background: var(--bar-fg); box-shadow: none; }
+  .timeline[data-look='light'] .cell[data-filled][data-summary][data-color] {
+    box-sizing: border-box;
+    block-size: var(--sp-150);
+    background: repeating-linear-gradient(135deg, var(--bar-bg) 0 var(--sp-050), transparent var(--sp-050) var(--sp-100));
+    border-block: var(--bw-thick) dashed var(--bar-fg);
+  }
+  .timeline[data-look='light'] .cell[data-filled][data-summary][data-color][data-first] { border-inline-start: var(--bw-thick) dashed var(--bar-fg); border-start-start-radius: var(--r-sm); border-end-start-radius: var(--r-sm); }
+  .timeline[data-look='light'] .cell[data-filled][data-summary][data-color][data-last] { border-inline-end: var(--bw-thick) dashed var(--bar-fg); border-start-end-radius: var(--r-sm); border-end-end-radius: var(--r-sm); }
+
   /* A bar's ends are rounded, so a run of day cells reads as one bar. */
   .cell[data-filled][data-first]:not([data-milestone]):not([data-summary]) { border-start-start-radius: var(--r-sm); border-end-start-radius: var(--r-sm); }
   .cell[data-filled][data-last]:not([data-milestone]):not([data-summary]) { border-start-end-radius: var(--r-sm); border-end-end-radius: var(--r-sm); }
@@ -1455,5 +1632,15 @@
     }
     .lanes { flex: none; }
     .grip { display: none; }
+    /* The title stands on its own line here: a number of a fixed width and the indent would leave
+       a deep title a few letters. A numbered row says its depth by its number, so it drops the
+       indent; an unnumbered one is indented by smaller steps. */
+    .lead[data-numbered] .number { inline-size: auto; margin-inline-end: var(--sp-100); }
+    .lead[data-depth='1'] { padding-inline-start: var(--sp-100); }
+    .lead[data-depth='2'] { padding-inline-start: var(--sp-150); }
+    .lead[data-depth='3'] { padding-inline-start: var(--sp-200); }
+    .lead[data-depth='4'] { padding-inline-start: var(--sp-300); }
+    .lead[data-numbered][data-depth] { padding-inline-start: 0; }
+    .lead[data-numbered][data-depth] .number { margin-inline-end: var(--sp-100); }
   }
 </style>

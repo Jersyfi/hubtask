@@ -54,10 +54,12 @@ func (inline) WithinReadOnly(ctx context.Context, _ persistence.Scope, fn func(c
 	return fn(ctx)
 }
 
-// gate allows everything but the entries it hides, and records what was asked.
+// gate allows everything but the entries it hides and the permission it refuses, and records what
+// was asked.
 type gate struct {
 	hidden map[shared.ID]bool
 	deny   bool
+	refuse service.Permission
 	asked  []access.Request
 }
 
@@ -65,6 +67,9 @@ func (g *gate) Authorize(_ context.Context, _ appshared.ActorContext, request ac
 	g.asked = append(g.asked, request)
 	if g.deny {
 		return shared.ErrNotFound
+	}
+	if g.refuse != "" && request.Permission == g.refuse {
+		return shared.ErrForbidden
 	}
 	return nil
 }
@@ -308,6 +313,25 @@ func TestAPlanIsScheduledForItsReader(t *testing.T) {
 	}
 	if path := out["critical_path"].([]string); !slices.Equal(path, []string{design.String(), build.String(), launch.String()}) {
 		t.Errorf("critical path = %v", path)
+	}
+}
+
+// A plan's entries answer the level they stand on (application.md §2.6, the roadmap's level): an
+// own level by its key, a system level by its shape's key.
+func TestAPlansEntriesAnswerTheirLevel(t *testing.T) {
+	f := newFixture()
+	f.plans.entries[0].Type, f.plans.entries[0].Level = work.ItemTask, "epic"
+	f.plans.entries[1].Type = work.ItemTask
+	f.plans.entries[2].Type = work.ItemWorkPackage
+	scheduled, err := ReadPlanSchedule{Planner: f.planner}.Execute(context.Background(), actor(), ScheduleQuery{PlanID: hubID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := scheduled.Output()
+	for id, want := range map[shared.ID]string{design: "epic", build: "task", launch: "work_package"} {
+		if got := entryOf(t, out, id)["level"]; got != want {
+			t.Errorf("entry %s answers level %v, want %s", id, got, want)
+		}
 	}
 }
 

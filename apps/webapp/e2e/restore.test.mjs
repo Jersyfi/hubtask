@@ -16,6 +16,7 @@ import { chromium } from 'playwright';
 
 import { ACCOUNT, MANIFEST, OTHER, stub, forgetUnstubbed } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -66,7 +67,7 @@ async function open(browser, role, holds = []) {
 async function offeredModes(page) {
   // The membership arrives after the first paint; the offer follows it.
   await page.waitForTimeout(300);
-  return page.getByLabel('How', { exact: true }).locator('option').allTextContents();
+  return labelsOffered(page.getByLabel('How', { exact: true }));
 }
 
 test('chromium: the owner is offered replacing the workspace', async () => {
@@ -121,7 +122,7 @@ test('chromium: under a legal hold the screen says a replace will not run', asyn
     const { page, failures, close } = await open(browser, 'OWNER', [HOLD]);
     assert.ok((await offeredModes(page)).includes('Replace this workspace'));
     assert.equal(await page.getByText('A legal hold is in force', { exact: true }).count(), 0);
-    await page.getByLabel('How', { exact: true }).selectOption('REPLACE_TENANT');
+    await choose(page.getByLabel('How', { exact: true }), 'REPLACE_TENANT');
     await page.getByText('A legal hold is in force', { exact: true }).waitFor();
     assert.match(await page.locator('main').textContent() ?? '', /cannot be reset to a backup/);
     assert.deepEqual(failures, []);

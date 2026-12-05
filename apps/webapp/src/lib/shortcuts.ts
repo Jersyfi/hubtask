@@ -81,7 +81,7 @@ export interface Press {
 export interface Where {
   /** Focus is in something a person types into. */
   readonly isTextField: boolean;
-  /** Focus is inside a menu, a listbox or a grid, whose keys are their own. */
+  /** Focus is inside a menu, a listbox, a select (a combobox) or a grid, whose keys are their own. */
   readonly isInWidget: boolean;
   /** A layer other than the palette is on top - a dialog, a menu, a popover. */
   readonly isLayerOpen: boolean;

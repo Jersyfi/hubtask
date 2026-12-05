@@ -39,14 +39,14 @@ Each principle has a stable identifier a screen, a test or a review cites.
 |---|---|---|
 | UX-1 | **One home per product, one place in a hub** | Every product that is switched on has exactly one row under *Products* and one workspace-wide home showing it across the hubs; inside a hub it has one place on the hub's level of the sidebar — a tool, a collection's mark or the content tree — always in the same place, never a tab (§2.4, [ADR-0100](../adr/ADR-0100-a-hub-level-in-the-navigation-and-one-content-tree.md)). A product is never a page action, never in an overflow menu and never behind the avatar |
 | UX-2 | **One anatomy** | A product home, a list, a detail, a create dialog, an empty state and a settings page look and behave the same in every product (§5). A person who learned one product has learned where things are in all of them |
-| UX-3 | **Start from something that works** | The first start, a new hub and every product's first screen offer a template with sample content, and a product works from its shipped defaults (P-17). A blank form is never the only way in |
+| UX-3 | **Start from something that works** | The first start, a new hub and every product's first screen offer a template with sample content. Every hub has Lists and Notes, the base; a product is allowed per workspace and added per hub with the workspace's standard set of its options, and works from its shipped defaults (P-17). A blank form is never the only way in |
 | UX-4 | **Disclose by need** | What is needed now is shown; advanced controls fold on the same page (A8 of `configuration/ui.md`), never on a second page. A newcomer meets few choices; nothing is taken away from the expert |
 | UX-5 | **Always a next step** | Every empty state, refusal and failure says what happened in plain words and offers the one act that moves on, or names who can. No raw code, key, identifier or English fallback reaches a person |
 | UX-6 | **Lively, calm, through tokens** | Things arrive, move and leave visibly — lists, panels, cards, figures — in the motion roles (§6). Figures are live where the reader looks. Motion stays short and honours reduced motion |
 | UX-7 | **Never by colour alone** | Rule 3 of the design system, applied to every chart, bar and status (WCAG 1.4.1, 1.4.11) |
-| UX-8 | **Freedom of use is kept** | Every default is a starting point the customer changes: templates are copied, never bound; a product's home is a door, not a cage; the plain task manager stays whole for a household that switches nothing on (D1, P-03) |
+| UX-8 | **Freedom of use is kept** | Every default is a starting point the customer changes: templates are copied, never bound; a product's home is a door, not a cage; lists and notes stay whole for a household that adds no product (D1, P-03) |
 | UX-9 | **One object, one shape** (WB-1) | Entry, ticket, inventory object, goal, release, agent and portfolio share one head (`ObjectHead`): key with the product's tile, type, title, and under it the action bar with the status, the next step, the person and the due date (§5.6) |
-| UX-10 | **The product colour identifies, it means nothing** (WB-2) | A product's colour (`product.<id>.surface`, `.ink`) stands in its home's head band, at the key, in its empty state and on widgets; never as a status, a button or a chart's series |
+| UX-10 | **The product colour identifies, it means nothing** (WB-2) | A product has one colour, its sidebar row's (`product.<id>.surface`, `.ink` where it has an alias); it stands on its row and its card, in its home's head band, at the key, in its empty state and on widgets; never as a status, a button or a chart's series |
 | UX-11 | **What matters first, the rest folded** (WB-3) | The main column is description, parts and conversation; everything else is in the property rail; an empty section is one line with ＋; at most two levels |
 | UX-12 | **Lists are calm tables** (WB-4) | One region with hairlines, columns by the kind of collection, groups with counts and *+ Entry*, one act and ⋯ on hover; comfortable or compact, remembered on the device |
 | UX-13 | **Figures on top, sentences instead of keys** (WB-5) | Every product home and head starts with its figures; trends are a chart in the fixed palette (`chart.categorical.1–7`) with a table beside it |
@@ -76,7 +76,7 @@ there); the sidebar has three regions:
 
 | Region | Rows | Shown |
 |---|---|---|
-| Top, fixed: *For you* | *Today* (its count), *Inbox* (the jumble, its waiting count), *Waiting for your yes* (approvals, held agent acts and page reviews, with a count) | On both levels. *Waiting for your yes* only where a module that produces approvals is on. *Search* is the palette's field (§11.4 there), not a row |
+| Top, fixed: *For you* | *Today* (its count), *Inbox* (the jumble, its waiting count), *Waiting for your yes* (approvals, held agent acts and page reviews, with a count) | On both levels. *My notes* is no row here (UC-DOC-19 check 2). *Waiting for your yes* only where a module that produces approvals is on. *Search* is the palette's field (§11.4 there), not a row |
 | Middle, scrolling: **the workspace level** | *Recent* (one row opening a flyout of the last 20 places, the device's), *Starred* (§2.9), *Products* (§2.2), *Hubs* (each with › to its level; ＋ creates one) | On *Today*, search, the inbox, a product home and a starred thing without a hub |
 | Middle, scrolling: **the hub level** | the hub's head, *Overview* and its tools, *Collections*, *Contents* (§2.4) | On anything of a hub: the hub, a collection, a page, a board, a queue, a tool, and a detail screen the hub owns |
 | Foot, fixed | *Administration* (only where the manifest's `workspace_permissions` carry `STRUCTURE` or `READ_CONFIGURATION`), *Archive*, *Trash* | On both levels, after a hairline |
@@ -105,23 +105,24 @@ By default in `Module.Keys()` order, so the section never reorders itself when a
 | Module | Row | Home | What the home lists |
 |---|---|---|---|
 | WORKFLOWS | — | — | No home: workflows shape entries in every product. Their screens are the administration's *Types & workflows* (§8) and the entry's status |
-| PLANNING | *Plans* | `/plans` | Every plan the reader may read — hub plans and collections with a plan, sprints running, releases due — with their state; *Roadmaps* as a tab |
-| KNOWLEDGE | *Pages* | `/pages` | The page spaces of the hubs the reader may read, recently changed pages, pages waiting for the reader's review; *My notes* as a tab (today `/notes`, which moves there) |
+| PLANNING | *Planning* | `/plans` | Every plan the reader may read — hub plans and collections with a plan, sprints running, releases due — with their state; *Roadmaps* as a tab |
+| KNOWLEDGE | *Wiki* | `/pages` | The page spaces of the hubs the reader may read, recently changed pages, pages waiting for the reader's review; *My notes* as a tab, at `/notes`; this row stays current there |
 | POSTS | *Posts* | `/posts` | What is new for the reader across hubs, the posts gone out newest first; every post and the hubs with posts on as *All* |
 | WHITEBOARD | *Whiteboards* | `/whiteboards` | Every board the reader may read, as preview cards, recent first |
 | SERVICE_DESK | *Service desk* | `/desk` | The handler's queues across every desk collection the reader works in: *Mine*, *Unassigned in my groups*, *About to breach*, *All open*, as saved views; the desks as a tab |
-| ASSETS | *Inventory* | `/assets` | The inventory across hubs and its objects, with a health summary at the top |
+| ASSETS | *Assets* | `/assets` | The inventory across hubs and its objects, with a health summary at the top |
 | TIME | *Time* | `/time` | The reader's week first (as today), the weeks they decide, the report |
-| GOALS | *Goals* | `/goals` | Goals of the current period, portfolios and dashboards as tabs, as today |
+| GOALS | *Goals* | `/goals` | Goals of the current period, portfolios as a tab |
+| INSIGHT | *Insight* | `/insight` | The dashboards the reader may read, at the workspace and in hubs, with their digests |
 | AGENTS | *Agents* | `/agents` | The agents working here that the reader may see, their held acts and their recent runs |
 
 **Each home shows its product across every hub**; what belongs to the workspace or the person
 lives there and never in a hub, with the shared vocabulary of tabs of §5.1 (*For you* first where
-the product holds personal work, *Settings* last): Plans *For you · Sprints · Releases · Roadmaps*;
-Pages *For you · Spaces · My notes*; Posts *For you · All*; Whiteboards *For you · All · Templates*; Service desk *For you ·
-Desks · Reports · Settings*; Inventory *Inventory · Object types · Sources · Settings*; Time *My week · To
-decide · Report · Absences · Settings*; Goals *Goals · Portfolios · Dashboards*; Agents *Agents ·
-Waiting · Runs · Settings*. The rows are ordered personally by drag or `Alt+↑/↓`, and a row's ⋯
+the product holds personal work, *Settings* last): Planning *For you · Sprints · Releases · Roadmaps*;
+Wiki *For you · Spaces · My notes*; Posts *For you · All*; Whiteboards *For you · All · Templates*; Service desk *For you ·
+Desks · Reports · Settings*; Assets *Inventory · Object types · Sources · Settings*; Time *My week · To
+decide · Report · Absences · Settings*; Goals *Goals · Portfolios*; Insight none, its home is the
+list of dashboards; Agents *Agents · Waiting · Runs · Settings*. The rows are ordered personally by drag or `Alt+↑/↓`, and a row's ⋯
 (its long press on touch) hides it: hidden rows stand behind one *More* row below the shown ones,
 folded at first, which opens them in place, each with its tile and ⋯ → *Show*. Hiding moves no
 other row. A hub row's ⋯ hides a hub the same way. Both are kept on the account (§2.9); whether
@@ -132,10 +133,12 @@ row whose home would be empty for every reader of this role is still drawn for a
 `STRUCTURE`, whose empty home offers its template (§5.5). Each home's address is a route of area
 `end-user`, so the installed clients carry it.
 
-**Dashboards stay in the Goals module.** A finding asked for dashboards as a core place. They are
-UC-GOL-04's, and making them core would change what switching Goals off hides (UC-INS-21 check 4)
-without a person asking for it; a team that wants dashboards switches Goals on and gets them from
-its home. The row says *Goals* and its home's tabs say *Dashboards*.
+**Dashboards are Insight's.** A dashboard, its digest and its figures belong to the product
+Insight (`INSIGHT`), not to Goals: where Insight is off, no dashboard is read and no digest is
+mailed; where Goals is off and Insight on, the dashboards stay and a goals widget alone says that
+Goals is off. The row says *Insight*, its home `/insight` lists the dashboards without tabs, and a
+hub's tool *Insight* does the same at `/hubs/<id>/insight`. Goals' former tab *Dashboards* leads
+there.
 
 ### 2.3 The account menu
 
@@ -158,7 +161,7 @@ concept's §2.4 has the tables):
    queues with live counts, starred first; replaces the tab *Desk*), *Plan* (PLANNING; tabs
    *Schedule · Releases · Sprints*), *Inventory* (ASSETS; tabs *Stock · Map · Health · Alerts ·
    Upkeep*, the object-type tree inside *Stock*), *Time* (TIME; tabs *Actuals · Workload · Budget*),
-   *Goals* (GOALS; tabs *Goals · Dashboards*). A tool is switched off at the hub by a holder of
+   *Goals* (GOALS; tab *Goals*), *Insight* (INSIGHT; no tabs). A tool is switched off at the hub by a holder of
    `STRUCTURE`, never hidden by a person. Agents, portfolios, types and workflows, approvals, the
    person's own time and the portal are not on the hub level.
 3. ***Collections***, in their manual order, each with its kind's mark (desk, runs sprints) and its
@@ -209,7 +212,7 @@ in the head. The former hub-tab addresses stay as moved addresses (`movedTo`).
   bottom bar. A long press opens the context sheet; ordering happens in reorder mode.
 * **`medium`**: the sidebar is a drawer with both levels; no bottom bar.
 * **≥ `expanded`**: the pinned sidebar, 200–400 px wide by drag (264 by default, the device's),
-  foldable to the 56 px rail with a peek on hover.
+  foldable to the rail of its marks (56 px and the column's hairline) with a peek on hover.
 
 ### 2.7 The words of the navigation
 
@@ -228,26 +231,46 @@ Plain, conventional nouns, translated in every catalogue. The identifiers stay.
 locales test fails when a navigation word is the same in `en` and `de` without being on a short
 allowlist of brand words (*Hubtask*).
 
-### 2.8 When a module is switched on or off
+### 2.8 When a product is added or switched off
 
-* **Switched on**, the switch (on *Modules* and in the starter) answers with a card under it, not
-  a toast alone: *Find it here* (the product's row, which carries a quiet *new* mark until its home
-  is first visited), *Start with…* (the templates that need this module, one press each) and the
-  one or two settings it still needs (the desk's intake address, its business calendar). The same
-  card for every module.
-* **Switched on at the workspace where hubs exist**, the switch on *Modules* first asks *Switch on
-  in which existing hubs?* in a dialog: the hubs the person may shape, none chosen, *Switch on* as
-  its one primary (UC-INS-21 check 13). The card follows the answer; without a hub to choose the
-  switch asks nothing. The switch waits, drawn busy, until the hub list and the person's roles on
-  its private hubs have answered, so that it never goes through unasked on a list still being
-  read. The question offers the hubs of the hub list, which is one page: the first 200 hubs that
-  are not archived. A hub beyond it, and an archived one, is switched on in its own settings. A
-  product's page while it is off asks the same question from each of its ways to switch on, and a
-  template taken for an existing hub asks none: its products go on in that hub, at the hub where
-  the workspace has them on, else at the workspace naming the hub.
-* **At a hub**, the switch is free while the workspace has the product on, and locked with its
-  reason while the workspace has it off - read from the workspace's set, whatever the hub stores
-  itself. *Reset* beside "Set here" hands the hub back to the workspace.
+Lists and Notes are the base: every hub has them, no switch reaches them, and every products
+screen shows them first with *Always on* ([UC-WRK-50](../usecases/work/UC-WRK-50-start-with-lists-and-notes-and-add-the-products-we-need.md)
+check 18). The eleven products stand on two screens as one card each - its mark, its name, one
+line, *Core: …* and its options: *Administration → Products* and a hub's *Settings → Products*.
+A hub takes a product in its *Settings → Products*, from the palette's *Add … to <hub>* and from
+the product's own page while it is off there; its sidebar offers no row to add one.
+
+* **The product's card after it is added** answers in place, not with a toast alone: a note
+  under its switch, *<Product> is on*, with *Find it here* (the product's row in the hub, or its home, which
+  carries a quiet *new* mark until it is first visited), *Start with…* (the templates that use the
+  product, one press each) and the one or two settings it still needs (the desk's intake address,
+  its working hours). The same card for every product, after a switch in a hub's *Settings →
+  Products*, on *Administration → Products* or in the starter.
+* **Switched on in a hub's *Settings → Products***, by whoever may shape the hub: the products
+  in use and those the levels above allow in the catalogue's one order, so a switch never moves a
+  card; one not in use is tagged *Not in use here* and says what it also adds (*Also adds
+  Workflows* on the Service desk) before its switch acts. The cards of a row stand equally tall. The hub gets the
+  workspace's standard set of the product's options.
+* **On *Administration → Products***, a product is allowed or not for the workspace, at once;
+  *Options* unfolds each option's own *Allowed* switch and the block *Standard set for new hubs*,
+  which saves on its own. What the installation or a plan locks says the level that decided it.
+  A product switched on at the workspace where hubs exist first asks *Switch on in which existing
+  hubs?* in a dialog: the hubs the person may shape, none chosen, *Switch on* as its one primary
+  (UC-INS-21 check 13). The card follows the answer; without a hub to choose the switch asks
+  nothing. The switch waits, drawn busy, until the hub list and the person's roles on its private
+  hubs have answered, so that it never goes through unasked on a list still being read. The
+  question offers the hubs of the hub list, which is one page: the first 200 hubs that are not
+  archived. A hub beyond it, and an archived one, is switched on in its own settings. A product's
+  page while it is off asks the same question from each of its ways to switch on, and a template
+  taken for an existing hub asks none: its products go on in that hub, at the hub where the
+  workspace has them on, else at the workspace naming the hub.
+* **In a hub's *Settings → Products***, *On in this hub* is free while the workspace allows the
+  product, and locked with its reason while it does not. Each option is a switch; one the
+  workspace does not allow stays greyed with its reason, a need is said before the switch acts
+  (*Sprints also adds Estimates*), and *Back to the standard set* hands the options back. *Reset*
+  beside "Set here" hands the hub back to the workspace.
+* **Switched off**, a product or an option hides what it held and deletes nothing; where people
+  use it, *Hide <option>?* first names what it holds.
 * **Off, reached by a link**: the module-off problem carries the place (hub or workspace) and
   whether the reader holds `STRUCTURE` there. The screen is a neutral `EmptyState` (kind
   `unused`), never a danger banner: it says what the product does in one line, and offers *Switch
@@ -284,15 +307,18 @@ the concept's §5 (UC-WRK-38, UC-WRK-39, UC-CNV-10).
 
 ### 3.1 One onboarding order
 
-One coordinator (`apps/webapp/src/lib/onboarding/`) decides what a newcomer meets, in this order,
-one at a time: the starter (§3.2) → the base tour (§3.4) on what the starter made → the product's
-first-visit mark when a product home is opened for the first time. Skipping the starter starts the
-tour on the empty state. The tour and the starter never open together.
+Nothing opens by itself before a newcomer's first entry (levels concept §7.8): Today's first steps
+offer the starter (§3.2) and the base tour (§3.4), and the person starts either. The tour then walks
+what the starter made, where it made something. A product's first-visit mark stands when a product
+home is opened for the first time, while neither the starter nor the base tour is open, whether or
+not the person ever took the base tour. One coordinator (`apps/webapp/src/lib/onboarding/`)
+keeps the tour and the starter from opening together.
 
 ### 3.2 The starter: what do you want to run here?
 
-The first person of a new workspace is asked once — the existing question (UC-WRK-30 check 5),
-grown. The dialog shows **the template catalogue's families** (`configuration.md` §9) as large
+The first person of a new workspace is offered it on Today's first steps, *Choose what you use
+Hubtask for* — the existing question (UC-WRK-30 check 5), grown; it never opens by itself. The
+dialog shows **the template catalogue's families** (`configuration.md` §9) as large
 cards with a mark, a sentence and an example: *Just me*, *Household*, *A team's work* (Kanban,
 Scrum, tasks), *Projects* (classic, hybrid, client), *Service and requests* (ITIL desk, internal
 IT, facility, HR, customer support), *Knowledge and docs*, *Assets and registers*, *Goals and
@@ -308,14 +334,15 @@ portfolio*. Today's four purposes are the first two families and the plain team 
   its **sample entries on by default**, marked and removable in one press (`RemoveSampleEntries`).
   The plan is shown in words (§5.4) before *Start*; an add-only plan needs no acknowledgement.
 * The template's questions are asked in the same dialog with their defaults filled; a `GROUP`
-  question offers *Create a group* inline.
+  question takes an existing group or a new name typed in the same field (`CreatableSelect`);
+  the new group is made with the press that starts, so a cancelled dialog makes none.
 * Afterwards the app opens **the home of the template's main product** (the desk's queue for a
   service template, the space's first page for a docs template), with its first-visit mark.
 * *Knowledge and docs* and *Assets and registers* each have a template the product is mainly for:
   *Team wiki* among the team templates and *Inventory objects* among the registers
   (`configuration.md` §9).
-* *Skip* and dismissing still close the question for good; Today's first steps then carry
-  *Choose what you use Hubtask for* (§3.3), which opens the same dialog.
+* *Skip* and dismissing close the question; Today's first steps still carry *Choose what you use
+  Hubtask for* (§3.3), which opens the same dialog.
 * A new workspace still starts with no module on (UC-INS-21 check 1): a module comes on only
   because the person chose a template that needs it, shown on its card before choosing.
 
@@ -328,10 +355,10 @@ applied as `ApplyConfig` applies it, then the hub is made (on the workspace's de
 open (`core/application/service/config/Starter.go`). The dialog's families are the gallery's
 (`hubGallery.ts`), *Simple* first with the four purposes; the plan shown in words before *Set up* is
 the workspace part's, since the hub part can only be planned once the hub exists. The coordinator
-(`apps/webapp/src/lib/onboarding/`) holds the base tour back while the starter is offered or open.
-After a skip, `GET /tenant` answers `starter_skipped` while the workspace holds nothing somebody
-made; Today's first steps then carry *Choose what you use Hubtask for*, which opens the same
-dialog, and `starter:apply` takes the set once more under the tenant row's lock (dismissing it
+(`apps/webapp/src/lib/onboarding/`) holds a tour back while the starter's dialog is open.
+`GET /tenant` answers `starter_offered` until the question is answered or skipped, and
+`starter_skipped` after a skip while the workspace holds nothing somebody made; Today's first steps
+carry *Choose what you use Hubtask for* in either case, which opens the dialog, and `starter:apply` takes the set once more under the tenant row's lock (dismissing it
 again sends nothing). A *Simple* set's collections carry a few sample entries in the reader's
 language (`StarterCollection.samples`), made and marked as the hub's samples in the same
 transaction, so *Remove sample entries* takes them as a template's. In the template's form, what
@@ -347,7 +374,7 @@ each only where its module is on and fed by the product's own reads, each with i
 | Band | What it lists | Module |
 |---|---|---|
 | *Needs your answer* | Desk entries the reader holds or their groups queue, with an SLA target running and the time left, the nearest first | SERVICE_DESK |
-| *Waiting for your yes* | Approvals, held agent acts, pages waiting for the reader's review — accept and refuse at the row | SERVICE_DESK, AGENTS, KNOWLEDGE |
+| *Waiting for your yes* | Approvals, held agent acts, pages waiting for the reader's review — accept and refuse at the row | WORKFLOWS (Approvals), AGENTS, KNOWLEDGE |
 | *Time today* | The running timer and today's recorded time against the week | TIME |
 | *Sprint* | The running sprint's burndown and days left, where the reader is in it | PLANNING |
 
@@ -361,9 +388,10 @@ reader holds or what waits in such a queue, in one query.
 **First steps** for a workspace with nothing for the reader yet and no entry in any hub they can
 see (one in use, where nothing is on the reader, shows *In use here* instead: its hubs and its
 products, each leading there): *Choose what you use Hubtask for*
-(where the starter was skipped), *Create a hub*, *Capture*, *Invite*, and **More in Hubtask**: a
+(where the starter is offered or was skipped), *Take a short tour* (for an account that has not
+taken it), *Create a hub*, *Capture*, *Invite*, and **More in Hubtask**: a
 strip of the switched-off products, each with a one-line value and *Try it*, which takes the
-matching template through §3.2's dialog (*Pages* takes the *Team wiki*, *Inventory* the
+matching template through §3.2's dialog (*Wiki* takes the *Team wiki*, *Assets* the
 *Inventory objects*) — for holders of `STRUCTURE` only; nobody else sees a
 product they cannot switch on. The strip can be dismissed for good.
 
@@ -372,15 +400,16 @@ person's day, then **one row of cards** - overdue, due today, and where their pr
 your reply*, *Time today* and *Waiting for your yes* -, each with one act leading to its entries; the
 entries below in two columns by level; **tiles** for the collections shown as themselves, the inbox
 and what was recently opened; *New for you*, the published posts the reader has not seen across the
-hubs they read, where Knowledge is on. ***Sections*** hides and orders the cards and tiles; the
+hubs they read, where Posts is on. ***Sections*** hides and orders the cards and tiles; the
 arrangement is the account's (`account.today_sections`, `today_sections_hidden`), so it follows the
 person to another device, and a card their roles or modules do not give is neither shown nor offered
 (UC-WRK-34 checks 7-9).
 
 ### 3.4 Tours
 
-* **The base tour** (`apps/webapp/src/lib/tour.ts`) starts after the starter, on what it made, so
-  its steps point at real collections. It gains one step, *Your products live here*, pointing at
+* **The base tour** (`apps/webapp/src/lib/tour.ts`) never starts by itself: Today's *Take a short
+  tour* and *Help* start it (*Take the tour* until the account took it, *Take the tour again* after), after the starter on what it made, so its steps point at real
+  collections; a tab loaded anew in its middle goes on where it was. It gains one step, *Your products live here*, pointing at
   the products band.
 * **A product tour** of three steps per product (where to create, where to find, where to
   configure), started from the product's first empty state and from *Help*, through `Tour` and
@@ -389,10 +418,10 @@ person to another device, and a card their roles or modules do not give is neith
 
 **As built.** `Account.products_seen` (migration 0383) holds the products whose mark was seen,
 written as the whole list through `PATCH /accounts/{id}/preferences` (a null clears it). The first
-visit of a product's home, once the starter and the base tour are behind the person, opens that
+visit of a product's home, while neither the starter nor the base tour is open, opens that
 product's tour at its first step, the create act: the page head's primary, or the empty home's
 where the head leaves it to the empty state. Its next steps are the product's row in the column
-and its switch on *Modules*, which links the product's own settings. Ending it, walked or with
+and its card on *Products*, which links the product's own settings. Ending it, walked or with
 *Got it*, writes the product (`apps/webapp/src/lib/product/producttour*.ts`,
 `ProductTourGuide.svelte`). *Help* offers *Show me around <product>* on a product's home, and so
 does the product's first empty state above phone width (on a phone the head's pinned primary sits
@@ -454,12 +483,14 @@ already there, the templates offered, the first act, and what stays folded until
 | Product | Already there on first use | Templates offered first | First act | Folded until needed |
 |---|---|---|---|---|
 | Pages | A space per hub with a home page; the template's guide pages | Handbook, How-to, Meeting notes, Decision log, Onboarding | *New page* in the space | Drafts and publishing, page review, public link, templates of pages |
+| Workflows | — | — | *New workflow* | Approvals (the option *Approvals*), own levels |
 | Whiteboards | — | Retrospective, Brainstorm, User story map, Kanban sketch, Blank — a sheet of previews on the new board | *New whiteboard*, which opens the board at once | Voting, timer, history, backlinks, export (side sheets) |
-| Service desk | A desk collection with the ITIL or basic workflow, queues as saved views, a portal, a business calendar Mon–Fri 8–18, P1–P4 SLAs | ITIL service desk, Internal IT, Facility, HR, Customer support | *Open the portal* to see what requesters see; *New request* | Intake mail, organisations, canned replies, approvals, CMDB links |
+| Service desk | A desk collection with the ITIL or basic workflow, queues as saved views, a portal, a business calendar Mon–Fri 8–18, P1–P4 SLAs | ITIL service desk, Internal IT, Facility, HR, Customer support | *Open the portal* to see what requesters see; *New request* | Intake mail, organisations, canned replies, CMDB links |
 | Plans | A plan over the hub's dated entries; today marked | Classic project, Hybrid project, Scrum team, Scaled agile | *Add a phase* / *Plan a sprint* | Tolerances, baselines, critical path, cost |
 | Time | The reader's week; the workspace's kinds of work | — (the defaults are the template's) | *Start a timer* / *Record time* | Approval of weeks, rates, export |
 | Inventory | An inventory with the shipped object types (laptop, server, licence, service) | IT inventory, Internal IT | *New object* / *Import* | Connectors, discovery runs, duplicates, campaigns, software register |
-| Goals | **The current quarter as the default period**, created on first visit by a holder or offered in one press, editable | Quarterly OKRs, Delivery dashboard, Portfolio | *New goal* | Check-in rhythm, weighting, public roadmap link |
+| Goals | **The current quarter as the default period**, created on first visit by a holder or offered in one press, editable | Quarterly OKRs, Portfolio | *New goal* | Check-in rhythm, weighting, public roadmap link |
+| Insight | — | Delivery dashboard | *New dashboard* | Digests |
 | Agents | — | The shipped agent roles (triage, summariser) | *Add an agent* | Budgets, registered-only, run traces |
 
 A product's empty home is §5.5's empty state; its templates come from the catalogue, filtered by
@@ -696,7 +727,9 @@ and presets*, so a person looking for either word finds it. Entry templates are 
 so a template of entries means one thing. A collection's policies - whether completion rolls up,
 how new entries are handed out - are a section of their own after *Rules*, *Completion and
 assignment*: a document saved on its own, so each section keeps one save model (page-system PS-10).
-A test pins the section order per level.
+A collection's *From this hub's products* - the workflow it runs and the hub's options it may leave
+out - stands after *Views*, as the levels concept's *Customise* orders them. A test pins the
+section order per level.
 
 ### 5.8 Refusals and failures
 
@@ -928,15 +961,16 @@ template is chosen in the same gallery and put by the dialog's own button.
 
 ### 7.3 Inventory: objects and their relations
 
-The product is *Inventory* (de *Inventar*), an object database: it maps any structure as related
-objects - hardware, software, services, contracts, locations, anything a process needs - so that
-processes can be automated over connected information, not merely an inventory tool (the owner's
-decision of 2026-11-14). Its words on every screen: *object* (de *Objekt*), *object type*
-(*Objekttyp*), *attribute* (*Attribut*), *relation* (*Beziehung*) and *relation type*
-(*Beziehungstyp*); an object's cost, supplier and warranty are its *register record* (*Bestand*,
-*Bestandsdatensatz*) under *Devices and licences* (*Geräte und Lizenzen*). "Object" is
-said only in the help, as the ITIL word for objects in IT operations (*In IT, objects are also
-called objects (ITIL)*, the empty inventory's hint); no display text says "Asset".
+The product is *Assets* (de *Assets*); its core is the *Inventory* (de *Inventar*), an object
+database: it maps any structure as related objects - hardware, software, services, contracts,
+locations, anything a process needs - so that processes can be automated over connected information,
+not merely an inventory tool (the owner's decision of 2026-11-14). Its words on every screen:
+*object* (de *Objekt*), *object type* (*Objekttyp*), *attribute* (*Attribut*), *relation*
+(*Beziehung*) and *relation type* (*Beziehungstyp*); an object's cost, supplier and warranty are its
+*register record* (*Bestand*, *Bestandsdatensatz*) under *Devices and licences* (*Geräte und
+Lizenzen*). "Object" is said only in the help, as the ITIL word for objects in IT operations (*In
+IT, objects are also called objects (ITIL)*, the empty inventory's hint); no display text calls an
+object an "asset": *Assets* is the product's name.
 
 *Stock* first, with a health summary above it (*12 objects · 2 need attention · 1 review overdue ·
 Completeness 100 %*), work-surface §6.10. The operator's former sections - runs, duplicates,
@@ -1148,8 +1182,8 @@ The releases follow the same anatomy: the head says how many are planned, the ne
 (or that it is late) and how many went out, with *Plan a release* its primary and *Release* and
 *Change the release* its acts; the chosen release is a card with its state, its day, its
 description and how much of it is done, then its entries and the entries to add, each empty list
-saying so. A release has no trash, so *Delete* (the menu) asks in a dialog that names it and how
-many entries leave it; a missing name or day is said at its field, a refusal inside its dialog. The
+saying so. *Delete* (the menu) puts a release in the trash and asks first in a dialog that names
+it and how many entries leave it; a missing name or day is said at its field, a refusal inside its dialog. The
 roadmap opens, as the plan does, on its whole reach at the finest scale that holds it (months at
 the finest) with *Fit roadmap*; its head says the reach, how many projects and how many are at risk
 or off track; its critical bars carry their name; a roadmap without projects says what fills it and
@@ -1186,11 +1220,12 @@ opens it.
 
 Goals of the current period first, each with its key results as progress bars with their numbers,
 the next check-in in the head. The current quarter is there as the default period (§4). The
-*Portfolios* and *Dashboards* tabs carry their own heading (*Dashboards*, never *Goals of …*).
+*Portfolios* tab carries its own heading, never *Goals of …*; the dashboards are Insight's home,
+headed *Insight* (§2.2).
 **A dashboard from a template carries charts**, not a single number in a table; a widget's empty
 state names its real cause (*No capacities or hour estimates yet*, with a link).
 
-As built: the head names the tab it is on (*Goals*, *Portfolios*, *Dashboards*, or *… of <hub>*)
+As built: the head names the tab it is on (*Goals*, *Portfolios*, or *… of <hub>*)
 and, on the goals, the period's figure (*8 goals · 3 need a look · until Dec 31, 2026*); there is no
 check-in rhythm to name a next check-in by, so the head says the period's end instead. Each goal is
 a card under the goal it serves — its title, status, place, owner, confidence, the goals below, its
@@ -1321,8 +1356,8 @@ changes -, and the report with *See the plan* or *Open the inventory*. Mockup: `
 
 A post is a page with a date (domain-model.md §3.8; UC-DOC-17, UC-DOC-18), written in the pages'
 editor and read in the pages' reading layout, so it needs no editor or reader of its own. Posts are
-a module of their own, POSTS, switched like every module (§2.8, UC-INS-21) and needing KNOWLEDGE,
-as the desk needs WORKFLOWS: switched off, a hub's *Posts*, the column's section, its overview tile,
+a module of their own, POSTS, switched like every module (§2.8, UC-INS-21) and needing no other
+product, the Wiki included: switched off, a hub's *Posts*, the column's section, its overview tile,
 *Today*'s *New for you* and the posts' search kind are gone, and every post operation is refused
 with `module.off`. A hub's
 posts are its *Posts* (`/hubs/{id}/posts`): the featured ones first, then newest first, each with
@@ -1341,7 +1376,7 @@ unread ones (§3.3); a person follows a hub's posts from its *Posts*.
 
 The administration's first screen (UC-ID-24) opens with **Getting started**: a checklist of only
 what this workspace still needs, each step one press to its screen, each ticked by the state it
-checks — *Invite people*, *Choose your products* (the starter's dialog or *Modules*), *Connect mail*,
+checks — *Invite people*, *Choose your products* (the starter's dialog or *Products*), *Connect mail*,
 *Set up sign-in*, *Back up every night*, *Add a support contact*. It disappears when done and can
 be reopened from the overview's menu. Under it, what needs attention (UC-ID-24 check 1), each
 degraded thing rendered as §8.4's banner and list.
@@ -1353,8 +1388,10 @@ The six groups of `configuration/ui.md` §1 stay. Inside them:
 * **A product's settings live at its home** (§5.1, *Settings* tab): the service desk's, the CMDB's,
   time's and the agents' screens move from the administration column to their product home's
   last tab, their old addresses replaced by the tab (`movedTo`). *How we work* keeps *Templates*,
-  *Modules* (each module's switch, its card of §2.8, and *Settings* linking to the product's tab),
-  *Types & workflows*, *Calendars & SLAs* where shared by several products, *Rules*.
+  *Products* (each product's card of §2.8 and *Settings* linking to the product's tab),
+  *Types & workflows*, *Calendars & SLAs* where shared by several products, *Rules*. The level
+  editor, *Levels*, stands after *Workflows* where Workflows' option *Own levels* is in use
+  (UC-WRK-47); a hub's own levels are a section of the hub's settings.
 * **Every row is drawn** in its group — link types, rule runs, presets, limits, machines and
   apps, voice and webhooks included; no row hides under a *More* (§8.9).
 
@@ -1451,7 +1488,7 @@ and folds (UX-4).
   right to apply, and **the configuration file** in force (read-only, with *Copy*). The fold
   opens by itself where the sandbox exists, so nothing that is running is hidden.
 * Every settings page keeps *View as file*, its own part of the same document (A10); the page
-  names nothing the file cannot hold.
+  names nothing the file cannot hold. *Products* shows the document's `modules` section.
 
 As built: a proposal's preview, the sandbox's promotion and a rollback say their plan through
 `PlanSummary` (`planLines`: each refusal, then each change, as the block's word and name), and a
@@ -1672,8 +1709,8 @@ The role reviews and the walks of 2026-10-31 and 2026-11-01, by number.
 | 96 — tables scroll sideways on phones | §5.12 |
 | 97 — reserved short names said only after submit | §5.10 |
 
-Nothing in the findings is left unanswered. One suggestion is answered differently, with its
-reason: dashboards stay in the Goals module (§2.2).
+Nothing in the findings is left unanswered. Dashboards leave Goals for the product Insight
+(§2.2).
 
 ---
 

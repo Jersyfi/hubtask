@@ -11,6 +11,64 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countHubsUsingModules = `-- name: CountHubsUsingModules :many
+SELECT k.key::text AS key,
+  coalesce(s.stored_on, 0)::bigint AS stored_on,
+  coalesce(s.stored_off, 0)::bigint AS stored_off,
+  (SELECT count(*) FROM container h
+    WHERE h.tenant_id = current_tenant_id() AND h.type = 'HUB'
+      AND h.deleted_at IS NULL AND h.archived_at IS NULL)::bigint AS hubs
+FROM unnest($1::text[]) AS k(key)
+LEFT JOIN (
+  SELECT sv.key,
+    count(*) FILTER (WHERE sv.value = 'true'::jsonb) AS stored_on,
+    count(*) FILTER (WHERE sv.value = 'false'::jsonb) AS stored_off
+  FROM setting_value sv
+  JOIN container c ON c.id = sv.scope_id
+  WHERE sv.tenant_id = current_tenant_id() AND sv.level = 'HUB' AND sv.key = ANY($1::text[])
+    AND c.tenant_id = current_tenant_id() AND c.type = 'HUB'
+    AND c.deleted_at IS NULL AND c.archived_at IS NULL
+  GROUP BY sv.key
+) s ON s.key = k.key
+ORDER BY k.key
+`
+
+type CountHubsUsingModulesRow struct {
+	Key       string
+	StoredOn  int64
+	StoredOff int64
+	Hubs      int64
+}
+
+// Per key, how many of the workspace's live hubs store true, how many false, and how many hubs
+// there are; the caller resolves a hub storing nothing through the levels above. Archived and
+// trashed hubs use nothing. The stored rows are narrowed to the keys before they meet the hubs:
+// a hub's options outnumber its switches, and hubs times keys is never built.
+func (q *Queries) CountHubsUsingModules(ctx context.Context, keys []string) ([]CountHubsUsingModulesRow, error) {
+	rows, err := q.db.Query(ctx, countHubsUsingModules, keys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountHubsUsingModulesRow{}
+	for rows.Next() {
+		var i CountHubsUsingModulesRow
+		if err := rows.Scan(
+			&i.Key,
+			&i.StoredOn,
+			&i.StoredOff,
+			&i.Hubs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteSettingValue = `-- name: DeleteSettingValue :execrows
 DELETE FROM setting_value
 WHERE level = $1 AND scope_id = $2 AND key = $3
@@ -57,6 +115,44 @@ func (q *Queries) InstanceSettingsUnder(ctx context.Context, prefix string) ([]I
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCollectionsStoringSetting = `-- name: ListCollectionsStoringSetting :many
+SELECT c.id
+FROM setting_value sv
+JOIN container c ON c.id = sv.scope_id
+WHERE sv.tenant_id = current_tenant_id() AND sv.level = 'COLLECTION' AND sv.key = $1::text
+  AND sv.value = to_jsonb($2::text)
+  AND c.tenant_id = current_tenant_id() AND c.type = 'COLLECTION'
+  AND c.deleted_at IS NULL AND c.archived_at IS NULL
+ORDER BY c.id
+`
+
+type ListCollectionsStoringSettingParams struct {
+	Key   string
+	Value string
+}
+
+// The workspace's live collections that store the value as their own under the key; a trashed or
+// archived collection is left out.
+func (q *Queries) ListCollectionsStoringSetting(ctx context.Context, arg ListCollectionsStoringSettingParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listCollectionsStoringSetting, arg.Key, arg.Value)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -158,14 +254,14 @@ func (q *Queries) ListSettingValues(ctx context.Context, arg ListSettingValuesPa
 	return items, nil
 }
 
-const pinHubSettingFlags = `-- name: PinHubSettingFlags :many
+const pinHubSettingValues = `-- name: PinHubSettingValues :many
 INSERT INTO setting_value (id, tenant_id, level, scope_id, key, value, hold, updated_at)
 SELECT pin.id, current_tenant_id(), 'HUB', c.id, $1::text,
-  to_jsonb($2::boolean OR EXISTS (
+  CASE WHEN EXISTS (
     SELECT 1 FROM setting_value held
     WHERE held.tenant_id = current_tenant_id() AND held.level = 'HUB' AND held.scope_id = c.id
-      AND held.key = ANY($3::text[]) AND held.value = 'true'::jsonb
-  )),
+      AND held.key = ANY($2::text[]) AND held.value = 'true'::jsonb
+  ) THEN 'true'::jsonb ELSE $3::jsonb END,
   'SET', $4
 FROM (
   SELECT unnest($5::uuid[]) AS id, unnest($6::uuid[]) AS hub_id
@@ -176,24 +272,25 @@ ON CONFLICT (tenant_id, level, scope_id, key) DO NOTHING
 RETURNING scope_id
 `
 
-type PinHubSettingFlagsParams struct {
+type PinHubSettingValuesParams struct {
 	Key       string
-	Value     bool
 	OnWhere   []string
+	Value     []byte
 	UpdatedAt pgtype.Timestamptz
 	Ids       []pgtype.UUID
 	Hubs      []pgtype.UUID
 }
 
-// A flag written at each hub named that stores none under the key, `ids[i]` being the new row's
-// id for `hubs[i]`, answering the hubs written. A hub that stores on under one of `on_where` gets
-// on whatever `value` says. The join keeps the write to the workspace's own hubs whatever is
-// named; the conflict target is the workspace's own row, and DO NOTHING leaves it as it is.
-func (q *Queries) PinHubSettingFlags(ctx context.Context, arg PinHubSettingFlagsParams) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, pinHubSettingFlags,
+// A value written at each hub named that stores none under the key, `ids[i]` being the new row's
+// id for `hubs[i]`, answering the hubs written: a module's flag, or an option's ON or OFF. A hub
+// that stores on under one of `on_where` gets true whatever `value` says. The join keeps the write
+// to the workspace's own hubs whatever is named; the conflict target is the workspace's own row,
+// and DO NOTHING leaves it as it is.
+func (q *Queries) PinHubSettingValues(ctx context.Context, arg PinHubSettingValuesParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, pinHubSettingValues,
 		arg.Key,
-		arg.Value,
 		arg.OnWhere,
+		arg.Value,
 		arg.UpdatedAt,
 		arg.Ids,
 		arg.Hubs,

@@ -22,6 +22,8 @@ package queue
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"time"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -501,6 +503,22 @@ const (
 	// so asking twice before the walk has finished queues nothing new.
 	KindSearchReindex Kind = "search.reindex"
 
+	// KindBoardPlacement places the entries of a board's new level once a structure write moved
+	// it and they were more than the write places itself (contract.md §4): a batch per run, in the
+	// runner's transaction, repeating until the boards are placed, the last run clearing the
+	// layer's `board_placing`. What a run moved no longer matches its statements, so the payload
+	// keeps no cursor; deduplicated per layer, so a second change there joins the running walk,
+	// which reads each board's level as it stands.
+	KindBoardPlacement Kind = "structure.board_placement"
+
+	// KindLevelMove moves the entries of the levels a structure write left out to the levels its
+	// removed_levels named, once they were more than the write moves itself (L-8, contract.md §4):
+	// a batch per run, in the runner's transaction, repeating until every move is done. What a run
+	// moved no longer matches its statement, so the payload keeps no cursor. Deduplicated per layer
+	// and moves (each level and its target), so the same change asked twice joins the running walk.
+	// Each run reads the collections' ladders again and skips a move the ladder no longer asks for.
+	KindLevelMove Kind = "structure.level_move"
+
 	// KindPlatformSweep removes what the installation keeps for a purchase platform past its 30
 	// days (UC-INS-14): its events and their deliveries. One installation job, without a tenant, seeded when a worker
 	// starts and repeating; the dedupe key keeps it one however many workers start.
@@ -603,6 +621,91 @@ func FieldFill(tenant, definition, collection shared.ID, after string) Request {
 		Kind: KindFieldFill, TenantID: tenant, Payload: payload,
 		DedupeKey: definition.String() + "/" + after,
 	}
+}
+
+// BoardPlacement is the request for placing the boards a structure write moved: the layer whose
+// ladder carries the mark - zero for the workspace - and the boards.
+func BoardPlacement(tenant, layer shared.ID, collections []shared.ID) Request {
+	boards := make([]any, 0, len(collections))
+	for _, id := range collections {
+		boards = append(boards, id.String())
+	}
+	key := "workspace"
+	if !layer.IsZero() {
+		key = layer.String()
+	}
+	return Request{
+		Kind: KindBoardPlacement, TenantID: tenant,
+		Payload:   map[string]any{"layer": layer.String(), "collections": boards},
+		DedupeKey: tenant.String() + "/" + key,
+	}
+}
+
+// LevelMoveStep is one collection's entries of one level taking another, as a job carries it.
+type LevelMoveStep struct {
+	Collection shared.ID
+	Shape      string
+	From, To   string
+	// Board is a move into or out of the collection's board level, whose columns follow it.
+	Board bool
+}
+
+// LevelMove is the request for moving the entries of the levels a structure write at layer - zero
+// for the workspace - left out. boards are the boards the same write moved to another level, placed
+// once the moves are done, so one job answers the write.
+func LevelMove(tenant, layer shared.ID, steps []LevelMoveStep, boards []shared.ID) Request {
+	moves := make([]any, 0, len(steps))
+	placing := make([]any, 0, len(boards))
+	for _, id := range boards {
+		placing = append(placing, id.String())
+	}
+	// The steps are hashed: the key lands in a unique btree, whose tuples PostgreSQL bounds, and a
+	// workspace change can move hundreds of collections.
+	digest := sha256.New()
+	for _, step := range steps {
+		moves = append(moves, map[string]any{
+			"collection": step.Collection.String(), "shape": step.Shape, "from": step.From, "to": step.To,
+			"board": step.Board,
+		})
+		digest.Write([]byte(step.Collection.String() + ":" + step.Shape + ":" + step.From + ">" + step.To + "/"))
+	}
+	return Request{
+		Kind: KindLevelMove, TenantID: tenant,
+		Payload:   map[string]any{"layer": layer.String(), "moves": moves, "boards": placing},
+		DedupeKey: tenant.String() + "/" + layer.String() + "/" + hex.EncodeToString(digest.Sum(nil)),
+	}
+}
+
+// LevelMoveBoards reads the layer and the boards a level move places back out of its payload.
+func LevelMoveBoards(payload map[string]any) (shared.ID, []shared.ID) {
+	layer, _ := payload["layer"].(string)
+	raw, _ := payload["boards"].([]any)
+	boards := make([]shared.ID, 0, len(raw))
+	for _, entry := range raw {
+		if id, ok := entry.(string); ok {
+			boards = append(boards, shared.ID(id))
+		}
+	}
+	return shared.ID(layer), boards
+}
+
+// LevelMoveSteps reads the moves back out of a job's payload.
+func LevelMoveSteps(payload map[string]any) []LevelMoveStep {
+	raw, _ := payload["moves"].([]any)
+	steps := make([]LevelMoveStep, 0, len(raw))
+	for _, entry := range raw {
+		move, ok := entry.(map[string]any)
+		if !ok {
+			continue
+		}
+		text := func(name string) string { value, _ := move[name].(string); return value }
+		board, _ := move["board"].(bool)
+		steps = append(steps, LevelMoveStep{
+			Collection: shared.ID(text("collection")), Shape: text("shape"), From: text("from"), To: text("to"),
+			Board: board,
+		})
+	}
+	return steps
 }
 
 // RetentionSweep is the request every write that seeds a tenant's sweep makes: a deletion that

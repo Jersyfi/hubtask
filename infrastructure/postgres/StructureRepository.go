@@ -100,6 +100,33 @@ func (r StructureRepository) Heirs(ctx context.Context, hubID shared.ID, ceiling
 	return heirs, nil
 }
 
+// Boards answers the live collections with a board that inherit a layer.
+func (r StructureRepository) Boards(ctx context.Context, hubID shared.ID) ([]work.Container, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	hub, err := optionalUUID(hubID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.ListStructureBoards(ctx, hub)
+	if err != nil {
+		return nil, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("listing the boards that inherit a structure: %w", err))
+	}
+	boards := make([]work.Container, 0, len(rows))
+	for _, row := range rows {
+		container, err := containerFrom(sqlc.FindContainerRow(row))
+		if err != nil {
+			return nil, err
+		}
+		boards = append(boards, container)
+	}
+	return boards, nil
+}
+
 // Workspace answers the workspace's layer and the tenant row's version, held as asked.
 func (r StructureRepository) Workspace(
 	ctx context.Context, hold repository.LayerHold,

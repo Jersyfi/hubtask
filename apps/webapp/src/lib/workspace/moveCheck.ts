@@ -34,7 +34,9 @@ export function findingWords(finding: MoveFinding, context: FindingContext, t: W
       return t('app.move.check_workflow', { hub: context.from });
     case 'access.not_permitted':
       return t('app.move.check_no_structure_in', { hub: context.hubName(p['hub_id'] ?? '') || context.to });
-    case 'containers.move_loses_access': {
+    case 'containers.move_loses_access':
+    case 'pages.move_loses_access':
+    case 'whiteboards.move_loses_access': {
       const names = (p['account_ids'] ?? '').split(',').filter(Boolean).map(context.nameOf).filter(Boolean);
       const count = Number(p['count'] ?? names.length);
       return names.length > 0 ? t('app.move.check_loses_access_named', { count, names: names.join(', ') }) : t('app.move.check_loses_access', { count });
@@ -45,6 +47,21 @@ export function findingWords(finding: MoveFinding, context: FindingContext, t: W
       return t('app.move.check_keeps_releases', { count: Number(p['count'] ?? 0), hub: context.from });
     case 'containers.move_keeps_sla_policies':
       return t('app.move.check_keeps_sla', { count: Number(p['count'] ?? 0), hub: context.from });
+    case 'pages.move_same_hub':
+    case 'whiteboards.move_same_hub':
+      return t('app.move.check_same_hub', { hub: context.from });
+    case 'pages.move_is_post':
+      return t('app.move.check_is_post');
+    case 'pages.space_full':
+      return t('app.move.check_space_full', { hub: context.to });
+    case 'pages.move_takes_subpages':
+      return t('app.move.check_takes_subpages', { count: Number(p['count'] ?? 0) });
+    case 'pages.move_drops_restriction':
+      return t('app.move.check_drops_restriction', { hub: context.to });
+    case 'module.off':
+      return t('app.move.check_board_off', { hub: context.to });
+    case 'whiteboards.move_leaves_page':
+      return t('app.move.check_leaves_page', { hub: context.to });
     default:
       return t('app.move.check_other');
   }

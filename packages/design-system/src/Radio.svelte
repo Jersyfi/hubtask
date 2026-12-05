@@ -8,19 +8,28 @@
   // the caller does not give one, so two groups on one page cannot silently become one.
 
   import type { Disableable } from './control.ts';
+  import Icon from './Icon.svelte';
+  import type { IconName } from './icons/index.ts';
   import { sharedReason } from './reason.ts';
 
   export interface RadioOption {
     readonly value: string;
     /** Display text: a resolved message code (ADR-0011). */
     readonly label: string;
+    /** A symbol before the label, where the answers differ in kind and not only in name. */
+    readonly icon?: IconName;
     readonly hint?: string;
     readonly disabledReason?: string;
   }
 
   interface Props extends Disableable {
-    /** The question the options answer. Rendered as the group's accessible name. */
-    label: string;
+    /** The question the options answer. Rendered as the group's legend and accessible name. */
+    label?: string;
+    /**
+     * The id of a heading already on the page that asks the question, in place of `label`: the
+     * group is named by it and draws no legend, so a panel's sections keep one heading style.
+     */
+    labelledBy?: string;
     options: readonly RadioOption[];
     hint?: string;
     error?: string;
@@ -34,6 +43,7 @@
   const instanceId = $props.id();
   let {
     label,
+    labelledBy,
     options,
     hint,
     error,
@@ -55,8 +65,8 @@
 
 <!-- No `aria-invalid`: a fieldset's implicit `group` role does not support it, so the error is
      carried by `aria-describedby` and by the message below, which is where a person reads it. -->
-<fieldset class="group" aria-describedby={describedBy}>
-  <legend class="legend">{label}</legend>
+<fieldset class="group" aria-labelledby={labelledBy} aria-describedby={describedBy}>
+  {#if !labelledBy}<legend class="legend">{label}</legend>{/if}
 
   {#each options as option (option.value)}
     {@const optionId = `${uid}-${option.value}`}
@@ -75,7 +85,7 @@
         />
         <span class="dot" aria-hidden="true"></span>
       </span>
-      <label class="label" for={optionId}>{option.label}</label>
+      <label class="label" class:marked={option.icon !== undefined} for={optionId}>{#if option.icon}<Icon name={option.icon} size="sm" />{/if}{option.label}</label>
       {#if option.disabledReason}
         <p id={`${optionId}-reason`} class="message">{option.disabledReason}</p>
       {:else if option.hint}
@@ -148,7 +158,7 @@
     display: inline-block;
     width: var(--sp-250);
     height: var(--sp-250);
-    border: var(--bw-thick) solid var(--border-strong);
+    border: var(--bw-thick) solid var(--border-default);
     border-radius: var(--r-full);
     background: var(--bg-surface);
     transition: box-shadow var(--motion-state-duration) var(--motion-state-easing);
@@ -161,9 +171,18 @@
     box-shadow: inset 0 0 0 var(--sp-050) var(--accent-primary);
   }
 
+  /* Rule 5, as a field's: the dot's own border takes the focus colour, no ring a gap outside it;
+     chosen, a ring of the surface parts the border from the fill, since the focus colour hardly
+     changes an accent border. The transparent outline draws nothing - until forced colours paint
+     it, where border and shadow no longer tell focus apart. */
   .native:focus-visible + .dot {
-    outline: var(--bw-ring) solid var(--focus-ring);
-    outline-offset: var(--sp-025);
+    outline: var(--bw-ring) solid transparent;
+    border-color: var(--focus-ring);
+    box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
+  }
+
+  .native:focus-visible:checked + .dot {
+    box-shadow: inset 0 0 0 var(--bw-thick) var(--bg-surface), inset 0 0 0 var(--sp-050) var(--accent-primary);
   }
 
   .native:hover:not(:disabled) + .dot { border-color: var(--accent-primary); }
@@ -178,6 +197,15 @@
     cursor: pointer;
     overflow-wrap: anywhere;
   }
+
+  .label.marked {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-100);
+  }
+
+  /* The chosen answer reads first in a column of them, not only by its dot. */
+  .row:has(.native:checked) .label { font-weight: var(--fw-semibold); }
 
   .row:has(.native:disabled) .label { color: var(--text-subtle); cursor: not-allowed; }
 

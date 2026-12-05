@@ -358,7 +358,7 @@ func newFixture() fixture {
 	t := &trail{}
 	return fixture{
 		desk: Desk{Store: s, Catalogue: cat, Authorizer: gate{}, Audit: t, UnitOfWork: inline{},
-			Clock: clock.Fixed(noon), IDs: gen},
+			Clock: clock.Fixed(noon), IDs: gen, Products: &everyAct{}},
 		store: s, cat: cat, trail: t,
 	}
 }

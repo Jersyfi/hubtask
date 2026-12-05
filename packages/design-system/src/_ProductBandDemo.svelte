@@ -15,13 +15,13 @@
 
   const BANDS: [ProductId, IconName, string, string[], string][] = [
     ['plans', 'calendar', 'Plans', ['1 sprint running', '2 releases planned', '1 roadmap'], 'Plan a sprint'],
-    ['pages', 'book-open', 'Pages', ['10 pages', '3 spaces', '2 changed today'], 'New page'],
+    ['pages', 'book', 'Pages', ['10 pages', '3 spaces', '2 changed today'], 'New page'],
     ['whiteboards', 'layout-template', 'Whiteboards', ['3 whiteboards', '1 changed today'], 'New whiteboard'],
     ['desk', 'inbox', 'Service desk', ['14 open', '1 close to breach', '6 unassigned'], 'New request'],
     ['assets', 'shield', 'Inventory', ['12 items', '2 need attention'], 'New item'],
     ['time', 'clock', 'Time', ['6:00 this week', 'open'], 'Log time'],
     ['goals', 'flag', 'Goals', ['4 goals', '2 need a look', 'until 31 Dec 2026'], 'New goal'],
-    ['agents', 'zap', 'Agents', ['2 agents', '0 active', '1 draft'], 'Add an agent'],
+    ['agents', 'bot', 'Agents', ['2 agents', '0 active', '1 draft'], 'Add an agent'],
   ];
   const menu = { label: 'More for the service desk', items: [{ id: 'settings', label: 'Settings', icon: 'settings' as const }], onselect: () => {} };
   const createMenu = [{ id: 'incident', label: 'Incident' }, { id: 'request', label: 'Service request' }, { id: 'change', label: 'Change' }];

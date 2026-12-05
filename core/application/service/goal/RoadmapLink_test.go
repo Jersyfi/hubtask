@@ -95,19 +95,26 @@ func (e *entropy) Bytes(n int) ([]byte, error) {
 	return bytes.Repeat([]byte{e.fill}, n), nil
 }
 
-type goalsOn struct{ off bool }
+// goalsOn answers Goals and its option Portfolios at the workspace.
+type goalsOn struct{ off, portfoliosOff bool }
 
-func (g *goalsOn) On(context.Context, appshared.ActorContext, shared.ID) (module.Set, error) {
-	if g.off {
-		return module.Set{}, nil
+func (g *goalsOn) RequireOption(_ context.Context, _ appshared.ActorContext, hub, collection shared.ID, ref module.OptionRef) error {
+	switch {
+	case !hub.IsZero() || !collection.IsZero() || ref != module.Portfolios:
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	case g.off:
+		return module.OptionRefusal(ref, module.OffCode)
+	case g.portfoliosOff:
+		return module.OptionRefusal(ref, module.OptionOffCode)
 	}
-	return module.Set{module.Goals}, nil
+	return nil
 }
 
 // UC-GOL-03 check 15 (the owner's fourth answers, item 9): a portfolio's roadmap gets a public link
 // only where the workspace allows it, by who manages the workspace's members; whoever holds the
 // link reads the roadmap without an account, as its maker reads it now, and a new link, the
-// switch off, the module off, the maker gone or the link taken away all answer the same not found.
+// switch off, the module or Portfolios off, the maker gone or the link taken away all answer the
+// same not found.
 func TestARoadmapsPublicLinkOpensItReadOnlyWhileTheWorkspaceAllowsIt(t *testing.T) {
 	s, _, g, _ := newSteward(t)
 	s.Schedules = plans{}
@@ -192,6 +199,12 @@ func TestARoadmapsPublicLinkOpensItReadOnlyWhileTheWorkspaceAllowsIt(t *testing.
 	modules.off = true
 	gone("the goals module is off")
 	modules.off = false
+
+	// Public roadmaps needs Portfolios, so a link made before answers nothing once the
+	// workspace leaves Portfolios out.
+	modules.portfoliosOff = true
+	gone("Portfolios is out of use at the workspace")
+	modules.portfoliosOff = false
 
 	ok(t, SetPublicRoadmapsPolicy{s}.Descriptor(), ana, usecase.Input{"allowed": false})
 	gone("public roadmaps are switched off")

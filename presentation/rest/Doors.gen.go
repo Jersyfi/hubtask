@@ -18,6 +18,7 @@ var restDoors = map[string]restDoor{
 	"acknowledgeEmergencyNotice": {UseCase: "AcknowledgeEmergencyNotice", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"activateAgent":              {UseCase: "ActivateAgent", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"addAgentCase":               {UseCase: "AddAgentCase", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"addColumns":                 {UseCase: "AddColumns", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), AlternateWhen: "board_placement_queued", AlternateStatus: 202, AlternateBy: answerBy(boardPlacementResponse)},
 	"addComment":                 {UseCase: "AddComment", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"addGoalSet":                 {UseCase: "AddGoalSet", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"addHubTemplatePage":         {UseCase: "AddHubTemplatePage", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -69,9 +70,11 @@ var restDoors = map[string]restDoor{
 	"changeAgentModel":                  {UseCase: "ChangeAgentModel", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"retention_days"}},
 	"changeBillingRate":                 {UseCase: "SetBillingRate", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"expected_version", "hour_minor"}},
 	"changeCostRate":                    {UseCase: "SetCostRate", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"expected_version", "hour_minor"}},
+	"changeEntryLevel":                  {UseCase: "ChangeEntryLevel", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"changeEntryType":                   {UseCase: "ChangeEntryType", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"position"}},
 	"changeGoalPeriod":                  {UseCase: "DefineGoalPeriod", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"changeInstallationPreset":          {UseCase: "ChangeInstallationPreset", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"changeLevel":                       {UseCase: "ChangeLevel", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"nests", "position"}},
 	"changeLinkType":                    {UseCase: "ChangeLinkType", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"position"}},
 	"changePageComment":                 {UseCase: "ChangePageComment", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"changePassword":                    {UseCase: "ChangePassword", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -89,6 +92,7 @@ var restDoors = map[string]restDoor{
 	"clearCover":                        {UseCase: "ClearCover", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"clearDueDate":                      {UseCase: "ClearDueDate", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"clearEntryEstimate":                {UseCase: "ClearEntryEstimate", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"clearEntryPartOf":                  {UseCase: "ClearEntryPartOf", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"clearOwnMailUndeliverable":         {UseCase: "ClearOwnMailUndeliverable", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"closeCiCampaign":                   {UseCase: "CloseCiCampaign", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"closeGoalPeriod":                   {UseCase: "CloseGoalPeriod", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -125,11 +129,14 @@ var restDoors = map[string]restDoor{
 	"connectFileStore":                  {UseCase: "ConnectFileStore", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"connectMailbox":                    {UseCase: "ConnectMailbox", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"port"}},
 	"convertJumbleEntry":                {UseCase: "ConvertJumbleEntry", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"copyCi":                            {UseCase: "CopyCi", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "/cis/{id}", NullClears: false, Integers: []string(nil)},
 	"copyCustomFieldHere":               {UseCase: "CopyCustomFieldHere", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"copyEntryTypeHere":                 {UseCase: "CopyEntryTypeHere", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"copyGoal":                          {UseCase: "CopyGoal", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "/goals/{id}", NullClears: false, Integers: []string(nil)},
 	"copyPage":                          {UseCase: "CopyPage", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "/pages/{id}", NullClears: false, Integers: []string(nil)},
 	"copySlaPolicyHere":                 {UseCase: "CopySlaPolicyHere", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"copyTimesheetWeek":                 {UseCase: "CopyTimesheetWeek", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"copyWhiteboard":                    {UseCase: "CopyWhiteboard", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "/whiteboards/{id}", NullClears: false, Integers: []string(nil)},
 	"copyWorkflowHere":                  {UseCase: "CopyWorkflowHere", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"correctTimeRecord":                 {UseCase: "CorrectTimeRecord", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"minutes"}},
 	"countAccountsWithoutProvider":      {UseCase: "CountAccountsWithoutProvider", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -153,6 +160,7 @@ var restDoors = map[string]restDoor{
 	"createInstanceBackupTarget":        {UseCase: "CreateInstanceBackupTarget", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"createInstanceIdentityProvider":    {UseCase: "ConfigureInstanceIdentityProvider", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"position"}},
 	"createLabel":                       {UseCase: "CreateLabel", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "/containers/{collection_id}/labels/{id}", NullClears: false, Integers: []string(nil)},
+	"createLevel":                       {UseCase: "CreateLevel", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"nests", "position"}},
 	"createLinkType":                    {UseCase: "CreateLinkType", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"position"}},
 	"createManagedAccount":              {UseCase: "CreateManagedAccount", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: true, ETag: "", BodyAs: "", Location: "/accounts/{account.id}", NullClears: false, Integers: []string(nil), ShownOnce: "start_password"},
 	"createPage":                        {UseCase: "CreatePage", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "/pages/{id}", NullClears: false, Integers: []string(nil)},
@@ -210,6 +218,7 @@ var restDoors = map[string]restDoor{
 	"deleteHubCalendar":                 {UseCase: "DeleteHubCalendar", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"deleteInstanceBackupTarget":        {UseCase: "DeleteInstanceBackupTarget", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"deleteLabel":                       {UseCase: "DeleteLabel", Status: 204, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"deleteLevel":                       {UseCase: "DeleteLevel", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"deleteLinkType":                    {UseCase: "DeleteLinkType", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"deleteMedia":                       {UseCase: "DeleteMedia", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"deleteOauthClient":                 {UseCase: "DeleteOauthClient", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -250,6 +259,7 @@ var restDoors = map[string]restDoor{
 	"dismissSuggestion":                 {UseCase: "DismissSuggestion", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"draftDashboardFigures":             {UseCase: "DraftDashboardFigures", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"dropItemOnColumn":                  {UseCase: "DropItemOnColumn", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"dropItemOnGroup":                   {UseCase: "DropItemOnGroup", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"duplicateWorkItem":                 {UseCase: "DuplicateWorkItem", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "item.version", BodyAs: "", Location: "/items/{item.id}", NullClears: true, Integers: []string(nil), NullAs: map[string]any{"include_subtree": nil, "title": nil}},
 	"editComment":                       {UseCase: "EditComment", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"elevateSession":                    {UseCase: "ElevateSession", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -263,6 +273,7 @@ var restDoors = map[string]restDoor{
 	"explainAccess":                     {UseCase: "ExplainAccess", Status: 200, Query: []string{"account_id", "action", "permission", "scope_id", "scope_type"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"explainConfig":                     {UseCase: "ExplainConfig", Status: 200, Query: []string{"hub_id", "key"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"exportAuditTrail":                  {UseCase: "ExportAuditTrail", Status: 202, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), UTC: []string{"from", "to"}},
+	"exportCis":                         {UseCase: "ExportCis", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), Writer: (*RestController).cisExportWriter, WriterMembers: []string{"format"}},
 	"exportConfig":                      {UseCase: "ExportConfig", Status: 200, Query: []string{"hub_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "hash", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"exportItems":                       {UseCase: "ExportItems", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), Flatten: map[string]map[string]string{"query": {"filter": "filter", "include_archived": "include_archived", "include_trashed": "include_trashed", "q": "q", "scope.container_id": "scope_container_id", "scope.include_descendants": "include_descendants", "scope.item_id": "scope_item_id", "sort": "sort"}}, Writer: (*RestController).exportItemsWriter, WriterMembers: []string{"format", "time_zone"}},
 	"exportPage":                        {UseCase: "ExportPage", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -272,6 +283,7 @@ var restDoors = map[string]restDoor{
 	"exportWhiteboard":                  {UseCase: "ExportWhiteboard", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"extendDataSubjectRequest":          {UseCase: "ExtendDataSubjectRequest", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"fetchCoverImage":                   {UseCase: "FetchCoverImage", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"fileJumbleEntryAsNote":             {UseCase: "FileJumbleEntryAsNote", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"findDuplicatesByTitle":             {UseCase: "FindDuplicatesByTitle", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), NoStore: true},
 	"followHubPosts":                    {UseCase: "FollowHubPosts", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"forgetPassword":                    {UseCase: "ForgetPassword", Status: 202, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), Request: []string{"host", "tenant_header"}, Empty: true},
@@ -295,7 +307,7 @@ var restDoors = map[string]restDoor{
 	"getTemplate":                       {UseCase: "GetTemplate", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"getViewAs":                         {UseCase: "GetViewAs", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"getWebhookSubscription":            {UseCase: "GetWebhookSubscription", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
-	"getWorkItem":                       {UseCase: "GetWorkItem", Status: 200, Query: []string{"expand"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), Expand: map[string]string{"labels": "expand_labels"}},
+	"getWorkItem":                       {UseCase: "GetWorkItem", Status: 200, Query: []string{"expand"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), Expand: map[string]string{"estimate": "expand_estimate", "labels": "expand_labels"}},
 	"giveConsent":                       {UseCase: "GiveConsent", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"giveKudos":                         {UseCase: "GiveKudos", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"grantMembership":                   {UseCase: "GrantMembership", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: true, ETag: "", BodyAs: "", Location: "/memberships/{id}", NullClears: false, Integers: []string(nil)},
@@ -364,6 +376,7 @@ var restDoors = map[string]restDoor{
 	"listContainers":                    {UseCase: "ListContainers", Status: 200, Query: []string{"cursor", "include_archived", "parent_id", "size", "type"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listCostRates":                     {UseCase: "ListCostRates", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listCustomFields":                  {UseCase: "ListCustomFields", Status: 200, Query: []string{"collection_id", "hub_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listDashboardHistory":              {UseCase: "ListDashboardHistory", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listDashboards":                    {UseCase: "ListDashboards", Status: 200, Query: []string{"hub_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listDataSubjectRequests":           {UseCase: "ListDataSubjectRequests", Status: 200, Query: []string{"cursor", "due_within_days", "include_closed", "kind", "size", "status"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"due_within_days", "size"}},
 	"listDeadLetters":                   {UseCase: "ListDeadLetters", Status: 200, Query: []string{"cursor", "kind", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}, QueryAs: map[string]string{"size": "limit"}},
@@ -373,10 +386,12 @@ var restDoors = map[string]restDoor{
 	"listEntryFileLinks":                {UseCase: "ListEntryFileLinks", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listEntryGoals":                    {UseCase: "ListEntryGoals", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listEntryLinks":                    {UseCase: "ListEntryLinks", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listEntryParts":                    {UseCase: "ListEntryParts", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listEntrySteps":                    {UseCase: "ListEntrySteps", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listEntryTypes":                    {UseCase: "ListEntryTypes", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listFileStoreConnections":          {UseCase: "ListFileStoreConnections", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listGoalCheckIns":                  {UseCase: "ListGoalCheckIns", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listGoalHistory":                   {UseCase: "ListGoalHistory", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listGoalPeriods":                   {UseCase: "ListGoalPeriods", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listGoalSets":                      {UseCase: "ListGoalSets", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listGoals":                         {UseCase: "ListGoals", Status: 200, Query: []string{"hub_id", "owner_id", "parent_id", "period_id", "workspace_only"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -397,11 +412,13 @@ var restDoors = map[string]restDoor{
 	"listJumbleEntries":                 {UseCase: "ListJumbleEntries", Status: 200, Query: []string{"channel", "cursor", "size", "status"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listLabels":                        {UseCase: "ListLabels", Status: 200, Query: []string{"include_deleted"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listLegalHolds":                    {UseCase: "ListLegalHolds", Status: 200, Query: []string{"include_released"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listLevels":                        {UseCase: "ListLevels", Status: 200, Query: []string{"cursor", "hub_id", "include_archived", "limit"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "etag", BodyAs: "", Location: "", NullClears: false, Integers: []string{"limit"}},
 	"listLinkTypes":                     {UseCase: "ListLinkTypes", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listLinksAmong":                    {UseCase: "ListLinksAmong", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listMailReceipts":                  {UseCase: "ListMailReceipts", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listMailboxes":                     {UseCase: "ListMailboxes", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listMemberships":                   {UseCase: "ListMemberships", Status: 200, Query: []string{"cursor", "scope_id", "scope_type", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
+	"listModuleOptions":                 {UseCase: "ListModuleOptions", Status: 200, Query: []string{"collection_id", "hub_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listModules":                       {UseCase: "ListModules", Status: 200, Query: []string{"hub_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listMyApprovals":                   {UseCase: "ListMyApprovals", Status: 200, Query: []string{"cursor", "limit"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"limit"}},
 	"listMyOpenEntries":                 {UseCase: "ListMyOpenEntries", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
@@ -426,10 +443,12 @@ var restDoors = map[string]restDoor{
 	"listPortalKnowledge":               {UseCase: "ListPortalKnowledge", Status: 200, Query: []string{"collection_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listPortfolioUpdates":              {UseCase: "ListPortfolioUpdates", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listPortfolios":                    {UseCase: "ListPortfolios", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listPostHistory":                   {UseCase: "ListPostHistory", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listPostReplies":                   {UseCase: "ListPostReplies", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listPresets":                       {UseCase: "ListPresets", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listPrivateHubAccesses":            {UseCase: "ListPrivateHubAccesses", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listPrivateHubs":                   {UseCase: "ListPrivateHubs", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listReleaseHistory":                {UseCase: "ListReleaseHistory", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listReleases":                      {UseCase: "ListReleases", Status: 200, Query: []string{"state"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listReminders":                     {UseCase: "ListReminders", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listReplyTemplates":                {UseCase: "ListReplyTemplates", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -448,12 +467,14 @@ var restDoors = map[string]restDoor{
 	"listSoftwareAliases":               {UseCase: "ListSoftwareAliases", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listSoftwareProducts":              {UseCase: "ListSoftwareProducts", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listSpaceLabels":                   {UseCase: "ListSpaceLabels", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listSprintHistory":                 {UseCase: "ListSprintHistory", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listSprints":                       {UseCase: "ListSprints", Status: 200, Query: []string{"state"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listStars":                         {UseCase: "ListStars", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listSuggestions":                   {UseCase: "ListSuggestions", Status: 200, Query: []string{"cursor", "size", "status", "target_id", "target_type"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}, QueryAs: map[string]string{"size": "page_size"}},
 	"listSyncDevices":                   {UseCase: "ListSyncDevices", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listTemplates":                     {UseCase: "ListTemplates", Status: 200, Query: []string{"container_id", "cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listTenants":                       {UseCase: "ListTenants", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listTimeRecordHistory":             {UseCase: "ListTimeRecordHistory", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listTimeRecords":                   {UseCase: "ListTimeRecords", Status: 200, Query: []string{"account_id", "billable", "collection_id", "entry_id", "from", "hub_id", "mine", "to"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listTimesheets":                    {UseCase: "ListTimesheets", Status: 200, Query: []string{"from", "mine", "state", "to"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listTrash":                         {UseCase: "ListTrash", Status: 200, Query: []string{"cursor", "kind", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
@@ -466,7 +487,7 @@ var restDoors = map[string]restDoor{
 	"listWhiteboardComments":            {UseCase: "ListWhiteboardComments", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listWhiteboardVersions":            {UseCase: "ListWhiteboardVersions", Status: 200, Query: []string{"before", "limit"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"before", "limit"}},
 	"listWhiteboards":                   {UseCase: "ListWhiteboards", Status: 200, Query: []string{"cursor", "limit", "order", "trashed"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"limit"}},
-	"listWorkItems":                     {UseCase: "ListWorkItems", Status: 200, Query: []string{"collection_id", "cursor", "expand", "include_archived", "parent_id", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}, Expand: map[string]string{"labels": "expand_labels"}},
+	"listWorkItems":                     {UseCase: "ListWorkItems", Status: 200, Query: []string{"collection_id", "cursor", "expand", "include_archived", "parent_id", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}, Expand: map[string]string{"estimate": "expand_estimate", "labels": "expand_labels", "part_of": "expand_part_of", "parts_in": "expand_parts_in", "progress": "expand_progress"}},
 	"listWorkTypes":                     {UseCase: "ListWorkTypes", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listWorkflows":                     {UseCase: "ListWorkflows", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listWorkspaceSamples":              {UseCase: "ListWorkspaceSamples", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -476,14 +497,17 @@ var restDoors = map[string]restDoor{
 	"logTime":                           {UseCase: "LogTime", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"minutes"}},
 	"makeBoardWorkflow":                 {UseCase: "MakeBoardWorkflow", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"makeEntries":                       {UseCase: "MakeEntries", Status: 202, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"makeEntryFromNote":                 {UseCase: "MakeEntryFromNote", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "/items/{id}", NullClears: false, Integers: []string(nil)},
 	"markPostSeen":                      {UseCase: "MarkPostSeen", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"markWorkspaceSample":               {UseCase: "MarkWorkspaceSample", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"version"}},
 	"mergeWorkItems":                    {UseCase: "MergeWorkItems", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"moveCiAsset":                       {UseCase: "MoveCiAsset", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"moveContainer":                     {UseCase: "MoveContainer", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"movePage":                          {UseCase: "MovePage", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"movePageToHub":                     {UseCase: "MovePageToHub", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"moveTenantPlan":                    {UseCase: "MoveTenantPlan", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"expected_version"}},
 	"moveWhiteboard":                    {UseCase: "MoveWhiteboard", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"moveWhiteboardToHub":               {UseCase: "MoveWhiteboardToHub", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"moveWorkItem":                      {UseCase: "MoveWorkItem", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "item.version", BodyAs: "", Location: "", NullClears: true, Integers: []string(nil)},
 	"namePageVersion":                   {UseCase: "NamePageVersion", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"nameWhiteboardVersion":             {UseCase: "NameWhiteboardVersion", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -503,8 +527,12 @@ var restDoors = map[string]restDoor{
 	"previewContainerStructure":         {UseCase: "PreviewContainerStructure", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewCustomFieldReach":           {UseCase: "PreviewCustomFieldReach", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewErasure":                    {UseCase: "PreviewErasure", Status: 200, Query: []string{"mode"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"previewLevelChange":                {UseCase: "PreviewLevelChange", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"nests", "position"}},
+	"previewModuleOptionReach":          {UseCase: "PreviewModuleOptionReach", Status: 200, Query: []string{"collection_id", "hub_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewModuleReach":                {UseCase: "PreviewModuleReach", Status: 200, Query: []string{"hub_id", "switch"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"previewPageMoveToHub":              {UseCase: "PreviewPageMoveToHub", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewRetentionPolicy":            {UseCase: "PreviewRetentionPolicy", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"previewWhiteboardMoveToHub":        {UseCase: "PreviewWhiteboardMoveToHub", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewWorkflowPublish":            {UseCase: "PreviewWorkflowPublish", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewWorkflowScheme":             {UseCase: "PreviewWorkflowScheme", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"previewWorkspaceStructure":         {UseCase: "PreviewWorkspaceStructure", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -517,7 +545,7 @@ var restDoors = map[string]restDoor{
 	"publishRelease":                    {UseCase: "PublishRelease", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"publishWorkflow":                   {UseCase: "PublishWorkflow", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"purgeWorkItem":                     {UseCase: "PurgeWorkItem", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
-	"queryItems":                        {UseCase: "QueryItems", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}, Flatten: map[string]map[string]string{"page": {"cursor": "cursor", "size": "size"}, "scope": {"container_id": "scope_container_id", "include_descendants": "include_descendants", "item_id": "scope_item_id"}}, Expand: map[string]string{"counts": "expand_counts", "labels": "expand_labels"}},
+	"queryItems":                        {UseCase: "QueryItems", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}, Flatten: map[string]map[string]string{"page": {"cursor": "cursor", "size": "size"}, "scope": {"container_id": "scope_container_id", "include_descendants": "include_descendants", "item_id": "scope_item_id"}}, Expand: map[string]string{"counts": "expand_counts", "estimate": "expand_estimate", "labels": "expand_labels", "part_of": "expand_part_of", "parts_in": "expand_parts_in", "progress": "expand_progress"}},
 	"queryTenants":                      {UseCase: "QueryTenants", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"raiseRequest":                      {UseCase: "RaiseRequest", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"rateArticle":                       {UseCase: "RateArticle", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -573,7 +601,7 @@ var restDoors = map[string]restDoor{
 	"readPlatformSubscription":          {UseCase: "ReadPlatformSubscription", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"readPortfolio":                     {UseCase: "ReadPortfolio", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"readPortfolioPublicLink":           {UseCase: "ReadPortfolioPublicLink", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
-	"readPortfolioRoadmap":              {UseCase: "ReadPortfolioRoadmap", Status: 200, Query: []string{"zone"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"readPortfolioRoadmap":              {UseCase: "ReadPortfolioRoadmap", Status: 200, Query: []string{"level", "zone"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"readPost":                          {UseCase: "ReadPost", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"readPostConfirmations":             {UseCase: "ReadPostConfirmations", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"readPublicForm":                    {UseCase: "ReadPublicForm", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -625,6 +653,7 @@ var restDoors = map[string]restDoor{
 	"removeBillingRate":                 {UseCase: "RemoveBillingRate", Status: 204, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"removeBudget":                      {UseCase: "RemoveBudget", Status: 204, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"removeCapacity":                    {UseCase: "RemoveCapacity", Status: 204, Query: []string{"account_id"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"removeColumns":                     {UseCase: "RemoveColumns", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"removeCostRate":                    {UseCase: "RemoveCostRate", Status: 204, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"removeDeskLogo":                    {UseCase: "RemoveDeskLogo", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"removeIdentityProvider":            {UseCase: "RemoveIdentityProvider", Status: 204, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: true, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -670,9 +699,14 @@ var restDoors = map[string]restDoor{
 	"resolveCiDuplicate":                {UseCase: "ResolveCiDuplicate", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"resolveReferences":                 {UseCase: "ResolveReferences", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restoreContainer":                  {UseCase: "RestoreContainer", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"restoreDashboard":                  {UseCase: "RestoreDashboard", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"restoreGoal":                       {UseCase: "RestoreGoal", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restoreLabel":                      {UseCase: "RestoreLabel", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restorePage":                       {UseCase: "RestorePage", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restorePageVersion":                {UseCase: "RestorePageVersion", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"restoreRelease":                    {UseCase: "RestoreRelease", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"restoreSprint":                     {UseCase: "RestoreSprint", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"restoreTimeRecord":                 {UseCase: "RestoreTimeRecord", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restoreWhiteboard":                 {UseCase: "RestoreWhiteboard", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restoreWorkItem":                   {UseCase: "RestoreWorkItem", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"restrictPage":                      {UseCase: "RestrictPage", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -718,7 +752,7 @@ var restDoors = map[string]restDoor{
 	"setCiConnectorCredential":          {UseCase: "SetCiConnectorCredential", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setCollectionHandle":               {UseCase: "SetCollectionHandle", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), ReadOnly: []string{"collection_id"}},
 	"setConfigPolicy":                   {UseCase: "SetConfigPolicy", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
-	"setContainerStructure":             {UseCase: "SetContainerStructure", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"setContainerStructure":             {UseCase: "SetContainerStructure", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), AlternateWhen: "board_placement_queued", AlternateStatus: 202, AlternateBy: answerBy(boardPlacementResponse)},
 	"setCostRate":                       {UseCase: "SetCostRate", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"hour_minor"}},
 	"setCover":                          {UseCase: "SetCover", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setCoverImagesPolicy":              {UseCase: "SetCoverImagesPolicy", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -729,11 +763,14 @@ var restDoors = map[string]restDoor{
 	"setDocumentServer":                 {UseCase: "SetDocumentServer", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setDueDate":                        {UseCase: "SetDueDate", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setEntryEstimate":                  {UseCase: "SetEntryEstimate", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"setEntryPartOf":                    {UseCase: "SetEntryPartOf", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setEntryScheduling":                {UseCase: "SetEntryScheduling", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setEntryTypeForm":                  {UseCase: "SetEntryTypeForm", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "form", Location: "", NullClears: false, Integers: []string(nil)},
 	"setHubPrivacy":                     {UseCase: "SetHubPrivacy", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setItemEntryType":                  {UseCase: "SetItemEntryType", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setModule":                         {UseCase: "SetModule", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"setModuleOption":                   {UseCase: "SetModuleOption", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"setModuleStandardSet":              {UseCase: "SetModuleStandardSet", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setNotificationPreference":         {UseCase: "SetNotificationPreference", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setOwnAiBudget":                    {UseCase: "SetOwnAiBudget", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"own_tokens_per_day"}},
 	"setOwnAvatar":                      {UseCase: "SetOwnAvatar", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -751,7 +788,7 @@ var restDoors = map[string]restDoor{
 	"setWorkflowScheme":                 {UseCase: "SetWorkflowScheme", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setWorkspaceHeader":                {UseCase: "SetWorkspaceHeader", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"setWorkspacePicture":               {UseCase: "SetWorkspacePicture", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
-	"setWorkspaceStructure":             {UseCase: "SetWorkspaceStructure", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), NullTo: map[string]string{"default_preset": "clear_default_preset", "default_preset_id": "clear_default_preset"}},
+	"setWorkspaceStructure":             {UseCase: "SetWorkspaceStructure", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), NullTo: map[string]string{"default_preset": "clear_default_preset", "default_preset_id": "clear_default_preset"}, AlternateWhen: "board_placement_queued", AlternateStatus: 202, AlternateBy: answerBy(boardPlacementResponse)},
 	"setWorkspaceTolerance":             {UseCase: "SetWorkspaceTolerance", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"time_tolerance_days"}},
 	"shareFileStoreItem":                {UseCase: "ShareFileStoreItem", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"sharePage":                         {UseCase: "SharePage", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -859,6 +896,7 @@ var restDoors = map[string]restDoor{
 	"withdrawTimesheet":                 {UseCase: "WithdrawTimesheet", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"writeConfigSandbox":                {UseCase: "WriteConfigSandbox", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"writeInstanceSettings":             {UseCase: "WriteInstanceSettings", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"address_change_cooldown_days", "version"}, ReadOnly: []string{"is_enforced_from_file", "source", "version"}},
+	"writeNoteAboutEntry":               {UseCase: "WriteNoteAboutEntry", Status: 201, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "/pages/{id}", NullClears: false, Integers: []string(nil)},
 }
 
 // AcceptSuggestion answers POST /suggestions/{suggestionId}:accept by the generated mapping.
@@ -888,6 +926,11 @@ func (c *RestController) AddAgentCase(w http.ResponseWriter, r *http.Request, ag
 	var body openapi.AddAgentCaseJSONRequestBody
 	var answer openapi.AgentCase
 	c.door(w, r, restDoors["addAgentCase"], usecase.Input{"agent_id": agentId.String()}, nil, &body, &answer)
+}
+
+// AddColumns answers POST /containers/{containerId}/columns:add by the generated mapping.
+func (c *RestController) AddColumns(w http.ResponseWriter, r *http.Request, containerId openapi.ContainerId, params openapi.AddColumnsParams) {
+	c.door(w, r, restDoors["addColumns"], usecase.Input{"collection_id": containerId.String()}, params, nil, answerBy(containerResponse))
 }
 
 // AddComment answers POST /items/{itemId}/comments by the generated mapping.
@@ -1229,6 +1272,12 @@ func (c *RestController) ChangeCostRate(w http.ResponseWriter, r *http.Request, 
 	c.door(w, r, restDoors["changeCostRate"], usecase.Input{"rate_id": rateId.String()}, params, &body, &answer)
 }
 
+// ChangeEntryLevel answers PUT /items/{itemId}/level by the generated mapping.
+func (c *RestController) ChangeEntryLevel(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId, params openapi.ChangeEntryLevelParams) {
+	var body openapi.ChangeEntryLevelJSONRequestBody
+	c.door(w, r, restDoors["changeEntryLevel"], usecase.Input{"item_id": itemId.String()}, params, &body, answerBy(workItemResponse))
+}
+
 // ChangeEntryType answers PATCH /entry-types/{key} by the generated mapping.
 func (c *RestController) ChangeEntryType(w http.ResponseWriter, r *http.Request, key string, params openapi.ChangeEntryTypeParams) {
 	var body openapi.ChangeEntryTypeApplicationMergePatchPlusJSONRequestBody
@@ -1248,6 +1297,13 @@ func (c *RestController) ChangeInstallationPreset(w http.ResponseWriter, r *http
 	var body openapi.ChangeInstallationPresetJSONRequestBody
 	var answer openapi.InstallationPreset
 	c.door(w, r, restDoors["changeInstallationPreset"], usecase.Input{"preset_id": presetId.String()}, params, &body, &answer)
+}
+
+// ChangeLevel answers PATCH /levels/{key} by the generated mapping.
+func (c *RestController) ChangeLevel(w http.ResponseWriter, r *http.Request, key string, params openapi.ChangeLevelParams) {
+	var body openapi.ChangeLevelApplicationMergePatchPlusJSONRequestBody
+	var answer openapi.Level
+	c.door(w, r, restDoors["changeLevel"], usecase.Input{"key": key}, params, &body, &answer)
 }
 
 // ChangeLinkType answers PATCH /link-types/{key} by the generated mapping.
@@ -1362,6 +1418,11 @@ func (c *RestController) ClearDueDate(w http.ResponseWriter, r *http.Request, it
 // ClearEntryEstimate answers DELETE /items/{itemId}/estimate by the generated mapping.
 func (c *RestController) ClearEntryEstimate(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId) {
 	c.door(w, r, restDoors["clearEntryEstimate"], usecase.Input{"item_id": itemId.String()}, nil, nil, nil)
+}
+
+// ClearEntryPartOf answers DELETE /items/{itemId}/part-of by the generated mapping.
+func (c *RestController) ClearEntryPartOf(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId, params openapi.ClearEntryPartOfParams) {
+	c.door(w, r, restDoors["clearEntryPartOf"], usecase.Input{"item_id": itemId.String()}, params, nil, answerBy(workItemResponse))
 }
 
 // ClearOwnMailUndeliverable answers POST /accounts/me:clear-undeliverable by the generated mapping.
@@ -1597,6 +1658,13 @@ func (c *RestController) ConvertMediaToPdf(w http.ResponseWriter, r *http.Reques
 	c.Wopi.ConvertMediaToPdf(w, r, mediaId)
 }
 
+// CopyCi answers POST /cis/{ciId}:copy by the generated mapping.
+func (c *RestController) CopyCi(w http.ResponseWriter, r *http.Request, ciId openapi_types.UUID, params openapi.CopyCiParams) {
+	var body openapi.CopyCiJSONRequestBody
+	var answer openapi.ConfigurationItem
+	c.door(w, r, restDoors["copyCi"], usecase.Input{"ci_id": ciId.String()}, params, &body, &answer)
+}
+
 // CopyCustomFieldHere answers POST /custom-fields/{fieldId}:copy-here by the generated mapping.
 func (c *RestController) CopyCustomFieldHere(w http.ResponseWriter, r *http.Request, fieldId openapi.CustomFieldId) {
 	var body openapi.CopyCustomFieldHereJSONRequestBody
@@ -1608,6 +1676,13 @@ func (c *RestController) CopyEntryTypeHere(w http.ResponseWriter, r *http.Reques
 	var body openapi.CopyEntryTypeHereJSONRequestBody
 	var answer openapi.EntryType
 	c.door(w, r, restDoors["copyEntryTypeHere"], usecase.Input{"source_key": key}, nil, &body, &answer)
+}
+
+// CopyGoal answers POST /goals/{goalId}:copy by the generated mapping.
+func (c *RestController) CopyGoal(w http.ResponseWriter, r *http.Request, goalId openapi.GoalId, params openapi.CopyGoalParams) {
+	var body openapi.CopyGoalJSONRequestBody
+	var answer openapi.Goal
+	c.door(w, r, restDoors["copyGoal"], usecase.Input{"goal_id": goalId.String()}, params, &body, &answer)
 }
 
 // CopyPage answers POST /pages/{pageId}:copy by the generated mapping.
@@ -1627,6 +1702,13 @@ func (c *RestController) CopySlaPolicyHere(w http.ResponseWriter, r *http.Reques
 // CopyTimesheetWeek answers POST /timesheets/{week}:copy-previous by the generated mapping.
 func (c *RestController) CopyTimesheetWeek(w http.ResponseWriter, r *http.Request, week openapi.WeekOfTimesheet) {
 	c.door(w, r, restDoors["copyTimesheetWeek"], usecase.Input{"week": week.String()}, nil, nil, nil)
+}
+
+// CopyWhiteboard answers POST /whiteboards/{whiteboardId}:copy by the generated mapping.
+func (c *RestController) CopyWhiteboard(w http.ResponseWriter, r *http.Request, whiteboardId openapi.WhiteboardId, params openapi.CopyWhiteboardParams) {
+	var body openapi.CopyWhiteboardJSONRequestBody
+	var answer openapi.WhiteboardRead
+	c.door(w, r, restDoors["copyWhiteboard"], usecase.Input{"whiteboard_id": whiteboardId.String()}, params, &body, &answer)
 }
 
 // CopyWorkflowHere answers POST /workflows/{workflowKey}:copy-here by the generated mapping.
@@ -1775,6 +1857,13 @@ func (c *RestController) CreateInstanceIdentityProvider(w http.ResponseWriter, r
 func (c *RestController) CreateLabel(w http.ResponseWriter, r *http.Request, containerId openapi.ContainerId) {
 	var body openapi.CreateLabelJSONRequestBody
 	c.door(w, r, restDoors["createLabel"], usecase.Input{"collection_id": containerId.String()}, nil, &body, answerBy(labelResponse))
+}
+
+// CreateLevel answers POST /levels by the generated mapping.
+func (c *RestController) CreateLevel(w http.ResponseWriter, r *http.Request) {
+	var body openapi.CreateLevelJSONRequestBody
+	var answer openapi.Level
+	c.door(w, r, restDoors["createLevel"], usecase.Input{}, nil, &body, &answer)
 }
 
 // CreateLinkType answers POST /link-types by the generated mapping.
@@ -2147,6 +2236,11 @@ func (c *RestController) DeleteLabel(w http.ResponseWriter, r *http.Request, con
 	c.door(w, r, restDoors["deleteLabel"], usecase.Input{"label_id": labelId.String()}, params, nil, nil)
 }
 
+// DeleteLevel answers DELETE /levels/{key} by the generated mapping.
+func (c *RestController) DeleteLevel(w http.ResponseWriter, r *http.Request, key string) {
+	c.door(w, r, restDoors["deleteLevel"], usecase.Input{"key": key}, nil, nil, nil)
+}
+
 // DeleteLinkType answers DELETE /link-types/{key} by the generated mapping.
 func (c *RestController) DeleteLinkType(w http.ResponseWriter, r *http.Request, key string) {
 	c.door(w, r, restDoors["deleteLinkType"], usecase.Input{"key": key}, nil, nil, nil)
@@ -2445,6 +2539,12 @@ func (c *RestController) DropItemOnColumn(w http.ResponseWriter, r *http.Request
 	c.door(w, r, restDoors["dropItemOnColumn"], usecase.Input{"item_id": itemId.String()}, params, &body, &answer)
 }
 
+// DropItemOnGroup answers POST /items/{itemId}:drop-on-group by the generated mapping.
+func (c *RestController) DropItemOnGroup(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId, params openapi.DropItemOnGroupParams) {
+	var body openapi.DropItemOnGroupJSONRequestBody
+	c.door(w, r, restDoors["dropItemOnGroup"], usecase.Input{"item_id": itemId.String()}, params, &body, answerBy(workItemResponse))
+}
+
 // DuplicateWorkItem answers POST /items/{itemId}:duplicate by the generated mapping.
 func (c *RestController) DuplicateWorkItem(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId, params openapi.DuplicateWorkItemParams) {
 	var body openapi.DuplicateWorkItemJSONRequestBody
@@ -2525,6 +2625,13 @@ func (c *RestController) ExportAuditTrail(w http.ResponseWriter, r *http.Request
 	c.door(w, r, restDoors["exportAuditTrail"], usecase.Input{}, nil, &body, answerBy(acceptedJob))
 }
 
+// ExportCis answers POST /hubs/{hubId}/cis:export by the generated mapping.
+func (c *RestController) ExportCis(w http.ResponseWriter, r *http.Request, hubId openapi_types.UUID, params openapi.ExportCisParams) {
+	var body openapi.ExportCisJSONRequestBody
+	var answer openapi.CiExportDocument
+	c.door(w, r, restDoors["exportCis"], usecase.Input{"hub_id": hubId.String()}, params, &body, &answer)
+}
+
 // ExportConfig answers GET /config by the generated mapping.
 func (c *RestController) ExportConfig(w http.ResponseWriter, r *http.Request, params openapi.ExportConfigParams) {
 	var answer openapi.ConfigExport
@@ -2582,6 +2689,12 @@ func (c *RestController) ExtendDataSubjectRequest(w http.ResponseWriter, r *http
 func (c *RestController) FetchCoverImage(w http.ResponseWriter, r *http.Request, pageId openapi.PageId, pictureId string) {
 	var answer openapi.CoverImageFetched
 	c.door(w, r, restDoors["fetchCoverImage"], usecase.Input{"page_id": pageId.String(), "picture_id": pictureId}, nil, nil, &answer)
+}
+
+// FileJumbleEntryAsNote answers POST /jumble/entries/{entryId}:file-as-note by the generated mapping.
+func (c *RestController) FileJumbleEntryAsNote(w http.ResponseWriter, r *http.Request, entryId openapi_types.UUID, params openapi.FileJumbleEntryAsNoteParams) {
+	var body openapi.FileJumbleEntryAsNoteJSONRequestBody
+	c.door(w, r, restDoors["fileJumbleEntryAsNote"], usecase.Input{"entry_id": entryId.String()}, params, &body, answerBy(jumbleEntryResponse))
 }
 
 // FindDuplicatesByTitle answers POST /items:duplicates by the generated mapping.
@@ -3256,6 +3369,12 @@ func (c *RestController) ListCustomFields(w http.ResponseWriter, r *http.Request
 	c.door(w, r, restDoors["listCustomFields"], usecase.Input{}, params, nil, answerRows(customFieldResponse))
 }
 
+// ListDashboardHistory answers GET /dashboards/{dashboardId}/history by the generated mapping.
+func (c *RestController) ListDashboardHistory(w http.ResponseWriter, r *http.Request, dashboardId openapi.DashboardId, params openapi.ListDashboardHistoryParams) {
+	var answer openapi.ObjectHistoryPage
+	c.door(w, r, restDoors["listDashboardHistory"], usecase.Input{"dashboard_id": dashboardId.String()}, params, nil, &answer)
+}
+
 // ListDashboards answers GET /dashboards by the generated mapping.
 func (c *RestController) ListDashboards(w http.ResponseWriter, r *http.Request, params openapi.ListDashboardsParams) {
 	var answer openapi.DashboardList
@@ -3308,6 +3427,11 @@ func (c *RestController) ListEntryLinks(w http.ResponseWriter, r *http.Request, 
 	c.door(w, r, restDoors["listEntryLinks"], usecase.Input{"item_id": itemId.String()}, nil, nil, &answer)
 }
 
+// ListEntryParts answers GET /items/{itemId}/parts by the generated mapping.
+func (c *RestController) ListEntryParts(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId, params openapi.ListEntryPartsParams) {
+	c.door(w, r, restDoors["listEntryParts"], usecase.Input{"item_id": itemId.String()}, params, nil, answerPage(workItemResponse))
+}
+
 // ListEntrySteps answers GET /items/{itemId}/steps by the generated mapping.
 func (c *RestController) ListEntrySteps(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId) {
 	var answer openapi.EntrySteps
@@ -3330,6 +3454,12 @@ func (c *RestController) ListFileStoreConnections(w http.ResponseWriter, r *http
 func (c *RestController) ListGoalCheckIns(w http.ResponseWriter, r *http.Request, goalId openapi.GoalId) {
 	var answer openapi.GoalCheckInList
 	c.door(w, r, restDoors["listGoalCheckIns"], usecase.Input{"goal_id": goalId.String()}, nil, nil, &answer)
+}
+
+// ListGoalHistory answers GET /goals/{goalId}/history by the generated mapping.
+func (c *RestController) ListGoalHistory(w http.ResponseWriter, r *http.Request, goalId openapi.GoalId, params openapi.ListGoalHistoryParams) {
+	var answer openapi.ObjectHistoryPage
+	c.door(w, r, restDoors["listGoalHistory"], usecase.Input{"goal_id": goalId.String()}, params, nil, &answer)
 }
 
 // ListGoalPeriods answers GET /goal-periods by the generated mapping.
@@ -3440,6 +3570,12 @@ func (c *RestController) ListLegalHolds(w http.ResponseWriter, r *http.Request, 
 	c.door(w, r, restDoors["listLegalHolds"], usecase.Input{}, params, nil, answerRows(legalHoldResponse))
 }
 
+// ListLevels answers GET /levels by the generated mapping.
+func (c *RestController) ListLevels(w http.ResponseWriter, r *http.Request, params openapi.ListLevelsParams) {
+	var answer openapi.LevelList
+	c.door(w, r, restDoors["listLevels"], usecase.Input{}, params, nil, &answer)
+}
+
 // ListLinkTypes answers GET /link-types by the generated mapping.
 func (c *RestController) ListLinkTypes(w http.ResponseWriter, r *http.Request) {
 	var answer openapi.LinkTypeList
@@ -3468,6 +3604,12 @@ func (c *RestController) ListMailboxes(w http.ResponseWriter, r *http.Request) {
 // ListMemberships answers GET /memberships by the generated mapping.
 func (c *RestController) ListMemberships(w http.ResponseWriter, r *http.Request, params openapi.ListMembershipsParams) {
 	c.door(w, r, restDoors["listMemberships"], usecase.Input{}, params, nil, answerBy(membershipPageResponse))
+}
+
+// ListModuleOptions answers GET /tenant/modules/{module}/options by the generated mapping.
+func (c *RestController) ListModuleOptions(w http.ResponseWriter, r *http.Request, module openapi.Module, params openapi.ListModuleOptionsParams) {
+	var answer openapi.ModuleOptionList
+	c.door(w, r, restDoors["listModuleOptions"], usecase.Input{"module": string(module)}, params, nil, &answer)
 }
 
 // ListModules answers GET /tenant/modules by the generated mapping.
@@ -3606,6 +3748,12 @@ func (c *RestController) ListPortfolios(w http.ResponseWriter, r *http.Request) 
 	c.door(w, r, restDoors["listPortfolios"], usecase.Input{}, nil, nil, &answer)
 }
 
+// ListPostHistory answers GET /posts/{pageId}/history by the generated mapping.
+func (c *RestController) ListPostHistory(w http.ResponseWriter, r *http.Request, pageId openapi.PageId, params openapi.ListPostHistoryParams) {
+	var answer openapi.ObjectHistoryPage
+	c.door(w, r, restDoors["listPostHistory"], usecase.Input{"page_id": pageId.String()}, params, nil, &answer)
+}
+
 // ListPostReplies answers GET /posts/{pageId}/replies by the generated mapping.
 func (c *RestController) ListPostReplies(w http.ResponseWriter, r *http.Request, pageId openapi.PageId) {
 	var answer openapi.PostReplyList
@@ -3625,6 +3773,12 @@ func (c *RestController) ListPrivateHubAccesses(w http.ResponseWriter, r *http.R
 // ListPrivateHubs answers GET /private-hubs by the generated mapping.
 func (c *RestController) ListPrivateHubs(w http.ResponseWriter, r *http.Request) {
 	c.door(w, r, restDoors["listPrivateHubs"], usecase.Input{}, nil, nil, answerRows(privateHubSummaryResponse))
+}
+
+// ListReleaseHistory answers GET /releases/{releaseId}/history by the generated mapping.
+func (c *RestController) ListReleaseHistory(w http.ResponseWriter, r *http.Request, releaseId openapi.ReleaseId, params openapi.ListReleaseHistoryParams) {
+	var answer openapi.ObjectHistoryPage
+	c.door(w, r, restDoors["listReleaseHistory"], usecase.Input{"release_id": releaseId.String()}, params, nil, &answer)
 }
 
 // ListReleases answers GET /hubs/{hubId}/releases by the generated mapping.
@@ -3764,6 +3918,12 @@ func (c *RestController) ListSpaceLabels(w http.ResponseWriter, r *http.Request,
 	c.door(w, r, restDoors["listSpaceLabels"], usecase.Input{"hub_id": hubId.String()}, nil, nil, &answer)
 }
 
+// ListSprintHistory answers GET /sprints/{sprintId}/history by the generated mapping.
+func (c *RestController) ListSprintHistory(w http.ResponseWriter, r *http.Request, sprintId openapi.SprintId, params openapi.ListSprintHistoryParams) {
+	var answer openapi.ObjectHistoryPage
+	c.door(w, r, restDoors["listSprintHistory"], usecase.Input{"sprint_id": sprintId.String()}, params, nil, &answer)
+}
+
 // ListSprints answers GET /collections/{collectionId}/sprints by the generated mapping.
 func (c *RestController) ListSprints(w http.ResponseWriter, r *http.Request, collectionId openapi.SprintCollectionId, params openapi.ListSprintsParams) {
 	var answer openapi.SprintList
@@ -3794,6 +3954,12 @@ func (c *RestController) ListTemplates(w http.ResponseWriter, r *http.Request, p
 // ListTenants answers GET /admin/tenants by the generated mapping.
 func (c *RestController) ListTenants(w http.ResponseWriter, r *http.Request) {
 	c.door(w, r, restDoors["listTenants"], usecase.Input{}, nil, nil, answerRows(adminTenantResponse))
+}
+
+// ListTimeRecordHistory answers GET /time-records/{recordId}/history by the generated mapping.
+func (c *RestController) ListTimeRecordHistory(w http.ResponseWriter, r *http.Request, recordId openapi.TimeRecordId, params openapi.ListTimeRecordHistoryParams) {
+	var answer openapi.ObjectHistoryPage
+	c.door(w, r, restDoors["listTimeRecordHistory"], usecase.Input{"record_id": recordId.String()}, params, nil, &answer)
 }
 
 // ListTimeRecords answers GET /time-records by the generated mapping.
@@ -3936,6 +4102,12 @@ func (c *RestController) MakeEntries(w http.ResponseWriter, r *http.Request, con
 	c.door(w, r, restDoors["makeEntries"], usecase.Input{"collection_id": containerId.String()}, params, &body, answerBy(acceptedAsk))
 }
 
+// MakeEntryFromNote answers POST /pages/{pageId}:make-entry by the generated mapping.
+func (c *RestController) MakeEntryFromNote(w http.ResponseWriter, r *http.Request, pageId openapi.PageId, params openapi.MakeEntryFromNoteParams) {
+	var body openapi.MakeEntryFromNoteJSONRequestBody
+	c.door(w, r, restDoors["makeEntryFromNote"], usecase.Input{"page_id": pageId.String()}, params, &body, answerBy(workItemResponse))
+}
+
 // MarkPostSeen answers POST /posts/{pageId}:seen by the generated mapping.
 func (c *RestController) MarkPostSeen(w http.ResponseWriter, r *http.Request, pageId openapi.PageId) {
 	var answer openapi.Post
@@ -3976,6 +4148,13 @@ func (c *RestController) MovePage(w http.ResponseWriter, r *http.Request, pageId
 	c.door(w, r, restDoors["movePage"], usecase.Input{"page_id": pageId.String()}, params, &body, &answer)
 }
 
+// MovePageToHub answers POST /pages/{pageId}:move-to-hub by the generated mapping.
+func (c *RestController) MovePageToHub(w http.ResponseWriter, r *http.Request, pageId openapi.PageId, params openapi.MovePageToHubParams) {
+	var body openapi.MovePageToHubJSONRequestBody
+	var answer openapi.Page
+	c.door(w, r, restDoors["movePageToHub"], usecase.Input{"page_id": pageId.String()}, params, &body, &answer)
+}
+
 // MoveTenantPlan answers POST /admin/tenants/{tenantId}:move-plan by the generated mapping.
 func (c *RestController) MoveTenantPlan(w http.ResponseWriter, r *http.Request, tenantId openapi.AdminTenantId, params openapi.MoveTenantPlanParams) {
 	var body openapi.MoveTenantPlanJSONRequestBody
@@ -3987,6 +4166,13 @@ func (c *RestController) MoveWhiteboard(w http.ResponseWriter, r *http.Request, 
 	var body openapi.MoveWhiteboardJSONRequestBody
 	var answer openapi.Whiteboard
 	c.door(w, r, restDoors["moveWhiteboard"], usecase.Input{"whiteboard_id": whiteboardId.String()}, params, &body, &answer)
+}
+
+// MoveWhiteboardToHub answers POST /whiteboards/{whiteboardId}:move-to-hub by the generated mapping.
+func (c *RestController) MoveWhiteboardToHub(w http.ResponseWriter, r *http.Request, whiteboardId openapi.WhiteboardId, params openapi.MoveWhiteboardToHubParams) {
+	var body openapi.MoveWhiteboardToHubJSONRequestBody
+	var answer openapi.Whiteboard
+	c.door(w, r, restDoors["moveWhiteboardToHub"], usecase.Input{"whiteboard_id": whiteboardId.String()}, params, &body, &answer)
 }
 
 // MoveWorkItem answers POST /items/{itemId}:move by the generated mapping.
@@ -4136,15 +4322,42 @@ func (c *RestController) PreviewErasure(w http.ResponseWriter, r *http.Request, 
 	c.door(w, r, restDoors["previewErasure"], usecase.Input{"request_id": requestId.String()}, params, nil, answerBy(erasurePreviewResponse))
 }
 
+// PreviewLevelChange answers POST /levels/{key}:change-preview by the generated mapping.
+func (c *RestController) PreviewLevelChange(w http.ResponseWriter, r *http.Request, key string) {
+	var body openapi.PreviewLevelChangeJSONRequestBody
+	var answer openapi.LevelChangePreview
+	c.door(w, r, restDoors["previewLevelChange"], usecase.Input{"key": key}, nil, &body, &answer)
+}
+
+// PreviewModuleOptionReach answers GET /tenant/modules/{module}/options/{option}/reach by the generated mapping.
+func (c *RestController) PreviewModuleOptionReach(w http.ResponseWriter, r *http.Request, module openapi.Module, option string, params openapi.PreviewModuleOptionReachParams) {
+	var answer openapi.ModuleReach
+	c.door(w, r, restDoors["previewModuleOptionReach"], usecase.Input{"module": string(module), "option": option}, params, nil, &answer)
+}
+
 // PreviewModuleReach answers GET /tenant/modules/{module}/reach by the generated mapping.
 func (c *RestController) PreviewModuleReach(w http.ResponseWriter, r *http.Request, module openapi.Module, params openapi.PreviewModuleReachParams) {
 	var answer openapi.ModuleReach
 	c.door(w, r, restDoors["previewModuleReach"], usecase.Input{"module": string(module)}, params, nil, &answer)
 }
 
+// PreviewPageMoveToHub answers POST /pages/{pageId}:move-to-hub-preview by the generated mapping.
+func (c *RestController) PreviewPageMoveToHub(w http.ResponseWriter, r *http.Request, pageId openapi.PageId) {
+	var body openapi.PreviewPageMoveToHubJSONRequestBody
+	var answer openapi.ContainerMovePreview
+	c.door(w, r, restDoors["previewPageMoveToHub"], usecase.Input{"page_id": pageId.String()}, nil, &body, &answer)
+}
+
 // PreviewRetentionPolicy answers POST /retention-policies/{policyId}:preview by the generated mapping.
 func (c *RestController) PreviewRetentionPolicy(w http.ResponseWriter, r *http.Request, policyId openapi_types.UUID) {
 	c.door(w, r, restDoors["previewRetentionPolicy"], usecase.Input{"policy_id": policyId.String()}, nil, nil, answerBy(retentionPreviewResponse))
+}
+
+// PreviewWhiteboardMoveToHub answers POST /whiteboards/{whiteboardId}:move-to-hub-preview by the generated mapping.
+func (c *RestController) PreviewWhiteboardMoveToHub(w http.ResponseWriter, r *http.Request, whiteboardId openapi.WhiteboardId) {
+	var body openapi.PreviewWhiteboardMoveToHubJSONRequestBody
+	var answer openapi.ContainerMovePreview
+	c.door(w, r, restDoors["previewWhiteboardMoveToHub"], usecase.Input{"whiteboard_id": whiteboardId.String()}, nil, &body, &answer)
 }
 
 // PreviewWorkflowPublish answers POST /workflows/{key}:preview-publish by the generated mapping.
@@ -4894,6 +5107,11 @@ func (c *RestController) RemoveCapacity(w http.ResponseWriter, r *http.Request, 
 	c.door(w, r, restDoors["removeCapacity"], usecase.Input{"from": from}, params, nil, nil)
 }
 
+// RemoveColumns answers POST /containers/{containerId}/columns:remove by the generated mapping.
+func (c *RestController) RemoveColumns(w http.ResponseWriter, r *http.Request, containerId openapi.ContainerId, params openapi.RemoveColumnsParams) {
+	c.door(w, r, restDoors["removeColumns"], usecase.Input{"collection_id": containerId.String()}, params, nil, answerBy(containerResponse))
+}
+
 // RemoveCostRate answers DELETE /cost-rates/{rateId} by the generated mapping.
 func (c *RestController) RemoveCostRate(w http.ResponseWriter, r *http.Request, rateId openapi_types.UUID, params openapi.RemoveCostRateParams) {
 	c.door(w, r, restDoors["removeCostRate"], usecase.Input{"rate_id": rateId.String()}, params, nil, nil)
@@ -5169,6 +5387,18 @@ func (c *RestController) RestoreContainer(w http.ResponseWriter, r *http.Request
 	c.door(w, r, restDoors["restoreContainer"], usecase.Input{"container_id": containerId.String()}, params, nil, answerBy(containerResponse))
 }
 
+// RestoreDashboard answers POST /dashboards/{dashboardId}:restore by the generated mapping.
+func (c *RestController) RestoreDashboard(w http.ResponseWriter, r *http.Request, dashboardId openapi.DashboardId) {
+	var answer openapi.Dashboard
+	c.door(w, r, restDoors["restoreDashboard"], usecase.Input{"dashboard_id": dashboardId.String()}, nil, nil, &answer)
+}
+
+// RestoreGoal answers POST /goals/{goalId}:restore by the generated mapping.
+func (c *RestController) RestoreGoal(w http.ResponseWriter, r *http.Request, goalId openapi.GoalId) {
+	var answer openapi.Goal
+	c.door(w, r, restDoors["restoreGoal"], usecase.Input{"goal_id": goalId.String()}, nil, nil, &answer)
+}
+
 // RestoreLabel answers POST /containers/{containerId}/labels/{labelId}:restore by the generated mapping.
 func (c *RestController) RestoreLabel(w http.ResponseWriter, r *http.Request, containerId openapi.ContainerId, labelId openapi.LabelId, params openapi.RestoreLabelParams) {
 	c.door(w, r, restDoors["restoreLabel"], usecase.Input{"label_id": labelId.String()}, params, nil, answerBy(labelResponse))
@@ -5184,6 +5414,24 @@ func (c *RestController) RestorePage(w http.ResponseWriter, r *http.Request, pag
 func (c *RestController) RestorePageVersion(w http.ResponseWriter, r *http.Request, pageId openapi.PageId, seq int, params openapi.RestorePageVersionParams) {
 	var answer openapi.Page
 	c.door(w, r, restDoors["restorePageVersion"], usecase.Input{"page_id": pageId.String(), "seq": seq}, params, nil, &answer)
+}
+
+// RestoreRelease answers POST /releases/{releaseId}:restore by the generated mapping.
+func (c *RestController) RestoreRelease(w http.ResponseWriter, r *http.Request, releaseId openapi.ReleaseId) {
+	var answer openapi.Release
+	c.door(w, r, restDoors["restoreRelease"], usecase.Input{"release_id": releaseId.String()}, nil, nil, &answer)
+}
+
+// RestoreSprint answers POST /sprints/{sprintId}:restore by the generated mapping.
+func (c *RestController) RestoreSprint(w http.ResponseWriter, r *http.Request, sprintId openapi.SprintId) {
+	var answer openapi.Sprint
+	c.door(w, r, restDoors["restoreSprint"], usecase.Input{"sprint_id": sprintId.String()}, nil, nil, &answer)
+}
+
+// RestoreTimeRecord answers POST /time-records/{recordId}:restore by the generated mapping.
+func (c *RestController) RestoreTimeRecord(w http.ResponseWriter, r *http.Request, recordId openapi.TimeRecordId) {
+	var answer openapi.TimeRecord
+	c.door(w, r, restDoors["restoreTimeRecord"], usecase.Input{"record_id": recordId.String()}, nil, nil, &answer)
 }
 
 // RestoreWhiteboard answers POST /whiteboards/{whiteboardId}:restore by the generated mapping.
@@ -5536,6 +5784,12 @@ func (c *RestController) SetEntryEstimate(w http.ResponseWriter, r *http.Request
 	c.door(w, r, restDoors["setEntryEstimate"], usecase.Input{"item_id": itemId.String()}, nil, &body, &answer)
 }
 
+// SetEntryPartOf answers PUT /items/{itemId}/part-of by the generated mapping.
+func (c *RestController) SetEntryPartOf(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId, params openapi.SetEntryPartOfParams) {
+	var body openapi.SetEntryPartOfJSONRequestBody
+	c.door(w, r, restDoors["setEntryPartOf"], usecase.Input{"item_id": itemId.String()}, params, &body, answerBy(workItemResponse))
+}
+
 // SetEntryScheduling answers PUT /items/{itemId}/scheduling by the generated mapping.
 func (c *RestController) SetEntryScheduling(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId) {
 	var body openapi.SetEntrySchedulingJSONRequestBody
@@ -5567,6 +5821,20 @@ func (c *RestController) SetModule(w http.ResponseWriter, r *http.Request, modul
 	var body openapi.SetModuleJSONRequestBody
 	var answer openapi.ModuleList
 	c.door(w, r, restDoors["setModule"], usecase.Input{"module": string(module)}, nil, &body, &answer)
+}
+
+// SetModuleOption answers PUT /tenant/modules/{module}/options/{option} by the generated mapping.
+func (c *RestController) SetModuleOption(w http.ResponseWriter, r *http.Request, module openapi.Module, option string, params openapi.SetModuleOptionParams) {
+	var body openapi.SetModuleOptionJSONRequestBody
+	var answer openapi.ModuleOptionList
+	c.door(w, r, restDoors["setModuleOption"], usecase.Input{"module": string(module), "option": option}, params, &body, &answer)
+}
+
+// SetModuleStandardSet answers PUT /tenant/modules/{module}/standard-set by the generated mapping.
+func (c *RestController) SetModuleStandardSet(w http.ResponseWriter, r *http.Request, module openapi.Module) {
+	var body openapi.SetModuleStandardSetJSONRequestBody
+	var answer openapi.ModuleOptionList
+	c.door(w, r, restDoors["setModuleStandardSet"], usecase.Input{"module": string(module)}, nil, &body, &answer)
 }
 
 // SetNotificationPreference answers PUT /accounts/{accountId}/notification-preferences/{category}/{channel} by the generated mapping.
@@ -6418,4 +6686,11 @@ func (c *RestController) WriteConfigSandbox(w http.ResponseWriter, r *http.Reque
 func (c *RestController) WriteInstanceSettings(w http.ResponseWriter, r *http.Request, params openapi.WriteInstanceSettingsParams) {
 	var body openapi.WriteInstanceSettingsJSONRequestBody
 	c.door(w, r, restDoors["writeInstanceSettings"], usecase.Input{}, params, &body, answerBy(instanceSettingsResponse))
+}
+
+// WriteNoteAboutEntry answers POST /items/{itemId}:write-note by the generated mapping.
+func (c *RestController) WriteNoteAboutEntry(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId, params openapi.WriteNoteAboutEntryParams) {
+	var body openapi.WriteNoteAboutEntryJSONRequestBody
+	var answer openapi.Page
+	c.door(w, r, restDoors["writeNoteAboutEntry"], usecase.Input{"item_id": itemId.String()}, params, &body, &answer)
 }

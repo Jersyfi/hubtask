@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// The first sign-in's tour is finished by clicking (design-system.md §8): at the smallest
+// The tour, started from Help, is finished by clicking (design-system.md §8): at the smallest
 // expanded size and a phone size every step's mark stands inside the viewport and its Next takes a pointer - none is
 // clipped at an edge or covered by its own text. Chromium only.
 
@@ -12,7 +12,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 
-import { ACCOUNT, MANIFEST, forgetUnstubbed, stub } from './fixture.mjs';
+import { ACCOUNT, MANIFEST, forgetUnstubbed, stub, takeTheTour } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -45,6 +45,7 @@ for (const [width, height] of [[1280, 860], [390, 844]]) {
     const failures = [];
     page.on('pageerror', (error) => failures.push(String(error)));
     await page.goto(`${served.origin}/`);
+    await takeTheTour(page);
     const spotlight = page.locator('.spotlight');
     await spotlight.waitFor({ state: 'attached', timeout: 15_000 });
 
@@ -90,7 +91,7 @@ for (const [width, height] of [[1280, 860], [390, 844]]) {
     if (width < 600) assert.match(firstWords, /Browse opens the hubs/);
     else if (width < 1280) assert.match(firstWords, /This button opens the tree/);
     else assert.doesNotMatch(firstWords, /This button/);
-    // A tour walked to its end is the account's no more: the next sign-in does not start it again.
+    // A tour walked to its end is the account's no more.
     assert.ok(completed(), `the walked tour was not written: ${JSON.stringify(written)}`);
     assert.deepEqual(failures, []);
   });
@@ -114,6 +115,7 @@ test('chromium: with a product on, the tour shows where the products live', asyn
   });
   const page = await context.newPage();
   await page.goto(`${served.origin}/`);
+  await takeTheTour(page);
   const mark = page.locator('[role="dialog"][aria-labelledby^="coach-"]');
   await mark.waitFor({ state: 'visible', timeout: 15_000 });
   await mark.getByRole('button').first().click();

@@ -20,6 +20,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { HUB } from './fixture.mjs';
 import { CIS, bar, id, noSidewaysScroll, openInventory } from './inventoryseed.mjs';
+import { choose, chosenLabel, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -39,8 +40,8 @@ test('chromium: scene invmap - a service by depth, its disruption and its change
   await graph.waitFor({ timeout: 20_000 });
   assert.equal(await bar(page).getByRole('link', { name: 'Map' }).getAttribute('aria-current'), 'page');
   const service = page.getByRole('combobox', { name: 'Service' });
-  assert.equal(await service.locator('option:checked').textContent(), 'Service: Kundenportal');
-  assert.deepEqual((await service.locator('option').allTextContents()), ['Service: Kundenportal', 'Service: E-Mail & Kalender', 'All services']);
+  assert.equal(await chosenLabel(service), 'Service: Kundenportal');
+  assert.deepEqual((await labelsOffered(service)), ['Service: Kundenportal', 'Service: E-Mail & Kalender', 'All services']);
   assert.equal(await page.getByRole('radio', { name: '3' }).getAttribute('aria-checked'), 'true');
   assert.match(await page.locator('[data-map-legend]').innerText(), /red = open disruption · dashed = path of the disruption/);
   // The scene's warning mark is the icon, not a typed exclamation mark.
@@ -111,12 +112,12 @@ test('chromium: scene invmap - a service by depth, its disruption and its change
   await page.getByRole('switch', { name: 'As a list' }).uncheck();
 
   // Another service, and all of them as the hub's layered map.
-  await service.selectOption({ label: 'Service: E-Mail & Kalender' });
+  await choose(service, { label: 'Service: E-Mail & Kalender' });
   await page.locator(`[data-map-node="${CIS.exchange.id}"]`).waitFor({ timeout: 5_000 });
   assert.equal(await page.locator(`[data-map-node="${CIS.db.id}"]`).count(), 0);
   assert.deepEqual(await column(page, 1), ['Exchange Online Connector']);
   assert.match(await page.locator('[data-map-open]').innerText(), /Nothing is open on this service\./);
-  await service.selectOption({ label: 'All services' });
+  await choose(service, { label: 'All services' });
   await page.locator('[data-service-map]').waitFor({ timeout: 5_000 });
   assert.equal(await page.getByRole('radio', { name: '1 step' }).count(), 0, 'depth offered for the whole hub');
   assert.deepEqual(failures, []);
@@ -134,7 +135,7 @@ test('chromium 390 px: scene invmap on a phone - the picture scrolls in its fram
   assert.ok(await graph.evaluate((each) => each.scrollWidth > each.clientWidth), 'the picture does not scroll in its frame');
   const [openBox, changesBox] = await Promise.all([page.locator('[data-map-open]').boundingBox(), page.locator('[data-map-changes]').boundingBox()]);
   assert.ok(changesBox.y >= openBox.y + openBox.height, 'the cards stand side by side');
-  assert.equal(await page.locator('[data-inventory-map] button:not([role=radio])').count(), 0, 'the map offers a button');
+  assert.equal(await page.locator('[data-inventory-map] button:not([role=radio]):not([role=combobox])').count(), 0, 'the map offers a button');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/invmap.390.png`, fullPage: true });
   assert.deepEqual(failures, []);
 });

@@ -507,12 +507,12 @@ func (s *specification) InputEnums(op *operation) (map[string][]string, error) {
 		if body == nil {
 			continue
 		}
-		if len(body.Properties) == 0 && len(body.AllOf) > 0 {
-			// Every allOf in the document describes a response today. If one ever describes a
-			// request body, this reader would report "no enums declared" and the gate would go
-			// quiet on it - so it says so instead.
-			return nil, fmt.Errorf(
-				"%s: the request body is an allOf, which this reader does not compose", op.OperationID)
+		if len(body.AllOf) > 0 {
+			// A body composed with allOf (a preview's body and its planned levels) is read whole;
+			// read member by member, the gate would go quiet on the members it did not read.
+			if body, problems = s.composed(body, 0); len(problems) > 0 {
+				return nil, fmt.Errorf("%s, %s: %s", op.OperationID, media, strings.Join(problems, "; "))
+			}
 		}
 		for name, property := range body.Properties {
 			resolved, problems := s.resolve(property)

@@ -1,13 +1,21 @@
 {
   "key": "scrum_team",
-  "version": 3,
+  "version": 4,
+  "requires_floor": 451,
   "document": {
     "modules": {
       "workflows": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "own_levels": "ON"
+        }
       },
       "planning": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "estimates": "ON",
+          "sprints": "ON"
+        }
       },
       "knowledge": {
         "switch": "ON"
@@ -58,6 +66,33 @@
         "name": "Bug",
         "icon": "triangle-alert",
         "color_token": "red",
+        "workflow": true,
+        "form": {
+          "sections": [
+            {
+              "key": "work",
+              "name": "Work"
+            }
+          ],
+          "fields": [
+            {
+              "key": "title",
+              "section": "work",
+              "required": true
+            },
+            {
+              "key": "notes",
+              "section": "work"
+            }
+          ]
+        }
+      },
+      "epic": {
+        "level": "TASK",
+        "level_key": "epics",
+        "name": "Epic",
+        "icon": "zap",
+        "color_token": "violet",
         "workflow": true,
         "form": {
           "sections": [
@@ -256,16 +291,85 @@
             }
           ]
         }
+      },
+      "epic": {
+        "name": "Epic",
+        "shape": {
+          "initial": "open",
+          "statuses": [
+            {
+              "key": "open",
+              "name": "Open",
+              "category": "TODO",
+              "color_token": "slate"
+            },
+            {
+              "key": "in_progress",
+              "name": "In progress",
+              "category": "IN_PROGRESS",
+              "color_token": "blue"
+            },
+            {
+              "key": "done",
+              "name": "Done",
+              "category": "DONE",
+              "color_token": "green"
+            }
+          ],
+          "steps": [
+            {
+              "key": "start",
+              "name": "Start",
+              "from": [
+                "open"
+              ],
+              "to": "in_progress"
+            },
+            {
+              "key": "finish",
+              "name": "Done",
+              "from": [
+                "in_progress"
+              ],
+              "to": "done"
+            },
+            {
+              "key": "reopen",
+              "name": "Reopen",
+              "from": [
+                "done"
+              ],
+              "to": "open"
+            }
+          ]
+        }
+      }
+    },
+    "levels": {
+      "epics": {
+        "shape": "TASK",
+        "name": "Epic",
+        "plural_name": "Epics",
+        "icon": "zap",
+        "position": 0,
+        "standalone": true
       }
     }
   },
   "hub": {
     "modules": {
       "workflows": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "own_levels": "ON"
+        }
       },
       "planning": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "estimates": "ON",
+          "sprints": "ON"
+        }
       },
       "knowledge": {
         "switch": "ON"
@@ -280,6 +384,9 @@
       },
       "bug": {
         "workflow": "bug"
+      },
+      "epic": {
+        "workflow": "epic"
       }
     },
     "structure": {
@@ -298,6 +405,163 @@
           ],
           "default": "KANBAN"
         }
+      },
+      "ladder": {
+        "value": [
+          {
+            "key": "epics",
+            "shape": "TASK",
+            "name": "Epic",
+            "plural_name": "Epics",
+            "done_name": null,
+            "children": [
+              "task"
+            ],
+            "standalone": true,
+            "nests": 0,
+            "board": false,
+            "entry_types": [
+              "epic"
+            ]
+          },
+          {
+            "key": "task",
+            "shape": "TASK",
+            "name": "Story",
+            "plural_name": "Stories",
+            "done_name": null,
+            "children": [
+              "work_package"
+            ],
+            "standalone": true,
+            "nests": 0,
+            "board": true,
+            "entry_types": [
+              "story",
+              "bug"
+            ]
+          },
+          {
+            "key": "work_package",
+            "shape": "WORK_PACKAGE",
+            "name": "Sub-task",
+            "plural_name": "Sub-tasks",
+            "done_name": null,
+            "children": [],
+            "standalone": false,
+            "nests": 0,
+            "board": false,
+            "entry_types": [
+              "work_package"
+            ]
+          }
+        ]
+      }
+    },
+    "views": {
+      "board_by_epic": {
+        "name": "Board by epic",
+        "layout": "KANBAN",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "task"
+          }
+        },
+        "grouping": {
+          "field": "status",
+          "lanes_by": "ancestor.epics"
+        }
+      },
+      "backlog_by_epic": {
+        "name": "Backlog by epic",
+        "layout": "LIST_COLLAPSED",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "task"
+          },
+          "sort": [
+            {
+              "field": "order_key"
+            }
+          ]
+        },
+        "grouping": {
+          "field": "ancestor.epics"
+        },
+        "visible_fields": [
+          "estimate",
+          "due",
+          "people"
+        ]
+      },
+      "epics_roadmap": {
+        "name": "Epics as a roadmap",
+        "layout": "TIMELINE",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "epics"
+          }
+        }
+      },
+      "sprint_board": {
+        "name": "Sprint board",
+        "layout": "KANBAN",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "op": "AND",
+            "nodes": [
+              {
+                "field": "level",
+                "op": "EQ",
+                "value": "task"
+              },
+              {
+                "op": "NOT",
+                "nodes": [
+                  {
+                    "field": "sprint_id",
+                    "op": "IS_NULL"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    "samples": {
+      "guest_checkout": {
+        "title": "Checkout for guests",
+        "entry_type": "epic"
+      },
+      "pay_as_guest": {
+        "title": "As a guest I pay without an account",
+        "entry_type": "story"
+      },
+      "remember_address": {
+        "title": "As a returning guest I find my address filled in",
+        "entry_type": "story"
+      },
+      "coupon_total": {
+        "title": "The total keeps the old price after a coupon is removed",
+        "entry_type": "bug"
+      }
+    },
+    "template_pages": {
+      "how_we_work": {
+        "title": "How this team works in sprints",
+        "icon": "🧭",
+        "body": "This hub follows Scrum as most teams run it.\n\n- An **epic** holds a larger goal. **Stories** and **bugs** stand under it and are what a sprint takes in; a **sub-task** splits a story where that helps.\n- *Backlog by epic* is ordered from top to bottom: the product owner keeps that order.\n- *Sprint board* shows every entry planned into a sprint; *Epics as a roadmap* shows when each epic is due.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

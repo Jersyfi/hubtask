@@ -4,9 +4,8 @@
 /**
  * The tour, walked: which step stands, the element it points at, and the three verbs.
  *
- * **It starts on the first sign-in of an account whose `onboarding_completed_at` is null**, once
- * the account has arrived; the help menu restarts it by clearing the field. **Skipping writes the
- * field**, and so does **walking it to its end**: a tour that came back on every sign-in would
+ * **It never starts by itself** (concept §7.8): Today's first steps and the help menu start it,
+ * clearing `onboarding_completed_at`. **Skipping writes the field**, and so does **walking it to its end**: a tour that came back on every sign-in would
  * teach people to skip. The last step leads to the creation dialog; the first completion after it
  * is still the first celebration (design-system.md §7), which this tab remembers as `led` rather
  * than reading it from the field.
@@ -23,7 +22,7 @@ import { manifest } from './data/capabilities.svelte.ts';
 import { products } from './navigation.ts';
 import { preferences } from './data/preferences.svelte.ts';
 import { viewport } from './frame/viewport.svelte.ts';
-import { hubsInTourOrder, STARTER_HUB_SESSION_KEY, TOUR_SESSION_KEY, stepsFor, type Step } from './tour.ts';
+import { hasLevelsBelow, hubsInTourOrder, STARTER_HUB_SESSION_KEY, TOUR_SESSION_KEY, stepsFor, type Step } from './tour.ts';
 
 /** How long a route may take to draw the element a step points at. */
 const ARRIVAL_ATTEMPTS = 40;
@@ -215,7 +214,7 @@ class TourStore {
    * which is before the copy has been synchronised, and the engine answers from the copy anyway
    * where the server is away.
    */
-  async #workspace(): Promise<{ collectionId?: string; itemId?: string }> {
+  async #workspace(): Promise<{ collectionId?: string; itemId?: string; hasLevels?: boolean; levelsItemId?: string }> {
     try {
       // A collection is listed under its hub, so the hubs come first and the first hub with one
       // wins - the starter's before the workspace's default, which every workspace holds.
@@ -230,10 +229,29 @@ class TourStore {
       if (typeof collection?.id !== 'string') return {};
       const items = await engine.refresh<{ data?: readonly Document[] }>({ path: `/items?collection_id=${collection.id}&page_size=1` });
       const item = items.status === 'ready' ? items.data.data?.[0] : undefined;
-      return { collectionId: collection.id, ...(typeof item?.id === 'string' ? { itemId: item.id } : {}) };
+      const hasLevels = hasLevelsBelow(collection.structure as Parameters<typeof hasLevelsBelow>[0]);
+      const levelsItemId = hasLevels && typeof item?.id === 'string' ? undefined : await this.#entryWithLevels(listed);
+      return { collectionId: collection.id, hasLevels, ...(typeof item?.id === 'string' ? { itemId: item.id } : {}), ...(levelsItemId ? { levelsItemId } : {}) };
     } catch {
       return {};
     }
+  }
+
+  /**
+   * The first entry of a collection with a level below its top, hub by hub as listed: what the
+   * levels step opens where the tour's first collection has no levels or no entry (concept §7.8).
+   */
+  async #entryWithLevels(hubs: readonly string[]): Promise<string | undefined> {
+    for (const hub of hubs) {
+      const collections = await engine.refresh<{ data?: readonly Document[] }>({ path: `/containers?parent_id=${hub}&page_size=50` });
+      for (const each of collections.status === 'ready' ? (collections.data.data ?? []) : []) {
+        if (typeof each.id !== 'string' || !hasLevelsBelow(each.structure as Parameters<typeof hasLevelsBelow>[0])) continue;
+        const items = await engine.refresh<{ data?: readonly Document[] }>({ path: `/items?collection_id=${each.id}&page_size=1` });
+        const item = items.status === 'ready' ? items.data.data?.[0] : undefined;
+        if (typeof item?.id === 'string') return item.id;
+      }
+    }
+    return undefined;
   }
 }
 

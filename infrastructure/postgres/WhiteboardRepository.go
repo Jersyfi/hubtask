@@ -205,6 +205,33 @@ func (WhiteboardRepository) Update(ctx context.Context, board whiteboard.Board, 
 	return nil
 }
 
+// MoveToHub writes the board's hub and place at the version expected.
+func (WhiteboardRepository) MoveToHub(ctx context.Context, board whiteboard.Board, expected int) error {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return err
+	}
+	ids, err := pageUUIDs(board.ID, board.HubID, board.UpdatedBy)
+	if err != nil {
+		return err
+	}
+	parent, err := optionalUUID(board.ParentPageID)
+	if err != nil {
+		return err
+	}
+	rows, err := queries.MoveWhiteboardToHub(ctx, sqlc.MoveWhiteboardToHubParams{
+		ID: ids[0], HubID: ids[1], UpdatedBy: ids[2], ParentPageID: parent, OrderKey: optionalText(board.OrderKey),
+		UpdatedAt: timestampOf(board.UpdatedAt), ExpectedVersion: int32(expected), //nolint:gosec // a row's version
+	})
+	if err != nil {
+		return boardFailed("moving the board to another hub", err)
+	}
+	if rows == 0 {
+		return shared.ErrVersionConflict.WithDetail("whiteboards.version_conflict")
+	}
+	return nil
+}
+
 // List answers a hub's boards without their scenes.
 func (WhiteboardRepository) List(ctx context.Context, hubID shared.ID, trashed bool, after shared.ID, limit int) ([]repository.Summary, error) {
 	queries, err := queriesFrom(ctx)

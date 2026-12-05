@@ -61,6 +61,7 @@ const (
 	GoalCreatedAction       audit.Action = "goal.created"
 	GoalUpdatedAction       audit.Action = "goal.updated"
 	GoalDeletedAction       audit.Action = "goal.deleted"
+	GoalRestoredAction      audit.Action = "goal.restored"
 	GoalEntriesLinkedAction audit.Action = "goal.entries_linked"
 	GoalEntryUnlinkedAction audit.Action = "goal.entry_unlinked"
 	GoalCheckedInAction     audit.Action = "goal.checked_in"
@@ -73,6 +74,7 @@ const (
 	DashboardCreatedAction  audit.Action = "dashboard.created"
 	DashboardUpdatedAction  audit.Action = "dashboard.updated"
 	DashboardDeletedAction  audit.Action = "dashboard.deleted"
+	DashboardRestoredAction audit.Action = "dashboard.restored"
 	DashboardReadAction     audit.Action = "dashboard.read"
 	maxPeriods                           = 200
 	// maxGoals is the workspace's ceiling: every reader of the goals - progress, portfolios, the
@@ -119,8 +121,14 @@ type Steward struct {
 	// Schedules is the planning module's ReadPlanSchedule, run as the reader for a roadmap's bars;
 	// nil draws lanes without bars.
 	Schedules usecase.Handler
+	// Heads answers each bar's entry with its progress as the reader may count it (application.md
+	// §2.5), one batch per roadmap; nil draws the bars without.
+	Heads EntryHeads
 	// Public is a portfolio roadmap's public link (UC-GOL-03 check 15); its nil Links offers none.
 	Public RoadmapLinking
+	// Products answers whether Goals is on at a dashboard's place: a goals widget reads Goals'
+	// data inside Insight's dashboard. Nil answers it off.
+	Products OptionsInUse
 	// Jobs schedules a dashboard digest's mail; nil schedules none.
 	Jobs Enqueuer
 	// Changes and HLC tell offline devices of periods, goals, check-ins and dashboards; a nil
@@ -342,6 +350,13 @@ func descriptor(d usecase.Descriptor, target string) usecase.Descriptor {
 			d.Activity.Exempt = "goals, portfolios and dashboards are not entries; their changes are in the audit trail."
 		}
 	}
+	return d
+}
+
+// descriptorInsight is the shape of Insight's dashboards and digests, which live beside the goals.
+func descriptorInsight(d usecase.Descriptor, target string) usecase.Descriptor {
+	d = descriptor(d, target)
+	d.Module = module.Insight
 	return d
 }
 

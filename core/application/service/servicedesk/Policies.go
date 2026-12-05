@@ -14,6 +14,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -162,6 +163,16 @@ func (d Desk) visiblePolicies(ctx context.Context, actor appshared.ActorContext,
 			readable[hub] = i < len(allowed) && allowed[i]
 		}
 	}
+	for _, hub := range hubs {
+		if !readable[hub] {
+			continue
+		}
+		inUse, err := d.promisesAtHub(ctx, actor, hub)
+		if err != nil {
+			return nil, err
+		}
+		readable[hub] = inUse
+	}
 	out := make([]domain.SLAPolicy, 0, len(all))
 	for _, p := range all {
 		if p.HubID.IsZero() || readable[p.HubID] {
@@ -169,6 +180,20 @@ func (d Desk) visiblePolicies(ctx context.Context, actor appshared.ActorContext,
 		}
 	}
 	return out, nil
+}
+
+// promisesAtHub answers whether the desk's Promises is in use at a hub: a hub that leaves them
+// out shows none of its own policies, though the list is judged at the workspace. A refusal is no
+// failure; without the port nothing is in use.
+func (d Desk) promisesAtHub(ctx context.Context, actor appshared.ActorContext, hub shared.ID) (bool, error) {
+	if d.Options == nil {
+		return false, nil
+	}
+	err := d.Options.RequireOption(ctx, actor, hub, "", module.Promises)
+	if errors.Is(err, shared.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // authorizePolicyAt asks STRUCTURE where the policy is defined: the workspace, or a living hub
@@ -218,7 +243,9 @@ func (d Desk) policyHub(ctx context.Context, actor appshared.ActorContext, key s
 // Descriptor is the catalogue entry.
 func (h ListSlaPolicies) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListSLAPoliciesName, Permission: service.PermissionRead,
+		Name:              ListSLAPoliciesName,
+		Option:            module.Promises,
+		JudgedAtWorkspace: "the workspace's promises.", Permission: service.PermissionRead,
 		Summary: "Lists the workspace's SLA policies: the types each measures, its goals with targets per " +
 			"priority, the statuses that pause them and the share at which they are at risk, and its calendar.",
 		SideEffects: "None. Reads only.",
@@ -337,7 +364,8 @@ func (h DefineSlaPolicy) Execute(ctx context.Context, actor appshared.ActorConte
 // Descriptor is the catalogue entry.
 func (h DefineSlaPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DefineSLAPolicyName,
+		Name:   DefineSLAPolicyName,
+		Option: module.Promises,
 		Summary: "Creates an SLA policy under a key, or replaces the one there: the entry types it measures, a " +
 			"first-response and a resolution goal with targets in working minutes per priority, the statuses " +
 			"that pause a goal, the share of the target at which it is at risk, and the business calendar its " +
@@ -435,10 +463,12 @@ func (h DeleteSlaPolicy) Execute(ctx context.Context, actor appshared.ActorConte
 // Descriptor is the catalogue entry.
 func (h DeleteSlaPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:        DeleteSLAPolicyName,
-		Summary:     "Deletes an SLA policy. The entries it measured keep the record of how their goals stood.",
-		SideEffects: "Deletes the policy and writes an audit entry.",
-		TokenScope:  deskWrite,
+		Name:              DeleteSLAPolicyName,
+		Option:            module.Promises,
+		JudgedAtWorkspace: "the workspace's promises.",
+		Summary:           "Deletes an SLA policy. The entries it measured keep the record of how their goals stood.",
+		SideEffects:       "Deletes the policy and writes an audit entry.",
+		TokenScope:        deskWrite,
 		Input: []usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The policy's key."},
 		},

@@ -7,6 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 
@@ -37,7 +38,11 @@ const CATALOGUE = [
   template('internal_it', ['workflows', 'service_desk']),
   template('household', ['workflows']),
   // One of every other family, so the filter holds all of them at 375 px.
-  template('scrum_team', ['workflows', 'planning']),
+  // Scrum as shipped, with its ladder: the card draws it as the gallery's tile does (#s13).
+  (() => {
+    const file = JSON.parse(readFileSync(new URL('../../../core/application/service/config/shipped/scrum_team.json', import.meta.url), 'utf8'));
+    return { ...template('scrum_team', ['workflows', 'planning']), version: file.version, document: file.document, hub_document: file.hub };
+  })(),
   template('classic_project', ['workflows', 'planning']),
   template('okr', ['goals']),
   template('approvals', ['workflows']),
@@ -80,6 +85,12 @@ for (const [width, scheme] of [[1280, 'light'], [375, 'dark']]) {
     assert.match(said, /ITIL 4/u, said);
     assert.match(said, /Service desk/u, `no product chip: ${said}`);
     assert.notEqual(await card('Internal IT').locator('.description').innerText(), await itil.locator('.description').innerText());
+    // The catalogue counts as the gallery does - templates in families - and a template's card
+    // carries its ladder as the gallery's tile does (#s13); a card without one draws none.
+    assert.match(await page.locator('main').innerText(), /8 templates in \d+ families · 0 in use/u);
+    const ladder = await card('Scrum team').locator('.ladder').first().innerText();
+    for (const word of ['Epic', 'Story', 'Sub-task']) assert.ok(ladder.includes(word), `Scrum's card says ${word}: ${ladder}`);
+    assert.equal(await card('Household').locator('.ladder').count(), 0, 'a card without a ladder draws one');
     // What taking it creates is said in its dialog, beside the questions.
     assert.equal(await page.locator('[data-template-preview]').count(), 0);
     await itil.getByRole('button', { name: 'ITIL service desk', exact: true }).click();

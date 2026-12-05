@@ -24,6 +24,7 @@ import type { IconName } from '@hubtask/design-system/components';
 
 import type { Area } from './router.ts';
 import { PLACE_ROUTES } from './routes.ts';
+import { isUnlocked } from './product/optionGates.ts';
 
 export type Group = 'primary' | 'account';
 
@@ -93,10 +94,10 @@ export const DESTINATIONS: readonly Destination[] = [
   // lists places, not acts (`primary`'s `hasCapture`).
   { id: 'capture', group: 'primary', icon: 'plus', code: 'app.nav.capture', target: { kind: 'capture' }, routes: [] },
   { id: 'jumble', group: 'primary', icon: 'jumble', code: 'app.nav.jumble', target: { kind: 'route', path: '/jumble' }, routes: ['jumble'], words: 'app.nav.words_jumble' },
-  // What waits for the reader's yes (UC-SVC-09 check 1): a place of the column, where the service
-  // desk is on - the approvals are the desk's (user-experience.md §2.1). The phone reaches it
-  // through *More*.
-  { id: 'approvals', group: 'primary', icon: 'user-check', code: 'app.nav.approvals', target: { kind: 'route', path: '/approvals' }, routes: ['approvals'], module: 'SERVICE_DESK', isOffBar: true },
+  // What waits for the reader's yes (UC-SVC-09 check 1): a place of the column, where Workflows is
+  // on - approvals are Workflows' option, with or without the desk (UC-WRK-50 check 15). The phone
+  // reaches it through *More*.
+  { id: 'approvals', group: 'primary', icon: 'user-check', code: 'app.nav.approvals', target: { kind: 'route', path: '/approvals' }, routes: ['approvals'], module: 'WORKFLOWS', isOffBar: true },
   // The account group: what the avatar opens. Reachable from every screen, because the profile
   // is where somebody goes when the product is speaking to them in the wrong language — which is
   // exactly the moment a buried link is no use.
@@ -183,16 +184,18 @@ export interface ProductRow {
 }
 
 export const PRODUCTS: readonly ProductRow[] = [
-  { id: 'plans', module: 'PLANNING', icon: 'calendar', code: 'app.nav.plans', words: 'app.nav.words_plans', path: '/plans', routes: ['plans-home'], color: 'orange' },
-  // *My notes* is a tab of the pages' home (§2.2); its own address is kept and is this row's.
-  { id: 'pages', module: 'KNOWLEDGE', icon: 'book-open', code: 'app.nav.pages', words: 'app.nav.words_pages', path: '/pages', routes: ['pages-home', 'notes'], color: 'teal' },
-  { id: 'posts', module: 'POSTS', icon: 'bell', code: 'app.nav.posts', words: 'app.nav.words_posts', path: '/posts', routes: ['posts-home'], color: 'red' },
-  { id: 'whiteboards', module: 'WHITEBOARD', icon: 'layout-template', code: 'app.nav.whiteboards', words: 'app.nav.words_whiteboards', path: '/whiteboards', routes: ['whiteboards-home'], color: 'amber' },
-  { id: 'desk', module: 'SERVICE_DESK', icon: 'inbox', code: 'app.nav.desk', words: 'app.nav.words_desk', path: '/desk', routes: ['desk-home', 'desk-desks', 'desk-reports', 'desk-settings', 'desk-settings-section'], color: 'magenta' },
-  { id: 'assets', module: 'ASSETS', icon: 'shield', code: 'app.nav.assets', words: 'app.nav.words_assets', path: '/assets', routes: ['assets-home', 'assets-classes', 'assets-class', 'assets-sources', 'assets-settings', 'assets-settings-section'], color: 'slate' },
+  { id: 'plans', module: 'PLANNING', icon: 'gantt', code: 'app.nav.plans', words: 'app.nav.words_plans', path: '/plans', routes: ['plans-home'], color: 'orange' },
+  // *My notes* is a tab of the pages' home (§2.2), never a row of the navigation (UC-DOC-19 check 2).
+  { id: 'pages', module: 'KNOWLEDGE', icon: 'book', code: 'app.nav.pages', words: 'app.nav.words_pages', path: '/pages', routes: ['pages-home'], color: 'teal' },
+  { id: 'posts', module: 'POSTS', icon: 'megaphone', code: 'app.nav.posts', words: 'app.nav.words_posts', path: '/posts', routes: ['posts-home'], color: 'red' },
+  { id: 'whiteboards', module: 'WHITEBOARD', icon: 'frame', code: 'app.nav.whiteboards', words: 'app.nav.words_whiteboards', path: '/whiteboards', routes: ['whiteboards-home'], color: 'amber' },
+  { id: 'desk', module: 'SERVICE_DESK', icon: 'headset', code: 'app.nav.desk', words: 'app.nav.words_desk', path: '/desk', routes: ['desk-home', 'desk-desks', 'desk-reports', 'desk-settings', 'desk-settings-section'], color: 'magenta' },
+  { id: 'assets', module: 'ASSETS', icon: 'box', code: 'app.nav.assets', words: 'app.nav.words_assets', path: '/assets', routes: ['assets-home', 'assets-classes', 'assets-class', 'assets-sources', 'assets-settings', 'assets-settings-section'], color: 'slate' },
   { id: 'time', module: 'TIME', icon: 'clock', code: 'app.nav.time', words: 'app.nav.words_time', path: '/time', routes: ['time', 'time-home-settings', 'time-home-settings-section'], color: 'lime' },
-  { id: 'goals', module: 'GOALS', icon: 'flag', code: 'app.nav.goals', words: 'app.nav.words_goals', path: '/goals', routes: ['goals', 'goal', 'goal-results', 'portfolio', 'dashboard'], color: 'green' },
-  { id: 'agents', module: 'AGENTS', icon: 'zap', code: 'app.nav.agents', words: 'app.nav.words_agents', path: '/agents', routes: ['agents-home', 'agents-settings', 'agents-settings-section', 'agent'], color: 'violet' },
+  { id: 'goals', module: 'GOALS', icon: 'flag', code: 'app.nav.goals', words: 'app.nav.words_goals', path: '/goals', routes: ['goals', 'goal', 'goal-results', 'portfolio'], color: 'green' },
+  // The dashboards are Insight's own place, so a workspace without Goals reports (UC-WRK-50 check 15).
+  { id: 'insight', module: 'INSIGHT', icon: 'gauge', code: 'app.nav.insight', words: 'app.nav.words_insight', path: '/insight', routes: ['insight', 'dashboard'], color: 'blue' },
+  { id: 'agents', module: 'AGENTS', icon: 'bot', code: 'app.nav.agents', words: 'app.nav.words_agents', path: '/agents', routes: ['agents-home', 'agents-settings', 'agents-settings-section', 'agent'], color: 'violet' },
 ];
 
 /** The products band: the rows of the modules switched on, in the one order; none while none is on. */
@@ -245,7 +248,10 @@ export interface SectionRow {
   readonly path: string;
   /** The route names this row is current for. */
   readonly routes: readonly string[];
-  /** The suite module whose screen this is: the row is drawn only where it is on (UC-INS-21). */
+  /**
+   * The suite module whose screen this is: the row is drawn only where it is on (UC-INS-21), and
+   * where an option it needs (`optionGates.ts`, `admin:<id>`) is in use (UC-WRK-47 check 2).
+   */
   readonly module?: string;
   /** A code of synonyms the palette also finds the row by (user-experience.md §2.7). */
   readonly words?: string;
@@ -286,9 +292,10 @@ export const ADMINISTRATION: readonly SectionGroup[] = [
       // The main address, and who may change it (UC-INS-19 check 3).
       { id: 'address', icon: 'globe', code: 'app.address.title', path: '/administration/address', routes: ['workspace-address'] },
       { id: 'templates', icon: 'sliders-horizontal', code: 'app.presets.title', path: '/administration/templates', routes: ['templates'] },
-      { id: 'modules', icon: 'layout-template', code: 'app.modules.title', path: '/administration/modules', routes: ['modules'] },
+      { id: 'modules', icon: 'layout-template', code: 'app.products.title', path: '/administration/modules', routes: ['modules'] },
       { id: 'entry-types', icon: 'tag', code: 'app.entry_types.title', path: '/administration/types', routes: ['entry-types', 'entry-type'], module: 'WORKFLOWS' },
       { id: 'workflows', icon: 'git-branch', code: 'app.workflow_designer.title', path: '/administration/workflows', routes: ['workflows', 'workflow'], module: 'WORKFLOWS' },
+      { id: 'levels', icon: 'layers', code: 'app.levels.title', path: '/administration/levels', routes: ['levels'], module: 'WORKFLOWS' },
       // Links are the core's, not a module's (UC-PLN-01 check 5): the row is there in every workspace.
       { id: 'link-types', icon: 'link', code: 'app.link_types.title', path: '/administration/link-types', routes: ['link-types'] },
       // The editor's two routes are the rules' row as well: a reader inside a rule is inside
@@ -383,13 +390,16 @@ export function administration(options: {
   readonly withInstallation?: boolean;
   /** The modules switched on (`modules_on`); a row of a module that is off is not drawn. */
   readonly modulesOn?: readonly string[];
+  /** The options in use at the workspace, as `module.option`; a row of an option not in use is not drawn. */
+  readonly optionsOn?: readonly string[];
 }): readonly SectionGroup[] {
   const on = options.modulesOn ?? [];
+  const optionsOn = options.optionsOn ?? [];
   // Every row is drawn: none folds under a *More* (user-experience.md §8.9).
   const groups = ADMINISTRATION.map((group) => ({
     ...group,
     rows: group.rows.filter(
-      (row) => (options.hasPrivateHubs || row.id !== 'private-hubs') && (!row.module || on.includes(row.module)),
+      (row) => (options.hasPrivateHubs || row.id !== 'private-hubs') && (!row.module || on.includes(row.module)) && isUnlocked(`admin:${row.id}`, optionsOn),
     ),
   }));
   return options.withInstallation ? [...groups, INSTALLATION_GROUP] : groups;
@@ -411,8 +421,10 @@ export function administrationFor(options: {
   readonly isAdministrationReachable: boolean;
   readonly isSingleWorkspace: boolean;
   readonly modulesOn?: readonly string[];
+  readonly optionsOn?: readonly string[];
 }): readonly SectionGroup[] {
   return administration({
+    optionsOn: options.optionsOn,
     hasPrivateHubs: options.isPrivateHubsReadable && (options.hasAnyPrivateHub || options.hasSeveralPeople),
     modulesOn: options.modulesOn,
     withInstallation:
@@ -500,7 +512,7 @@ export const SETTINGS: readonly SectionGroup[] = [
       { id: 'calendars', icon: 'calendar', code: 'app.you.row_calendars', titleCode: 'app.pushes.title', path: '/profile/calendars', routes: ['calendars'] },
       { id: 'files', icon: 'paperclip', code: 'app.you.row_files', titleCode: 'app.filestores.title', path: '/profile/files', routes: ['filestores'] },
       { id: 'rules', icon: 'automation', code: 'app.you.row_rules', titleCode: 'app.rules.mine_title', path: '/profile/rules', routes: ['own-rules', 'own-rule', 'own-rule-new'] },
-      { id: 'agents', icon: 'zap', code: 'app.you.row_agents', titleCode: 'app.agents.title', path: '/profile/agents', routes: ['own-agents', 'own-agent'], module: 'AGENTS' },
+      { id: 'agents', icon: 'bot', code: 'app.you.row_agents', titleCode: 'app.agents.title', path: '/profile/agents', routes: ['own-agents', 'own-agent'], module: 'AGENTS' },
     ],
   },
 ];
@@ -602,6 +614,8 @@ export function primary(options: {
   readonly hasCapture?: boolean;
   /** The modules switched on (`modules_on`); a place of a module that is off is not drawn. */
   readonly modulesOn?: readonly string[];
+  /** The options in use in any hub; a place an option brings (`optionGates.ts`) is drawn only where one is. */
+  readonly optionsOn?: readonly string[];
 }): readonly Destination[] {
   const on = options.modulesOn ?? [];
   return DESTINATIONS.filter(
@@ -609,6 +623,7 @@ export function primary(options: {
       destination.group === 'primary' &&
       (destination.id !== 'jumble' || options.hasJumble) &&
       (!destination.module || on.includes(destination.module)) &&
+      isUnlocked(`nav:${destination.id}`, options.optionsOn, on) &&
       (destination.target.kind !== 'capture' || options.hasCapture === true),
   );
 }
@@ -715,7 +730,7 @@ export function leftToWebApp(id: string, areas: readonly Area[] | undefined): Ar
 
 /** A hub tool (§2.4 part 1): one row per product switched on at the hub, in one fixed order. */
 export interface HubTool {
-  readonly id: 'queues' | 'plan' | 'inventory' | 'time' | 'goals';
+  readonly id: 'queues' | 'plan' | 'inventory' | 'time' | 'goals' | 'insight';
   readonly module: string;
   readonly icon: IconName;
   readonly code: string;
@@ -723,11 +738,12 @@ export interface HubTool {
 
 /** The fixed order; never reordered and never hidden by a person (recognition before customisation). */
 export const HUB_TOOLS: readonly HubTool[] = [
-  { id: 'queues', module: 'SERVICE_DESK', icon: 'inbox', code: 'app.nav.tool_queues' },
-  { id: 'plan', module: 'PLANNING', icon: 'calendar', code: 'app.nav.tool_plan' },
-  { id: 'inventory', module: 'ASSETS', icon: 'shield', code: 'app.nav.tool_inventory' },
+  { id: 'queues', module: 'SERVICE_DESK', icon: 'headset', code: 'app.nav.tool_queues' },
+  { id: 'plan', module: 'PLANNING', icon: 'gantt', code: 'app.nav.tool_plan' },
+  { id: 'inventory', module: 'ASSETS', icon: 'box', code: 'app.nav.tool_inventory' },
   { id: 'time', module: 'TIME', icon: 'clock', code: 'app.nav.tool_time' },
   { id: 'goals', module: 'GOALS', icon: 'flag', code: 'app.nav.tool_goals' },
+  { id: 'insight', module: 'INSIGHT', icon: 'gauge', code: 'app.nav.tool_insight' },
 ];
 
 /**
@@ -746,6 +762,7 @@ export function toolPath(hubId: string, tool: HubTool['id']): string {
     case 'inventory': return `/hubs/${hubId}/inventory`;
     case 'time': return `/hubs/${hubId}/time`;
     case 'goals': return `/hubs/${hubId}/goals`;
+    case 'insight': return `/hubs/${hubId}/insight`;
   }
 }
 
@@ -766,9 +783,9 @@ export function toolOf(route: { readonly name: string | null; readonly query: Re
     case 'hub-time-workload':
     case 'hub-time-budget': return 'time';
     case 'hub-goals':
-    case 'hub-goals-dashboards':
-    case 'goal':
-    case 'dashboard': return 'goals';
+    case 'goal': return 'goals';
+    case 'hub-insight':
+    case 'dashboard': return 'insight';
     default: return undefined;
   }
 }

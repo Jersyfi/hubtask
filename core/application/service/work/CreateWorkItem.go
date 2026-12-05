@@ -6,6 +6,7 @@ package work
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -72,8 +73,10 @@ type CreateWorkItemCommand struct {
 	// parent is in, and making a client repeat it is making it possible to contradict.
 	CollectionID shared.ID
 	ParentID     shared.ID
-	Title        string
-	Notes        string
+	// PartOfID is a parent in another place, set in the same transaction; never with ParentID.
+	PartOfID shared.ID
+	Title    string
+	Notes    string
 	// Amount is how much of it, empty for none: only where the collection's structure in force
 	// carries AMOUNT for the type (ensureAmountOffered).
 	Amount string
@@ -126,6 +129,9 @@ type CreateWorkItemCommand struct {
 	// EntryType is the key of the entry's type, empty for its level's system type (UC-FLW-01
 	// check 3).
 	EntryType string
+	// Level is the key of a level of the collection's ladder of the shape Type names; empty takes
+	// the ladder's default there (concept §4.2), where an old client's type=TASK lands.
+	Level string
 }
 
 // CreateWorkItem creates a task, a work package, or an activity.
@@ -162,6 +168,9 @@ type CreateWorkItem struct {
 	Clock      clock.Clock
 	IDs        clock.IDGenerator
 	HLC        clock.HLCSource
+	// PartOf judges and writes a parent in another place the create names (part_of_id), as
+	// setEntryPartOf does.
+	PartOf PartOfWriter
 	// AutoAssign is the machinery behind :auto-assign, reused whole: the create path is
 	// its second caller - the policy that applies itself to what a collection creates, and the
 	// explicit `auto_assign` ask - and its Assignment writer is also how an explicit assignee is
@@ -200,6 +209,9 @@ type CreateWorkItem struct {
 	Workflow WorkflowGate
 	// Boards keeps the new entry's column agreeing with where it stands (domain-model.md §3.5a).
 	Boards Boards
+	// Options answers whether Workflows' Types and forms is in use at the entry's place, which a
+	// type other than the level's own needs. Nil refuses every such type.
+	Options LadderOptions
 }
 
 // Execute creates the item and returns it, together with what automatic assignment did when it
@@ -238,6 +250,13 @@ func (h CreateWorkItem) Execute(
 		request.Permission, request.On = service.PermissionRequest, access.ItemSubject{}
 	}
 	if err := h.Authorizer.Authorize(ctx, actor, request); err != nil {
+		return domain.WorkItem{}, nil, err
+	}
+	if err := h.Gate.levelReleased(ctx, cmd.Level); err != nil {
+		return domain.WorkItem{}, nil, err
+	}
+	partOf, err := h.partOfOf(ctx, actor, cmd)
+	if err != nil {
 		return domain.WorkItem{}, nil, err
 	}
 
@@ -310,6 +329,11 @@ func (h CreateWorkItem) Execute(
 			done.Version = item.Version + 1
 			item = done
 		}
+		if partOf != nil {
+			if item, err = h.placePartOf(ctx, collection, item, partOf.parent, now); err != nil {
+				return err
+			}
+		}
 
 		// One snapshot, two recipients - the event outwards as a public contract, the change log
 		// to synchronising clients (offline-sync.md §10). They describe the same state, and
@@ -323,7 +347,12 @@ func (h CreateWorkItem) Execute(
 		if err := h.Events.Append(ctx, announcement); err != nil {
 			return err
 		}
-		if err := h.recordChange(ctx, item, actor, announcement.Payload); err != nil {
+		snapshot := announcement.Payload
+		if partOf != nil {
+			snapshot = maps.Clone(snapshot)
+			snapshot[PartOfCollectionKey] = partOf.collection.String()
+		}
+		if err := h.recordChange(ctx, item, actor, snapshot); err != nil {
 			return err
 		}
 		if err := h.recordAudit(ctx, item, actor, now); err != nil {
@@ -637,6 +666,38 @@ func (h CreateWorkItem) scopeOf(
 	return collection, containerPath(collection), nil
 }
 
+// levelOfType is the level an entry of a named type lands on where the create names none (choice
+// 790): the type's own level where it has one, else the first level the ladder allows here whose
+// rung offers the type - so a template's sample story lands on the Story level, not on the Epic
+// level above it. Empty leaves the ladder's default, which then answers as it always did.
+func (h CreateWorkItem) levelOfType(
+	ctx context.Context, collection domain.Container, parent *domain.WorkItem, hierarchy service.Hierarchy,
+	shape domain.ItemType, key string,
+) (string, error) {
+	if h.EntryTypes != nil {
+		rows, err := h.EntryTypes.List(ctx)
+		if err != nil {
+			return "", err
+		}
+		if t, found := domain.NewEntryTypes(rows).Find(key); found && t.LevelKey != "" {
+			if _, offered := hierarchy.Rung(t.LevelKey); offered {
+				return t.LevelKey, nil
+			}
+		}
+	}
+	offer, err := h.Gate.placing(ctx, collection, parent)
+	if err != nil || !offer.wired {
+		return "", err
+	}
+	chosen, err := hierarchy.DefaultLevelWhere(parent, shape, func(rung domain.Level) bool {
+		return slices.Contains(offer.entryTypesOn(shape, rung.LevelKey()), key)
+	})
+	if err != nil {
+		return "", nil
+	}
+	return chosen, nil
+}
+
 // build reads the state the placement depends on and turns the command into an item. It runs
 // inside the write transaction, so what it checked is still true when the row is written.
 func (h CreateWorkItem) build(
@@ -656,7 +717,7 @@ func (h CreateWorkItem) build(
 		return domain.WorkItem{}, err
 	}
 
-	hierarchy, err := h.hierarchy(ctx)
+	hierarchy, err := h.hierarchy(ctx, collection)
 	if err != nil {
 		return domain.WorkItem{}, err
 	}
@@ -664,7 +725,13 @@ func (h CreateWorkItem) build(
 	if err != nil {
 		return domain.WorkItem{}, err
 	}
-	placement, err := hierarchy.Place(parent, cmd.Type)
+	asked := cmd.Level
+	if asked == "" && cmd.EntryType != "" {
+		if asked, err = h.levelOfType(ctx, collection, parent, hierarchy, cmd.Type, cmd.EntryType); err != nil {
+			return domain.WorkItem{}, err
+		}
+	}
+	placement, level, err := placeOn(ctx, h.Items, hierarchy, parent, asked, cmd.Type)
 	if err != nil {
 		return domain.WorkItem{}, err
 	}
@@ -678,21 +745,24 @@ func (h CreateWorkItem) build(
 	if err := offer.requireLevel(cmd.Type, "/type"); err != nil {
 		return domain.WorkItem{}, err
 	}
-	profile = offer.narrow(profile)
+	profile = offer.narrow(profile, level)
+	if err := requireTypesForms(ctx, h.Options, actor, cmd.EntryType, hubOf(collection), collection.ID); err != nil {
+		return domain.WorkItem{}, err
+	}
 	entryType, profile, err := chooseEntryType(
-		ctx, h.EntryTypes, cmd.Type, cmd.EntryType, parent, profile, offer.entryTypesOn(cmd.Type), hubOf(collection),
+		ctx, h.EntryTypes, cmd.Type, cmd.EntryType, parent, profile, offer.entryTypesOn(cmd.Type, level), hubOf(collection),
 	)
 	if err != nil {
 		return domain.WorkItem{}, err
 	}
 
 	if strings.TrimSpace(cmd.Amount) != "" {
-		if err := ensureAmountOffered(ctx, h.Structure, collection, cmd.Type); err != nil {
+		if err := ensureAmountOffered(ctx, h.Structure, collection, cmd.Type, level); err != nil {
 			return domain.WorkItem{}, err
 		}
 	}
 
-	if cmd.BucketID.IsZero() && placement.ParentID.IsZero() && cmd.Type == domain.ItemTask && profile.Allows(domain.CapabilityBucket) {
+	if cmd.BucketID.IsZero() && placement.ParentID.IsZero() && level == hierarchy.BoardLevel() && profile.Allows(domain.CapabilityBucket) {
 		landed, err := landingColumn(ctx, h.Structure, h.Buckets, collection)
 		if err != nil {
 			return domain.WorkItem{}, err
@@ -747,6 +817,7 @@ func (h CreateWorkItem) build(
 		Text:            h.Text,
 	})
 	item.EntryType = entryType
+	item.Level = domain.StoredLevel(level)
 	return item, err
 }
 
@@ -764,16 +835,8 @@ func languageOr(stated, fallback string) string {
 // Both are needed rather than one. See NewHierarchy: read off a narrowed set alone, "which types
 // sit directly under a collection" comes out wrong, and a tenant that took a task's children away
 // would find work packages allowed at the top level.
-func (h CreateWorkItem) hierarchy(ctx context.Context) (service.Hierarchy, error) {
-	inForce, err := h.Profiles.List(ctx)
-	if err != nil {
-		return service.Hierarchy{}, err
-	}
-	system, err := h.Profiles.ListSystem(ctx)
-	if err != nil {
-		return service.Hierarchy{}, err
-	}
-	return service.NewHierarchy(inForce, system)
+func (h CreateWorkItem) hierarchy(ctx context.Context, collection domain.Container) (service.Hierarchy, error) {
+	return Ladders{Profiles: h.Profiles, Structure: h.Structure}.For(ctx, collection)
 }
 
 // parentOf reads the item the new one will sit under, or nil when it will sit under the
@@ -909,6 +972,66 @@ func (h CreateWorkItem) recordChange(
 	})
 }
 
+// namedPartOf is the parent in another place a create names, read and judged readable before the
+// transaction.
+type namedPartOf struct {
+	parent     domain.WorkItem
+	collection shared.ID
+}
+
+// partOfOf reads the parent in another place the create names, nil where it names none: never
+// with a tree parent, readable or not found, not in the trash, and only once the release is
+// complete.
+func (h CreateWorkItem) partOfOf(ctx context.Context, actor appshared.ActorContext, cmd CreateWorkItemCommand) (*namedPartOf, error) {
+	if cmd.PartOfID.IsZero() {
+		return nil, nil
+	}
+	if !cmd.ParentID.IsZero() {
+		return nil, shared.ErrConflict.WithDetail("items.parent_has_part_of").
+			WithFields(shared.FieldError{Path: "/part_of_id", Code: "items.parent_has_part_of"})
+	}
+	if h.PartOf.Parts == nil || h.PartOf.Permits == nil {
+		return nil, shared.ErrInternal.WithCause(errors.New("a parent in another place is not wired"))
+	}
+	parent, collection, err := h.PartOf.readableParent(ctx, actor, cmd.PartOfID)
+	if err != nil {
+		return nil, err
+	}
+	if parent.DeletedAt != nil {
+		return nil, shared.ErrConflict.WithDetail("items.parent_trashed").
+			WithFields(shared.FieldError{Path: "/part_of_id", Code: "items.parent_trashed"})
+	}
+	if err := h.PartOf.Gate.Release.requireRelease(ctx); err != nil {
+		return nil, err
+	}
+	return &namedPartOf{parent: parent, collection: collection.ID}, nil
+}
+
+// placePartOf judges the parent against the new entry (D-10) and writes it, in the create's
+// transaction; the entry answers its version after the write.
+func (h CreateWorkItem) placePartOf(
+	ctx context.Context, collection domain.Container, item, parent domain.WorkItem, now time.Time,
+) (domain.WorkItem, error) {
+	chain, ended, err := h.PartOf.Parts.Chain(ctx, parent.ID)
+	if err != nil {
+		return domain.WorkItem{}, err
+	}
+	hierarchy, err := Ladders{Profiles: h.Profiles, Structure: h.Gate.Structure}.For(ctx, collection)
+	if err != nil {
+		return domain.WorkItem{}, err
+	}
+	if err := hierarchy.PartOfAllowed(item, parent, chain, ended); err != nil {
+		return domain.WorkItem{}, err
+	}
+	next := item
+	next.PartOf, next.UpdatedAt = parent.ID, now
+	if err := h.PartOf.Parts.SetPartOf(ctx, next, item.Version); err != nil {
+		return domain.WorkItem{}, err
+	}
+	next.Version = item.Version + 1
+	return next, nil
+}
+
 // recordAudit writes the evidence, inside the same transaction as the change (test AT-5).
 //
 // The title is user content, so it is recorded as a fingerprint rather than as itself (rule 10,
@@ -1016,6 +1139,8 @@ func ItemOutput(item domain.WorkItem) usecase.Output {
 		"number": int64OrNil(item.Number),
 		// The key of the entry's type, its level's own where it has none (UC-FLW-01).
 		"entry_type": entryTypeKeyOf(item),
+		// The key of the level it stands on, its shape's system level where it has none.
+		"level": item.EffectiveLevel(),
 		// Its status in the workflow its collection runs for its type, null where none runs
 		// (UC-FLW-02).
 		"status": stringOrNil(item.Status),
@@ -1084,8 +1209,8 @@ func (h CreateWorkItem) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Name:       CreateWorkItemName,
 		Permission: service.PermissionWriteItems,
-		Summary: "Creates a task, a work package or an activity. A task sits directly in a " +
-			"collection; a work package sits in a task, and an activity in a task or a work package. " +
+		Summary: "Creates an entry on a level of the collection's ladder, over one of three shapes - " +
+			"work, part or step. The ladder says which levels stand alone and which sit under which. " +
 			"Which combinations are permitted is configured per workspace rather than fixed, " +
 			"so a refusal names the reason rather than the rule.",
 		SideEffects: "Writes the item, announces " + string(event.ItemCreated) +
@@ -1106,7 +1231,7 @@ func (h CreateWorkItem) Descriptor() usecase.Descriptor {
 				Enum: []string{
 					string(domain.ItemTask), string(domain.ItemWorkPackage), string(domain.ItemActivity),
 				},
-				Description: "The level: TASK in a collection, WORK_PACKAGE in a task, ACTIVITY in a task or a work package.",
+				Description: "The shape: TASK is work, WORK_PACKAGE a part, ACTIVITY a step; level names the level of it.",
 			},
 			{
 				Name: "title", Kind: usecase.KindString, Required: true,
@@ -1134,10 +1259,23 @@ func (h CreateWorkItem) Descriptor() usecase.Descriptor {
 					"AMOUNT for the type; elsewhere it is refused rather than ignored.",
 			},
 			{
+				Name: "part_of_id", Kind: usecase.KindID,
+				Description: "A parent in another collection, set in the same transaction. Not " +
+					"together with parent_id; refused as setEntryPartOf refuses it.",
+			},
+			{
+				Name: "level", Kind: usecase.KindString,
+				Description: "The key of a level of the collection's ladder, of the shape type names. " +
+					"Omitted: under a parent the first level the ladder allows there for that shape, " +
+					"without one its first standalone level of that shape; with an entry_type named, its " +
+					"own level where it has one, else the first such level that offers it.",
+			},
+			{
 				Name: "entry_type", Kind: usecase.KindString,
 				Description: "The key of a type of the entry's level the workspace offers; omitted is " +
 					"the level's own. An archived type, another level's, or one the parent's type " +
-					"does not allow underneath is refused.",
+					"does not allow underneath is refused. A type other than the level's own needs " +
+					"Workflows' option Types and forms in use at the collection's hub.",
 			},
 			{
 				Name: "bucket_id", Kind: usecase.KindID,
@@ -1267,6 +1405,10 @@ func (h CreateWorkItem) invoke(
 	if err != nil {
 		return nil, err
 	}
+	partOfID, err := in.ID("part_of_id")
+	if err != nil {
+		return nil, err
+	}
 	assigneeID, err := in.ID("assignee_id")
 	if err != nil {
 		return nil, err
@@ -1297,10 +1439,12 @@ func (h CreateWorkItem) invoke(
 		Type:            domain.ItemType(in.String("type")),
 		CollectionID:    collectionID,
 		ParentID:        parentID,
+		PartOfID:        partOfID,
 		Title:           in.String("title"),
 		Notes:           in.String("notes"),
 		Amount:          in.String("amount"),
 		EntryType:       in.String("entry_type"),
+		Level:           in.String("level"),
 		BucketID:        bucketID,
 		AssigneeID:      assigneeID,
 		AutoAssign:      in.Bool("auto_assign"),

@@ -21,19 +21,10 @@ import (
 // form, without signing in (modules/service.md: public only where the workspace allows it).
 const PublicFormsKey setting.Key = "servicedesk.public_forms"
 
-// PublicFormsDefinition is its declaration: off by default; the installation and a plan may set
-// and lock it, the workspace switches it inside that - the public page link's shape.
-func PublicFormsDefinition() setting.Definition {
-	return setting.Definition{
-		Key: PublicFormsKey, Kind: setting.KindFlag,
-		Levels:   []setting.Level{setting.LevelInstance, setting.LevelPlan, setting.LevelWorkspace},
-		Lockable: true, May: setting.MayReplace, Default: false,
-		Writers: map[setting.Level]string{
-			setting.LevelInstance: "admin:instance", setting.LevelPlan: "admin:instance",
-			setting.LevelWorkspace: "MANAGE_MEMBERS",
-		},
-	}
-}
+// PublicFormsDefinition is its declaration (setting.PublicFlag): off by default; the installation
+// and a plan may set and lock it, the workspace switches it inside that, and a hub only narrows it -
+// the desk's option *Public forms*.
+func PublicFormsDefinition() setting.Definition { return setting.PublicFlag(PublicFormsKey) }
 
 // PublicFormsOf reads the resolved switch; anything but true is off.
 func PublicFormsOf(r setting.Resolution) bool {

@@ -217,7 +217,8 @@ func (h StopTimer) ExecuteAt(ctx context.Context, actor appshared.ActorContext, 
 // Descriptor is the catalogue entry.
 func (h StopTimer) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: StopTimerName,
+		Name:              StopTimerName,
+		JudgedAtWorkspace: "a person's own timer, in no hub.",
 		Summary: "Stops the caller's timer and records its time, rounded up to the started minute, on the day it " +
 			"started in the zone. A timer run longer than a day is refused (timers.ran_too_long) and keeps running " +
 			"until it is discarded or stopped at a moment within a day of its start.",
@@ -273,7 +274,8 @@ func (h DiscardTimer) Execute(ctx context.Context, actor appshared.ActorContext)
 // Descriptor is the catalogue entry.
 func (h DiscardTimer) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DiscardTimerName, Summary: "Stops the caller's timer without recording its time.",
+		Name:              DiscardTimerName,
+		JudgedAtWorkspace: "a person's own timer, in no hub.", Summary: "Stops the caller's timer without recording its time.",
 		SideEffects: "Deletes the timer and writes an audit entry.",
 		TokenScope:  itemsWrite, Destructive: true,
 		Audit: usecase.AuditDeclaration{Action: TimerDiscardedAction},
@@ -306,7 +308,8 @@ func (h ReadTimer) Execute(ctx context.Context, actor appshared.ActorContext) (d
 // Descriptor is the catalogue entry.
 func (h ReadTimer) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadTimerName, Summary: "Answers the caller's running timer, or `running: false`.",
+		Name:              ReadTimerName,
+		JudgedAtWorkspace: "a person's own timer, in no hub.", Summary: "Answers the caller's running timer, or `running: false`.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  itemsRead, ReadOnly: true,
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, _ usecase.Input) (usecase.Output, error) {

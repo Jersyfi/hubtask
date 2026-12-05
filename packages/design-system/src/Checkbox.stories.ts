@@ -14,7 +14,14 @@ export default {
 export const threeStates: Story = {
   name: 'On, off, and partly',
   about:
-    'The third state is the one a parent row has when some of its children are done. The input is transparent and on top rather than hidden, so the keyboard and the accessibility tree still have it — walk the tab order and the ring appears on the painted box.',
+    'The third state is the one a parent row has when some of its children are done. The input is transparent and on top rather than hidden, so the keyboard and the accessibility tree still have it — walk the tab order and the box\'s own border turns the focus colour, with no ring a gap outside it. Tick one: the check springs in (Motion set to reduced: it appears at once).',
+};
+
+export const sizes: Story = {
+  name: 'Two sizes',
+  about:
+    'md is a form\'s box, sm a quiet option at a form\'s foot: a smaller box with a tighter corner, centred on the smaller line. On a touch screen the box takes a thumb\'s target, centred on it.',
+  args: { mode: 'sizes' },
 };
 
 export const longLabels: Story = {

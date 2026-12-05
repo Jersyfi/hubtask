@@ -1236,6 +1236,12 @@ func (pending) ReindexSearch(w http.ResponseWriter, r *http.Request) { notAvaila
 func (pending) SwitchBoard(w http.ResponseWriter, r *http.Request, _ openapi.ContainerId) {
 	notAvailable(w, r)
 }
+func (pending) AddColumns(w http.ResponseWriter, r *http.Request, _ openapi.ContainerId, _ openapi.AddColumnsParams) {
+	notAvailable(w, r)
+}
+func (pending) RemoveColumns(w http.ResponseWriter, r *http.Request, _ openapi.ContainerId, _ openapi.RemoveColumnsParams) {
+	notAvailable(w, r)
+}
 func (pending) MakeBoardWorkflow(w http.ResponseWriter, r *http.Request, _ openapi.ContainerId) {
 	notAvailable(w, r)
 }
@@ -1844,6 +1850,22 @@ func (pending) ListContainerModules(w http.ResponseWriter, r *http.Request, _ op
 	notAvailable(w, r)
 }
 
+func (pending) ListModuleOptions(w http.ResponseWriter, r *http.Request, _ openapi.Module, _ openapi.ListModuleOptionsParams) {
+	notAvailable(w, r)
+}
+
+func (pending) SetModuleOption(w http.ResponseWriter, r *http.Request, _ openapi.Module, _ string, _ openapi.SetModuleOptionParams) {
+	notAvailable(w, r)
+}
+
+func (pending) SetModuleStandardSet(w http.ResponseWriter, r *http.Request, _ openapi.Module) {
+	notAvailable(w, r)
+}
+
+func (pending) PreviewModuleOptionReach(w http.ResponseWriter, r *http.Request, _ openapi.Module, _ string, _ openapi.PreviewModuleOptionReachParams) {
+	notAvailable(w, r)
+}
+
 func (pending) ReadSettingsCatalogue(w http.ResponseWriter, r *http.Request) {
 	notAvailable(w, r)
 }
@@ -1892,6 +1914,29 @@ func (pending) SplitWorkItem(w http.ResponseWriter, r *http.Request, _ openapi.I
 	notAvailable(w, r)
 }
 
+func (pending) ListLevels(w http.ResponseWriter, r *http.Request, _ openapi.ListLevelsParams) {
+	notAvailable(w, r)
+}
+func (pending) CreateLevel(w http.ResponseWriter, r *http.Request) { notAvailable(w, r) }
+func (pending) ChangeLevel(w http.ResponseWriter, r *http.Request, _ string, _ openapi.ChangeLevelParams) {
+	notAvailable(w, r)
+}
+func (pending) DeleteLevel(w http.ResponseWriter, r *http.Request, _ string) { notAvailable(w, r) }
+func (pending) ChangeEntryLevel(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.ChangeEntryLevelParams) {
+	notAvailable(w, r)
+}
+func (pending) PreviewLevelChange(w http.ResponseWriter, r *http.Request, _ string) {
+	notAvailable(w, r)
+}
+func (pending) SetEntryPartOf(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.SetEntryPartOfParams) {
+	notAvailable(w, r)
+}
+func (pending) ClearEntryPartOf(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.ClearEntryPartOfParams) {
+	notAvailable(w, r)
+}
+func (pending) ListEntryParts(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.ListEntryPartsParams) {
+	notAvailable(w, r)
+}
 func (pending) ListEntryTypes(w http.ResponseWriter, r *http.Request) { notAvailable(w, r) }
 
 func (pending) CreateEntryType(w http.ResponseWriter, r *http.Request) { notAvailable(w, r) }
@@ -1976,6 +2021,10 @@ func (pending) DropItemOnColumn(w http.ResponseWriter, r *http.Request, _ openap
 	notAvailable(w, r)
 }
 
+func (pending) DropItemOnGroup(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.DropItemOnGroupParams) {
+	notAvailable(w, r)
+}
+
 func (pending) TakeStep(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.TakeStepParams) {
 	notAvailable(w, r)
 }
@@ -2050,7 +2099,7 @@ func (pending) PreviewModuleReach(w http.ResponseWriter, r *http.Request, _ open
 	notAvailable(w, r)
 }
 
-// The knowledge module's pages.
+// The Knowledge context's pages.
 
 func (pending) AddPageComment(w http.ResponseWriter, r *http.Request, _ openapi.PageId) {
 	notAvailable(w, r)
@@ -2507,6 +2556,9 @@ func (pending) UpdateSprint(w http.ResponseWriter, r *http.Request, _ openapi.Sp
 func (pending) DeleteSprint(w http.ResponseWriter, r *http.Request, _ openapi.SprintId) {
 	notAvailable(w, r)
 }
+func (pending) RestoreSprint(w http.ResponseWriter, r *http.Request, _ openapi.SprintId) {
+	notAvailable(w, r)
+}
 func (pending) StartSprint(w http.ResponseWriter, r *http.Request, _ openapi.SprintId) {
 	notAvailable(w, r)
 }
@@ -2535,6 +2587,10 @@ func (pending) UpdateTimeRecord(w http.ResponseWriter, r *http.Request, _ openap
 	notAvailable(w, r)
 }
 func (pending) DeleteTimeRecord(w http.ResponseWriter, r *http.Request, _ openapi.TimeRecordId, _ openapi.DeleteTimeRecordParams) {
+	notAvailable(w, r)
+}
+
+func (pending) RestoreTimeRecord(w http.ResponseWriter, r *http.Request, _ openapi.TimeRecordId) {
 	notAvailable(w, r)
 }
 func (pending) CorrectTimeRecord(w http.ResponseWriter, r *http.Request, _ openapi.TimeRecordId) {
@@ -2686,6 +2742,14 @@ func (pending) UpdateGoal(w http.ResponseWriter, r *http.Request, _ openapi.Goal
 }
 
 func (pending) DeleteGoal(w http.ResponseWriter, r *http.Request, _ openapi.GoalId, _ openapi.DeleteGoalParams) {
+	notAvailable(w, r)
+}
+
+func (pending) RestoreGoal(w http.ResponseWriter, r *http.Request, _ openapi.GoalId) {
+	notAvailable(w, r)
+}
+
+func (pending) RestoreDashboard(w http.ResponseWriter, r *http.Request, _ openapi.DashboardId) {
 	notAvailable(w, r)
 }
 
@@ -3196,6 +3260,9 @@ func (pending) UpdateRelease(w http.ResponseWriter, r *http.Request, _ openapi.R
 func (pending) DeleteRelease(w http.ResponseWriter, r *http.Request, _ openapi.ReleaseId) {
 	notAvailable(w, r)
 }
+func (pending) RestoreRelease(w http.ResponseWriter, r *http.Request, _ openapi.ReleaseId) {
+	notAvailable(w, r)
+}
 func (pending) PublishRelease(w http.ResponseWriter, r *http.Request, _ openapi.ReleaseId) {
 	notAvailable(w, r)
 }
@@ -3512,5 +3579,75 @@ func (pending) RemindPost(w http.ResponseWriter, r *http.Request, _ openapi.Page
 	notAvailable(w, r)
 }
 func (pending) MarkPostSeen(w http.ResponseWriter, r *http.Request, _ openapi.PageId) {
+	notAvailable(w, r)
+}
+
+func (pending) ListGoalHistory(w http.ResponseWriter, r *http.Request, _ openapi.GoalId, _ openapi.ListGoalHistoryParams) {
+	notAvailable(w, r)
+}
+
+func (pending) ListDashboardHistory(w http.ResponseWriter, r *http.Request, _ openapi.DashboardId, _ openapi.ListDashboardHistoryParams) {
+	notAvailable(w, r)
+}
+
+func (pending) ListSprintHistory(w http.ResponseWriter, r *http.Request, _ openapi.SprintId, _ openapi.ListSprintHistoryParams) {
+	notAvailable(w, r)
+}
+
+func (pending) ListReleaseHistory(w http.ResponseWriter, r *http.Request, _ openapi.ReleaseId, _ openapi.ListReleaseHistoryParams) {
+	notAvailable(w, r)
+}
+
+func (pending) ListTimeRecordHistory(w http.ResponseWriter, r *http.Request, _ openapi.TimeRecordId, _ openapi.ListTimeRecordHistoryParams) {
+	notAvailable(w, r)
+}
+
+func (pending) ListPostHistory(w http.ResponseWriter, r *http.Request, _ openapi.PageId, _ openapi.ListPostHistoryParams) {
+	notAvailable(w, r)
+}
+
+func (pending) ExportCis(w http.ResponseWriter, r *http.Request, _ openapi.HubId, _ openapi.ExportCisParams) {
+	notAvailable(w, r)
+}
+
+func (pending) CopyGoal(w http.ResponseWriter, r *http.Request, _ openapi.GoalId, _ openapi.CopyGoalParams) {
+	notAvailable(w, r)
+}
+
+func (pending) CopyCi(w http.ResponseWriter, r *http.Request, _ openapi_types.UUID, _ openapi.CopyCiParams) {
+	notAvailable(w, r)
+}
+
+func (pending) CopyWhiteboard(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardId, _ openapi.CopyWhiteboardParams) {
+	notAvailable(w, r)
+}
+
+func (pending) MovePageToHub(w http.ResponseWriter, r *http.Request, _ openapi.PageId, _ openapi.MovePageToHubParams) {
+	notAvailable(w, r)
+}
+
+func (pending) PreviewPageMoveToHub(w http.ResponseWriter, r *http.Request, _ openapi.PageId) {
+	notAvailable(w, r)
+}
+
+func (pending) MoveWhiteboardToHub(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardId, _ openapi.MoveWhiteboardToHubParams) {
+	notAvailable(w, r)
+}
+
+func (pending) PreviewWhiteboardMoveToHub(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardId) {
+	notAvailable(w, r)
+}
+
+func (pending) FileJumbleEntryAsNote(
+	w http.ResponseWriter, r *http.Request, _ openapi_types.UUID, _ openapi.FileJumbleEntryAsNoteParams,
+) {
+	notAvailable(w, r)
+}
+
+func (pending) MakeEntryFromNote(w http.ResponseWriter, r *http.Request, _ openapi.PageId, _ openapi.MakeEntryFromNoteParams) {
+	notAvailable(w, r)
+}
+
+func (pending) WriteNoteAboutEntry(w http.ResponseWriter, r *http.Request, _ openapi.ItemId, _ openapi.WriteNoteAboutEntryParams) {
 	notAvailable(w, r)
 }

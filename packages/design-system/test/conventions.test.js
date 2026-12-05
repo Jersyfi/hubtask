@@ -324,3 +324,16 @@ test('a component names its parts by ids that are the same on every render', () 
   assert.ok(table, 'Table.svelte was not read');
   assert.match(scriptOf(table.source), /\$props\.id\(\)/, 'Table.svelte no longer names itself through $props.id()');
 });
+
+test('a component keeps its own class beside the one a caller passes', () => {
+  // An element that writes its own class and then spreads the caller's attributes after it loses
+  // that class to a caller's `class`: the Field's stack drew no gap, and every story that named a
+  // stack `form` lost the stack's gap with it. The own class and the caller's go into one list.
+  const offenders = ALL.filter((component) => {
+    // A component whose props refuse `class` cannot lose its own to one.
+    if (/Omit<[^>]*'class'/.test(scriptOf(component.source))) return false;
+    const markup = component.source.slice(component.source.indexOf('</script>'));
+    return /<[a-z:]+\b[^>]*\sclass="[^"]*"[^>]*\{\.\.\.rest\}/s.test(markup);
+  }).map((component) => component.relative);
+  assert.deepEqual(offenders, [], 'these spread the caller\'s attributes over their own class - take `class` from the props and write class={[own, extra]}');
+});

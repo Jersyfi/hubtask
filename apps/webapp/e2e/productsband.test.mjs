@@ -13,7 +13,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 
-import { MANIFEST, PERMISSIONS, ROLES, fallback } from './fixture.mjs';
+import { MANIFEST, PERMISSIONS, ROLES, fallback, modulesAt } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -131,7 +131,7 @@ function stubFor({ modulesOn, hubModules, deskless = false, role, deskFlow = fal
     if (path.endsWith('/api/v1/meta/capabilities')) {
       return route.fulfill({ json: { product_version: '0.9.0', api_version: 'v1', tenancy_mode: 'single', item_types: deskFlow ? MANIFEST.item_types : [], supported_locales: [{ locale: 'en', direction: 'ltr' }, { locale: 'de', direction: 'ltr' }], workspace_permissions: PERMISSIONS.OWNER, modules_on: modulesOn, ...(role ? { roles: ROLES } : {}) } });
     }
-    if (path.endsWith(`/api/v1/containers/${HUB.id}/modules`)) return route.fulfill({ json: { modules_on: hubModules ?? modulesOn } });
+    if (path.endsWith(`/api/v1/containers/${HUB.id}/modules`)) return route.fulfill({ json: modulesAt(hubModules ?? modulesOn) });
     if (path.endsWith('/api/v1/agents')) return route.fulfill({ json: { data: AGENTS } });
     if (path.endsWith('/api/v1/agent-requests')) return route.fulfill({ json: { data: [HELD] } });
     if (path.endsWith(`/api/v1/agents/${AGENTS[1].id}/jobs`)) return route.fulfill({ json: { data: JOBS } });
@@ -143,7 +143,8 @@ function stubFor({ modulesOn, hubModules, deskless = false, role, deskFlow = fal
     if (path.endsWith(`/api/v1/collections/${SCRUM.id}/sprints`)) return route.fulfill({ json: { data: SPRINTS, runs_sprints: true } });
     if (/\/api\/v1\/collections\/[^/]+\/sprints$/.test(path)) return route.fulfill({ json: { data: [], runs_sprints: false } });
     if (path.endsWith(`/api/v1/hubs/${HUB.id}/cis`)) return route.fulfill({ json: { data: CIS, next_after: null } });
-    if (path.endsWith(`/api/v1/hubs/${HUB.id}/pages`) && !url.searchParams.has('templates')) return route.fulfill({ json: { data: PAGES } });
+    // The space's templates come only with `templates`, as the contract says.
+    if (path.endsWith(`/api/v1/hubs/${HUB.id}/pages`) && !url.searchParams.has('templates')) return route.fulfill({ json: { data: PAGES.filter((each) => !each.template) } });
     if (path.endsWith(`/api/v1/hubs/${HUB.id}/cmdb-health`)) return route.fulfill({ json: HEALTH });
     if (path.endsWith(`/api/v1/hubs/${HUB.id}/releases`)) return route.fulfill({ json: { data: RELEASES } });
     if (path.endsWith('/api/v1/search:all')) {
@@ -248,33 +249,33 @@ async function noSidewaysScroll(page, label) {
 for (const scheme of ['light']) {
   test(`chromium 1280 px, ${scheme}: the products section, in one order, and a product's home with its hubs`, async (t) => {
     const browser = await sharedChromium(t);
-    const { page, failures, close } = await open(browser, { width: 1280, scheme, modulesOn: ['TIME', 'SERVICE_DESK', 'KNOWLEDGE'] });
+    const { page, failures, close } = await open(browser, { width: 1280, scheme, modulesOn: ['TIME', 'WORKFLOWS', 'SERVICE_DESK', 'KNOWLEDGE'] });
     t.after(close);
     const side = page.locator('aside.sidenav');
     await side.getByRole('tree', { name: 'Hubs' }).getByRole('treeitem', { name: new RegExp(HUB.name) }).waitFor({ timeout: 10_000 });
     const first = (texts) => texts.map((row) => row.split('\n')[0].trim());
-    // For you (the approvals where the desk is on), its count beside *Waiting for your yes*; then
+    // For you (the approvals where Workflows is on, as beside the desk), its count beside *Waiting for your yes*; then
     // the products in Module.Keys() order whatever order the manifest answers, then the hubs.
     const top = side.getByRole('list', { name: 'For you' });
     assert.deepEqual(first(await top.getByRole('link').allInnerTexts()), ['Today', 'Inbox', 'Waiting for your yes']);
     await top.getByRole('link', { name: /Waiting for your yes/ }).filter({ hasText: '1' }).waitFor({ timeout: 5_000 });
     const products = side.getByRole('region', { name: 'Products' });
     // The products are a tree whose rows are dragged into order (UC-WRK-38 check 7).
-    assert.deepEqual(first(await products.getByRole('treeitem').allInnerTexts()), ['Pages', 'Service desk', 'Time']);
+    assert.deepEqual(first(await products.getByRole('treeitem').allInnerTexts()), ['Wiki', 'Service desk', 'Time']);
     assert.deepEqual(first(await side.getByRole('tree', { name: 'Hubs' }).getByRole('treeitem').allInnerTexts()), [HUB.name]);
     assert.equal(await side.getByText('Products', { exact: true }).count(), 1, 'the section has no caption');
     const tree = products;
     // The account menu carries none of them.
     await page.getByRole('button', { name: ACCOUNT.display_name }).click();
     const items = (await page.getByRole('menu').getByRole('menuitem').allTextContents()).map((item) => item.trim());
-    for (const product of ['Pages', 'Service desk', 'Time', 'My notes', 'Waiting for your yes', 'Administration']) assert.ok(!items.includes(product), `${product} is behind the avatar`);
+    for (const product of ['Wiki', 'Service desk', 'Time', 'My notes', 'Waiting for your yes', 'Administration']) assert.ok(!items.includes(product), `${product} is behind the avatar`);
     await page.keyboard.press('Escape');
 
-    await tree.getByRole('treeitem', { name: 'Pages' }).click();
+    await tree.getByRole('treeitem', { name: 'Wiki' }).click();
     await page.waitForFunction(() => location.pathname === '/pages', null, { timeout: 5_000 });
-    assert.equal((await page.getByRole('heading', { level: 1 }).textContent()).trim(), 'Pages');
-    assert.equal(await tree.getByRole('treeitem', { name: 'Pages' }).getAttribute('aria-current'), 'page', 'the row is not current on its home');
-    const tabs = page.getByRole('main').getByRole('navigation', { name: 'Pages' });
+    assert.equal((await page.getByRole('heading', { level: 1 }).textContent()).trim(), 'Wiki');
+    assert.equal(await tree.getByRole('treeitem', { name: 'Wiki' }).getAttribute('aria-current'), 'page', 'the row is not current on its home');
+    const tabs = page.getByRole('main').getByRole('navigation', { name: 'Wiki' });
     // The shared vocabulary (the navigation concept §4): *For you* first, the spaces a tab of their own.
     assert.deepEqual(first(await tabs.getByRole('link').allInnerTexts()), ['For you', 'Spaces', 'My notes']);
     assert.equal(await tabs.getByRole('link', { name: 'For you' }).getAttribute('aria-current'), 'page');
@@ -289,7 +290,7 @@ for (const scheme of ['light']) {
     // *My notes* is the home's second tab, at its own address, and the row stays current.
     await tabs.getByRole('link', { name: 'My notes' }).click();
     await page.waitForFunction(() => location.pathname === '/notes', null, { timeout: 5_000 });
-    assert.equal(await tree.getByRole('treeitem', { name: 'Pages' }).getAttribute('aria-current'), 'page');
+    assert.equal(await tree.getByRole('treeitem', { name: 'Wiki' }).getAttribute('aria-current'), 'page');
     assert.deepEqual(failures, []);
   });
 }
@@ -315,7 +316,7 @@ test('chromium 1280 px: a product no hub uses says so and offers a hub; with not
 for (const scheme of ['dark']) {
   test(`chromium 375 px, ${scheme}: Browse lists the products, the hub and the foot`, async (t) => {
     const browser = await sharedChromium(t);
-    const { page, failures, close } = await open(browser, { width: 375, scheme, modulesOn: ['SERVICE_DESK', 'ASSETS'] });
+    const { page, failures, close } = await open(browser, { width: 375, scheme, modulesOn: ['WORKFLOWS', 'SERVICE_DESK', 'ASSETS'] });
     t.after(close);
     // Today with *More in Hubtask* fits the phone; on a phone it stands in the overview half.
     await page.getByRole('tab', { name: 'Overview' }).click({ timeout: 10_000 });
@@ -328,8 +329,8 @@ for (const scheme of ['dark']) {
     const rows = (await browse.locator('a').allInnerTexts()).map((row) => row.split('\n')[0].trim());
     // What the bottom bar does not carry: the approvals, then the products, the hub, the
     // administration and the keeping (the navigation concept §9).
-    assert.deepEqual(rows, ['Waiting for your yes', 'Service desk', 'Inventory', HUB.name, 'Administration', 'Archive', 'Trash'], JSON.stringify(rows));
-    await browse.getByRole('link', { name: 'Inventory' }).click();
+    assert.deepEqual(rows, ['Waiting for your yes', 'Service desk', 'Assets', HUB.name, 'Administration', 'Archive', 'Trash'], JSON.stringify(rows));
+    await browse.getByRole('link', { name: 'Assets' }).click();
     await page.waitForFunction(() => location.pathname === '/assets', null, { timeout: 5_000 });
     assert.equal(await bar.getByRole('link', { name: 'Browse' }).getAttribute('aria-current'), 'page', 'Browse is not current on a product home');
     await page.getByRole('main').getByRole('link', { name: HUB.name }).waitFor({ timeout: 5_000 });
@@ -347,7 +348,13 @@ test('chromium 1280 px: Today offers the products that are off, and hides them f
   const more = page.getByRole('region', { name: 'More in Hubtask' });
   await more.waitFor({ timeout: 10_000 });
   const names = (await more.locator('.offer-name').allTextContents()).map((name) => name.trim());
-  assert.deepEqual(names, ['Plans', 'Posts', 'Whiteboards', 'Service desk', 'Inventory', 'Time', 'Goals', 'Agents'], JSON.stringify(names));
+  assert.deepEqual(names, ['Planning', 'Posts', 'Whiteboards', 'Service desk', 'Assets', 'Time', 'Goals', 'Insight', 'Agents'], JSON.stringify(names));
+  // A product has one colour wherever it stands: each offer's tile wears its sidebar row's.
+  const colours = await more.getByRole('listitem').locator('[data-token]').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-token')));
+  assert.deepEqual(colours, ['orange', 'red', 'amber', 'magenta', 'slate', 'lime', 'green', 'blue', 'violet'], JSON.stringify(colours));
+  // Each product says the line its card says everywhere (#s10g, the catalogue rule).
+  const planning = more.getByRole('listitem').filter({ hasText: 'Planning' });
+  assert.equal((await planning.locator('.offer-what').textContent())?.trim(), 'Projects with dates, sprints or both.');
   await more.getByRole('listitem').filter({ hasText: 'Whiteboards' }).getByRole('button', { name: /Try it/u }).click();
   await page.waitForFunction(() => location.pathname === '/whiteboards', null, { timeout: 5_000 });
   await page.getByRole('button', { name: 'Switch Whiteboards on' }).waitFor({ timeout: 5_000 });
@@ -517,7 +524,7 @@ for (const [width, scheme] of [[1280, 'light'], [375, 'dark']]) {
     await chip.click();
     const queues = page.locator('[data-desk-queues]');
     await queues.getByRole('radio', { name: 'Mine (1)' }).waitFor({ timeout: 10_000 });
-    assert.deepEqual((await queues.getByRole('radio').evaluateAll((nodes) => nodes.map((node) => node.labels?.[0]?.textContent ?? ''))).map((each) => each.trim()), ['Mine (1)', 'Unassigned (2)', 'About to breach (0)', 'All open (3)']);
+    assert.deepEqual((await queues.getByRole('radio').evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ''))).map((each) => each.trim()), ['Mine (1)', 'Unassigned (2)', 'About to breach (0)', 'All open (3)']);
     // Only the desk is asked, by what breaks first, counted.
     assert.ok(queries.length > 0 && queries.every((body) => JSON.stringify(body.filter.nodes[0]) === JSON.stringify({ op: 'IN', field: 'collection_id', value: [DESK.id] }) && body.sort[0].field === 'sla_due' && body.count === 'exact'), JSON.stringify(queries));
     // §7.4: the open requests as a table, the SLA said in words beside its bar, never by colour alone.
@@ -793,11 +800,12 @@ test('chromium 1280 px: a hub\'s overview says the desk, time and goals and what
   assert.match(await lines.locator('[data-product-line="goals"]').innerText(), /^Goals\s+1\s+pursued/);
   assert.equal(await lines.locator('[data-product-line="goals"] a').getAttribute('href'), `/hubs/${HUB.id}/goals`);
   // What happened, in sentences: the person, what they did, and the thing with its tile, newest first;
-  // the boards' changes among the entries' (work-surface §6.1, scene hub).
+  // the notes' and the boards' changes among the entries' (work-surface §6.1, scene hub). Notes are
+  // the base's, so the hub's notes are read without the Wiki (UC-DOC-19 check 1).
   const recent = page.getByRole('region', { name: 'What happened' });
   await recent.locator('[data-recent-entry]').first().waitFor({ timeout: 10_000 });
   await recent.getByText(OTHER.display_name).first().waitFor({ timeout: 10_000 });
-  assert.deepEqual(await recent.locator('.title').allTextContents(), [...RECENT.map((entry) => entry.title), BOARDS[0].title, BOARDS[1].title]);
+  assert.deepEqual(await recent.locator('.title').allTextContents(), [...RECENT.map((entry) => entry.title), PAGES[1].title, BOARDS[0].title, PAGES[0].title]);
   assert.equal(await recent.locator('li').getByRole('link').first().getAttribute('href'), `/items/${RECENT[0].id}`);
   assert.match(await recent.locator('li').first().locator('.said').innerText(), new RegExp(`^${OTHER.display_name} created\\s*${RECENT[0].title}$`));
   // A step is said with the status it set, not as a move (work-surface §6.1).
@@ -807,6 +815,9 @@ test('chromium 1280 px: a hub\'s overview says the desk, time and goals and what
   assert.equal(all.pathname, '/search');
   assert.equal(all.searchParams.get('f'), `hub:"${HUB.name}" sort:-updated`);
   assert.match(await recent.locator('[data-recent="board"] .said').first().innerText(), /changed the whiteboard/);
+  // The reader's own line says *You*, and its face the reader's initials, never *Y*.
+  assert.match(await recent.locator('[data-recent="board"] .said').first().innerText(), /^You changed the whiteboard/);
+  assert.match(await recent.locator('[data-recent="board"] .face .initials').first().textContent(), /^\p{Lu}{2}$/u, 'the face wears the reader\'s initials');
   const asked = queries.find((body) => body?.sort?.[0]?.field === 'updated_at');
   assert.deepEqual(asked.scope, { container_id: HUB.id, include_descendants: true });
   await noSidewaysScroll(page, 'hub overview, desk, time and goals');
@@ -912,7 +923,7 @@ test('chromium 1280 px: a home\'s rows arrive, and nothing moves under reduced m
 // and by the header search, from the one search over every kind, each hit opening where it lives.
 test('chromium 1280 px: the search and the palette find goals, configuration items and dashboards', async (t) => {
   const browser = await sharedChromium(t);
-  const { page, failures, close } = await open(browser, { width: 1280, path: '/search', modulesOn: ['WHITEBOARD', 'GOALS', 'ASSETS'] });
+  const { page, failures, close } = await open(browser, { width: 1280, path: '/search', modulesOn: ['WHITEBOARD', 'GOALS', 'INSIGHT', 'ASSETS'] });
   t.after(close);
   for (const [words, kind, href] of [
     ['kundinnen', 'GOAL', `/goals/${GOAL_ROWS[0].id}`],

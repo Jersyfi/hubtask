@@ -10,6 +10,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -185,6 +186,61 @@ func TestAnotherWorkspacesLayersAreOutOfReach(t *testing.T) {
 	for _, heir := range heirs {
 		if heir.TenantID != tenantB {
 			t.Fatalf("tenant B's workspace lists tenant A's %s", heir.ID)
+		}
+	}
+
+	seedBoardColumn(ctx, t, tenantA, collection.ID, "a0", false)
+	var boards []work.Container
+	for _, under := range []shared.ID{hub.ID, ""} {
+		if err := read(ctx, t, tenantB, func(ctx context.Context) error {
+			var err error
+			boards, err = structures.Boards(ctx, under)
+			return err
+		}); err != nil {
+			t.Fatalf("listing the boards: %v", err)
+		}
+		for _, board := range boards {
+			if board.TenantID != tenantB {
+				t.Fatalf("tenant B lists tenant A's board %s", board.ID)
+			}
+		}
+	}
+}
+
+// A change of the board level reaches the collections with a live column under the layer: a hub's,
+// or the workspace's; a collection without one, or whose columns are all deleted, is left out.
+func TestTheBoardsUnderALayerAreItsCollectionsWithAColumn(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	hub, board := seedHubWithCollection(ctx, t, tenantA, authorA)
+	_, list := seedHubWithCollection(ctx, t, tenantA, authorA)
+	seedBoardColumn(ctx, t, tenantA, board.ID, "a0", false)
+	gone := seedBoardColumn(ctx, t, tenantA, list.ID, "a0", false)
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		deleted, _, err := gone.Deleted(created.Add(time.Minute))
+		if err != nil {
+			return err
+		}
+		return postgres.NewBucketRepository().SetDeleted(ctx, deleted, gone.Version)
+	}); err != nil {
+		t.Fatalf("deleting the column: %v", err)
+	}
+	structures := postgres.NewStructureRepository()
+	for _, under := range []shared.ID{hub.ID, ""} {
+		var boards []work.Container
+		if err := read(ctx, t, tenantA, func(ctx context.Context) error {
+			var err error
+			boards, err = structures.Boards(ctx, under)
+			return err
+		}); err != nil {
+			t.Fatalf("listing the boards: %v", err)
+		}
+		ids := make([]shared.ID, 0, len(boards))
+		for _, found := range boards {
+			ids = append(ids, found.ID)
+		}
+		if !slices.Contains(ids, board.ID) || slices.Contains(ids, list.ID) || slices.Contains(ids, hub.ID) {
+			t.Errorf("under %q the boards are %v, want %s and not %s", under, ids, board.ID, list.ID)
 		}
 	}
 }

@@ -24,6 +24,8 @@
     collectionId: string;
     /** The view the screen is, as the bar names it (`board`, `sprint`, `time`, `view:<id>`). */
     current: string;
+    /** The list's own name where it is not *List*: #s8's *Initiatives with progress*. */
+    listName?: string;
     /** The current view is changed and not saved: what the dot on its tab says. */
     changed?: string;
     onnavigate: (path: string) => void;
@@ -39,7 +41,7 @@
      */
     place?: PlaceActions;
     /** ＋ at the bar's end, and the tools there from `medium` up. */
-    add?: { readonly label: string; readonly onselect: () => void };
+    add?: { readonly label: string; readonly onselect?: () => void; readonly menu?: Snippet<[{ close: () => void }]> };
     tools?: Snippet;
     /** On a phone, what stands on the chip's line instead of the tools. */
     compactTools?: Snippet;
@@ -47,7 +49,7 @@
     notices?: Snippet;
   }
 
-  const { collectionId, current, changed, onnavigate, figure: viewFigure, primary, secondary, menu, place, add, tools, compactTools, notices }: Props = $props();
+  const { collectionId, current, listName, changed, onnavigate, figure: viewFigure, primary, secondary, menu, place, add, tools, compactTools, notices }: Props = $props();
 
   const collection = $derived(containers.find(collectionId));
   const hub = $derived(collection?.parent_id ? containers.find(collection.parent_id) : undefined);
@@ -101,7 +103,7 @@
       {#if viewFigure}{@render viewFigure()}{:else if collection.figure}<CollectionFigure figure={collection.figure} name={collection.name} />{/if}
     {/snippet}
     {#snippet views()}
-      <PlaceViews placeId={collection.id} {current} {changed} {onnavigate} {add} tools={viewport.isCompact ? undefined : tools} />
+      <PlaceViews placeId={collection.id} {current} {listName} {changed} {onnavigate} {add} tools={viewport.isCompact ? undefined : tools} />
     {/snippet}
   </PlaceHead>
 {/if}

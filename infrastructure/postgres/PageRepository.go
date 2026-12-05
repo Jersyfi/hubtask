@@ -22,7 +22,7 @@ import (
 	"github.com/Jersyfi/hubtask/infrastructure/postgres/sqlc"
 )
 
-// PageRepository stores the knowledge module's pages (migration 0238), through the unit of work's
+// PageRepository stores the Knowledge context's pages (migration 0238), through the unit of work's
 // transaction (rule 3).
 type PageRepository struct{}
 
@@ -174,7 +174,7 @@ func (PageRepository) Update(ctx context.Context, page knowledge.Page, expected 
 
 // List answers a space's tree without bodies.
 func (PageRepository) List(
-	ctx context.Context, hubID shared.ID, includeArchived, templatesOnly bool, limit int,
+	ctx context.Context, hubID shared.ID, includeArchived, templatesOnly, flat bool, limit int,
 ) ([]knowledge.Page, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
@@ -185,7 +185,7 @@ func (PageRepository) List(
 		return nil, err
 	}
 	rows, err := queries.ListHubPages(ctx, sqlc.ListHubPagesParams{
-		HubID: hub, IncludeArchived: includeArchived, TemplatesOnly: templatesOnly,
+		HubID: hub, IncludeArchived: includeArchived, TemplatesOnly: templatesOnly, Flat: flat,
 		Batch: int32(limit), //nolint:gosec // bounded by knowledge.MaxPagesPerHub
 	})
 	if err != nil {
@@ -311,6 +311,25 @@ func (PageRepository) Trash(ctx context.Context, id, by shared.ID, kind shared.A
 	})
 	if err != nil {
 		return 0, pageFailed("trashing the pages", err)
+	}
+	return int(rows), nil
+}
+
+// MoveToHub writes another hub on a page and the pages under it.
+func (PageRepository) MoveToHub(ctx context.Context, id, hubID, by shared.ID, at time.Time) (int, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return 0, err
+	}
+	ids, err := pageUUIDs(id, hubID, by)
+	if err != nil {
+		return 0, err
+	}
+	rows, err := queries.MovePageSubtreeToHub(ctx, sqlc.MovePageSubtreeToHubParams{
+		ID: ids[0], HubID: ids[1], By: ids[2], At: timestampOf(at),
+	})
+	if err != nil {
+		return 0, pageFailed("moving the pages to another hub", err)
 	}
 	return int(rows), nil
 }

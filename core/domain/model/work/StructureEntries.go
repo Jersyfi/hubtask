@@ -41,9 +41,21 @@ func NewOffered(bound StructureBound, effective EffectiveStructure) Offered {
 	return offered
 }
 
-// EntryTypesOn answers the type keys a level offers, in order, or nil where it offers every type.
-func (o Offered) EntryTypesOn(level ItemType) []string {
-	return slices.Clone(o.entryTypes[level])
+// EntryTypesOn answers the type keys an entry of shape on level is offered, in order, or nil where
+// it is offered every type (D-4): read by the level's setting key, so a level of the workspace's
+// own never takes its shape's list. An empty level is its shape's system level.
+func (o Offered) EntryTypesOn(shape ItemType, level string) []string {
+	return slices.Clone(o.entryTypes[Level{Type: shape, Key: level}.SettingKey()])
+}
+
+// fieldsOn answers the fields an entry of shape on level carries here, and whether the value
+// decides them: a level of the workspace's own left unsaid carries its shape's (FieldsOf).
+func (o Offered) fieldsOn(shape ItemType, level string) ([]Capability, bool) {
+	if fields, decided := o.fields[Level{Type: shape, Key: level}.SettingKey()]; decided {
+		return fields, true
+	}
+	fields, decided := o.fields[shape]
+	return fields, decided
 }
 
 // OfferedByBound offers everything the bound holds: Hubtask's default, the behaviour from before
@@ -115,19 +127,19 @@ func (o Offered) Counted() []ItemType {
 }
 
 // Hidden answers the mark of an entry of this type under these ancestors.
-func (o Offered) Hidden(itemType ItemType, ancestors []ItemType) EntryHidden {
+func (o Offered) Hidden(itemType ItemType, level string, ancestors []ItemType) EntryHidden {
 	return EntryHidden{
 		Level:        o.levelHidden(itemType, ancestors),
-		Capabilities: o.hiddenCapabilities(itemType),
+		Capabilities: o.hiddenCapabilities(itemType, level),
 	}
 }
 
-func (o Offered) hiddenCapabilities(itemType ItemType) []Capability {
+func (o Offered) hiddenCapabilities(itemType ItemType, level string) []Capability {
 	profile, held := o.bound.Profile(itemType)
 	if !held {
 		return []Capability{}
 	}
-	offered, decided := o.fields[itemType]
+	offered, decided := o.fieldsOn(itemType, level)
 	hidden := []Capability{}
 	if !decided {
 		return hidden
@@ -162,8 +174,8 @@ func (o Offered) RequireLevel(itemType ItemType, ancestors []ItemType, path stri
 // capabilities the collection hides moved out of Capabilities into Hidden. Require then refuses
 // them as hidden rather than as unsupported, and the history keeps its form (HistoryIsCompact
 // reads both).
-func (o Offered) Narrow(profile CapabilityProfile) CapabilityProfile {
-	offered, decided := o.fields[profile.Type]
+func (o Offered) Narrow(profile CapabilityProfile, level string) CapabilityProfile {
+	offered, decided := o.fieldsOn(profile.Type, level)
 	if !decided {
 		return profile
 	}

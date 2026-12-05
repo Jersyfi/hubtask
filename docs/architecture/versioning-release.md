@@ -98,6 +98,26 @@ list of pull requests, and stops before it builds anything when the file is miss
 `make release-tag` refuses the tag for the same reason. A release that fixes a publicly known
 vulnerability names its CVE there. Releases before v0.10.2 have no such file.
 
+The levels' release (UC-WRK-47 to UC-WRK-50, [ADR-0117](../adr/ADR-0117-levels-over-three-shapes-and-products-with-options.md))
+names in its notes what an API client observes differently, each with its compatibility row
+([`api-guidelines.md`](./api-guidelines.md) §8): an entry of type `TASK` may have a parent and
+one of type `WORK_PACKAGE` may stand alone, as `type` keeps meaning the shape (a semantic
+widening); the structure setting keeps its members keyed by the three shapes, filled from the
+system levels, and gains `ladder[]`, and a write with the old members is refused
+`structure.ladder_required` only once a place's ladder holds the workspace's own levels; posts,
+notes, approvals and dashboards answer the products and options they now belong to; a *List* and
+*Tasks* offer every layout; `item_types[].allowed_child_types` and `max_depth` no longer govern
+placement; `switchBoard` sets no layout. It also says what waits for the following release: a new
+installation has the release gate open (§4), an existing one opens it with the following release,
+and until then the template gallery offers the reworked templates' previous versions with *The new
+version arrives with the next update*. Its rollback paragraph names what a pod of the release
+before does while the rollout runs and after a rollback: it lists and edits a goal, sprint, release
+or dashboard trashed on a new pod, and counts a trashed time record in its timesheets and budgets,
+because it reads no `deleted_at` on those five kinds (0461); a restore it runs drops this release's
+columns (backup-restore.md §8.4), so administrators restore only once every pod runs the new
+release; and a new installation of this release cannot run the release before it at all, because
+its floor starts at its newest migration (§4).
+
 The release notes are the changelog; there is no `CHANGELOG.md`. There is no version field in the
 code: the version is burned in through `-ldflags` and reported by `/meta/health`.
 
@@ -173,6 +193,31 @@ a step that moves its writers lands one release before the drop:
   migration (`TestTheNumberingWaitsForItsOwnKeyAlone`). A v0.10.1 pod still takes 8_010_004 first,
   so the two releases side by side still number in commit order. No schema object changed, so the
   floor stayed.
+
+* *The levels' release gate* (UC-WRK-47, UC-WRK-48; due in the release after the levels). The
+  levels' release (migrations 0451-0458, the file `*_level.sql` naming the gate) writes a level of
+  the workspace's own, a `TASK` level under a `TASK` level, a standalone `WORK_PACKAGE` level and a
+  parent in another place only once the floor has reached 0451; until then those writes are refused
+  `levels.release_incomplete`, because a binary of the release before reads such a row wrongly.
+  Likewise a person's product lists (`products_seen`, `nav_products`, `nav_products_hidden`) store
+  `INSIGHT` only once the gate is open: a binary of the release before re-validates those lists
+  whole on every preference write and would refuse them. The
+  following release's first migration runs the levels release's backfills again - each
+  idempotent - and raises the floor to at least 0451: it reads what `schema_compatibility_floor()`
+  answers and replaces it only where that is lower, because a new installation of the levels
+  release starts with its floor at its newest migration; its upgrade test covers such a new
+  installation too. From then on no binary below the levels release starts. A later release drops `wi_board_bucket_idx` and `wi_board_status_idx` once no binary
+  reads the board by `parent_id IS NULL`.
+
+**A new installation starts at its newest migration.** On a database with no migration before the
+run, no older binary can exist, so `cmd/migrate up` replaces the floor with the newest migration it
+applied, with 0344's statement, never lowering it (`TestANewInstallationStartsAtItsNewestMigration`).
+Its first run marks it, with the table `hubtask_new_installation`, before the first migration and
+drops the mark once the floor is raised, so a run repeated after a failed first one still raises it
+(`TestANewInstallationInterruptedOnItsFirstRunStillStartsAtItsNewest`). A tenant row cannot tell a
+new installation: row level security hides it from a migrator without `BYPASSRLS`.
+A gate like the levels' is open there from the first start. An existing installation keeps the floor
+its migrations set (`TestAnUpgradeKeepsTheFloorItsMigrationsSet`).
 
 **A contract step raises the compatibility floor.** The migration that drops what an older binary
 names also replaces `schema_compatibility_floor()` (migration 0344) with the number of the first

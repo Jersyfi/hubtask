@@ -15,14 +15,14 @@ const ROUTE_MODULES: Readonly<Record<string, string>> = {
   'desk-settings-section': 'SERVICE_DESK',
   'entry-types': 'WORKFLOWS',
   workflows: 'WORKFLOWS',
+  levels: 'WORKFLOWS',
   'time-settings': 'TIME',
   'assets-classes': 'ASSETS',
   'assets-class': 'ASSETS',
   'assets-sources': 'ASSETS',
   'assets-settings': 'ASSETS',
   'assets-settings-section': 'ASSETS',
-  approvals: 'SERVICE_DESK',
-  notes: 'KNOWLEDGE',
+  approvals: 'WORKFLOWS',
   'hub-posts': 'POSTS',
   // The hub tools' pages (the navigation concept §2.4): an old link to a tool switched off says so.
   'hub-plan': 'PLANNING',
@@ -36,7 +36,7 @@ const ROUTE_MODULES: Readonly<Record<string, string>> = {
   'hub-time-workload': 'TIME',
   'hub-time-budget': 'TIME',
   'hub-goals': 'GOALS',
-  'hub-goals-dashboards': 'GOALS',
+  'hub-insight': 'INSIGHT',
 };
 
 /** The module the route's page belongs to, or none. */
@@ -57,6 +57,7 @@ export const PRODUCT_HOMES: Readonly<Record<string, string>> = {
 const OWN_HOMES: Readonly<Record<string, string>> = {
   time: 'TIME',
   goals: 'GOALS',
+  insight: 'INSIGHT',
 };
 
 // A product's home reached by a link while its module is off draws the neutral screen with its way
@@ -78,7 +79,7 @@ export function offModuleOf(route: string, modulesOn: readonly string[] | undefi
 }
 
 /** What a module cannot work without, as the server's `Key.Needs` answers it. */
-const NEEDS: Readonly<Record<string, readonly string[]>> = { SERVICE_DESK: ['WORKFLOWS'], POSTS: ['KNOWLEDGE'] };
+const NEEDS: Readonly<Record<string, readonly string[]>> = { SERVICE_DESK: ['WORKFLOWS'] };
 
 /**
  * Whether a section of a module is drawn: only once the manifest says the module is on, since a

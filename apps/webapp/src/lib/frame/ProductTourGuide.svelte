@@ -35,7 +35,6 @@
     const marks = marksFirstVisit(module, actor.account, {
       baseTourOpen: tour.isOpen,
       baseTourMayStart: onboarding.tourMayStart,
-      baseTourTaken: Boolean(actor.account?.onboarding_completed_at),
     });
     if (!module || !marks) return;
     untrack(() => {

@@ -18,6 +18,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -152,10 +153,10 @@ func (s *store) Update(_ context.Context, page domain.Page, expected int) error 
 	s.pages[page.ID] = page
 	return nil
 }
-func (s *store) List(_ context.Context, hubID shared.ID, archived, templates bool, _ int) ([]domain.Page, error) {
+func (s *store) List(_ context.Context, hubID shared.ID, archived, templates, flat bool, _ int) ([]domain.Page, error) {
 	var out []domain.Page
 	for _, page := range s.pages {
-		if page.HubID == hubID && !page.IsTrashed() && (archived || !page.IsArchived()) && (!templates || page.Template) {
+		if page.HubID == hubID && !page.IsTrashed() && (archived || !page.IsArchived()) && (!templates || page.Template) && (!flat || !page.Template) {
 			page.Head, page.Body = page.Body, ""
 			out = append(out, page)
 		}
@@ -276,8 +277,15 @@ func (s *store) NameVersion(_ context.Context, id shared.ID, seq int, name strin
 	s.versions[id][seq-1].Name = name
 	return nil
 }
-func (s *store) Versions(context.Context, shared.ID, int, int) ([]repository.VersionRow, error) {
-	return nil, nil
+func (s *store) Versions(_ context.Context, id shared.ID, _, limit int) ([]repository.VersionRow, error) {
+	var rows []repository.VersionRow
+	for i, version := range s.versions[id] {
+		if len(rows) == limit {
+			break
+		}
+		rows = append(rows, repository.VersionRow{Seq: i + 1, Title: version.Title, Restored: version.Restored})
+	}
+	return rows, nil
 }
 func (s *store) Version(_ context.Context, id shared.ID, seq int) (domain.Version, error) {
 	if seq < 1 || seq > len(s.versions[id]) {
@@ -313,9 +321,16 @@ func newFixture() fixture {
 	f := fixture{store: newStore(), clock: &movingClock{at: start}, trail: &trail{}}
 	f.space = Space{
 		Pages: f.store, Containers: hubs{}, Authorizer: gate{}, Reader: gate{}, Audit: f.trail,
-		UnitOfWork: passthrough{}, Clock: f.clock, IDs: &counter{},
+		UnitOfWork: passthrough{}, Clock: f.clock, IDs: &counter{}, Options: wikiOn{},
 	}
 	return f
+}
+
+// wikiOn is a workspace whose hubs use the Wiki and every option of it.
+type wikiOn struct{}
+
+func (wikiOn) RequireOption(context.Context, appshared.ActorContext, shared.ID, shared.ID, module.OptionRef) error {
+	return nil
 }
 
 func as(account shared.ID) appshared.ActorContext {
@@ -478,6 +493,10 @@ func TestAPagesLiveDocumentSitsAtItsHub(t *testing.T) {
 		place.Read != service.PermissionRead || place.Write != service.PermissionWriteItems {
 		t.Fatalf("place %+v, %v", place, err)
 	}
+	// A note's document is the base (application §6): it names its hub and no product.
+	if place.Product != "" || place.HubID != private {
+		t.Fatalf("the live document sits at %q of %v, want the base at the page's hub", place.Product, place.HubID)
+	}
 }
 
 func ptr(s string) *string { return &s }
@@ -520,5 +539,38 @@ func TestARestoredPageThatNoLongerFitsComesBackAtTheTop(t *testing.T) {
 	restored, err := (RestorePage{Space: f.space}).Execute(ctx, as(anna), page.ID)
 	if err != nil || !restored.ParentID.IsZero() {
 		t.Fatalf("restored under %q, %v; want the top of the space", restored.ParentID, err)
+	}
+}
+
+// wikiOff is a workspace whose hubs leave the Wiki off.
+type wikiOff struct{}
+
+func (wikiOff) RequireOption(_ context.Context, _ appshared.ActorContext, _, _ shared.ID, ref module.OptionRef) error {
+	return module.OptionRefusal(ref, module.OffCode)
+}
+
+// Application §3.3: with the Wiki off a hub's notes are a flat list - no page under another, no
+// template - and with it on, the tree.
+func TestWithTheWikiOffAHubsPagesAreAFlatList(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	root := f.create(t, anna, hub, "", "Handbook", "")
+	child := f.create(t, anna, hub, root.ID, "Travel", "")
+	if _, err := (CreatePage{Space: f.space}).Execute(ctx, as(anna), CreatePageCommand{HubID: hub, Title: "Minutes", Template: true}); err != nil {
+		t.Fatal(err)
+	}
+	f.space.Options = wikiOff{}
+	pages, err := (ListPages{Space: f.space}).Execute(ctx, as(anna), ListPagesQuery{HubID: hub})
+	if err != nil || len(pages) != 2 {
+		t.Fatalf("the flat list is %+v %v, want the two notes", pages, err)
+	}
+	for _, page := range pages {
+		if !page.ParentID.IsZero() || page.Template || (page.ID != root.ID && page.ID != child.ID) {
+			t.Errorf("the flat list holds %+v", page)
+		}
+	}
+	f.space.Options = wikiOn{}
+	if pages, err := (ListPages{Space: f.space}).Execute(ctx, as(anna), ListPagesQuery{HubID: hub}); err != nil || len(pages) != 3 {
+		t.Fatalf("the tree is %+v %v", pages, err)
 	}
 }

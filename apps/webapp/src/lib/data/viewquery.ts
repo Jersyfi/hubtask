@@ -13,7 +13,7 @@
  * searched as words rather than refused, and the chip says so (Q-2, never "too complex").
  */
 
-import { formatQuery, parseQuery, segments, type Query, type QueryError } from '@hubtask/query';
+import { formatQuery, parseQuery, segments, type Query, type QueryError, type Wording } from '@hubtask/query';
 import type { FilterNode } from '@hubtask/sync-engine';
 
 import type { ItemsQuery } from './items.svelte.ts';
@@ -129,8 +129,24 @@ export function readQuery(text: string, names: Names, order?: Order): Read {
 /** A chip's words: its piece with every identifier written as its name (Q-2), else the piece as typed. */
 export function spokenPiece(piece: string, names: Names): string {
   const parsed = parseQuery(piece);
-  if (!parsed.ok || !parsed.query.filter || !IDENTIFIER_IN.test(piece)) return piece;
+  if (!parsed.ok || !parsed.query.filter) return piece;
+  // A level is sent by its key, which is no identifier, and spoken by its name (UC-WRK-47 check 7).
+  if (LEVEL_IN.test(piece) && names.nameOf) return formatQuery({ filter: levelsNamed(parsed.query.filter as FilterNode, names) }) ?? piece;
+  if (!IDENTIFIER_IN.test(piece)) return piece;
   return formatQuery({ filter: namedBack(parsed.query.filter as FilterNode, names) }) ?? piece;
+}
+const LEVEL_IN = /^-?level:/u;
+
+/** The query line's wording with the values a place names spoken by their names, as a chip says them. */
+export function naming(words: Wording, nameOf: (key: string, value: string) => string | undefined): Wording {
+  return { ...words, value: (key, value) => nameOf(key, value) ?? words.value?.(key, value) ?? value };
+}
+function levelsNamed(node: FilterNode, names: Names): FilterNode {
+  if (Array.isArray(node['nodes'])) return { ...node, nodes: (node['nodes'] as FilterNode[]).map((each) => levelsNamed(each, names)) };
+  if (node['field'] !== 'level') return node;
+  const one = (value: unknown) => (typeof value === 'string' ? (names.nameOf?.('level', value) ?? value) : value);
+  const value = node['value'];
+  return { ...node, value: Array.isArray(value) ? value.map(one) : one(value) };
 }
 const IDENTIFIER_IN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu;
 

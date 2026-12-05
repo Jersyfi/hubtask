@@ -512,7 +512,7 @@ func (h ExportWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 
 // Descriptor is the catalogue entry.
 func (h ExportWhiteboard) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return exportDescriptor(usecase.Descriptor{
 		Name: ExportWhiteboardName, Permission: service.PermissionRead,
 		Summary: "Exports a whiteboard, or the objects inside one of its frames, as a native document " +
 			"(format hubtask.whiteboard, version 1) whose title and elements CreateWhiteboard reads back " +

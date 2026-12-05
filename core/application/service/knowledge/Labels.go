@@ -68,7 +68,7 @@ func (h ListPageLabels) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"labels": labels}, nil
 		}),
-	})
+	}, base)
 }
 
 // SetPageLabels replaces the labels a page carries (UC-DOC-01 check 9). Labels are no part of a
@@ -143,7 +143,7 @@ func (h SetPageLabels) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"labels": labels}, nil
 		}),
-	})
+	}, base)
 }
 
 // LabelCount is a label of a space and how many of its pages the reader may read carry it.
@@ -231,7 +231,7 @@ func (h ListSpaceLabels) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"data": data}, nil
 		}),
-	})
+	}, base)
 }
 
 func orEmpty(labels []string) []string {

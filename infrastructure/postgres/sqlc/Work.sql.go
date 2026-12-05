@@ -65,6 +65,84 @@ func (q *Queries) ChildCompletion(ctx context.Context, parentID pgtype.UUID) (Ch
 	return i, err
 }
 
+const childLevels = `-- name: ChildLevels :many
+SELECT DISTINCT wi.type, coalesce(wi.level, '')::text AS level
+FROM work_item wi
+WHERE wi.tenant_id = current_tenant_id() AND wi.parent_id = $1::uuid
+`
+
+type ChildLevelsRow struct {
+	Type  ItemType
+	Level string
+}
+
+// The levels an entry's children stand on, trashed ones included (a restore brings them back
+// under it), each once: what a change of the entry's level is judged against (D-7). The empty
+// text is a child on its shape's system level.
+func (q *Queries) ChildLevels(ctx context.Context, parentID pgtype.UUID) ([]ChildLevelsRow, error) {
+	rows, err := q.db.Query(ctx, childLevels, parentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChildLevelsRow{}
+	for rows.Next() {
+		var i ChildLevelsRow
+		if err := rows.Scan(&i.Type, &i.Level); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const childProgress = `-- name: ChildProgress :many
+SELECT wi.parent_id::uuid AS parent_id, count(*)::int AS total,
+       (count(*) FILTER (WHERE wi.is_completed))::int AS done
+FROM work_item wi
+WHERE wi.parent_id = ANY($1::uuid[])
+  AND wi.deleted_at IS NULL AND wi.archived_at IS NULL
+  AND ($2::uuid[] IS NULL OR wi.id = ANY($2::uuid[]))
+GROUP BY wi.parent_id
+`
+
+type ChildProgressParams struct {
+	Ids      []pgtype.UUID
+	Readable []pgtype.UUID
+}
+
+type ChildProgressRow struct {
+	ParentID pgtype.UUID
+	Total    int32
+	Done     int32
+}
+
+// How many of each entry's children are, and how many are done, neither archived nor trashed: the
+// tree half of an entry's progress. readable bounds the children for a reader who sees only entries
+// shared with them; null is every child.
+func (q *Queries) ChildProgress(ctx context.Context, arg ChildProgressParams) ([]ChildProgressRow, error) {
+	rows, err := q.db.Query(ctx, childProgress, arg.Ids, arg.Readable)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChildProgressRow{}
+	for rows.Next() {
+		var i ChildProgressRow
+		if err := rows.Scan(&i.ParentID, &i.Total, &i.Done); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const claimDueSoonItems = `-- name: ClaimDueSoonItems :many
 WITH due AS (
   SELECT wi.id, wi.tenant_id, wi.collection_id, wi.due_at, wi.due_date_only, wi.due_time_zone
@@ -214,7 +292,7 @@ func (q *Queries) ClaimOverdueItems(ctx context.Context, arg ClaimOverdueItemsPa
 
 const collectionEntryShapes = `-- name: CollectionEntryShapes :many
 SELECT
-  wi.id, wi.collection_id, wi.type, wi.path,
+  wi.id, wi.collection_id, wi.type, coalesce(wi.level, '')::text AS level, wi.path,
   (wi.due_at IS NOT NULL OR wi.start_at IS NOT NULL)::boolean AS has_due_date,
   (wi.assignee_id IS NOT NULL)::boolean AS has_assignment,
   (wi.bucket_id IS NOT NULL)::boolean AS has_bucket,
@@ -245,6 +323,7 @@ type CollectionEntryShapesRow struct {
 	ID              pgtype.UUID
 	CollectionID    pgtype.UUID
 	Type            ItemType
+	Level           string
 	Path            string
 	HasDueDate      bool
 	HasAssignment   bool
@@ -262,8 +341,9 @@ type CollectionEntryShapesRow struct {
 }
 
 // What a preview of a structure change counts (UC-WRK-24 check 2): every live entry of the
-// collections, its type and path, and whether it holds a value of each capability - never the
-// value. Bounded by the caller; ordered so that a bound cuts the same entries every time.
+// collections, its type, level (empty for its shape's system level) and path, and whether it
+// holds a value of each capability - never the value. Bounded by the caller; ordered so that a
+// bound cuts the same entries every time.
 func (q *Queries) CollectionEntryShapes(ctx context.Context, arg CollectionEntryShapesParams) ([]CollectionEntryShapesRow, error) {
 	rows, err := q.db.Query(ctx, collectionEntryShapes, arg.CollectionIds, arg.MaxRows)
 	if err != nil {
@@ -277,6 +357,7 @@ func (q *Queries) CollectionEntryShapes(ctx context.Context, arg CollectionEntry
 			&i.ID,
 			&i.CollectionID,
 			&i.Type,
+			&i.Level,
 			&i.Path,
 			&i.HasDueDate,
 			&i.HasAssignment,
@@ -352,6 +433,53 @@ func (q *Queries) ContainerOrderKeyNeighbours(ctx context.Context, arg Container
 	return i, err
 }
 
+const countLevelInCollection = `-- name: CountLevelInCollection :many
+SELECT wi.type, coalesce(wi.level, '')::text AS level, count(*)::bigint AS entries,
+  count(*) FILTER (WHERE EXISTS (
+    SELECT 1 FROM work_item c
+    WHERE c.tenant_id = wi.tenant_id AND c.parent_id = wi.id AND c.deleted_at IS NULL
+  ))::bigint AS with_children
+FROM work_item wi
+WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $1::uuid
+  AND wi.deleted_at IS NULL
+GROUP BY 1, 2
+`
+
+type CountLevelInCollectionRow struct {
+	Type         ItemType
+	Level        string
+	Entries      int64
+	WithChildren int64
+}
+
+// Per shape and stored level, the live entries of one collection and how many of them have a live
+// entry below: what a ladder change that leaves a level out reaches (L-8). The empty text is the
+// shape's system level.
+func (q *Queries) CountLevelInCollection(ctx context.Context, collectionID pgtype.UUID) ([]CountLevelInCollectionRow, error) {
+	rows, err := q.db.Query(ctx, countLevelInCollection, collectionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountLevelInCollectionRow{}
+	for rows.Next() {
+		var i CountLevelInCollectionRow
+		if err := rows.Scan(
+			&i.Type,
+			&i.Level,
+			&i.Entries,
+			&i.WithChildren,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countOpenItemsByAssignee = `-- name: CountOpenItemsByAssignee :many
 SELECT assignee_id, COUNT(*) AS open_items
 FROM work_item
@@ -383,6 +511,134 @@ func (q *Queries) CountOpenItemsByAssignee(ctx context.Context, accountIds []pgt
 	for rows.Next() {
 		var i CountOpenItemsByAssigneeRow
 		if err := rows.Scan(&i.AssigneeID, &i.OpenItems); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const descendantFigures = `-- name: DescendantFigures :many
+WITH a AS MATERIALIZED (
+  SELECT p.id, p.collection_id, p.path, left(p.path, -1) || '0' AS path_end
+  FROM work_item p
+  WHERE p.tenant_id = current_tenant_id() AND p.id = ANY($4::uuid[])
+)
+SELECT a.id::uuid AS id, f.whole::boolean AS whole, coalesce(f.key, '')::text AS key,
+       f.below::int AS below, f.valued::int AS valued,
+       -- Zero where valued is: sqlc reads a cast as never null. Numeric to the end, so that an
+       -- amount keeps its digits as aggregateItems keeps them.
+       coalesce(f.sum_num, 0)::numeric AS sum_num, coalesce(f.min_num, 0)::numeric AS min_num,
+       coalesce(f.max_num, 0)::numeric AS max_num,
+       f.min_start::timestamptz AS min_start, f.max_start::timestamptz AS max_start,
+       f.min_due::timestamptz AS min_due, f.max_due::timestamptz AS max_due
+FROM a
+CROSS JOIN LATERAL (
+  -- A row below holding several keys stands once per key: the whole row's max and min do not
+  -- change by it, and each key's row counts its own values alone.
+  SELECT grouping(v.key) = 1 AS whole, v.key,
+         max(s.n) AS below,
+         count(v.num) FILTER (WHERE s.n <= 10000) AS valued,
+         sum(v.num) FILTER (WHERE s.n <= 10000) AS sum_num,
+         min(v.num) FILTER (WHERE s.n <= 10000) AS min_num,
+         max(v.num) FILTER (WHERE s.n <= 10000) AS max_num,
+         min(s.start_at) FILTER (WHERE s.n <= 10000) AS min_start,
+         max(s.start_at) FILTER (WHERE s.n <= 10000) AS max_start,
+         min(s.due_at) FILTER (WHERE s.n <= 10000) AS min_due,
+         max(s.due_at) FILTER (WHERE s.n <= 10000) AS max_due
+  FROM (
+    -- Numbered after the limit, so the window never runs over more than 10 001 rows. Tree
+    -- order is the paths' bytes, in which an entry stands before its subtree.
+    SELECT x.id, x.collection_id, x.start_at, x.due_at, row_number() OVER (ORDER BY x.path COLLATE "C") AS n
+    FROM (
+      SELECT d.id, d.collection_id, d.path, d.start_at, d.due_at
+      FROM work_item d
+      WHERE d.tenant_id = current_tenant_id()
+        AND d.path ~>=~ a.path AND d.path ~<~ a.path_end
+        AND d.id <> a.id AND d.deleted_at IS NULL AND d.archived_at IS NULL
+        -- An entry's subtree lies in its own collection, so the collection is asked of a: no
+        -- index on d serves the bound, and the path range stays the one way in.
+        AND (a.collection_id = ANY($1::uuid[]) OR d.id = ANY($2::uuid[]))
+      ORDER BY d.path COLLATE "C"
+      LIMIT 10001
+    ) x
+  ) s
+  LEFT JOIN LATERAL (
+    SELECT cfd.key, efv.num
+    FROM entry_field_value efv
+    JOIN custom_field_definition cfd ON cfd.tenant_id = efv.tenant_id AND cfd.id = efv.definition_id
+    WHERE cardinality($3::text[]) > 0
+      AND efv.tenant_id = current_tenant_id() AND efv.entry_id = s.id AND efv.num IS NOT NULL
+      AND cfd.key = ANY($3::text[]) AND cfd.deleted_at IS NULL
+      AND (cfd.collection_id = s.collection_id OR cfd.collection_id IS NULL)
+  ) v ON true
+  GROUP BY GROUPING SETS ((), (v.key))
+) f
+WHERE f.below IS NOT NULL AND (f.whole OR f.key IS NOT NULL)
+`
+
+type DescendantFiguresParams struct {
+	Whole    []pgtype.UUID
+	Readable []pgtype.UUID
+	Keys     []string
+	Ids      []pgtype.UUID
+}
+
+type DescendantFiguresRow struct {
+	ID       pgtype.UUID
+	Whole    bool
+	Key      string
+	Below    int32
+	Valued   int32
+	SumNum   pgtype.Numeric
+	MinNum   pgtype.Numeric
+	MaxNum   pgtype.Numeric
+	MinStart pgtype.Timestamptz
+	MaxStart pgtype.Timestamptz
+	MinDue   pgtype.Timestamptz
+	MaxDue   pgtype.Timestamptz
+}
+
+// What lies below each entry of a page in the tree, neither archived nor trashed, that the reader
+// may read - inside the whole collections or among readable (data.md §8.2): the path range, which
+// wi_path_idx serves where a LIKE on a computed prefix could not. The first 10 000 in tree order
+// are added up; below counts up to 10 001, so more says the figure was cut. keys are the custom
+// fields added up, under the read projection's visibility, all in the one pass over the subtree:
+// per entry one row of the dates (whole) and one row per key something below holds.
+// The range's top is a column of the page: computed in the condition, left() and || are no
+// index condition under row-level security, and the range would run to the workspace's last
+// path (known-traps.md, "A function under row-level security").
+func (q *Queries) DescendantFigures(ctx context.Context, arg DescendantFiguresParams) ([]DescendantFiguresRow, error) {
+	rows, err := q.db.Query(ctx, descendantFigures,
+		arg.Whole,
+		arg.Readable,
+		arg.Keys,
+		arg.Ids,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DescendantFiguresRow{}
+	for rows.Next() {
+		var i DescendantFiguresRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Whole,
+			&i.Key,
+			&i.Below,
+			&i.Valued,
+			&i.SumNum,
+			&i.MinNum,
+			&i.MaxNum,
+			&i.MinStart,
+			&i.MaxStart,
+			&i.MinDue,
+			&i.MaxDue,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -720,7 +976,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.id = $1
@@ -771,6 +1027,8 @@ type FindWorkItemRow struct {
 	Number                *int64
 	EntryType             *string
 	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
 }
 
 // Trashed and archived items are returned rather than filtered out, for the reason FindContainer
@@ -823,6 +1081,8 @@ func (q *Queries) FindWorkItem(ctx context.Context, id pgtype.UUID) (FindWorkIte
 		&i.Number,
 		&i.EntryType,
 		&i.Status,
+		&i.Level,
+		&i.PartOfID,
 	)
 	return i, err
 }
@@ -848,7 +1108,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.tenant_id = current_tenant_id() AND wi.calendar_uid = $1::text
@@ -899,6 +1159,8 @@ type FindWorkItemByCalendarUIDRow struct {
 	Number                *int64
 	EntryType             *string
 	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
 }
 
 // The entry a calendar client's UID names. The same columns as FindWorkItem,
@@ -953,6 +1215,8 @@ func (q *Queries) FindWorkItemByCalendarUID(ctx context.Context, calendarUid str
 		&i.Number,
 		&i.EntryType,
 		&i.Status,
+		&i.Level,
+		&i.PartOfID,
 	)
 	return i, err
 }
@@ -978,7 +1242,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.id = ANY($1::uuid[])
@@ -1029,6 +1293,8 @@ type FindWorkItemsRow struct {
 	Number                *int64
 	EntryType             *string
 	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
 }
 
 // FindWorkItem for many entries in one statement: the retention sweep reads a page's entries at
@@ -1089,6 +1355,8 @@ func (q *Queries) FindWorkItems(ctx context.Context, ids []pgtype.UUID) ([]FindW
 			&i.Number,
 			&i.EntryType,
 			&i.Status,
+			&i.Level,
+			&i.PartOfID,
 		); err != nil {
 			return nil, err
 		}
@@ -1286,7 +1554,7 @@ const insertWorkItem = `-- name: InsertWorkItem :one
 INSERT INTO work_item (
   id, tenant_id, collection_id, type, parent_id, path, depth, title, amount, notes,
   bucket_id, order_key, start_at, content_language, calendar_uid, created_by, created_at,
-  updated_at, version, entry_type, status
+  updated_at, version, entry_type, status, level
 ) VALUES (
   $1, current_tenant_id(), $2, $3,
   $4, $5, $6,
@@ -1297,7 +1565,9 @@ INSERT INTO work_item (
   -- The entry's type, null for its level's system type (migration 0216).
   $17::text,
   -- Its status in the workflow in force where it is created, null where none runs (0223).
-  $18::text
+  $18::text,
+  -- Its level, null for its shape's system level (data.md §4.2: one spelling per level).
+  $19::text
 )
 RETURNING number
 `
@@ -1321,6 +1591,7 @@ type InsertWorkItemParams struct {
 	CreatedAt       pgtype.Timestamptz
 	EntryType       *string
 	Status          *string
+	Level           *string
 }
 
 // The title arrives in Unicode normal form C: the constructor brings it there, behind the
@@ -1358,6 +1629,7 @@ func (q *Queries) InsertWorkItem(ctx context.Context, arg InsertWorkItemParams) 
 		arg.CreatedAt,
 		arg.EntryType,
 		arg.Status,
+		arg.Level,
 	)
 	var number *int64
 	err := row.Scan(&number)
@@ -1370,7 +1642,7 @@ INSERT INTO work_item (
   bucket_id, order_key, assignee_id,
   start_at, due_at, due_date_only, due_time_zone,
   cover_kind, cover_color_token, cover_media_id, custom_fields, custom_field_refs,
-  content_language, archived_at, entry_type, status, created_by, created_at, updated_at, version
+  content_language, archived_at, entry_type, status, level, created_by, created_at, updated_at, version
 ) VALUES (
   $1, current_tenant_id(), $2, $3,
   $4, $5, $6,
@@ -1382,8 +1654,8 @@ INSERT INTO work_item (
   $17, $18, $19,
   $20::jsonb, $21::jsonb,
   $22, $23, $24,
-  $25, $26,
-  $27, $27, 1
+  $25, $26::text, $27,
+  $28, $28, 1
 )
 `
 
@@ -1413,6 +1685,7 @@ type InsertWorkItemCopyParams struct {
 	ArchivedAt      pgtype.Timestamptz
 	EntryType       *string
 	Status          *string
+	Level           *string
 	CreatedBy       pgtype.UUID
 	CreatedAt       pgtype.Timestamptz
 }
@@ -1480,6 +1753,7 @@ func (q *Queries) InsertWorkItemCopy(ctx context.Context, arg InsertWorkItemCopy
 		arg.ArchivedAt,
 		arg.EntryType,
 		arg.Status,
+		arg.Level,
 		arg.CreatedBy,
 		arg.CreatedAt,
 	)
@@ -1557,6 +1831,105 @@ func (q *Queries) LastWorkItemOrderKey(ctx context.Context, arg LastWorkItemOrde
 	var order_key string
 	err := row.Scan(&order_key)
 	return order_key, err
+}
+
+const levelLinksInCollection = `-- name: LevelLinksInCollection :many
+WITH moved AS (
+  SELECT wi.id, wi.type, wi.parent_id, wi.part_of_id FROM work_item wi
+  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $1::uuid
+    AND wi.type = $2::item_type AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = $3::text
+    AND wi.deleted_at IS NULL
+)
+SELECT 'CHILD'::text AS kind, c.type, coalesce(c.level, '')::text AS level
+FROM moved m JOIN work_item c ON c.tenant_id = current_tenant_id() AND c.parent_id = m.id AND c.deleted_at IS NULL
+UNION
+SELECT 'PARENT'::text, p.type, coalesce(p.level, '')::text
+FROM moved m JOIN work_item p ON p.tenant_id = current_tenant_id() AND p.id = m.parent_id
+UNION
+SELECT 'ROOT'::text, m.type, ''::text FROM moved m WHERE m.parent_id IS NULL
+UNION
+SELECT 'PART_OF'::text, p.type, coalesce(p.level, '')::text
+FROM moved m JOIN work_item p ON p.tenant_id = current_tenant_id() AND p.id = m.part_of_id
+UNION
+SELECT 'PART'::text, c.type, coalesce(c.level, '')::text
+FROM moved m JOIN work_item c ON c.tenant_id = current_tenant_id() AND c.part_of_id = m.id AND c.deleted_at IS NULL
+`
+
+type LevelLinksInCollectionParams struct {
+	CollectionID pgtype.UUID
+	Shape        ItemType
+	FromLevel    string
+}
+
+type LevelLinksInCollectionRow struct {
+	Kind  string
+	Type  ItemType
+	Level string
+}
+
+// What the live entries of one level in one collection are linked to, each kind and level once:
+// their children (CHILD), their tree parents (PARENT), themselves where one stands without a
+// parent (ROOT), their parents in other places (PART_OF) and the parts naming them (PART). What
+// Move to of L-8 is judged against before an entry moves.
+func (q *Queries) LevelLinksInCollection(ctx context.Context, arg LevelLinksInCollectionParams) ([]LevelLinksInCollectionRow, error) {
+	rows, err := q.db.Query(ctx, levelLinksInCollection, arg.CollectionID, arg.Shape, arg.FromLevel)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LevelLinksInCollectionRow{}
+	for rows.Next() {
+		var i LevelLinksInCollectionRow
+		if err := rows.Scan(&i.Kind, &i.Type, &i.Level); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const levelRunInCollection = `-- name: LevelRunInCollection :one
+WITH RECURSIVE landing AS (
+  SELECT wi.id, wi.parent_id, coalesce(wi.level, '') = ANY($1::text[]) AS moved
+  FROM work_item wi
+  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = $2::uuid
+    AND wi.type = $3::item_type
+    AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = ANY($4::text[])
+    AND wi.deleted_at IS NULL
+), run (id, length, moved) AS (
+  SELECT l.id, 1, l.moved FROM landing l
+  WHERE NOT EXISTS (SELECT 1 FROM landing p WHERE p.id = l.parent_id)
+  UNION ALL
+  SELECT l.id, r.length + 1, r.moved OR l.moved
+  FROM run r JOIN landing l ON l.parent_id = r.id
+)
+SELECT coalesce(max(length) FILTER (WHERE moved), 0)::int AS run FROM run
+`
+
+type LevelRunInCollectionParams struct {
+	Moving       []string
+	CollectionID pgtype.UUID
+	Shape        ItemType
+	Landing      []string
+}
+
+// L-5 for Move to of L-8: the longest chain of live entries of one shape in one collection, parent
+// to child, that stands on the target level once the change moved them (stored levels in landing),
+// counting only chains that hold a moved entry (stored levels in moving). The walk starts at each
+// chain's top and is at most twelve steps deep (L-3).
+func (q *Queries) LevelRunInCollection(ctx context.Context, arg LevelRunInCollectionParams) (int32, error) {
+	row := q.db.QueryRow(ctx, levelRunInCollection,
+		arg.Moving,
+		arg.CollectionID,
+		arg.Shape,
+		arg.Landing,
+	)
+	var run int32
+	err := row.Scan(&run)
+	return run, err
 }
 
 const listCollectionsInOrder = `-- name: ListCollectionsInOrder :many
@@ -2054,6 +2427,175 @@ func (q *Queries) ListPrivateHubs(ctx context.Context) ([]ListPrivateHubsRow, er
 	return items, nil
 }
 
+const listWorkItemParts = `-- name: ListWorkItemParts :many
+SELECT
+  wi.id, wi.tenant_id, wi.collection_id, wi.type, wi.parent_id, wi.path, wi.depth, wi.title,
+  wi.amount, wi.notes, wi.is_completed, wi.completed_at, wi.completed_by, wi.completion_count,
+  wi.bucket_id, wi.order_key,
+  wi.assignee_id, wi.start_at, wi.due_at, wi.due_date_only, wi.due_time_zone,
+  wi.cover_kind, wi.cover_color_token, wi.cover_media_id,
+  -- The visible custom fields, exactly as FindWorkItem computes them and for the same reason.
+  (SELECT coalesce(jsonb_object_agg(kv.key, kv.value), '{}'::jsonb)
+     FROM jsonb_each(wi.custom_fields) AS kv
+    WHERE EXISTS (
+      SELECT 1 FROM custom_field_definition cfd
+       WHERE cfd.deleted_at IS NULL
+         AND cfd.id = (wi.custom_field_refs ->> kv.key)::uuid
+         AND (cfd.collection_id IS NULL OR cfd.collection_id = wi.collection_id
+              OR cfd.collection_id = (SELECT hub.parent_id FROM container hub WHERE hub.id = wi.collection_id))
+    ))::jsonb AS custom_fields,
+  wi.content_language, wi.calendar_uid, wi.recurrence_rule_id, wi.recurrence_source_id,
+  wi.origin_jumble_id,
+  rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
+  rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
+  wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
+FROM work_item wi
+LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
+WHERE wi.part_of_id = $1::uuid
+  AND wi.collection_id = ANY($2::uuid[])
+  AND wi.deleted_at IS NULL AND wi.archived_at IS NULL
+  AND (
+    $3::text IS NULL
+    OR (wi.order_key COLLATE "C", wi.id)
+       > ($3::text COLLATE "C", $4::uuid)
+  )
+ORDER BY wi.order_key COLLATE "C", wi.id
+LIMIT $5
+`
+
+type ListWorkItemPartsParams struct {
+	PartOfID       pgtype.UUID
+	Collections    []pgtype.UUID
+	CursorOrderKey *string
+	CursorID       pgtype.UUID
+	PageSize       int32
+}
+
+type ListWorkItemPartsRow struct {
+	ID                    pgtype.UUID
+	TenantID              pgtype.UUID
+	CollectionID          pgtype.UUID
+	Type                  ItemType
+	ParentID              pgtype.UUID
+	Path                  string
+	Depth                 int32
+	Title                 string
+	Amount                *string
+	Notes                 *string
+	IsCompleted           bool
+	CompletedAt           pgtype.Timestamptz
+	CompletedBy           pgtype.UUID
+	CompletionCount       int32
+	BucketID              pgtype.UUID
+	OrderKey              string
+	AssigneeID            pgtype.UUID
+	StartAt               pgtype.Timestamptz
+	DueAt                 pgtype.Timestamptz
+	DueDateOnly           bool
+	DueTimeZone           *string
+	CoverKind             *string
+	CoverColorToken       *string
+	CoverMediaID          pgtype.UUID
+	CustomFields          []byte
+	ContentLanguage       *string
+	CalendarUid           *string
+	RecurrenceRuleID      pgtype.UUID
+	RecurrenceSourceID    pgtype.UUID
+	OriginJumbleID        pgtype.UUID
+	RetentionPendingUntil pgtype.Timestamptz
+	RetentionRuleID       pgtype.UUID
+	RetentionAction       *string
+	RetentionBlockedBy    *string
+	ArchivedAt            pgtype.Timestamptz
+	DeletedAt             pgtype.Timestamptz
+	TrashBatchID          pgtype.UUID
+	CreatedBy             pgtype.UUID
+	CreatedAt             pgtype.Timestamptz
+	UpdatedAt             pgtype.Timestamptz
+	Version               int32
+	Number                *int64
+	EntryType             *string
+	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
+}
+
+// The parts naming one entry in the collections the reader may read, neither archived nor trashed,
+// in their order: the same keyset as ListWorkItems.
+func (q *Queries) ListWorkItemParts(ctx context.Context, arg ListWorkItemPartsParams) ([]ListWorkItemPartsRow, error) {
+	rows, err := q.db.Query(ctx, listWorkItemParts,
+		arg.PartOfID,
+		arg.Collections,
+		arg.CursorOrderKey,
+		arg.CursorID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkItemPartsRow{}
+	for rows.Next() {
+		var i ListWorkItemPartsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.CollectionID,
+			&i.Type,
+			&i.ParentID,
+			&i.Path,
+			&i.Depth,
+			&i.Title,
+			&i.Amount,
+			&i.Notes,
+			&i.IsCompleted,
+			&i.CompletedAt,
+			&i.CompletedBy,
+			&i.CompletionCount,
+			&i.BucketID,
+			&i.OrderKey,
+			&i.AssigneeID,
+			&i.StartAt,
+			&i.DueAt,
+			&i.DueDateOnly,
+			&i.DueTimeZone,
+			&i.CoverKind,
+			&i.CoverColorToken,
+			&i.CoverMediaID,
+			&i.CustomFields,
+			&i.ContentLanguage,
+			&i.CalendarUid,
+			&i.RecurrenceRuleID,
+			&i.RecurrenceSourceID,
+			&i.OriginJumbleID,
+			&i.RetentionPendingUntil,
+			&i.RetentionRuleID,
+			&i.RetentionAction,
+			&i.RetentionBlockedBy,
+			&i.ArchivedAt,
+			&i.DeletedAt,
+			&i.TrashBatchID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Version,
+			&i.Number,
+			&i.EntryType,
+			&i.Status,
+			&i.Level,
+			&i.PartOfID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkItems = `-- name: ListWorkItems :many
 SELECT
   wi.id, wi.tenant_id, wi.collection_id, wi.type, wi.parent_id, wi.path, wi.depth, wi.title,
@@ -2076,7 +2618,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.collection_id = $1::uuid
@@ -2156,6 +2698,8 @@ type ListWorkItemsRow struct {
 	Number                *int64
 	EntryType             *string
 	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
 }
 
 // One level of one collection, in its manual order: the items directly in the collection when no
@@ -2231,6 +2775,8 @@ func (q *Queries) ListWorkItems(ctx context.Context, arg ListWorkItemsParams) ([
 			&i.Number,
 			&i.EntryType,
 			&i.Status,
+			&i.Level,
+			&i.PartOfID,
 		); err != nil {
 			return nil, err
 		}
@@ -2252,6 +2798,81 @@ SELECT id FROM container WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE
 func (q *Queries) LockContainers(ctx context.Context, ids []pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, lockContainers, ids)
 	return err
+}
+
+const lockWorkItem = `-- name: LockWorkItem :one
+SELECT wi.id FROM work_item wi WHERE wi.id = $1::uuid FOR UPDATE
+`
+
+// Holds one entry's row until the transaction ends: a parent in another place is judged against the
+// walk upwards (PartOfChain) under this lock, so two writes cannot close a loop between them.
+func (q *Queries) LockWorkItem(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockWorkItem, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const moveLevelEntries = `-- name: MoveLevelEntries :many
+UPDATE work_item SET level = $1::text, version = version + 1,
+  updated_at = $2::timestamptz
+WHERE tenant_id = current_tenant_id() AND collection_id = $3::uuid
+  AND type = $4::item_type AND CASE WHEN level IS NULL THEN '' ELSE level END = $5::text
+  AND deleted_at IS NULL
+  AND id IN (
+    SELECT id FROM work_item
+    WHERE tenant_id = current_tenant_id() AND collection_id = $3::uuid
+      AND type = $4::item_type AND CASE WHEN level IS NULL THEN '' ELSE level END = $5::text
+      AND deleted_at IS NULL
+    ORDER BY id LIMIT $6::int
+  )
+RETURNING id, version
+`
+
+type MoveLevelEntriesParams struct {
+	ToLevel      *string
+	UpdatedAt    pgtype.Timestamptz
+	CollectionID pgtype.UUID
+	Shape        ItemType
+	FromLevel    string
+	BatchSize    int32
+}
+
+type MoveLevelEntriesRow struct {
+	ID      pgtype.UUID
+	Version int32
+}
+
+// Move to of L-8, one batch: at most batch_size live entries of one level in one collection take
+// another level of their shape (null is the shape's system level). What a batch moved no longer
+// matches, so the next batch - or one retried after a failure - takes up where the last committed
+// one ended. Trashed entries keep their level and come back hidden. The level is a CASE, as
+// wi_by_level_idx keys it: a COALESCE is no index condition under row-level security.
+func (q *Queries) MoveLevelEntries(ctx context.Context, arg MoveLevelEntriesParams) ([]MoveLevelEntriesRow, error) {
+	rows, err := q.db.Query(ctx, moveLevelEntries,
+		arg.ToLevel,
+		arg.UpdatedAt,
+		arg.CollectionID,
+		arg.Shape,
+		arg.FromLevel,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MoveLevelEntriesRow{}
+	for rows.Next() {
+		var i MoveLevelEntriesRow
+		if err := rows.Scan(&i.ID, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const moveWorkItemSubtree = `-- name: MoveWorkItemSubtree :execrows
@@ -2459,6 +3080,129 @@ func (q *Queries) OrphanedPrivateHubs(ctx context.Context, named []pgtype.UUID) 
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const partLevels = `-- name: PartLevels :many
+SELECT true AS parent, p.type, coalesce(p.level, '')::text AS level
+FROM work_item c
+JOIN work_item p ON p.id = c.part_of_id
+WHERE c.id = $1::uuid
+UNION
+SELECT false AS parent, wi.type, coalesce(wi.level, '')::text AS level
+FROM work_item wi
+WHERE wi.part_of_id = $1::uuid
+`
+
+type PartLevelsRow struct {
+	Parent bool
+	Type   ItemType
+	Level  string
+}
+
+// The levels a change of an entry's level is ranked against, both ways (links.part_of_level): its
+// parent in another place's, marked parent, and the levels of the parts naming it, each once.
+func (q *Queries) PartLevels(ctx context.Context, itemID pgtype.UUID) ([]PartLevelsRow, error) {
+	rows, err := q.db.Query(ctx, partLevels, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PartLevelsRow{}
+	for rows.Next() {
+		var i PartLevelsRow
+		if err := rows.Scan(&i.Parent, &i.Type, &i.Level); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const partOfChain = `-- name: PartOfChain :many
+WITH RECURSIVE chain (id, up, step) AS (
+  SELECT wi.id, coalesce(wi.parent_id, wi.part_of_id), 1
+  FROM work_item wi WHERE wi.id = $1::uuid
+  UNION ALL
+  SELECT wi.id, coalesce(wi.parent_id, wi.part_of_id), c.step + 1
+  FROM chain c JOIN work_item wi ON wi.id = c.up
+  WHERE c.step < 30
+)
+SELECT chain.id, (chain.up IS NULL)::boolean AS top FROM chain ORDER BY chain.step
+`
+
+type PartOfChainRow struct {
+	ID  pgtype.UUID
+	Top bool
+}
+
+// The walk upwards from one entry, each step to its tree parent or else its parent in another place,
+// the entry itself first: a loop can run through both kinds (links.cycle). At most 30 rows; a last
+// row that is not the top tells the caller the walk did not end.
+func (q *Queries) PartOfChain(ctx context.Context, startID pgtype.UUID) ([]PartOfChainRow, error) {
+	rows, err := q.db.Query(ctx, partOfChain, startID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PartOfChainRow{}
+	for rows.Next() {
+		var i PartOfChainRow
+		if err := rows.Scan(&i.ID, &i.Top); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const partProgress = `-- name: PartProgress :many
+SELECT wi.part_of_id::uuid AS part_of_id, wi.collection_id, count(*)::int AS total,
+       (count(*) FILTER (WHERE wi.is_completed))::int AS done
+FROM work_item wi
+WHERE wi.part_of_id = ANY($1::uuid[])
+  AND wi.deleted_at IS NULL AND wi.archived_at IS NULL
+GROUP BY wi.part_of_id, wi.collection_id
+`
+
+type PartProgressRow struct {
+	PartOfID     pgtype.UUID
+	CollectionID pgtype.UUID
+	Total        int32
+	Done         int32
+}
+
+// The parts naming each entry, by the collection they live in, neither archived nor trashed: the
+// other half of an entry's progress. Per collection, so that the caller drops what the reader may
+// not read before it sums.
+func (q *Queries) PartProgress(ctx context.Context, ids []pgtype.UUID) ([]PartProgressRow, error) {
+	rows, err := q.db.Query(ctx, partProgress, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PartProgressRow{}
+	for rows.Next() {
+		var i PartProgressRow
+		if err := rows.Scan(
+			&i.PartOfID,
+			&i.CollectionID,
+			&i.Total,
+			&i.Done,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -3132,6 +3876,35 @@ func (q *Queries) SetWorkItemDueDate(ctx context.Context, arg SetWorkItemDueDate
 	return count, err
 }
 
+const setWorkItemLevel = `-- name: SetWorkItemLevel :execrows
+UPDATE work_item SET
+  level      = $1::text,
+  updated_at = $2,
+  version    = version + 1
+WHERE id = $3::uuid AND version = $4
+`
+
+type SetWorkItemLevelParams struct {
+	Level           *string
+	UpdatedAt       pgtype.Timestamptz
+	ID              pgtype.UUID
+	ExpectedVersion int32
+}
+
+// An entry's level and nothing else (changeEntryLevel); null is its shape's system level.
+func (q *Queries) SetWorkItemLevel(ctx context.Context, arg SetWorkItemLevelParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setWorkItemLevel,
+		arg.Level,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.ExpectedVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setWorkItemOrderKey = `-- name: SetWorkItemOrderKey :execrows
 UPDATE work_item SET
   order_key  = $1,
@@ -3189,6 +3962,37 @@ func (q *Queries) SetWorkItemOrigin(ctx context.Context, arg SetWorkItemOriginPa
 	return result.RowsAffected(), nil
 }
 
+const setWorkItemPartOf = `-- name: SetWorkItemPartOf :execrows
+UPDATE work_item SET
+  part_of_id = $1::uuid,
+  updated_at = $2,
+  version    = version + 1
+WHERE id = $3::uuid AND version = $4
+  AND (parent_id IS NULL OR $1::uuid IS NULL)
+`
+
+type SetWorkItemPartOfParams struct {
+	PartOfID        pgtype.UUID
+	UpdatedAt       pgtype.Timestamptz
+	ID              pgtype.UUID
+	ExpectedVersion int32
+}
+
+// An entry's parent in another place and nothing else; null clears it. An entry with a tree parent
+// is not written (the CHECK would refuse it), so the caller reads that as a conflict.
+func (q *Queries) SetWorkItemPartOf(ctx context.Context, arg SetWorkItemPartOfParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setWorkItemPartOf,
+		arg.PartOfID,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.ExpectedVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setWorkItemPlacement = `-- name: SetWorkItemPlacement :execrows
 UPDATE work_item SET
   parent_id     = $1::uuid,
@@ -3197,9 +4001,11 @@ UPDATE work_item SET
   depth         = $4,
   order_key     = $5,
   bucket_id     = $6::uuid,
-  updated_at    = $7,
+  -- The level the moved root stands on where it arrives (moveWorkItem.target_level).
+  level         = $7::text,
+  updated_at    = $8,
   version       = version + 1
-WHERE id = $8::uuid AND version = $9
+WHERE id = $9::uuid AND version = $10
 `
 
 type SetWorkItemPlacementParams struct {
@@ -3209,6 +4015,7 @@ type SetWorkItemPlacementParams struct {
 	Depth           int32
 	OrderKey        string
 	BucketID        pgtype.UUID
+	Level           *string
 	UpdatedAt       pgtype.Timestamptz
 	ID              pgtype.UUID
 	ExpectedVersion int32
@@ -3227,6 +4034,7 @@ func (q *Queries) SetWorkItemPlacement(ctx context.Context, arg SetWorkItemPlace
 		arg.Depth,
 		arg.OrderKey,
 		arg.BucketID,
+		arg.Level,
 		arg.UpdatedAt,
 		arg.ID,
 		arg.ExpectedVersion,
@@ -3259,7 +4067,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.path LIKE $1::text || '%'
@@ -3320,6 +4128,8 @@ type SubtreeOfWorkItemRow struct {
 	Number                *int64
 	EntryType             *string
 	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
 }
 
 // Everything below one entry, the entry itself excluded: what a copy of a subtree reads before it
@@ -3397,6 +4207,76 @@ func (q *Queries) SubtreeOfWorkItem(ctx context.Context, arg SubtreeOfWorkItemPa
 			&i.Number,
 			&i.EntryType,
 			&i.Status,
+			&i.Level,
+			&i.PartOfID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const subtreeShape = `-- name: SubtreeShape :many
+WITH RECURSIVE below (id, level, parent_level, direct, run, from_root, depth) AS (
+  SELECT c.id, e.level, $1::text, true,
+         CASE WHEN e.level = $1::text THEN 1 ELSE 0 END,
+         e.level = $1::text, c.depth
+  FROM work_item c
+  CROSS JOIN LATERAL (SELECT coalesce(nullif(c.level, ''), lower(c.type::text)) AS level) e
+  WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $2::uuid
+  UNION ALL
+  SELECT c.id, e.level, b.level, false,
+         CASE WHEN e.level = b.level THEN b.run + 1 ELSE 0 END,
+         b.from_root AND e.level = b.level, c.depth
+  FROM below b
+  JOIN work_item c ON c.tenant_id = current_tenant_id() AND c.parent_id = b.id
+  CROSS JOIN LATERAL (SELECT coalesce(nullif(c.level, ''), lower(c.type::text)) AS level) e
+)
+SELECT b.parent_level::text AS parent_level, b.level::text AS level, b.direct::boolean AS direct,
+       b.from_root::boolean AS from_root, max(b.run)::int AS run, max(b.depth)::int AS depth
+FROM below b
+GROUP BY b.parent_level, b.level, b.direct, b.from_root
+`
+
+type SubtreeShapeParams struct {
+	RootLevel string
+	ItemID    pgtype.UUID
+}
+
+type SubtreeShapeRow struct {
+	ParentLevel string
+	Level       string
+	Direct      bool
+	FromRoot    bool
+	Run         int32
+	Depth       int32
+}
+
+// The shape below one entry, trashed entries included, the entry standing on root_level: per kind
+// of parent-child link (the effective levels, whether the parent is the entry, whether a run of
+// one level reaches up to the entry) the longest run of that level and the deepest depth. What a
+// move judges the subtree by (L-3 to L-5); the walk is at most twelve steps deep (L-3), the rows
+// at most the ladder's links.
+func (q *Queries) SubtreeShape(ctx context.Context, arg SubtreeShapeParams) ([]SubtreeShapeRow, error) {
+	rows, err := q.db.Query(ctx, subtreeShape, arg.RootLevel, arg.ItemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SubtreeShapeRow{}
+	for rows.Next() {
+		var i SubtreeShapeRow
+		if err := rows.Scan(
+			&i.ParentLevel,
+			&i.Level,
+			&i.Direct,
+			&i.FromRoot,
+			&i.Run,
+			&i.Depth,
 		); err != nil {
 			return nil, err
 		}

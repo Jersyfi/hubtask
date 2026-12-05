@@ -40,8 +40,11 @@ type Template struct {
 	Collection Document
 	// Questions are what applying the template asks (Answer); only Hubtask's own ask any yet.
 	Questions []Question
-	CreatedBy shared.ID
-	CreatedAt time.Time
+	// RequiresFloor is the migration a shipped version needs before it is offered or taken (the
+	// release gate); zero needs none.
+	RequiresFloor int
+	CreatedBy     shared.ID
+	CreatedAt     time.Time
 }
 
 // ForHubs reports whether a hub can be set up from the template.
@@ -74,6 +77,8 @@ type UpgradeState string
 const (
 	// UpgradeTake: the template changed it and the place did not - taken by default.
 	UpgradeTake UpgradeState = "TAKE"
+	// UpgradeKept: a bundle added only would overwrite what the place has - left as it is.
+	UpgradeKept UpgradeState = "KEPT"
 	// UpgradeConflict: the template changed it and so did the place, differently - shown, left
 	// unless the person takes it.
 	UpgradeConflict UpgradeState = "CONFLICT"
@@ -184,6 +189,28 @@ func UpgradeDocument(changes []UpgradeChange, chosen []string) Document {
 			section[change.Key] = block
 		}
 		block[change.Attribute] = change.Theirs
+		if change.Section == ModulesSection && change.Attribute == OptionsAttribute {
+			block[change.Attribute] = droppedOptions(change.Base, change.Theirs)
+		}
+	}
+	return out
+}
+
+// droppedOptions is the newer version's options with each option the previous version named and
+// the newer no longer names left to the level above (nil), since a MERGE keeps an option it does
+// not name.
+func droppedOptions(base, theirs any) any {
+	before, _ := base.(map[string]any)
+	after, _ := theirs.(map[string]any)
+	if len(before) == 0 {
+		return theirs
+	}
+	out := make(map[string]any, len(before)+len(after))
+	for key := range before {
+		out[key] = nil
+	}
+	for key, value := range after {
+		out[key] = value
 	}
 	return out
 }

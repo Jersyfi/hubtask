@@ -5,11 +5,13 @@ package workflow_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/application/service/workflow"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -98,5 +100,42 @@ func TestATypeIsGivenItsForm(t *testing.T) {
 	}
 	if _, err := set.Descriptor().Handler.Invoke(ctx, actor(), usecase.Input{"key": "task", "form": "x"}); detail(err) != "forms.malformed" {
 		t.Fatalf("a form of the wrong shape was accepted: %v", err)
+	}
+}
+
+// refusingPortal refuses every type whose form, as it would be stored, names the portal.
+type refusingPortal struct{ asked *[]work.EntryType }
+
+func (p refusingPortal) RefuseLeftOut(_ context.Context, _ appshared.ActorContext, entryType work.EntryType) error {
+	*p.asked = append(*p.asked, entryType)
+	if slices.ContainsFunc(entryType.Form.Channels, func(rule work.FormChannelRule) bool { return rule.Channel == work.ChannelPortal }) {
+		return shared.ErrConflict.WithDetail("module.needed")
+	}
+	return nil
+}
+
+// UC-WRK-50 check 16 from the form's side: a form is refused module.needed where the type, with
+// that form, would reach the portal of a collection that leaves out Types and forms, and nothing
+// is stored.
+func TestAFormIsRefusedWhereItsPortalChannelNeedsTypesAndForms(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture()
+	var asked []work.EntryType
+	set := workflow.SetEntryTypeForm{Registry: f.registry, Desk: workflow.FormDesk{
+		Compiler: typedCompiler{}, Portal: refusingPortal{asked: &asked},
+	}}
+	portal := map[string]any{"channels": []any{map[string]any{"channel": "PORTAL"}}}
+	if _, err := set.Descriptor().Handler.Invoke(ctx, actor(), usecase.Input{"key": "task", "form": portal}); detail(err) != "module.needed" {
+		t.Fatalf("a portal channel was accepted: %v", err)
+	}
+	if _, stored := f.types.rows["task"]; stored {
+		t.Error("the refused form was stored")
+	}
+	if len(asked) != 1 || asked[0].Key != "task" {
+		t.Fatalf("the portal was asked about %v, want the type with its form", asked)
+	}
+	mail := map[string]any{"channels": []any{map[string]any{"channel": "MAIL"}}}
+	if _, err := set.Descriptor().Handler.Invoke(ctx, actor(), usecase.Input{"key": "task", "form": mail}); err != nil {
+		t.Fatalf("a form without the portal was refused: %v", err)
 	}
 }

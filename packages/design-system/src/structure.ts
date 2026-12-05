@@ -24,24 +24,38 @@ export interface CollapsedTrail<T> {
 }
 
 /**
- * The `Hub / … / Parent / Current` of design-system.md §4.
+ * The `Hub / … / Parent / Current` of design-system.md §4, for a trail beyond five crumbs.
  *
  * Three shown and the rest hidden, and *which* three is the part that follows from the domain
  * rather than from a rule of thumb: the first answers "which workspace", the last two answer "what
- * am I looking at and what holds it", and the levels between are the ones a reader of
- * domain-model.md §3.4's hierarchy can reconstruct.
- *
- * Four is the shortest trail with a middle to hide. A trail of three collapses to itself, so the
- * ellipsis never appears in place of a single level - which would cost a control to save nothing.
+ * am I looking at and what holds it", and the levels between are the ones the reader can
+ * reconstruct. Up to five - a hub, a collection and three levels - the whole trail reads in one
+ * line, as the scenes draw it; an entry twelve deep (L-3) is where the middle has to give.
  */
 export function collapseTrail<T>(trail: readonly T[], isExpanded = false): CollapsedTrail<T> {
   const all = trail.map((crumb, index) => ({ crumb, index }));
-  if (isExpanded || trail.length <= 3) return { shown: all, hidden: 0 };
+  if (isExpanded || trail.length <= 5) return { shown: all, hidden: 0 };
 
   return {
     shown: [all[0]!, all[trail.length - 2]!, all[trail.length - 1]!],
     hidden: trail.length - 3,
   };
+}
+
+/** The deepest an entry stands in its collection (L-3), and so the deepest a row is indented. */
+export const MAX_ENTRY_DEPTH = 12;
+
+/**
+ * How many steps a row is indented. A row the server places deeper than the ladder allows is
+ * still drawn, at the deepest step, rather than pushing its title out of the row.
+ */
+export function rowIndentOf(depth: number): number {
+  return Math.min(depth, MAX_ENTRY_DEPTH);
+}
+
+/** A row's outline number - "1.1.2" - from its position among its siblings at every level. */
+export function outlineNumber(positions: readonly number[]): string {
+  return positions.join('.');
 }
 
 /** One node of a navigation tree. Children make it a branch, and there is no third case. */

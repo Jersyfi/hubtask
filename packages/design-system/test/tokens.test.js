@@ -176,3 +176,14 @@ test('every layout token is a dimension declared on :root', () => {
   };
   walk(source.layout, []);
 });
+
+test('the small capitals take their letter spacing from a token declared on :root', () => {
+  const css = read(packageRoot, 'dist', 'tokens.css');
+  const root = css.slice(css.indexOf(':root {'), css.indexOf('\n}', css.indexOf(':root {')));
+  assert.equal(source.primitive.letterSpacing?.caps?.$type, 'dimension', 'primitive.letterSpacing.caps is a dimension');
+  assert.match(root, /--ls-caps: [0-9.]+em;/, ':root declares --ls-caps in em, so it follows the font size');
+  const src = path.join(packageRoot, 'src');
+  for (const file of fs.readdirSync(src).filter((name) => name.endsWith('.svelte'))) {
+    assert.doesNotMatch(read(src, file), /letter-spacing: 0\.08em/, `${file} writes the small capitals' spacing by hand`);
+  }
+});

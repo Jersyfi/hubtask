@@ -88,10 +88,13 @@ func (s Service) privacyOf(
 		return answers, nil
 	}
 
+	// Each place once: a batch's paths share their hub, and a wide hub's would name it 2 000 times.
 	var named []shared.ID
+	asked := map[shared.ID]bool{}
 	for _, path := range paths {
 		for _, step := range path {
-			if !step.ID.IsZero() {
+			if !step.ID.IsZero() && !asked[step.ID] {
+				asked[step.ID] = true
 				named = append(named, step.ID)
 			}
 		}

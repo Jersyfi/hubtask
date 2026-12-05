@@ -509,3 +509,35 @@ func TestANewColumnStandsInTheWorkflowsOrder(t *testing.T) {
 		})
 	}
 }
+
+// D-9: the columns carry the ladder's board level alone - a level below the top among them - and
+// its entries standing under an entry of the same level too (L-6); another TASK level stays out.
+func TestTheColumnsCarryTheBoardLevelAlone(t *testing.T) {
+	board := threeColumns()
+	board.Level = "feature"
+	cases := []struct {
+		name  string
+		item  WorkItem
+		moves bool
+	}{
+		{"an entry on the board level below the top", WorkItem{Type: ItemTask, Level: "feature"}, true},
+		{"a same-level child", WorkItem{Type: ItemTask, Level: "feature", ParentID: boardBy, Depth: 3}, true},
+		{"an entry on the top level", WorkItem{Type: ItemTask, Level: "epic"}, false},
+		{"the system task, not the board level here", WorkItem{Type: ItemTask}, false},
+		{"another shape", WorkItem{Type: ItemWorkPackage, Level: "feature"}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := board.Coupled(c.item, c.item.Completed(boardBy, boardAt), boardBy, boardAt)
+			if moved := got.BucketID == colDone; moved != c.moves {
+				t.Errorf("into the done column: %v, want %v", moved, c.moves)
+			}
+			if board.Carries(c.item) != c.moves {
+				t.Errorf("carried: %v", board.Carries(c.item))
+			}
+		})
+	}
+	if !(Board{}).Carries(WorkItem{Type: ItemTask}) {
+		t.Error("a board without a level does not carry the system task")
+	}
+}

@@ -92,7 +92,7 @@ func (s StateModes) offered(ctx context.Context, collection domain.Container) ([
 		if entryType.IsArchived() {
 			continue
 		}
-		if keys := offer.entryTypesOn(entryType.Level); keys != nil && !slices.Contains(keys, entryType.Key) {
+		if keys := offer.entryTypesOn(entryType.Level, ""); keys != nil && !slices.Contains(keys, entryType.Key) {
 			continue
 		}
 		types = append(types, entryType)

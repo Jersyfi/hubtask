@@ -129,6 +129,23 @@ func TestAPageIsDueForReviewWhenItsVerificationRunsOut(t *testing.T) {
 	}
 }
 
+func TestAPagesReviewIsToldToItsOwnerElseItsVerifier(t *testing.T) {
+	owner, verifier := shared.ID("owner"), shared.ID("verifier")
+	for _, c := range []struct {
+		name string
+		page Page
+		want shared.ID
+	}{
+		{"an owner", Page{OwnerID: owner, VerifiedBy: verifier}, owner},
+		{"no owner", Page{VerifiedBy: verifier}, verifier},
+		{"neither", Page{}, ""},
+	} {
+		if got := c.page.ReviewedBy(); got != c.want {
+			t.Errorf("%s: told %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 func TestTheReferencesOfAPageAreItsBodys(t *testing.T) {
 	page := newPage(t, "Plan", "See [the task](hubtask:entry/00000000-0000-0000-0000-0000000000e1) and "+
 		"![board](hubtask:view/00000000-0000-0000-0000-0000000000e2)")

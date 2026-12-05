@@ -8,6 +8,8 @@
 
 import type { Workflow, WorkflowList, WorkflowShape, WorkflowStatus, WorkflowStep } from '@hubtask/sync-engine';
 
+import { humanise } from '../i18n/messages.ts';
+
 /** The four categories, in the order a process runs through them. */
 export const CATEGORIES = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'DONE'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -41,12 +43,13 @@ export function workflowFor(
  * its hub's, as `workflowFor`. Templates map their own types (story, bug) and not `task`, so
  * asking for one type's workflow finds none there.
  */
-export function workflowsIn(list: WorkflowList | undefined, collectionId: string, hubId: string | undefined): readonly Workflow[] {
+export function workflowsIn(list: WorkflowList | undefined, collectionId: string, hubId: string | undefined, types?: readonly string[]): readonly Workflow[] {
   if (!list) return [];
   const chosen = new Map<string, string>();
   for (const container of [collectionId, hubId]) {
     for (const row of list.scheme) {
       const type = row.entry_type ?? '';
+      if (types && type !== '' && !types.includes(type)) continue;
       if (container && row.container_id === container && !chosen.has(type)) chosen.set(type, row.workflow);
     }
   }
@@ -57,10 +60,11 @@ export function workflowsIn(list: WorkflowList | undefined, collectionId: string
 
 /**
  * A board's columns where its collection runs workflows (UC-FLW-03 check 2): every status of every
- * workflow of `workflowsIn`, each key once, in the order of the four categories.
+ * workflow of `workflowsIn`, each key once, in the order of the four categories. A board of one
+ * level names its types, so the epics' statuses are no columns of a board of stories (#s5).
  */
-export function boardShapeIn(list: WorkflowList | undefined, collectionId: string, hubId: string | undefined): WorkflowShape | undefined {
-  const shapes = workflowsIn(list, collectionId, hubId)
+export function boardShapeIn(list: WorkflowList | undefined, collectionId: string, hubId: string | undefined, types?: readonly string[]): WorkflowShape | undefined {
+  const shapes = workflowsIn(list, collectionId, hubId, types)
     .map((workflow) => workflow.published)
     .filter((shape): shape is WorkflowShape => shape !== undefined && shape !== null);
   const [first] = shapes;
@@ -122,6 +126,34 @@ export function stepLabel(step: Pick<WorkflowStep, 'name' | 'to'>, shape: Workfl
   if (step.name) return step.name;
   const target = shape.statuses.find((status) => status.key === step.to);
   return target ? statusLabel(target, t) : step.to;
+}
+
+/**
+ * The published shapes that may name an entry's status or step: its own workflow first, then
+ * every other, since a status the own workflow no longer holds was named by one.
+ */
+export function shapesFor(list: WorkflowList | undefined, collectionId: string | undefined, hubId: string | undefined, entryType: string): WorkflowShape[] {
+  const own = collectionId ? workflowFor(list, collectionId, hubId, entryType) : undefined;
+  return [own, ...(list?.data ?? [])].flatMap((workflow) => (workflow?.published ? [workflow.published] : []));
+}
+
+/** A status kept by its key, by its name in the first shape that holds it; never the key itself. */
+export function statusNamed(key: string, shapes: readonly WorkflowShape[], t: (code: string) => string): string {
+  for (const shape of shapes) {
+    const status = shape.statuses.find((candidate) => candidate.key === key);
+    if (status) return statusLabel(status, t);
+  }
+  if (key === 'todo' || key === 'in_progress' || key === 'done') return t(`workflows.status.${key}`);
+  return humanise(key);
+}
+
+/** A step kept by its key, by its label in the first shape that holds it; never the key itself. */
+export function stepNamed(key: string, shapes: readonly WorkflowShape[], t: (code: string) => string): string {
+  for (const shape of shapes) {
+    const step = shape.steps.find((candidate) => candidate.key === key);
+    if (step) return stepLabel(step, shape, t);
+  }
+  return humanise(key);
 }
 
 /** Whether entering a status completes the entry (UC-FLW-03 check 4). */

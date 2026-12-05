@@ -380,73 +380,140 @@ WHERE b.id = sqlc.arg('bucket_id')::uuid AND b.collection_id = sqlc.arg('collect
   AND b.deleted_at IS NULL;
 
 -- name: PlaceWorkItemsByStatus :many
--- The column follows the status under a workflow (domain-model.md §3.5a): the top-level tasks of a
--- collection in one status go into the column showing it - null for *Ohne Spalte*. Only rows whose
--- column changes are written, so a second pass spends no version.
+-- The column follows the status under a workflow (domain-model.md §3.5a): the entries of a
+-- collection's board level (empty for the system task, D-9) in one status go into the column
+-- showing it - null for *Ohne Spalte*. Only rows whose column changes are written, so a second pass
+-- spends no version. The board statements key the level as the board-level indexes do, by a CASE:
+-- a COALESCE is no index condition under row-level security (known-traps.md).
 UPDATE work_item wi SET
   bucket_id  = sqlc.narg('bucket_id')::uuid,
   updated_at = sqlc.arg('updated_at'),
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-  AND wi.type = 'TASK' AND wi.parent_id IS NULL
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
   AND wi.status = sqlc.arg('status')::text
   AND wi.bucket_id IS DISTINCT FROM sqlc.narg('bucket_id')::uuid
 RETURNING wi.id, wi.version;
 
 -- name: PlaceWorkItemsByCompletion :many
--- Without a workflow the column follows completion (domain-model.md §3.5a): the top-level tasks of
--- a collection that carry no status, of one completion and - where from_bucket is given - in that
--- column, go into a column. Only rows whose column changes are written.
+-- Without a workflow the column follows completion (domain-model.md §3.5a): the board level's
+-- entries of a collection that carry no status, of one completion and - where from_bucket is
+-- given - in that column, go into a column. Only rows whose column changes are written.
 UPDATE work_item wi SET
   bucket_id  = sqlc.narg('bucket_id')::uuid,
   updated_at = sqlc.arg('updated_at'),
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-  AND wi.type = 'TASK' AND wi.parent_id IS NULL AND wi.status IS NULL
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
+  AND wi.status IS NULL
   AND wi.is_completed = sqlc.arg('is_completed')::boolean
   AND (sqlc.narg('from_bucket')::uuid IS NULL OR wi.bucket_id = sqlc.narg('from_bucket')::uuid)
   AND wi.bucket_id IS DISTINCT FROM sqlc.narg('bucket_id')::uuid
 RETURNING wi.id, wi.version;
 
 -- name: PlaceUnplacedWorkItems :many
--- A board's tasks without a status and without a column, of one completion, go into a column:
--- open ones into the first when a workflow leaves or a list becomes a board (domain-model.md §3.5a).
+-- A board level's entries without a status and without a column, of one completion, go into a
+-- column: open ones into the first when a workflow leaves or a list becomes a board
+-- (domain-model.md §3.5a).
 UPDATE work_item wi SET
   bucket_id  = sqlc.arg('bucket_id')::uuid,
   updated_at = sqlc.arg('updated_at'),
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-  AND wi.type = 'TASK' AND wi.parent_id IS NULL AND wi.status IS NULL AND wi.bucket_id IS NULL
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
+  AND wi.status IS NULL AND wi.bucket_id IS NULL
   AND wi.is_completed = sqlc.arg('is_completed')::boolean
 RETURNING wi.id, wi.version;
 
+-- name: ClearBoardColumnsBatch :many
+-- A change of a board's level (contract.md §4): at most batch_size of the collection's tasks that
+-- stand in a column on a level other than the board's lose it, answered with the column each left.
+-- What a batch moved no longer matches, so the next batch - or a batch retried after a failure -
+-- takes up where the last committed one ended.
+WITH batch AS (
+  SELECT wi.id, wi.bucket_id FROM work_item wi
+  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
+    AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END <> sqlc.arg('board_level')::text
+    AND wi.bucket_id IS NOT NULL
+  LIMIT sqlc.arg('batch_size')::int
+  FOR UPDATE
+)
+UPDATE work_item wi SET
+  bucket_id  = NULL,
+  updated_at = sqlc.arg('updated_at'),
+  version    = wi.version + 1
+FROM batch
+WHERE wi.tenant_id = current_tenant_id() AND wi.id = batch.id
+RETURNING wi.id, wi.version, batch.bucket_id AS from_bucket;
+
+-- name: PlaceBoardLevelByStatusBatch :many
+-- PlaceWorkItemsByStatus in batches, for a change of the board's level: at most batch_size of the
+-- board level's entries in one status whose column differs go into the column showing it.
+WITH batch AS (
+  SELECT wi.id, wi.bucket_id FROM work_item wi
+  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
+    AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
+    AND wi.status = sqlc.arg('status')::text
+    AND wi.bucket_id IS DISTINCT FROM sqlc.narg('bucket_id')::uuid
+  LIMIT sqlc.arg('batch_size')::int
+  FOR UPDATE
+)
+UPDATE work_item wi SET
+  bucket_id  = sqlc.narg('bucket_id')::uuid,
+  updated_at = sqlc.arg('updated_at'),
+  version    = wi.version + 1
+FROM batch
+WHERE wi.tenant_id = current_tenant_id() AND wi.id = batch.id
+RETURNING wi.id, wi.version, batch.bucket_id AS from_bucket;
+
+-- name: PlaceUnplacedBoardLevelBatch :many
+-- PlaceUnplacedWorkItems in batches, for a change of the board's level: at most batch_size of the
+-- board level's entries without a status and without a column, of one completion, go into a column.
+WITH batch AS (
+  SELECT wi.id FROM work_item wi
+  WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
+    AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
+    AND wi.status IS NULL AND wi.bucket_id IS NULL
+    AND wi.is_completed = sqlc.arg('is_completed')::boolean
+  LIMIT sqlc.arg('batch_size')::int
+  FOR UPDATE
+)
+UPDATE work_item wi SET
+  bucket_id  = sqlc.arg('bucket_id')::uuid,
+  updated_at = sqlc.arg('updated_at'),
+  version    = wi.version + 1
+FROM batch
+WHERE wi.tenant_id = current_tenant_id() AND wi.id = batch.id
+RETURNING wi.id, wi.version;
+
 -- name: CountBoardCells :many
--- A board's top-level tasks counted by status, column and completion: what a change of its
+-- A board level's entries counted by status, column and completion: what a change of its
 -- workflow moves (work.PlanBoardChange). Trashed entries count, as they move.
 SELECT coalesce(wi.status, '')::text AS status, wi.bucket_id, wi.is_completed, count(*)::int AS count
 FROM work_item wi
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-  AND wi.type = 'TASK' AND wi.parent_id IS NULL
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
 GROUP BY 1, 2, 3
 ORDER BY 1, 2, 3;
 
 -- name: SetWorkItemStatusInColumn :many
--- A workflow made from a board's columns: the top-level tasks without a status standing in a
+-- A workflow made from a board's columns: the board level's entries without a status standing in a
 -- column - or, with no column given, of one completion standing in none - take a status.
 UPDATE work_item wi SET
   status     = sqlc.arg('status')::text,
   updated_at = sqlc.arg('updated_at'),
   version    = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
-  AND wi.type = 'TASK' AND wi.parent_id IS NULL AND wi.status IS NULL
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
+  AND wi.status IS NULL
   AND ((sqlc.narg('bucket_id')::uuid IS NOT NULL AND wi.bucket_id = sqlc.narg('bucket_id')::uuid)
     OR (sqlc.narg('bucket_id')::uuid IS NULL AND wi.bucket_id IS NULL
         AND wi.is_completed = sqlc.arg('is_completed')::boolean))
 RETURNING wi.id, wi.version;
 
 -- name: CompleteWorkItemsInColumn :many
--- Open top-level tasks without a status standing in a board's done column are completed - the
--- done mark moved onto their column (domain-model.md §3.5a).
+-- Open entries of the board level without a status standing in a board's done column are
+-- completed - the done mark moved onto their column (domain-model.md §3.5a).
 UPDATE work_item wi SET
   completion_count = wi.completion_count + 1,
   is_completed = true,
@@ -456,5 +523,6 @@ UPDATE work_item wi SET
   version      = wi.version + 1
 WHERE wi.tenant_id = current_tenant_id() AND wi.collection_id = sqlc.arg('collection_id')::uuid
   AND wi.bucket_id = sqlc.arg('bucket_id')::uuid
-  AND wi.type = 'TASK' AND wi.parent_id IS NULL AND wi.status IS NULL AND NOT wi.is_completed
+  AND wi.type = 'TASK' AND CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END = sqlc.arg('board_level')::text
+  AND wi.status IS NULL AND NOT wi.is_completed
 RETURNING wi.id, wi.version;

@@ -5,6 +5,7 @@ package identity
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -75,6 +77,11 @@ type UpdateAccountPreferences struct {
 	Audit      audit.Sink
 	UnitOfWork persistence.UnitOfWork
 	Clock      clock.Clock
+	// Floor and GateMigration hold INSIGHT out of the stored product lists until the levels'
+	// release gate opens: a pod of the release before refuses every preference write while a list
+	// names a product it does not know. A nil Floor holds nothing back.
+	Floor         persistence.CompatibilityFloor
+	GateMigration int64
 }
 
 // Execute applies the preferences and returns the account.
@@ -111,16 +118,21 @@ func (h UpdateAccountPreferences) Execute(
 		}
 
 		before := account
+		seen, nav, hidden := listOr(cmd.ProductsSeen, before.ProductsSeen),
+			listOr(cmd.NavProducts, before.Nav.Products), listOr(cmd.NavProductsHidden, before.Nav.ProductsHidden)
+		if seen, nav, hidden, err = h.withoutUnreleased(ctx, seen, nav, hidden); err != nil {
+			return err
+		}
 		account, err = account.WithPreferences(domain.Preferences{
 			Locale:                valueOr(cmd.Locale, before.Locale),
 			TimeZone:              valueOr(cmd.TimeZone, before.TimeZone),
 			WeekStart:             valueOr(cmd.WeekStart, before.WeekStart),
 			Celebrations:          valueOr(cmd.Celebrations, celebrationsWord(before.Celebrations)),
 			OnboardingCompletedAt: valueOr(cmd.OnboardingCompletedAt, instantWord(before.OnboardingCompletedAt)),
-			ProductsSeen:          listOr(cmd.ProductsSeen, before.ProductsSeen),
+			ProductsSeen:          seen,
 			Nav: domain.NavPreferences{
-				Products:       listOr(cmd.NavProducts, before.Nav.Products),
-				ProductsHidden: listOr(cmd.NavProductsHidden, before.Nav.ProductsHidden),
+				Products:       nav,
+				ProductsHidden: hidden,
 				HubsHidden:     listOr(cmd.NavHubsHidden, before.Nav.HubsHidden),
 				HubsOrder:      valueOr(cmd.NavHubsOrder, before.Nav.HubsOrder),
 				ContentsMode:   valueOr(cmd.NavContentsMode, before.Nav.ContentsMode),
@@ -155,6 +167,26 @@ func valueOr(given *string, current string) string {
 		return current
 	}
 	return *given
+}
+
+// withoutUnreleased drops INSIGHT from the product lists while the levels' release gate is closed
+// (versioning-release.md §4): a person whose list names it could save no preference on a pod of the
+// release before, which validates every stored list whole.
+func (h UpdateAccountPreferences) withoutUnreleased(ctx context.Context, lists ...[]string) ([]string, []string, []string, error) {
+	if h.Floor != nil {
+		reached, err := h.Floor.Reached(ctx, h.GateMigration)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		if !reached {
+			for i, list := range lists {
+				if slices.Contains(list, string(module.Insight)) {
+					lists[i] = slices.DeleteFunc(slices.Clone(list), func(key string) bool { return key == string(module.Insight) })
+				}
+			}
+		}
+	}
+	return lists[0], lists[1], lists[2], nil
 }
 
 // listOr is valueOr for a list: absent leaves what was there, present replaces it.

@@ -148,13 +148,17 @@ func TestAnIssueTrackersProjectsLandWithTheirConfigurationOnce(t *testing.T) {
 	if n := importedCount(ctx, t, entries, hub.String(), tenant); n != 4 {
 		t.Errorf("entries = %d, want 4", n)
 	}
-	if n := importedCount(ctx, t, `SELECT count(*) FROM work_item WHERE tenant_id = $1 AND title = 'Card payment fails on retry' AND entry_type = 'bug' AND status = 'done' AND is_completed`, tenant); n != 1 {
+	if n := importedCount(ctx, t, `SELECT count(*) FROM work_item WHERE tenant_id = $1 AND title = 'Card payment fails on retry' AND entry_type = 'bug_work_package' AND status = 'done' AND is_completed`, tenant); n != 1 {
 		t.Errorf("the bug's type, status and completion: %d", n)
+	}
+	// UC-WRK-48 check 6: the bug stands under its epic as the work package below it.
+	if n := importedCount(ctx, t, `SELECT count(*) FROM work_item w JOIN work_item e ON e.id = w.parent_id AND e.tenant_id = w.tenant_id WHERE w.tenant_id = $1 AND w.title = 'Card payment fails on retry' AND w.type = 'WORK_PACKAGE' AND e.title = 'Checkout redesign'`, tenant); n != 1 {
+		t.Errorf("the bug under its epic: %d", n)
 	}
 	if n := importedCount(ctx, t, `SELECT count(*) FROM workflow_scheme s JOIN workflow f ON f.tenant_id = s.tenant_id AND f.key = s.workflow_key WHERE s.tenant_id = $1 AND f.key = 'imported_shop' AND jsonb_array_length(f.published->'statuses') = 3`, tenant); n != 1 {
 		t.Errorf("the workflow bound to the collection: %d", n)
 	}
-	if n := importedCount(ctx, t, `SELECT count(*) FROM entry_type WHERE tenant_id = $1 AND key IN ('epic','bug','story','sub_task')`, tenant); n != 4 {
+	if n := importedCount(ctx, t, `SELECT count(*) FROM entry_type WHERE tenant_id = $1 AND key IN ('epic','bug_work_package','story','sub_task')`, tenant); n != 4 {
 		t.Errorf("entry types: %d", n)
 	}
 	// The typed projection the query language ranges over is written by the trigger.
@@ -164,7 +168,7 @@ func TestAnIssueTrackersProjectsLandWithTheirConfigurationOnce(t *testing.T) {
 	if n := importedCount(ctx, t, `SELECT count(*) FROM activity_entry WHERE tenant_id = $1 AND verb = 'item.history_imported' AND change_set->'changed_by'->>'to' = 'Grace Hopper'`, tenant); n != 1 {
 		t.Errorf("the imported history: %d", n)
 	}
-	if n := importedCount(ctx, t, `SELECT count(*) FROM entry_link WHERE tenant_id = $1 AND link_type IN ('blocks','implements')`, tenant); n != 2 {
+	if n := importedCount(ctx, t, `SELECT count(*) FROM entry_link WHERE tenant_id = $1 AND link_type = 'blocks'`, tenant); n != 1 {
 		t.Errorf("links: %d", n)
 	}
 	var key string

@@ -57,45 +57,63 @@ func (h PreviewWorkspaceStructure) Execute(
 		preview = counted
 		return err
 	})
-	if err != nil {
-		return StructurePreview{}, err
-	}
-	preview.Keeping, err = h.readable(ctx, actor, preview.Keeping)
 	return preview, err
 }
 
-// readable leaves out the kept containers the actor does not read, each judged at its own path.
-func (h PreviewWorkspaceStructure) readable(
-	ctx context.Context, actor appshared.ActorContext, kept []KeptOwnValue,
-) ([]KeptOwnValue, error) {
-	if len(kept) == 0 {
-		return kept, nil
+// readableContainers answers which of the containers the actor reads, each judged at its own path,
+// in one batch: a preview counts and names only those (T-36), a private hub above all (ADR-0073).
+func readableContainers(
+	ctx context.Context, reader Reader, actor appshared.ActorContext, action audit.Action, containers []domain.Container,
+) (map[shared.ID]bool, error) {
+	readable := make(map[shared.ID]bool, len(containers))
+	if len(containers) == 0 {
+		return readable, nil
 	}
-	paths := make([][]identity.Scope, 0, len(kept))
-	for _, k := range kept {
-		paths = append(paths, containerPath(k.Container))
+	paths := make([][]identity.Scope, 0, len(containers))
+	for _, container := range containers {
+		paths = append(paths, containerPath(container))
 	}
-	allowed, err := h.Reader.Permitted(ctx, actor, access.Request{
+	allowed, err := reader.Permitted(ctx, actor, access.Request{
 		Permission: service.PermissionRead,
-		Action:     WorkspaceStructurePreviewedAction,
+		Action:     action,
 		TargetType: containerTarget,
 	}, paths)
 	if err != nil {
 		return nil, err
 	}
+	for i, container := range containers {
+		readable[container.ID] = i < len(allowed) && allowed[i]
+	}
+	return readable, nil
+}
+
+// readableKept leaves out the kept containers the actor does not read.
+func readableKept(kept []KeptOwnValue, readable map[shared.ID]bool) []KeptOwnValue {
 	visible := make([]KeptOwnValue, 0, len(kept))
-	for i, k := range kept {
-		if i < len(allowed) && allowed[i] {
+	for _, k := range kept {
+		if readable[k.Container.ID] {
 			visible = append(visible, k)
 		}
 	}
-	return visible, nil
+	return visible
+}
+
+// readableIDs keeps the collections the actor reads, in their order.
+func readableIDs(ids []shared.ID, readable map[shared.ID]bool) []shared.ID {
+	kept := make([]shared.ID, 0, len(ids))
+	for _, id := range ids {
+		if readable[id] {
+			kept = append(kept, id)
+		}
+	}
+	return kept
 }
 
 func (h PreviewWorkspaceStructure) count(
 	ctx context.Context, actor appshared.ActorContext, cmd SetWorkspaceStructureCommand,
 ) (StructurePreview, error) {
 	reading := h.Set.Structure.within(repository.LayerRead)
+	reading.planned = cmd.Planned
 	current, _, err := reading.Workspace(ctx)
 	if err != nil {
 		return StructurePreview{}, err
@@ -148,6 +166,24 @@ func (h PreviewWorkspaceStructure) count(
 		}
 	}
 
+	readable, err := readableContainers(ctx, h.Reader, actor, WorkspaceStructurePreviewedAction, heirs)
+	if err != nil {
+		return StructurePreview{}, err
+	}
+	preview.Keeping = readableKept(preview.Keeping, readable)
+	steps := make([]ladderStep, 0, len(collections))
+	for _, id := range collections {
+		steps = append(steps, ladderStep{
+			collection: id, before: befores[id].Values.Levels, after: afters[id].Values.Levels, uncounted: !readable[id],
+		})
+	}
+	plan, err := h.Set.Apply.plan(ctx, bound.Rank(), steps, cmd.RemovedLevels)
+	if err != nil {
+		return StructurePreview{}, err
+	}
+	preview.Relevel = plan.relevel
+
+	collections = readableIDs(collections, readable)
 	shapes, err := h.Shapes.ShapesIn(ctx, collections, previewEntryCeiling)
 	if err != nil {
 		return StructurePreview{}, err
@@ -170,12 +206,13 @@ func (h PreviewWorkspaceStructure) Descriptor() usecase.Descriptor {
 			"every hub and collection that follows it, before it is made: the levels whose entries " +
 			"would be hidden with how many, the fields whose values would be hidden with on how " +
 			"many entries, the views no longer offered, what would no longer run by itself, and " +
-			"the hubs and collections that keep their own value. Takes what SetWorkspaceStructure " +
+			"the hubs and collections that keep their own value, and per level the ladder leaves out " +
+			"its entries and where removed_levels takes them. Takes what SetWorkspaceStructure " +
 			"takes and refuses what it would refuse. Writes nothing; nothing a change hides is deleted.",
 		SideEffects: "None.",
 		ReadOnly:    true,
 		TokenScope:  workspaceManageScope,
-		Input:       h.Set.Descriptor().Input,
+		Input:       append(h.Set.Descriptor().Input, plannedLevelsField()),
 		Audit: usecase.AuditDeclaration{
 			Action: WorkspaceStructurePreviewedAction, TargetType: workspaceStructureTarget,
 			Severity: audit.SeverityInfo, Required: false,
@@ -192,6 +229,9 @@ func (h PreviewWorkspaceStructure) invoke(
 ) (usecase.Output, error) {
 	cmd, err := workspaceStructureCommandFrom(in)
 	if err != nil {
+		return nil, err
+	}
+	if cmd.Planned, err = plannedLevelsFrom(in); err != nil {
 		return nil, err
 	}
 	preview, err := h.Execute(ctx, actor, cmd)

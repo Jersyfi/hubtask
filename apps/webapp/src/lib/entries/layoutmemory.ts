@@ -76,3 +76,27 @@ export function rememberLayout(
     // A browser that refuses storage keeps the choice for as long as the screen is open.
   }
 }
+
+export const foldedLanesKey = (accountId: string, collectionId: string): string =>
+  `hubtask.lanes.${accountId}.${collectionId}`;
+
+/** The lanes of a collection's board the person folded on this device, by key; none where nothing is kept. */
+export function foldedLanesOf(store: LayoutStore | undefined, accountId: string | undefined, collectionId: string): Record<string, boolean> {
+  if (!store || !accountId) return {};
+  try {
+    const kept: unknown = JSON.parse(store.getItem(foldedLanesKey(accountId, collectionId)) ?? '[]');
+    return Array.isArray(kept) ? Object.fromEntries(kept.filter((each) => typeof each === 'string').map((each: string) => [each, true])) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Keeps which lanes are folded. Silent where storage is refused. */
+export function rememberFoldedLanes(store: LayoutStore | undefined, accountId: string | undefined, collectionId: string, folded: Readonly<Record<string, boolean>>): void {
+  if (!store || !accountId) return;
+  try {
+    store.setItem(foldedLanesKey(accountId, collectionId), JSON.stringify(Object.keys(folded).filter((key) => folded[key])));
+  } catch {
+    // A browser that refuses storage keeps the lanes folded for as long as the screen is open.
+  }
+}

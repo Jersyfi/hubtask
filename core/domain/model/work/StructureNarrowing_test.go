@@ -79,6 +79,20 @@ func TestNarrowingNamesWhatAChangeStopsShowing(t *testing.T) {
 			before: projectStructure(), after: listStructure(),
 			want: Narrowing{Views: []ViewLayout{ViewKanban}},
 		},
+		{
+			name:   "an own level's fields hide a value on its entries, not on the system task's",
+			before: projectStructure(),
+			after: EffectiveStructure{Values: StructureValues{
+				Levels: []Level{{Type: ItemTask, Key: "epic", Children: []string{"task"}, Standalone: true}, {Type: ItemTask}},
+				Fields: map[ItemType]LevelFields{"epic": {Capabilities: []Capability{CapabilityCompletion}}},
+				Views:  projectStructure().Values.Views,
+			}},
+			entries: []EntryShape{
+				{Type: ItemTask, Level: "epic", Holds: []Capability{CapabilityDueDate}},
+				{Type: ItemTask, Holds: []Capability{CapabilityDueDate}},
+			},
+			want: Narrowing{Fields: []FieldNarrowing{{Type: ItemTask, Capability: CapabilityDueDate, Entries: 1}}},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

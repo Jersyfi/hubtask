@@ -15,7 +15,7 @@ checked_by: [core/domain/model/timekeeping/Timekeeping_test.go, core/application
 ## Goal
 
 A person records the time they spend where the work is - on an entry, or on nothing in particular -
-by hand or with one timer that every device shows, without a second tool beside the task manager.
+by hand or with one timer that every device shows, without a second tool beside Hubtask.
 
 ## Story
 

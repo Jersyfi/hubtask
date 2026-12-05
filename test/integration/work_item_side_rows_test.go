@@ -180,7 +180,9 @@ func TestTheSlimEntrysDropLeavesNothingThatNamesTheColumns(t *testing.T) {
 	if columns+triggers+functions+indexes != 0 {
 		t.Errorf("left behind: %d columns, %d triggers, %d functions, %d indexes", columns, triggers, functions, indexes)
 	}
-	if floor != 442 {
-		t.Errorf("the compatibility floor is %d, want 442, the first migration of v0.10.1", floor)
+	// The shared database is a new installation, whose floor the migrator raises to its newest
+	// migration; that 0445 alone sets exactly 442 is TestAnUpgradeKeepsTheFloorItsMigrationsSet's.
+	if floor < 442 {
+		t.Errorf("the compatibility floor is %d, below 442, the first migration of v0.10.1", floor)
 	}
 }

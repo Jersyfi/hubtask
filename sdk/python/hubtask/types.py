@@ -1411,7 +1411,7 @@ class ResealAccepted(TypedDict, total=False):
 
 TodaySection = Literal["OVERDUE", "DUE_TODAY", "REPLY", "TIME", "APPROVALS", "COLLECTIONS", "NEWS", "INBOX", "RECENT"]
 
-Module = Literal["WORKFLOWS", "PLANNING", "KNOWLEDGE", "POSTS", "WHITEBOARD", "SERVICE_DESK", "ASSETS", "TIME", "GOALS", "AGENTS"]
+Module = Literal["WORKFLOWS", "PLANNING", "KNOWLEDGE", "POSTS", "WHITEBOARD", "SERVICE_DESK", "ASSETS", "TIME", "GOALS", "INSIGHT", "AGENTS"]
 
 class OwnSettings(TypedDict, total=False):
     data: Required[list[dict[str, Any]]]
@@ -1515,6 +1515,7 @@ class PlanScheduleEntry(TypedDict, total=False):
     done: Required[bool]
     due_only: bool
     release_id: str | None
+    level: str | None
 
 class PlanDependency(TypedDict, total=False):
     link_id: Required[str]
@@ -1908,6 +1909,7 @@ class AgentModelChange(TypedDict, total=False):
     retired: bool
 
 class AgentPolicy(TypedDict, total=False):
+    """What each class of an agent's acts does. Where Agents' option *Every act approved* is in use at the act's place - its hub, else the workspace's standard set - every act but a read waits for a person, whatever `reversible` says; `NEVER` stays refused."""
     read: Literal["ALLOW"]
     reversible: Literal["ALLOW", "NOTIFY", "APPROVAL", "NEVER"]
     irreversible: Literal["APPROVAL", "NEVER"]
@@ -2321,6 +2323,7 @@ class SprintClosure(TypedDict, total=False):
 
 class SprintBacklog(TypedDict, total=False):
     data: Required[list[dict[str, Any]]]
+    groups: list[dict[str, Any]]
 
 class Velocity(TypedDict, total=False):
     unit: Required[Literal["POINTS", "HOURS"]]
@@ -2907,6 +2910,63 @@ class WorkflowPicture(TypedDict, total=False):
     initial: Required[str]
     steps: Required[list[dict[str, Any]]]
 
+class Level(TypedDict, total=False):
+    """A level of the workspace: a rung entries stand on, of one shape, at one place of the workspace's rank order."""
+    key: Required[str]
+    system: Required[bool]
+    shape: Required["ItemType"]
+    name: Required[str | None]
+    plural_name: Required[str | None]
+    translations: Required["LevelTranslations"]
+    icon: Required[str]
+    rank: int
+    position: int
+    children: Required[list[str]]
+    standalone: Required[bool]
+    nests: Required[int]
+    board: Required[bool]
+    hub_id: Required[str | None]
+    archived: Required[bool]
+    version: Required[int]
+
+LevelTranslations = dict[str, Any]
+
+class LevelCreate(TypedDict, total=False):
+    key: Required[str]
+    shape: Required["ItemType"]
+    name: Required[str]
+    plural_name: str
+    translations: "LevelTranslations"
+    icon: Required[str]
+    position: int
+    children: list[str]
+    standalone: bool
+    nests: int
+    board: bool
+    hub_id: str
+
+class LevelChange(TypedDict, total=False):
+    """JSON Merge Patch. `key`, `shape` and `hub_id` are fixed once made."""
+    name: str | None
+    plural_name: str | None
+    translations: "LevelTranslations"
+    icon: str
+    position: int
+    children: list[str]
+    standalone: bool
+    nests: int
+    board: bool
+    archived: bool
+
+class LevelList(TypedDict, total=False):
+    data: Required[list["Level"]]
+    page: "PageInfo"
+    release_waiting: Required[bool]
+
+class LevelChangePreview(TypedDict, total=False):
+    parents_broken: Required[int]
+    ladders_broken: Required[int]
+
 class EntryType(TypedDict, total=False):
     """A kind of entry a workspace names on one level - a bug, a feature, a purchase, an inventory object - with its icon, its colour and the behaviours of its entries."""
     key: Required[str]
@@ -2929,6 +2989,7 @@ class EntryType(TypedDict, total=False):
     form: "EntryForm"
     hub_id: str | None
     copied_from: str | None
+    level_key: str | None
 
 class EntryForm(TypedDict, total=False):
     """A type's one layout and logic. Fields are named by `title`, `notes`, `due_date`, `start_at` or `custom_fields.<key>`, in the order an editor shows them. A channel may only narrow the form: close itself for creating the type, hide fields and preset them."""
@@ -2988,6 +3049,7 @@ class EntryTypeCreate(TypedDict, total=False):
     allowed_children: list[str]
     position: int
     hub_id: str
+    level_key: str
 
 class EntryTypeCopy(TypedDict, total=False):
     hub_id: Required[str]
@@ -3119,6 +3181,9 @@ class ModuleReach(TypedDict, total=False):
     on: Required[bool]
     people: Required[int]
     rules: int
+    option: str
+    collection_id: str
+    held: list[dict[str, Any]]
 
 class CustomFieldReach(TypedDict, total=False):
     field_id: Required[str]
@@ -3232,6 +3297,8 @@ class ConfigTemplate(TypedDict, total=False):
     created_at: Required[str]
     taken_version: int | None
     update_available: Required[bool]
+    requires_floor: int | None
+    update_waiting: bool
     workspace_first: bool
     hub_document: "ConfigDocument" | Any
     collection_document: "ConfigDocument" | Any
@@ -3262,10 +3329,11 @@ class ConfigTemplatePlanRequest(TypedDict, total=False):
     take: list[str]
     answers: dict[str, Any]
     samples: bool
+    add_only: bool
 
 class ConfigUpgradeChange(TypedDict, total=False):
     path: Required[str]
-    state: Required[Literal["TAKE", "CONFLICT"]]
+    state: Required[Literal["TAKE", "CONFLICT", "KEPT"]]
     removed: Required[bool]
     base: Any
     ours: Any
@@ -3282,6 +3350,8 @@ class ConfigTemplatePlan(TypedDict, total=False):
     reach: list["ConfigReach"]
     counts: Required["ConfigCounts"]
     template: Required[str]
+    relevel: Required[list[dict[str, Any]]]
+    adds: Required[list[dict[str, Any]]]
     hub_id: str | None
     collection_id: str | None
     from_version: int | None
@@ -3298,17 +3368,51 @@ class ModuleState(TypedDict, total=False):
     source: Required["SettingSource"]
     locked_by: "SettingSource"
     locked_by_person: str
+    options: list["ModuleOption"]
+    hubs_using: int
+    bundle: str | None
 
 class ModuleList(TypedDict, total=False):
     modules: Required[list["ModuleState"]]
 
 class ModulesOn(TypedDict, total=False):
     modules_on: Required[list["Module"]]
+    options_on: list[str]
 
 class ModuleSwitch(TypedDict, total=False):
     switch: Required[Literal["ON", "OFF", "INHERIT"]]
     hub_id: str
     hub_ids: list[str]
+
+ModuleOptionValue = Literal["ON", "AVAILABLE", "OFF"]
+
+class ModuleOption(TypedDict, total=False):
+    module: Required["Module"]
+    option: Required[str]
+    setting: Required[str]
+    kind: Required[Literal["CHOICE", "FLAG"]]
+    collection: Required[bool]
+    hub_alone: bool
+    standard: Required[bool]
+    needs: Required[list[str]]
+    value: Required["ModuleOptionValue" | bool]
+    on: Required[bool]
+    source: Required["SettingSource"]
+    locked_by: "SettingSource"
+    locked_by_person: str
+    storable: list["ModuleOptionValue"]
+
+class ModuleOptionList(TypedDict, total=False):
+    data: Required[list["ModuleOption"]]
+
+class ModuleOptionSwitch(TypedDict, total=False):
+    value: Required[Literal["ON", "AVAILABLE", "OFF", "INHERIT"]]
+    hub_id: str
+    collection_id: str
+    hub_ids: list[str]
+
+class ModuleStandardSet(TypedDict, total=False):
+    options: Required[dict[str, Any]]
 
 PlanFeature = Literal["AUTOMATION_RULES", "WEBHOOKS", "OWN_SIGN_IN_PROVIDERS"]
 
@@ -3929,6 +4033,8 @@ CompletionPolicy = Literal["MANUAL", "ROLLUP"]
 class StructureSettings(TypedDict, total=False):
     """How much structure a hub or collection has: nine settings. Answered whole wherever a structure is in force; a write sends only the settings it changes. Every value is held inside what this installation offers (`/meta/capabilities`, `item_types`): a value that would widen it is refused with `capability_not_supported`. `completion` and `automation` are applied by the server; `levels` and `fields` say what a client offers; `counts` the server counts and a client draws; `entry_types` the server holds every write to and a client offers; `views`, `capture` and `celebration` are applied by clients, and the server stores and answers them."""
     levels: list["StructureLevel"]
+    ladder: list["LadderLevel"]
+    board_placing: bool
     fields: dict[str, Any]
     views: "StructureViews"
     counts: "StructureCounts"
@@ -3942,6 +4048,20 @@ class StructureLevel(TypedDict, total=False):
     type: Required["ItemType"]
     name: str | None
     done_name: str | None
+
+class LadderLevel(TypedDict, total=False):
+    """One level of a place's ladder: a level of the workspace (`GET /levels`) and what the ladder says of it here. A write that leaves `children` out takes the level's own children among the ladder's levels; where no level stands alone, the first does."""
+    key: Required[str]
+    shape: Required["ItemType"]
+    name: str | None
+    plural_name: str | None
+    done_name: str | None
+    children: list[str]
+    standalone: bool
+    nests: int
+    board: bool
+    fields: "StructureLevelFields"
+    entry_types: list[str]
 
 class StructureLevelFields(TypedDict, total=False):
     capabilities: Required[list[str]]
@@ -3964,9 +4084,11 @@ class StructureChange(TypedDict, total=False):
     settings: "StructureSettings"
     reset: list["StructureSettingName"]
     narrowing: Literal["HIDE", "FLATTEN"]
+    removed_levels: dict[str, Any]
 
 class StructurePreview(TypedDict, total=False):
     """What a change of structure would stop showing. Nothing it names is deleted by the change: hidden entries and values stay stored and come back when the structure offers them again. Trashed entries are not counted."""
+    relevel: Required[list[dict[str, Any]]]
     flatten: Required[dict[str, Any]]
     narrows: Required[bool]
     levels: Required[list[dict[str, Any]]]
@@ -3983,7 +4105,32 @@ class WorkspaceStructureChange(TypedDict, total=False):
     reset: list["StructureSettingName"]
     locks: list[str]
     default_preset: Literal["LIST", "TASKS", "PROJECT", "FLOW"] | None
+    removed_levels: dict[str, Any]
     default_preset_id: str | None
+
+class StructurePreviewChange(TypedDict, total=False):
+    """The body `PATCH /containers/{containerId}/structure` takes, and the levels a change made in the same step creates before it."""
+    preset: Literal["LIST", "TASKS", "PROJECT", "FLOW"]
+    preset_id: str
+    settings: "StructureSettings"
+    reset: list["StructureSettingName"]
+    narrowing: Literal["HIDE", "FLATTEN"]
+    removed_levels: dict[str, Any]
+    planned_levels: "PlannedLevels"
+
+class WorkspaceStructurePreviewChange(TypedDict, total=False):
+    """The body `PATCH /tenant/structure` takes, and the levels a change made in the same step creates before it."""
+    preset: Literal["LIST", "TASKS", "PROJECT", "FLOW"]
+    preset_id: str
+    settings: "StructureSettings"
+    reset: list["StructureSettingName"]
+    locks: list[str]
+    default_preset: Literal["LIST", "TASKS", "PROJECT", "FLOW"] | None
+    removed_levels: dict[str, Any]
+    default_preset_id: str | None
+    planned_levels: "PlannedLevels"
+
+PlannedLevels = list[dict[str, Any]]
 
 StructureSettingName = Literal["levels", "fields", "views", "counts", "completion", "capture", "celebration", "automation", "entry_types"]
 
@@ -4367,6 +4514,7 @@ class JumbleEntry(TypedDict, total=False):
     attachments: Required[list[str]]
     status: Required[Literal["NEW", "PROCESSED", "DISMISSED"]]
     target_item_id: str | None
+    target_page_id: str | None
     received_at: Required[str]
     settled_at: str | None
     meant_for_kind: Literal["COLLECTION", "ITEM"]
@@ -4564,6 +4712,13 @@ class JumbleEntryConvert(TypedDict, total=False):
     bucket_id: str
     title: str
     type: Literal["TASK", "WORK_PACKAGE", "ACTIVITY"]
+    level: str
+    parent_id: str
+
+class JumbleEntryFile(TypedDict, total=False):
+    """The hub the entry is filed in as a note, and what the note is called."""
+    hub_id: Required[str]
+    title: str
 
 class JumbleEntryPage(TypedDict, total=False):
     data: Required[list["JumbleEntry"]]
@@ -4782,6 +4937,7 @@ class DataFeedEntry(TypedDict, total=False):
     Id: Required[str]
     Number: Required[int]
     Level: Required[Literal["TASK", "WORK_PACKAGE", "ACTIVITY"]]
+    LevelKey: Required[str]
     EntryType: str | None
     Title: Required[str]
     Status: str | None
@@ -4792,6 +4948,7 @@ class DataFeedEntry(TypedDict, total=False):
     AssigneeId: str | None
     CollectionId: Required[str]
     ParentId: str | None
+    PartOfId: str | None
     CreatedAt: Required[str]
     UpdatedAt: Required[str]
 
@@ -4929,6 +5086,7 @@ class ItemAttachments(TypedDict, total=False):
 class WorkItem(TypedDict, total=False):
     id: Required[str]
     type: Required["ItemType"]
+    level: str
     entry_type: str
     status: str | None
     collection_id: Required[str]
@@ -4969,6 +5127,40 @@ class WorkItem(TypedDict, total=False):
     version: Required[int]
     children: list["WorkItem"]
     hidden: "EntryHidden"
+    part_of: "EntryParentRef" | Any
+    progress: "EntryProgress"
+    parts_in: "EntryPartsIn"
+    estimate: "Estimate"
+    matched: bool
+    rollup: dict[str, Any]
+    rollup_truncated: bool
+
+class EntryParentRef(TypedDict, total=False):
+    """An entry's parent in another place, as the reader may see it. A parent that is not there or out of reach reads alike: `available: false` and nothing else."""
+    id: str
+    available: Required[bool]
+    title: str
+    collection_id: str
+    hub_id: str
+    type: "ItemType"
+    level: str
+    status: str | None
+    is_completed: bool
+    trashed: bool
+    hidden: bool
+    progress: "EntryProgress"
+    rollup: dict[str, Any]
+    rollup_truncated: bool
+
+class EntryPartsIn(TypedDict, total=False):
+    """The hubs an entry's parts in other places stand in, neither archived nor trashed, as the reader may see them. Only on a list or a query with `expand=parts_in`, and only on an entry that has parts; absent otherwise."""
+    hubs: Required[list[dict[str, Any]]]
+    others: Required[int]
+
+class EntryProgress(TypedDict, total=False):
+    """How many of the entry's children in the tree and its parts in other places, one level down, neither archived nor trashed, are done - counting only those the reader may read. Computed at the read, never stored or synchronised. On a read of one entry and on the parts `listEntryParts` answers."""
+    done: Required[int]
+    total: Required[int]
 
 class EntryHidden(TypedDict, total=False):
     """What the entry's collection does not show of it. A collection's structure (its levels and fields) may offer less than the entry holds; nothing is deleted when it does. The entry and every value stay stored, are answered here as they are, and writing them is refused with `capability_not_supported` until the collection offers them again."""
@@ -4976,11 +5168,25 @@ class EntryHidden(TypedDict, total=False):
     capabilities: Required[list[str]]
     below: Required[int]
 
+class NoteEntryCreate(TypedDict, total=False):
+    """Where an entry made from a note goes."""
+    collection_id: Required[str]
+    parent_id: str
+    level: str
+    type: "ItemType"
+
+class EntryNoteCreate(TypedDict, total=False):
+    """Where a note about an entry goes, and its title."""
+    hub_id: str
+    title: str
+
 class WorkItemCreate(TypedDict, total=False):
     type: Required["ItemType"]
+    level: str
     entry_type: str
     collection_id: str
     parent_id: str | None
+    part_of_id: str | None
     title: Required[str]
     amount: str | None
     notes: str | None
@@ -5059,6 +5265,8 @@ class ItemQuery(TypedDict, total=False):
     page: dict[str, Any]
     include_archived: bool
     include_trashed: bool
+    with_ancestors: bool
+    rollup: list[dict[str, Any]]
     count: Literal["none", "estimated", "exact"]
 
 class ItemExport(TypedDict, total=False):
@@ -5086,6 +5294,7 @@ class ItemExportDocument(TypedDict, total=False):
 class ItemQueryGroup(TypedDict, total=False):
     """One column of a grouped result. Its `page` continues this group and nothing else: a client pages a column by asking again for that column - the key as a filter, this cursor as the cursor."""
     key: Required[str | None]
+    head: "EntryParentRef" | Any
     count: Required[int | None]
     data: Required[list["WorkItem"]]
     page: Required["PageInfo"]
@@ -5094,12 +5303,14 @@ class ItemQueryResult(TypedDict, total=False):
     """`data` carries the rows of an ungrouped query and `groups` those of a grouped one. Both are always present, so that a client reads them unconditionally; the one that does not apply is empty. `page` is the walk of an ungrouped query - a grouped one has no single walk, so it then reports no successor and each group carries its own."""
     data: Required[list["WorkItem"]]
     groups: Required[list["ItemQueryGroup"]]
+    groups_page: "PageInfo"
+    week: dict[str, Any]
     page: Required["PageInfo"]
     total: Required[int | None]
 
 class BulkOperation(TypedDict, total=False):
     """One operation of a bulk: which of the single-entry operations to carry out, on which entry, with the body that operation takes on its own."""
-    op: Required[Literal["CREATE_ITEM", "UPDATE_ITEM", "COMPLETE_ITEM", "REOPEN_ITEM", "MOVE_ITEM", "TRASH_ITEM", "RESTORE_ITEM", "ADD_LABEL", "REMOVE_LABEL", "ASSIGN", "TAKE_STEP"]]
+    op: Required[Literal["CREATE_ITEM", "UPDATE_ITEM", "COMPLETE_ITEM", "REOPEN_ITEM", "MOVE_ITEM", "TRASH_ITEM", "RESTORE_ITEM", "ADD_LABEL", "REMOVE_LABEL", "ASSIGN", "TAKE_STEP", "CHANGE_LEVEL", "SET_PART_OF"]]
     item_id: str
     payload: dict[str, Any]
 
@@ -5753,7 +5964,7 @@ class ActivityEntry(TypedDict, total=False):
 
 class TrashEntry(TypedDict, total=False):
     """One deletion, as the trash lists it. A projection rather than the object: it carries what the view shows and what restoring it needs, and reading the entry back in full is a second request to the object's own endpoint."""
-    kind: Required[Literal["CONTAINER", "ITEM", "PAGE", "WHITEBOARD"]]
+    kind: Required[Literal["CONTAINER", "ITEM", "PAGE", "WHITEBOARD", "GOAL", "DASHBOARD", "SPRINT", "RELEASE", "TIME_RECORD"]]
     id: Required[str]
     trash_batch_id: Required[str]
     deleted_at: Required[str]
@@ -6211,6 +6422,13 @@ class PageCover(TypedDict, total=False):
 
 class PageMove(TypedDict, total=False):
     parent_id: str
+    after_id: str
+
+class WhiteboardMoveToHub(TypedDict, total=False):
+    target_hub_id: Required[str]
+
+class PageMoveToHub(TypedDict, total=False):
+    target_hub_id: Required[str]
     after_id: str
 
 class PageVerify(TypedDict, total=False):
@@ -6780,6 +6998,17 @@ class ConfigurationItemList(TypedDict, total=False):
     data: Required[list["ConfigurationItem"]]
     next: str | None
 
+class CiExport(TypedDict, total=False):
+    format: Required[Literal["CSV", "JSON"]]
+    class_key: str
+    include_retired: bool
+
+class CiExportDocument(TypedDict, total=False):
+    generated_at: Required[str]
+    count: Required[int]
+    truncated: Required[bool]
+    rows: Required[list["ConfigurationItem"]]
+
 ConfigurationItemCreate = TypedDict("ConfigurationItemCreate", {
     "class": Required[str],
     "name": Required[str],
@@ -7128,6 +7357,18 @@ class CiAttachments(TypedDict, total=False):
     """The files one object holds. Returned by attaching and detaching rather than the object itself: neither touches the object's own row or version."""
     ci_id: Required[str]
     media_ids: Required[list[str]]
+
+class ObjectHistoryPage(TypedDict, total=False):
+    data: Required[list["ObjectHistoryStep"]]
+    page: Required["PageInfo"]
+
+class ObjectHistoryStep(TypedDict, total=False):
+    """One act on an object that keeps no history of its own, as its audit entry recorded it: the action, who acted and when, and the fields it changed, masked as the entry holds them. The request's context, the outcome and the hash stay with the trail."""
+    id: Required[str]
+    action: Required[str]
+    actor: Required[dict[str, Any]]
+    occurred_at: Required[str]
+    changes: Required[list[dict[str, Any]]]
 
 class CiHistoryPage(TypedDict, total=False):
     data: Required[list["CiHistoryStep"]]

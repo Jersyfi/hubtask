@@ -60,3 +60,22 @@ func NewJumbleEntryConverted(
 	return NewEnvelope(id, JumbleEntryConverted, entry.TenantID,
 		JumbleEntrySubject(entry.ID), actor, occurredAt, cause, payload)
 }
+
+// NewJumbleEntryFiled announces that an entry became a note in a hub and was settled. The payload
+// names the entry, the note and its hub - no captured text (rule 10).
+func NewJumbleEntryFiled(
+	id shared.ID, entry jumble.Entry, hubID shared.ID,
+	actor Actor, occurredAt time.Time, cause Cause,
+) (Envelope, error) {
+	if entry.Status != jumble.StatusProcessed || entry.TargetPageID.IsZero() || hubID.IsZero() {
+		return Envelope{}, shared.ErrInternal.WithDetail("events.jumble_entry_not_filed")
+	}
+	payload := map[string]any{
+		"id":             entry.ID.String(),
+		"channel":        entry.Channel.String(),
+		"target_page_id": entry.TargetPageID.String(),
+		"hub_id":         hubID.String(),
+	}
+	return NewEnvelope(id, JumbleEntryFiled, entry.TenantID,
+		JumbleEntrySubject(entry.ID), actor, occurredAt, cause, payload)
+}

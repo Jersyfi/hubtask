@@ -17,6 +17,7 @@ import { sharedChromium } from './browser.mjs';
 import { pressArea } from './press.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, BUCKETS, COLLECTION, HUB, ITEMS, LABELS, MANIFEST, PAGE, signedIn, openSettings, viewBar, chooseView, newInHead, openNewCollection, kindChoice } from './fixture.mjs';
+import { choose, chosenValue } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -86,9 +87,9 @@ test('chromium: 1280 px — the head, the menu in three groups, and every dialog
       .catch(async () => assert.fail(`${item}: focus did not return to the menu but sits on ${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))}`));
   }
 
-  // The daily ways: ＋ in the view bar saves a view, the faces open the people.
-  await viewBar(page).getByRole('button', { name: 'Save this view…' }).click();
-  await page.locator('dialog[open]').getByRole('heading', { name: /Save this view/ }).waitFor({ timeout: 5_000 });
+  // The daily ways: ＋ in the view bar adds a view, the faces open the people.
+  await viewBar(page).getByRole('button', { name: 'Add a view' }).click();
+  await page.getByRole('dialog', { name: 'Add a view' }).waitFor({ timeout: 5_000 });
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'People' }).click();
   await page.locator('dialog[open]').getByRole('heading', { name: /People/ }).waitFor({ timeout: 5_000 });
@@ -123,7 +124,7 @@ test('chromium: 1280 px — the head, the menu in three groups, and every dialog
   await tools.getByRole('button', { name: 'View' }).click();
   const panel = page.locator('[data-view-panel]');
   await panel.waitFor({ state: 'visible', timeout: 5_000 });
-  await panel.getByLabel('Sort by').selectOption('title');
+  await choose(panel.getByLabel('Sort by'), 'title');
   await tools.getByRole('button', { name: 'View · 1 changed' }).waitFor({ timeout: 5_000 });
   await page.keyboard.press('Escape');
 
@@ -146,7 +147,7 @@ test('chromium: 1280 px — *Settings…* opens the settings as a page, a sectio
   const sections = page.getByRole('navigation', { name: 'Parts of the structure' });
   // The sections arrive with the place's modules: read them once the last one stands.
   await sections.getByRole('link', { name: /^People( |$)/u }).waitFor({ timeout: 5_000 });
-  assert.deepEqual((await sections.locator('a .label').allTextContents()).map((each) => each.trim()), ['General', 'Templates and presets', 'Types & forms', 'Fields', 'Labels', 'Entry templates', 'Workflow', 'Views', 'Rules', 'Completion and assignment', 'People']);
+  assert.deepEqual((await sections.locator('a .label').allTextContents()).map((each) => each.trim()), ['General', 'Templates and presets', 'Types & forms', 'Fields', 'Labels', 'Entry templates', 'Workflow', 'Views', "From this hub's products", 'Rules', 'Completion and assignment', 'People']);
   assert.equal(await sections.getByRole('link', { name: /^General( |$)/u }).getAttribute('aria-current'), 'page');
   // *General* is the edit dialog's fields, in place.
   await page.locator('[data-place-general]').getByRole('textbox', { name: 'Collection name' }).waitFor({ timeout: 5_000 });
@@ -313,7 +314,7 @@ test('chromium: 1280 px — the hub: create a collection primary, import beside 
   const made = page.getByRole('group', { name: 'Create' });
   await made.locator('[data-kind="collection"]').first().waitFor({ timeout: 5_000 });
   assert.equal(await page.getByRole('menu').count(), 0, 'a menu of its own beside Create');
-  assert.equal(await made.getByRole('combobox', { name: 'Where it is made' }).inputValue(), `h:${HUB.id}`);
+  assert.equal(await chosenValue(made.getByRole('combobox', { name: 'Where it is made' })), `h:${HUB.id}`);
   await page.keyboard.press('Escape');
   await made.waitFor({ state: 'hidden', timeout: 5_000 });
   assert.equal(await page.getByRole('main').getByRole('button', { name: /Import/ }).count(), 0, 'import beside the head as well as in its menu');

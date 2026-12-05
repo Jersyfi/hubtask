@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"slices"
 	"testing"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
@@ -28,7 +29,9 @@ type placesCatalogue struct {
 	tolerance map[string]map[string]any
 	// prefixes are the collections' key prefixes, as GetContainer answers them.
 	prefixes map[string]string
-	written  map[string][]usecase.Input
+	// options are ListModuleOptions' rows by collection and product.
+	options map[string]map[string][]any
+	written map[string][]usecase.Input
 }
 
 func (c placesCatalogue) Invoke(ctx context.Context, name string, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
@@ -56,7 +59,9 @@ func (c placesCatalogue) Invoke(ctx context.Context, name string, actor appshare
 			return usecase.Output(row), nil
 		}
 		return usecase.Output{"source": "WORKSPACE", "time_tolerance_days": nil, "locked_by": nil}, nil
-	case "SetPlanTolerance", "SetContainerStructure", "RenameContainer":
+	case "ListModuleOptions":
+		return usecase.Output{"data": c.options[in.String("collection_id")][in.String("module")]}, nil
+	case "SetPlanTolerance", "SetContainerStructure", "RenameContainer", "SetModuleOption":
 		c.written[name] = append(c.written[name], maps.Clone(in))
 		return usecase.Output{}, nil
 	}
@@ -356,5 +361,36 @@ func TestAFieldsNameTravelsAndIsChangedInPlace(t *testing.T) {
 	changed := f.world.inputs["UpdateCustomField"]
 	if len(changed) != 1 || changed[0]["name"] != "How bad" {
 		t.Errorf("the field was changed with %v, defined with %v", changed, f.world.inputs["DefineCustomField"])
+	}
+}
+
+// A CALCULATED field is defined after the fields of the same document, which its formula may read:
+// DefineCustomField compiles the formula against the fields that exist, and in the order of their
+// keys scaled agile's cost of delay came before two of its inputs (fields.formula_invalid).
+func TestACalculatedFieldIsDefinedAfterTheFieldsItReads(t *testing.T) {
+	f := newFixture()
+	f.world.fields = map[string]map[string]any{}
+	document := map[string]any{"fields": map[string]any{
+		"feature_business_value":   map[string]any{"name": "Business value", "kind": "NUMBER"},
+		"feature_cost_of_delay":    map[string]any{"name": "Cost of delay", "kind": "CALCULATED", "formula": "entry.custom_fields.feature_business_value + entry.custom_fields.feature_risk_reduction"},
+		"feature_risk_reduction":   map[string]any{"name": "Risk reduction", "kind": "NUMBER"},
+		"feature_time_criticality": map[string]any{"name": "Time criticality", "kind": "NUMBER"},
+	}}
+	in := usecase.Input{"document": document, "mode": "MERGE"}
+	plan := invoke(t, PlanConfig{f.desk}.Descriptor(), person, in)
+	if plan["plan_hash"] == nil {
+		t.Fatalf("plan %v", plan)
+	}
+	in["plan_hash"], in["acknowledge"] = plan["plan_hash"], true
+	if applied := invoke(t, ApplyConfig{f.desk}.Descriptor(), person, in); applied["state"] != "APPLIED" {
+		t.Fatalf("not applied: %v", applied)
+	}
+	var keys []any
+	for _, defined := range f.world.inputs["DefineCustomField"] {
+		keys = append(keys, defined["key"])
+	}
+	want := []any{"feature_business_value", "feature_risk_reduction", "feature_time_criticality", "feature_cost_of_delay"}
+	if !slices.Equal(keys, want) {
+		t.Errorf("the fields were defined in the order %v, want %v", keys, want)
 	}
 }

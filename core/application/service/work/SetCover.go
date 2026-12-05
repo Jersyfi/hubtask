@@ -514,8 +514,8 @@ func (h SetCover) Descriptor() usecase.Descriptor {
 		Name:       SetCoverName,
 		Summary: "Puts a cover on an entry: a colour token from the design system's vocabulary, or " +
 			"an image by its media identifier - exactly one of the two, matching the kind. Only a " +
-			"type whose profile carries COVER has one, which by default is a task and neither a " +
-			"work package nor an activity. An image has to be a READY media object staged as a " +
+			"type whose profile carries COVER has one, which by default is an entry of the work shape " +
+			"and neither a part nor a step. An image has to be a READY media object staged as a " +
 			"cover in this workspace. Replacing a cover is this call again; the displaced image " +
 			"loses a reference and is reclaimed once nothing points at it. Idempotent: the same " +
 			"cover again succeeds and announces nothing.",

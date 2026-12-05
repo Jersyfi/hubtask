@@ -804,7 +804,7 @@ WHERE tenant_id = current_tenant_id() AND owner_id = $1 AND sharing = 'PRIVATE'
 `
 
 // A PRIVATE dashboard is seen by its owner alone; a shared one is the workspace's and keeps a bare
-// owner reference.
+// owner reference. A trashed one goes too: the trash keeps nothing of the person longer.
 func (q *Queries) DeletePrivateDashboardsOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deletePrivateDashboardsOfAccount, accountID)
 	if err != nil {

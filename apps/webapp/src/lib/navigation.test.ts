@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { SOURCE } from './i18n/source.ts';
 import GERMAN from '../../../../locales/de.json' with { type: 'json' };
 import { ADMINISTRATION, DESTINATIONS, INSTANCE, KEEPING, MORE_CODE, PRODUCTS, TRASH, account, administration, administrationFor, bar, currentDestination, currentRow, firstScreen, installationPlace, instanceSection, leftToWebApp, primary, products, workspaceBand, HUB_TOOLS, hubTools, switchPath, toolOf, toolPath } from './navigation.ts';
-import { SECTION_OPEN_AT_FIRST, contentsCount, contentsTree, figureCount, foot, forYou, levelOf, navHubs, navProducts, orderHubs, withHidden, placedIndex, queuePath, queueRows, viewStarPath, type LevelRoute, type NavLevel } from './sidebar.ts';
+import { SECTION_OPEN_AT_FIRST, asNotes, contentsCount, contentsTree, figureCount, foot, forYou, levelOf, navHubs, navProducts, orderHubs, withHidden, placedIndex, queuePath, queueRows, viewStarPath, type LevelRoute, type NavLevel } from './sidebar.ts';
 import { ROUTES, movedTo } from './routes.ts';
 import { resolve } from './router.ts';
 
@@ -63,7 +63,7 @@ test('nothing is in two bands, and nothing is outside one', () => {
 // user-experience.md §2.1: for every module with a home, on draws exactly one products row in the
 // column, the drawer and the phone's *More* (all three draw `products`), off draws none.
 test('a product is one row of the products band where its module is on, and none where it is off', () => {
-  const keys = ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'TIME', 'GOALS', 'AGENTS'];
+  const keys = ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'TIME', 'GOALS', 'INSIGHT', 'AGENTS'];
   assert.deepEqual(PRODUCTS.map((row) => row.module), keys.filter((key) => key !== 'WORKFLOWS'), 'the band is not in Module.Keys() order');
   assert.deepEqual(products({ modulesOn: [] }), [], 'a household with nothing on sees a products row');
   assert.deepEqual(products({}), []);
@@ -131,12 +131,20 @@ test('capture is an act in the primary group, drawn only where asked, between Se
   assert.deepEqual(capture?.routes, []);
 });
 
-// UC-SVC-09 check 1, user-experience.md §2.1: what waits for the reader's yes is a place of the
-// column where the service desk is on, and the drawer's on a phone.
-test('the approvals are a place only where the service desk is on', () => {
+// UC-SVC-09 checks 1 and 7, UC-WRK-50 check 15: what waits for the reader's yes is a place of the column
+// where Workflows is on and a hub uses its option Approvals, with or without the service desk, and the drawer's on a phone.
+test('the approvals are a place where Workflows is on, without the service desk', () => {
   assert.ok(!primary({ hasJumble: true }).some((destination) => destination.id === 'approvals'));
-  assert.deepEqual(primary({ hasJumble: true, modulesOn: ['SERVICE_DESK'] }).map((destination) => destination.id), ['workspace', 'search', 'jumble', 'approvals']);
+  assert.ok(!primary({ hasJumble: true, modulesOn: ['SERVICE_DESK'] }).some((destination) => destination.id === 'approvals'), 'the desk alone carries the approvals');
+  assert.deepEqual(primary({ hasJumble: true, modulesOn: ['WORKFLOWS'], optionsOn: ['workflows.approvals'] }).map((destination) => destination.id), ['workspace', 'search', 'jumble', 'approvals']);
+  assert.ok(!primary({ hasJumble: true, modulesOn: ['WORKFLOWS'], optionsOn: [] }).some((destination) => destination.id === 'approvals'), 'no hub uses Approvals');
   assert.ok(!bar({ hasJumble: true }).some((destination) => destination.id === 'approvals'), 'the bar carries the approvals');
+});
+
+// UC-DOC-19 check 2: the reader's own notes are no row of the navigation, on any level.
+test('My notes is no place of the navigation', () => {
+  assert.ok(!primary({ hasJumble: true }).some((destination) => destination.id === 'notes'));
+  assert.ok(!bar({ hasJumble: true }).some((destination) => destination.id === 'notes'), 'the bar carries My notes');
 });
 
 test('the search exists once', () => {
@@ -154,8 +162,12 @@ test('the account menu holds only what is about the person', () => {
   assert.equal(rows().includes('entry-types'), false);
   assert.equal(rows(['WORKFLOWS']).includes('entry-types'), true);
   // UC-GOL-01 check 9: the goals row stays current on each of their pages.
-  for (const name of ['goals', 'goal', 'goal-results', 'portfolio', 'dashboard']) {
+  for (const name of ['goals', 'goal', 'goal-results', 'portfolio']) {
     assert.equal(currentDestination({ name, area: 'end-user' }), 'goals');
+  }
+  // UC-WRK-50 check 15: the dashboards are Insight's, not Goals'.
+  for (const name of ['insight', 'dashboard']) {
+    assert.equal(currentDestination({ name, area: 'end-user' }), 'insight');
   }
 });
 
@@ -245,7 +257,7 @@ test('the administration is grouped in the suite\u2019s six groups (configuratio
   const of = (id: string) => ADMINISTRATION.find((group) => group.id === id)?.rows.map((row) => row.id);
   assert.deepEqual(of('back'), ['back', 'overview']);
   // The desk's, the assets', time's and the agents' settings are their homes' last tabs (user-experience.md §8.2).
-  assert.deepEqual(of('how'), ['workspace', 'address', 'templates', 'modules', 'entry-types', 'workflows', 'link-types', 'rules', 'runs']);
+  assert.deepEqual(of('how'), ['workspace', 'address', 'templates', 'modules', 'entry-types', 'workflows', 'levels', 'link-types', 'rules', 'runs']);
   assert.deepEqual(of('people'), ['people', 'sign-in-settings', 'legal', 'machines']);
   assert.deepEqual(of('connections'), ['mail', 'webhooks', 'voice', 'ai']);
   assert.deepEqual(of('data'), ['private-hubs', 'backup', 'retention', 'restore', 'audit', 'privacy', 'quotas']);
@@ -263,6 +275,17 @@ test('the types page is drawn only where the workflows module is on', () => {
   assert.equal(rows().includes('entry-types'), false);
   assert.equal(rows(['PLANNING']).includes('entry-types'), false);
   assert.equal(rows(['WORKFLOWS']).includes('entry-types'), true);
+});
+
+// UC-WRK-47 check 2: the level editor is offered only where Workflows' Own levels is in use.
+test('the levels page is drawn after Workflows only where Own levels is in use', () => {
+  const how = (optionsOn?: readonly string[]) =>
+    administration({ hasPrivateHubs: true, modulesOn: ['WORKFLOWS'], optionsOn }).find((group) => group.id === 'how')?.rows.map((row) => row.id) ?? [];
+  assert.equal(how().includes('levels'), false);
+  assert.equal(how(['workflows.drafts']).includes('levels'), false);
+  const on = how(['workflows.own_levels']);
+  assert.equal(on[on.indexOf('workflows') + 1], 'levels');
+  assert.equal(administration({ hasPrivateHubs: true, modulesOn: [], optionsOn: ['workflows.own_levels'] }).flatMap((group) => group.rows).some((row) => row.id === 'levels'), false);
 });
 
 test('every row of the section resolves to a route it claims, and every screen is reachable', () => {
@@ -311,7 +334,7 @@ test('the private hubs row is drawn only where a private hub exists (UC-ID-16 ch
   const rowsOf = (groups: typeof ADMINISTRATION) => groups.flatMap((group) => group.rows).map((row) => row.id);
   assert.ok(rowsOf(administration({ hasPrivateHubs: true })).includes('private-hubs'));
   assert.ok(!rowsOf(administration({ hasPrivateHubs: false })).includes('private-hubs'));
-  const allOn = { modulesOn: ['WORKFLOWS', 'ASSETS', 'TIME', 'AGENTS', 'SERVICE_DESK'] };
+  const allOn = { modulesOn: ['WORKFLOWS', 'ASSETS', 'TIME', 'AGENTS', 'SERVICE_DESK'], optionsOn: ['workflows.own_levels'] };
   assert.equal(rowsOf(administration({ hasPrivateHubs: false, ...allOn })).length, rowsOf(ADMINISTRATION).length - 1, 'nothing else goes');
 });
 
@@ -363,7 +386,7 @@ test('the jumble is a place only for somebody it is drawn for', () => {
 // a word the same in English and German is a word nobody translated, unless it is a brand or a
 // loanword the German reader uses as it is.
 test('every navigation word is translated, but for a short list of words used as they are', () => {
-  const SAME = new Set(['Hubtask', 'Hubs', 'Installation', 'Whiteboards', 'Workflows', 'Webhooks', 'Tokens']);
+  const SAME = new Set(['Hubtask', 'Hubs', 'Installation', 'Whiteboards', 'Workflows', 'Webhooks', 'Tokens', 'Wiki', 'Assets']);
   const codes = [
     ...DESTINATIONS.map((destination) => destination.code),
     ...PRODUCTS.map((row) => row.code),
@@ -421,7 +444,7 @@ const level = (name: string, params: Record<string, string> = {}, query: Record<
   levelOf({ name, params, query }, (each) => LEVEL_HUBS[each], located, held);
 
 test('anything of a hub shows its hub\'s level; everything else the workspace level (§2.4, §6.1)', () => {
-  for (const name of ['hub', 'hub-plan', 'hub-plan-table', 'hub-plan-dependencies', 'hub-plan-releases', 'hub-plan-sprints', 'hub-desk', 'hub-inventory', 'hub-inventory-section', 'hub-time', 'hub-time-workload', 'hub-time-budget', 'hub-goals', 'hub-goals-dashboards', 'hub-pages', 'hub-contents', 'hub-settings']) {
+  for (const name of ['hub', 'hub-plan', 'hub-plan-table', 'hub-plan-dependencies', 'hub-plan-releases', 'hub-plan-sprints', 'hub-desk', 'hub-inventory', 'hub-inventory-section', 'hub-time', 'hub-time-workload', 'hub-time-budget', 'hub-goals', 'hub-insight', 'hub-pages', 'hub-contents', 'hub-settings']) {
     assert.deepEqual(level(name, { id: 'h' }), { kind: 'hub', hubId: 'h' }, name);
   }
   for (const name of ['collection', 'collection-timeline', 'collection-sprint', 'collection-time', 'collection-workload', 'collection-settings']) {
@@ -452,10 +475,10 @@ test('a detail screen keeps the level it was opened from until it names its plac
 });
 
 test('For you is Today, the inbox and what waits for a yes - never Search or Capture (§2.2)', () => {
-  assert.deepEqual(forYou({ hasJumble: true, modulesOn: ['SERVICE_DESK'] }).map((row) => row.id), ['workspace', 'jumble', 'approvals']);
+  assert.deepEqual(forYou({ hasJumble: true, modulesOn: ['WORKFLOWS'], optionsOn: ['workflows.approvals'] }).map((row) => row.id), ['workspace', 'jumble', 'approvals']);
   assert.deepEqual(forYou({ hasJumble: false, modulesOn: [] }).map((row) => row.id), ['workspace']);
   // On compact the bottom bar carries Today and Inbox; the drawer keeps what it does not.
-  assert.deepEqual(forYou({ hasJumble: true, modulesOn: ['SERVICE_DESK'], besideBar: true }).map((row) => row.id), ['approvals']);
+  assert.deepEqual(forYou({ hasJumble: true, modulesOn: ['WORKFLOWS'], optionsOn: ['workflows.approvals'], besideBar: true }).map((row) => row.id), ['approvals']);
 });
 
 test('the foot is Administration where reached, then Archive and Trash (§2.5)', () => {
@@ -464,13 +487,13 @@ test('the foot is Administration where reached, then Archive and Trash (§2.5)',
 });
 
 test('the hub tools stand in one fixed order, each only where its module is on, Queues only with a desk (UC-INS-21 check 11)', () => {
-  const all = ['SERVICE_DESK', 'PLANNING', 'ASSETS', 'TIME', 'GOALS', 'KNOWLEDGE', 'AGENTS'];
-  assert.deepEqual(hubTools({ modulesOn: all, hasDesk: true }).map((tool) => tool.id), ['queues', 'plan', 'inventory', 'time', 'goals']);
-  assert.deepEqual(hubTools({ modulesOn: all, hasDesk: false }).map((tool) => tool.id), ['plan', 'inventory', 'time', 'goals']);
+  const all = ['SERVICE_DESK', 'PLANNING', 'ASSETS', 'TIME', 'GOALS', 'INSIGHT', 'KNOWLEDGE', 'AGENTS'];
+  assert.deepEqual(hubTools({ modulesOn: all, hasDesk: true }).map((tool) => tool.id), ['queues', 'plan', 'inventory', 'time', 'goals', 'insight']);
+  assert.deepEqual(hubTools({ modulesOn: all, hasDesk: false }).map((tool) => tool.id), ['plan', 'inventory', 'time', 'goals', 'insight']);
   for (const tool of HUB_TOOLS) {
     const without = hubTools({ modulesOn: all.filter((each) => each !== tool.module), hasDesk: true }).map((each) => each.id);
     assert.ok(!without.includes(tool.id), `${tool.module} off keeps ${tool.id}`);
-    assert.equal(without.length, 4, `${tool.module} off takes more than its tool`);
+    assert.equal(without.length, 5, `${tool.module} off takes more than its tool`);
   }
   assert.deepEqual(hubTools({ modulesOn: [], hasDesk: true }), [], 'a household sees no tool (D1)');
 });
@@ -482,12 +505,14 @@ test('every tool opens a route that names it current, and the switch keeps the t
     '/hubs/h/inventory': { name: 'hub-inventory', params: {}, query: {} },
     '/hubs/h/time': { name: 'hub-time', params: {}, query: {} },
     '/hubs/h/goals': { name: 'hub-goals', params: {}, query: {} },
+    '/hubs/h/insight': { name: 'hub-insight', params: {}, query: {} },
   };
   for (const tool of HUB_TOOLS) assert.equal(toolOf(routeOf[toolPath('h', tool.id)]!), tool.id, tool.id);
   assert.equal(toolOf({ name: 'hub', query: {} }), 'overview');
   assert.equal(toolOf({ name: 'goals', query: {} }), undefined, 'the workspace\'s goals are no hub tool');
   assert.equal(toolOf({ name: 'goal', query: {} }), 'goals', 'a goal opened at its hub marks Goals');
-  assert.equal(toolOf({ name: 'dashboard', query: {} }), 'goals', 'a dashboard opened at its hub marks Goals');
+  assert.equal(toolOf({ name: 'dashboard', query: {} }), 'insight', 'a dashboard opened at its hub marks Insight');
+  assert.equal(toolOf({ name: 'insight', query: {} }), undefined, 'the workspace\'s Insight is no hub tool');
   const planOnly = hubTools({ modulesOn: ['PLANNING'], hasDesk: false });
   assert.equal(switchPath('x', 'plan', planOnly), '/hubs/x/plan');
   assert.equal(switchPath('x', 'time', planOnly), '/hubs/x');
@@ -589,6 +614,18 @@ test('the content tree: pages and boards by their shared key, keyless boards aft
   assert.deepEqual(contentsTree(pages, boards, 'NAME', 'en').map((node) => node.title), ['Atlas', 'Hidden parent', 'Map', 'Onboarding', 'Retro', 'Start', 'Team', 'Zoo']);
   const recent = contentsTree([{ id: 'x', parent_id: null, title: 'Old', updated_at: '2026-01-01' }], [{ id: 'y', title: 'New', updated_at: '2026-02-01' }], 'RECENT');
   assert.deepEqual(recent.map((node) => node.id), ['y', 'x']);
+});
+
+test('without the Wiki the tree sleeps: the pages read as a flat list of notes in reading order (#s12)', () => {
+  const tree = contentsTree([
+    { id: 'p1', parent_id: null, title: 'Handbook', order_key: 'a0' },
+    { id: 'p2', parent_id: 'p1', title: 'Release', order_key: 'a0' },
+    { id: 'p3', parent_id: 'p2', title: 'Hotfix', order_key: 'a0' },
+    { id: 'p4', parent_id: null, title: 'Retro', order_key: 'a1' },
+  ], []);
+  const notes = asNotes(tree);
+  assert.deepEqual(notes.map((node) => node.id), ['p1', 'p2', 'p3', 'p4']);
+  assert.ok(notes.every((node) => node.children.length === 0));
 });
 
 test('a row placed after a sibling lands at that index among the others', () => {

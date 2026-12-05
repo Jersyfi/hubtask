@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Package knowledge is the suite's knowledge module (M3): a hub's pages, the tree they form, their
+// Package knowledge is the Knowledge context (M3): a hub's pages, the tree the Wiki gives them, their
 // versions and the comments beside them.
 //
 // A hub is a space (products.md, M3): its pages form a tree under it and inherit its memberships,
@@ -95,6 +95,15 @@ func (p Page) IsTrashed() bool { return p.DeletedAt != nil }
 // DueForReview reports whether the page's verification has run out.
 func (p Page) DueForReview(now time.Time) bool {
 	return p.VerifiedUntil != nil && !now.Before(*p.VerifiedUntil)
+}
+
+// ReviewedBy is whom a review that fell due is told: the owner, else whoever verified the page;
+// zero for neither.
+func (p Page) ReviewedBy() shared.ID {
+	if p.OwnerID.IsZero() {
+		return p.VerifiedBy
+	}
+	return p.OwnerID
 }
 
 // References are the objects the body points at, the strongest drawing winning.

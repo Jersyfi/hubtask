@@ -11,7 +11,7 @@
   // No sentence is written in this file. `Hubtask` is a name rather than a message, and everything
   // else is a code rendered from `locales/en.json` (ADR-0011).
   import { tick, untrack } from 'svelte';
-  import { Spinner, setCloseLabel, setHelpName } from '@hubtask/design-system/components';
+  import { Spinner, setCloseLabel, setHelpName, setListWords } from '@hubtask/design-system/components';
   import type { ConnectorLocated } from '@hubtask/sync-engine';
 
   import LazyFrame from './lib/frame/LazyFrame.svelte';
@@ -102,6 +102,7 @@
     PostView: () => import('./views/PostView.svelte'),
     NotesView: () => import('./views/NotesView.svelte'),
     ProductHomeView: () => import('./views/ProductHomeView.svelte'),
+    InsightView: () => import('./views/InsightView.svelte'),
     DeskReportsView: () => import('./views/DeskReportsView.svelte'),
     AssetClassesView: () => import('./views/AssetClassesView.svelte'),
     AssetClassView: () => import('./views/AssetClassView.svelte'),
@@ -162,6 +163,8 @@
   // Every ⓘ that holds more about a label is named the same way, in the reader's language; the words
   // are read where the name is, so they follow a change of language there.
   setHelpName((subject) => t('app.help_more_about', { label: subject }));
+  // A long select's filter is named once too, with the words the multi-select's filter uses.
+  $effect(() => setListWords({ filter: t('app.choose_several.filter'), noMatch: t('app.choose_several.no_match'), filterOf: (field) => t('app.choose_several.filter_of', { field }) }));
   let route = $state<Resolution>(router.current);
 
   /**
@@ -509,7 +512,7 @@
   {:else if reach === false}
     {@render nothingHere()}
   {:else if offModule}
-    <LazyView load={views.ModuleOff} props={{ module: offModule, isProduct: route.name !== null && isProductHome(route.name), onnavigate: (path: string) => router.navigate(path) }} />
+    <LazyView load={views.ModuleOff} props={{ module: offModule, isProduct: route.name !== null && isProductHome(route.name), onnavigate: (path: string) => router.navigate(path), hubId: route.name?.startsWith('hub-') ? route.params.id : undefined }} />
   {:else if route.name === 'home'}
     <LazyView load={views.TodayView} props={{ onnavigate: (path: string) => router.navigate(path) }} />
   {:else if route.name === 'installation'}
@@ -583,9 +586,12 @@
     {/key}
   {:else if route.name === 'approvals'}
     <LazyView load={views.ApprovalsView} props={{ onnavigate: (path: string) => router.navigate(path) }} />
-  {:else if route.name === 'notes'}
+  {:else if route.name === 'notes' && manifest.value?.modules_on?.includes('KNOWLEDGE')}
     <!-- *My notes* is the pages' home's second tab (user-experience.md §2.2), at its own address. -->
     <LazyView load={views.ProductHomeView} props={{ module: 'KNOWLEDGE', tab: 'notes', onnavigate: (path: string) => router.navigate(path) }} />
+  {:else if route.name === 'notes'}
+    <!-- Without the Wiki the notes are the base's and stand alone (UC-DOC-19 check 2). -->
+    <LazyView load={views.NotesView} props={{ onnavigate: (path: string) => router.navigate(path) }} />
   {:else if route.name === 'assets-settings' || route.name === 'assets-settings-section'}
     <!-- The assets' last tab, its settings page under the home's view bar (the navigation concept §4). -->
     <LazyView load={views.CmdbView} props={{ section: route.params.section, onreplace: (path: string) => router.replace(path), onnavigate: (path: string) => router.navigate(path) }} />
@@ -706,10 +712,16 @@
     <LazyView load={views.TimeSettingsView} props={{ section: route.params.section, onreplace: (path: string) => router.replace(path), onnavigate: (path: string) => router.navigate(path) }} />
   {:else if route.name === 'time'}
     <LazyView load={views.TimeView} props={{ tab: route.query['tab'], week: route.query['week'], onnavigate: (path: string) => router.replace(path) }} />
-  {:else if route.name === 'hub-goals' || route.name === 'hub-goals-dashboards'}
+  {:else if route.name === 'hub-goals'}
     {#key route.params.id}
-      <LazyView load={views.GoalsView} props={{ tab: route.name === 'hub-goals-dashboards' ? 'dashboards' : 'goals', period: route.query['period'], hub: route.params.id, onnavigate: (path: string) => router.replace(path) }} />
+      <LazyView load={views.GoalsView} props={{ tab: 'goals', period: route.query['period'], hub: route.params.id, onnavigate: (path: string) => router.replace(path) }} />
     {/key}
+  {:else if route.name === 'hub-insight'}
+    {#key route.params.id}
+      <LazyView load={views.InsightView} props={{ hub: route.params.id, onnavigate: (path: string) => router.navigate(path) }} />
+    {/key}
+  {:else if route.name === 'insight'}
+    <LazyView load={views.InsightView} props={{ onnavigate: (path: string) => router.navigate(path) }} />
   {:else if route.name === 'goals'}
     <LazyView load={views.GoalsView} props={{ tab: route.query['tab'], period: route.query['period'], hub: route.query['hub'], onnavigate: (path: string) => router.replace(path) }} />
   {:else if route.name === 'goal-results'}

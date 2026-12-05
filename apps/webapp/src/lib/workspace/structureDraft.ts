@@ -12,7 +12,7 @@
  * panel shows it as the lock keeps it (`structure.setting_locked`).
  */
 
-import type { Capabilities, EffectiveStructure, Preset, StructureChange, StructureSettings } from '@hubtask/sync-engine';
+import type { Capabilities, EffectiveStructure, LadderLevel, Preset, StructureChange, StructureSettings } from '@hubtask/sync-engine';
 
 import { allowedChildTypes, rootTypes } from '../data/capability.ts';
 import { presetChoice, presetValue } from '../data/presetChoice.ts';
@@ -38,6 +38,8 @@ export interface Draft {
   readonly from?: EffectiveStructure;
   /** Started from a save's answer the structure in force has not caught up with yet. */
   readonly answered?: true;
+  /** Saved, answered by a job: the next structure in force is the save's own. */
+  readonly awaiting?: true;
 }
 
 /** The source of a value the container sets itself: a collection's own, or a hub's. */
@@ -74,6 +76,14 @@ export function afterSave(answer: EffectiveStructure, before: EffectiveStructure
 }
 
 /**
+ * The draft once a save is answered by a job (`202`): the answer carries no structure, so the next
+ * structure in force is the save's own and the draft starts again from it.
+ */
+export function afterJob(draft: Draft): Draft {
+  return { ...draft, answered: undefined, awaiting: true };
+}
+
+/**
  * The draft once the structure in force changed while the panel is open - another tab, another
  * device, a template applied. A draft the reader has not changed starts again from it, so a change
  * made elsewhere is never counted as theirs. One they changed is kept as it is and is then
@@ -83,6 +93,7 @@ export function afterSave(answer: EffectiveStructure, before: EffectiveStructure
  */
 export function followStructure(draft: Draft, structure: EffectiveStructure, chosen: Preset | undefined, seen?: EffectiveStructure): Draft {
   if (draft.from === undefined || draft.from === structure) return draft;
+  if (draft.awaiting) return startDraft(structure);
   if (draft.answered && seen === structure) return draft;
   if (changeOf(draft, draft.from, chosen) === undefined) return startDraft(structure);
   return draft.answered ? { ...draft, answered: undefined } : draft;
@@ -103,8 +114,8 @@ export function choosePreset(draft: Draft, structure: EffectiveStructure, preset
   return { ...draft, preset: presetValue(preset), values: values as StructureSettings, reset: [] };
 }
 
-/** One setting changed in the panel. */
-export function setValue<K extends SettingName>(draft: Draft, setting: K, value: StructureSettings[K]): Draft {
+/** One setting changed in the panel; the ladder is the levels setting's full form, locked and reset with it. */
+export function setValue<K extends SettingName | 'ladder'>(draft: Draft, setting: K, value: StructureSettings[K]): Draft {
   return { ...draft, values: { ...draft.values, [setting]: value }, reset: draft.reset.filter((each) => each !== setting) };
 }
 
@@ -136,6 +147,36 @@ function canonical(value: unknown, key = ''): unknown {
 }
 const same = (a: unknown, b: unknown, key: string): boolean => JSON.stringify(canonical(a, key)) === JSON.stringify(canonical(b, key));
 
+/**
+ * Whether one setting says the same in two sets of values. The levels setting is its old member
+ * and its ladder: the old member shows the system levels only, so a ladder of the workspace's own
+ * levels changes while it stays the same.
+ */
+const sameSetting = (a: Record<string, unknown>, b: Record<string, unknown>, setting: SettingName): boolean =>
+  same(a[setting], b[setting], setting) && (setting !== 'levels' || same(a.ladder, b.ladder, 'levels'));
+
+/**
+ * A changed ladder is sent instead of the old members, never beside them
+ * (`structure.ladder_required`): what the panel changed of a system level's fields and entry types
+ * travels in that level's rung.
+ */
+function foldIntoLadder(settings: Record<string, unknown>, ladder: readonly LadderLevel[]): void {
+  const fields = settings.fields as Record<string, unknown> | undefined;
+  const offered = settings.entry_types as Record<string, unknown> | undefined;
+  settings.ladder = ladder.map((rung) => {
+    const shape = String(rung.shape);
+    const isSystem = rung.key === shape.toLowerCase();
+    return {
+      ...rung,
+      ...(isSystem && fields?.[shape] ? { fields: fields[shape] } : {}),
+      ...(isSystem && offered?.[shape] ? { entry_types: offered[shape] } : {}),
+    };
+  });
+  delete settings.levels;
+  delete settings.fields;
+  delete settings.entry_types;
+}
+
 /** The change the draft makes, or `undefined` where it makes none. */
 export function changeOf(draft: Draft, structure: EffectiveStructure, chosen: Preset | undefined): StructureChange | undefined {
   const base = (draft.preset && chosen ? choosePreset(startDraft(structure), structure, chosen).values : structure.settings) as Record<string, unknown>;
@@ -145,6 +186,9 @@ export function changeOf(draft: Draft, structure: EffectiveStructure, chosen: Pr
     if (draft.reset.includes(setting) || lockOf(structure, setting) !== undefined) continue;
     if (values[setting] === undefined || same(values[setting], base[setting], setting)) continue;
     settings[setting] = values[setting];
+  }
+  if (lockOf(structure, 'levels') === undefined && !draft.reset.includes('levels') && values.ladder !== undefined && !same(values.ladder, base.ladder, 'levels')) {
+    foldIntoLadder(settings, values.ladder as LadderLevel[]);
   }
   const change: StructureChange = {
     ...presetChoice(draft.preset),
@@ -178,7 +222,7 @@ function locksOf(structure: EffectiveStructure, setting: SettingName): string {
 export function changedElsewhere(from: EffectiveStructure, structure: EffectiveStructure): SettingName[] {
   const before = from.settings as Record<string, unknown>;
   const now = structure.settings as Record<string, unknown>;
-  return SETTINGS.filter((setting) => !same(before[setting], now[setting], setting) || locksOf(from, setting) !== locksOf(structure, setting));
+  return SETTINGS.filter((setting) => !sameSetting(before, now, setting) || locksOf(from, setting) !== locksOf(structure, setting));
 }
 
 /** The reader's own change: measured against the structure the draft started from. */
@@ -225,7 +269,7 @@ export function bothChanged(draft: Draft, structure: EffectiveStructure, contain
   const rebased = rebase(draft, structure, containerType, chosen);
   const values = rebased.values as Record<string, unknown>;
   const now = structure.settings as Record<string, unknown>;
-  return changedElsewhere(draft.from, structure).filter((setting) => rebased.reset.includes(setting) || !same(values[setting], now[setting], setting));
+  return changedElsewhere(draft.from, structure).filter((setting) => rebased.reset.includes(setting) || !sameSetting(values, now, setting));
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -239,44 +283,6 @@ export function typesTopDown(manifest: Capabilities | undefined): readonly strin
     for (const child of allowedChildTypes(manifest, order[index] ?? '')) if (!order.includes(child)) order.push(child);
   }
   return order;
-}
-
-/** The parent types the installation gives a type: an activity has two. */
-const parentsOf = (manifest: Capabilities | undefined, type: string): readonly string[] =>
-  typesTopDown(manifest).filter((each) => allowedChildTypes(manifest, each).includes(type));
-
-/**
- * Why a level cannot be switched as asked, or nothing: the top level is always offered, and a
- * level is offered only beneath a level it belongs under (`structure.levels_not_closed`).
- */
-export function levelRefusal(manifest: Capabilities | undefined, offered: readonly string[], type: string): 'top' | 'parent' | undefined {
-  if (rootTypes(manifest).includes(type)) return 'top';
-  if (offered.includes(type)) return undefined;
-  return parentsOf(manifest, type).some((parent) => offered.includes(parent)) ? undefined : 'parent';
-}
-
-/**
- * The levels after switching one: in the installation's order, names kept; a level that loses
- * every level it sits beneath goes with it, as the server would refuse it otherwise.
- */
-export function toggleLevel(manifest: Capabilities | undefined, levels: StructureSettings['levels'], type: string): NonNullable<StructureSettings['levels']> {
-  const current = levels ?? [];
-  const names = new Map(current.map((level) => [level.type as string, level.name ?? null]));
-  const wanted = new Set(current.map((level) => level.type as string));
-  if (wanted.has(type)) wanted.delete(type);
-  else wanted.add(type);
-  const kept: string[] = [];
-  for (const each of typesTopDown(manifest)) {
-    if (!wanted.has(each)) continue;
-    if (rootTypes(manifest).includes(each) || parentsOf(manifest, each).some((parent) => kept.includes(parent))) kept.push(each);
-  }
-  return kept.map((each) => ({ type: each, name: names.get(each) ?? null })) as NonNullable<StructureSettings['levels']>;
-}
-
-/** The levels with one level's own name set; an empty one is no name, and the translated default applies. */
-export function renameLevel(levels: StructureSettings['levels'], type: string, name: string): NonNullable<StructureSettings['levels']> {
-  const trimmed = name.trim();
-  return (levels ?? []).map((level) => (level.type === type ? { ...level, name: trimmed === '' ? null : name } : level)) as NonNullable<StructureSettings['levels']>;
 }
 
 /**

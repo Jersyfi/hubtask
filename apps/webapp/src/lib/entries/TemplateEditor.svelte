@@ -147,6 +147,7 @@
             {#if node.due_offset}
               <Input
                 label={t('app.templates.node_offset_amount')}
+                size="sm"
                 type="number"
                 value={String(parts?.amount ?? 1)}
                 error={failure?.fields.get(fieldPathOf(nodePath, 'due_offset'))}

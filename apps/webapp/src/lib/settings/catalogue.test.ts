@@ -38,7 +38,7 @@ test('an administrator finds every workspace setting, each on the screen that dr
   );
   const planning = offers.find((offer) => offer.id === 'WORKSPACE:module.planning');
   assert.deepEqual(planning?.target, { kind: 'setting', path: '/administration/modules', row: 'module.planning' });
-  assert.equal(planning?.label, 'app.modules.name_planning');
+  assert.equal(planning?.label, 'app.products.planning.name');
   assert.equal(planning?.keywords, 'module.planning');
 });
 
@@ -64,7 +64,8 @@ test('a part of another control has no row of its own', () => {
 test('a name is the code its own screen draws it with', () => {
   assert.equal(labelCode('sign_in.min_length'), 'app.instance.setting.sign_in.min_length');
   assert.equal(labelCode('structure.views'), 'app.structure.setting.views');
-  assert.equal(labelCode('module.service_desk'), 'app.modules.name_service_desk');
+  assert.equal(labelCode('module.service_desk'), 'app.products.service_desk.name');
+  assert.equal(labelCode('module.workflows.approvals'), 'app.products.workflows.approvals');
   assert.equal(labelCode('notifications.request_reply'), 'app.profile.category_REQUEST_REPLY');
 });
 
@@ -102,4 +103,9 @@ test('a hub\'s own settings are offered at the hub, opening its own settings', (
   // A structure setting opens the section it is drawn in (user-experience.md §5.7).
   assert.equal((offers[1]?.target as { path?: string } | undefined)?.path, '/hubs/h1/settings/views');
   assert.equal(screenOf(define('module.planning', ['WORKSPACE', 'HUB']), 'COLLECTION', { level: 'COLLECTION', id: 'c1' }), undefined);
+});
+
+test('a setting of the workspace and the hub reads as two places, not one row twice', () => {
+  const offers = catalogueOffers([define('module.planning.sprints', ['WORKSPACE', 'HUB'], 'FLAG')], { isAdministrationReachable: true, isInstanceReachable: false }, t, { level: 'HUB', id: 'h1' });
+  assert.deepEqual(offers.map((offer) => offer.context), ['app.products.title', 'app.products.title_hub']);
 });

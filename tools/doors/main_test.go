@@ -307,3 +307,33 @@ func TestAFormIsHandedToTheNamedMethod(t *testing.T) {
 		}
 	}
 }
+
+// A request body that is allOf another schema carries that schema's members and its own: a
+// preview's body is the change's and more.
+func TestAComposedBodyCarriesItsPartsMembers(t *testing.T) {
+	composed := strings.Replace(contract, `            schema: { $ref: "#/components/schemas/ThingChange" }`,
+		`            schema: { $ref: "#/components/schemas/ThingPreview" }`, 1)
+	composed = strings.Replace(composed, "    Thing:\n", `    ThingPreview:
+      type: object
+      allOf:
+        - $ref: "#/components/schemas/ThingChange"
+        - type: object
+          properties:
+            planned: { type: array, items: { type: object } }
+    Thing:
+`, 1)
+	commands, _, err := table([]byte(composed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := map[string]bool{}
+	for _, p := range commands[1].Body {
+		kinds[p.Name] = p.Required
+	}
+	if required, held := kinds["name"]; !held || !required {
+		t.Errorf("the part's member is missing or not required: %+v", commands[1].Body)
+	}
+	if _, held := kinds["planned"]; !held {
+		t.Errorf("the body's own member is missing: %+v", commands[1].Body)
+	}
+}

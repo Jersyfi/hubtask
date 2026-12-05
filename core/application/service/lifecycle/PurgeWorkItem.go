@@ -183,6 +183,7 @@ func (h EmptyTrash) Execute(
 		}
 		documents, err := sweepDocuments(ctx, h.Purger, h.Documents, documentPass{
 			tenantID: actor.TenantID, cutoff: now, now: now, reason: domain.DeletedByUser,
+			emptiedBy: actor.AccountID,
 		})
 		if err != nil {
 			return err

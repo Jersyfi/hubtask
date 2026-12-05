@@ -1,6 +1,6 @@
 # ADR-0100 — A hub level in the navigation, and one content tree
 
-**Status:** accepted · **Date:** 2026-11-07 · **Decided:** 2026-11-07, by the owner (approval of
+**Status:** accepted (its consequence that pages and boards stay in their hub superseded by [ADR-0117](./ADR-0117-levels-over-three-shapes-and-products-with-options.md): they move through a pre-check) · **Date:** 2026-11-07 · **Decided:** 2026-11-07, by the owner (approval of
 the navigation concept *Kompass*, version 3, [`backlog/navigation/README.md`](../backlog/navigation/README.md) §12)
 
 **Rule lives in:** [user-experience.md](../architecture/user-experience.md) §1 (UX-1) and §2.4,

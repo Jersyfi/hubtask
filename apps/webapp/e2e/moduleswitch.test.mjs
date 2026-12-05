@@ -72,7 +72,10 @@ test('chromium: a module switched on is drawn on without a reload', async (t) =>
     await control.waitFor({ timeout: 10_000 });
     assert.equal(await control.isChecked(), false, `${module} starts off`);
     await switchOn(page, row);
-    await row.locator(`[data-reset="${module}"]`).waitFor({ timeout: 5_000 });
+    await row.getByRole('switch', { checked: true }).waitFor({ timeout: 5_000 });
+    // Switched on, it is allowed as the level above allows it: no origin and no *Reset* (#s10h).
+    assert.equal(await row.locator('[data-reset]').count(), 0, `${module} offers Reset where it changes nothing`);
+    assert.equal(await row.getByText('Set here', { exact: true }).count(), 0, `${module} says where its value comes from`);
     assert.equal(await control.isChecked(), true, `${module} is drawn off after its write switched it on`);
     // The card under the switch says where the product is now (user-experience.md §2.8), one at a time.
     const card = page.locator(`[data-switched-on="${module}"]`);
@@ -87,6 +90,32 @@ test('chromium: a module switched on is drawn on without a reload', async (t) =>
   // Beside each switch that is on, its product's settings (user-experience.md §8.2); none while off.
   assert.equal(await page.locator('[data-module="TIME"]').getByRole('link', { name: 'Time settings' }).getAttribute('href'), '/time/settings');
   assert.equal(await page.locator('[data-module-settings="SERVICE_DESK"]').count(), 0, 'a module that is off links its settings');
+  assert.deepEqual(walk.errors(), []);
+});
+
+// UC-WRK-50 check 13 beside #s10h: a product the workspace set off keeps *Reset* in its card's
+// foot, which hands it back to the level above; an allowed one draws none.
+test('chromium: a product set off here offers Reset in its foot and sends it', async (t) => {
+  const browser = await sharedChromium(t);
+  const backend = modulesBackend(['SERVICE_DESK']);
+  const answer = (method, path) => {
+    const said = backend(method, path);
+    if (path === '/tenant/modules' && method === 'GET') {
+      for (const state of said.json.modules) if (state.module === 'SERVICE_DESK') state.source = 'WORKSPACE';
+    }
+    return said;
+  };
+  const walk = await productWalk(browser, { modules: [], answer });
+  t.after(walk.close);
+  const { page } = walk;
+  await page.goto(`${served.origin}/administration/modules`);
+  const desk = page.locator('[data-module="SERVICE_DESK"]');
+  const reset = desk.locator('footer').getByRole('button', { name: 'Reset', exact: true });
+  await reset.waitFor({ timeout: 10_000 });
+  assert.equal(await page.locator('[data-module="PLANNING"] [data-reset]').count(), 0, 'an allowed product offers Reset');
+  await reset.click();
+  await desk.getByRole('switch', { checked: true }).waitFor({ timeout: 5_000 });
+  assert.ok(walk.written.some((each) => each.method === 'PUT' && each.path === '/tenant/modules/SERVICE_DESK' && JSON.stringify(each.body).includes('INHERIT')), 'Reset was not sent');
   assert.deepEqual(walk.errors(), []);
 });
 
@@ -144,7 +173,7 @@ test('chromium: a product\'s home with its module off is drawn as its empty stat
 
   await page.goto(`${served.origin}/plans`);
   // A product without templates of its own: its band, the sentence and the switch (scene empty).
-  await page.locator('.band[data-product="plans"]').getByRole('heading', { level: 1, name: 'Plans' }).waitFor({ timeout: 10_000 });
+  await page.locator('.band[data-product="plans"]').getByRole('heading', { level: 1, name: 'Planning' }).waitFor({ timeout: 10_000 });
   assert.equal(await page.locator('.empty[data-kind="unused"] > .tile').count(), 1, 'the product\'s tile');
   await page.locator('[data-module-off-note]').getByText('Nothing kept for it is lost while it is off.').waitFor();
   await page.getByRole('button', { name: /^Switch .+ on$/u }).click();
@@ -215,7 +244,7 @@ test('chromium: switching Posts on draws Pages on with it and leads to the posts
 
 const GARDEN = { ...HUB, id: '01a0e2e0-0000-7000-8000-00000014b0b1', name: 'Garden', order_key: 'a1' };
 
-/** Plans off at the workspace among these hubs; the switch is kept as the server keeps it. */
+/** Planning off at the workspace among these hubs; the switch is kept as the server keeps it. */
 function plansOff(hubs) {
   const on = [];
   const answer = (method, path, query) => {
@@ -245,10 +274,10 @@ for (const [width, height] of [[1280, 900], [390, 844]]) {
     const { page } = walk;
 
     await page.goto(`${served.origin}/plans`);
-    const control = page.getByRole('button', { name: 'Switch Plans on' });
+    const control = page.getByRole('button', { name: 'Switch Planning on' });
     await control.waitFor({ timeout: 10_000 });
     await control.click();
-    const dialog = page.getByRole('dialog', { name: 'Switch Plans on' });
+    const dialog = page.getByRole('dialog', { name: 'Switch Planning on' });
     await dialog.waitFor({ timeout: 5_000 });
     const field = dialog.getByRole('button', { name: /^Switch on in which existing hubs\?/u });
     await field.waitFor({ timeout: 5_000 });
@@ -266,7 +295,7 @@ for (const [width, height] of [[1280, 900], [390, 844]]) {
     assert.deepEqual(await chipsOf(field), ['Garden']);
     await dialog.getByRole('button', { name: 'Switch on', exact: true }).click();
 
-    await page.getByText('Plans is on, and on in 1 hub.').first().waitFor({ timeout: 5_000 });
+    await page.getByText('Planning is on, and on in 1 hub.').first().waitFor({ timeout: 5_000 });
     assert.deepEqual(sentSwitches(walk), [{ switch: 'ON', hub_ids: [GARDEN.id] }]);
     await control.waitFor({ state: 'detached', timeout: 10_000 });
     assert.deepEqual(walk.errors(), []);
@@ -284,17 +313,17 @@ test('chromium: the product page\'s question by the keyboard - Escape switches n
   const onTheField = () => page.waitForFunction(() => document.activeElement?.getAttribute('aria-haspopup') === 'listbox', null, { timeout: 5_000 });
 
   await page.goto(`${served.origin}/plans`);
-  const control = page.getByRole('button', { name: 'Switch Plans on' });
+  const control = page.getByRole('button', { name: 'Switch Planning on' });
   await control.waitFor({ timeout: 10_000 });
   await control.focus();
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Switch Plans on' });
+  const dialog = page.getByRole('dialog', { name: 'Switch Planning on' });
   await dialog.waitFor({ timeout: 5_000 });
   await onTheField();
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden', timeout: 5_000 });
   assert.deepEqual(sentSwitches(walk), [], 'Escape switched the product on');
-  assert.equal(await focused(page), 'button "Switch Plans on"', 'the focus did not return to the switch');
+  assert.equal(await focused(page), 'button "Switch Planning on"', 'the focus did not return to the switch');
 
   await page.keyboard.press('Enter');
   await dialog.waitFor({ timeout: 5_000 });
@@ -310,7 +339,7 @@ test('chromium: the product page\'s question by the keyboard - Escape switches n
   await page.keyboard.press('Tab');
   assert.equal(await focused(page), 'button "Switch on"');
   await page.keyboard.press('Enter');
-  await page.getByText('Plans is on, and on in 1 hub.').first().waitFor({ timeout: 5_000 });
+  await page.getByText('Planning is on, and on in 1 hub.').first().waitFor({ timeout: 5_000 });
   assert.deepEqual(sentSwitches(walk), [{ switch: 'ON', hub_ids: [HUB.id] }]);
   assert.deepEqual(walk.errors(), []);
 });
@@ -323,10 +352,10 @@ test('chromium: a product\'s page while it is off switches on at once where no h
   const { page } = walk;
 
   await page.goto(`${served.origin}/plans`);
-  const control = page.getByRole('button', { name: 'Switch Plans on' });
+  const control = page.getByRole('button', { name: 'Switch Planning on' });
   await control.waitFor({ timeout: 10_000 });
   await control.click();
-  await page.getByText('Plans is on.', { exact: true }).first().waitFor({ timeout: 5_000 });
+  await page.getByText('Planning is on.', { exact: true }).first().waitFor({ timeout: 5_000 });
   assert.equal(await page.getByRole('dialog').count(), 0, 'a question without a hub to choose');
   assert.deepEqual(sentSwitches(walk), [{ switch: 'ON' }]);
   await control.waitFor({ state: 'detached', timeout: 10_000 });
@@ -353,10 +382,10 @@ test('chromium: a private hub whose memberships fail to read is left out, and th
   const { page } = walk;
 
   await page.goto(`${served.origin}/plans`);
-  const control = page.getByRole('button', { name: 'Switch Plans on' });
+  const control = page.getByRole('button', { name: 'Switch Planning on' });
   await control.waitFor({ timeout: 10_000 });
   await control.click();
-  const dialog = page.getByRole('dialog', { name: 'Switch Plans on' });
+  const dialog = page.getByRole('dialog', { name: 'Switch Planning on' });
   await dialog.waitFor({ timeout: 5_000 });
   await dialog.getByRole('button', { name: /^Switch on in which existing hubs\?/u }).click();
   const list = page.getByRole('listbox');

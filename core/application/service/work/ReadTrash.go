@@ -127,7 +127,7 @@ func (h ListTrash) Execute(
 		var err error
 		listing.TrashPage, err = h.Trash.List(ctx, repository.Page{
 			Cursor: query.Cursor, Size: PageSize(query.Size),
-		}, kind)
+		}, kind, actor.AccountID)
 		if err != nil {
 			return err
 		}
@@ -208,10 +208,19 @@ func (h ListTrash) heldBatches(
 			}
 			target := lifecycle.Target{ContainerIDs: presentIDs(member.HubID, member.ID)}
 			switch member.Kind {
-			case domain.TrashPageKind, domain.TrashWhiteboardKind:
-				// As the pass judges a trashed page or board: its hub and whose words are in it.
+			case domain.TrashPageKind, domain.TrashWhiteboardKind, domain.TrashGoalKind, domain.TrashDashboardKind:
+				// As the pass judges a trashed page or board: its hub and whose words are in it; a
+				// goal or a dashboard by its hub.
 				target = lifecycle.Target{
 					ContainerIDs: presentIDs(member.HubID), Contributors: member.Contributors,
+				}
+			case domain.TrashSprintKind, domain.TrashReleaseKind:
+				// By its hub, and a sprint by its collection too.
+				target = lifecycle.Target{ContainerIDs: presentIDs(member.HubID, member.CollectionID)}
+			case domain.TrashTimeRecordKind:
+				// By its entry's hub and collection, and by its person.
+				target = lifecycle.Target{
+					ContainerIDs: presentIDs(member.HubID, member.CollectionID), Contributors: member.Contributors,
 				}
 			case domain.TrashItemKind:
 				target = lifecycle.Target{
@@ -276,26 +285,42 @@ func (h ListTrash) visible(
 		return entries, nil
 	}
 
+	// A time record is listed to its person alone and asks no place, as its own endpoints ask
+	// none (T-04): a member of one hub only finds their own records too.
+	own := actor.RequireScope(trashRead) == nil
 	paths := make([][]identity.Scope, 0, len(entries))
 	for _, entry := range entries {
-		paths = append(paths, trashEntryPath(entry))
+		if entry.Kind != domain.TrashTimeRecordKind {
+			paths = append(paths, trashEntryPath(entry))
+		}
 	}
 
-	allowed, err := h.Reader.Permitted(ctx, actor, access.Request{
-		Permission: service.PermissionRead,
-		Action:     TrashReadAction,
-		TokenScope: trashRead,
-		TargetType: trashTarget,
-	}, paths)
-	if err != nil {
-		return nil, err
+	allowed := []bool{}
+	if len(paths) > 0 {
+		var err error
+		if allowed, err = h.Reader.Permitted(ctx, actor, access.Request{
+			Permission: service.PermissionRead,
+			Action:     TrashReadAction,
+			TokenScope: trashRead,
+			TargetType: trashTarget,
+		}, paths); err != nil {
+			return nil, err
+		}
 	}
 
 	visible := make([]domain.TrashEntry, 0, len(entries))
-	for i, entry := range entries {
-		if i < len(allowed) && allowed[i] {
+	next := 0
+	for _, entry := range entries {
+		if entry.Kind == domain.TrashTimeRecordKind {
+			if own {
+				visible = append(visible, entry)
+			}
+			continue
+		}
+		if next < len(allowed) && allowed[next] {
 			visible = append(visible, entry)
 		}
+		next++
 	}
 	return h.admittedPages(ctx, actor, visible)
 }
@@ -350,8 +375,9 @@ func trashEntryPath(entry domain.TrashEntry) []identity.Scope {
 	}
 
 	switch {
-	case entry.Kind == domain.TrashPageKind || entry.Kind == domain.TrashWhiteboardKind:
-		// Read on its hub, as its own endpoints ask.
+	case entry.Kind == domain.TrashPageKind || entry.Kind == domain.TrashWhiteboardKind ||
+		entry.Kind == domain.TrashGoalKind || entry.Kind == domain.TrashDashboardKind:
+		// Read on its hub, or at the workspace without one, as its own endpoints ask.
 	case entry.Kind == domain.TrashContainerKind && entry.HubID.IsZero():
 		// A hub. It is the level itself rather than something inside one.
 		path = append(path, identity.HubScope(entry.ID))
@@ -388,8 +414,8 @@ func (h ListTrash) Descriptor() usecase.Descriptor {
 			},
 			{
 				Name: "kind", Kind: usecase.KindString,
-				Description: "Only deletions of this kind: CONTAINER, ITEM, PAGE or WHITEBOARD. " +
-					"Omitted lists every kind.",
+				Description: "Only deletions of this kind: CONTAINER, ITEM, PAGE, WHITEBOARD, GOAL, " +
+					"DASHBOARD, SPRINT, RELEASE or TIME_RECORD. Omitted lists every kind.",
 			},
 		},
 		Audit: usecase.AuditDeclaration{

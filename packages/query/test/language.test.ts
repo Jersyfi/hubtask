@@ -79,3 +79,16 @@ test('a long run of one character costs its length, not its square', () => {
   assert.equal(formatQuery(query), `cf.code: ${digits}`);
   assert.ok(elapsed(() => formatQuery(query)) < 2000, 'reading a custom value as a number retried every split of its digits');
 });
+
+// A stored NOT around one term, as a template's view keeps it (`NOT level: log_entry`), is one
+// chip, negated, never a text chip *NOT level:* beside a word.
+test('a NOT around one term is that term negated', () => {
+  assert.deepEqual(segments('NOT level: log_entry is: open ').pieces, ['NOT level: log_entry', 'is: open']);
+  const language = createLanguage(wording);
+  const [level, open] = language.parse(`${formatQuery({ filter: { op: 'NOT', nodes: [{ op: 'EQ', field: 'level', value: 'log_entry' }] } })} is: open `).tokens;
+  assert.ok(level?.kind === 'chip' && level.isNegated && level.field === 'level' && level.fieldLabel === 'LEVEL');
+  assert.deepEqual(level.values.map((v) => v.value), ['log_entry']);
+  assert.equal(language.format(level), '-level: log_entry');
+  assert.ok(open?.kind === 'chip' && !open.isNegated);
+  assert.equal(language.parse('NOT (a OR b) ').tokens[0]?.kind, 'text');
+});

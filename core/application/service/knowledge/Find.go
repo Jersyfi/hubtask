@@ -5,7 +5,6 @@ package knowledge
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,7 +16,6 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
-	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
@@ -260,7 +258,7 @@ func (h SearchPages) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"data": data}, nil
 		}),
-	})
+	}, base)
 }
 
 // ListPageBacklinks answers what links to a page: other pages and entries, each only where the
@@ -398,7 +396,7 @@ func (h ListPageBacklinks) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"data": data}, nil
 		}),
-	})
+	}, base)
 }
 
 // ExportPage writes a page, or a page and every page under it, as Markdown files with front matter
@@ -479,36 +477,20 @@ func (h ExportPage) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"format": string(format), "files": data}, nil
 		}),
-	})
-}
-
-// ModulesOn answers the modules on at a hub, or at the workspace for the zero hub.
-type ModulesOn interface {
-	On(ctx context.Context, actor appshared.ActorContext, hubID shared.ID) (module.Set, error)
+	}, base)
 }
 
 // PageReach answers a query's pages summary which spaces it counts (F-9): those the reader may
 // read pages in, the question SearchPages asks. A hub the request named alone is asked with its
-// refusal recorded; with the knowledge module off at the workspace, nothing is counted but refused.
+// refusal recorded. Notes are the base, so no product's switch narrows it.
 type PageReach struct {
 	Space Space
-	// Modules is the module switch; unwired, the module counts as on.
-	Modules ModulesOn
 }
 
 // Readable answers the readable spaces among the hubs.
 func (r PageReach) Readable(ctx context.Context, actor appshared.ActorContext, hubs []shared.ID, named bool) ([]shared.ID, error) {
 	if err := actor.RequireScope(pagesRead); err != nil {
 		return nil, err
-	}
-	if r.Modules != nil {
-		on, err := r.Modules.On(ctx, actor, shared.ID(""))
-		if err != nil && !errors.Is(err, shared.ErrNotFound) {
-			return nil, err
-		}
-		if err := on.Require(module.Knowledge); err != nil {
-			return nil, err
-		}
 	}
 	if named && len(hubs) == 1 {
 		if err := r.Space.Authorizer.Authorize(ctx, actor,

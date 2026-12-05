@@ -2066,12 +2066,14 @@ func (e BoardWorkflowStatusesCategory) Valid() bool {
 const (
 	ADDLABEL     BulkOperationOp = "ADD_LABEL"
 	ASSIGN       BulkOperationOp = "ASSIGN"
+	CHANGELEVEL  BulkOperationOp = "CHANGE_LEVEL"
 	COMPLETEITEM BulkOperationOp = "COMPLETE_ITEM"
 	CREATEITEM   BulkOperationOp = "CREATE_ITEM"
 	MOVEITEM     BulkOperationOp = "MOVE_ITEM"
 	REMOVELABEL  BulkOperationOp = "REMOVE_LABEL"
 	REOPENITEM   BulkOperationOp = "REOPEN_ITEM"
 	RESTOREITEM  BulkOperationOp = "RESTORE_ITEM"
+	SETPARTOF    BulkOperationOp = "SET_PART_OF"
 	TAKESTEP     BulkOperationOp = "TAKE_STEP"
 	TRASHITEM    BulkOperationOp = "TRASH_ITEM"
 	UPDATEITEM   BulkOperationOp = "UPDATE_ITEM"
@@ -2084,6 +2086,8 @@ func (e BulkOperationOp) Valid() bool {
 		return true
 	case ASSIGN:
 		return true
+	case CHANGELEVEL:
+		return true
 	case COMPLETEITEM:
 		return true
 	case CREATEITEM:
@@ -2095,6 +2099,8 @@ func (e BulkOperationOp) Valid() bool {
 	case REOPENITEM:
 		return true
 	case RESTOREITEM:
+		return true
+	case SETPARTOF:
 		return true
 	case TAKESTEP:
 		return true
@@ -2929,6 +2935,24 @@ func (e CiDecisionOutcome) Valid() bool {
 	case CiDecisionOutcomeUNCHANGED:
 		return true
 	case CiDecisionOutcomeUPDATE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiExportFormat.
+const (
+	CiExportFormatCSV  CiExportFormat = "CSV"
+	CiExportFormatJSON CiExportFormat = "JSON"
+)
+
+// Valid indicates whether the value is a known member of the CiExportFormat enum.
+func (e CiExportFormat) Valid() bool {
+	switch e {
+	case CiExportFormatCSV:
+		return true
+	case CiExportFormatJSON:
 		return true
 	default:
 		return false
@@ -3853,6 +3877,7 @@ func (e ConfigTemplateQuestionKind) Valid() bool {
 // Defines values for ConfigUpgradeChangeState.
 const (
 	ConfigUpgradeChangeStateCONFLICT ConfigUpgradeChangeState = "CONFLICT"
+	ConfigUpgradeChangeStateKEPT     ConfigUpgradeChangeState = "KEPT"
 	ConfigUpgradeChangeStateTAKE     ConfigUpgradeChangeState = "TAKE"
 )
 
@@ -3860,6 +3885,8 @@ const (
 func (e ConfigUpgradeChangeState) Valid() bool {
 	switch e {
 	case ConfigUpgradeChangeStateCONFLICT:
+		return true
+	case ConfigUpgradeChangeStateKEPT:
 		return true
 	case ConfigUpgradeChangeStateTAKE:
 		return true
@@ -6526,6 +6553,45 @@ func (e ItemQueryCount) Valid() bool {
 	}
 }
 
+// Defines values for ItemQueryRollupFunction.
+const (
+	ItemQueryRollupFunctionMAX ItemQueryRollupFunction = "MAX"
+	ItemQueryRollupFunctionMIN ItemQueryRollupFunction = "MIN"
+	ItemQueryRollupFunctionSUM ItemQueryRollupFunction = "SUM"
+)
+
+// Valid indicates whether the value is a known member of the ItemQueryRollupFunction enum.
+func (e ItemQueryRollupFunction) Valid() bool {
+	switch e {
+	case ItemQueryRollupFunctionMAX:
+		return true
+	case ItemQueryRollupFunctionMIN:
+		return true
+	case ItemQueryRollupFunctionSUM:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ItemQueryResultWeekBy.
+const (
+	ItemQueryResultWeekByHUB       ItemQueryResultWeekBy = "HUB"
+	ItemQueryResultWeekByWORKSPACE ItemQueryResultWeekBy = "WORKSPACE"
+)
+
+// Valid indicates whether the value is a known member of the ItemQueryResultWeekBy enum.
+func (e ItemQueryResultWeekBy) Valid() bool {
+	switch e {
+	case ItemQueryResultWeekByHUB:
+		return true
+	case ItemQueryResultWeekByWORKSPACE:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ItemType.
 const (
 	ItemTypeACTIVITY    ItemType = "ACTIVITY"
@@ -7452,6 +7518,7 @@ const (
 	ModuleAGENTS      Module = "AGENTS"
 	ModuleASSETS      Module = "ASSETS"
 	ModuleGOALS       Module = "GOALS"
+	ModuleINSIGHT     Module = "INSIGHT"
 	ModuleKNOWLEDGE   Module = "KNOWLEDGE"
 	ModulePLANNING    Module = "PLANNING"
 	ModulePOSTS       Module = "POSTS"
@@ -7470,6 +7537,8 @@ func (e Module) Valid() bool {
 		return true
 	case ModuleGOALS:
 		return true
+	case ModuleINSIGHT:
+		return true
 	case ModuleKNOWLEDGE:
 		return true
 	case ModulePLANNING:
@@ -7483,6 +7552,87 @@ func (e Module) Valid() bool {
 	case ModuleWHITEBOARD:
 		return true
 	case ModuleWORKFLOWS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModuleOptionKind.
+const (
+	ModuleOptionKindCHOICE ModuleOptionKind = "CHOICE"
+	ModuleOptionKindFLAG   ModuleOptionKind = "FLAG"
+)
+
+// Valid indicates whether the value is a known member of the ModuleOptionKind enum.
+func (e ModuleOptionKind) Valid() bool {
+	switch e {
+	case ModuleOptionKindCHOICE:
+		return true
+	case ModuleOptionKindFLAG:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModuleOptionSwitchValue.
+const (
+	ModuleOptionSwitchValueAVAILABLE ModuleOptionSwitchValue = "AVAILABLE"
+	ModuleOptionSwitchValueINHERIT   ModuleOptionSwitchValue = "INHERIT"
+	ModuleOptionSwitchValueOFF       ModuleOptionSwitchValue = "OFF"
+	ModuleOptionSwitchValueON        ModuleOptionSwitchValue = "ON"
+)
+
+// Valid indicates whether the value is a known member of the ModuleOptionSwitchValue enum.
+func (e ModuleOptionSwitchValue) Valid() bool {
+	switch e {
+	case ModuleOptionSwitchValueAVAILABLE:
+		return true
+	case ModuleOptionSwitchValueINHERIT:
+		return true
+	case ModuleOptionSwitchValueOFF:
+		return true
+	case ModuleOptionSwitchValueON:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModuleOptionValue.
+const (
+	ModuleOptionValueAVAILABLE ModuleOptionValue = "AVAILABLE"
+	ModuleOptionValueOFF       ModuleOptionValue = "OFF"
+	ModuleOptionValueON        ModuleOptionValue = "ON"
+)
+
+// Valid indicates whether the value is a known member of the ModuleOptionValue enum.
+func (e ModuleOptionValue) Valid() bool {
+	switch e {
+	case ModuleOptionValueAVAILABLE:
+		return true
+	case ModuleOptionValueOFF:
+		return true
+	case ModuleOptionValueON:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModuleStandardSetOptions.
+const (
+	ModuleStandardSetOptionsAVAILABLE ModuleStandardSetOptions = "AVAILABLE"
+	ModuleStandardSetOptionsON        ModuleStandardSetOptions = "ON"
+)
+
+// Valid indicates whether the value is a known member of the ModuleStandardSetOptions enum.
+func (e ModuleStandardSetOptions) Valid() bool {
+	switch e {
+	case ModuleStandardSetOptionsAVAILABLE:
+		return true
+	case ModuleStandardSetOptionsON:
 		return true
 	default:
 		return false
@@ -7582,6 +7732,33 @@ const (
 func (e OauthTokenRequestGrantType) Valid() bool {
 	switch e {
 	case AuthorizationCode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ObjectHistoryStepActorType.
+const (
+	ObjectHistoryStepActorTypeAIAGENT        ObjectHistoryStepActorType = "AI_AGENT"
+	ObjectHistoryStepActorTypeAUTOMATION     ObjectHistoryStepActorType = "AUTOMATION"
+	ObjectHistoryStepActorTypeSERVICEACCOUNT ObjectHistoryStepActorType = "SERVICE_ACCOUNT"
+	ObjectHistoryStepActorTypeSYSTEM         ObjectHistoryStepActorType = "SYSTEM"
+	ObjectHistoryStepActorTypeUSER           ObjectHistoryStepActorType = "USER"
+)
+
+// Valid indicates whether the value is a known member of the ObjectHistoryStepActorType enum.
+func (e ObjectHistoryStepActorType) Valid() bool {
+	switch e {
+	case ObjectHistoryStepActorTypeAIAGENT:
+		return true
+	case ObjectHistoryStepActorTypeAUTOMATION:
+		return true
+	case ObjectHistoryStepActorTypeSERVICEACCOUNT:
+		return true
+	case ObjectHistoryStepActorTypeSYSTEM:
+		return true
+	case ObjectHistoryStepActorTypeUSER:
 		return true
 	default:
 		return false
@@ -8095,6 +8272,27 @@ func (e PlanScheduleEntryMode) Valid() bool {
 	case PlanScheduleEntryModeAUTOMATIC:
 		return true
 	case PlanScheduleEntryModeMANUAL:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlannedLevelsShape.
+const (
+	PlannedLevelsShapeACTIVITY    PlannedLevelsShape = "ACTIVITY"
+	PlannedLevelsShapeTASK        PlannedLevelsShape = "TASK"
+	PlannedLevelsShapeWORKPACKAGE PlannedLevelsShape = "WORK_PACKAGE"
+)
+
+// Valid indicates whether the value is a known member of the PlannedLevelsShape enum.
+func (e PlannedLevelsShape) Valid() bool {
+	switch e {
+	case PlannedLevelsShapeACTIVITY:
+		return true
+	case PlannedLevelsShapeTASK:
+		return true
+	case PlannedLevelsShapeWORKPACKAGE:
 		return true
 	default:
 		return false
@@ -10455,16 +10653,16 @@ func (e StepUpGrantMethod) Valid() bool {
 
 // Defines values for StructureChangeNarrowing.
 const (
-	FLATTEN StructureChangeNarrowing = "FLATTEN"
-	HIDE    StructureChangeNarrowing = "HIDE"
+	StructureChangeNarrowingFLATTEN StructureChangeNarrowing = "FLATTEN"
+	StructureChangeNarrowingHIDE    StructureChangeNarrowing = "HIDE"
 )
 
 // Valid indicates whether the value is a known member of the StructureChangeNarrowing enum.
 func (e StructureChangeNarrowing) Valid() bool {
 	switch e {
-	case FLATTEN:
+	case StructureChangeNarrowingFLATTEN:
 		return true
-	case HIDE:
+	case StructureChangeNarrowingHIDE:
 		return true
 	default:
 		return false
@@ -10585,6 +10783,48 @@ func (e StructurePreviewViews) Valid() bool {
 	case StructurePreviewViewsLISTEXPANDED:
 		return true
 	case StructurePreviewViewsTIMELINE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StructurePreviewChangeNarrowing.
+const (
+	StructurePreviewChangeNarrowingFLATTEN StructurePreviewChangeNarrowing = "FLATTEN"
+	StructurePreviewChangeNarrowingHIDE    StructurePreviewChangeNarrowing = "HIDE"
+)
+
+// Valid indicates whether the value is a known member of the StructurePreviewChangeNarrowing enum.
+func (e StructurePreviewChangeNarrowing) Valid() bool {
+	switch e {
+	case StructurePreviewChangeNarrowingFLATTEN:
+		return true
+	case StructurePreviewChangeNarrowingHIDE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StructurePreviewChangePreset.
+const (
+	StructurePreviewChangePresetFLOW    StructurePreviewChangePreset = "FLOW"
+	StructurePreviewChangePresetLIST    StructurePreviewChangePreset = "LIST"
+	StructurePreviewChangePresetPROJECT StructurePreviewChangePreset = "PROJECT"
+	StructurePreviewChangePresetTASKS   StructurePreviewChangePreset = "TASKS"
+)
+
+// Valid indicates whether the value is a known member of the StructurePreviewChangePreset enum.
+func (e StructurePreviewChangePreset) Valid() bool {
+	switch e {
+	case StructurePreviewChangePresetFLOW:
+		return true
+	case StructurePreviewChangePresetLIST:
+		return true
+	case StructurePreviewChangePresetPROJECT:
+		return true
+	case StructurePreviewChangePresetTASKS:
 		return true
 	default:
 		return false
@@ -11293,8 +11533,13 @@ func (e TrashEntryHeldBy) Valid() bool {
 // Defines values for TrashEntryKind.
 const (
 	TrashEntryKindCONTAINER  TrashEntryKind = "CONTAINER"
+	TrashEntryKindDASHBOARD  TrashEntryKind = "DASHBOARD"
+	TrashEntryKindGOAL       TrashEntryKind = "GOAL"
 	TrashEntryKindITEM       TrashEntryKind = "ITEM"
 	TrashEntryKindPAGE       TrashEntryKind = "PAGE"
+	TrashEntryKindRELEASE    TrashEntryKind = "RELEASE"
+	TrashEntryKindSPRINT     TrashEntryKind = "SPRINT"
+	TrashEntryKindTIMERECORD TrashEntryKind = "TIME_RECORD"
 	TrashEntryKindWHITEBOARD TrashEntryKind = "WHITEBOARD"
 )
 
@@ -11303,9 +11548,19 @@ func (e TrashEntryKind) Valid() bool {
 	switch e {
 	case TrashEntryKindCONTAINER:
 		return true
+	case TrashEntryKindDASHBOARD:
+		return true
+	case TrashEntryKindGOAL:
+		return true
 	case TrashEntryKindITEM:
 		return true
 	case TrashEntryKindPAGE:
+		return true
+	case TrashEntryKindRELEASE:
+		return true
+	case TrashEntryKindSPRINT:
+		return true
+	case TrashEntryKindTIMERECORD:
 		return true
 	case TrashEntryKindWHITEBOARD:
 		return true
@@ -12106,6 +12361,57 @@ func (e WorkspaceStructureChangePreset) Valid() bool {
 	case WorkspaceStructureChangePresetPROJECT:
 		return true
 	case WorkspaceStructureChangePresetTASKS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkspaceStructurePreviewChangeDefaultPreset.
+const (
+	WorkspaceStructurePreviewChangeDefaultPresetFLOW        WorkspaceStructurePreviewChangeDefaultPreset = "FLOW"
+	WorkspaceStructurePreviewChangeDefaultPresetLIST        WorkspaceStructurePreviewChangeDefaultPreset = "LIST"
+	WorkspaceStructurePreviewChangeDefaultPresetLessThannil WorkspaceStructurePreviewChangeDefaultPreset = "<nil>"
+	WorkspaceStructurePreviewChangeDefaultPresetPROJECT     WorkspaceStructurePreviewChangeDefaultPreset = "PROJECT"
+	WorkspaceStructurePreviewChangeDefaultPresetTASKS       WorkspaceStructurePreviewChangeDefaultPreset = "TASKS"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceStructurePreviewChangeDefaultPreset enum.
+func (e WorkspaceStructurePreviewChangeDefaultPreset) Valid() bool {
+	switch e {
+	case WorkspaceStructurePreviewChangeDefaultPresetFLOW:
+		return true
+	case WorkspaceStructurePreviewChangeDefaultPresetLIST:
+		return true
+	case WorkspaceStructurePreviewChangeDefaultPresetLessThannil:
+		return true
+	case WorkspaceStructurePreviewChangeDefaultPresetPROJECT:
+		return true
+	case WorkspaceStructurePreviewChangeDefaultPresetTASKS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkspaceStructurePreviewChangePreset.
+const (
+	WorkspaceStructurePreviewChangePresetFLOW    WorkspaceStructurePreviewChangePreset = "FLOW"
+	WorkspaceStructurePreviewChangePresetLIST    WorkspaceStructurePreviewChangePreset = "LIST"
+	WorkspaceStructurePreviewChangePresetPROJECT WorkspaceStructurePreviewChangePreset = "PROJECT"
+	WorkspaceStructurePreviewChangePresetTASKS   WorkspaceStructurePreviewChangePreset = "TASKS"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceStructurePreviewChangePreset enum.
+func (e WorkspaceStructurePreviewChangePreset) Valid() bool {
+	switch e {
+	case WorkspaceStructurePreviewChangePresetFLOW:
+		return true
+	case WorkspaceStructurePreviewChangePresetLIST:
+		return true
+	case WorkspaceStructurePreviewChangePresetPROJECT:
+		return true
+	case WorkspaceStructurePreviewChangePresetTASKS:
 		return true
 	default:
 		return false
@@ -12943,8 +13249,13 @@ func (e ListTimesheetsParamsState) Valid() bool {
 // Defines values for ListTrashParamsKind.
 const (
 	ListTrashParamsKindCONTAINER  ListTrashParamsKind = "CONTAINER"
+	ListTrashParamsKindDASHBOARD  ListTrashParamsKind = "DASHBOARD"
+	ListTrashParamsKindGOAL       ListTrashParamsKind = "GOAL"
 	ListTrashParamsKindITEM       ListTrashParamsKind = "ITEM"
 	ListTrashParamsKindPAGE       ListTrashParamsKind = "PAGE"
+	ListTrashParamsKindRELEASE    ListTrashParamsKind = "RELEASE"
+	ListTrashParamsKindSPRINT     ListTrashParamsKind = "SPRINT"
+	ListTrashParamsKindTIMERECORD ListTrashParamsKind = "TIME_RECORD"
 	ListTrashParamsKindWHITEBOARD ListTrashParamsKind = "WHITEBOARD"
 )
 
@@ -12953,9 +13264,19 @@ func (e ListTrashParamsKind) Valid() bool {
 	switch e {
 	case ListTrashParamsKindCONTAINER:
 		return true
+	case ListTrashParamsKindDASHBOARD:
+		return true
+	case ListTrashParamsKindGOAL:
+		return true
 	case ListTrashParamsKindITEM:
 		return true
 	case ListTrashParamsKindPAGE:
+		return true
+	case ListTrashParamsKindRELEASE:
+		return true
+	case ListTrashParamsKindSPRINT:
+		return true
+	case ListTrashParamsKindTIMERECORD:
 		return true
 	case ListTrashParamsKindWHITEBOARD:
 		return true
@@ -13521,7 +13842,9 @@ type Agent struct {
 	NeedsApproval bool `json:"needs_approval"`
 
 	// OwnerId The person it acts for.
-	OwnerId     *openapi_types.UUID `json:"owner_id"`
+	OwnerId *openapi_types.UUID `json:"owner_id"`
+
+	// Policy What each class of an agent's acts does. Where Agents' option *Every act approved* is in use at the act's place - its hub, else the workspace's standard set - every act but a read waits for a person, whatever `reversible` says; `NEVER` stays refused.
 	Policy      AgentPolicy         `json:"policy"`
 	Purpose     string              `json:"purpose"`
 	RiskClass   AgentRiskClass      `json:"risk_class"`
@@ -13724,7 +14047,7 @@ type AgentModelList struct {
 	Data []AgentModel `json:"data"`
 }
 
-// AgentPolicy defines model for AgentPolicy.
+// AgentPolicy What each class of an agent's acts does. Where Agents' option *Every act approved* is in use at the act's place - its hub, else the workspace's standard set - every act but a read waits for a person, whatever `reversible` says; `NEVER` stays refused.
 type AgentPolicy struct {
 	Irreversible *AgentPolicyIrreversible `json:"irreversible,omitempty"`
 
@@ -15007,14 +15330,14 @@ type BulkOperation struct {
 	// ItemId The entry the operation is about. Required by every operation except CREATE_ITEM, which has no entry yet.
 	ItemId *openapi_types.UUID `json:"item_id,omitempty"`
 
-	// Op The operation. Each one is the same operation the route of the same name performs - CREATE_ITEM is POST /items, MOVE_ITEM is POST /items/{itemId}:move, ADD_LABEL is PUT /items/{itemId}/labels/{labelId}, and so on - so what a bulk may do is what a caller may do one entry at a time, never more. TAKE_STEP is POST /items/{itemId}:step, so each entry moves through its own workflow's rules.
+	// Op The operation. Each one is the same operation the route of the same name performs - CREATE_ITEM is POST /items, MOVE_ITEM is POST /items/{itemId}:move, ADD_LABEL is PUT /items/{itemId}/labels/{labelId}, and so on - so what a bulk may do is what a caller may do one entry at a time, never more. TAKE_STEP is POST /items/{itemId}:step, so each entry moves through its own workflow's rules. CHANGE_LEVEL is PUT /items/{itemId}/level and SET_PART_OF is PUT /items/{itemId}/part-of, each with that operation's body.
 	Op BulkOperationOp `json:"op"`
 
 	// Payload What the single-entry operation takes in its body, by the field names it takes there. A field the operation does not know is refused by name rather than ignored.
 	Payload *map[string]interface{} `json:"payload,omitempty"`
 }
 
-// BulkOperationOp The operation. Each one is the same operation the route of the same name performs - CREATE_ITEM is POST /items, MOVE_ITEM is POST /items/{itemId}:move, ADD_LABEL is PUT /items/{itemId}/labels/{labelId}, and so on - so what a bulk may do is what a caller may do one entry at a time, never more. TAKE_STEP is POST /items/{itemId}:step, so each entry moves through its own workflow's rules.
+// BulkOperationOp The operation. Each one is the same operation the route of the same name performs - CREATE_ITEM is POST /items, MOVE_ITEM is POST /items/{itemId}:move, ADD_LABEL is PUT /items/{itemId}/labels/{labelId}, and so on - so what a bulk may do is what a caller may do one entry at a time, never more. TAKE_STEP is POST /items/{itemId}:step, so each entry moves through its own workflow's rules. CHANGE_LEVEL is PUT /items/{itemId}/level and SET_PART_OF is PUT /items/{itemId}/part-of, each with that operation's body.
 type BulkOperationOp string
 
 // BulkResult What one operation of a bulk did. Exactly one of `item` and `problem` is present, except for an operation that never ran because an atomic bulk was rolled back - which carries neither and says so by its status.
@@ -15871,10 +16194,12 @@ type CiConnectorCredential struct {
 
 // CiConnectorDefine defines model for CiConnectorDefine.
 type CiConnectorDefine struct {
-	AllowedHosts *[]string             `json:"allowed_hosts,omitempty"`
-	BaseUrl      *string               `json:"base_url,omitempty"`
-	CollectionId *openapi_types.UUID   `json:"collection_id,omitempty"`
-	Enabled      *bool                 `json:"enabled,omitempty"`
+	AllowedHosts *[]string           `json:"allowed_hosts,omitempty"`
+	BaseUrl      *string             `json:"base_url,omitempty"`
+	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
+	Enabled      *bool               `json:"enabled,omitempty"`
+
+	// EveryMinutes How often it pulls on its own; 0 never. A scheduled pull is skipped while the hub leaves Assets' option *Discovery* out, and owed again a period later.
 	EveryMinutes *int                  `json:"every_minutes,omitempty"`
 	Kind         CiConnectorDefineKind `json:"kind"`
 	Settings     *map[string]string    `json:"settings,omitempty"`
@@ -15960,6 +16285,27 @@ type CiDuplicateResolved struct {
 	Merged  bool                `json:"merged"`
 	Name    *string             `json:"name,omitempty"`
 	Version *int                `json:"version,omitempty"`
+}
+
+// CiExport defines model for CiExport.
+type CiExport struct {
+	// ClassKey An object type; its descendants are included.
+	ClassKey *string        `json:"class_key,omitempty"`
+	Format   CiExportFormat `json:"format"`
+
+	// IncludeRetired Also the objects in the stages RETIRED and DISPOSED.
+	IncludeRetired *bool `json:"include_retired,omitempty"`
+}
+
+// CiExportFormat defines model for CiExport.Format.
+type CiExportFormat string
+
+// CiExportDocument defines model for CiExportDocument.
+type CiExportDocument struct {
+	Count       int                 `json:"count"`
+	GeneratedAt time.Time           `json:"generated_at"`
+	Rows        []ConfigurationItem `json:"rows"`
+	Truncated   bool                `json:"truncated"`
 }
 
 // CiFileImport defines model for CiFileImport.
@@ -16667,7 +17013,7 @@ type ConfigApplyRequest struct {
 	// CollectionId A collection taking a template's collection part; its document is its hub's, which `hub_id` names or the collection implies.
 	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document *ConfigDocument `json:"document,omitempty"`
 
 	// FromSandbox Promotes the sandbox - what it changed since its copy - instead of a document.
@@ -16734,12 +17080,12 @@ type ConfigDecision struct {
 // ConfigDecisionDecision defines model for ConfigDecision.Decision.
 type ConfigDecisionDecision string
 
-// ConfigDocument Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+// ConfigDocument Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 type ConfigDocument map[string]map[string]*map[string]interface{}
 
 // ConfigDocumentRequest defines model for ConfigDocumentRequest.
 type ConfigDocumentRequest struct {
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document ConfigDocument `json:"document"`
 
 	// HubId A hub, for the hub's own document (its modules, structure and workflow scheme); omitted is the workspace's.
@@ -16783,7 +17129,7 @@ type ConfigExplanation struct {
 
 // ConfigExport defines model for ConfigExport.
 type ConfigExport struct {
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document ConfigDocument `json:"document"`
 	Hash     string         `json:"hash"`
 
@@ -16835,7 +17181,7 @@ type ConfigPlan struct {
 
 // ConfigPlanRequest defines model for ConfigPlanRequest.
 type ConfigPlanRequest struct {
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document *ConfigDocument `json:"document,omitempty"`
 
 	// FromSandbox Promotes the sandbox - what it changed since its copy - instead of a document.
@@ -16871,7 +17217,7 @@ type ConfigProposal struct {
 	DecidedAt    *time.Time          `json:"decided_at,omitempty"`
 	DecidedBy    *openapi_types.UUID `json:"decided_by,omitempty"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document  ConfigDocument `json:"document"`
 	HidesData bool           `json:"hides_data"`
 
@@ -16961,7 +17307,7 @@ type ConfigSandbox struct {
 	BaseHash    *string `json:"base_hash,omitempty"`
 	BaseVersion *int    `json:"base_version,omitempty"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document  *ConfigDocument `json:"document,omitempty"`
 	Exists    bool            `json:"exists"`
 	Hash      *string         `json:"hash,omitempty"`
@@ -16976,7 +17322,7 @@ type ConfigSandbox struct {
 type ConfigSandboxRequest struct {
 	Discard *bool `json:"discard,omitempty"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document *ConfigDocument           `json:"document,omitempty"`
 	Mode     *ConfigSandboxRequestMode `json:"mode,omitempty"`
 	Reset    *bool                     `json:"reset,omitempty"`
@@ -16996,7 +17342,7 @@ type ConfigTemplate struct {
 	CollectionDocument *ConfigDocument `json:"collection_document,omitempty"`
 	CreatedAt          time.Time       `json:"created_at"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document ConfigDocument `json:"document"`
 
 	// HubDocument The part a hub takes - a hub's own document; null for a template of the workspace only.
@@ -17011,10 +17357,16 @@ type ConfigTemplate struct {
 	Provenance string `json:"provenance"`
 
 	// Questions What taking the template asks. A string value `answer:<key>` of the document is replaced by that question's answer; a block naming a question left open with no default is not taken.
-	Questions       *[]ConfigTemplateQuestion `json:"questions,omitempty"`
-	TakenVersion    *int                      `json:"taken_version,omitempty"`
-	UpdateAvailable bool                      `json:"update_available"`
-	Version         int                       `json:"version"`
+	Questions *[]ConfigTemplateQuestion `json:"questions,omitempty"`
+
+	// RequiresFloor The migration this version needs before it is offered or taken, for one of Hubtask's own templates reworked by a release; null for one that needs none.
+	RequiresFloor   *int `json:"requires_floor,omitempty"`
+	TakenVersion    *int `json:"taken_version,omitempty"`
+	UpdateAvailable bool `json:"update_available"`
+
+	// UpdateWaiting A newer version of this template ships with this release and waits until every server of the installation runs it; the version listed is the newest that can be taken now.
+	UpdateWaiting *bool `json:"update_waiting,omitempty"`
+	Version       int   `json:"version"`
 
 	// WorkspaceFirst Listed for a hub or a collection only: the template has a workspace part the workspace has not taken, so the place may take it only once somebody who may change the workspace took that part.
 	WorkspaceFirst *bool `json:"workspace_first,omitempty"`
@@ -17030,6 +17382,11 @@ type ConfigTemplateList struct {
 
 // ConfigTemplatePlan defines model for ConfigTemplatePlan.
 type ConfigTemplatePlan struct {
+	// Adds The blocks the plan adds, each by its section and key - what the template brings that the place lacks.
+	Adds []struct {
+		Key     string `json:"key"`
+		Section string `json:"section"`
+	} `json:"adds"`
 	BaseHash string         `json:"base_hash"`
 	Changes  []ConfigChange `json:"changes"`
 
@@ -17037,7 +17394,7 @@ type ConfigTemplatePlan struct {
 	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
 	Counts       ConfigCounts        `json:"counts"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document ConfigDocument `json:"document"`
 	Flags    struct {
 		ChangesPermissions bool `json:"changes_permissions"`
@@ -17060,6 +17417,15 @@ type ConfigTemplatePlan struct {
 	Reach    *[]ConfigReach  `json:"reach,omitempty"`
 	Refusals []ConfigRefusal `json:"refusals"`
 
+	// Relevel Per level a ladder of the plan leaves out where entries stand, how many live entries stand on it and what the apply does with them: the level the ladder block's `removed_levels` moves them to, or null where they are hidden - every level the block names nothing for. Each moved entry keeps the rank to its parent in another place and to its parts, or the plan is refused `links.part_of_level` (its parent) or `links.parts_rank_below` (its parts, unnamed). Empty where no ladder changes, and where the plan also creates a level.
+	Relevel []struct {
+		Entries int    `json:"entries"`
+		From    string `json:"from"`
+
+		// To Null for HIDE.
+		To *string `json:"to"`
+	} `json:"relevel"`
+
 	// StepUp True where the plan changes the sign-in rule, so its apply needs a fresh proof.
 	StepUp   *bool                 `json:"step_up,omitempty"`
 	Template string                `json:"template"`
@@ -17071,6 +17437,9 @@ type ConfigTemplatePlanMode string
 
 // ConfigTemplatePlanRequest defines model for ConfigTemplatePlanRequest.
 type ConfigTemplatePlanRequest struct {
+	// AddOnly Adds what the place lacks and overwrites nothing: a change to a value the place has, or a removal, is left out of the plan and answered in `upgrade` with `state: KEPT`. A product the template switches on is something the place lacks, and is added; so is, at a hub, an option the template switches on, which its parts may need.
+	AddOnly *bool `json:"add_only,omitempty"`
+
 	// Answers The template's questions answered, by key. An open question takes its default; on an upgrade the answers are given again, so an answer that did not change is no change.
 	Answers *map[string]string `json:"answers,omitempty"`
 
@@ -17088,13 +17457,13 @@ type ConfigTemplatePlanRequest struct {
 
 // ConfigTemplatePublish defines model for ConfigTemplatePublish.
 type ConfigTemplatePublish struct {
-	// CollectionDocument Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// CollectionDocument Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	CollectionDocument *ConfigDocument `json:"collection_document,omitempty"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document *ConfigDocument `json:"document,omitempty"`
 
-	// HubDocument Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// HubDocument Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	HubDocument *ConfigDocument `json:"hub_document,omitempty"`
 
 	// HubId A hub whose own document in force is the template's hub part, unless `hub_document` names it.
@@ -17119,15 +17488,17 @@ type ConfigTemplateQuestionKind string
 
 // ConfigUpgradeChange defines model for ConfigUpgradeChange.
 type ConfigUpgradeChange struct {
-	Base    interface{}              `json:"base,omitempty"`
-	Ours    interface{}              `json:"ours,omitempty"`
-	Path    string                   `json:"path"`
-	Removed bool                     `json:"removed"`
-	State   ConfigUpgradeChangeState `json:"state"`
-	Theirs  interface{}              `json:"theirs,omitempty"`
+	Base    interface{} `json:"base,omitempty"`
+	Ours    interface{} `json:"ours,omitempty"`
+	Path    string      `json:"path"`
+	Removed bool        `json:"removed"`
+
+	// State TAKE: the template changed it and the place did not. CONFLICT: both did, differently. KEPT: with `add_only`, the place's own value, which the plan leaves as it is.
+	State  ConfigUpgradeChangeState `json:"state"`
+	Theirs interface{}              `json:"theirs,omitempty"`
 }
 
-// ConfigUpgradeChangeState defines model for ConfigUpgradeChange.State.
+// ConfigUpgradeChangeState TAKE: the template changed it and the place did not. CONFLICT: both did, differently. KEPT: with `add_only`, the place's own value, which the plan leaves as it is.
 type ConfigUpgradeChangeState string
 
 // ConfigValidation defines model for ConfigValidation.
@@ -17146,7 +17517,7 @@ type ConfigVersion struct {
 	Changed   int       `json:"changed"`
 	CreatedAt time.Time `json:"created_at"`
 
-	// Document Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
+	// Document Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, `link_types`, `modules`, `structure`, `settings`); a null block removes it. The JSON Schema at `/meta/config-schema` says what each block holds.
 	Document *ConfigDocument `json:"document,omitempty"`
 	Hash     string          `json:"hash"`
 
@@ -17946,18 +18317,26 @@ type DataFeedEntry struct {
 	DueAt        *time.Time          `json:"DueAt,omitempty"`
 	EntryType    *string             `json:"EntryType,omitempty"`
 	Id           openapi_types.UUID  `json:"Id"`
-	Level        DataFeedEntryLevel  `json:"Level"`
+
+	// Level The entry's shape.
+	Level DataFeedEntryLevel `json:"Level"`
+
+	// LevelKey The key of the level the entry stands on (GET /levels).
+	LevelKey string `json:"LevelKey"`
 
 	// Number The entry's number in its workspace, the end of its key.
-	Number    int64               `json:"Number"`
-	ParentId  *openapi_types.UUID `json:"ParentId,omitempty"`
+	Number   int64               `json:"Number"`
+	ParentId *openapi_types.UUID `json:"ParentId,omitempty"`
+
+	// PartOfId The entry's parent in another collection or hub, where the feed's owner may read it; null for none and for a parent out of the owner's reach.
+	PartOfId  *openapi_types.UUID `json:"PartOfId,omitempty"`
 	StartAt   *time.Time          `json:"StartAt,omitempty"`
 	Status    *string             `json:"Status,omitempty"`
 	Title     string              `json:"Title"`
 	UpdatedAt time.Time           `json:"UpdatedAt"`
 }
 
-// DataFeedEntryLevel defines model for DataFeedEntry.Level.
+// DataFeedEntryLevel The entry's shape.
 type DataFeedEntryLevel string
 
 // DataFeedService defines model for DataFeedService.
@@ -18714,6 +19093,15 @@ type EntryLinksLinksDependencyKind string
 // EntryLinksLinksWaits Which end waits for the other, by the link's type.
 type EntryLinksLinksWaits string
 
+// EntryNoteCreate Where a note about an entry goes, and its title.
+type EntryNoteCreate struct {
+	// HubId The hub the note joins; the entry's own when absent.
+	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
+
+	// Title The note's title; the entry's when absent.
+	Title *string `json:"title,omitempty"`
+}
+
 // EntryOnCi defines model for EntryOnCi.
 type EntryOnCi struct {
 	CiId      openapi_types.UUID `json:"ci_id"`
@@ -18727,6 +19115,57 @@ type EntryOnCi struct {
 	Number    int64      `json:"number"`
 	StartAt   *time.Time `json:"start_at"`
 	Title     string     `json:"title"`
+}
+
+// EntryParentRef An entry's parent in another place, as the reader may see it. A parent that is not there or out of reach reads alike: `available: false` and nothing else.
+type EntryParentRef struct {
+	// Available False for a parent that is not there or out of reach - the two read alike.
+	Available    bool                `json:"available"`
+	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
+
+	// Hidden True where the parent's own collection does not offer its level (`EntryHidden.level`); the parent stays, and reads with the hidden mark. Only where available.
+	Hidden *bool               `json:"hidden,omitempty"`
+	HubId  *openapi_types.UUID `json:"hub_id,omitempty"`
+
+	// Id Only where available.
+	Id          *openapi_types.UUID `json:"id,omitempty"`
+	IsCompleted *bool               `json:"is_completed,omitempty"`
+	Level       *string             `json:"level,omitempty"`
+
+	// Progress On a group's head only, and only where available.
+	Progress *EntryProgress `json:"progress,omitempty"`
+
+	// Rollup On a group's head only, on a query with `rollup`, and only where available: the figures asked over what lies below the head, as each entry of the query answers them.
+	Rollup *map[string]*string `json:"rollup,omitempty"`
+
+	// RollupTruncated On a group's head only, beside `rollup`: true where more than 10 000 entries lie below the head; `rollup` then covers the first 10 000 in tree order.
+	RollupTruncated *bool   `json:"rollup_truncated,omitempty"`
+	Status          *string `json:"status,omitempty"`
+	Title           *string `json:"title,omitempty"`
+	Trashed         *bool   `json:"trashed,omitempty"`
+
+	// Type Extensible; /meta/capabilities returns the valid values.
+	Type *ItemType `json:"type,omitempty"`
+}
+
+// EntryPartsIn The hubs an entry's parts in other places stand in, neither archived nor trashed, as the reader may see them. Only on a list or a query with `expand=parts_in`, and only on an entry that has parts; absent otherwise.
+type EntryPartsIn struct {
+	// Hubs Each hub holding a part in a collection the reader may read, once, ordered by name.
+	Hubs []struct {
+		ColorToken *string            `json:"color_token,omitempty"`
+		Icon       *string            `json:"icon,omitempty"`
+		Id         openapi_types.UUID `json:"id"`
+		Name       string             `json:"name"`
+	} `json:"hubs"`
+
+	// Others How many further hubs hold parts only in collections the reader may not read: counted, never named.
+	Others int `json:"others"`
+}
+
+// EntryProgress How many of the entry's children in the tree and its parts in other places, one level down, neither archived nor trashed, are done - counting only those the reader may read. Computed at the read, never stored or synchronised. On a read of one entry and on the parts `listEntryParts` answers.
+type EntryProgress struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
 }
 
 // EntryRequester defines model for EntryRequester.
@@ -18870,6 +19309,9 @@ type EntryType struct {
 	// Level Extensible; /meta/capabilities returns the valid values.
 	Level ItemType `json:"level"`
 
+	// LevelKey The level the type sits on; absent or null for a type usable on every level of `level`'s shape. Fixed after create.
+	LevelKey *string `json:"level_key,omitempty"`
+
 	// Name Null on a system type nobody named; a client shows its own word for the level.
 	Name     *string `json:"name"`
 	Position int     `json:"position"`
@@ -18936,11 +19378,14 @@ type EntryTypeCreate struct {
 	Key   string              `json:"key"`
 
 	// Level Extensible; /meta/capabilities returns the valid values.
-	Level       ItemType `json:"level"`
-	Name        string   `json:"name"`
-	Position    *int     `json:"position,omitempty"`
-	Record      *bool    `json:"record,omitempty"`
-	Schedulable *bool    `json:"schedulable,omitempty"`
+	Level ItemType `json:"level"`
+
+	// LevelKey The key of a level of the workspace's own, or of the hub's, whose shape is `level`; the type then sits on that level alone. Unset is every level of the shape. A level's key is never a type's key.
+	LevelKey    *string `json:"level_key,omitempty"`
+	Name        string  `json:"name"`
+	Position    *int    `json:"position,omitempty"`
+	Record      *bool   `json:"record,omitempty"`
+	Schedulable *bool   `json:"schedulable,omitempty"`
 
 	// Translations The type's name and description in further languages, by BCP 47 tag (`de`, `pt-BR`). A reader in a language named here reads its words; a member left empty, or a language not named, reads the default text. At most 20 languages.
 	Translations *EntryTypeTranslations `json:"translations,omitempty"`
@@ -19878,7 +20323,7 @@ type ImportRun struct {
 	Kind    ImportKind          `json:"kind"`
 	MediaId *openapi_types.UUID `json:"media_id,omitempty"`
 
-	// Refused The rows that did not land, by their number in the source and the code that says why: one the converter could not read, or - for an import into a collection - an entry its type's form refuses, with the entries under it. The rest of the file lands; a file that is not the kind it claims to be fails the import instead.
+	// Refused The rows that did not land, by their number in the source and the code that says why: one the converter could not read, an entry no level of its place takes (`imports.row_level_refused`), or - for an import into a collection - an entry its type's form refuses, with the entries under it. A row that landed on another level or under another parent than the file gave it, because its place does not take it there, is named too, as `imports.row_relevelled` with the level in `fields`. The rest of the file lands; a file that is not the kind it claims to be fails the import instead.
 	Refused *[]struct {
 		Code string `json:"code"`
 
@@ -20499,7 +20944,7 @@ type ItemQuery struct {
 	// Count `exact` counts the whole result with a second query and answers `total`; it is opt-in because it costs a second pass, and bounded: a count that takes longer than two seconds is left out (`total` and each group's `count` null) and the rows are answered. `estimated` is not served and is refused by name rather than answered with a null total.
 	Count *ItemQueryCount `json:"count,omitempty"`
 
-	// Expand Relations to include, as on `GET /items`. `labels` and `counts` are served (`counts` here only: what each entry holds, counted for the whole page in one query); anything else is `items.expand_not_supported`.
+	// Expand Relations to include, as on `GET /items`. `labels`, `counts`, `progress`, `part_of`, `parts_in` and `estimate` are served (`counts` here only: what each entry holds, counted for the whole page in one query; `progress` and `part_of` as a read of one entry answers them, for this reader, read for the whole page at once; `parts_in` and `estimate` as on `GET /items`); anything else is `items.expand_not_supported`.
 	Expand *[]string `json:"expand,omitempty"`
 
 	// Filter Either a leaf (`field`, `op`, `value`) or a combination (`op` of `AND`, `OR`, `NOT` with
@@ -20510,10 +20955,13 @@ type ItemQuery struct {
 	// bound that keeps a query's cost a function of the data rather than of the request.
 	Filter *FilterNode `json:"filter,omitempty"`
 
-	// GroupBy The board projection: one group per distinct value, each with its own rows and its own cursor. A group's cursor continues that group and is sent back with the group's key as a filter. A custom field with one value per entry groups by that value.
+	// GroupBy The board projection: one group per distinct value, each with its own rows and its own cursor. A group's cursor continues that group and is sent back with the group's key as a filter. A custom field with one value per entry groups by that value. `goals` groups by the goals an entry serves - linked to the goal, or the entry a milestone key result waits for - among the live goals of the places the reader reads; an entry stands in the group of each, and the entries that serve none of them stand in the group without a value.
 	GroupBy *struct {
-		Field         string `json:"field"`
-		LimitPerGroup *int   `json:"limit_per_group,omitempty"`
+		Field string `json:"field"`
+
+		// GroupsCursor Continues the groups after the last one answered. Grouped by `parent`, `parent_id`, `ancestor.<key>`, `labels` or `goals`, a response holds at most 200 groups and `groups_page.next_cursor` is this cursor for the next ones.
+		GroupsCursor  *string `json:"groups_cursor,omitempty"`
+		LimitPerGroup *int    `json:"limit_per_group,omitempty"`
 	} `json:"group_by,omitempty"`
 	IncludeArchived *bool `json:"include_archived,omitempty"`
 	IncludeTrashed  *bool `json:"include_trashed,omitempty"`
@@ -20524,6 +20972,13 @@ type ItemQuery struct {
 
 	// Q The filter and the order as one Hubtask query instead of `filter` and `sort`, in either of its two spellings. The first is `field: value` - `who: me, none is: open due: <today -label: intern sort: -updated`: a comma is or, a space and, a leading `-` not, `<`, `<=`, `>`, `>=` compare, `a..b` is a range, `( … OR … )` and `NOT` group, words without a field find entries by their words, `today`, `-7d`, `+2w`, `this-week` and `overdue` are times the server resolves, `me` and `none` are people; `GET /meta/capabilities` lists the keys under `query_keys`. A key or value it cannot read is `query.field_unknown` or `query.value_unknown` with the character it stops at (`at`) and, where one is near, a `suggestion`. The second is `status = open AND custom_fields.priority >= 3 ORDER BY due_at DESC`. Comparisons are `=`, `!=`, `<`, `<=`, `>`, `>=`, `~` (contains), `IN (…)`, `NOT IN (…)`, `IS EMPTY`, `IS NOT EMPTY`, `BETWEEN … AND …`, `CONTAINS`, `CONTAINS ANY (…)`, `CONTAINS ALL (…)`, `STARTS WITH` and `MATCHES`, joined by `AND`, `OR`, `NOT` and brackets; a text is quoted with `'` or `"` and a backslash escapes the next character. The line is read into the same filter and order, so the fields, operators and bounds are the same; a line that cannot be read is `query.line_malformed` with the character it stops at, and a line sent with `filter` or `sort` is `query.line_with_filter`.
 	Q *string `json:"q,omitempty"`
+
+	// Rollup The figures over what lies below each entry answered, at most four: SUM, MIN or MAX of a custom field holding a number, an amount or a duration, MIN or MAX of `start_at` or `due_at`. Any other field is `query.rollup_field_invalid`. Each entry answers them in `rollup`, over at most 10 000 entries below it (`rollup_truncated`).
+	Rollup *[]struct {
+		// Field `custom_fields.<key>` of a number, an amount or a duration; `start_at`; `due_at`.
+		Field    string                  `json:"field"`
+		Function ItemQueryRollupFunction `json:"function"`
+	} `json:"rollup,omitempty"`
 
 	// Scope Where to look. Exactly one of `container_id` and `item_id`, and it is required: an unanchored query is a scan of the whole tenant, and the permission is checked against this scope once for the whole result.
 	Scope struct {
@@ -20539,10 +20994,16 @@ type ItemQuery struct {
 
 	// Sort Ordered, most significant first, and always completed by `id ASC` so that a cursor is unambiguous. Defaults to the manual order (`order_key ASC`).
 	Sort *[]SortTerm `json:"sort,omitempty"`
+
+	// WithAncestors The tree: also answers every ancestor of an entry the filter keeps, within the scope and the reader's sight, before it and marked `matched: false` - a parent in another place only where it lies in the scope and the reader may read it, otherwise nothing of it. At most 200 ancestors a page; more is `query.ancestors_too_many`, and a smaller page answers.
+	WithAncestors *bool `json:"with_ancestors,omitempty"`
 }
 
 // ItemQueryCount `exact` counts the whole result with a second query and answers `total`; it is opt-in because it costs a second pass, and bounded: a count that takes longer than two seconds is left out (`total` and each group's `count` null) and the rows are answered. `estimated` is not served and is refused by name rather than answered with a null total.
 type ItemQueryCount string
+
+// ItemQueryRollupFunction defines model for ItemQuery.Rollup.Function.
+type ItemQueryRollupFunction string
 
 // ItemQueryGroup One column of a grouped result. Its `page` continues this group and nothing else: a client pages a column by asking again for that column - the key as a filter, this cursor as the cursor.
 type ItemQueryGroup struct {
@@ -20550,7 +21011,10 @@ type ItemQueryGroup struct {
 	Count *int       `json:"count"`
 	Data  []WorkItem `json:"data"`
 
-	// Key The grouping value, null for the entries that have none.
+	// Head Grouped by `parent`, `parent_id` or `ancestor.<key>`: the parent as the reader may see it, with `progress`. A parent out of reach is not a group of its own: all such entries stand in one group with key `UNAVAILABLE` and no head, last before the group of entries without one. Null for every other grouping.
+	Head *EntryParentRef `json:"head,omitempty"`
+
+	// Key The grouping value, null for the entries that have none. `UNAVAILABLE` for the one group of entries whose parent the reader may not see.
 	Key  *string  `json:"key"`
 	Page PageInfo `json:"page"`
 }
@@ -20561,11 +21025,26 @@ type ItemQueryResult struct {
 
 	// Groups One entry per distinct value of the grouping field, in the field's own order with the group of entries that have no value last. Empty without `group_by`.
 	Groups []ItemQueryGroup `json:"groups"`
-	Page   PageInfo         `json:"page"`
+
+	// GroupsPage The walk over the groups themselves. Grouped by `parent`, `parent_id`, `ancestor.<key>`, `labels` or `goals`, its `next_cursor` is sent as `group_by.groups_cursor` for the next groups; the groups without a parent, a label or a goal come on the page whose `next_cursor` is null. No snapshot is promised between two pages.
+	GroupsPage *PageInfo `json:"groups_page,omitempty"`
+	Page       PageInfo  `json:"page"`
 
 	// Total The size of the whole result with `count=exact`, null otherwise. Also null when counting took longer than its bound (two seconds): the rows are answered without it rather than the read failing.
 	Total *int `json:"total"`
+
+	// Week Grouped by `due_bucket` alone: the week's last working day, which `THIS_WEEK` ends on, and whose calendar decided it.
+	Week *struct {
+		// By `HUB` where the hub keeps its own calendar; `WORKSPACE` where the workspace's calendar decides, or Monday to Friday where it keeps none.
+		By ItemQueryResultWeekBy `json:"by"`
+
+		// EndsOn The week's last working day in the reader's zone; null for a week without one.
+		EndsOn *openapi_types.Date `json:"ends_on"`
+	} `json:"week,omitempty"`
 }
+
+// ItemQueryResultWeekBy `HUB` where the hub keeps its own calendar; `WORKSPACE` where the workspace's calendar decides, or Monday to Friday where it keeps none.
+type ItemQueryResultWeekBy string
 
 // ItemSearchPage One page of a search: the hits in rank order, and which of them were found by meaning alone.
 type ItemSearchPage struct {
@@ -20703,6 +21182,9 @@ type JumbleEntry struct {
 
 	// TargetItemId The item a conversion produced. The other half of the provenance pair.
 	TargetItemId *openapi_types.UUID `json:"target_item_id,omitempty"`
+
+	// TargetPageId The note a filing produced.
+	TargetPageId *openapi_types.UUID `json:"target_page_id,omitempty"`
 }
 
 // JumbleEntryChannel defines model for JumbleEntry.Channel.
@@ -20728,6 +21210,12 @@ type JumbleEntryConvert struct {
 	// CollectionId The destination. The caller's rights there are checked by the item create.
 	CollectionId openapi_types.UUID `json:"collection_id"`
 
+	// Level The key of a level of the destination's ladder. Omitted: the level the item create chooses for the type and the parent.
+	Level *string `json:"level,omitempty"`
+
+	// ParentId The entry the item sits under, in the destination collection; the item create checks it against the ladder.
+	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
+
 	// Title The item's title. Defaults to the entry's subject, then to the first line of its body; required for an entry with no text.
 	Title *string                 `json:"title,omitempty"`
 	Type  *JumbleEntryConvertType `json:"type,omitempty"`
@@ -20735,6 +21223,15 @@ type JumbleEntryConvert struct {
 
 // JumbleEntryConvertType defines model for JumbleEntryConvert.Type.
 type JumbleEntryConvertType string
+
+// JumbleEntryFile The hub the entry is filed in as a note, and what the note is called.
+type JumbleEntryFile struct {
+	// HubId The hub the note joins. The caller's rights there are checked by the note create.
+	HubId openapi_types.UUID `json:"hub_id"`
+
+	// Title The note's title. Defaults to the entry's subject, then to the first line of its body; required for an entry with no text.
+	Title *string `json:"title,omitempty"`
+}
 
 // JumbleEntryPage defines model for JumbleEntryPage.
 type JumbleEntryPage struct {
@@ -20880,6 +21377,40 @@ type LabelUpdate struct {
 	ColorToken  *string `json:"color_token,omitempty"`
 	Description *string `json:"description,omitempty"`
 	Name        *string `json:"name,omitempty"`
+}
+
+// LadderLevel One level of a place's ladder: a level of the workspace (`GET /levels`) and what the ladder says of it here. A write that leaves `children` out takes the level's own children among the ladder's levels; where no level stands alone, the first does.
+type LadderLevel struct {
+	// Board Its entries stand in the columns. Exactly one level of a ladder; of shape TASK.
+	Board *bool `json:"board,omitempty"`
+
+	// Children Level keys of this ladder allowed directly under it; each ranks below it.
+	Children *[]string `json:"children,omitempty"`
+
+	// DoneName What the level's done entries are shown under in this place.
+	DoneName *string `json:"done_name,omitempty"`
+
+	// EntryTypes The entry types the level offers here, in order, as `entry_types` describes; absent where it offers every type of its level.
+	EntryTypes *[]string `json:"entry_types,omitempty"`
+
+	// Fields What the level's entries carry here, never more than its shape carries (`structure.widens`). Answered wherever the structure decides the fields; a level of the workspace's own that a write leaves out carries what its shape's system level carries. A write naming it on any rung decides the fields for the rungs that name it.
+	Fields *StructureLevelFields `json:"fields,omitempty"`
+	Key    string                `json:"key"`
+
+	// Name The level's name for this place, counted in code points after trimming.
+	Name *string `json:"name,omitempty"`
+
+	// Nests How many times an entry of it may stand under its own level.
+	Nests *int `json:"nests,omitempty"`
+
+	// PluralName The plural of the level's name for this place, under the same rule as the name. Without one, a client shows the name where the place renames the level, else the level's plural.
+	PluralName *string `json:"plural_name,omitempty"`
+
+	// Shape Extensible; /meta/capabilities returns the valid values.
+	Shape ItemType `json:"shape"`
+
+	// Standalone An entry of it may stand without a parent.
+	Standalone *bool `json:"standalone,omitempty"`
 }
 
 // LdapDirectory defines model for LdapDirectory.
@@ -21167,6 +21698,111 @@ type LegalPolicySettings struct {
 
 	// TermsVersion The version of the terms of use. It belongs to the terms link and resolves with it - from the same level, under the same lock: a workspace sets a version only beside a terms link of its own. Changing the link or the version asks every person to agree again at their next sign-in.
 	TermsVersion SignInPolicyText `json:"terms_version"`
+}
+
+// Level A level of the workspace: a rung entries stand on, of one shape, at one place of the workspace's rank order.
+type Level struct {
+	Archived bool `json:"archived"`
+
+	// Board The workspace's answer whether its entries stand in columns; only a TASK level.
+	Board bool `json:"board"`
+
+	// Children Level keys allowed directly under it - the workspace's answer; a ladder may decide differently for its place.
+	Children []string            `json:"children"`
+	HubId    *openapi_types.UUID `json:"hub_id"`
+	Icon     string              `json:"icon"`
+	Key      string              `json:"key"`
+
+	// Name Null on a system level nobody named; the client then shows its own word.
+	Name *string `json:"name"`
+
+	// Nests How many times it may stand under its own level; 0 is not at all.
+	Nests      int     `json:"nests"`
+	PluralName *string `json:"plural_name"`
+
+	// Position The number a change of this level counts, 0 highest: its place among the levels in use of its own hub and the workspace, or of the workspace alone for a workspace level, so a list asked with hub_id may differ from rank. Another hub's own levels are not counted. Sent back unchanged, the level stays where it is. On a list, absent for an archived level.
+	Position *int `json:"position,omitempty"`
+
+	// Rank Position in the workspace's rank order among the levels the caller may read, 0 highest; on a list.
+	Rank *int `json:"rank,omitempty"`
+
+	// Shape Extensible; /meta/capabilities returns the valid values.
+	Shape      ItemType `json:"shape"`
+	Standalone bool     `json:"standalone"`
+
+	// System task, work_package or activity: never deleted, shape fixed.
+	System bool `json:"system"`
+
+	// Translations The name and plural in further languages by BCP 47 tag.
+	Translations LevelTranslations `json:"translations"`
+
+	// Version 0 for a system level of a workspace that has no level of its own yet.
+	Version int `json:"version"`
+}
+
+// LevelChange JSON Merge Patch. `key`, `shape` and `hub_id` are fixed once made.
+type LevelChange struct {
+	Archived   *bool     `json:"archived,omitempty"`
+	Board      *bool     `json:"board,omitempty"`
+	Children   *[]string `json:"children,omitempty"`
+	Icon       *string   `json:"icon,omitempty"`
+	Name       *string   `json:"name,omitempty"`
+	Nests      *int      `json:"nests,omitempty"`
+	PluralName *string   `json:"plural_name,omitempty"`
+
+	// Position The rank to move to, counted as the level's listed position counts it. Another hub's own levels keep their places; a place where the shape order or a level's children would break against one of them is refused with levels.order_hidden.
+	Position   *int  `json:"position,omitempty"`
+	Standalone *bool `json:"standalone,omitempty"`
+
+	// Translations The name and plural in further languages by BCP 47 tag.
+	Translations *LevelTranslations `json:"translations,omitempty"`
+}
+
+// LevelChangePreview defines model for LevelChangePreview.
+type LevelChangePreview struct {
+	// LaddersBroken Stored ladders whose levels would no longer stand in rank order, counted for the workspace, the presets and the places the caller reads.
+	LaddersBroken int `json:"ladders_broken"`
+
+	// ParentsBroken Entries whose parent in another place would no longer rank higher, counted in the collections the caller reads.
+	ParentsBroken int `json:"parents_broken"`
+}
+
+// LevelCreate defines model for LevelCreate.
+type LevelCreate struct {
+	Board      *bool               `json:"board,omitempty"`
+	Children   *[]string           `json:"children,omitempty"`
+	HubId      *openapi_types.UUID `json:"hub_id,omitempty"`
+	Icon       string              `json:"icon"`
+	Key        string              `json:"key"`
+	Name       string              `json:"name"`
+	Nests      *int                `json:"nests,omitempty"`
+	PluralName *string             `json:"plural_name,omitempty"`
+
+	// Position The rank to insert at among the levels in use the list answers with this level's hub_id, as position counts them: above, between or below. Another hub's own levels keep their places; a place where the shape order or a level's children would break against one of them is refused with levels.order_hidden.
+	Position *int `json:"position,omitempty"`
+
+	// Shape Extensible; /meta/capabilities returns the valid values.
+	Shape      ItemType `json:"shape"`
+	Standalone *bool    `json:"standalone,omitempty"`
+
+	// Translations The name and plural in further languages by BCP 47 tag.
+	Translations *LevelTranslations `json:"translations,omitempty"`
+}
+
+// LevelList defines model for LevelList.
+type LevelList struct {
+	// Data At most 30 levels in use; archived ones follow when asked.
+	Data []Level   `json:"data"`
+	Page *PageInfo `json:"page,omitempty"`
+
+	// ReleaseWaiting True while some server of the installation still runs a release before this one: a level of the workspace's own, a TASK level under a TASK level and a standalone WORK_PACKAGE level are refused `levels.release_incomplete` until the next update. The system levels and the presets work meanwhile.
+	ReleaseWaiting bool `json:"release_waiting"`
+}
+
+// LevelTranslations The name and plural in further languages by BCP 47 tag.
+type LevelTranslations map[string]struct {
+	Name       *string `json:"name,omitempty"`
+	PluralName *string `json:"plural_name,omitempty"`
 }
 
 // LimitExceeded defines model for LimitExceeded.
@@ -21758,8 +22394,99 @@ type ModuleList struct {
 	Modules []ModuleState `json:"modules"`
 }
 
+// ModuleOption defines model for ModuleOption.
+type ModuleOption struct {
+	// Collection Whether a collection may leave it out; otherwise each hub chooses it.
+	Collection bool `json:"collection"`
+
+	// HubAlone Whether each hub decides it alone: the workspace neither allows nor locks it, and a hub holds it off until it switches it on.
+	HubAlone *bool `json:"hub_alone,omitempty"`
+
+	// Kind FLAG for an option that is an existing flag, true or false.
+	Kind ModuleOptionKind `json:"kind"`
+
+	// LockedBy The level a value in force comes from; `DEFAULT` is Hubtask's own.
+	LockedBy *SettingSource `json:"locked_by,omitempty"`
+
+	// LockedByPerson Who locked it, where the level that locked it records a person.
+	LockedByPerson *openapi_types.UUID `json:"locked_by_person,omitempty"`
+
+	// Module A module of the suite - a family of building blocks switched on for a place.
+	Module Module `json:"module"`
+
+	// Needs What it cannot be in use without, as `module.option` or a product's key.
+	Needs []string `json:"needs"`
+
+	// On Whether it is in use at the place.
+	On bool `json:"on"`
+
+	// Option Examples: own_levels
+	Option string `json:"option"`
+
+	// Setting Its key in the settings catalogue, `module.workflows.own_levels`, or the flag's own key.
+	Setting string `json:"setting"`
+
+	// Source The level a value in force comes from; `DEFAULT` is Hubtask's own.
+	Source SettingSource `json:"source"`
+
+	// Standard Hubtask's own default - in the standard set where nothing is stored.
+	Standard bool `json:"standard"`
+
+	// Storable The values the place may store under what the levels above leave: none where one of them locked it, OFF alone where one switched it off. Absent for a flag.
+	Storable *[]ModuleOptionValue `json:"storable,omitempty"`
+
+	// Value The value in force at the place.
+	Value ModuleOption_Value `json:"value"`
+}
+
+// ModuleOptionKind FLAG for an option that is an existing flag, true or false.
+type ModuleOptionKind string
+
+// ModuleOptionValue1 defines model for ModuleOption.Value.1.
+type ModuleOptionValue1 = bool
+
+// ModuleOption_Value The value in force at the place.
+type ModuleOption_Value struct {
+	union json.RawMessage
+}
+
+// ModuleOptionList defines model for ModuleOptionList.
+type ModuleOptionList struct {
+	Data []ModuleOption `json:"data"`
+}
+
+// ModuleOptionSwitch defines model for ModuleOptionSwitch.
+type ModuleOptionSwitch struct {
+	// CollectionId The collection to write it for, for an option a collection may leave out.
+	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
+
+	// HubId The hub to write it for; omitted is the workspace.
+	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
+
+	// HubIds With `ON` or `AVAILABLE` at the workspace: the existing hubs the option is added in as well. More than 200 are refused as `module.hubs_too_many`.
+	HubIds *[]openapi_types.UUID `json:"hub_ids,omitempty"`
+
+	// Value The value to store, or INHERIT to leave it to the level above.
+	Value ModuleOptionSwitchValue `json:"value"`
+}
+
+// ModuleOptionSwitchValue The value to store, or INHERIT to leave it to the level above.
+type ModuleOptionSwitchValue string
+
+// ModuleOptionValue An option's value: `ON` (allowed, and in the standard set a hub gets) and `AVAILABLE` (allowed, not in it) at the installation, a plan and the workspace; `ON` and `OFF` at a hub and a collection, which only narrow. `OFF` above a hub allows it nowhere.
+type ModuleOptionValue string
+
 // ModuleReach defines model for ModuleReach.
 type ModuleReach struct {
+	CollectionId *openapi_types.UUID `json:"collection_id,omitempty"`
+
+	// Held For an option's preview, how many objects of each kind it holds at the place while it is in use there; empty where it is out of use.
+	Held *[]struct {
+		Count int `json:"count"`
+
+		// Kind Examples: levels, entries
+		Kind string `json:"kind"`
+	} `json:"held,omitempty"`
 	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
 
 	// Module A module of the suite - a family of building blocks switched on for a place.
@@ -21768,6 +22495,9 @@ type ModuleReach struct {
 	// On Whether the module is on at the place now.
 	On bool `json:"on"`
 
+	// Option For an option's preview, the option's key.
+	Option *string `json:"option,omitempty"`
+
 	// People People who reach the place while the module is on there; 0 where it is off.
 	People int `json:"people"`
 
@@ -21775,8 +22505,23 @@ type ModuleReach struct {
 	Rules *int `json:"rules,omitempty"`
 }
 
+// ModuleStandardSet defines model for ModuleStandardSet.
+type ModuleStandardSet struct {
+	// Options Each option's key and whether it is in the standard set.
+	Options map[string]ModuleStandardSetOptions `json:"options"`
+}
+
+// ModuleStandardSetOptions defines model for ModuleStandardSet.Options.
+type ModuleStandardSetOptions string
+
 // ModuleState defines model for ModuleState.
 type ModuleState struct {
+	// Bundle The template@version whose applied part switched the product on here, where one did and the product is still on; the latest such template where several did.
+	Bundle *string `json:"bundle,omitempty"`
+
+	// HubsUsing At the workspace, how many of its hubs use the product; archived and trashed hubs use none.
+	HubsUsing *int `json:"hubs_using,omitempty"`
+
 	// LockedBy The level a value in force comes from; `DEFAULT` is Hubtask's own.
 	LockedBy *SettingSource `json:"locked_by,omitempty"`
 
@@ -21786,6 +22531,9 @@ type ModuleState struct {
 	// Module A module of the suite - a family of building blocks switched on for a place.
 	Module Module `json:"module"`
 	On     bool   `json:"on"`
+
+	// Options Every option of the product at the place, as `listModuleOptions` answers them; a product without options has none.
+	Options *[]ModuleOption `json:"options,omitempty"`
 
 	// Source The level a value in force comes from; `DEFAULT` is Hubtask's own.
 	Source SettingSource `json:"source"`
@@ -21807,6 +22555,9 @@ type ModuleSwitchSwitch string
 // ModulesOn defines model for ModulesOn.
 type ModulesOn struct {
 	ModulesOn []Module `json:"modules_on"`
+
+	// OptionsOn The options in use at the place, as `module.option` (`workflows.own_levels`): at a collection, the options its hub uses that it does not leave out.
+	OptionsOn *[]string `json:"options_on,omitempty"`
 }
 
 // MoveFinding defines model for MoveFinding.
@@ -21834,6 +22585,21 @@ type MySprintList struct {
 		MyEntries int    `json:"my_entries"`
 		Sprint    Sprint `json:"sprint"`
 	} `json:"data"`
+}
+
+// NoteEntryCreate Where an entry made from a note goes.
+type NoteEntryCreate struct {
+	// CollectionId The collection the entry joins.
+	CollectionId openapi_types.UUID `json:"collection_id"`
+
+	// Level The key of a level of the collection's ladder.
+	Level *string `json:"level,omitempty"`
+
+	// ParentId The entry it sits under, in that collection.
+	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
+
+	// Type Extensible; /meta/capabilities returns the valid values.
+	Type *ItemType `json:"type,omitempty"`
 }
 
 // NotificationPreference defines model for NotificationPreference.
@@ -22022,6 +22788,33 @@ type OauthTokenRequest struct {
 
 // OauthTokenRequestGrantType defines model for OauthTokenRequest.GrantType.
 type OauthTokenRequestGrantType string
+
+// ObjectHistoryPage defines model for ObjectHistoryPage.
+type ObjectHistoryPage struct {
+	Data []ObjectHistoryStep `json:"data"`
+	Page PageInfo            `json:"page"`
+}
+
+// ObjectHistoryStep One act on an object that keeps no history of its own, as its audit entry recorded it: the action, who acted and when, and the fields it changed, masked as the entry holds them. The request's context, the outcome and the hash stay with the trail.
+type ObjectHistoryStep struct {
+	// Action The audit action, which the client renders.
+	Action string `json:"action"`
+	Actor  struct {
+		Id   *openapi_types.UUID        `json:"id"`
+		Type ObjectHistoryStepActorType `json:"type"`
+	} `json:"actor"`
+	Changes []struct {
+		Changed *bool       `json:"changed,omitempty"`
+		Field   string      `json:"field"`
+		From    interface{} `json:"from,omitempty"`
+		To      interface{} `json:"to,omitempty"`
+	} `json:"changes"`
+	Id         openapi_types.UUID `json:"id"`
+	OccurredAt time.Time          `json:"occurred_at"`
+}
+
+// ObjectHistoryStepActorType defines model for ObjectHistoryStep.Actor.Type.
+type ObjectHistoryStepActorType string
 
 // OfferedAiModel An AI model the installation offers every workspace, as the operator reads it. A workspace is answered only its name, processor and jurisdiction (`AiSource.offered`).
 type OfferedAiModel struct {
@@ -22651,6 +23444,15 @@ type PageMove struct {
 
 	// ParentId The page it moves under; absent for the top of the space. A whiteboard is refused `whiteboards.no_children`.
 	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
+}
+
+// PageMoveToHub defines model for PageMoveToHub.
+type PageMoveToHub struct {
+	// AfterId The page or whiteboard at the top of the target space it follows; absent to place it first.
+	AfterId *openapi_types.UUID `json:"after_id,omitempty"`
+
+	// TargetHubId The hub the page moves to.
+	TargetHubId openapi_types.UUID `json:"target_hub_id"`
 }
 
 // PagePublicLink defines model for PagePublicLink.
@@ -23427,7 +24229,7 @@ type PlanImport struct {
 	Dependencies int  `json:"dependencies"`
 	DryRun       bool `json:"dry_run"`
 
-	// Flattened Rows deeper than an activity, hung on the activity's parent.
+	// Flattened Rows no level takes under their parent, hung on the parent's parent.
 	Flattened    int `json:"flattened"`
 	Milestones   int `json:"milestones"`
 	Tasks        int `json:"tasks"`
@@ -23485,10 +24287,13 @@ type PlanScheduleEntry struct {
 	Finish openapi_types.Date `json:"finish"`
 
 	// FreeFloatDays How far it may slip before a successor must move.
-	FreeFloatDays int                   `json:"free_float_days"`
-	ItemId        openapi_types.UUID    `json:"item_id"`
-	Milestone     bool                  `json:"milestone"`
-	Mode          PlanScheduleEntryMode `json:"mode"`
+	FreeFloatDays int                `json:"free_float_days"`
+	ItemId        openapi_types.UUID `json:"item_id"`
+
+	// Level The key of the level the entry stands on; null for an entry outside the plan.
+	Level     *string               `json:"level,omitempty"`
+	Milestone bool                  `json:"milestone"`
+	Mode      PlanScheduleEntryMode `json:"mode"`
 
 	// Moved The scheduler proposes these dates instead of the entry's own.
 	Moved bool `json:"moved"`
@@ -23532,6 +24337,25 @@ type PlanTolerance struct {
 	// TimeToleranceDays The days the forecast end may slip; null without a tolerance.
 	TimeToleranceDays *int `json:"time_tolerance_days"`
 }
+
+// PlannedLevels Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, one another hub's own level holds `levels.key_taken_in_hub`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound`, children, nesting or a board its shape cannot carry as on a create - and none is stored.
+type PlannedLevels = []struct {
+	Board    *bool     `json:"board,omitempty"`
+	Children *[]string `json:"children,omitempty"`
+
+	// HubId A hub's own level; unset is the whole workspace's.
+	HubId *openapi_types.UUID `json:"hub_id,omitempty"`
+	Key   string              `json:"key"`
+	Nests *int                `json:"nests,omitempty"`
+
+	// Position The rank to insert at among the levels in use the list answers with this level's hub_id, 0 highest, as position counts them. Another hub's own levels keep their places; a place where the shape order or a level's children would break against one of them is refused with levels.order_hidden.
+	Position   *int               `json:"position,omitempty"`
+	Shape      PlannedLevelsShape `json:"shape"`
+	Standalone *bool              `json:"standalone,omitempty"`
+}
+
+// PlannedLevelsShape defines model for PlannedLevels.Shape.
+type PlannedLevelsShape string
 
 // PlatformDelivery One event sent to one subscription, across its attempts.
 type PlatformDelivery struct {
@@ -23922,8 +24746,11 @@ type PortfolioRoadmap struct {
 				Finish       openapi_types.Date `json:"finish"`
 				ItemId       openapi_types.UUID `json:"item_id"`
 				Milestone    bool               `json:"milestone"`
-				Start        openapi_types.Date `json:"start"`
-				Title        string             `json:"title"`
+
+				// Progress How many of the entry's children and parts are done, counted as the caller may read them; absent where it is not answered.
+				Progress *EntryProgress     `json:"progress,omitempty"`
+				Start    openapi_types.Date `json:"start"`
+				Title    string             `json:"title"`
 			} `json:"bars"`
 			ContainerId openapi_types.UUID  `json:"container_id"`
 			EndOn       *openapi_types.Date `json:"end_on"`
@@ -25046,7 +25873,7 @@ type RestoreReport struct {
 	// Skipped Objects left as they are.
 	Skipped *int `json:"skipped,omitempty"`
 
-	// Withheld What the restore deliberately did not bring back, counted by reason - `deletion_journal`, `excluded_entity`, `media_missing`, `orphaned` (a row whose parent is in neither the archive nor the target), `legal_hold_kept` (a legal hold of the archive that a restore into a living workspace does not take, because the workspace keeps its own) - and, for an import, what the source carried that the product has no place for - `unmapped_members`. An object rather than a total, so that a client can say why.
+	// Withheld What the restore deliberately did not bring back, counted by reason - `deletion_journal`, `excluded_entity`, `media_missing`, `orphaned` (a row whose parent is in neither the archive nor the target), `legal_hold_kept` (a legal hold of the archive that a restore into a living workspace does not take, because the workspace keeps its own) - and, for an import, what the source carried that the product has no place for - `unmapped_members` - and what its place does not use, by the option that governs it - `option_off_sprints`, `option_off_estimates`, `option_off_types` (an entry of a type left out lands with its level's own type), `option_off_page_comments` (the pages land without their comments). An object rather than a total, so that a client can say why.
 	Withheld *map[string]int `json:"withheld,omitempty"`
 }
 
@@ -25749,7 +26576,7 @@ type SearchAllHit struct {
 	// Status An entry's or a ticket's workflow status key, which the client names as its board and list do; null where the entry stands in no workflow and for every other kind.
 	Status *string `json:"status"`
 
-	// Tile What its tile shows: an entry's or a ticket's level (TASK, WORK_PACKAGE, ACTIVITY), a page's or a post's icon, an inventory object's object type key, a file's media type, a person's account kind.
+	// Tile What its tile shows: an entry's or a ticket's shape (TASK, WORK_PACKAGE, ACTIVITY), a page's or a post's icon, an inventory object's object type key, a file's media type, a person's account kind.
 	Tile *string `json:"tile"`
 
 	// Title The title, a name, a file name, or for a comment the title of what it is on.
@@ -26425,10 +27252,22 @@ type SprintUnit string
 // SprintBacklog defines model for SprintBacklog.
 type SprintBacklog struct {
 	Data []struct {
-		Estimate *Estimate          `json:"estimate"`
-		ItemId   openapi_types.UUID `json:"item_id"`
-		Title    string             `json:"title"`
+		Estimate *Estimate `json:"estimate"`
+
+		// Group The parent the entry is grouped under, UNAVAILABLE, or null for none.
+		Group  *string            `json:"group,omitempty"`
+		ItemId openapi_types.UUID `json:"item_id"`
+		Title  string             `json:"title"`
 	} `json:"data"`
+
+	// Groups The backlog's groups in its order, on the board's level only: each parent the entries are grouped under with its head and the head's progress as the caller may read it, then UNAVAILABLE without a head. The entries without a parent form no group.
+	Groups *[]struct {
+		// Head An entry's parent in another place, as the reader may see it. A parent that is not there or out of reach reads alike: `available: false` and nothing else.
+		Head *EntryParentRef `json:"head,omitempty"`
+
+		// Key The parent's id, or UNAVAILABLE.
+		Key string `json:"key"`
+	} `json:"groups,omitempty"`
 }
 
 // SprintClosure defines model for SprintClosure.
@@ -26631,8 +27470,11 @@ type StructureChange struct {
 	Preset    *StructureChangePreset    `json:"preset,omitempty"`
 
 	// PresetId A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other is refused with `presets.unknown`. Naming it beside `preset` is refused with `presets.both_named`.
-	PresetId *openapi_types.UUID     `json:"preset_id,omitempty"`
-	Reset    *[]StructureSettingName `json:"reset,omitempty"`
+	PresetId *openapi_types.UUID `json:"preset_id,omitempty"`
+
+	// RemovedLevels Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the new ladder to move them to; a level not named is hidden. Hidden entries stay where they are, stored and marked, and come back when the level is put back. Moved entries take the named level, which must be of the same shape, allow the levels of their children and parents, nest as often as a run of its entries does once they moved, and keep the rank against their parents in other places and their parts; otherwise the change is refused with `levels.move_refuses_children`, `links.part_of_level` or `links.parts_rank_below` and writes nothing. A key that names no level the change leaves out, or a target outside the new ladder, is refused with `levels.unknown`. For a hub, it applies to every collection that follows it.
+	RemovedLevels *map[string]string      `json:"removed_levels,omitempty"`
+	Reset         *[]StructureSettingName `json:"reset,omitempty"`
 
 	// Settings How much structure a hub or collection has: nine settings. Answered whole wherever a structure is in force; a write sends only the settings it changes. Every value is held inside what this installation offers (`/meta/capabilities`, `item_types`): a value that would widen it is refused with `capability_not_supported`. `completion` and `automation` are applied by the server; `levels` and `fields` say what a client offers; `counts` the server counts and a client draws; `entry_types` the server holds every write to and a client offers; `views`, `capture` and `celebration` are applied by clients, and the server stores and answers them.
 	Settings *StructureSettings `json:"settings,omitempty"`
@@ -26731,12 +27573,48 @@ type StructurePreview struct {
 	// Narrows Whether anything shown now would no longer be shown.
 	Narrows bool `json:"narrows"`
 
+	// Relevel Per level the new ladder leaves out where entries stand on it, how many live entries stand on it and how many of them have entries below, and what `removed_levels` does with them: the level they move to, or null where they are hidden. For a hub, counted over every collection that follows it.
+	Relevel []struct {
+		Children int    `json:"children"`
+		Entries  int    `json:"entries"`
+		From     string `json:"from"`
+
+		// To Null for HIDE.
+		To *string `json:"to"`
+	} `json:"relevel"`
+
 	// Views The views no longer offered.
 	Views []StructurePreviewViews `json:"views"`
 }
 
 // StructurePreviewViews defines model for StructurePreview.Views.
 type StructurePreviewViews string
+
+// StructurePreviewChange The body `PATCH /containers/{containerId}/structure` takes, and the levels a change made in the same step creates before it.
+type StructurePreviewChange struct {
+	// Narrowing What happens to the entries the change hides by their level; absent is `HIDE`. `HIDE` keeps them where they are, stored and marked hidden, and switching back shows them again. `FLATTEN` moves each of them, deepest first, to the top level of its collection as an entry of the top level's type, puts a label named after its former parent's title on it (a label of the collection, created where none has that name), and records the move in its history; switching back does not undo it. For a hub, it applies to every collection that follows it.
+	Narrowing *StructurePreviewChangeNarrowing `json:"narrowing,omitempty"`
+
+	// PlannedLevels Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, one another hub's own level holds `levels.key_taken_in_hub`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound`, children, nesting or a board its shape cannot carry as on a create - and none is stored.
+	PlannedLevels *PlannedLevels                `json:"planned_levels,omitempty"`
+	Preset        *StructurePreviewChangePreset `json:"preset,omitempty"`
+
+	// PresetId A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other is refused with `presets.unknown`. Naming it beside `preset` is refused with `presets.both_named`.
+	PresetId *openapi_types.UUID `json:"preset_id,omitempty"`
+
+	// RemovedLevels Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the new ladder to move them to; a level not named is hidden. Hidden entries stay where they are, stored and marked, and come back when the level is put back. Moved entries take the named level, which must be of the same shape, allow the levels of their children and parents, nest as often as a run of its entries does once they moved, and keep the rank against their parents in other places and their parts; otherwise the change is refused with `levels.move_refuses_children`, `links.part_of_level` or `links.parts_rank_below` and writes nothing. A key that names no level the change leaves out, or a target outside the new ladder, is refused with `levels.unknown`. For a hub, it applies to every collection that follows it.
+	RemovedLevels *map[string]string      `json:"removed_levels,omitempty"`
+	Reset         *[]StructureSettingName `json:"reset,omitempty"`
+
+	// Settings How much structure a hub or collection has: nine settings. Answered whole wherever a structure is in force; a write sends only the settings it changes. Every value is held inside what this installation offers (`/meta/capabilities`, `item_types`): a value that would widen it is refused with `capability_not_supported`. `completion` and `automation` are applied by the server; `levels` and `fields` say what a client offers; `counts` the server counts and a client draws; `entry_types` the server holds every write to and a client offers; `views`, `capture` and `celebration` are applied by clients, and the server stores and answers them.
+	Settings *StructureSettings `json:"settings,omitempty"`
+}
+
+// StructurePreviewChangeNarrowing What happens to the entries the change hides by their level; absent is `HIDE`. `HIDE` keeps them where they are, stored and marked hidden, and switching back shows them again. `FLATTEN` moves each of them, deepest first, to the top level of its collection as an entry of the top level's type, puts a label named after its former parent's title on it (a label of the collection, created where none has that name), and records the move in its history; switching back does not undo it. For a hub, it applies to every collection that follows it.
+type StructurePreviewChangeNarrowing string
+
+// StructurePreviewChangePreset defines model for StructurePreviewChange.Preset.
+type StructurePreviewChangePreset string
 
 // StructureSettingName defines model for StructureSettingName.
 type StructureSettingName string
@@ -26745,6 +27623,9 @@ type StructureSettingName string
 type StructureSettings struct {
 	// Automation What the collection applies by itself, a closed set. REQUIRED_BEYOND_FIRST_COLUMN: an entry enters a column of the board after the first only with every required custom field of its type set; a move, a creation or an edit that would place it there without one is refused with `validation_failed` and the detail `items.required_fields_missing`, naming the fields. The first column, no column and moves within a column are never refused, and a value is never cleared by it. NEW_INTO_FIRST_COLUMN: a top-level task created without a column, on any door, starts in the board's first column; one created into a column, and a collection without columns, are left as they are.
 	Automation *[]StructureSettingsAutomation `json:"automation,omitempty"`
+
+	// BoardPlacing True while the entries of a new board level are being placed in the columns; until then the board shows them in Without column. Answered beside `ladder`; a write that sends it changes nothing.
+	BoardPlacing *bool `json:"board_placing,omitempty"`
 
 	// Capture What a capture field recognises when it adds to this collection: several lines as several entries, a leading amount, a date, a person, a label. Applied by clients.
 	Capture *[]StructureSettingsCapture `json:"capture,omitempty"`
@@ -26758,11 +27639,14 @@ type StructureSettings struct {
 	// Counts What counts in the collection: open entries, the sum of a number field (named by `field_key`), what is due, the week's rhythm, progress, flow, or nothing. The server counts the figure and answers it on the collection's read (`figure`); a client draws it. `PROGRESS` is offered only where more than one level is in force: a write that sets it where one is answers `structure.figure_not_offered`, and where layers bring the two together the structure in force says `OPEN` and `counts_clipped` says why.
 	Counts *StructureCounts `json:"counts,omitempty"`
 
-	// EntryTypes The entry types offered on each level, keyed by item type: type keys, in the order a client offers them. A level left out offers every type of its level. An entry written without a type gets its level's system type where the list names it, and the first listed type of the workspace's otherwise; creating an entry with a type not offered, or changing one to it, is refused with `validation_failed` and the detail `entry_types.not_offered`. A key the workspace does not have on that level, or has archived, is passed over, and a list of which none is left offers every type. Entries that already have a type keep it when the list narrows.
+	// EntryTypes The entry types offered on each system level, keyed by item type: type keys, in the order a client offers them; a level of the workspace's own offers its types in its rung of `ladder`. A level left out offers every type of its level. An entry written without a type gets its level's system type where the list names it, and the first listed type of the workspace's otherwise; creating an entry with a type not offered, or changing one to it, is refused with `validation_failed` and the detail `entry_types.not_offered`. A key the workspace does not have on that level, or has archived, is passed over, and a list of which none is left offers every type. Entries that already have a type keep it when the list narrows.
 	EntryTypes *map[string][]string `json:"entry_types,omitempty"`
 
-	// Fields What each item type carries, keyed by type. A type left out carries everything this installation offers it. Completion cannot be left out.
+	// Fields What each item type carries, keyed by type: the system levels' fields. A type left out carries everything this installation offers it. Completion cannot be left out. What a level of the workspace's own carries is in its rung of `ladder`.
 	Fields *map[string]StructureLevelFields `json:"fields,omitempty"`
+
+	// Ladder The place's ladder in the workspace's rank order: every level it works with and what it says there - the full truth, of which `levels` shows the system levels only. A write sends either `ladder` or the old members `levels`, `fields` and `entry_types`, never both (`structure.ladder_required`); the old members are accepted only while the place works with the system levels alone. A ladder naming a level of the workspace's own needs the option Own levels where it is used (`module.option_off`).
+	Ladder *[]LadderLevel `json:"ladder,omitempty"`
 
 	// Levels The item types offered, top-down. The top level is always among them, and a type only beneath one of its parent types. A name is what a person chose to call the level; it is their content. Without one, a client shows its translated name for the type.
 	Levels *[]StructureLevel `json:"levels,omitempty"`
@@ -27666,13 +28550,13 @@ type TotpEnrollmentStart struct {
 
 // TrashEntry One deletion, as the trash lists it. A projection rather than the object: it carries what the view shows and what restoring it needs, and reading the entry back in full is a second request to the object's own endpoint.
 type TrashEntry struct {
-	// CollectionId The collection an entry belongs to. Null for a container, a page and a whiteboard.
+	// CollectionId The collection an entry or a sprint belongs to. Null for a container, a page, a whiteboard, a goal, a dashboard, a release and a time record.
 	CollectionId *openapi_types.UUID `json:"collection_id"`
 
 	// DeletedAt When it went in, and the moment the retention period runs from.
 	DeletedAt time.Time `json:"deleted_at"`
 
-	// DeletedBy Who put it there. Null for anything deleted before the columns existed: those rows were never asked who, and answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
+	// DeletedBy Who put it there, for every kind. Null for anything deleted before its kind kept who did it: answering from the audit trail would be taking a fact out of a source behind a permission most members do not hold - which is the whole reason this field is on the projection rather than left to a client to join.
 	DeletedBy *Actor `json:"deleted_by"`
 
 	// Held Whether a legal hold or a restriction of processing keeps this deletion: a hold names the workspace, its hub or collection, the entry or one above or below it in the same deletion, or a person whose own data is in it; a restriction is on a person whose own data is in it. While it stands the automatic removal does not take the deletion, so `purge_after` is not when it goes - it goes at the first run after it ends and the moment has passed. `held_by` says which; which hold, and why, is the legal holds' to say. Deleting it for good or emptying the trash is a person's own act, and a restriction does not stop it.
@@ -27681,26 +28565,26 @@ type TrashEntry struct {
 	// HeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 	HeldBy *TrashEntryHeldBy `json:"held_by,omitempty"`
 
-	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
+	// HubId The hub it sits under, a page's and a whiteboard's included. Null for a hub, which is its own level, for a goal or a dashboard of the workspace, and for a time record, which is its person's alone and judged at no place; a sprint's is its collection's hub. Required and nullable rather than optional, like the two below it: this list mixes kinds by design, so a field that appeared only for some rows would be one a client could not read unconditionally.
 	HubId *openapi_types.UUID `json:"hub_id"`
 	Id    openapi_types.UUID  `json:"id"`
 
-	// Kind Which endpoint restores it: a container's, an entry's, a page's or a whiteboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+	// Kind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's, a dashboard's, a sprint's, a release's or a time record's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 	Kind TrashEntryKind `json:"kind"`
 
-	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page. Null for a whiteboard, which sits in its hub.
+	// ParentId Where it would go back to - the hub of a collection, the entry above an entry, the page above a page, the goal above a goal. Null for a whiteboard, a dashboard and a release, which sit in their hub, for a sprint, which sits in its collection, and for a time record.
 	ParentId *openapi_types.UUID `json:"parent_id"`
 
 	// PurgeAfter The earliest moment the automatic removal takes it, unless a legal hold or a restriction of processing keeps it (`held`): the workspace's trash period from `deleted_at`, and never sooner than the longest a device may stay offline, so that every device has learnt of the deletion first. The removal runs on its own schedule, so it goes at the first run after this moment. Deleting it for good or emptying the trash takes it at once.
 	PurgeAfter time.Time `json:"purge_after"`
 
-	// Subtype HUB or COLLECTION for a container, TASK, WORK_PACKAGE or ACTIVITY for an entry, PAGE for a page and WHITEBOARD for a whiteboard.
+	// Subtype HUB or COLLECTION for a container, an entry's shape TASK, WORK_PACKAGE or ACTIVITY, PAGE for a page, WHITEBOARD for a whiteboard, GOAL for a goal, DASHBOARD for a dashboard, SPRINT for a sprint, RELEASE for a release and TIME_RECORD for a time record.
 	Subtype string `json:"subtype"`
 
-	// Title The container's name, the entry's, the page's or the whiteboard's title.
+	// Title The container's name, the entry's, the page's, the whiteboard's or the goal's title, the dashboard's, the sprint's or the release's name, a time record's note.
 	Title string `json:"title"`
 
-	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those.
+	// TrashBatchId The deletion every row of one act shares. It is what a restore is keyed on, and what tells a client that two entries went together. A page's or a whiteboard's is its own identifier: a page goes with the pages under it that were trashed at the same moment, and its restore brings back exactly those. A goal's, a dashboard's, a sprint's, a release's and a time record's is its own identifier too: each goes alone.
 	TrashBatchId openapi_types.UUID `json:"trash_batch_id"`
 
 	// Version The row's version, so a restore can be sent with the version it was read at.
@@ -27710,7 +28594,7 @@ type TrashEntry struct {
 // TrashEntryHeldBy What keeps the deletion while `held` is true - a legal hold before a restriction where both apply - and null while it is not held.
 type TrashEntryHeldBy string
 
-// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's or a whiteboard's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
+// TrashEntryKind Which endpoint restores it: a container's, an entry's, a page's, a whiteboard's, a goal's, a dashboard's, a sprint's, a release's or a time record's `:restore`. A client meeting a kind it does not know shows the entry without a restore.
 type TrashEntryKind string
 
 // TrashPage defines model for TrashPage.
@@ -28324,6 +29208,12 @@ type WhiteboardMove struct {
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
 }
 
+// WhiteboardMoveToHub defines model for WhiteboardMoveToHub.
+type WhiteboardMoveToHub struct {
+	// TargetHubId The hub the board moves to.
+	TargetHubId openapi_types.UUID `json:"target_hub_id"`
+}
+
 // WhiteboardRead A board with its objects and whether the reader may draw on it.
 type WhiteboardRead struct {
 	CreatedAt time.Time          `json:"created_at"`
@@ -28443,8 +29333,11 @@ type WorkItem struct {
 	// DueTimeZone An IANA time zone
 	DueTimeZone *string `json:"due_time_zone,omitempty"`
 
-	// EntryType The key of the entry's type (`GET /entry-types`); its level's own - `task`, `work_package`, `activity` - where it has none of the workspace's.
+	// EntryType The key of the entry's type (`GET /entry-types`); where it has none of the workspace's, the system type of its shape - `task`, `work_package`, `activity` -, on a level of the workspace's own as well.
 	EntryType *string `json:"entry_type,omitempty"`
+
+	// Estimate How big the entry is, as `setEntryEstimate` set it. Only on a read, a list or a query with `expand=estimate`, only on an entry with an estimate whose hub uses Planning's option *Estimates*; absent otherwise.
+	Estimate *Estimate `json:"estimate,omitempty"`
 
 	// Hidden What the entry's collection does not show of it. A collection's structure (its levels and fields) may offer less than the entry holds; nothing is deleted when it does. The entry and every value stay stored, are answered here as they are, and writing them is refused with `capability_not_supported` until the collection offers them again.
 	//
@@ -28452,9 +29345,15 @@ type WorkItem struct {
 	Hidden *EntryHidden `json:"hidden,omitempty"`
 
 	// Hlc The hybrid logical clock of the last change; the basis of offline merging.
-	Hlc       *string               `json:"hlc,omitempty"`
-	Id        openapi_types.UUID    `json:"id"`
-	LabelIds  *[]openapi_types.UUID `json:"label_ids,omitempty"`
+	Hlc      *string               `json:"hlc,omitempty"`
+	Id       openapi_types.UUID    `json:"id"`
+	LabelIds *[]openapi_types.UUID `json:"label_ids,omitempty"`
+
+	// Level The key of the entry's level (`GET /levels`); the system level of its shape (`task`, `work_package`, `activity`) where it was stored without one. Always present.
+	Level *string `json:"level,omitempty"`
+
+	// Matched On a query with `with_ancestors` alone: false for an ancestor answered only to complete the tree, true for an entry the filter keeps.
+	Matched   *bool                 `json:"matched,omitempty"`
 	MemberIds *[]openapi_types.UUID `json:"member_ids,omitempty"`
 	Notes     *string               `json:"notes,omitempty"`
 
@@ -28465,7 +29364,16 @@ type WorkItem struct {
 	// OriginJumbleId The jumble entry this item was converted out of. Provenance, set once at the conversion and never cleared; absent for an item that was never in the jumble.
 	OriginJumbleId *openapi_types.UUID `json:"origin_jumble_id,omitempty"`
 	ParentId       *openapi_types.UUID `json:"parent_id,omitempty"`
-	Path           *string             `json:"path,omitempty"`
+
+	// PartOf The parent in another place, as the reader may see it. Out of reach it carries `available: false` and nothing else - no id. Null where there is none. On a read of one entry, on the answer of `setEntryPartOf` and `clearEntryPartOf`, on the parts `listEntryParts` answers, and on a list or a query with `expand=part_of`.
+	PartOf *EntryParentRef `json:"part_of,omitempty"`
+
+	// PartsIn The hubs an entry's parts in other places stand in, neither archived nor trashed, as the reader may see them. Only on a list or a query with `expand=parts_in`, and only on an entry that has parts; absent otherwise.
+	PartsIn *EntryPartsIn `json:"parts_in,omitempty"`
+	Path    *string       `json:"path,omitempty"`
+
+	// Progress How many of the entry's children in the tree and its parts in other places, one level down, neither archived nor trashed, are done - counting only those the reader may read. Computed at the read, never stored or synchronised. On a read of one entry and on the parts `listEntryParts` answers.
+	Progress *EntryProgress `json:"progress,omitempty"`
 
 	// RecurrenceRuleId The series this entry belongs to, and null for an entry that repeats never. It is set on the template *and* on every occurrence, so it says that a series is involved rather than which end of one this is - `recurrence_source_id` says that.
 	RecurrenceRuleId *openapi_types.UUID `json:"recurrence_rule_id,omitempty"`
@@ -28477,7 +29385,13 @@ type WorkItem struct {
 
 	// Retention Set for as long as a retention rule applies to this object.
 	Retention *RetentionState `json:"retention,omitempty"`
-	StartAt   *time.Time      `json:"start_at,omitempty"`
+
+	// Rollup On a query with `rollup` alone: per `FUNCTION:field` asked, the figure over the entries below this one in the tree that the reader may read, neither archived nor trashed - a decimal for a custom field, so that money keeps its digits, a moment for `start_at` and `due_at`, null where none below holds a value.
+	Rollup *map[string]*string `json:"rollup,omitempty"`
+
+	// RollupTruncated On a query with `rollup` alone: true where more than 10 000 entries lie below this one; `rollup` then covers the first 10 000 in tree order.
+	RollupTruncated *bool      `json:"rollup_truncated,omitempty"`
+	StartAt         *time.Time `json:"start_at,omitempty"`
 
 	// Status The key of the entry's status in the workflow its collection runs for its type (`GET /workflows`); null where none runs. Moved by a step (`POST /items/{itemId}:step`); in a workflow collection completion follows its category.
 	Status *string `json:"status,omitempty"`
@@ -28512,14 +29426,20 @@ type WorkItemCreate struct {
 	// DueTimeZone An IANA time zone. Stored beside the instant, never folded into it: an all-day due date (due_date_only) is a date in this zone, not a midnight that shifts with the viewer. Refused without a due_at.
 	DueTimeZone *string `json:"due_time_zone,omitempty"`
 
-	// EntryType The key of a type of the entry's level the workspace offers; omitted is the level's own. An archived type, another level's, or one the parent's type does not allow underneath is refused.
+	// EntryType The key of a type of the entry's level the workspace offers; omitted is the level's own. An archived type, another level's, or one the parent's type does not allow underneath is refused. A type other than the level's own needs Workflows' option *Types and forms* in use at the collection's hub (`module.option_off` at `/entry_type`).
 	EntryType *string               `json:"entry_type,omitempty"`
 	LabelIds  *[]openapi_types.UUID `json:"label_ids,omitempty"`
+
+	// Level A level of the collection's ladder, of the shape `type` names. Omitted: under a parent the first level the ladder allows there for that shape; without one the ladder's first standalone level of that shape. An old client's `type: TASK` lands there. With an `entry_type` named, its own level where it has one, else the first such level that offers it.
+	Level     *string               `json:"level,omitempty"`
 	MemberIds *[]openapi_types.UUID `json:"member_ids,omitempty"`
 	Notes     *string               `json:"notes,omitempty"`
 	ParentId  *openapi_types.UUID   `json:"parent_id,omitempty"`
-	StartAt   *time.Time            `json:"start_at,omitempty"`
-	Title     string                `json:"title"`
+
+	// PartOfId A parent in another place, set in the same transaction. Not together with `parent_id` (`items.parent_has_part_of`); refused as `setEntryPartOf` refuses it.
+	PartOfId *openapi_types.UUID `json:"part_of_id,omitempty"`
+	StartAt  *time.Time          `json:"start_at,omitempty"`
+	Title    string              `json:"title"`
 
 	// Type Extensible; /meta/capabilities returns the valid values.
 	Type ItemType `json:"type"`
@@ -29080,7 +30000,7 @@ type WorkspaceQuestion struct {
 type WorkspaceSample struct {
 	Key string `json:"key"`
 
-	// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY a task, work package or activity.
+	// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY an entry on any level.
 	Kind     WorkspaceSampleKind `json:"kind"`
 	ObjectId openapi_types.UUID  `json:"object_id"`
 
@@ -29088,7 +30008,7 @@ type WorkspaceSample struct {
 	Version *int `json:"version"`
 }
 
-// WorkspaceSampleKind What a sample mark names. CONTAINER is a hub or a collection; ENTRY a task, work package or activity.
+// WorkspaceSampleKind What a sample mark names. CONTAINER is a hub or a collection; ENTRY an entry on any level.
 type WorkspaceSampleKind string
 
 // WorkspaceSampleList defines model for WorkspaceSampleList.
@@ -29133,8 +30053,11 @@ type WorkspaceStructureChange struct {
 	Preset *WorkspaceStructureChangePreset `json:"preset,omitempty"`
 
 	// PresetId A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other is refused with `presets.unknown`. Naming it beside `preset` is refused with `presets.both_named`.
-	PresetId *openapi_types.UUID     `json:"preset_id,omitempty"`
-	Reset    *[]StructureSettingName `json:"reset,omitempty"`
+	PresetId *openapi_types.UUID `json:"preset_id,omitempty"`
+
+	// RemovedLevels Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the new ladder to move them to, as `StructureChange.removed_levels` says, in every collection that follows the workspace.
+	RemovedLevels *map[string]string      `json:"removed_levels,omitempty"`
+	Reset         *[]StructureSettingName `json:"reset,omitempty"`
 
 	// Settings How much structure a hub or collection has: nine settings. Answered whole wherever a structure is in force; a write sends only the settings it changes. Every value is held inside what this installation offers (`/meta/capabilities`, `item_types`): a value that would widen it is refused with `capability_not_supported`. `completion` and `automation` are applied by the server; `levels` and `fields` say what a client offers; `counts` the server counts and a client draws; `entry_types` the server holds every write to and a client offers; `views`, `capture` and `celebration` are applied by clients, and the server stores and answers them.
 	Settings *StructureSettings `json:"settings,omitempty"`
@@ -29145,6 +30068,38 @@ type WorkspaceStructureChangeDefaultPreset string
 
 // WorkspaceStructureChangePreset defines model for WorkspaceStructureChange.Preset.
 type WorkspaceStructureChangePreset string
+
+// WorkspaceStructurePreviewChange The body `PATCH /tenant/structure` takes, and the levels a change made in the same step creates before it.
+type WorkspaceStructurePreviewChange struct {
+	// DefaultPreset The preset a hub created without one starts from; null removes it.
+	DefaultPreset *WorkspaceStructurePreviewChangeDefaultPreset `json:"default_preset,omitempty"`
+
+	// DefaultPresetId A workspace preset as the one a hub created without one starts from instead; null removes it, as does `default_preset: null`. A person's own preset is refused with `presets.unknown`; naming it beside `default_preset` with `presets.both_named`.
+	DefaultPresetId *openapi_types.UUID `json:"default_preset_id,omitempty"`
+
+	// Locks The whole set of locks after the change. Omitted leaves them as they are; an empty list removes them all. A lock kept keeps who set it.
+	Locks *[]string `json:"locks,omitempty"`
+
+	// PlannedLevels Levels not yet made that the change is previewed as if they were, in the order they would be created, each placed as `POST /levels` places it: a configuration document that creates a level and names it in a ladder is previewed in one step. Each is checked as its create would check it - a key the workspace holds is `levels.key_taken`, one another hub's own level holds `levels.key_taken_in_hub`, past a bound `levels.workspace_full`, `levels.hub_full` or `levels.bound`, children, nesting or a board its shape cannot carry as on a create - and none is stored.
+	PlannedLevels *PlannedLevels                         `json:"planned_levels,omitempty"`
+	Preset        *WorkspaceStructurePreviewChangePreset `json:"preset,omitempty"`
+
+	// PresetId A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other is refused with `presets.unknown`. Naming it beside `preset` is refused with `presets.both_named`.
+	PresetId *openapi_types.UUID `json:"preset_id,omitempty"`
+
+	// RemovedLevels Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the new ladder to move them to, as `StructureChange.removed_levels` says, in every collection that follows the workspace.
+	RemovedLevels *map[string]string      `json:"removed_levels,omitempty"`
+	Reset         *[]StructureSettingName `json:"reset,omitempty"`
+
+	// Settings How much structure a hub or collection has: nine settings. Answered whole wherever a structure is in force; a write sends only the settings it changes. Every value is held inside what this installation offers (`/meta/capabilities`, `item_types`): a value that would widen it is refused with `capability_not_supported`. `completion` and `automation` are applied by the server; `levels` and `fields` say what a client offers; `counts` the server counts and a client draws; `entry_types` the server holds every write to and a client offers; `views`, `capture` and `celebration` are applied by clients, and the server stores and answers them.
+	Settings *StructureSettings `json:"settings,omitempty"`
+}
+
+// WorkspaceStructurePreviewChangeDefaultPreset The preset a hub created without one starts from; null removes it.
+type WorkspaceStructurePreviewChangeDefaultPreset string
+
+// WorkspaceStructurePreviewChangePreset defines model for WorkspaceStructurePreviewChange.Preset.
+type WorkspaceStructurePreviewChangePreset string
 
 // WorkspaceTolerance The workspace's time tolerance, keyed by the settings catalogue's key.
 type WorkspaceTolerance struct {
@@ -30061,6 +31016,18 @@ type ReadCiImpactParams struct {
 // ReadCiImpactParamsDirection defines parameters for ReadCiImpact.
 type ReadCiImpactParamsDirection string
 
+// CopyCiJSONBody defines parameters for CopyCi.
+type CopyCiJSONBody struct {
+	// Name The copy's name; omitted keeps the object's.
+	Name *string `json:"name,omitempty"`
+}
+
+// CopyCiParams defines parameters for CopyCi.
+type CopyCiParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DeliverCiAlertsJSONBody defines parameters for DeliverCiAlerts.
 type DeliverCiAlertsJSONBody map[string]interface{}
 
@@ -30300,6 +31267,18 @@ type ReorderBucketParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// AddColumnsParams defines parameters for AddColumns.
+type AddColumnsParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// RemoveColumnsParams defines parameters for RemoveColumns.
+type RemoveColumnsParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListLabelsParams defines parameters for ListLabels.
 type ListLabelsParams struct {
 	// IncludeDeleted Also the labels taken out of the vocabulary, each with its `deleted_at`, so that a client can offer to bring one back. Without it a deleted label is not in the list.
@@ -30496,6 +31475,12 @@ type UpdateDashboardParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// ListDashboardHistoryParams defines parameters for ListDashboardHistory.
+type ListDashboardHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
 // ReadMyDeadlinesKeptParams defines parameters for ReadMyDeadlinesKept.
 type ReadMyDeadlinesKeptParams struct {
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
@@ -30622,6 +31607,30 @@ type LinkGoalEntriesJSONBody struct {
 	EntryIds []openapi_types.UUID `json:"entry_ids"`
 }
 
+// ListGoalHistoryParams defines parameters for ListGoalHistory.
+type ListGoalHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
+// CopyGoalJSONBody defines parameters for CopyGoal.
+type CopyGoalJSONBody struct {
+	// PeriodId The copy's period; omitted keeps the goal's.
+	PeriodId *openapi_types.UUID `json:"period_id,omitempty"`
+
+	// Title The copy's title; omitted keeps the goal's.
+	Title *string `json:"title,omitempty"`
+
+	// WithKeyResults Whether the key results come along.
+	WithKeyResults *bool `json:"with_key_results,omitempty"`
+}
+
+// CopyGoalParams defines parameters for CopyGoal.
+type CopyGoalParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListGroupsParams defines parameters for ListGroups.
 type ListGroupsParams struct {
 	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -30712,6 +31721,12 @@ type ListCisParams struct {
 	After         *openapi_types.UUID `form:"after,omitempty" json:"after,omitempty"`
 	Limit         *int                `form:"limit,omitempty" json:"limit,omitempty"`
 	IncludeMerged *bool               `form:"include_merged,omitempty" json:"include_merged,omitempty"`
+}
+
+// ExportCisParams defines parameters for ExportCis.
+type ExportCisParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // DefineCiConnectorParams defines parameters for DefineCiConnector.
@@ -31054,6 +32069,40 @@ type SetEntryEstimateJSONBodySize string
 // SetEntryEstimateJSONBodyUnit defines parameters for SetEntryEstimate.
 type SetEntryEstimateJSONBodyUnit string
 
+// ChangeEntryLevelJSONBody defines parameters for ChangeEntryLevel.
+type ChangeEntryLevelJSONBody struct {
+	Level string `json:"level"`
+}
+
+// ChangeEntryLevelParams defines parameters for ChangeEntryLevel.
+type ChangeEntryLevelParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ClearEntryPartOfParams defines parameters for ClearEntryPartOf.
+type ClearEntryPartOfParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// SetEntryPartOfJSONBody defines parameters for SetEntryPartOf.
+type SetEntryPartOfJSONBody struct {
+	ParentId openapi_types.UUID `json:"parent_id"`
+}
+
+// SetEntryPartOfParams defines parameters for SetEntryPartOf.
+type SetEntryPartOfParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ListEntryPartsParams defines parameters for ListEntryParts.
+type ListEntryPartsParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
 // RemoveRecurrenceParams defines parameters for RemoveRecurrence.
 type RemoveRecurrenceParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -31155,6 +32204,27 @@ type DropItemOnColumnParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// DropItemOnGroupJSONBody defines parameters for DropItemOnGroup.
+type DropItemOnGroupJSONBody struct {
+	// Field is_completed, assignee_id, labels, due_bucket, custom_fields.<key>, parent, entry_type.
+	Field string `json:"field"`
+
+	// From The group it came from; labels and several choices remove it.
+	From *string `json:"from,omitempty"`
+
+	// To The group it lands in; null for the group without a value.
+	To *string `json:"to"`
+}
+
+// DropItemOnGroupParams defines parameters for DropItemOnGroup.
+type DropItemOnGroupParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DuplicateWorkItemJSONBody defines parameters for DuplicateWorkItem.
 type DuplicateWorkItemJSONBody struct {
 	// IncludeSubtree Whether everything below the entry is copied with it. Omitted copies the entry alone, and its children stay where they are.
@@ -31190,6 +32260,9 @@ type MoveWorkItemJSONBody struct {
 
 	// TargetCollectionId The destination collection. May be omitted when target_parent_id is given: an item's collection is the one its parent is in.
 	TargetCollectionId *openapi_types.UUID `json:"target_collection_id,omitempty"`
+
+	// TargetLevel The level of the destination's ladder the moved entry stands on, of its shape. Omitted: its own level where the destination's ladder holds it there, else the ladder's default. Each entry below keeps its level and is checked against the destination's ladder.
+	TargetLevel *string `json:"target_level,omitempty"`
 
 	// TargetParentId The item to move this one under. Null moves it to the top level of a collection, which then has to be named by target_collection_id.
 	TargetParentId *openapi_types.UUID `json:"target_parent_id,omitempty"`
@@ -31285,6 +32358,12 @@ type UnassignWorkItemParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// WriteNoteAboutEntryParams defines parameters for WriteNoteAboutEntry.
+type WriteNoteAboutEntryParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // BulkUpdateWorkItemsJSONBody defines parameters for BulkUpdateWorkItems.
 type BulkUpdateWorkItemsJSONBody struct {
 	// Atomic All or nothing. Without it a bulk applies what it can and reports the rest.
@@ -31360,6 +32439,12 @@ type DismissJumbleEntryParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// FileJumbleEntryAsNoteParams defines parameters for FileJumbleEntryAsNote.
+type FileJumbleEntryAsNoteParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // SuggestFromJumbleEntryParams defines parameters for SuggestFromJumbleEntry.
 type SuggestFromJumbleEntryParams struct {
 	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
@@ -31375,6 +32460,20 @@ type RotateJumbleIntakeParams struct {
 // ListLegalHoldsParams defines parameters for ListLegalHolds.
 type ListLegalHoldsParams struct {
 	IncludeReleased *bool `form:"include_released,omitempty" json:"include_released,omitempty"`
+}
+
+// ListLevelsParams defines parameters for ListLevels.
+type ListLevelsParams struct {
+	HubId           *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
+	IncludeArchived *bool               `form:"include_archived,omitempty" json:"include_archived,omitempty"`
+	Cursor          *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit           *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ChangeLevelParams defines parameters for ChangeLevel.
+type ChangeLevelParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
 // ChangeLinkTypeParams defines parameters for ChangeLinkType.
@@ -31561,8 +32660,23 @@ type SetPageLabelsJSONBody struct {
 	Labels []string `json:"labels"`
 }
 
+// MakeEntryFromNoteParams defines parameters for MakeEntryFromNote.
+type MakeEntryFromNoteParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // MovePageParams defines parameters for MovePage.
 type MovePageParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// MovePageToHubParams defines parameters for MovePageToHub.
+type MovePageToHubParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+
 	// IfMatch The ETag of the state last read (optimistic locking).
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
@@ -31710,6 +32824,9 @@ type UpdatePortfolioParams struct {
 type ReadPortfolioRoadmapParams struct {
 	// Zone An IANA time zone the days are local to; UTC without.
 	Zone *string `form:"zone,omitempty" json:"zone,omitempty"`
+
+	// Level The key of the level whose entries are the bars; the entries without a parent without.
+	Level *string `form:"level,omitempty" json:"level,omitempty"`
 }
 
 // ReportPortfolioStatusJSONBody defines parameters for ReportPortfolioStatus.
@@ -31724,6 +32841,12 @@ type ReportPortfolioStatusJSONBodyStatus string
 // SetPublicRoadmapsPolicyJSONBody defines parameters for SetPublicRoadmapsPolicy.
 type SetPublicRoadmapsPolicyJSONBody struct {
 	Allowed bool `json:"allowed"`
+}
+
+// ListPostHistoryParams defines parameters for ListPostHistory.
+type ListPostHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
 // WithdrawPresetParams defines parameters for WithdrawPreset.
@@ -31815,6 +32938,12 @@ type AddReleaseEntriesJSONBody struct {
 // RemoveReleaseEntriesJSONBody defines parameters for RemoveReleaseEntries.
 type RemoveReleaseEntriesJSONBody struct {
 	ItemIds []openapi_types.UUID `json:"item_ids"`
+}
+
+// ListReleaseHistoryParams defines parameters for ListReleaseHistory.
+type ListReleaseHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
 // PublishReleaseJSONBody defines parameters for PublishRelease.
@@ -31998,6 +33127,12 @@ type RemoveSprintEntriesJSONBody struct {
 	ItemIds []openapi_types.UUID `json:"item_ids"`
 }
 
+// ListSprintHistoryParams defines parameters for ListSprintHistory.
+type ListSprintHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
 // CloseSprintJSONBody defines parameters for CloseSprint.
 type CloseSprintJSONBody struct {
 	CarryToSprintId *openapi_types.UUID `json:"carry_to_sprint_id,omitempty"`
@@ -32072,6 +33207,24 @@ type ListModulesParams struct {
 	HubId *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
 }
 
+// ListModuleOptionsParams defines parameters for ListModuleOptions.
+type ListModuleOptionsParams struct {
+	HubId        *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
+	CollectionId *openapi_types.UUID `form:"collection_id,omitempty" json:"collection_id,omitempty"`
+}
+
+// SetModuleOptionParams defines parameters for SetModuleOption.
+type SetModuleOptionParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// PreviewModuleOptionReachParams defines parameters for PreviewModuleOptionReach.
+type PreviewModuleOptionReachParams struct {
+	HubId        *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
+	CollectionId *openapi_types.UUID `form:"collection_id,omitempty" json:"collection_id,omitempty"`
+}
+
 // PreviewModuleReachParams defines parameters for PreviewModuleReach.
 type PreviewModuleReachParams struct {
 	HubId *openapi_types.UUID `form:"hub_id,omitempty" json:"hub_id,omitempty"`
@@ -32099,7 +33252,7 @@ type SwitchBackFromOwnDomainParams struct {
 type MarkWorkspaceSampleJSONBody struct {
 	Key string `json:"key"`
 
-	// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY a task, work package or activity.
+	// Kind What a sample mark names. CONTAINER is a hub or a collection; ENTRY an entry on any level.
 	Kind     WorkspaceSampleKind `json:"kind"`
 	ObjectId openapi_types.UUID  `json:"object_id"`
 
@@ -32252,6 +33405,12 @@ type UpdateTimeRecordJSONBody struct {
 type UpdateTimeRecordParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ListTimeRecordHistoryParams defines parameters for ListTimeRecordHistory.
+type ListTimeRecordHistoryParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
 // CorrectTimeRecordJSONBody defines parameters for CorrectTimeRecord.
@@ -32443,8 +33602,32 @@ type ListWhiteboardVersionsParams struct {
 	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// CopyWhiteboardJSONBody defines parameters for CopyWhiteboard.
+type CopyWhiteboardJSONBody struct {
+	// TargetHubId The hub the copy goes to; omitted keeps the board's.
+	TargetHubId *openapi_types.UUID `json:"target_hub_id,omitempty"`
+
+	// Title The copy's title; omitted keeps the board's.
+	Title *string `json:"title,omitempty"`
+}
+
+// CopyWhiteboardParams defines parameters for CopyWhiteboard.
+type CopyWhiteboardParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // MoveWhiteboardParams defines parameters for MoveWhiteboard.
 type MoveWhiteboardParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// MoveWhiteboardToHubParams defines parameters for MoveWhiteboardToHub.
+type MoveWhiteboardToHubParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+
 	// IfMatch The ETag of the state last read (optimistic locking).
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
@@ -32854,6 +34037,9 @@ type SetCiComplianceJSONRequestBody = CiCompliance
 // ConfirmCiJSONRequestBody defines body for ConfirmCi for application/json ContentType.
 type ConfirmCiJSONRequestBody = CiConfirm
 
+// CopyCiJSONRequestBody defines body for CopyCi for application/json ContentType.
+type CopyCiJSONRequestBody CopyCiJSONBody
+
 // SetCiConnectorCredentialJSONRequestBody defines body for SetCiConnectorCredential for application/json ContentType.
 type SetCiConnectorCredentialJSONRequestBody = CiConnectorCredential
 
@@ -32960,7 +34146,7 @@ type SetHubPrivacyJSONRequestBody = HubPrivacy
 type SetContainerStructureJSONRequestBody = StructureChange
 
 // PreviewContainerStructureJSONRequestBody defines body for PreviewContainerStructure for application/json ContentType.
-type PreviewContainerStructureJSONRequestBody = StructureChange
+type PreviewContainerStructureJSONRequestBody = StructurePreviewChange
 
 // MakeEntriesJSONRequestBody defines body for MakeEntries for application/json ContentType.
 type MakeEntriesJSONRequestBody = EntriesText
@@ -33055,6 +34241,9 @@ type CheckInGoalJSONRequestBody CheckInGoalJSONBody
 // LinkGoalEntriesJSONRequestBody defines body for LinkGoalEntries for application/json ContentType.
 type LinkGoalEntriesJSONRequestBody LinkGoalEntriesJSONBody
 
+// CopyGoalJSONRequestBody defines body for CopyGoal for application/json ContentType.
+type CopyGoalJSONRequestBody CopyGoalJSONBody
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = GroupCreate
 
@@ -33075,6 +34264,9 @@ type DefineCiGroupJSONRequestBody = CiGroupDefine
 
 // CreateCiJSONRequestBody defines body for CreateCi for application/json ContentType.
 type CreateCiJSONRequestBody = ConfigurationItemCreate
+
+// ExportCisJSONRequestBody defines body for ExportCis for application/json ContentType.
+type ExportCisJSONRequestBody = CiExport
 
 // ImportCiFileJSONRequestBody defines body for ImportCiFile for application/json ContentType.
 type ImportCiFileJSONRequestBody = CiFileImport
@@ -33190,8 +34382,14 @@ type SetEntryEstimateJSONRequestBody SetEntryEstimateJSONBody
 // LinkEntryFileJSONRequestBody defines body for LinkEntryFile for application/json ContentType.
 type LinkEntryFileJSONRequestBody = FileLinkCreate
 
+// ChangeEntryLevelJSONRequestBody defines body for ChangeEntryLevel for application/json ContentType.
+type ChangeEntryLevelJSONRequestBody ChangeEntryLevelJSONBody
+
 // LinkEntriesJSONRequestBody defines body for LinkEntries for application/json ContentType.
 type LinkEntriesJSONRequestBody = EntryLinkCreate
+
+// SetEntryPartOfJSONRequestBody defines body for SetEntryPartOf for application/json ContentType.
+type SetEntryPartOfJSONRequestBody SetEntryPartOfJSONBody
 
 // SetRecurrenceJSONRequestBody defines body for SetRecurrence for application/json ContentType.
 type SetRecurrenceJSONRequestBody = RecurrenceInput
@@ -33216,6 +34414,9 @@ type CompleteWorkItemJSONRequestBody CompleteWorkItemJSONBody
 
 // DropItemOnColumnJSONRequestBody defines body for DropItemOnColumn for application/json ContentType.
 type DropItemOnColumnJSONRequestBody DropItemOnColumnJSONBody
+
+// DropItemOnGroupJSONRequestBody defines body for DropItemOnGroup for application/json ContentType.
+type DropItemOnGroupJSONRequestBody DropItemOnGroupJSONBody
 
 // DuplicateWorkItemJSONRequestBody defines body for DuplicateWorkItem for application/json ContentType.
 type DuplicateWorkItemJSONRequestBody DuplicateWorkItemJSONBody
@@ -33256,6 +34457,9 @@ type AiSummarizeThreadJSONRequestBody = AiAsk
 // AiTranslateJSONRequestBody defines body for AiTranslate for application/json ContentType.
 type AiTranslateJSONRequestBody = AiTranslateRequest
 
+// WriteNoteAboutEntryJSONRequestBody defines body for WriteNoteAboutEntry for application/json ContentType.
+type WriteNoteAboutEntryJSONRequestBody = EntryNoteCreate
+
 // AggregateItemsJSONRequestBody defines body for AggregateItems for application/json ContentType.
 type AggregateItemsJSONRequestBody = ItemAggregateQuery
 
@@ -33280,6 +34484,9 @@ type CommentJumbleEntryJSONRequestBody = JumbleEntryComment
 // ConvertJumbleEntryJSONRequestBody defines body for ConvertJumbleEntry for application/json ContentType.
 type ConvertJumbleEntryJSONRequestBody = JumbleEntryConvert
 
+// FileJumbleEntryAsNoteJSONRequestBody defines body for FileJumbleEntryAsNote for application/json ContentType.
+type FileJumbleEntryAsNoteJSONRequestBody = JumbleEntryFile
+
 // StartJumbleIntakeJSONRequestBody defines body for StartJumbleIntake for application/json ContentType.
 type StartJumbleIntakeJSONRequestBody = JumbleIntakeDelivery
 
@@ -33288,6 +34495,15 @@ type PlaceLegalHoldJSONRequestBody = LegalHoldCreate
 
 // ReleaseLegalHoldJSONRequestBody defines body for ReleaseLegalHold for application/json ContentType.
 type ReleaseLegalHoldJSONRequestBody = LegalHoldRelease
+
+// CreateLevelJSONRequestBody defines body for CreateLevel for application/json ContentType.
+type CreateLevelJSONRequestBody = LevelCreate
+
+// ChangeLevelApplicationMergePatchPlusJSONRequestBody defines body for ChangeLevel for application/merge-patch+json ContentType.
+type ChangeLevelApplicationMergePatchPlusJSONRequestBody = LevelChange
+
+// PreviewLevelChangeJSONRequestBody defines body for PreviewLevelChange for application/json ContentType.
+type PreviewLevelChangeJSONRequestBody = LevelChange
 
 // CreateLinkTypeJSONRequestBody defines body for CreateLinkType for application/json ContentType.
 type CreateLinkTypeJSONRequestBody = LinkTypeCreate
@@ -33376,8 +34592,17 @@ type ExportPageJSONRequestBody = PageExportRequest
 // SetPageLabelsJSONRequestBody defines body for SetPageLabels for application/json ContentType.
 type SetPageLabelsJSONRequestBody SetPageLabelsJSONBody
 
+// MakeEntryFromNoteJSONRequestBody defines body for MakeEntryFromNote for application/json ContentType.
+type MakeEntryFromNoteJSONRequestBody = NoteEntryCreate
+
 // MovePageJSONRequestBody defines body for MovePage for application/json ContentType.
 type MovePageJSONRequestBody = PageMove
+
+// MovePageToHubJSONRequestBody defines body for MovePageToHub for application/json ContentType.
+type MovePageToHubJSONRequestBody = PageMoveToHub
+
+// PreviewPageMoveToHubJSONRequestBody defines body for PreviewPageMoveToHub for application/json ContentType.
+type PreviewPageMoveToHubJSONRequestBody = PageMoveToHub
 
 // RestrictPageJSONRequestBody defines body for RestrictPage for application/json ContentType.
 type RestrictPageJSONRequestBody = PageRestrict
@@ -33619,6 +34844,12 @@ type SetWorkspacePictureJSONRequestBody = WorkspacePictureInput
 // SetModuleJSONRequestBody defines body for SetModule for application/json ContentType.
 type SetModuleJSONRequestBody = ModuleSwitch
 
+// SetModuleOptionJSONRequestBody defines body for SetModuleOption for application/json ContentType.
+type SetModuleOptionJSONRequestBody = ModuleOptionSwitch
+
+// SetModuleStandardSetJSONRequestBody defines body for SetModuleStandardSet for application/json ContentType.
+type SetModuleStandardSetJSONRequestBody = ModuleStandardSet
+
 // SetUpOwnDomainJSONRequestBody defines body for SetUpOwnDomain for application/json ContentType.
 type SetUpOwnDomainJSONRequestBody = OwnDomainSetUp
 
@@ -33638,7 +34869,7 @@ type ApplyStarterJSONRequestBody = StarterSet
 type SetWorkspaceStructureJSONRequestBody = WorkspaceStructureChange
 
 // PreviewWorkspaceStructureJSONRequestBody defines body for PreviewWorkspaceStructure for application/json ContentType.
-type PreviewWorkspaceStructureJSONRequestBody = WorkspaceStructureChange
+type PreviewWorkspaceStructureJSONRequestBody = WorkspaceStructurePreviewChange
 
 // ChangeWorkspaceAddressJSONRequestBody defines body for ChangeWorkspaceAddress for application/json ContentType.
 type ChangeWorkspaceAddressJSONRequestBody = TenantAddressChange
@@ -33721,11 +34952,20 @@ type AttachWhiteboardMediaJSONRequestBody = WhiteboardMediaPlacement
 // NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody defines body for NameWhiteboardVersion for application/merge-patch+json ContentType.
 type NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody = PageVersionName
 
+// CopyWhiteboardJSONRequestBody defines body for CopyWhiteboard for application/json ContentType.
+type CopyWhiteboardJSONRequestBody CopyWhiteboardJSONBody
+
 // ExportWhiteboardJSONRequestBody defines body for ExportWhiteboard for application/json ContentType.
 type ExportWhiteboardJSONRequestBody = WhiteboardExportRequest
 
 // MoveWhiteboardJSONRequestBody defines body for MoveWhiteboard for application/json ContentType.
 type MoveWhiteboardJSONRequestBody = WhiteboardMove
+
+// MoveWhiteboardToHubJSONRequestBody defines body for MoveWhiteboardToHub for application/json ContentType.
+type MoveWhiteboardToHubJSONRequestBody = WhiteboardMoveToHub
+
+// PreviewWhiteboardMoveToHubJSONRequestBody defines body for PreviewWhiteboardMoveToHub for application/json ContentType.
+type PreviewWhiteboardMoveToHubJSONRequestBody = WhiteboardMoveToHub
 
 // SetWorkflowSchemeJSONRequestBody defines body for SetWorkflowScheme for application/json ContentType.
 type SetWorkflowSchemeJSONRequestBody = WorkflowSchemeChange
@@ -34148,6 +35388,68 @@ func (a ScimUser) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// AsModuleOptionValue returns the union data inside the ModuleOption_Value as a ModuleOptionValue
+func (t ModuleOption_Value) AsModuleOptionValue() (ModuleOptionValue, error) {
+	var body ModuleOptionValue
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromModuleOptionValue overwrites any union data inside the ModuleOption_Value as the provided ModuleOptionValue
+func (t *ModuleOption_Value) FromModuleOptionValue(v ModuleOptionValue) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeModuleOptionValue performs a merge with any union data inside the ModuleOption_Value, using the provided ModuleOptionValue
+func (t *ModuleOption_Value) MergeModuleOptionValue(v ModuleOptionValue) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsModuleOptionValue1 returns the union data inside the ModuleOption_Value as a ModuleOptionValue1
+func (t ModuleOption_Value) AsModuleOptionValue1() (ModuleOptionValue1, error) {
+	var body ModuleOptionValue1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromModuleOptionValue1 overwrites any union data inside the ModuleOption_Value as the provided ModuleOptionValue1
+func (t *ModuleOption_Value) FromModuleOptionValue1(v ModuleOptionValue1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeModuleOptionValue1 performs a merge with any union data inside the ModuleOption_Value, using the provided ModuleOptionValue1
+func (t *ModuleOption_Value) MergeModuleOptionValue1(v ModuleOptionValue1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ModuleOption_Value) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ModuleOption_Value) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
 }
 
 // ServerInterface represents all server handlers.
@@ -34938,6 +36240,9 @@ type ServerInterface interface {
 	// ConfirmCi Confirm an object is as recorded
 	// (POST /cis/{ciId}:confirm)
 	ConfirmCi(w http.ResponseWriter, r *http.Request, ciId openapi_types.UUID)
+	// CopyCi Copy an object
+	// (POST /cis/{ciId}:copy)
+	CopyCi(w http.ResponseWriter, r *http.Request, ciId openapi_types.UUID, params CopyCiParams)
 	// SetCiConnectorCredential Set a connector's credential
 	// (PUT /cmdb-connectors/{connectorId}/credential)
 	SetCiConnectorCredential(w http.ResponseWriter, r *http.Request, connectorId openapi_types.UUID)
@@ -35100,6 +36405,12 @@ type ServerInterface interface {
 
 	// (POST /containers/{containerId}/buckets/{bucketId}:reorder)
 	ReorderBucket(w http.ResponseWriter, r *http.Request, containerId ContainerId, bucketId BucketId, params ReorderBucketParams)
+	// AddColumns Give a list columns
+	// (POST /containers/{containerId}/columns:add)
+	AddColumns(w http.ResponseWriter, r *http.Request, containerId ContainerId, params AddColumnsParams)
+	// RemoveColumns Take a list's columns off
+	// (POST /containers/{containerId}/columns:remove)
+	RemoveColumns(w http.ResponseWriter, r *http.Request, containerId ContainerId, params RemoveColumnsParams)
 	// RemoveDeskLogo Go back to the icon and the colour
 	// (DELETE /containers/{containerId}/desk-logo)
 	RemoveDeskLogo(w http.ResponseWriter, r *http.Request, containerId ContainerId)
@@ -35202,7 +36513,7 @@ type ServerInterface interface {
 	// CreateDashboard Create a dashboard
 	// (POST /dashboards)
 	CreateDashboard(w http.ResponseWriter, r *http.Request)
-	// DeleteDashboard Delete a dashboard
+	// DeleteDashboard Put a dashboard in the trash
 	// (DELETE /dashboards/{dashboardId})
 	DeleteDashboard(w http.ResponseWriter, r *http.Request, dashboardId DashboardId, params DeleteDashboardParams)
 	// ReadDashboard A dashboard
@@ -35226,6 +36537,12 @@ type ServerInterface interface {
 	// DraftDashboardFigures A dashboard's numbers for a definition not saved yet
 	// (POST /dashboards/{dashboardId}/figures:draft)
 	DraftDashboardFigures(w http.ResponseWriter, r *http.Request, dashboardId DashboardId)
+	// ListDashboardHistory A dashboard's history
+	// (GET /dashboards/{dashboardId}/history)
+	ListDashboardHistory(w http.ResponseWriter, r *http.Request, dashboardId DashboardId, params ListDashboardHistoryParams)
+	// RestoreDashboard Bring a dashboard back from the trash
+	// (POST /dashboards/{dashboardId}:restore)
+	RestoreDashboard(w http.ResponseWriter, r *http.Request, dashboardId DashboardId)
 	// ReadMyDeadlinesKept How many of the deadlines on my own tickets I kept
 	// (GET /deadlines-kept)
 	ReadMyDeadlinesKept(w http.ResponseWriter, r *http.Request, params ReadMyDeadlinesKeptParams)
@@ -35295,7 +36612,7 @@ type ServerInterface interface {
 	// CreateGoal Set a goal
 	// (POST /goals)
 	CreateGoal(w http.ResponseWriter, r *http.Request)
-	// DeleteGoal Delete a goal
+	// DeleteGoal Put a goal in the trash
 	// (DELETE /goals/{goalId})
 	DeleteGoal(w http.ResponseWriter, r *http.Request, goalId GoalId, params DeleteGoalParams)
 	// ReadGoal A goal
@@ -35316,6 +36633,15 @@ type ServerInterface interface {
 	// UnlinkGoalEntry Unlink an entry from a goal
 	// (DELETE /goals/{goalId}/entries/{entryId})
 	UnlinkGoalEntry(w http.ResponseWriter, r *http.Request, goalId GoalId, entryId openapi_types.UUID)
+	// ListGoalHistory A goal's history
+	// (GET /goals/{goalId}/history)
+	ListGoalHistory(w http.ResponseWriter, r *http.Request, goalId GoalId, params ListGoalHistoryParams)
+	// CopyGoal Copy a goal
+	// (POST /goals/{goalId}:copy)
+	CopyGoal(w http.ResponseWriter, r *http.Request, goalId GoalId, params CopyGoalParams)
+	// RestoreGoal Bring a goal back from the trash
+	// (POST /goals/{goalId}:restore)
+	RestoreGoal(w http.ResponseWriter, r *http.Request, goalId GoalId)
 	// ListGroups The workspace's groups
 	// (GET /groups)
 	ListGroups(w http.ResponseWriter, r *http.Request, params ListGroupsParams)
@@ -35385,6 +36711,9 @@ type ServerInterface interface {
 	// CreateCi Make an object by hand
 	// (POST /hubs/{hubId}/cis)
 	CreateCi(w http.ResponseWriter, r *http.Request, hubId openapi_types.UUID)
+	// ExportCis A hub's objects, as a file
+	// (POST /hubs/{hubId}/cis:export)
+	ExportCis(w http.ResponseWriter, r *http.Request, hubId openapi_types.UUID, params ExportCisParams)
 	// ImportCiFile Import a file of objects
 	// (POST /hubs/{hubId}/cis:import)
 	ImportCiFile(w http.ResponseWriter, r *http.Request, hubId openapi_types.UUID)
@@ -35675,6 +37004,9 @@ type ServerInterface interface {
 
 	// (PUT /items/{itemId}/labels/{labelId})
 	AddLabel(w http.ResponseWriter, r *http.Request, itemId ItemId, labelId LabelId)
+	// ChangeEntryLevel Move an entry to another level of the same shape
+	// (PUT /items/{itemId}/level)
+	ChangeEntryLevel(w http.ResponseWriter, r *http.Request, itemId ItemId, params ChangeEntryLevelParams)
 	// ListEntryLinks An entry's links and backlinks
 	// (GET /items/{itemId}/links)
 	ListEntryLinks(w http.ResponseWriter, r *http.Request, itemId ItemId)
@@ -35687,6 +37019,15 @@ type ServerInterface interface {
 
 	// (PUT /items/{itemId}/members/{accountId})
 	AddMember(w http.ResponseWriter, r *http.Request, itemId ItemId, accountId AccountId)
+	// ClearEntryPartOf Remove an entry's parent in another place
+	// (DELETE /items/{itemId}/part-of)
+	ClearEntryPartOf(w http.ResponseWriter, r *http.Request, itemId ItemId, params ClearEntryPartOfParams)
+	// SetEntryPartOf Give an entry a parent in another place
+	// (PUT /items/{itemId}/part-of)
+	SetEntryPartOf(w http.ResponseWriter, r *http.Request, itemId ItemId, params SetEntryPartOfParams)
+	// ListEntryParts The parts of an entry in other places, as the reader may see them
+	// (GET /items/{itemId}/parts)
+	ListEntryParts(w http.ResponseWriter, r *http.Request, itemId ItemId, params ListEntryPartsParams)
 	// ListValueProvenance Where an entry's AI-originated values came from
 	// (GET /items/{itemId}/provenance)
 	ListValueProvenance(w http.ResponseWriter, r *http.Request, itemId ItemId)
@@ -35750,6 +37091,9 @@ type ServerInterface interface {
 	// DropItemOnColumn Drop an entry onto a board's column
 	// (POST /items/{itemId}:drop)
 	DropItemOnColumn(w http.ResponseWriter, r *http.Request, itemId ItemId, params DropItemOnColumnParams)
+	// DropItemOnGroup Drop an entry onto a group of a board
+	// (POST /items/{itemId}:drop-on-group)
+	DropItemOnGroup(w http.ResponseWriter, r *http.Request, itemId ItemId, params DropItemOnGroupParams)
 
 	// (POST /items/{itemId}:duplicate)
 	DuplicateWorkItem(w http.ResponseWriter, r *http.Request, itemId ItemId, params DuplicateWorkItemParams)
@@ -35810,6 +37154,9 @@ type ServerInterface interface {
 
 	// (POST /items/{itemId}:unassign)
 	UnassignWorkItem(w http.ResponseWriter, r *http.Request, itemId ItemId, params UnassignWorkItemParams)
+	// WriteNoteAboutEntry Write a note about an entry
+	// (POST /items/{itemId}:write-note)
+	WriteNoteAboutEntry(w http.ResponseWriter, r *http.Request, itemId ItemId, params WriteNoteAboutEntryParams)
 	// AggregateItems A summary of what a query keeps
 	// (POST /items:aggregate)
 	AggregateItems(w http.ResponseWriter, r *http.Request)
@@ -35852,6 +37199,9 @@ type ServerInterface interface {
 	// DismissJumbleEntry Decide against an entry
 	// (POST /jumble/entries/{entryId}:dismiss)
 	DismissJumbleEntry(w http.ResponseWriter, r *http.Request, entryId openapi_types.UUID, params DismissJumbleEntryParams)
+	// FileJumbleEntryAsNote File an entry as a note
+	// (POST /jumble/entries/{entryId}:file-as-note)
+	FileJumbleEntryAsNote(w http.ResponseWriter, r *http.Request, entryId openapi_types.UUID, params FileJumbleEntryAsNoteParams)
 	// SuggestFromJumbleEntry Ask AI what this entry should become
 	// (POST /jumble/entries/{entryId}:suggest)
 	SuggestFromJumbleEntry(w http.ResponseWriter, r *http.Request, entryId openapi_types.UUID, params SuggestFromJumbleEntryParams)
@@ -35873,6 +37223,21 @@ type ServerInterface interface {
 	// ReleaseLegalHold Lift a legal hold
 	// (POST /legal-holds/{holdId}:release)
 	ReleaseLegalHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID)
+	// ListLevels The workspace's levels in rank order
+	// (GET /levels)
+	ListLevels(w http.ResponseWriter, r *http.Request, params ListLevelsParams)
+	// CreateLevel Add a level of the workspace's own, or of a hub's own
+	// (POST /levels)
+	CreateLevel(w http.ResponseWriter, r *http.Request)
+	// DeleteLevel Delete a level nothing names
+	// (DELETE /levels/{key})
+	DeleteLevel(w http.ResponseWriter, r *http.Request, key string)
+	// ChangeLevel Change a level
+	// (PATCH /levels/{key})
+	ChangeLevel(w http.ResponseWriter, r *http.Request, key string, params ChangeLevelParams)
+	// PreviewLevelChange What a change of rank would break, without writing
+	// (POST /levels/{key}:change-preview)
+	PreviewLevelChange(w http.ResponseWriter, r *http.Request, key string)
 	// ListLinkTypes The workspace's link types
 	// (GET /link-types)
 	ListLinkTypes(w http.ResponseWriter, r *http.Request)
@@ -36098,9 +37463,18 @@ type ServerInterface interface {
 	// SetPageLabels Set a page's labels
 	// (POST /pages/{pageId}:label)
 	SetPageLabels(w http.ResponseWriter, r *http.Request, pageId PageId)
+	// MakeEntryFromNote Make an entry from a note
+	// (POST /pages/{pageId}:make-entry)
+	MakeEntryFromNote(w http.ResponseWriter, r *http.Request, pageId PageId, params MakeEntryFromNoteParams)
 	// MovePage Move a page
 	// (POST /pages/{pageId}:move)
 	MovePage(w http.ResponseWriter, r *http.Request, pageId PageId, params MovePageParams)
+	// MovePageToHub Move a page to another hub
+	// (POST /pages/{pageId}:move-to-hub)
+	MovePageToHub(w http.ResponseWriter, r *http.Request, pageId PageId, params MovePageToHubParams)
+	// PreviewPageMoveToHub Preview a page's move to another hub
+	// (POST /pages/{pageId}:move-to-hub-preview)
+	PreviewPageMoveToHub(w http.ResponseWriter, r *http.Request, pageId PageId)
 	// PublishPage Publish what waits on a page
 	// (POST /pages/{pageId}:publish)
 	PublishPage(w http.ResponseWriter, r *http.Request, pageId PageId, params PublishPageParams)
@@ -36242,6 +37616,9 @@ type ServerInterface interface {
 	// ReadPostConfirmations Who confirmed a post
 	// (GET /posts/{pageId}/confirmations)
 	ReadPostConfirmations(w http.ResponseWriter, r *http.Request, pageId PageId)
+	// ListPostHistory A post's settings history
+	// (GET /posts/{pageId}/history)
+	ListPostHistory(w http.ResponseWriter, r *http.Request, pageId PageId, params ListPostHistoryParams)
 	// ListPostReplies A post's discussion
 	// (GET /posts/{pageId}/replies)
 	ListPostReplies(w http.ResponseWriter, r *http.Request, pageId PageId)
@@ -36359,7 +37736,7 @@ type ServerInterface interface {
 	// ResolveReferences Resolve references for the caller
 	// (POST /references:resolve)
 	ResolveReferences(w http.ResponseWriter, r *http.Request)
-	// DeleteRelease Delete a planned release
+	// DeleteRelease Put a planned release in the trash
 	// (DELETE /releases/{releaseId})
 	DeleteRelease(w http.ResponseWriter, r *http.Request, releaseId ReleaseId)
 	// ReadRelease A release with its entries
@@ -36374,9 +37751,15 @@ type ServerInterface interface {
 	// RemoveReleaseEntries Take entries out of a release
 	// (POST /releases/{releaseId}/entries:remove)
 	RemoveReleaseEntries(w http.ResponseWriter, r *http.Request, releaseId ReleaseId)
+	// ListReleaseHistory A release's history
+	// (GET /releases/{releaseId}/history)
+	ListReleaseHistory(w http.ResponseWriter, r *http.Request, releaseId ReleaseId, params ListReleaseHistoryParams)
 	// PublishRelease Release it
 	// (POST /releases/{releaseId}:publish)
 	PublishRelease(w http.ResponseWriter, r *http.Request, releaseId ReleaseId)
+	// RestoreRelease Bring a release back from the trash
+	// (POST /releases/{releaseId}:restore)
+	RestoreRelease(w http.ResponseWriter, r *http.Request, releaseId ReleaseId)
 	// ListReplyTemplates The workspace's canned replies
 	// (GET /reply-templates)
 	ListReplyTemplates(w http.ResponseWriter, r *http.Request)
@@ -36536,7 +37919,7 @@ type ServerInterface interface {
 	// ListMyRunningSprints The running sprints I am in
 	// (GET /sprints)
 	ListMyRunningSprints(w http.ResponseWriter, r *http.Request)
-	// DeleteSprint Delete a planned sprint
+	// DeleteSprint Put a planned sprint in the trash
 	// (DELETE /sprints/{sprintId})
 	DeleteSprint(w http.ResponseWriter, r *http.Request, sprintId SprintId)
 	// ReadSprint A sprint with its entries and burndown
@@ -36551,9 +37934,15 @@ type ServerInterface interface {
 	// RemoveSprintEntries Take entries out of a sprint
 	// (POST /sprints/{sprintId}/entries:remove)
 	RemoveSprintEntries(w http.ResponseWriter, r *http.Request, sprintId SprintId)
+	// ListSprintHistory A sprint's history
+	// (GET /sprints/{sprintId}/history)
+	ListSprintHistory(w http.ResponseWriter, r *http.Request, sprintId SprintId, params ListSprintHistoryParams)
 	// CloseSprint Close a sprint
 	// (POST /sprints/{sprintId}:close)
 	CloseSprint(w http.ResponseWriter, r *http.Request, sprintId SprintId)
+	// RestoreSprint Bring a sprint back from the trash
+	// (POST /sprints/{sprintId}:restore)
+	RestoreSprint(w http.ResponseWriter, r *http.Request, sprintId SprintId)
 	// StartSprint Start a sprint
 	// (POST /sprints/{sprintId}:start)
 	StartSprint(w http.ResponseWriter, r *http.Request, sprintId SprintId)
@@ -36635,9 +38024,21 @@ type ServerInterface interface {
 	// SetModule Switch a module on or off
 	// (PUT /tenant/modules/{module})
 	SetModule(w http.ResponseWriter, r *http.Request, module Module)
+	// ListModuleOptions The options of a product at the workspace, a hub or a collection
+	// (GET /tenant/modules/{module}/options)
+	ListModuleOptions(w http.ResponseWriter, r *http.Request, module Module, params ListModuleOptionsParams)
+	// SetModuleOption Add an option of a product, leave it out, or leave it to the level above
+	// (PUT /tenant/modules/{module}/options/{option})
+	SetModuleOption(w http.ResponseWriter, r *http.Request, module Module, option string, params SetModuleOptionParams)
+	// PreviewModuleOptionReach What leaving an option out would hide
+	// (GET /tenant/modules/{module}/options/{option}/reach)
+	PreviewModuleOptionReach(w http.ResponseWriter, r *http.Request, module Module, option string, params PreviewModuleOptionReachParams)
 	// PreviewModuleReach How many people switching a module off would leave without it
 	// (GET /tenant/modules/{module}/reach)
 	PreviewModuleReach(w http.ResponseWriter, r *http.Request, module Module, params PreviewModuleReachParams)
+	// SetModuleStandardSet Save which options a hub gets when it adds a product
+	// (PUT /tenant/modules/{module}/standard-set)
+	SetModuleStandardSet(w http.ResponseWriter, r *http.Request, module Module)
 	// RemoveOwnDomain The workspace's owner removes its own domain
 	// (DELETE /tenant/own-domain)
 	RemoveOwnDomain(w http.ResponseWriter, r *http.Request)
@@ -36707,15 +38108,21 @@ type ServerInterface interface {
 	// LogTime Record time spent
 	// (POST /time-records)
 	LogTime(w http.ResponseWriter, r *http.Request)
-	// DeleteTimeRecord Remove a record of one's own
+	// DeleteTimeRecord Put a record of one's own in the trash
 	// (DELETE /time-records/{recordId})
 	DeleteTimeRecord(w http.ResponseWriter, r *http.Request, recordId TimeRecordId, params DeleteTimeRecordParams)
 	// UpdateTimeRecord Change a record of one's own
 	// (PATCH /time-records/{recordId})
 	UpdateTimeRecord(w http.ResponseWriter, r *http.Request, recordId TimeRecordId, params UpdateTimeRecordParams)
+	// ListTimeRecordHistory A time record's history
+	// (GET /time-records/{recordId}/history)
+	ListTimeRecordHistory(w http.ResponseWriter, r *http.Request, recordId TimeRecordId, params ListTimeRecordHistoryParams)
 	// CorrectTimeRecord Correct an approved record
 	// (POST /time-records/{recordId}:correct)
 	CorrectTimeRecord(w http.ResponseWriter, r *http.Request, recordId TimeRecordId)
+	// RestoreTimeRecord Bring a record of one's own back from the trash
+	// (POST /time-records/{recordId}:restore)
+	RestoreTimeRecord(w http.ResponseWriter, r *http.Request, recordId TimeRecordId)
 	// ExportTimeRecords Hand time records to accounting
 	// (POST /time-records:export)
 	ExportTimeRecords(w http.ResponseWriter, r *http.Request)
@@ -36842,12 +38249,21 @@ type ServerInterface interface {
 	// NameWhiteboardVersion Name a version of a whiteboard
 	// (PATCH /whiteboards/{whiteboardId}/versions/{seq})
 	NameWhiteboardVersion(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId, seq int)
+	// CopyWhiteboard Copy a whiteboard
+	// (POST /whiteboards/{whiteboardId}:copy)
+	CopyWhiteboard(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId, params CopyWhiteboardParams)
 	// ExportWhiteboard Export a whiteboard
 	// (POST /whiteboards/{whiteboardId}:export)
 	ExportWhiteboard(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId)
 	// MoveWhiteboard Move a whiteboard in the content tree
 	// (POST /whiteboards/{whiteboardId}:move)
 	MoveWhiteboard(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId, params MoveWhiteboardParams)
+	// MoveWhiteboardToHub Move a whiteboard to another hub
+	// (POST /whiteboards/{whiteboardId}:move-to-hub)
+	MoveWhiteboardToHub(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId, params MoveWhiteboardToHubParams)
+	// PreviewWhiteboardMoveToHub Preview a whiteboard's move to another hub
+	// (POST /whiteboards/{whiteboardId}:move-to-hub-preview)
+	PreviewWhiteboardMoveToHub(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId)
 	// RestoreWhiteboard Bring a whiteboard back from the trash
 	// (POST /whiteboards/{whiteboardId}:restore)
 	RestoreWhiteboard(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId)
@@ -44620,6 +46036,56 @@ func (siw *ServerInterfaceWrapper) ConfirmCi(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// CopyCi operation middleware
+func (siw *ServerInterfaceWrapper) CopyCi(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ciId" -------------
+	var ciId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ciId", r.PathValue("ciId"), &ciId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ciId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CopyCiParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyCi(w, r, ciId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetCiConnectorCredential operation middleware
 func (siw *ServerInterfaceWrapper) SetCiConnectorCredential(w http.ResponseWriter, r *http.Request) {
 
@@ -46784,6 +48250,106 @@ func (siw *ServerInterfaceWrapper) ReorderBucket(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// AddColumns operation middleware
+func (siw *ServerInterfaceWrapper) AddColumns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "containerId" -------------
+	var containerId ContainerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "containerId", r.PathValue("containerId"), &containerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "containerId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AddColumnsParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddColumns(w, r, containerId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveColumns operation middleware
+func (siw *ServerInterfaceWrapper) RemoveColumns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "containerId" -------------
+	var containerId ContainerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "containerId", r.PathValue("containerId"), &containerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "containerId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveColumnsParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveColumns(w, r, containerId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveDeskLogo operation middleware
 func (siw *ServerInterfaceWrapper) RemoveDeskLogo(w http.ResponseWriter, r *http.Request) {
 
@@ -48448,6 +50014,87 @@ func (siw *ServerInterfaceWrapper) DraftDashboardFigures(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// ListDashboardHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListDashboardHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "dashboardId" -------------
+	var dashboardId DashboardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dashboardId", r.PathValue("dashboardId"), &dashboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dashboardId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDashboardHistoryParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDashboardHistory(w, r, dashboardId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreDashboard operation middleware
+func (siw *ServerInterfaceWrapper) RestoreDashboard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "dashboardId" -------------
+	var dashboardId DashboardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dashboardId", r.PathValue("dashboardId"), &dashboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dashboardId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreDashboard(w, r, dashboardId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReadMyDeadlinesKept operation middleware
 func (siw *ServerInterfaceWrapper) ReadMyDeadlinesKept(w http.ResponseWriter, r *http.Request) {
 
@@ -49395,6 +51042,137 @@ func (siw *ServerInterfaceWrapper) UnlinkGoalEntry(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UnlinkGoalEntry(w, r, goalId, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGoalHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListGoalHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "goalId" -------------
+	var goalId GoalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "goalId", r.PathValue("goalId"), &goalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "goalId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListGoalHistoryParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGoalHistory(w, r, goalId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CopyGoal operation middleware
+func (siw *ServerInterfaceWrapper) CopyGoal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "goalId" -------------
+	var goalId GoalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "goalId", r.PathValue("goalId"), &goalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "goalId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CopyGoalParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyGoal(w, r, goalId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreGoal operation middleware
+func (siw *ServerInterfaceWrapper) RestoreGoal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "goalId" -------------
+	var goalId GoalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "goalId", r.PathValue("goalId"), &goalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "goalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreGoal(w, r, goalId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -50393,6 +52171,56 @@ func (siw *ServerInterfaceWrapper) CreateCi(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateCi(w, r, hubId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportCis operation middleware
+func (siw *ServerInterfaceWrapper) ExportCis(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hubId" -------------
+	var hubId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hubId", r.PathValue("hubId"), &hubId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hubId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCisParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCis(w, r, hubId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -53877,6 +55705,56 @@ func (siw *ServerInterfaceWrapper) AddLabel(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ChangeEntryLevel operation middleware
+func (siw *ServerInterfaceWrapper) ChangeEntryLevel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChangeEntryLevelParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeEntryLevel(w, r, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListEntryLinks operation middleware
 func (siw *ServerInterfaceWrapper) ListEntryLinks(w http.ResponseWriter, r *http.Request) {
 
@@ -53990,6 +55868,161 @@ func (siw *ServerInterfaceWrapper) AddMember(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AddMember(w, r, itemId, accountId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClearEntryPartOf operation middleware
+func (siw *ServerInterfaceWrapper) ClearEntryPartOf(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ClearEntryPartOfParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearEntryPartOf(w, r, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetEntryPartOf operation middleware
+func (siw *ServerInterfaceWrapper) SetEntryPartOf(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetEntryPartOfParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetEntryPartOf(w, r, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListEntryParts operation middleware
+func (siw *ServerInterfaceWrapper) ListEntryParts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListEntryPartsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEntryParts(w, r, itemId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -54917,6 +56950,75 @@ func (siw *ServerInterfaceWrapper) DropItemOnColumn(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// DropItemOnGroup operation middleware
+func (siw *ServerInterfaceWrapper) DropItemOnGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DropItemOnGroupParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DropItemOnGroup(w, r, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DuplicateWorkItem operation middleware
 func (siw *ServerInterfaceWrapper) DuplicateWorkItem(w http.ResponseWriter, r *http.Request) {
 
@@ -55753,6 +57855,56 @@ func (siw *ServerInterfaceWrapper) UnassignWorkItem(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// WriteNoteAboutEntry operation middleware
+func (siw *ServerInterfaceWrapper) WriteNoteAboutEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params WriteNoteAboutEntryParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WriteNoteAboutEntry(w, r, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AggregateItems operation middleware
 func (siw *ServerInterfaceWrapper) AggregateItems(w http.ResponseWriter, r *http.Request) {
 
@@ -56288,6 +58440,56 @@ func (siw *ServerInterfaceWrapper) DismissJumbleEntry(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// FileJumbleEntryAsNote operation middleware
+func (siw *ServerInterfaceWrapper) FileJumbleEntryAsNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", r.PathValue("entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params FileJumbleEntryAsNoteParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FileJumbleEntryAsNote(w, r, entryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SuggestFromJumbleEntry operation middleware
 func (siw *ServerInterfaceWrapper) SuggestFromJumbleEntry(w http.ResponseWriter, r *http.Request) {
 
@@ -56495,6 +58697,194 @@ func (siw *ServerInterfaceWrapper) ReleaseLegalHold(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReleaseLegalHold(w, r, holdId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLevels operation middleware
+func (siw *ServerInterfaceWrapper) ListLevels(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLevelsParams
+
+	// ------------- Optional query parameter "hub_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hub_id", r.URL.Query(), &params.HubId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hub_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hub_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_archived" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_archived", r.URL.Query(), &params.IncludeArchived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_archived"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_archived", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLevels(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateLevel operation middleware
+func (siw *ServerInterfaceWrapper) CreateLevel(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateLevel(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteLevel operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLevel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", r.PathValue("key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteLevel(w, r, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeLevel operation middleware
+func (siw *ServerInterfaceWrapper) ChangeLevel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", r.PathValue("key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChangeLevelParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeLevel(w, r, key, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewLevelChange operation middleware
+func (siw *ServerInterfaceWrapper) PreviewLevelChange(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", r.PathValue("key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewLevelChange(w, r, key)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -58807,6 +61197,56 @@ func (siw *ServerInterfaceWrapper) SetPageLabels(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// MakeEntryFromNote operation middleware
+func (siw *ServerInterfaceWrapper) MakeEntryFromNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId PageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params MakeEntryFromNoteParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeEntryFromNote(w, r, pageId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MovePage operation middleware
 func (siw *ServerInterfaceWrapper) MovePage(w http.ResponseWriter, r *http.Request) {
 
@@ -58848,6 +61288,101 @@ func (siw *ServerInterfaceWrapper) MovePage(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MovePage(w, r, pageId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MovePageToHub operation middleware
+func (siw *ServerInterfaceWrapper) MovePageToHub(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId PageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params MovePageToHubParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MovePageToHub(w, r, pageId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewPageMoveToHub operation middleware
+func (siw *ServerInterfaceWrapper) PreviewPageMoveToHub(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId PageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewPageMoveToHub(w, r, pageId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -60027,6 +62562,19 @@ func (siw *ServerInterfaceWrapper) ReadPortfolioRoadmap(w http.ResponseWriter, r
 		return
 	}
 
+	// ------------- Optional query parameter "level" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "level", r.URL.Query(), &params.Level, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "level"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "level", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReadPortfolioRoadmap(w, r, portfolioId, params)
 	}))
@@ -60201,6 +62749,61 @@ func (siw *ServerInterfaceWrapper) ReadPostConfirmations(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReadPostConfirmations(w, r, pageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPostHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListPostHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId PageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPostHistoryParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPostHistory(w, r, pageId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -61507,6 +64110,61 @@ func (siw *ServerInterfaceWrapper) RemoveReleaseEntries(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ListReleaseHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListReleaseHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "releaseId" -------------
+	var releaseId ReleaseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "releaseId", r.PathValue("releaseId"), &releaseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "releaseId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListReleaseHistoryParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListReleaseHistory(w, r, releaseId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PublishRelease operation middleware
 func (siw *ServerInterfaceWrapper) PublishRelease(w http.ResponseWriter, r *http.Request) {
 
@@ -61524,6 +64182,32 @@ func (siw *ServerInterfaceWrapper) PublishRelease(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PublishRelease(w, r, releaseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreRelease operation middleware
+func (siw *ServerInterfaceWrapper) RestoreRelease(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "releaseId" -------------
+	var releaseId ReleaseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "releaseId", r.PathValue("releaseId"), &releaseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "releaseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreRelease(w, r, releaseId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -63282,6 +65966,61 @@ func (siw *ServerInterfaceWrapper) RemoveSprintEntries(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListSprintHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListSprintHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sprintId" -------------
+	var sprintId SprintId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sprintId", r.PathValue("sprintId"), &sprintId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sprintId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSprintHistoryParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSprintHistory(w, r, sprintId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CloseSprint operation middleware
 func (siw *ServerInterfaceWrapper) CloseSprint(w http.ResponseWriter, r *http.Request) {
 
@@ -63299,6 +66038,32 @@ func (siw *ServerInterfaceWrapper) CloseSprint(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CloseSprint(w, r, sprintId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreSprint operation middleware
+func (siw *ServerInterfaceWrapper) RestoreSprint(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sprintId" -------------
+	var sprintId SprintId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sprintId", r.PathValue("sprintId"), &sprintId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sprintId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreSprint(w, r, sprintId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -64152,6 +66917,184 @@ func (siw *ServerInterfaceWrapper) SetModule(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListModuleOptions operation middleware
+func (siw *ServerInterfaceWrapper) ListModuleOptions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "module" -------------
+	var module Module
+
+	err = runtime.BindStyledParameterWithOptions("simple", "module", r.PathValue("module"), &module, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "module", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListModuleOptionsParams
+
+	// ------------- Optional query parameter "hub_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hub_id", r.URL.Query(), &params.HubId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hub_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hub_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "collection_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "collection_id", r.URL.Query(), &params.CollectionId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "collection_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "collection_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListModuleOptions(w, r, module, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetModuleOption operation middleware
+func (siw *ServerInterfaceWrapper) SetModuleOption(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "module" -------------
+	var module Module
+
+	err = runtime.BindStyledParameterWithOptions("simple", "module", r.PathValue("module"), &module, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "module", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "option" -------------
+	var option string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "option", r.PathValue("option"), &option, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "option", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetModuleOptionParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetModuleOption(w, r, module, option, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewModuleOptionReach operation middleware
+func (siw *ServerInterfaceWrapper) PreviewModuleOptionReach(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "module" -------------
+	var module Module
+
+	err = runtime.BindStyledParameterWithOptions("simple", "module", r.PathValue("module"), &module, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "module", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "option" -------------
+	var option string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "option", r.PathValue("option"), &option, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "option", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewModuleOptionReachParams
+
+	// ------------- Optional query parameter "hub_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hub_id", r.URL.Query(), &params.HubId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hub_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hub_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "collection_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "collection_id", r.URL.Query(), &params.CollectionId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "collection_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "collection_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewModuleOptionReach(w, r, module, option, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewModuleReach operation middleware
 func (siw *ServerInterfaceWrapper) PreviewModuleReach(w http.ResponseWriter, r *http.Request) {
 
@@ -64198,6 +67141,32 @@ func (siw *ServerInterfaceWrapper) PreviewModuleReach(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PreviewModuleReach(w, r, module, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetModuleStandardSet operation middleware
+func (siw *ServerInterfaceWrapper) SetModuleStandardSet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "module" -------------
+	var module Module
+
+	err = runtime.BindStyledParameterWithOptions("simple", "module", r.PathValue("module"), &module, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "module", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetModuleStandardSet(w, r, module)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -65050,6 +68019,61 @@ func (siw *ServerInterfaceWrapper) UpdateTimeRecord(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListTimeRecordHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListTimeRecordHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "recordId" -------------
+	var recordId TimeRecordId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recordId", r.PathValue("recordId"), &recordId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recordId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTimeRecordHistoryParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTimeRecordHistory(w, r, recordId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CorrectTimeRecord operation middleware
 func (siw *ServerInterfaceWrapper) CorrectTimeRecord(w http.ResponseWriter, r *http.Request) {
 
@@ -65067,6 +68091,32 @@ func (siw *ServerInterfaceWrapper) CorrectTimeRecord(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CorrectTimeRecord(w, r, recordId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreTimeRecord operation middleware
+func (siw *ServerInterfaceWrapper) RestoreTimeRecord(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "recordId" -------------
+	var recordId TimeRecordId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recordId", r.PathValue("recordId"), &recordId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recordId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreTimeRecord(w, r, recordId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -66425,6 +69475,56 @@ func (siw *ServerInterfaceWrapper) NameWhiteboardVersion(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// CopyWhiteboard operation middleware
+func (siw *ServerInterfaceWrapper) CopyWhiteboard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardId" -------------
+	var whiteboardId WhiteboardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardId", r.PathValue("whiteboardId"), &whiteboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CopyWhiteboardParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyWhiteboard(w, r, whiteboardId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportWhiteboard operation middleware
 func (siw *ServerInterfaceWrapper) ExportWhiteboard(w http.ResponseWriter, r *http.Request) {
 
@@ -66492,6 +69592,101 @@ func (siw *ServerInterfaceWrapper) MoveWhiteboard(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MoveWhiteboard(w, r, whiteboardId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveWhiteboardToHub operation middleware
+func (siw *ServerInterfaceWrapper) MoveWhiteboardToHub(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardId" -------------
+	var whiteboardId WhiteboardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardId", r.PathValue("whiteboardId"), &whiteboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params MoveWhiteboardToHubParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveWhiteboardToHub(w, r, whiteboardId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewWhiteboardMoveToHub operation middleware
+func (siw *ServerInterfaceWrapper) PreviewWhiteboardMoveToHub(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardId" -------------
+	var whiteboardId WhiteboardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardId", r.PathValue("whiteboardId"), &whiteboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewWhiteboardMoveToHub(w, r, whiteboardId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -67102,6 +70297,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/releases/{releaseId}", wrapper.DeleteRelease)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/releases/{releaseId}", wrapper.ReadRelease)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/releases/{releaseId}", wrapper.UpdateRelease)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/releases/{releaseId}/history", wrapper.ListReleaseHistory)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/releases/{releaseId}:restore", wrapper.RestoreRelease)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/releases/{releaseId}:publish", wrapper.PublishRelease)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/releases/{releaseId}/entries", wrapper.AddReleaseEntries)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/releases/{releaseId}/entries:remove", wrapper.RemoveReleaseEntries)
@@ -67113,6 +70310,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sprints/{sprintId}", wrapper.DeleteSprint)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sprints/{sprintId}", wrapper.ReadSprint)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/sprints/{sprintId}", wrapper.UpdateSprint)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sprints/{sprintId}/history", wrapper.ListSprintHistory)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sprints/{sprintId}:restore", wrapper.RestoreSprint)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sprints/{sprintId}:start", wrapper.StartSprint)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sprints/{sprintId}:close", wrapper.CloseSprint)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sprints/{sprintId}/entries", wrapper.AddSprintEntries)
@@ -67128,6 +70327,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/goals/{goalId}", wrapper.DeleteGoal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/goals/{goalId}", wrapper.ReadGoal)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/goals/{goalId}", wrapper.UpdateGoal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/goals/{goalId}/history", wrapper.ListGoalHistory)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/goals/{goalId}:restore", wrapper.RestoreGoal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/goals/{goalId}:copy", wrapper.CopyGoal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/goals/{goalId}/entries", wrapper.LinkGoalEntries)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/goals/{goalId}/entries/{entryId}", wrapper.UnlinkGoalEntry)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/goals/{goalId}/check-ins", wrapper.ListGoalCheckIns)
@@ -67151,6 +70353,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/dashboards/{dashboardId}", wrapper.DeleteDashboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dashboards/{dashboardId}", wrapper.ReadDashboard)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/dashboards/{dashboardId}", wrapper.UpdateDashboard)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dashboards/{dashboardId}/history", wrapper.ListDashboardHistory)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/dashboards/{dashboardId}:restore", wrapper.RestoreDashboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dashboards/{dashboardId}/figures", wrapper.ReadDashboardFigures)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/dashboards/{dashboardId}/figures:draft", wrapper.DraftDashboardFigures)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/dashboards/{dashboardId}/digest", wrapper.DeleteDashboardDigest)
@@ -67188,6 +70392,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/time-records", wrapper.LogTime)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/time-records/{recordId}", wrapper.DeleteTimeRecord)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/time-records/{recordId}", wrapper.UpdateTimeRecord)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/time-records/{recordId}/history", wrapper.ListTimeRecordHistory)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/time-records/{recordId}:restore", wrapper.RestoreTimeRecord)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/time-records/{recordId}:correct", wrapper.CorrectTimeRecord)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/time-records:report", wrapper.ReadTimeReport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/time-records:export", wrapper.ExportTimeRecords)
@@ -67273,6 +70479,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hubs/{hubId}/cis", wrapper.ListCis)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hubs/{hubId}/cis", wrapper.CreateCi)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hubs/{hubId}/cis:reconcile", wrapper.ReconcileCis)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hubs/{hubId}/cis:export", wrapper.ExportCis)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hubs/{hubId}/cis:import", wrapper.ImportCiFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hubs/{hubId}/ci-runs", wrapper.ListCiRuns)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ci-runs/{runId}", wrapper.ReadCiRun)
@@ -67306,6 +70513,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hubs/{hubId}/cmdb-health", wrapper.ReadCmdbHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/cis/{ciId}", wrapper.ReadCi)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/cis/{ciId}", wrapper.UpdateCi)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/cis/{ciId}:copy", wrapper.CopyCi)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/cis/{ciId}:confirm", wrapper.ConfirmCi)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/cis/{ciId}/compliance", wrapper.SetCiCompliance)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/cis/{ciId}/impact", wrapper.ReadCiImpact)
@@ -67360,6 +70568,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/jumble/destinations", wrapper.ListJumbleDestinations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/jumble/entries/{entryId}", wrapper.GetJumbleEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/jumble/entries/{entryId}:convert", wrapper.ConvertJumbleEntry)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/jumble/entries/{entryId}:file-as-note", wrapper.FileJumbleEntryAsNote)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/jumble/entries/{entryId}:suggest", wrapper.SuggestFromJumbleEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/jumble/entries/{entryId}:dismiss", wrapper.DismissJumbleEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/jumble/entries/{entryId}:comment", wrapper.CommentJumbleEntry)
@@ -67461,6 +70670,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/retention-policies/{policyId}", wrapper.DeleteRetentionPolicy)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/retention-policies/{policyId}", wrapper.UpdateRetentionPolicy)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/retention-policies/{policyId}:preview", wrapper.PreviewRetentionPolicy)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:write-note", wrapper.WriteNoteAboutEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:retain", wrapper.RetainItem)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sync:pull", wrapper.SyncPull)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sync:snapshot", wrapper.SyncSnapshot)
@@ -67722,6 +70932,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tenant/samples:remove", wrapper.RemoveWorkspaceSamples)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/tenant/structure", wrapper.SetWorkspaceStructure)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tenant/structure:preview", wrapper.PreviewWorkspaceStructure)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/levels", wrapper.ListLevels)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/levels", wrapper.CreateLevel)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/levels/{key}", wrapper.DeleteLevel)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/levels/{key}", wrapper.ChangeLevel)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/levels/{key}:change-preview", wrapper.PreviewLevelChange)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/entry-types", wrapper.ListEntryTypes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/entry-types", wrapper.CreateEntryType)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/entry-types/{key}", wrapper.DeleteEntryType)
@@ -67742,7 +70957,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/items/{itemId}/steps", wrapper.ListEntrySteps)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:step", wrapper.TakeStep)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:drop", wrapper.DropItemOnColumn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:drop-on-group", wrapper.DropItemOnGroup)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/items/{itemId}/entry-type", wrapper.SetItemEntryType)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/items/{itemId}/level", wrapper.ChangeEntryLevel)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/items/{itemId}/part-of", wrapper.ClearEntryPartOf)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/items/{itemId}/part-of", wrapper.SetEntryPartOf)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/items/{itemId}/parts", wrapper.ListEntryParts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/link-types", wrapper.ListLinkTypes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/link-types", wrapper.CreateLinkType)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/link-types/{key}", wrapper.DeleteLinkType)
@@ -67777,6 +70997,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tenant/modules", wrapper.ListModules)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/tenant/modules/{module}", wrapper.SetModule)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tenant/modules/{module}/reach", wrapper.PreviewModuleReach)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tenant/modules/{module}/options", wrapper.ListModuleOptions)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/tenant/modules/{module}/options/{option}", wrapper.SetModuleOption)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tenant/modules/{module}/options/{option}/reach", wrapper.PreviewModuleOptionReach)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/tenant/modules/{module}/standard-set", wrapper.SetModuleStandardSet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/presets", wrapper.ListPresets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/presets", wrapper.SavePreset)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/presets/{presetId}", wrapper.WithdrawPreset)
@@ -67816,6 +71040,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/query:ask", wrapper.AskQuery)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/search:reindex", wrapper.ReindexSearch)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/containers/{containerId}/board:switch", wrapper.SwitchBoard)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/containers/{containerId}/columns:add", wrapper.AddColumns)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/containers/{containerId}/columns:remove", wrapper.RemoveColumns)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/containers/{containerId}/board:workflow", wrapper.MakeBoardWorkflow)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:complete", wrapper.CompleteWorkItem)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/items/{itemId}:reopen", wrapper.ReopenWorkItem)
@@ -67914,6 +71140,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pages/{pageId}", wrapper.ReadPage)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/pages/{pageId}", wrapper.UpdatePage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:move", wrapper.MovePage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:make-entry", wrapper.MakeEntryFromNote)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:move-to-hub", wrapper.MovePageToHub)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:move-to-hub-preview", wrapper.PreviewPageMoveToHub)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:copy", wrapper.CopyPage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:restore", wrapper.RestorePage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages/{pageId}:verify", wrapper.VerifyPage)
@@ -67931,6 +71160,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/posts", wrapper.ListUnreadPosts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/posts/{pageId}", wrapper.ReadPost)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/posts/{pageId}", wrapper.SetPostSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/posts/{pageId}/history", wrapper.ListPostHistory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/posts/{pageId}:publish", wrapper.PublishPost)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/posts/{pageId}:seen", wrapper.MarkPostSeen)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/posts/{pageId}:confirm", wrapper.ConfirmPost)
@@ -67987,6 +71217,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/whiteboards/{whiteboardId}", wrapper.UpdateWhiteboard)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:move", wrapper.MoveWhiteboard)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:restore", wrapper.RestoreWhiteboard)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:move-to-hub", wrapper.MoveWhiteboardToHub)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:move-to-hub-preview", wrapper.PreviewWhiteboardMoveToHub)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:copy", wrapper.CopyWhiteboard)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}:export", wrapper.ExportWhiteboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}/backlinks", wrapper.ListWhiteboardBacklinks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}/comments", wrapper.ListWhiteboardComments)

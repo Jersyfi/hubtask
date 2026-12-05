@@ -15,8 +15,13 @@ make check               # the checks of what you changed, in about a minute
 make dev-down            # stops the server and the web app, removes the database and .dev/
 ```
 
-`make dev` prints the address to open and the demo people's password, drawn at that start. It uses
-its own database, ports and `.dev/` directory, so it runs beside anything else on your machine.
+`make dev` prints the address to open and the demo people's password, drawn at that start unless
+`HUBTASK_DEMO_PASSWORD` names one. It uses its own database, ports and `.dev/` directory, so it runs
+beside anything else on your machine. A second checkout's `make dev` beside the first needs its own
+Compose project and ports: set `HUBTASK_DEV_PROJECT` and `HUBTASK_DEV_DB_PORT`, `_API_PORT`,
+`_OPS_PORT` and `_WEB_PORT`, or both share one database and either `make dev-down` removes it.
+`make demo-ladders` adds a workspace per ladder; it needs a database made on this release, so run
+`make dev-down && make dev` first where the database is older.
 `make dev-down` leaves what the build made outside `.dev/`: `node_modules`, the packages' build
 output and `.tools/`.
 

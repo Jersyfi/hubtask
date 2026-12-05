@@ -86,6 +86,49 @@ func (q *Queries) ClearPageLabels(ctx context.Context, pageID pgtype.UUID) (int6
 	return result.RowsAffected(), nil
 }
 
+const countDraftsReach = `-- name: CountDraftsReach :one
+SELECT count(*)::int AS drafts FROM page_draft d
+JOIN page p ON p.tenant_id = d.tenant_id AND p.id = d.page_id AND p.deleted_at IS NULL
+WHERE d.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR p.hub_id = $1::uuid)
+`
+
+// What leaving the Wiki's Drafts out hides at the workspace, or at one hub: the drafts waiting, a
+// page never published among them, on pages outside the trash.
+func (q *Queries) CountDraftsReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countDraftsReach, hubID)
+	var drafts int32
+	err := row.Scan(&drafts)
+	return drafts, err
+}
+
+const countHelpArticlesReach = `-- name: CountHelpArticlesReach :one
+SELECT count(*)::int AS articles,
+       coalesce(sum((SELECT count(*) FROM page_article_rating r
+                     WHERE r.tenant_id = a.tenant_id AND r.page_id = a.page_id
+                       AND r.collection_id = a.collection_id)), 0)::int AS ratings
+FROM page_article a
+JOIN page p ON p.tenant_id = a.tenant_id AND p.id = a.page_id AND p.deleted_at IS NULL
+WHERE a.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR a.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid))
+`
+
+type CountHelpArticlesReachRow struct {
+	Articles int32
+	Ratings  int32
+}
+
+// What leaving the Wiki's Help articles out hides at the workspace, or at one hub: the articles
+// of pages outside the trash and their ratings, at a hub those published to its services.
+func (q *Queries) CountHelpArticlesReach(ctx context.Context, hubID pgtype.UUID) (CountHelpArticlesReachRow, error) {
+	row := q.db.QueryRow(ctx, countHelpArticlesReach, hubID)
+	var i CountHelpArticlesReachRow
+	err := row.Scan(&i.Articles, &i.Ratings)
+	return i, err
+}
+
 const countHubPages = `-- name: CountHubPages :one
 SELECT count(*) FROM page WHERE tenant_id = current_tenant_id() AND hub_id = $1
 `
@@ -115,6 +158,44 @@ func (q *Queries) CountPageArticleView(ctx context.Context, arg CountPageArticle
 	return result.RowsAffected(), nil
 }
 
+const countPageCommentsReach = `-- name: CountPageCommentsReach :one
+SELECT count(*)::int AS comments,
+       count(*) FILTER (WHERE c.parent_id IS NULL AND c.resolved_at IS NULL)::int AS open
+FROM page_comment c
+JOIN page p ON p.tenant_id = c.tenant_id AND p.id = c.page_id AND p.deleted_at IS NULL
+WHERE c.tenant_id = current_tenant_id() AND c.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR p.hub_id = $1::uuid)
+`
+
+type CountPageCommentsReachRow struct {
+	Comments int32
+	Open     int32
+}
+
+// What leaving the Wiki's Comments out hides at the workspace, or at one hub: the comments not
+// taken back on pages outside the trash, and the threads among them still open.
+func (q *Queries) CountPageCommentsReach(ctx context.Context, hubID pgtype.UUID) (CountPageCommentsReachRow, error) {
+	row := q.db.QueryRow(ctx, countPageCommentsReach, hubID)
+	var i CountPageCommentsReachRow
+	err := row.Scan(&i.Comments, &i.Open)
+	return i, err
+}
+
+const countPageLanguageLinksAcross = `-- name: CountPageLanguageLinksAcross :one
+SELECT count(*)::int FROM page p
+WHERE p.tenant_id = current_tenant_id() AND p.language_source_id IS NOT NULL
+  AND (p.id = ANY($1::uuid[])) <> (p.language_source_id = ANY($1::uuid[]))
+`
+
+// The language links, trashed pages included, between a page among the ids and one outside them:
+// a variant outside them of a page among them, or a page among them whose source is outside.
+func (q *Queries) CountPageLanguageLinksAcross(ctx context.Context, ids []pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countPageLanguageLinksAcross, ids)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countPageMedia = `-- name: CountPageMedia :one
 SELECT count(*)::int FROM page_media
 WHERE tenant_id = current_tenant_id() AND page_id = $1
@@ -140,6 +221,52 @@ func (q *Queries) CountPendingPageDrafts(ctx context.Context, hubID pgtype.UUID)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const countPublicLinksReach = `-- name: CountPublicLinksReach :one
+SELECT count(*)::int AS links FROM page_public_link l
+JOIN page p ON p.tenant_id = l.tenant_id AND p.id = l.page_id AND p.deleted_at IS NULL
+WHERE l.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR p.hub_id = $1::uuid)
+`
+
+// What leaving the Wiki's Sharing outside out hides at the workspace, or at one hub: the public
+// links of pages outside the trash.
+func (q *Queries) CountPublicLinksReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countPublicLinksReach, hubID)
+	var links int32
+	err := row.Scan(&links)
+	return links, err
+}
+
+const countTranslationsReach = `-- name: CountTranslationsReach :one
+SELECT count(*)::int AS variants FROM page p
+WHERE p.tenant_id = current_tenant_id() AND p.language_source_id IS NOT NULL AND p.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR p.hub_id = $1::uuid)
+`
+
+// What leaving the Wiki's Translations out hides at the workspace, or at one hub: the language
+// variants outside the trash, at a hub those of its pages.
+func (q *Queries) CountTranslationsReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countTranslationsReach, hubID)
+	var variants int32
+	err := row.Scan(&variants)
+	return variants, err
+}
+
+const countVerificationReach = `-- name: CountVerificationReach :one
+SELECT count(*)::int AS verified FROM page p
+WHERE p.tenant_id = current_tenant_id() AND p.verified_until IS NOT NULL AND p.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR p.hub_id = $1::uuid)
+`
+
+// What leaving the Wiki's Verification out hides at the workspace, or at one hub: the pages
+// outside the trash with a verification.
+func (q *Queries) CountVerificationReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countVerificationReach, hubID)
+	var verified int32
+	err := row.Scan(&verified)
+	return verified, err
 }
 
 const deletePageDraft = `-- name: DeletePageDraft :execrows
@@ -549,7 +676,7 @@ type InsertPageParams struct {
 	DailyFor        pgtype.Date
 }
 
-// The knowledge module's pages (migration 0238, M3). The tenant is the transaction's in every
+// The Knowledge context's pages (migration 0238, M3). The tenant is the transaction's in every
 // statement (ADR-0010).
 func (q *Queries) InsertPage(ctx context.Context, arg InsertPageParams) error {
 	_, err := q.db.Exec(ctx, insertPage,
@@ -759,16 +886,19 @@ WHERE page.tenant_id = current_tenant_id() AND page.hub_id = $1
   AND deleted_at IS NULL
   AND ($2::boolean OR archived_at IS NULL)
   AND (NOT $3::boolean OR template)
+  -- Without the Wiki, a hub's notes alone: no template, no language variant.
+  AND (NOT $4::boolean OR (NOT template AND language_source_id IS NULL))
   -- A post's page stands among the hub's posts, not in its tree.
   AND NOT EXISTS (SELECT 1 FROM post po WHERE po.tenant_id = page.tenant_id AND po.page_id = page.id)
 ORDER BY parent_id NULLS FIRST, order_key, id
-LIMIT $4
+LIMIT $5
 `
 
 type ListHubPagesParams struct {
 	HubID           pgtype.UUID
 	IncludeArchived bool
 	TemplatesOnly   bool
+	Flat            bool
 	Batch           int32
 }
 
@@ -804,6 +934,7 @@ func (q *Queries) ListHubPages(ctx context.Context, arg ListHubPagesParams) ([]L
 		arg.HubID,
 		arg.IncludeArchived,
 		arg.TemplatesOnly,
+		arg.Flat,
 		arg.Batch,
 	)
 	if err != nil {
@@ -1087,6 +1218,44 @@ func (q *Queries) ListTrashedHubPages(ctx context.Context, arg ListTrashedHubPag
 		return nil, err
 	}
 	return items, nil
+}
+
+const movePageSubtreeToHub = `-- name: MovePageSubtreeToHub :execrows
+WITH RECURSIVE down (id, depth) AS (
+  SELECT p.id, 0 FROM page p WHERE p.tenant_id = current_tenant_id() AND p.id = $4
+  UNION ALL
+  SELECT p.id, down.depth + 1 FROM page p JOIN down ON p.parent_id = down.id
+   WHERE p.tenant_id = current_tenant_id() AND down.depth < 16
+), marks AS (
+  UPDATE template_page AS m SET hub_id = $1
+  WHERE m.tenant_id = current_tenant_id() AND m.page_id IN (SELECT id FROM down)
+)
+UPDATE page AS t SET hub_id = $1, daily_for = NULL, updated_by = $2,
+  updated_at = $3, version = t.version + 1
+WHERE t.tenant_id = current_tenant_id() AND t.id IN (SELECT id FROM down)
+`
+
+type MovePageSubtreeToHubParams struct {
+	HubID pgtype.UUID
+	By    pgtype.UUID
+	At    pgtype.Timestamptz
+	ID    pgtype.UUID
+}
+
+// Writes the target hub on the page and every page under it, trashed ones included, so that none is
+// left in a space its parent has left; a daily note is one of its old space alone. A template's
+// page keeps its mark in the hub it now stands in (configuration.md §6).
+func (q *Queries) MovePageSubtreeToHub(ctx context.Context, arg MovePageSubtreeToHubParams) (int64, error) {
+	result, err := q.db.Exec(ctx, movePageSubtreeToHub,
+		arg.HubID,
+		arg.By,
+		arg.At,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const namePageVersion = `-- name: NamePageVersion :execrows

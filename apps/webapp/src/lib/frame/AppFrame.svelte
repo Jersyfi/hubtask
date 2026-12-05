@@ -40,6 +40,7 @@
   import { jumbleWritable, liveCollections, mayCaptureHere, openLevels, openRoles } from '../capture/places.svelte.ts';
   import { listenForShortcuts } from './keys.ts';
   import { stars } from '../data/stars.svelte.ts';
+  import { levelRows } from '../data/levelrows.svelte.ts';
   import HelpDialog from './HelpDialog.svelte';
   import UnsentChangesDialog from './UnsentChangesDialog.svelte';
   import AskDialog from '../ask/AskDialog.svelte';
@@ -75,6 +76,7 @@
   import { deviceList } from '../data/devicelist.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
   import { containers } from '../data/containers.svelte.ts';
+  import { optionsAnywhere } from '../data/optionsanywhere.svelte.ts';
   import { figures } from '../data/figures.svelte.ts';
   import { recents } from '../recents.svelte.ts';
   import { session } from '../session.svelte.ts';
@@ -138,6 +140,13 @@
     if (!session.isSignedIn) return;
     return containers.start();
   });
+  // The options in use in any hub, which decide the workspace-wide places an option brings
+  // (`optionGates.ts`): the approvals, a product home's tabs.
+  const optionHubs = $derived(session.isSignedIn ? containers.hubs.map((hub) => hub.id).join(',') : '');
+  $effect(() => {
+    const ids = optionHubs === '' ? [] : optionHubs.split(',');
+    return untrack(() => optionsAnywhere.watch(ids));
+  });
 
   // What counts in each collection, kept to the reader's day: a figure counted for yesterday is read
   // again once the date turns over (UC-WRK-29).
@@ -195,6 +204,10 @@
   // The private hubs, read while the administration is open: whether its row is drawn is this
   // answer (`navigation.ts`, `administration`).
   const isInAdministration = $derived(route.area === 'administration' && isAdministrationReachable);
+  // Workflows' options decide administration rows an option brings (*Levels*, UC-WRK-47 check 2).
+  $effect(() => {
+    if (isInAdministration) return untrack(() => levelRows.watchOptions());
+  });
   $effect(() => {
     if (!session.isSignedIn || !isInAdministration) return;
     return untrack(() => privateHubs.open());
@@ -384,6 +397,8 @@
     isInAdministration
       ? {
           label: t('app.admin.nav'),
+          // The way back names the workspace it leads to (#s3).
+          backLabel: workspace.workspace?.display_name,
           groups: administrationFor({
             isPrivateHubsReadable: privateHubs.isReadable,
             hasAnyPrivateHub: privateHubs.hasAny,
@@ -392,6 +407,7 @@
             isAdministrationReachable,
             isSingleWorkspace: manifest.isSingleTenant,
             modulesOn: manifest.value?.modules_on,
+            optionsOn: levelRows.optionsOn,
           }),
         }
       : route.area === 'instance'
@@ -908,7 +924,7 @@
       {#if viewport.isBelowExpanded && !isPhone}
         <NavDrawer bind:isOpen={isDrawerOpen} title={section?.label ?? t('app.nav.title')} dismissLabel={t('app.nav.close')}>
           {#if section}
-            <AreaNav label={section.label} groups={section.groups} figures={sectionFigures} current={sectionRow} onnavigate={go} />
+            <AreaNav label={section.label} groups={section.groups} backLabel={section.backLabel} figures={sectionFigures} current={sectionRow} onnavigate={go} />
           {:else}
             <WorkspaceNav {route} level={navLevel} located={page.place} hasForYou={!viewport.isCompact} onnavigate={go} />
           {/if}
@@ -932,7 +948,7 @@
             <!-- The section's own list, in place of the tree (ADR-0063 decision 7). The tour's
                  `hubs` step points at the tree, so it does not point here: a step that pointed at
                  a column the tree is not in would explain the wrong thing. -->
-            <AreaNav label={section.label} groups={section.groups} figures={sectionFigures} current={sectionRow} {isRail} onnavigate={go} />
+            <AreaNav label={section.label} groups={section.groups} backLabel={section.backLabel} figures={sectionFigures} current={sectionRow} {isRail} onnavigate={go} />
           {:else}
             <WorkspaceNav {route} level={navLevel} located={page.place} isRail={isRail && !isPeeking} onnavigate={go} />
           {/if}
@@ -1042,7 +1058,7 @@
         </div>
         {#if areaStep && section}
           <!-- An area's groups as a step of the phone's Browse stack (§9). -->
-          <AreaNav label={section.label} groups={section.groups} figures={sectionFigures} size="touch" onnavigate={go} />
+          <AreaNav label={section.label} groups={section.groups} backLabel={section.backLabel} figures={sectionFigures} size="touch" onnavigate={go} />
         {:else}
           {@render children()}
         {/if}
@@ -1104,7 +1120,7 @@
   <StepUpPrompt />
   <!-- The tour: walks routes, so it lives where every route is. -->
   {#if session.isSignedIn && !isOutside}
-    <TourGuide path={route.path} {onnavigate} />
+    <TourGuide {onnavigate} />
     <ProductTourGuide routeName={route.name} routeTab={route.query['tab']} {onnavigate} />
     <!-- A private hub of the reader's was opened through the emergency access: told once, in a
          dialog, at a moment nothing else holds the reader (ADR-0073 §4). -->
@@ -1229,8 +1245,9 @@
   }
 
   /* Folded to its marks: the same tree, clipped to the rail's width. Nothing is removed and the
-     keyboard reaches every row; only the words wait for the fold to open. */
-  .sidenav[data-rail] { inline-size: var(--layout-sidenav-rail); }
+     keyboard reaches every row; only the words wait for the fold to open. The hairline is added
+     to the rail, not taken from it: an odd column put every centred mark half a pixel off. */
+  .sidenav[data-rail] { inline-size: calc(var(--layout-sidenav-rail) + var(--bw-hairline)); }
 
   /* The peek: the whole sidebar over the content, from the rail's edge, until the pointer leaves.
      The column is sticky, so it is a stacking context of its own and the peek's rank is the
@@ -1265,9 +1282,11 @@
      automatic minimum size lets the region grow with its content anyway. Below that the page
      scrolls as every page does: the details are a sheet there, and a bar that scrolls away
      leaves the canvas the screen. A page whose head holds its primary - *Create hub* - is bounded
-     from `medium` (`page.fill('medium')`), so the head stays while its content scrolls. */
-  /* design-system-lint-ignore: `primitive.breakpoint.expanded` (905px); a media query cannot read a custom property. */
-  @media (width >= 905px) {
+     from `medium` (`page.fill('medium')`), so the head stays while its content scrolls. A window
+     lower than `medium` is wide is never bounded: the head and the canvas scroll with the page,
+     or the head would be cut off with no way to reach it (WCAG 1.4.10). */
+  /* design-system-lint-ignore: `primitive.breakpoint.expanded` (905px) and `medium` (600px); a media query cannot read a custom property. */
+  @media (width >= 905px) and (height >= 600px) {
     .frame[data-filled] { box-sizing: border-box; block-size: 100dvh; min-block-size: 0; }
 
     .frame[data-filled] .body { min-block-size: 0; }
@@ -1278,7 +1297,7 @@
   }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (width >= 600px) {
+  @media (width >= 600px) and (height >= 600px) {
     .frame[data-filled='medium'] { box-sizing: border-box; block-size: 100dvh; min-block-size: 0; }
 
     .frame[data-filled='medium'] .body { min-block-size: 0; }

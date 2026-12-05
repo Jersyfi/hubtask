@@ -8,7 +8,7 @@
 
   import { untrack } from 'svelte';
 
-  import { EmptyState, ReadOnlyNotice, Skeleton } from '@hubtask/design-system/components';
+  import { EmptyState, ReadOnlyNotice, SettingsSection, Skeleton } from '@hubtask/design-system/components';
   import type { PageHead } from '@hubtask/design-system/components';
   import type { DeskLogo } from '@hubtask/sync-engine';
 
@@ -25,6 +25,8 @@
   import { modules, modulesHere } from '../lib/data/modules.svelte.ts';
   import { people } from '../lib/data/people.svelte.ts';
   import { entryTypes } from '../lib/data/entrytypes.svelte.ts';
+  import { levelRows } from '../lib/data/levelrows.svelte.ts';
+  import LevelEditor from '../lib/levels/LevelEditor.svelte';
   import { entryTypesOffered } from '../lib/data/entrytypes.ts';
   import { deskLogoPath } from '../lib/data/portal.svelte.ts';
   import { resourceWhen } from '../lib/data/resource.svelte.ts';
@@ -78,6 +80,13 @@
     return untrack(() => containers.openLevel(wanted));
   });
   const collections = $derived(container?.type === 'HUB' ? containers.collectionsOf(id) : []);
+
+  // A hub's own levels, where Own levels is in use (UC-WRK-47 check 2); Workflows' options are read
+  // only by a person who may shape, as anybody else is refused them.
+  $effect(() => {
+    if (container?.type !== 'HUB' || !mayShape) return;
+    return untrack(() => levelRows.watchOptions());
+  });
 
   // A desk's logo is part of its look, set here rather than on the portal it is drawn on
   // (UC-SVC-05 check 9); asked only of a collection that acts as a desk.
@@ -176,7 +185,14 @@
     <LazyView load={settingsParts.PlacePolicies} props={{ container, path: containerPath, role: structureRole }} />
   {/snippet}
   {#snippet modulesTab()}
-    <LazyView load={settingsParts.ModuleSwitches} props={{ hubId: container.id, onnavigate }} />
+    <!-- The products as cards on the canvas under the section's heading (#s10f). -->
+    <SettingsSection title={t('app.settings.section_products')} content="cards">
+      <LazyView load={settingsParts.ModuleSwitches} props={{ hubId: container.id, onnavigate }} />
+    </SettingsSection>
+  {/snippet}
+  {#snippet collectionProductsTab()}
+    <!-- The hub's options a collection may leave out (#s10j). -->
+    {#if hub}<LazyView load={settingsParts.CollectionOptions} props={{ collectionId: container.id, hubId: hub.id, hubName: hub.name }} />{/if}
   {/snippet}
   {#snippet calendarsTab()}
     <LazyView load={settingsParts.HubCalendars} props={{ hubId: container.id, mayShape }} />
@@ -187,6 +203,9 @@
   {/snippet}
   {#snippet chatTab()}
     <LazyView load={settingsParts.ChatBots} props={{ hubId: container.id, collections }} />
+  {/snippet}
+  {#snippet levelsTab()}
+    <LevelEditor hubId={container.id} {mayShape} />
   {/snippet}
   {#snippet peopleTab()}
     <PlacePeople scope={memberScope} path={containerPath} />
@@ -210,11 +229,13 @@
           { id: 'templates', label: t('app.settings.section_entry_templates'), body: templatesTab },
           // Its own section beside *Rules*: a document of its own, saved on its own (PS-10).
           { id: 'policies', label: t('app.settings.section_policies'), body: policiesTab },
+          { id: 'products', label: t('app.products.collection.title'), body: collectionProductsTab },
           { id: 'people', label: t('app.structure.tab_people'), body: peopleTab, status: peopleStatus },
         ]
       : [
           { id: 'modules', label: t('app.settings.section_products'), body: modulesTab, status: t('app.settings.status_on', { count: modulesOn.length }) },
           { id: 'template', label: t('app.settings.section_template'), body: presetsTab },
+          ...(levelRows.isOwnLevelsOn ? [{ id: 'levels', label: t('app.levels.title'), body: levelsTab }] : []),
           // A hub's own working hours, where the service desk is on (UC-SVC-01 check 5).
           ...(modulesOn.includes('SERVICE_DESK') ? [{ id: 'calendars', label: t('app.desk.hub_section'), body: calendarsTab }] : []),
           // The forges that post its code (UC-INT-13 check 1).

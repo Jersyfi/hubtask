@@ -38,6 +38,9 @@ type TakeStep struct {
 	Rules StepRules
 	// Approvals opens the approval a step waits for (UC-SVC-08). Nil refuses such a step.
 	Approvals StepApprovals
+	// Options answers whether Approvals is in use at the entry's collection. Nil refuses a step
+	// that waits for an approval: it is never taken without one (application §3.4).
+	Options LadderOptions
 }
 
 // StepRules runs the rules a step starts, in the step's own change: what their actions change on
@@ -122,6 +125,12 @@ func (h TakeStep) Execute(ctx context.Context, actor appshared.ActorContext, cmd
 		// A step that waits for people's yes opens its approval and leaves the entry where it
 		// stands; the decision takes the step (UC-SVC-08 check 3).
 		if step.Approval != nil && !TakenByApproval(ctx) {
+			if h.Options == nil {
+				return module.OptionRefusal(module.Approvals, module.OptionOffCode)
+			}
+			if err := h.Options.RequireOption(ctx, actor, collection.ParentID, collection.ID, module.Approvals); err != nil {
+				return err
+			}
 			if h.Approvals == nil {
 				return shared.ErrConflict.WithDetail("approvals.not_available")
 			}

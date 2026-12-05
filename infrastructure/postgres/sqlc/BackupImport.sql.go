@@ -975,6 +975,18 @@ func (q *Queries) ClearLegalHold(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const clearLevel = `-- name: ClearLevel :execrows
+DELETE FROM level
+`
+
+func (q *Queries) ClearLevel(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, clearLevel)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearLinkType = `-- name: ClearLinkType :execrows
 DELETE FROM link_type
 `
@@ -2787,6 +2799,17 @@ SELECT EXISTS (SELECT 1 FROM legal_hold WHERE id = ($1::jsonb->>'id')::uuid) AS 
 
 func (q *Queries) HoldsLegalHold(ctx context.Context, payload []byte) (bool, error) {
 	row := q.db.QueryRow(ctx, holdsLegalHold, payload)
+	var held bool
+	err := row.Scan(&held)
+	return held, err
+}
+
+const holdsLevel = `-- name: HoldsLevel :one
+SELECT EXISTS (SELECT 1 FROM level WHERE id = ($1::jsonb->>'id')::uuid) AS held
+`
+
+func (q *Queries) HoldsLevel(ctx context.Context, payload []byte) (bool, error) {
+	row := q.db.QueryRow(ctx, holdsLevel, payload)
 	var held bool
 	err := row.Scan(&held)
 	return held, err
@@ -5880,14 +5903,15 @@ func (q *Queries) ImportCustomRoleGrant(ctx context.Context, payload []byte) (in
 }
 
 const importDashboard = `-- name: ImportDashboard :execrows
-INSERT INTO dashboard (id, tenant_id, hub_id, owner_id, name, sharing, group_ids, widgets, filter, created_at, updated_at, updated_by, version)
-SELECT r.id, r.tenant_id, r.hub_id, r.owner_id, r.name, r.sharing, coalesce(r.group_ids, '{}'), r.widgets, coalesce(r.filter, ''), r.created_at, r.updated_at, r.updated_by, r.version
+INSERT INTO dashboard (id, tenant_id, hub_id, owner_id, name, sharing, group_ids, widgets, filter, created_at, updated_at, updated_by, deleted_at, deleted_by_type, deleted_by_id, version)
+SELECT r.id, r.tenant_id, r.hub_id, r.owner_id, r.name, r.sharing, coalesce(r.group_ids, '{}'), r.widgets, coalesce(r.filter, ''), r.created_at, r.updated_at, r.updated_by, r.deleted_at, r.deleted_by_type, r.deleted_by_id, r.version
 FROM jsonb_populate_record(
   NULL::dashboard,
   $1::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
 ) r
 ON CONFLICT (id) DO UPDATE SET
-  hub_id = EXCLUDED.hub_id, owner_id = EXCLUDED.owner_id, name = EXCLUDED.name, sharing = EXCLUDED.sharing, group_ids = EXCLUDED.group_ids, widgets = EXCLUDED.widgets, filter = EXCLUDED.filter, created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by, version = EXCLUDED.version
+  hub_id = EXCLUDED.hub_id, owner_id = EXCLUDED.owner_id, name = EXCLUDED.name, sharing = EXCLUDED.sharing, group_ids = EXCLUDED.group_ids, widgets = EXCLUDED.widgets, filter = EXCLUDED.filter, created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by, deleted_at = EXCLUDED.deleted_at,
+  deleted_by_type = EXCLUDED.deleted_by_type, deleted_by_id = EXCLUDED.deleted_by_id, version = EXCLUDED.version
 WHERE $2::boolean
 `
 
@@ -6103,7 +6127,7 @@ const importEntryType = `-- name: ImportEntryType :execrows
 INSERT INTO entry_type (
   id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, form, position, archived_at, created_at, updated_at, version,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 )
 SELECT
   -- An archive from before 0221 carries no form, one from before 0318 no texts, one from before
@@ -6112,7 +6136,9 @@ SELECT
   r.workflow, r.record, r.schedulable, r.estimable, r.allowed_children, COALESCE(r.form, '{}'::jsonb),
   r.position, r.archived_at,
   r.created_at, r.updated_at, r.version,
-  COALESCE(r.description, ''), COALESCE(r.translations, '{}'::jsonb), r.hub_id, r.copied_from
+  COALESCE(r.description, ''), COALESCE(r.translations, '{}'::jsonb), r.hub_id, r.copied_from,
+  -- An archive from before 0452 carries no level: every level of the type's shape.
+  r.level_key
 FROM jsonb_populate_record(
   NULL::entry_type,
   $1::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
@@ -6135,7 +6161,8 @@ ON CONFLICT (id) DO UPDATE SET
   updated_at = EXCLUDED.updated_at,
   version = EXCLUDED.version,
   hub_id = EXCLUDED.hub_id,
-  copied_from = EXCLUDED.copied_from
+  copied_from = EXCLUDED.copied_from,
+  level_key = EXCLUDED.level_key
 WHERE $2::boolean
 `
 
@@ -6178,14 +6205,15 @@ func (q *Queries) ImportFileLink(ctx context.Context, arg ImportFileLinkParams) 
 }
 
 const importGoal = `-- name: ImportGoal :execrows
-INSERT INTO goal (id, tenant_id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence, key_results, grade, created_at, created_by, updated_at, updated_by, version)
-SELECT r.id, r.tenant_id, r.period_id, r.hub_id, r.parent_id, r.title, r.description, r.owner_id, r.status, r.confidence, r.key_results, r.grade, r.created_at, r.created_by, r.updated_at, r.updated_by, r.version
+INSERT INTO goal (id, tenant_id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence, key_results, grade, created_at, created_by, updated_at, updated_by, deleted_at, deleted_by_type, deleted_by_id, version)
+SELECT r.id, r.tenant_id, r.period_id, r.hub_id, r.parent_id, r.title, r.description, r.owner_id, r.status, r.confidence, r.key_results, r.grade, r.created_at, r.created_by, r.updated_at, r.updated_by, r.deleted_at, r.deleted_by_type, r.deleted_by_id, r.version
 FROM jsonb_populate_record(
   NULL::goal,
   $1::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
 ) r
 ON CONFLICT (id) DO UPDATE SET
-  period_id = EXCLUDED.period_id, hub_id = EXCLUDED.hub_id, parent_id = EXCLUDED.parent_id, title = EXCLUDED.title, description = EXCLUDED.description, owner_id = EXCLUDED.owner_id, status = EXCLUDED.status, confidence = EXCLUDED.confidence, key_results = EXCLUDED.key_results, grade = EXCLUDED.grade, created_at = EXCLUDED.created_at, created_by = EXCLUDED.created_by, updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by, version = EXCLUDED.version
+  period_id = EXCLUDED.period_id, hub_id = EXCLUDED.hub_id, parent_id = EXCLUDED.parent_id, title = EXCLUDED.title, description = EXCLUDED.description, owner_id = EXCLUDED.owner_id, status = EXCLUDED.status, confidence = EXCLUDED.confidence, key_results = EXCLUDED.key_results, grade = EXCLUDED.grade, created_at = EXCLUDED.created_at, created_by = EXCLUDED.created_by, updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by, deleted_at = EXCLUDED.deleted_at,
+  deleted_by_type = EXCLUDED.deleted_by_type, deleted_by_id = EXCLUDED.deleted_by_id, version = EXCLUDED.version
 WHERE $2::boolean
 `
 
@@ -6413,6 +6441,7 @@ INSERT INTO jumble_entry (
   suggestion,
   status,
   target_item_id,
+  target_page_id,
   received_at,
   processed_at,
   created_by
@@ -6431,6 +6460,7 @@ SELECT
   r.suggestion,
   r.status,
   r.target_item_id,
+  r.target_page_id,
   r.received_at,
   r.processed_at,
   r.created_by
@@ -6451,6 +6481,7 @@ ON CONFLICT (id) DO UPDATE SET
   suggestion = EXCLUDED.suggestion,
   status = EXCLUDED.status,
   target_item_id = EXCLUDED.target_item_id,
+  target_page_id = EXCLUDED.target_page_id,
   received_at = EXCLUDED.received_at,
   processed_at = EXCLUDED.processed_at,
   created_by = EXCLUDED.created_by
@@ -6566,6 +6597,48 @@ type ImportLegalHoldParams struct {
 
 func (q *Queries) ImportLegalHold(ctx context.Context, arg ImportLegalHoldParams) (int64, error) {
 	result, err := q.db.Exec(ctx, importLegalHold, arg.Payload, arg.Overwrite)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const importLevel = `-- name: ImportLevel :execrows
+INSERT INTO level (
+  id, tenant_id, hub_id, key, system, shape, name, plural_name, translations, icon, rank_key,
+  children, standalone, nests, board, archived_at, created_at, updated_at, version
+)
+SELECT
+  r.id, r.tenant_id, r.hub_id, r.key, r.system, r.shape, r.name, r.plural_name, r.translations,
+  r.icon, r.rank_key, r.children, r.standalone, r.nests, r.board, r.archived_at, r.created_at,
+  r.updated_at, r.version
+FROM jsonb_populate_record(
+  NULL::level,
+  $1::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
+) r
+ON CONFLICT (id) DO UPDATE SET
+  name = EXCLUDED.name,
+  plural_name = EXCLUDED.plural_name,
+  translations = EXCLUDED.translations,
+  icon = EXCLUDED.icon,
+  rank_key = EXCLUDED.rank_key,
+  children = EXCLUDED.children,
+  standalone = EXCLUDED.standalone,
+  nests = EXCLUDED.nests,
+  board = EXCLUDED.board,
+  archived_at = EXCLUDED.archived_at,
+  updated_at = EXCLUDED.updated_at,
+  version = EXCLUDED.version
+WHERE $2::boolean
+`
+
+type ImportLevelParams struct {
+	Payload   []byte
+	Overwrite bool
+}
+
+func (q *Queries) ImportLevel(ctx context.Context, arg ImportLevelParams) (int64, error) {
+	result, err := q.db.Exec(ctx, importLevel, arg.Payload, arg.Overwrite)
 	if err != nil {
 		return 0, err
 	}
@@ -7730,9 +7803,9 @@ func (q *Queries) ImportRecurrenceRule(ctx context.Context, arg ImportRecurrence
 
 const importRelease = `-- name: ImportRelease :execrows
 INSERT INTO release (id, tenant_id, hub_id, name, description, release_on, state, released_at,
-  notes_page_id, created_at, created_by, updated_at, version)
+  notes_page_id, created_at, created_by, updated_at, deleted_at, deleted_by_type, deleted_by_id, version)
 SELECT r.id, r.tenant_id, r.hub_id, r.name, r.description, r.release_on, r.state, r.released_at,
-  r.notes_page_id, r.created_at, r.created_by, r.updated_at, r.version
+  r.notes_page_id, r.created_at, r.created_by, r.updated_at, r.deleted_at, r.deleted_by_type, r.deleted_by_id, r.version
 FROM jsonb_populate_record(
   NULL::release,
   $1::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
@@ -7740,7 +7813,8 @@ FROM jsonb_populate_record(
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name, description = EXCLUDED.description, release_on = EXCLUDED.release_on,
   state = EXCLUDED.state, released_at = EXCLUDED.released_at, notes_page_id = EXCLUDED.notes_page_id,
-  updated_at = EXCLUDED.updated_at, version = EXCLUDED.version
+  updated_at = EXCLUDED.updated_at, deleted_at = EXCLUDED.deleted_at,
+  deleted_by_type = EXCLUDED.deleted_by_type, deleted_by_id = EXCLUDED.deleted_by_id, version = EXCLUDED.version
 WHERE $2::boolean
 `
 
@@ -8241,10 +8315,10 @@ func (q *Queries) ImportSlaPolicy(ctx context.Context, arg ImportSlaPolicyParams
 const importSprint = `-- name: ImportSprint :execrows
 INSERT INTO sprint (id, tenant_id, collection_id, name, goal, start_on, end_on, state, unit,
   committed_value, committed_count, completed_value, completed_count, started_at, closed_at,
-  created_at, created_by, updated_at, version)
+  created_at, created_by, updated_at, deleted_at, deleted_by_type, deleted_by_id, version)
 SELECT r.id, r.tenant_id, r.collection_id, r.name, r.goal, r.start_on, r.end_on, r.state, r.unit,
   r.committed_value, r.committed_count, r.completed_value, r.completed_count, r.started_at,
-  r.closed_at, r.created_at, r.created_by, r.updated_at, r.version
+  r.closed_at, r.created_at, r.created_by, r.updated_at, r.deleted_at, r.deleted_by_type, r.deleted_by_id, r.version
 FROM jsonb_populate_record(
   NULL::sprint,
   $1::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
@@ -8254,7 +8328,8 @@ ON CONFLICT (id) DO UPDATE SET
   state = EXCLUDED.state, unit = EXCLUDED.unit, committed_value = EXCLUDED.committed_value,
   committed_count = EXCLUDED.committed_count, completed_value = EXCLUDED.completed_value,
   completed_count = EXCLUDED.completed_count, started_at = EXCLUDED.started_at,
-  closed_at = EXCLUDED.closed_at, updated_at = EXCLUDED.updated_at, version = EXCLUDED.version
+  closed_at = EXCLUDED.closed_at, updated_at = EXCLUDED.updated_at, deleted_at = EXCLUDED.deleted_at,
+  deleted_by_type = EXCLUDED.deleted_by_type, deleted_by_id = EXCLUDED.deleted_by_id, version = EXCLUDED.version
 WHERE $2::boolean
 `
 
@@ -8643,14 +8718,15 @@ func (q *Queries) ImportTimePolicy(ctx context.Context, arg ImportTimePolicyPara
 }
 
 const importTimeRecord = `-- name: ImportTimeRecord :execrows
-INSERT INTO time_record (id, tenant_id, account_id, entry_id, work_type, day, started_at, minutes, note, billable, source, corrects, created_at, updated_at, version)
-SELECT r.id, r.tenant_id, r.account_id, r.entry_id, r.work_type, r.day, r.started_at, r.minutes, r.note, r.billable, r.source, r.corrects, r.created_at, r.updated_at, r.version
+INSERT INTO time_record (id, tenant_id, account_id, entry_id, work_type, day, started_at, minutes, note, billable, source, corrects, created_at, updated_at, deleted_at, deleted_by_type, deleted_by_id, version)
+SELECT r.id, r.tenant_id, r.account_id, r.entry_id, r.work_type, r.day, r.started_at, r.minutes, r.note, r.billable, r.source, r.corrects, r.created_at, r.updated_at, r.deleted_at, r.deleted_by_type, r.deleted_by_id, r.version
 FROM jsonb_populate_record(
   NULL::time_record,
   $1::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
 ) r
 ON CONFLICT (id) DO UPDATE SET
-  entry_id = EXCLUDED.entry_id, work_type = EXCLUDED.work_type, day = EXCLUDED.day, started_at = EXCLUDED.started_at, minutes = EXCLUDED.minutes, note = EXCLUDED.note, billable = EXCLUDED.billable, updated_at = EXCLUDED.updated_at, version = EXCLUDED.version
+  entry_id = EXCLUDED.entry_id, work_type = EXCLUDED.work_type, day = EXCLUDED.day, started_at = EXCLUDED.started_at, minutes = EXCLUDED.minutes, note = EXCLUDED.note, billable = EXCLUDED.billable, updated_at = EXCLUDED.updated_at, deleted_at = EXCLUDED.deleted_at,
+  deleted_by_type = EXCLUDED.deleted_by_type, deleted_by_id = EXCLUDED.deleted_by_id, version = EXCLUDED.version
 WHERE $2::boolean
 `
 
@@ -8995,7 +9071,9 @@ INSERT INTO work_item (
   completion_count,
   number,
   entry_type,
-  status
+  status,
+  level,
+  part_of_id
 )
 SELECT
   r.id,
@@ -9046,7 +9124,11 @@ SELECT
   -- An archive written before migration 0216 carries none: the level's system type.
   r.entry_type,
   -- An archive written before migration 0223 carries none: no workflow ran.
-  r.status
+  r.status,
+  -- An archive written before migration 0451 carries neither: the system level of the shape, and
+  -- no parent in another place.
+  r.level,
+  r.part_of_id
 FROM jsonb_populate_record(
   NULL::work_item,
   $1::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
@@ -9094,7 +9176,9 @@ ON CONFLICT (id) DO UPDATE SET
   completion_count = EXCLUDED.completion_count,
   number = EXCLUDED.number,
   entry_type = EXCLUDED.entry_type,
-  status = EXCLUDED.status
+  status = EXCLUDED.status,
+  level = EXCLUDED.level,
+  part_of_id = EXCLUDED.part_of_id
 WHERE $2::boolean
 `
 

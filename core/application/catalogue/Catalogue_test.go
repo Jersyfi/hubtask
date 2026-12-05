@@ -403,10 +403,11 @@ func TestTheOperationsAPlanCanLeaveOutAreExactlyThese(t *testing.T) {
 // installation's (admin, sealing, legal holds), a person's own (sign-in, sessions, tokens, devices,
 // consent, their AI position, their own settings), an open read of the workspace's vocabulary, one decided per entry
 // (exports, bulk changes, AI acts on an entry), or one asking only under a condition (a shared view,
-// a service account's token). The time module's eighteen are a person's own time - their records,
-// timer and week - or ask APPROVE_TIME only of other people's time (UC-TIM-01 ... 05); its seven
-// more are a person's own capacity and absences, asking MANAGE_MEMBERS or APPROVE_TIME only of
-// another person's, and the shared calendar of absences every member reads (UC-TIM-06, 07). The
+// a service account's token). The time module's twenty are a person's own time - their records,
+// a record's history, timer and week - or ask APPROVE_TIME only of other people's time
+// (UC-TIM-01 ... 05); its seven more are a person's own capacity and absences, asking
+// MANAGE_MEMBERS or APPROVE_TIME only of another person's, and the shared calendar of absences
+// every member reads (UC-TIM-06, 07). The
 // two of a view as somebody that ask none are a session's own: reading and ending its view (UC-ID-29).
 // The three of a person's notes are their own: the pages shared with them, their personal space and
 // its daily note (UC-DOC-07, UC-DOC-08). The five of approvals are a person's own or decided per
@@ -425,8 +426,10 @@ func TestTheOperationsAPlanCanLeaveOutAreExactlyThese(t *testing.T) {
 // notices and the device's list are a person's own (UC-INS-15, UC-INS-19, UC-ID-25). The deadlines a
 // handler kept are their own entries' (UC-SVC-02 check 15). Confirming the notice of an emergency
 // access is a person's own, decided by the record that told them (UC-ID-16 check 10). The workspace's name and
-// look are any member's, as the names behind identifiers are (UC-INS-22 checks 5 and 9).
-const undeclaredPermissionsAtMost = 221
+// look are any member's, as the names behind identifiers are (UC-INS-22 checks 5 and 9). The
+// workspace's levels are any member's to read, as its entry types are: every create offers from
+// them (UC-WRK-47).
+const undeclaredPermissionsAtMost = 224
 
 func TestTheDeclaredPermissionsOnlyGrow(t *testing.T) {
 	undeclared := 0

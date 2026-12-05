@@ -68,7 +68,8 @@ const (
 		`rt.action AS retention_action, rt.blocked_by AS retention_blocked_by, ` +
 		`wi.archived_at, wi.deleted_at, ` +
 		`wi.trash_batch_id, ` +
-		`wi.created_by, wi.created_at, wi.updated_at, wi.version, wi.number, wi.entry_type, wi.status`
+		`wi.created_by, wi.created_at, wi.updated_at, wi.version, wi.number, wi.entry_type, wi.status, ` +
+		`wi.level, wi.part_of_id`
 
 	// What a retention run marked is read from its side table (F-10, migration 0234); every
 	// statement that selects itemColumns joins it.
@@ -80,7 +81,7 @@ const (
 		`cover_kind, cover_color_token, cover_media_id, custom_fields, content_language, calendar_uid, ` +
 		`retention_pending_until, retention_rule_id, retention_action, retention_blocked_by, ` +
 		`archived_at, deleted_at, trash_batch_id, created_by, created_at, updated_at, version, ` +
-		`number, entry_type, status`
+		`number, entry_type, status, level, part_of_id`
 )
 
 // searchText is the expression the trigram index is built over, written here exactly as migration
@@ -129,25 +130,19 @@ func Groups(search repository.ItemSearch, probe int) (Statement, error) {
 	groupField := search.Spec.GroupBy.Field
 	_, customGroup := view.CustomField(groupField.Name)
 	group, prefixed := column(groupField, itemPrefix)
-	if !prefixed && !customGroup {
+	if !prefixed && !customGroup && groupField.Name != view.FieldDueBucket {
+		return Statement{}, errFieldNotCompilable(groupField)
+	}
+
+	if search.Spec.GroupBy.Keyed() {
+		// Its groups come in pages, which this statement has no cursor for (PagedGroups), or an
+		// entry stands in several (OptionGroups).
 		return Statement{}, errFieldNotCompilable(groupField)
 	}
 
 	b := newBuilder(search)
 	b.write(`SELECT `, groupedColumns, ` FROM (SELECT `, itemColumns)
-	// A custom field has no column the outer select could name, so the inner one carries its
-	// value under an alias (sortAlias, groupAlias).
-	for index, term := range search.Spec.Sort {
-		if _, custom := view.CustomField(term.Field.Name); custom {
-			b.write(`, `)
-			b.customValue(term.Field)
-			b.write(` AS `, sortAlias[index])
-		}
-		if Derived(term.Field) {
-			name, _ := column(term.Field, itemPrefix)
-			b.write(`, `, name, ` AS `, sortAlias[index])
-		}
-	}
+	b.sortAliases(search.Spec.Sort)
 	if customGroup {
 		b.write(`, `)
 		b.customValue(groupField)
@@ -156,6 +151,10 @@ func Groups(search repository.ItemSearch, probe int) (Statement, error) {
 	// Only the chosen rows are read whole; the choosing reads identifiers.
 	b.write(` FROM work_item wi`, retentionJoin, ` WHERE wi.id = ANY (ARRAY(`)
 	switch known := knownValues(groupField); {
+	case groupField.Name == view.FieldLevel:
+		b.levelColumns(search, probe)
+	case groupField.Name == view.FieldDueBucket:
+		b.dueColumns(search, probe)
 	case known != nil:
 		b.columns(search, group, known, probe)
 	case !customGroup && skipsThrough(search):
@@ -169,14 +168,252 @@ func Groups(search repository.ItemSearch, probe int) (Statement, error) {
 	// come last: a board draws that column at the end, and a client that reads the groups in order
 	// gets the same layout every time.
 	outer, _ := column(groupField, groupPrefix)
-	if customGroup {
-		outer = groupAlias
+	switch {
+	case customGroup:
+		b.write(groupAlias, ` ASC NULLS LAST, `)
+	case groupField.Name == view.FieldLevel:
+		// A level's groups come in its rank, which is data: the position of its key in the list.
+		b.write(`array_position(`)
+		b.param(levelKeys(search.Spec.GroupBy.Levels))
+		b.write(`::text[], `, outer, `) ASC NULLS LAST, `)
+	case groupField.Name == view.FieldDueBucket:
+		b.dueOrder(search.Spec.GroupBy.Due)
+		b.write(` ASC, `)
+	default:
+		b.write(outer, ` ASC NULLS LAST, `)
 	}
-	b.write(outer, ` ASC NULLS LAST, `)
 	b.ordering(search.Spec.Sort, groupPrefix)
 	b.write(`, id`)
 
 	return b.statement()
+}
+
+// sortAliases carries what the outer select of a grouped statement orders by and cannot name: a
+// custom field has no column, a derived one reads other rows (sortAlias).
+func (b *builder) sortAliases(sort []view.SortTerm) {
+	for index, term := range sort {
+		if _, custom := view.CustomField(term.Field.Name); custom {
+			b.write(`, `)
+			b.customValue(term.Field)
+			b.write(` AS `, sortAlias[index])
+		}
+		if Derived(term.Field) {
+			name, _ := column(term.Field, itemPrefix)
+			b.write(`, `, name, ` AS `, sortAlias[index])
+		}
+	}
+}
+
+// PagedGroups compiles a grouping whose groups come in pages (view.GroupBy.Paged): at most
+// view.MaxGroups groups after the head after names, each with its first probe rows, and the
+// entries without a parent - or without an ancestor on the level - once, on the page that holds
+// the last group (data.md §8.3).
+//
+// The groups come in their head's position - its collection, then its manual order - which is the
+// order a parent stands in its own list; a head is read once, by its key. Grouped by labels, they
+// are the live labels the kept entries carry in the labels' own order - their collection, then
+// their name - and an entry stands in the group of each; *No label* is the group without. One more
+// group than the page holds is read so that the caller knows another page follows; its rows are
+// dropped there. Each row carries its group's key (group_key), null outside the keyed groups.
+func PagedGroups(search repository.ItemSearch, after shared.ID, probe int) (Statement, error) {
+	groupField := search.Spec.GroupBy.Field
+	_, byAncestor := view.AncestorField(groupField.Name)
+	byLabels := groupField.Name == view.FieldLabels
+	byGoals := groupField.Name == view.FieldGoals
+	if groupField.Name != view.FieldParentID && groupField.Name != view.FieldParent && !byAncestor && !byLabels && !byGoals {
+		return Statement{}, errFieldNotCompilable(groupField)
+	}
+	// Grouped by the parent across places, a parent in another place heads a group only in a
+	// collection the reader reads; its parts outside them stand in the unavailable group. Grouped
+	// by ancestor, a part follows its parent there only, as well.
+	across := groupField.Name == view.FieldParent
+	readable := search.Spec.GroupBy.Readable
+	ref, known := search.Spec.GroupBy.Ancestor()
+
+	b := newBuilder(search)
+	if byAncestor {
+		b.ancestorHeads(search, ref, known, readable, after)
+	}
+	headTable, headPosition, cursorPosition := `work_item`, `h.collection_id, h.order_key COLLATE "C", h.id`,
+		`c.collection_id, c.order_key COLLATE "C", c.id`
+	if byLabels {
+		headTable, headPosition, cursorPosition = `label`, `h.collection_id, h.name COLLATE hubtask_name, h.id`,
+			`c.collection_id, c.name COLLATE hubtask_name, c.id`
+	}
+	if byGoals {
+		headTable, headPosition, cursorPosition = `goal`, `h.created_at, h.id`, `c.created_at, c.id`
+	}
+	if !byAncestor {
+		b.write(`WITH k AS MATERIALIZED (SELECT h.id AS g, row_number() OVER (ORDER BY `, headPosition,
+			`) AS pos FROM `, headTable, ` h WHERE h.tenant_id = current_tenant_id() AND `)
+	}
+	switch {
+	case byLabels:
+		b.write(`h.deleted_at IS NULL AND h.id IN (SELECT il.label_id FROM item_label il JOIN work_item wi `,
+			`ON wi.tenant_id = il.tenant_id AND wi.id = il.item_id WHERE il.tenant_id = current_tenant_id() AND `)
+		b.predicates(search)
+		b.write(`)`)
+	case byGoals:
+		b.write(`h.id IN (SELECT gl.goal_id FROM `)
+		b.goalLinks(search.Spec.Goals)
+		b.write(` gl WHERE gl.entry_id IN (SELECT wi.id FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(`))`)
+	case byAncestor:
+	case across:
+		// One set of heads read by key, not an OR of two semi-joins: the OR was planned as a scan
+		// of the whole collection in its manual order, each entry probed against both.
+		b.write(`h.id IN (SELECT wi.parent_id FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(` AND wi.parent_id IS NOT NULL UNION ALL SELECT p.id FROM work_item p WHERE `,
+			`p.tenant_id = current_tenant_id() AND p.collection_id = ANY(`)
+		b.param(identifiers(readable))
+		b.write(`::uuid[]) AND p.id IN (SELECT wi.part_of_id FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(` AND wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL))`)
+	default:
+		b.write(`h.id IN (SELECT wi.parent_id FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(` AND wi.parent_id IS NOT NULL)`)
+	}
+	if !byAncestor {
+		if !after.IsZero() {
+			b.write(` AND (`, headPosition, `) > (SELECT `, cursorPosition, ` `,
+				`FROM `, headTable, ` c WHERE c.tenant_id = current_tenant_id() AND c.id = `)
+			b.uuid(after)
+			b.write(`)`)
+		}
+		b.write(` ORDER BY `, headPosition, ` LIMIT `)
+		b.param(int64(view.MaxGroups + 1))
+	}
+	b.write(`) SELECT `, groupedColumns, `, group_position, group_key FROM (SELECT `, itemColumns)
+	b.sortAliases(search.Spec.Sort)
+	b.write(`, c.pos AS group_position, c.g::text AS group_key FROM (SELECT x.id, k.pos, k.g FROM k `,
+		`CROSS JOIN LATERAL (SELECT wi.id FROM `)
+	if byAncestor {
+		// The rows' own statement holds the predicates, beside the path range they read by, and
+		// answers them whole, so the page orders the rows it read instead of reading each by key.
+		b.write(`(`)
+		b.ancestorRows(search, ref, readable, `k`, `wi.*`)
+		b.write(`) wi WHERE true`)
+	} else {
+		b.write(`work_item wi WHERE `)
+		b.predicates(search)
+	}
+	switch {
+	case byLabels:
+		b.write(` AND wi.id IN (SELECT il.item_id FROM item_label il WHERE il.tenant_id = current_tenant_id() `,
+			`AND il.label_id = k.g)`)
+	case byGoals:
+		b.write(` AND wi.id IN (SELECT gl.entry_id FROM `)
+		b.goalLinks(search.Spec.Goals)
+		b.write(` gl WHERE gl.goal_id = k.g)`)
+	case byAncestor:
+	case across:
+		b.write(` AND (wi.parent_id = k.g OR (wi.parent_id IS NULL AND wi.part_of_id = k.g))`)
+	default:
+		b.write(` AND wi.parent_id = k.g`)
+	}
+	b.groupPage(search, probe)
+	b.write(`) x UNION ALL `)
+	withoutPosition := 2
+	if across || byAncestor {
+		b.write(`SELECT u.id, `)
+		b.param(int64(view.MaxGroups + 2))
+		b.write(`::bigint, NULL::uuid FROM (SELECT wi.id FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(` AND `)
+		b.unavailable(readable)
+		b.write(` AND (SELECT count(*) FROM k) <= `)
+		b.param(int64(view.MaxGroups))
+		b.groupPage(search, probe)
+		b.write(`) u UNION ALL `)
+		withoutPosition = 3
+	}
+	b.write(`SELECT y.id, `)
+	b.param(int64(view.MaxGroups + withoutPosition))
+	b.write(`::bigint, NULL::uuid FROM (SELECT wi.id FROM work_item wi WHERE `)
+	b.predicates(search)
+	b.write(` AND `)
+	switch {
+	case byLabels:
+		b.write(`NOT EXISTS (SELECT 1 FROM item_label il JOIN label l ON l.tenant_id = il.tenant_id `,
+			`AND l.id = il.label_id WHERE il.tenant_id = current_tenant_id() AND il.item_id = wi.id `,
+			`AND l.deleted_at IS NULL)`)
+	case byGoals:
+		b.write(`wi.id NOT IN (SELECT gl.entry_id FROM `)
+		b.goalLinks(search.Spec.Goals)
+		b.write(` gl)`)
+	case byAncestor:
+		b.withoutAncestor(ref, known, readable)
+	case across:
+		b.write(`wi.parent_id IS NULL AND wi.part_of_id IS NULL`)
+	default:
+		b.write(`wi.parent_id IS NULL`)
+	}
+	b.write(` AND (SELECT count(*) FROM k) <= `)
+	b.param(int64(view.MaxGroups))
+	b.groupPage(search, probe)
+	b.write(`) y) c JOIN work_item wi ON wi.tenant_id = current_tenant_id() AND wi.id = c.id`,
+		retentionJoin, `) g ORDER BY group_position, `)
+	b.ordering(search.Spec.Sort, groupPrefix)
+	b.write(`, id`)
+
+	return b.statement()
+}
+
+// OptionGroups compiles a grouping by a MULTI_SELECT field (view.GroupBy.Listed): one group per
+// option, in the definitions' order, each with its first probe rows, and then the entries that hold
+// none of the options - nothing, or only a value an option no longer offers. An entry stands in the
+// group of each option it holds. The options are one bound array, at most view.MaxGroups, so the
+// groups need no page; an option no kept entry holds is an empty page, and so no group. Each row
+// carries its group's option (group_key), null for the entries without.
+func OptionGroups(search repository.ItemSearch, probe int) (Statement, error) {
+	groupField := search.Spec.GroupBy.Field
+	key, custom := view.CustomField(groupField.Name)
+	if !custom || !search.Spec.GroupBy.Listed() {
+		return Statement{}, errFieldNotCompilable(groupField)
+	}
+	options := search.Spec.GroupBy.Options
+	if options == nil {
+		options = []string{}
+	}
+
+	b := newBuilder(search)
+	b.write(`SELECT `, groupedColumns, `, group_position, group_key FROM (SELECT `, itemColumns)
+	b.sortAliases(search.Spec.Sort)
+	b.write(`, c.pos AS group_position, c.g AS group_key FROM (SELECT x.id, k.pos, k.g FROM unnest(`)
+	b.param(options)
+	b.write(`::text[]) WITH ORDINALITY AS k(g, pos) CROSS JOIN LATERAL (SELECT wi.id FROM work_item wi WHERE `)
+	b.predicates(search)
+	b.write(` AND EXISTS (SELECT 1 FROM `, customDefinitionJoin)
+	b.param(key)
+	b.write(`::text AND efv.text = k.g)`)
+	b.groupPage(search, probe)
+	b.write(`) x UNION ALL SELECT y.id, `)
+	b.param(int64(view.MaxGroups + 2))
+	b.write(`::bigint, NULL::text FROM (SELECT wi.id FROM work_item wi WHERE `)
+	b.predicates(search)
+	b.write(` AND NOT EXISTS (SELECT 1 FROM `, customDefinitionJoin)
+	b.param(key)
+	b.write(`::text AND efv.text = ANY(`)
+	b.param(options)
+	b.write(`::text[]))`)
+	b.groupPage(search, probe)
+	b.write(`) y) c JOIN work_item wi ON wi.tenant_id = current_tenant_id() AND wi.id = c.id`,
+		retentionJoin, `) g ORDER BY group_position, `)
+	b.ordering(search.Spec.Sort, groupPrefix)
+	b.write(`, id`)
+
+	return b.statement()
+}
+
+// groupPage closes one group's choosing: its order and its probe.
+func (b *builder) groupPage(search repository.ItemSearch, probe int) {
+	b.write(` ORDER BY `)
+	b.ordering(search.Spec.Sort, itemPrefix)
+	b.write(`, wi.id LIMIT `)
+	b.param(int64(probe))
 }
 
 // numbered chooses each group's first rows by numbering every row the filter keeps. Numbering the
@@ -225,7 +462,7 @@ func skipsThrough(search repository.ItemSearch) bool {
 	name := search.Spec.GroupBy.Field.Name
 	return (name == view.FieldBucketID || name == view.FieldStatus) &&
 		search.Anchor.Kind == repository.AnchorCollection && !search.Anchor.IncludeDescendants &&
-		!search.Spec.IncludeTrashed
+		!view.ChoosesLevel(search.Spec.Filter) && !search.Spec.IncludeTrashed
 }
 
 // skipped chooses each group's first rows one column at a time where the values are data: the
@@ -290,6 +527,19 @@ func knownValues(field view.Field) []view.Value {
 func Count(search repository.ItemSearch) (Statement, error) {
 	b := newBuilder(search)
 
+	if !search.Spec.GroupBy.CountsGroups() {
+		b.write(`SELECT count(*)::bigint FROM work_item wi WHERE `)
+		b.predicates(search)
+		return b.statement()
+	}
+	if search.Spec.GroupBy.Field.Name == view.FieldDueBucket {
+		b.write(`SELECT `)
+		b.dueKey(search.Spec.GroupBy.Due)
+		b.write(`, count(*)::bigint FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(` GROUP BY 1`)
+		return b.statement()
+	}
 	if _, custom := view.CustomField(search.Spec.GroupBy.Field.Name); custom {
 		b.write(`SELECT `)
 		b.customGroupKey(search.Spec.GroupBy.Field)
@@ -384,7 +634,7 @@ func SearchRows(search repository.TextSearch, boundary Boundary, probe int) (Sta
 
 	b.write(`SELECT `, itemColumns, `, c.parent_id, 0::real AS rank, false AS by_meaning`)
 	b.write(` FROM work_item wi JOIN container c ON c.id = wi.collection_id`, retentionJoin, ` WHERE `)
-	b.scope(search.Anchor)
+	b.scope(search.Anchor, search.Request.Filter)
 	b.restriction(search.RestrictTo)
 	b.lifecycle(view.Spec{
 		IncludeArchived: search.Request.IncludeArchived,
@@ -478,7 +728,7 @@ func (b *builder) meaningJoin(meaning string) {
 // searchPredicates writes what the search matches: the scope, the lifecycle, the narrowing, and the
 // match itself.
 func (b *builder) searchPredicates(search repository.TextSearch, meaning string) {
-	b.scope(search.Anchor)
+	b.scope(search.Anchor, search.Request.Filter)
 	b.restriction(search.RestrictTo)
 	b.lifecycle(view.Spec{
 		IncludeArchived: search.Request.IncludeArchived,
@@ -702,7 +952,7 @@ func (b *builder) prefixQuery(head, prefix string) {
 
 // predicates writes what every shape of the query shares: the scope, the lifecycle, the filter.
 func (b *builder) predicates(search repository.ItemSearch) {
-	b.scope(search.Anchor)
+	b.scope(search.Anchor, search.Spec.Filter)
 	b.restriction(search.RestrictTo)
 	b.raisedFrom(search.RaisedFrom)
 	b.lifecycle(search.Spec)
@@ -785,13 +1035,15 @@ func identifiers(ids []shared.ID) []string {
 	return values
 }
 
-// scope is the anchor the use case resolved, as a predicate.
-func (b *builder) scope(anchor repository.Anchor) {
+// scope is the anchor the use case resolved, as a predicate. A collection's list that chooses a
+// level reads that level at every depth rather than the top entries: a second statement text, not
+// a branch a parameter switches, because a generic plan keeps every branch (known-traps.md).
+func (b *builder) scope(anchor repository.Anchor, filter *view.Node) {
 	switch anchor.Kind {
 	case repository.AnchorCollection:
 		b.write(`wi.collection_id = `)
 		b.uuid(anchor.CollectionID)
-		if !anchor.IncludeDescendants {
+		if !anchor.IncludeDescendants && !view.ChoosesLevel(filter) {
 			b.write(` AND wi.parent_id IS NULL`)
 		}
 
@@ -891,9 +1143,16 @@ func (b *builder) combination(node view.Node) {
 // leaf writes one comparison. The fields with no column of their own are answered first, then the
 // ordinary ones by operator.
 func (b *builder) leaf(node view.Node) {
+	if _, ancestor := view.AncestorField(node.Field.Name); ancestor {
+		b.ancestor(node)
+		return
+	}
 	switch node.Field.Name {
 	case view.FieldLabels:
 		b.labels(node)
+		return
+	case view.FieldGoals:
+		b.goals(node)
 		return
 	case view.FieldMembers:
 		b.members(node)
@@ -927,6 +1186,15 @@ func (b *builder) leaf(node view.Node) {
 		return
 	case view.FieldCritical:
 		b.critical(node)
+		return
+	case view.FieldLevel:
+		b.level(node)
+		return
+	case view.FieldDueBucket:
+		b.dueBucket(node)
+		return
+	case view.FieldParent:
+		b.parent(node)
 		return
 	}
 
@@ -1078,7 +1346,8 @@ func (b *builder) affects(node view.Node) {
 // timeLogged writes the minutes on the entry the asker may see, compared with the value: the
 // asker's own records, and other people's only on entries of the collections the use case found
 // the time module shows them in (rule 2) - where the workspace shows only sums, only on an entry
-// three or more people worked on, as a time summary withholds a smaller group (UC-TIM-04).
+// three or more people worked on, as a time summary withholds a smaller group (UC-TIM-04). A
+// trashed record counts in neither.
 func (b *builder) timeLogged(node view.Node) {
 	if node.Asked == nil {
 		b.fail(errNotAnswered(node.Field))
@@ -1086,14 +1355,14 @@ func (b *builder) timeLogged(node view.Node) {
 	}
 	sight := node.Asked.Sight
 	b.write(`(SELECT coalesce(sum(tl.minutes), 0) FROM time_record tl`)
-	b.write(` WHERE tl.tenant_id = wi.tenant_id AND tl.entry_id = wi.id AND (tl.account_id = `)
+	b.write(` WHERE tl.tenant_id = wi.tenant_id AND tl.entry_id = wi.id AND tl.deleted_at IS NULL AND (tl.account_id = `)
 	b.param(sight.Reader.String())
 	b.write(`::uuid OR (wi.collection_id = ANY(`)
 	b.param(identifiers(sight.Shown))
 	b.write(`::uuid[])`)
 	if sight.Withhold {
 		b.write(` AND (SELECT count(DISTINCT tp.account_id) FROM time_record tp`)
-		b.write(` WHERE tp.tenant_id = wi.tenant_id AND tp.entry_id = wi.id) >= 3`)
+		b.write(` WHERE tp.tenant_id = wi.tenant_id AND tp.entry_id = wi.id AND tp.deleted_at IS NULL) >= 3`)
 	}
 	b.write(`)))`)
 	switch node.Op {
@@ -1120,6 +1389,113 @@ func (b *builder) timeLogged(node view.Node) {
 		return
 	}
 	b.value(node.Field, node.Values[0])
+}
+
+// parent compares the tree parent, else the parent in another place (view.FieldParent). Spelled
+// as the two columns rather than their coalesce, so that each keeps its own index. A parent in
+// another place matches only where the use case answered it readable, per entry as S1 asks it:
+// S1 withholds its id from anyone else (UC-WRK-48), and an unanswered leaf binds none.
+func (b *builder) parent(node view.Node) {
+	switch node.Op {
+	case view.OpIsNull:
+		b.write(`(wi.parent_id IS NULL AND wi.part_of_id IS NULL)`)
+	case view.OpEq, view.OpIn:
+		b.write(`(wi.parent_id`)
+		if node.Op == view.OpEq {
+			b.write(` = `)
+			b.value(node.Field, node.Values[0])
+		} else {
+			b.write(` = ANY(`)
+			b.array(node.Field, node.Values)
+			b.write(`)`)
+		}
+		b.write(` OR (wi.parent_id IS NULL AND wi.part_of_id = ANY(`)
+		var readable []shared.ID
+		if node.Asked != nil {
+			readable = node.Asked.Readable
+		}
+		b.param(identifiers(readable))
+		b.write(`::uuid[])))`)
+	default:
+		b.fail(errOperatorNotCompilable(node.Op))
+	}
+}
+
+// levelStored is the entry's stored level, the empty text for a system level, spelled as the
+// level indexes key it: a CASE, because under row-level security a COALESCE is never an index
+// condition (known-traps.md).
+const levelStored = `CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END`
+
+// level writes whether the entry stands on one of the leaf's levels, each as its shape and its
+// stored key, so wi_by_level_idx serves it. A key no level has is false: it matches nothing.
+func (b *builder) level(node view.Node) {
+	if node.Asked == nil {
+		b.fail(errNotAnswered(node.Field))
+		return
+	}
+	switch node.Op {
+	case view.OpEq, view.OpIn:
+		b.write(`(`)
+	case view.OpNeq, view.OpNotIn:
+		b.write(`NOT (`)
+	default:
+		b.fail(errOperatorNotCompilable(node.Op))
+		return
+	}
+	for index, value := range node.Values {
+		if index > 0 {
+			b.write(` OR `)
+		}
+		ref, known := node.Asked.Level(value.Text)
+		if !known {
+			b.write(`false`)
+			continue
+		}
+		b.levelIs(ref)
+	}
+	b.write(`)`)
+}
+
+// levelIs writes whether the entry stands on one level.
+func (b *builder) levelIs(ref view.LevelRef) {
+	b.write(`(wi.type = `)
+	b.param(string(ref.Shape))
+	b.write(`::item_type AND `, levelStored, ` = `)
+	b.param(ref.Stored)
+	b.write(`::text)`)
+}
+
+// levelColumns chooses each level's first rows one level at a time, as columns does for a field
+// whose type names its values: here the use case named them (GroupBy.Levels), in rank order.
+func (b *builder) levelColumns(search repository.ItemSearch, probe int) {
+	levels := search.Spec.GroupBy.Levels
+	if len(levels) == 0 {
+		b.fail(errNotAnswered(search.Spec.GroupBy.Field))
+		return
+	}
+	for index, ref := range levels {
+		if index > 0 {
+			b.write(` UNION ALL `)
+		}
+		b.write(`(SELECT wi.id FROM work_item wi WHERE `)
+		b.predicates(search)
+		b.write(` AND `)
+		b.levelIs(ref)
+		b.write(` ORDER BY `)
+		b.ordering(search.Spec.Sort, itemPrefix)
+		b.write(`, wi.id LIMIT `)
+		b.param(int64(probe))
+		b.write(`)`)
+	}
+}
+
+// levelKeys are the levels' keys, in their order.
+func levelKeys(levels []view.LevelRef) []string {
+	keys := make([]string, 0, len(levels))
+	for _, ref := range levels {
+		keys = append(keys, ref.Key)
+	}
+	return keys
 }
 
 // critical writes whether the entry is among those the use case found on the critical path.
@@ -1352,6 +1728,41 @@ func (b *builder) labels(node view.Node) {
 	default:
 		b.fail(errOperatorNotCompilable(node.Op))
 	}
+}
+
+// goals keeps the entries that serve one of the goals named, among the goals the reader reads
+// (goalLinks).
+func (b *builder) goals(node view.Node) {
+	if node.Op != view.OpContains {
+		b.fail(errOperatorNotCompilable(node.Op))
+		return
+	}
+	b.write(`wi.id IN (SELECT gl.entry_id FROM `)
+	b.goalLinks(b.goalPlaces)
+	b.write(` gl WHERE gl.goal_id = ANY(`)
+	b.array(node.Field, node.Values)
+	b.write(`))`)
+}
+
+// goalLinks writes the pairs (goal_id, entry_id) of the live goals in the places the reader reads
+// goals in: an entry linked to the goal, and the entry a milestone key result waits for. UNION ALL,
+// so that a goal's own condition reaches into both branches; a pair twice is harmless where it is
+// only asked for membership.
+func (b *builder) goalLinks(places view.GoalPlaces) {
+	readable := func() {
+		b.write(`g.deleted_at IS NULL AND (g.hub_id = ANY(`)
+		b.param(identifiers(places.Hubs))
+		b.write(`::uuid[]) OR (g.hub_id IS NULL AND `)
+		b.param(places.Workspace)
+		b.write(`::boolean))`)
+	}
+	b.write(`(SELECT ge.goal_id, ge.entry_id FROM goal_entry ge JOIN goal g ON g.tenant_id = ge.tenant_id `,
+		`AND g.id = ge.goal_id WHERE ge.tenant_id = current_tenant_id() AND `)
+	readable()
+	b.write(` UNION ALL SELECT g.id, (r.result->>'entry_id')::uuid FROM goal g CROSS JOIN LATERAL `,
+		`jsonb_array_elements(g.key_results) AS r(result) WHERE g.tenant_id = current_tenant_id() AND `)
+	readable()
+	b.write(` AND r.result->>'kind' = 'MILESTONE' AND r.result->>'entry_id' <> '')`)
 }
 
 // members is the second relation a filter reaches into: the accounts an entry carries.

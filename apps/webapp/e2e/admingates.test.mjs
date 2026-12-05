@@ -8,6 +8,9 @@
 // * a service account's tokens are listed, minted and revoked under MANAGE_MEMBERS - an auditor
 //   reads the accounts and is not offered their tokens.
 //
+// * a product's switches on *Administration → Products* ask STRUCTURE - an auditor reads which
+//   products are allowed in words and is offered no switch (P-05; UC-WRK-50 checks 9 and 11).
+//
 // Each refusal itself is the application layer's (rule 2) and tested there; this proves the screen
 // does not offer what would be refused. Against a stubbed API. Chromium only.
 
@@ -24,6 +27,8 @@ import { serve } from './serve.mjs';
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
 const served = await serve(DIST);
+/** Whether the locator comes into sight, so a walk fails on its assertion rather than a timeout. */
+const isShown = (locator, timeout = 5_000) => locator.waitFor({ timeout }).then(() => true, () => false);
 test.after(() => served.close());
 
 const GROUP = { id: '01a0e2e0-0000-7000-8000-00000000c501', name: 'Gate keepers', version: 1 };
@@ -35,6 +40,11 @@ const TRASHED = {
   hub_id: HUB.id, collection_id: COLLECTION.id, parent_id: null, version: 1, held: false,
 };
 
+const PLANNING = {
+  module: 'PLANNING', on: true, source: 'WORKSPACE', hubs_using: 2,
+  options: [{ module: 'PLANNING', option: 'sprints', setting: 'module.planning.sprints', kind: 'CHOICE', collection: true, standard: false, needs: [], value: 'ON', on: true, source: 'WORKSPACE' }],
+};
+
 async function as(browser, permissions) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await context.route('**/api/v1/**', async (route) => {
@@ -44,6 +54,7 @@ async function as(browser, permissions) {
     if (path === `/groups/${GROUP.id}`) return route.fulfill({ json: { ...GROUP, members: [], members_changeable: permissions.includes('MANAGE_MEMBERS') } });
     if (path === '/auth/service-accounts') return route.fulfill({ json: [MACHINE] });
     if (path === '/trash') return route.fulfill({ json: { data: [TRASHED], page: { next_cursor: null, has_more: false } } });
+    if (path === '/tenant/modules') return route.fulfill({ json: { modules: [PLANNING] } });
     return stub(route);
   });
   await context.addInitScript(() => {
@@ -132,4 +143,31 @@ test('chromium: a service account\'s tokens are offered only to whom may manage 
   // The tokens are a list of the account's record page, with *New token* as its add (page-system §7.2).
   assert.equal(await offered(browser, PERMISSIONS.ADMIN, `/administration/machines/${MACHINE.id}`, MACHINE.display_name, 'New token'), 1);
   assert.equal(await offered(browser, PERMISSIONS.AUDITOR, `/administration/machines/${MACHINE.id}`, MACHINE.display_name, 'New token'), 0);
+});
+
+/** What *Administration → Products* offers on Planning's card: its switches, and the words without them. */
+async function productSwitches(browser, permissions) {
+  const { context, page } = await as(browser, permissions);
+  try {
+    await page.goto(`${served.origin}/administration/modules`);
+    const card = page.locator('[data-module="PLANNING"]');
+    await card.waitFor({ timeout: 15_000 });
+    await page.waitForLoadState('networkidle');
+    assert.equal(await card.getByRole('heading', { name: 'Planning', level: 3 }).count(), 1, 'Planning is not drawn as a card');
+    await card.getByRole('button', { name: 'Options', exact: true }).click();
+    assert.equal(await isShown(card.locator('[data-standard-set="PLANNING"]')), true, 'Planning\'s standard set is not shown');
+    return {
+      switches: await card.getByRole('switch').count(),
+      boxes: await card.getByRole('checkbox').count(),
+      words: await page.getByText('Only someone who may shape the workspace changes what is allowed.', { exact: true }).count(),
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+test('chromium: a product\'s switches are offered only to whom may shape the workspace; an auditor reads them as words (P-05)', async (t) => {
+  const browser = await sharedChromium(t);
+  assert.deepEqual(await productSwitches(browser, PERMISSIONS.ADMIN), { switches: 2, boxes: 1, words: 0 });
+  assert.deepEqual(await productSwitches(browser, PERMISSIONS.AUDITOR), { switches: 0, boxes: 0, words: 1 });
 });

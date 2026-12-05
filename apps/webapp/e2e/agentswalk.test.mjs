@@ -19,6 +19,7 @@ import { serve } from './serve.mjs';
 import { ACCOUNT, ITEMS, OTHER } from './fixture.mjs';
 import { ids, productWalk } from './productwalk.mjs';
 import { chooseInRow } from './rowmenu.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -117,7 +118,7 @@ test('chromium: agents - a model registered, an agent added from a role, a draft
   const agentDialog = page.getByRole('dialog');
   assert.equal(await agentDialog.getByLabel('Name').inputValue(), 'Knowledge draft');
   assert.equal(await agentDialog.getByLabel('Tokens a day').inputValue(), '200000', 'a new agent starts from the default budget');
-  await agentDialog.getByLabel('Model', { exact: true }).selectOption({ label: 'Local small' });
+  await choose(agentDialog.getByLabel('Model', { exact: true }), { label: 'Local small' });
   // What it may do is ticked in words (user-experience.md §5.4); the operator's scope is not offered.
   await page.getByRole('dialog', { name: 'Add an agent' }).waitFor({ timeout: 5_000 });
   await agentDialog.getByRole('checkbox', { name: /^Read your entries/ }).check();

@@ -6,6 +6,7 @@ package sync
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/sync"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
+	workservice "github.com/Jersyfi/hubtask/core/application/service/work"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -657,5 +659,84 @@ func TestARevocationReachesTheAccountItNamesAndNobodyElse(t *testing.T) {
 	}
 	if f.auth.questions != 0 {
 		t.Error("a revocation was put to the authorizer, which would withhold the one record it exists to deliver")
+	}
+}
+
+// UC-WRK-48 check 2 (server half), T-36 over the stream: a record setting a parent in another
+// place carries its id only to a device that may read the parent's collection; any other gets
+// `part_of: {available: false}`. An event's snapshot naming the id without its collection loses it,
+// a clearing passes, and the routing key never reaches a device.
+func TestAParentInAnotherPlaceTravelsOnlyToItsReaders(t *testing.T) {
+	reads := shared.MustParseID("0192f000-0000-7000-8000-000000000901")
+	unreadable := shared.MustParseID("0192f000-0000-7000-8000-000000000902")
+	parent := "0192f000-0000-7000-8000-000000000903"
+	resolved := map[shared.ID]visibility{reads: {allowed: true}, unreadable: {allowed: false}}
+	cases := []struct {
+		name    string
+		payload map[string]any
+		want    map[string]any
+	}{
+		{"a reader of the parent", map[string]any{"part_of_id": parent, workservice.PartOfCollectionKey: reads.String()},
+			map[string]any{"part_of_id": parent}},
+		{"a reader without it", map[string]any{"part_of_id": parent, workservice.PartOfCollectionKey: unreadable.String()},
+			map[string]any{"part_of": map[string]any{"available": false}}},
+		{"a snapshot without the collection", map[string]any{"part_of_id": parent, "title": "x"},
+			map[string]any{"title": "x"}},
+		{"a clearing", map[string]any{"part_of_id": nil}, map[string]any{"part_of_id": nil}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := StreamChanges{}.partOfNarrowed(context.Background(), appshared.ActorContext{}, c.payload, resolved, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("sent %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// parentsAt answers where each parent in another place stands now.
+type parentsAt map[shared.ID]shared.ID
+
+func (p parentsAt) PartOfCollections(_ context.Context, ids []shared.ID) (map[shared.ID]shared.ID, error) {
+	out := map[shared.ID]shared.ID{}
+	for _, id := range ids {
+		if collection, found := p[id]; found {
+			out[id] = collection
+		}
+	}
+	return out, nil
+}
+
+// Contract §16 after the parent moved: the record that set an entry's parent in another place
+// names the parent's collection then, so the stream judges by where the parent stands now - a
+// reader of the old collection who cannot read the new one is sent no id, and a parent no longer
+// there sends none at all.
+func TestAMovedParentInAnotherPlaceTravelsOnlyToItsNewReaders(t *testing.T) {
+	parent := shared.MustParseID("0192f000-0000-7000-8000-000000000904")
+	gone := shared.MustParseID("0192f000-0000-7000-8000-000000000905")
+	set := entry(1, readable)
+	set.Entity = entityItem
+	set.Payload = map[string]any{"part_of_id": parent.String(), workservice.PartOfCollectionKey: readable.String()}
+	purged := entry(2, readable)
+	purged.Entity = entityItem
+	purged.Payload = map[string]any{"part_of_id": gone.String(), workservice.PartOfCollectionKey: readable.String()}
+	f := streaming(t, set, purged)
+	f.stream.Parents = parentsAt{parent: hidden}
+
+	batch, err := f.stream.Next(t.Context(), actor(), Position{IssuedAt: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(batch.Records) != 2 {
+		t.Fatalf("%d records", len(batch.Records))
+	}
+	if got := batch.Records[0].Payload; !reflect.DeepEqual(got, map[string]any{"part_of": map[string]any{"available": false}}) {
+		t.Errorf("a parent moved out of reach was sent as %v", got)
+	}
+	if got := batch.Records[1].Payload; len(got) != 0 {
+		t.Errorf("a parent no longer there was sent as %v", got)
 	}
 }

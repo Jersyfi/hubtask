@@ -85,6 +85,10 @@ func jumbleEntryResponse(out usecase.Output) openapi.JumbleEntry {
 		target := uuidValue(id)
 		entry.TargetItemId = &target
 	}
+	if id := out.String("target_page_id"); id != "" {
+		page := uuidValue(id)
+		entry.TargetPageId = &page
+	}
 	if settled, ok := out["settled_at"].(time.Time); ok {
 		entry.SettledAt = &settled
 	}

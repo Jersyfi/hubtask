@@ -238,3 +238,122 @@ func TestALeftoverBackfillPolicyDoesNotStopTheNextRun(t *testing.T) {
 		t.Errorf("%d backfill policies left after the run", left)
 	}
 }
+
+// A database with no migration before the run is a new installation: no older binary can serve
+// against it, so its compatibility floor is the newest migration applied and the release gate is
+// open from the first start (specification "levels", data §7).
+func TestANewInstallationStartsAtItsNewestMigration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("this test starts a database")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	defer cancel()
+	pool, err := sql.Open("pgx", startDatabase(ctx, t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = pool.Close() }()
+	if err := up(ctx, pool, pool, migrationFiles(), time.Millisecond); err != nil {
+		t.Fatalf("migrating a new installation: %v", err)
+	}
+	var floor, newest int64
+	if err := pool.QueryRowContext(ctx, `SELECT schema_compatibility_floor(), (SELECT max(version_id) FROM goose_db_version)`).Scan(&floor, &newest); err != nil {
+		t.Fatal(err)
+	}
+	if floor != newest {
+		t.Errorf("a new installation's floor is %d; its newest migration is %d", floor, newest)
+	}
+	// The application role still reads it: the replaced function kept its grants.
+	var granted bool
+	if err := pool.QueryRowContext(ctx, `SELECT has_function_privilege('hubtask_app', 'schema_compatibility_floor()', 'EXECUTE')`).Scan(&granted); err != nil {
+		t.Fatal(err)
+	}
+	if !granted {
+		t.Error("the application role lost the right to read the floor")
+	}
+}
+
+// A new installation whose first run fails part-way is still new when the run is repeated: no
+// older binary has served against it, so the repeated run raises the floor to the newest
+// migration as the first would have.
+func TestANewInstallationInterruptedOnItsFirstRunStillStartsAtItsNewest(t *testing.T) {
+	if testing.Short() {
+		t.Skip("this test starts a database")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	defer cancel()
+	pool, err := sql.Open("pgx", startDatabase(ctx, t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = pool.Close() }()
+	broken := fstest.MapFS{}
+	entries, err := fs.ReadDir(migrationFiles(), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := entries[len(entries)-1].Name()
+	for _, entry := range entries {
+		data, err := fs.ReadFile(migrationFiles(), entry.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if entry.Name() == last {
+			data = []byte("-- +goose Up\nSELECT 1 / 0;\n")
+		}
+		broken[entry.Name()] = &fstest.MapFile{Data: data}
+	}
+	if err := up(ctx, pool, pool, broken, time.Millisecond); err == nil {
+		t.Fatal("the interrupted first run succeeded")
+	}
+	if err := up(ctx, pool, pool, migrationFiles(), time.Millisecond); err != nil {
+		t.Fatalf("the repeated run: %v", err)
+	}
+	var floor, newest int64
+	if err := pool.QueryRowContext(ctx, `SELECT schema_compatibility_floor(), (SELECT max(version_id) FROM goose_db_version)`).Scan(&floor, &newest); err != nil {
+		t.Fatal(err)
+	}
+	if floor != newest {
+		t.Errorf("the repeated run left the floor at %d; the newest migration is %d", floor, newest)
+	}
+	var marked bool
+	if err := pool.QueryRowContext(ctx, `SELECT to_regclass('public.`+newInstallationMarker+`') IS NOT NULL`).Scan(&marked); err != nil {
+		t.Fatal(err)
+	}
+	if marked {
+		t.Error("the mark of a new installation outlived the run that raised its floor")
+	}
+}
+
+// An existing installation keeps the floor its migrations set: an older binary may still serve
+// during the rollout, so the release gate stays closed until a migration raises the floor.
+func TestAnUpgradeKeepsTheFloorItsMigrationsSet(t *testing.T) {
+	if testing.Short() {
+		t.Skip("this test starts a database")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	defer cancel()
+	pool, err := sql.Open("pgx", startDatabase(ctx, t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = pool.Close() }()
+	if err := goose.SetDialect("postgres"); err != nil {
+		t.Fatal(err)
+	}
+	goose.SetLogger(goose.NopLogger())
+	goose.SetBaseFS(db.Migrations)
+	if err := goose.UpToContext(ctx, pool, "migrations", 450); err != nil {
+		t.Fatalf("bringing the database to 0450: %v", err)
+	}
+	if err := up(ctx, pool, pool, migrationFiles(), time.Millisecond); err != nil {
+		t.Fatalf("upgrading: %v", err)
+	}
+	var floor int64
+	if err := pool.QueryRowContext(ctx, `SELECT schema_compatibility_floor()`).Scan(&floor); err != nil {
+		t.Fatal(err)
+	}
+	if floor != 442 {
+		t.Errorf("an upgraded installation's floor is %d; its migrations set 442", floor)
+	}
+}

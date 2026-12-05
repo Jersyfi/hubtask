@@ -18,6 +18,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { ACCOUNT, HUB, ITEMS, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -366,7 +367,7 @@ test('chromium: the workspace\'s Files section tests a document server, says a p
     assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1, `h1s at ${width} px`);
   }
   await page.setViewportSize({ width: 1280, height: 900 });
-  await kind.selectOption('COLLABORA_ONLINE');
+  await choose(kind, 'COLLABORA_ONLINE');
   const address = page.getByLabel('Address', { exact: true });
   await address.fill('https://office.example');
   const reach = page.locator('[data-document-server-test]');

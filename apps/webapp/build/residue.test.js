@@ -180,9 +180,9 @@ async function boot() {
   const stops = [manifest.start(), actor.start()];
   await engine.refresh({ path: '/meta/capabilities' });
   await engine.refresh({ path: '/accounts/me' });
-  // The entry as the view reads it - with the labels expanded - primed under that key.
+  // The entry as the view reads it - with the labels and the estimate expanded - primed under that key.
   const { itemPath } = await import('../src/lib/data/item.svelte.ts');
-  await engine.refresh({ path: itemPath(ITEM) });
+  await engine.refresh({ path: itemPath(ITEM, { withEstimate: true }) });
   await engine.refresh({ path: `/containers/${COLLECTION}` });
   // The inbox reads through its own store rather than a `resource()`, and a store fills from its
   // subscription - which an effect starts in the browser and this starts here.
@@ -261,6 +261,7 @@ async function views() {
     ['modules', await load('ModulesView'), {}],
     ['entry-types', await load('EntryTypesView'), {}],
     ['entry-type', await load('EntryTypeView'), { typeKey: 'task', onnavigate: noop }],
+    ['levels', await load('LevelsView'), {}],
     ['link-types', await load('LinkTypesView'), {}],
     ['changes', await load('ChangesView'), {}],
     ['change', await load('ChangeView'), { version: '1', onnavigate: noop }],
@@ -338,7 +339,8 @@ async function views() {
     ['time-home-settings-section', await load('TimeSettingsView'), { section: 'rates', onnavigate: noop }],
     ['goals', await load('GoalsView'), { onnavigate: noop }],
     ['hub-goals', await load('GoalsView'), { hub: COLLECTION, tab: 'goals', onnavigate: noop }],
-    ['hub-goals-dashboards', await load('GoalsView'), { hub: COLLECTION, tab: 'dashboards', onnavigate: noop }],
+    ['insight', await load('InsightView'), { onnavigate: noop }],
+    ['hub-insight', await load('InsightView'), { hub: COLLECTION, onnavigate: noop }],
     ['goal', await load('GoalView'), { goalId: ITEM, onnavigate: noop }],
     ['goal-results', await load('GoalResultsView'), { goalId: ITEM, onnavigate: noop }],
     ['portfolio', await load('PortfolioView'), { portfolioId: ITEM, onnavigate: noop }],

@@ -66,6 +66,8 @@
     { "line": "title: angebot", "query": { "filter": { "field": "title", "op": "CONTAINS", "value": "angebot" } }, "canonical": "title: angebot" },
     { "line": "title: =Angebot", "query": { "filter": { "field": "title", "op": "EQ", "value": "Angebot" } }, "canonical": "title: =Angebot" },
     { "line": "title: Ange*", "query": { "filter": { "field": "title", "op": "STARTS_WITH", "value": "Ange" } }, "canonical": "title: Ange*" },
+    { "line": "level: story", "query": { "filter": { "field": "level", "op": "EQ", "value": "story" } }, "canonical": "level: story" },
+    { "line": "level: epic, story is: open", "query": { "filter": { "op": "AND", "nodes": [ { "field": "level", "op": "IN", "value": [ "epic", "story" ] }, { "field": "is_completed", "op": "EQ", "value": false } ] } }, "canonical": "level: epic, story is: open" },
     { "line": "status: in_progress, review", "query": { "filter": { "field": "status", "op": "IN", "value": [ "in_progress", "review" ] } }, "canonical": "status: in_progress, review" },
     { "line": "status = open AND is_completed = false ORDER BY due_at DESC", "query": { "filter": { "op": "AND", "nodes": [ { "field": "status", "op": "EQ", "value": "open" }, { "field": "is_completed", "op": "EQ", "value": false } ] }, "sort": [ { "field": "due_at", "dir": "DESC" } ] }, "canonical": "status: open is: open sort: -due" },
     { "line": "title ~ 'a b' OR depth IN (1, 2)", "query": { "filter": { "op": "OR", "nodes": [ { "field": "title", "op": "CONTAINS", "value": "a b" }, { "field": "depth", "op": "IN", "value": [ 1, 2 ] } ] } }, "canonical": "(title: \"a b\" OR depth: 1, 2)" },

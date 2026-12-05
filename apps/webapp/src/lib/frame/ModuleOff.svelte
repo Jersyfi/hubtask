@@ -9,7 +9,10 @@
   import { Button, EmptyState, Icon, PageHeader, ProductBand, Stack } from '@hubtask/design-system/components';
   import type { ConfigTemplate, ModuleState } from '@hubtask/sync-engine';
 
+  import ObjectsExportDialog from '../assets/ObjectsExportDialog.svelte';
+  import TimeExportDialog from '../time/TimeExportDialog.svelte';
   import { holdsHere } from '../data/capability.svelte.ts';
+  import { containers } from '../data/containers.svelte.ts';
   import { createHubPath } from '../workspace/createHub.ts';
   import { config } from '../data/config.svelte.ts';
   import { modules } from '../data/modules.svelte.ts';
@@ -30,9 +33,16 @@
 
   // `isProduct`: a product's home, whose trail is *Products* rather than the administration's.
   // `onnavigate`: where a template taken from its cards opens the product (user-experience.md §3.2).
-  const { module, isProduct = false, onnavigate }: { module: string; isProduct?: boolean; onnavigate?: (path: string) => void } = $props();
+  // `hubId`: a hub's screen of the product; where it holds objects they are exported here, the
+  // product off or not (P-03, UC-WRK-50 check 18).
+  const { module, isProduct = false, onnavigate, hubId }: { module: string; isProduct?: boolean; onnavigate?: (path: string) => void; hubId?: string } = $props();
+  const exportsObjects = $derived(module === 'ASSETS' && hubId !== undefined);
+  let isExportAsked = $state(false);
+  // Time records are the reader's own and those they approve; exported here, in a hub its records.
+  const exportsTime = $derived(module === 'TIME');
+  let isTimeExportAsked = $state(false);
 
-  const name = $derived(t(`app.modules.name_${module.toLowerCase()}`));
+  const name = $derived(t(`app.products.${module.toLowerCase()}.name`));
   $effect(() => page.entitle(name));
   const mayShape = $derived(holdsHere('STRUCTURE') === true);
   let isSwitching = $state(false);
@@ -48,7 +58,6 @@
   });
   /** The side way beside the switch, where the product's start page draws one: it switches on and goes there. */
   const SIDE: Readonly<Record<string, { code: string; path: string }>> = {
-    GOALS: { code: 'app.goals.empty_side_dashboard', path: '/goals?tab=dashboards' },
     TIME: { code: 'app.time.empty_side_kinds', path: '/time/settings' },
   };
   const side = $derived(SIDE[module]);
@@ -179,13 +188,35 @@
       action={mayShape ? switchControl : undefined} />
   {/if}
   {/if}
+  {#if exportsObjects}
+    <div class="kept" data-objects-kept>
+      <p class="kept-words"><Icon name="download" size="sm" />{t('app.export.objects_while_off')}</p>
+      <Button size="sm" tone="secondary" onclick={() => (isExportAsked = true)}>{t('app.export.export_objects')}</Button>
+    </div>
+  {/if}
+  {#if exportsTime}
+    <div class="kept" data-time-kept>
+      <p class="kept-words"><Icon name="download" size="sm" />{t('app.export.time_while_off')}</p>
+      <Button size="sm" tone="secondary" onclick={() => (isTimeExportAsked = true)}>{t('app.export.export_time')}</Button>
+    </div>
+  {/if}
   {#if refusal}<p class="refusal" role="alert">{refusal}</p>{/if}
 </Stack>
+
+{#if isTimeExportAsked}
+  <TimeExportDialog {hubId} bind:isOpen={isTimeExportAsked} />
+{/if}
+{#if isExportAsked && hubId}
+  <ObjectsExportDialog {hubId} hubName={containers.find(hubId)?.name ?? ''} bind:isOpen={isExportAsked} />
+{/if}
 
 <TemplateDialog template={starts.opened} {onnavigate} onClose={() => (starts.opened = undefined)} />
 <ModuleOnQuestion bind:this={question} isActive={mayShape} />
 
 <style>
   .refusal { margin: 0; color: var(--text-danger); }
-  .note { display: inline-flex; align-items: center; gap: var(--sp-050); }
+  /* The words and their export in one row that wraps whole; the button never breaks its line. */
+  .kept { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050) var(--sp-100); }
+  .kept-words { display: inline-flex; align-items: center; gap: var(--sp-050); margin: 0; }
+  .kept :global(button) { white-space: nowrap; }
 </style>

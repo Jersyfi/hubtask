@@ -7,7 +7,8 @@
 -- bounded.
 SELECT wi.id, wi.parent_id, wi.collection_id, c.parent_id AS hub_id, wi.assignee_id, wi.title,
   wi.start_at, wi.due_at, wi.due_date_only, wi.due_time_zone, wi.is_completed, wi.version,
-  coalesce(es.mode, 'MANUAL')::text AS mode, coalesce(es.milestone, false)::boolean AS milestone
+  coalesce(es.mode, 'MANUAL')::text AS mode, coalesce(es.milestone, false)::boolean AS milestone,
+  wi.type, CASE WHEN wi.level IS NULL THEN '' ELSE wi.level END::text AS level
 FROM work_item wi
 JOIN container c ON c.tenant_id = wi.tenant_id AND c.id = wi.collection_id
 LEFT JOIN entry_schedule es ON es.tenant_id = wi.tenant_id AND es.entry_id = wi.id
@@ -94,3 +95,12 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND exceptio
 
 -- name: DeletePlanBaseline :execrows
 DELETE FROM plan_baseline WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
+
+-- name: CountBaselinesReach :one
+-- What leaving Baselines and tolerances out hides at the workspace, or at one hub: the baselines
+-- of its plans, the hub's own and its collections'. A tolerance is a setting and is not counted.
+SELECT count(*)::int AS baselines FROM plan_baseline b
+WHERE b.tenant_id = current_tenant_id()
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR b.plan_id = sqlc.narg('hub_id')::uuid OR b.plan_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid));

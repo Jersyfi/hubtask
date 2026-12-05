@@ -1,18 +1,16 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // *Modules* under *How we work* (UC-INS-21): the workspace's module switches, and the plans'
-  // time tolerance the workspace decides (UC-PLN-04 check 7) while Planning is on - a settings page
-  // of one section, one setting row per module (page-system §9.1).
+  // *Products* under *How we work* (UC-INS-21): the workspace's product cards - a settings page of
+  // one section (page-system §9.1). The plans' tolerance (UC-PLN-04 check 7) is in Planning's options.
 
   import { SettingsLayout, SettingsSection } from '@hubtask/design-system/components';
 
-  import { manifest } from '../lib/data/capabilities.svelte.ts';
-  import { isModuleOn } from '../lib/frame/moduleroute.ts';
   import ModuleSwitches from '../lib/workspace/ModuleSwitches.svelte';
-  import WorkspaceTolerance from '../lib/workspace/WorkspaceTolerance.svelte';
   import { t } from '../lib/i18n/i18n.svelte.ts';
   import { page } from '../lib/frame/page.svelte.ts';
+  import ViewSectionsAsFile from '../lib/settings/ViewSectionsAsFile.svelte';
+  import { pagePart } from '../lib/settings/asFile.ts';
   import { viewAsFileAction } from '../lib/settings/viewasfile.svelte.ts';
 
   interface Props {
@@ -21,7 +19,8 @@
 
   const { onnavigate }: Props = $props();
 
-  const title = $derived(t('app.modules.title'));
+  const title = $derived(t('app.products.title'));
+  // Its file is the document's modules section, which plans back through `/config:plan` (A10).
   let isFileOpen = $state(false);
   const fileAction = $derived(viewAsFileAction(() => (isFileOpen = true)));
 
@@ -45,9 +44,9 @@
   view="detail"
   back={{ label: t('app.admin.title'), onback: () => onnavigate?.('/administration') }}
 >
-  <!-- Switches that act at once, so no save bar (PS-10). -->
-  <SettingsSection {title} description={t('app.modules.intro')}>
-    <ModuleSwitches {onnavigate} bind:isFileOpen isTriggerHidden={fileAction !== undefined} />
-    {#if isModuleOn('PLANNING', manifest.value?.modules_on)}<WorkspaceTolerance />{/if}
+  <!-- Switches that act at once, so no save bar (PS-10). The page's title names its one section. -->
+  <SettingsSection {title} isTitleHidden content="cards" description={t('app.products.intro')}>
+    <ModuleSwitches {onnavigate} />
   </SettingsSection>
+  <ViewSectionsAsFile {...pagePart('/administration/modules')} bind:isOpen={isFileOpen} isTriggerHidden />
 </SettingsLayout>

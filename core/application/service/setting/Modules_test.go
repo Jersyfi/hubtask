@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,15 +46,28 @@ func newMemory() *memorySettings {
 	}
 }
 
-func (m *memorySettings) Above(context.Context, string) (domain.Layer, domain.Layer, error) {
-	return m.instance, m.plan, nil
+// Above and At answer only the keys under the prefix, as the statements do, so a flag stored
+// outside the module area is read only where it is asked for.
+func (m *memorySettings) Above(_ context.Context, prefix string) (domain.Layer, domain.Layer, error) {
+	under := func(layer domain.Layer) domain.Layer {
+		out := domain.Layer{Level: layer.Level, Entries: map[domain.Key]domain.Entry{}}
+		for key, entry := range layer.Entries {
+			if strings.HasPrefix(string(key), prefix) {
+				out.Entries[key] = entry
+			}
+		}
+		return out
+	}
+	return under(m.instance), under(m.plan), nil
 }
 
-func (m *memorySettings) At(_ context.Context, places []settingrepo.Place, _ string) ([]settingrepo.Stored, error) {
+func (m *memorySettings) At(_ context.Context, places []settingrepo.Place, prefix string) ([]settingrepo.Stored, error) {
 	var out []settingrepo.Stored
 	for _, place := range places {
 		for key, entry := range m.rows[place] {
-			out = append(out, settingrepo.Stored{Place: place, Key: key, Entry: entry})
+			if strings.HasPrefix(string(key), prefix) {
+				out = append(out, settingrepo.Stored{Place: place, Key: key, Entry: entry})
+			}
 		}
 	}
 	return out, nil
@@ -85,6 +99,24 @@ func (m *memorySettings) HubsWithout(_ context.Context, key domain.Key) ([]share
 	return without, nil
 }
 
+// CountHubs counts the hubs the store was told exist by what they store under each key.
+func (m *memorySettings) CountHubs(_ context.Context, keys []domain.Key) (map[domain.Key]settingrepo.HubCount, error) {
+	counts := map[domain.Key]settingrepo.HubCount{}
+	for _, key := range keys {
+		count := settingrepo.HubCount{Hubs: len(m.hubs)}
+		for _, each := range m.hubs {
+			switch m.rows[settingrepo.Place{Level: domain.LevelHub, ScopeID: each}][key].Value {
+			case true:
+				count.StoredOn++
+			case false:
+				count.StoredOff++
+			}
+		}
+		counts[key] = count
+	}
+	return counts, nil
+}
+
 // PinHubs writes as the adapter's statement does, and keeps the row ids it was handed.
 func (m *memorySettings) PinHubs(ctx context.Context, pin settingrepo.HubPin, at time.Time) ([]shared.ID, error) {
 	var written []shared.ID
@@ -93,13 +125,13 @@ func (m *memorySettings) PinHubs(ctx context.Context, pin settingrepo.HubPin, at
 		if _, held := m.rows[place][pin.Key]; held || !slices.Contains(m.hubs, each.HubID) {
 			continue
 		}
-		on := pin.On
+		value := pin.Value
 		for _, key := range pin.OnWhere {
 			if stored, _ := m.rows[place][key].Value.(bool); stored {
-				on = true
+				value = true
 			}
 		}
-		if err := m.Put(ctx, each.RowID, place, pin.Key, domain.Entry{Value: on, Hold: domain.HoldSet}, at); err != nil {
+		if err := m.Put(ctx, each.RowID, place, pin.Key, domain.Entry{Value: value, Hold: domain.HoldSet}, at); err != nil {
 			return nil, err
 		}
 		m.pinned = append(m.pinned, each)
@@ -445,6 +477,59 @@ func TestTheGateJudgesAModuleObjectAtItsHub(t *testing.T) {
 	}
 }
 
+// An object field of one module locates only that module's operations: a board comment's id is
+// judged at its board's hub, and a page comment's, named by the same field, is not looked up as
+// one; a module without comments is located by none.
+func TestTheGateLocatesAModulesOwnObjectForItsOperationsOnly(t *testing.T) {
+	ctx := context.Background()
+	modules, _, _ := fixture()
+	set := settingservice.SetModule{Modules: modules}
+	for _, cmd := range []settingservice.SetModuleCommand{
+		{Module: module.Whiteboard, Switch: settingservice.SwitchOn},
+		{Module: module.Knowledge, Switch: settingservice.SwitchOn},
+		{Module: module.Whiteboard, Switch: settingservice.SwitchOff, HubID: hub},
+	} {
+		if _, err := set.Execute(ctx, actor(), cmd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	comment := shared.MustParseID("018f0000-0000-7000-8000-0000000000c1")
+	operation := func(name string, of module.Key) usecase.Descriptor {
+		return usecase.Descriptor{
+			Name: name, Summary: "test", Module: of,
+			Input: []usecase.Field{{Name: "comment_id", Kind: usecase.KindID}},
+			Handler: usecase.HandlerFunc(func(context.Context, appshared.ActorContext, usecase.Input) (usecase.Output, error) {
+				return usecase.Output{}, nil
+			}),
+		}
+	}
+	gate := settingservice.ModuleGate{Modules: modules, Objects: map[string]settingservice.GateObject{
+		settingservice.GateObjectKey(module.Whiteboard, "comment_id"): func(_ context.Context, id shared.ID) (shared.ID, error) {
+			if id == comment {
+				return hub, nil
+			}
+			return "", shared.ErrNotFound
+		},
+	}}
+	registry, err := usecase.NewRegistry(gate.Wrap(nil), operation("EditBoardComment", module.Whiteboard),
+		operation("EditPageComment", module.Knowledge))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.Invoke(ctx, "EditBoardComment", actor(), usecase.Input{"comment_id": comment.String()}); !refusedWith(err, module.OffCode) {
+		t.Errorf("a comment on a board of the hub: %v, want %s", err, module.OffCode)
+	}
+	unknown := shared.MustParseID("018f0000-0000-7000-8000-0000000000cf")
+	if _, err := registry.Invoke(ctx, "EditPageComment", actor(), usecase.Input{"comment_id": unknown.String()}); err != nil {
+		t.Errorf("a page comment: %v, want the workspace's answer", err)
+	}
+	place, _ := settingservice.GateFields(module.Whiteboard)
+	other, _ := settingservice.GateFields(module.Planning)
+	if !slices.Contains(place, "comment_id") || slices.Contains(other, "comment_id") {
+		t.Errorf("comment_id locates the whiteboard's operations %v and planning's %v", place, other)
+	}
+}
+
 // countingWork counts the transactions a call opens: a nested one joins the running one, as the
 // PostgreSQL unit of work does.
 type countingWork struct{ opened int }
@@ -570,9 +655,9 @@ func TestWorkflowsIsNotSwitchedOffUnderTheServiceDesk(t *testing.T) {
 	}
 }
 
-// Posts are pages of the hub's space: switching Posts on switches Knowledge on in the same write,
-// and Knowledge is not switched off - at the workspace or at a hub - while Posts stays on there.
-func TestPostsSwitchKnowledgeOnAndKeepItOn(t *testing.T) {
+// A post's page is a note, and notes are the base (application.md §3.4): switching Posts on
+// switches nothing else on, and the Wiki goes off - at the workspace or at a hub - under posts.
+func TestPostsSwitchOnAloneAndLeaveTheWikiFree(t *testing.T) {
 	ctx := context.Background()
 	modules, _, sink := fixture()
 	set := settingservice.SetModule{Modules: modules}
@@ -580,40 +665,27 @@ func TestPostsSwitchKnowledgeOnAndKeepItOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !on(t, states, module.Posts).On() || !on(t, states, module.Knowledge).On() {
-		t.Fatalf("after switching posts on: %v, want posts and knowledge", module.SetOf(states))
+	if !on(t, states, module.Posts).On() || on(t, states, module.Knowledge).On() {
+		t.Fatalf("after switching posts on: %v, want posts alone", module.SetOf(states))
 	}
-	if len(sink.entries) != 2 {
-		t.Errorf("trail holds %d entries, want one per module switched", len(sink.entries))
+	if len(sink.entries) != 1 {
+		t.Errorf("trail holds %d entries, want the one module switched", len(sink.entries))
 	}
-	written := len(sink.entries)
 	for _, cmd := range []settingservice.SetModuleCommand{
-		{Module: module.Knowledge, Switch: settingservice.SwitchOff},
-		{Module: module.Knowledge, Switch: settingservice.SwitchInherit},
+		{Module: module.Knowledge, Switch: settingservice.SwitchOn},
 		{Module: module.Knowledge, Switch: settingservice.SwitchOff, HubID: hub},
+		{Module: module.Knowledge, Switch: settingservice.SwitchOff},
 	} {
-		if _, err := set.Execute(ctx, actor(), cmd); !refusedWith(err, "module.needed") {
-			t.Errorf("knowledge %s at %q under posts = %v, want module.needed", cmd.Switch, cmd.HubID, err)
+		if _, err := set.Execute(ctx, actor(), cmd); err != nil {
+			t.Errorf("knowledge %s at %q under posts = %v, want it switched", cmd.Switch, cmd.HubID, err)
 		}
 	}
-	for _, where := range []shared.ID{"", hub} {
-		states, err := settingservice.ListModules{Modules: modules}.Execute(ctx, actor(), where)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !on(t, states, module.Knowledge).On() {
-			t.Errorf("knowledge is off at %q after the refusals", where)
-		}
-	}
-	if len(sink.entries) != written {
-		t.Errorf("the refusals wrote %d trail entries, want none", len(sink.entries)-written)
-	}
-	// Posts off at the hub first, then knowledge off there is the hub's to narrow.
-	if _, err := set.Execute(ctx, actor(), settingservice.SetModuleCommand{Module: module.Posts, Switch: settingservice.SwitchOff, HubID: hub}); err != nil {
+	states, err = settingservice.ListModules{Modules: modules}.Execute(ctx, actor(), hub)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := set.Execute(ctx, actor(), settingservice.SetModuleCommand{Module: module.Knowledge, Switch: settingservice.SwitchOff, HubID: hub}); err != nil {
-		t.Errorf("knowledge off at a hub whose posts are off = %v, want it switched", err)
+	if !on(t, states, module.Posts).On() || on(t, states, module.Knowledge).On() {
+		t.Errorf("at the hub: %v, want posts without the Wiki", module.SetOf(states))
 	}
 }
 

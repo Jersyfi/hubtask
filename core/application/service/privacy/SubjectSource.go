@@ -209,6 +209,7 @@ var notThePersons = map[string]string{
 	"container_milestone":     "the moment a collection or hub was finished, which names nobody",
 	"custom_role":             "a role of the workspace's own is its vocabulary of permissions; whom it is granted to is in the map above",
 	"entry_type":              "the workspace's own kinds of entries",
+	"level":                   "the workspace's own levels, which name nobody; an entry's level is a key on the entry",
 	"workflow_scheme":         "which workflow a hub or collection runs for a type, which names nobody",
 	"link_type":               "the workspace's vocabulary of links",
 	"config_template_use":     "which template the workspace took at which version, which names nobody",

@@ -107,7 +107,7 @@ func (h MakeBoardWorkflow) Execute(
 			return shared.ErrConflict.WithDetail("board.no_columns")
 		}
 		shape, columns := ShapeFromColumns(board)
-		cells, err := boards.Statuses.Cells(ctx, collectionID)
+		cells, err := boards.Statuses.Cells(ctx, collectionID, board.Level)
 		if err != nil {
 			return err
 		}
@@ -184,18 +184,18 @@ func (h MakeBoardWorkflow) write(
 	done, _ := board.DoneColumn()
 	first, _ := board.FirstColumn()
 	for _, row := range mapping {
-		given, err := statuses.SetStatusInColumn(ctx, collection.ID, row.BucketID, false, row.Status, now)
+		given, err := statuses.SetStatusInColumn(ctx, collection.ID, board.Level, row.BucketID, false, row.Status, now)
 		if err != nil {
 			return err
 		}
 		if row.BucketID == done.ID || row.BucketID == first.ID {
 			// Entries in no column read as the first column when open, the done one when completed.
-			loose, err := statuses.SetStatusInColumn(ctx, collection.ID, "", row.BucketID == done.ID, row.Status, now)
+			loose, err := statuses.SetStatusInColumn(ctx, collection.ID, board.Level, "", row.BucketID == done.ID, row.Status, now)
 			if err != nil {
 				return err
 			}
 			given = append(given, loose...)
-			placed, err := statuses.PlaceByStatus(ctx, collection.ID, row.Status, row.BucketID, now)
+			placed, err := statuses.PlaceByStatus(ctx, collection.ID, board.Level, row.Status, row.BucketID, now)
 			if err != nil {
 				return err
 			}

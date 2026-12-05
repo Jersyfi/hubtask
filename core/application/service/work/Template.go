@@ -162,20 +162,12 @@ func (w TemplateWriter) ensureTreeIsPossible(
 ) error {
 	// The topology is the installation's (NewHierarchy): a narrowed set read on its own would
 	// promote a type nothing in it accepts any more to a root it was never allowed to be.
-	rows, err := w.Profiles.List(ctx)
-	if err != nil {
-		return err
-	}
-	system, err := w.Profiles.ListSystem(ctx)
-	if err != nil {
-		return err
-	}
-	hierarchy, err := service.NewHierarchy(rows, system)
+	hierarchy, err := Ladders{Profiles: w.Profiles}.For(ctx, domain.Container{})
 	if err != nil {
 		return err
 	}
 
-	if !hierarchy.IsRoot(template.RootType) {
+	if !hierarchy.StandsAlone(template.RootType) {
 		// A template's root is what lands directly in a collection. A type that only sits under
 		// another one cannot be one, whatever the tree under it says.
 		return shared.ErrValidation.

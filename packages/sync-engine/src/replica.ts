@@ -64,6 +64,8 @@ export function collectionOf(entity: string): string {
       return 'comments';
     case 'entry_type':
       return 'entry_types';
+    case 'level':
+      return 'levels';
     case 'link_type':
       return 'link_types';
     case 'entry_link':

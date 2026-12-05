@@ -31,7 +31,7 @@ export const GROUP_CODES: Readonly<Record<StructureGroup, string>> = {
 /** The order per level; a section the place does not draw is left out, never a gap. */
 export const SECTION_ORDER: Readonly<Record<'HUB' | 'COLLECTION', readonly string[]>> = {
   HUB: ['general', 'modules', 'template', 'types', 'workflow', 'views', 'rules', 'calendars', 'code', 'chat', 'people'],
-  COLLECTION: ['general', 'template', 'types', 'fields', 'labels', 'templates', 'workflow', 'views', 'rules', 'policies', 'people'],
+  COLLECTION: ['general', 'template', 'types', 'fields', 'labels', 'templates', 'workflow', 'views', 'products', 'rules', 'policies', 'people'],
 };
 
 /** Addresses of sections that were merged into another, kept so a saved link still opens. */

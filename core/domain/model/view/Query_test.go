@@ -57,7 +57,7 @@ func FuzzParseQuery(f *testing.F) {
 // read, and its field is one the grammar knows.
 func TestEveryCatalogueKeyIsRead(t *testing.T) {
 	for _, key := range QueryKeys() {
-		if key.Field != "" && key.Field != CustomFieldPrefix {
+		if key.Field != "" && key.Field != CustomFieldPrefix && key.Field != AncestorPrefix {
 			_, ofAKind := kindField(key.Field)
 			if _, known := FieldByName(key.Field); !known && !ofAKind {
 				t.Fatalf("%s names the unknown field %s", key.Key, key.Field)

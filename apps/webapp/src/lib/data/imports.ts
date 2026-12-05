@@ -226,7 +226,10 @@ const COUNTED: readonly (readonly [entity: string, word: string])[] = [
 /** The withheld reasons an import says in its own words; any other is said generically. */
 const WITHHELD = new Set(['unmapped_members', 'orphaned', 'media_missing']);
 
-export type PlanTone = 'add' | 'keep' | 'remove' | 'refuse';
+export type PlanTone = 'add' | 'keep' | 'change' | 'remove' | 'refuse';
+
+/** The code of a row that landed on another level or beside its parent than the file gave it. */
+export const RELEVELLED = 'imports.row_relevelled';
 
 export interface PlanLine {
   readonly text: string;
@@ -270,7 +273,13 @@ export function planOf(run: Pick<ImportRun, 'report' | 'refused'>, isDry: boolea
     lines.push({ tone: 'add', text: words.t(`app.import.plan_some_new_${tense}`, { things, count: String(fresh) }) });
     lines.push({ tone: 'keep', text: words.t(`app.import.plan_kept_${tense}`, { count: String(kept) }) });
   }
-  const refused = run.refused?.length ?? 0;
+  // `refused` names the rows that landed on another level too; those landed. Rows are counted by
+  // number, as a refused row appears again with the entries under it.
+  const relevelled = new Set((run.refused ?? []).filter((each) => each.code === RELEVELLED).map((each) => each.row)).size;
+  if (relevelled > 0) {
+    lines.push({ tone: 'change', text: words.t(`app.import.plan_relevelled_${tense}`, { count: String(relevelled) }) });
+  }
+  const refused = new Set((run.refused ?? []).filter((each) => each.code !== RELEVELLED).map((each) => each.row)).size;
   if (refused > 0) {
     lines.push({ tone: 'refuse', text: words.t(`app.import.plan_refused_${tense}`, { count: String(refused) }) });
   }

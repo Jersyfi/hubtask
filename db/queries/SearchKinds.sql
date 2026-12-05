@@ -23,7 +23,7 @@ LIMIT sqlc.arg('batch');
 SELECT g.id, g.hub_id, g.title, g.status, g.updated_at,
        coalesce(strpos(lower(g.title), (sqlc.arg('terms')::text[])[1]) = 1, false) AS leads
 FROM goal g
-WHERE g.tenant_id = current_tenant_id()
+WHERE g.tenant_id = current_tenant_id() AND g.deleted_at IS NULL
   AND (sqlc.narg('hub_id')::uuid IS NULL OR g.hub_id = sqlc.narg('hub_id')::uuid)
   AND (sqlc.narg('state_negated')::boolean IS NULL
        OR coalesce(g.status = ANY(sqlc.arg('state_values')::text[]), false) <> sqlc.narg('state_negated')::boolean)
@@ -35,7 +35,7 @@ LIMIT sqlc.arg('batch');
 SELECT d.id, d.hub_id, d.owner_id, d.name, d.sharing, d.group_ids, d.updated_at,
        coalesce(strpos(lower(d.name), (sqlc.arg('terms')::text[])[1]) = 1, false) AS leads
 FROM dashboard d
-WHERE d.tenant_id = current_tenant_id()
+WHERE d.tenant_id = current_tenant_id() AND d.deleted_at IS NULL
   AND (sqlc.narg('hub_id')::uuid IS NULL OR d.hub_id = sqlc.narg('hub_id')::uuid)
   AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg('terms')::text[]) t WHERE strpos(lower(d.name), t) = 0)
 ORDER BY leads DESC, d.updated_at DESC, d.id
@@ -56,7 +56,7 @@ SELECT r.id, r.hub_id, r.name, r.state, r.updated_at,
        coalesce(strpos(lower(r.name), (sqlc.arg('terms')::text[])[1]) = 1, false) AS leads
 FROM release r
 JOIN container h ON h.tenant_id = r.tenant_id AND h.id = r.hub_id AND h.deleted_at IS NULL
-WHERE r.tenant_id = current_tenant_id()
+WHERE r.tenant_id = current_tenant_id() AND r.deleted_at IS NULL
   AND (sqlc.narg('hub_id')::uuid IS NULL OR r.hub_id = sqlc.narg('hub_id')::uuid)
   AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg('terms')::text[]) t WHERE strpos(lower(r.name), t) = 0)
 ORDER BY leads DESC, r.updated_at DESC, r.id
@@ -68,7 +68,7 @@ SELECT s.id, c.parent_id AS hub_id, s.collection_id, s.name, s.state, s.updated_
        coalesce(strpos(lower(s.name), (sqlc.arg('terms')::text[])[1]) = 1, false) AS leads
 FROM sprint s
 JOIN container c ON c.tenant_id = s.tenant_id AND c.id = s.collection_id AND c.deleted_at IS NULL
-WHERE s.tenant_id = current_tenant_id()
+WHERE s.tenant_id = current_tenant_id() AND s.deleted_at IS NULL
   AND (sqlc.narg('hub_id')::uuid IS NULL OR c.parent_id = sqlc.narg('hub_id')::uuid)
   AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg('terms')::text[]) t WHERE strpos(lower(s.name), t) = 0)
 ORDER BY leads DESC, s.updated_at DESC, s.id

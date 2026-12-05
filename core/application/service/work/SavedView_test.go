@@ -6,6 +6,7 @@ package work
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -585,5 +586,41 @@ func TestAHubViewIsSavedAsAQueue(t *testing.T) {
 		usecase.Input{"view_id": first.String("id"), "queue": true})
 	if err != nil || again["queue_position"] != 3 {
 		t.Fatalf("marking it again answered %v, %v", again, err)
+	}
+}
+
+// application.md §2.6: a saved view keeps a query on a level, by the parent across places and by
+// an ancestor on a level - saved as sent and kept through a change of its name, no new refusal.
+func TestAViewKeepsALevelAParentAndAnAncestorLeaf(t *testing.T) {
+	h := newSavedViewHarness(t)
+	registry, err := usecase.NewRegistry(nil, h.create.Descriptor(), h.update.Descriptor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := "0192f000-0000-7000-8000-0000000000d1"
+	filter := map[string]any{"op": "AND", "nodes": []any{
+		map[string]any{"field": "level", "op": "IN", "value": []any{"epic", "task"}},
+		map[string]any{"field": "parent", "op": "EQ", "value": parent},
+		map[string]any{"field": "ancestor.epic", "op": "EQ", "value": parent},
+	}}
+	created, err := registry.Invoke(context.Background(), CreateSavedViewName, viewActor(), usecase.Input{
+		"scope_type": "COLLECTION", "scope_id": collectionID.String(), "name": "By epic", "layout": "LIST_EXPANDED",
+		"query":    map[string]any{"scope_container_id": collectionID.String(), "filter": filter},
+		"grouping": map[string]any{"field": "ancestor.epic"},
+	})
+	if err != nil {
+		t.Fatalf("saving the view answered %v", err)
+	}
+	renamed, err := registry.Invoke(context.Background(), UpdateSavedViewName, viewActor(),
+		usecase.Input{"view_id": created.String("id"), "name": "Epics"})
+	if err != nil {
+		t.Fatalf("renaming the view answered %v", err)
+	}
+	stored := h.views.stored[shared.MustParseID(created.String("id"))]
+	if !reflect.DeepEqual(stored.Query["filter"], filter) {
+		t.Errorf("the stored filter %v, want it as sent", stored.Query["filter"])
+	}
+	if query, _ := renamed["query"].(map[string]any); !reflect.DeepEqual(query["filter"], filter) {
+		t.Errorf("the renamed view answers the filter %v, want it kept", renamed["query"])
 	}
 }

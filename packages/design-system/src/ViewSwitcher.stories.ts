@@ -43,3 +43,9 @@ export const inTableRow: Story = {
   about: 'The same in a table row: the row keeps its height whether the item is available or not.',
   args: { mode: 'table' },
 };
+
+export const iconsOnly: Story = {
+  name: 'Icons only, in a head',
+  about: 'The entry head\'s switch between the side panel and the full page (`isIconOnly`): its track is as tall as an icon button of size sm beside it, each view square inside the track, so the head\'s tools stand on one line of one height.',
+  args: { mode: 'icons' },
+};

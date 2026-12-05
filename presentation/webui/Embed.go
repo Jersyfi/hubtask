@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Package webui serves the built to-do application out of the binary.
+// Package webui serves the built web app out of the binary.
 //
 // It is an inbound adapter like rest, mcp and calendar (ADR-0001), and it is the thinnest one:
 // it answers with bytes and reaches nothing. No use case is registered for it, because serving a

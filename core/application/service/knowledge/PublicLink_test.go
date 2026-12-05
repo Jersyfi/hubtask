@@ -97,13 +97,19 @@ func (e *fixedEntropy) Bytes(n int) ([]byte, error) {
 	return bytes.Repeat([]byte{e.fill}, n), nil
 }
 
-type knowledgeOn struct{ off bool }
+// knowledgeOn answers the Wiki and its option Sharing outside at each hub.
+type knowledgeOn struct{ off, sharingOff bool }
 
-func (k knowledgeOn) On(context.Context, appshared.ActorContext, shared.ID) (module.Set, error) {
-	if k.off {
-		return module.Set{}, nil
+func (k knowledgeOn) RequireOption(_ context.Context, _ appshared.ActorContext, _, _ shared.ID, ref module.OptionRef) error {
+	switch {
+	case ref != module.PublicLinks:
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	case k.off:
+		return module.OptionRefusal(ref, module.OffCode)
+	case k.sharingOff:
+		return module.OptionRefusal(ref, module.OptionOffCode)
 	}
-	return module.Set{module.Knowledge}, nil
+	return nil
 }
 
 // UC-DOC-08 check 4: a page's public link is made only where the workspace allows it and never
@@ -152,6 +158,11 @@ func TestAPublicLinkOpensThePageAloneWhileTheWorkspaceAllowsIt(t *testing.T) {
 	modules.off = true
 	gone("the module off")
 	modules.off = false
+
+	// Sharing outside is a flag a hub only narrows: the page's hub leaving it out closes the link.
+	modules.sharingOff = true
+	gone("the page's hub leaves Sharing outside out")
+	modules.sharingOff = false
 
 	if _, err := (SetPublicLinksPolicy{Space: f.space}).Execute(ctx, as(anna), false); err != nil {
 		t.Fatal(err)
@@ -300,5 +311,48 @@ func TestAPublicPageShowsNoTitleOfAMentionWhoseLinkNoLongerAnswers(t *testing.T)
 	shown, err := (ReadPublicPage{Space: f.space}).Execute(ctx, minted.Token)
 	if err != nil || len(shown.Titles) != 0 {
 		t.Fatalf("titles %v, %v", shown.Titles, err)
+	}
+}
+
+// sharingAt leaves Sharing outside out at the hubs it names.
+type sharingAt map[shared.ID]bool
+
+func (s sharingAt) RequireOption(_ context.Context, _ appshared.ActorContext, hub, _ shared.ID, ref module.OptionRef) error {
+	if ref != module.PublicLinks || s[hub] {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	return nil
+}
+
+// Contract §8: a page moved to another hub is judged where it stands - its public link by the
+// target hub's Sharing outside, its live document at the target hub.
+func TestAMovedPageIsJudgedAtTheHubItMovedTo(t *testing.T) {
+	f := newFixture()
+	store := &links{byPage: map[shared.ID]domain.PublicLink{}, token: map[shared.ID]string{}}
+	settings := &settingsStore{plan: setting.Layer{Level: setting.LevelPlan}}
+	accounts := people{status: map[shared.ID]identity.AccountStatus{anna: identity.AccountActive}}
+	f.space.Public = PublicLinking{Links: store, Settings: settings, Entropy: &fixedEntropy{}, Accounts: accounts,
+		Modules: sharingAt{private: true}}
+	ctx := context.Background()
+	page := f.create(t, anna, hub, "", "Handbook", "open words")
+	if _, err := (SetPublicLinksPolicy{Space: f.space}).Execute(ctx, as(anna), true); err != nil {
+		t.Fatal(err)
+	}
+	minted, err := (CreatePagePublicLink{Space: f.space}).Execute(ctx, as(anna), page.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (ReadPublicPage{Space: f.space}).Execute(ctx, minted.Token); err != nil {
+		t.Fatalf("before the move the link does not answer: %v", err)
+	}
+	if _, err := (MovePageToHub{Space: f.space}).Execute(ctx, as(anna), MovePageToHubCommand{PageID: page.ID, TargetHubID: private}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (ReadPublicPage{Space: f.space}).Execute(ctx, minted.Token); code(err) != "pages.link_not_found" {
+		t.Errorf("moved to a hub that leaves Sharing outside out, the link answered %v", err)
+	}
+	place, err := (Locator{Space: f.space}).Locate(ctx, as(anna), page.ID)
+	if err != nil || place.HubID != private || place.Path[len(place.Path)-1].ID != private {
+		t.Errorf("the live document stands at %+v (%v), want the hub it moved to", place, err)
 	}
 }

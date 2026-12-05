@@ -42,8 +42,10 @@ type section struct {
 	// scope is what every operation of the section carries besides its block: a hub's section
 	// names the hub in each.
 	scope usecase.Input
-	rows  string
-	key   string
+	// createScope is what the create alone carries besides its block.
+	createScope usecase.Input
+	rows        string
+	key         string
 	// rowsOf replaces rows where the answer is one object rather than a list of rows.
 	rowsOf func(answer map[string]any) []any
 	// attributes is what the document keeps of a row; fixed are those set at creation only.
@@ -77,7 +79,9 @@ type section struct {
 	// rowsFor picks the collection's rows.
 	collection bool
 	listFor    func(collection string) usecase.Input
-	rowsFor    func(answer map[string]any, collection string) []any
+	// listsFor reads a collection with several listings, whose `data` rows rowsFor picks together.
+	listsFor func(collection string) []usecase.Input
+	rowsFor  func(answer map[string]any, collection string) []any
 	// releases marks a change that gives up what another block of the section may claim in the
 	// same apply - an organisation's mail domain another one claims: it runs first in its section,
 	// a removal too.
@@ -85,7 +89,7 @@ type section struct {
 }
 
 const (
-	sectionModules   = "modules"
+	sectionModules   = domain.ModulesSection
 	sectionRoles     = "roles"
 	sectionFields    = "fields"
 	sectionLinkTypes = "link_types"
@@ -93,8 +97,8 @@ const (
 	sectionWorkflows = "workflows"
 	sectionSettings  = "settings"
 	sectionStructure = "structure"
-	// The service desk's blocks (M5): calendars before the policies that name them, both after the
-	// types a policy measures.
+	// Business calendars before the desk's policies that name them, both after the types a policy
+	// measures.
 	sectionCalendars = "business_calendars"
 	sectionPolicies  = "sla_policies"
 	sectionReplies   = "reply_templates"
@@ -108,25 +112,12 @@ const (
 func sections() []section {
 	return append([]section{
 		{
-			name: sectionModules, list: "ListModules", rows: "modules", attributes: []string{switchAttribute},
-			block: func(row map[string]any) (string, domain.Block) {
-				state := "INHERIT"
-				if text(row["source"]) == "WORKSPACE" {
-					state = "OFF"
-					if on, _ := row["on"].(bool); on {
-						state = "ON"
-					}
-				}
-				return strings.ToLower(text(row["module"])), domain.Block{switchAttribute: state}
+			name: sectionModules, list: "ListModules", rows: "modules", attributes: []string{switchAttribute, optionsAttribute},
+			block: func(row map[string]any) (string, domain.Block) { return moduleBlock(row, "WORKSPACE") },
+			ops: func(change domain.BlockChange, row map[string]any) ([]operation, error) {
+				return moduleOps(change, "", row)
 			},
-			ops: func(change domain.BlockChange, _ map[string]any) ([]operation, error) {
-				if change.Op != domain.OpChange {
-					return nil, refused("config.not_removable", change.Path(), nil)
-				}
-				return []operation{{UseCase: "SetModule", Path: change.Path(), Input: usecase.Input{
-					"module": strings.ToUpper(change.Key), "switch": text(change.After[switchAttribute]),
-				}}}, nil
-			},
+			hides: leavesOptionOut,
 		},
 		{
 			name: sectionRoles, list: "ListRoles", rows: "custom", key: "key",
@@ -136,6 +127,7 @@ func sections() []section {
 		},
 		roleGroupsSection(),
 		workspaceFieldsSection(),
+		levelsSection(""),
 		{
 			name: sectionLinkTypes, list: "ListLinkTypes", rows: "data", key: "key", system: "system",
 			attributes: []string{"name", "inverse_name", "direction", "cardinality", "cycles", "waits", "position", "archived"},
@@ -152,8 +144,10 @@ func sections() []section {
 				"estimable", "allowed_children", "position", "archived", "form", "description", "translations",
 				// A hub's own type (UC-FLW-01 check 10) names its hub, set when it is made.
 				"hub_id",
+				// The level of the workspace's own it sits on (UC-FLW-01), set when it is made.
+				"level_key",
 			},
-			fixed:  []string{"level", "hub_id"},
+			fixed:  []string{"level", "hub_id", "level_key"},
 			create: "CreateEntryType", change: "ChangeEntryType", remove: "DeleteEntryType", locate: "key", locateFrom: "key",
 			changeable: []string{
 				"name", "icon", "color_token", "archived", "completable", "workflow", "record", "schedulable",
@@ -165,7 +159,7 @@ func sections() []section {
 		{
 			// The workspace's own structure, one block per setting it decides itself; a setting
 			// left to the installation's or Hubtask's default has no block (configuration.md §1).
-			name: sectionStructure, list: ReadWorkspaceName, key: "setting", attributes: []string{settingValueField, presetIDAttribute},
+			name: sectionStructure, list: ReadWorkspaceName, key: "setting", attributes: []string{settingValueField, presetIDAttribute, removedLevelsAttribute},
 			rowsOf: structureRows,
 			block: func(row map[string]any) (string, domain.Block) {
 				if text(row["source"]) != "WORKSPACE" {
@@ -196,7 +190,7 @@ func sections() []section {
 		},
 		// Each is defined whole under its key - the same use case creates and replaces it.
 		{
-			name: sectionCalendars, module: module.ServiceDesk, list: "ListBusinessCalendars", rows: "data", key: "key",
+			name: sectionCalendars, list: "ListBusinessCalendars", rows: "data", key: "key",
 			attributes: []string{"name", "zone", "hours", "holidays"},
 			create:     "DefineBusinessCalendar", change: "DefineBusinessCalendar", remove: "DeleteBusinessCalendar",
 			locate: "key", locateFrom: "key", changeable: []string{"name", "zone", "hours", "holidays"}, whole: true,
@@ -306,6 +300,7 @@ func structureRows(answer map[string]any) []any {
 			"setting": string(name), "source": sources[string(name)], settingValueField: values[string(name)],
 		})
 	}
+	rows = withLadder(rows, values)
 	locks, _ := structure["locks"].(map[string]any)
 	var own []any
 	for _, key := range sortedKeysOf(locks) {
@@ -364,6 +359,9 @@ func structureOps(change domain.BlockChange, _ map[string]any) ([]operation, err
 	if _, has := change.After[presetIDAttribute]; has {
 		return nil, refused("config.attribute_unknown", path+"."+presetIDAttribute, nil)
 	}
+	if change.Key == structureLadder {
+		return []operation{{UseCase: "SetWorkspaceStructure", Path: path, Input: ladderInput(change)}}, nil
+	}
 	if _, err := work.ParseStructureSetting(change.Key); err != nil {
 		return nil, refused("config.key_unknown", change.Path(), nil)
 	}
@@ -395,6 +393,9 @@ func (s section) blockOperations(change domain.BlockChange, row map[string]any) 
 	switch change.Op {
 	case domain.OpAdd:
 		in := usecase.Input{s.key: change.Key}
+		for name, value := range s.createScope {
+			in[name] = value
+		}
 		var later []operation
 		for _, attribute := range change.Fields {
 			if useCase, held := s.separate[attribute]; held {

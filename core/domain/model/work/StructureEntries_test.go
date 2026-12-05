@@ -39,10 +39,10 @@ func TestAnActivityUnderAHiddenWorkPackageIsHiddenThoughItsTypeIsOffered(t *test
 	offered := NewOffered(bound, EffectiveStructure{Values: StructureValues{
 		Levels: []Level{{Type: ItemTask}, {Type: ItemActivity}},
 	}})
-	if offered.Hidden(ItemActivity, []ItemType{ItemTask}).Level {
+	if offered.Hidden(ItemActivity, "", []ItemType{ItemTask}).Level {
 		t.Error("an activity directly under a task is hidden")
 	}
-	if !offered.Hidden(ItemActivity, []ItemType{ItemWorkPackage, ItemTask}).Level {
+	if !offered.Hidden(ItemActivity, "", []ItemType{ItemWorkPackage, ItemTask}).Level {
 		t.Error("an activity under a work package is shown although the work package is hidden")
 	}
 }
@@ -62,7 +62,7 @@ func listOffered(t *testing.T) (Offered, StructureBound) {
 func TestAHiddenValueIsRefusedAsHiddenAndAMissingOneAsUnsupported(t *testing.T) {
 	offered, bound := listOffered(t)
 	task, _ := bound.Profile(ItemTask)
-	narrowed := offered.Narrow(task)
+	narrowed := offered.Narrow(task, "")
 
 	err := narrowed.Require(CapabilityDueDate, "/due_at")
 	var refusal *shared.Error
@@ -77,7 +77,7 @@ func TestAHiddenValueIsRefusedAsHiddenAndAMissingOneAsUnsupported(t *testing.T) 
 	}
 
 	activity, _ := bound.Profile(ItemActivity)
-	err = offered.Narrow(activity).Require(CapabilityNotes, "/notes")
+	err = offered.Narrow(activity, "").Require(CapabilityNotes, "/notes")
 	if !errors.As(err, &refusal) || refusal.DetailCode != "items.capability_not_supported" {
 		t.Errorf("notes on an activity answered %v, want the installation's items.capability_not_supported", err)
 	}
@@ -91,10 +91,10 @@ func TestCompletionIsNeverHidden(t *testing.T) {
 	}
 	offered := NewOffered(bound, EffectiveStructure{Values: values})
 	task, _ := bound.Profile(ItemTask)
-	if err := offered.Narrow(task).Require(CapabilityCompletion, "/completion"); err != nil {
+	if err := offered.Narrow(task, "").Require(CapabilityCompletion, "/completion"); err != nil {
 		t.Errorf("completion refused: %v", err)
 	}
-	if slices.Contains(offered.Hidden(ItemTask, nil).Capabilities, CapabilityCompletion) {
+	if slices.Contains(offered.Hidden(ItemTask, "", nil).Capabilities, CapabilityCompletion) {
 		t.Error("completion is marked hidden")
 	}
 }
@@ -108,12 +108,12 @@ func TestTheHistoryFormIgnoresTheStructure(t *testing.T) {
 		Fields: map[ItemType]LevelFields{ItemTask: {Capabilities: []Capability{CapabilityCompletion}}},
 	}
 	task, _ := bound.Profile(ItemTask)
-	narrowed := NewOffered(bound, EffectiveStructure{Values: values}).Narrow(task)
+	narrowed := NewOffered(bound, EffectiveStructure{Values: values}).Narrow(task, "")
 	if narrowed.HistoryIsCompact() {
 		t.Error("a task's history turned compact under a narrower structure")
 	}
 	activity, _ := bound.Profile(ItemActivity)
-	if !OfferedByBound(bound).Narrow(activity).HistoryIsCompact() {
+	if !OfferedByBound(bound).Narrow(activity, "").HistoryIsCompact() {
 		t.Error("an activity's history is no longer compact")
 	}
 }
@@ -122,7 +122,7 @@ func TestTheBoundOffersEverything(t *testing.T) {
 	bound := testBound()
 	offered := OfferedByBound(bound)
 	for _, itemType := range bound.Types() {
-		got := offered.Hidden(itemType, []ItemType{ItemWorkPackage, ItemTask})
+		got := offered.Hidden(itemType, "", []ItemType{ItemWorkPackage, ItemTask})
 		if got.Level || len(got.Capabilities) != 0 {
 			t.Errorf("%s: the bound hides %+v", itemType, got)
 		}
@@ -182,7 +182,7 @@ func TestCountedTypesAnswerWhatHiddenAnswers(t *testing.T) {
 				for _, itemType := range chain {
 					shown = shown && slices.Contains(counted, itemType)
 				}
-				if hidden := offered.Hidden(chain[0], chain[1:]).Level; hidden == shown {
+				if hidden := offered.Hidden(chain[0], "", chain[1:]).Level; hidden == shown {
 					t.Errorf("levels %v, chain %v: Hidden says %v, Counted shows %v", levels, chain, hidden, shown)
 				}
 			}
@@ -210,5 +210,45 @@ func TestWhatLiesBelowIsHiddenWhereAnyTypeOnTheWayIs(t *testing.T) {
 				t.Errorf("HidesAnyOf(%v) = %v, want %v", tc.types, got, tc.want)
 			}
 		})
+	}
+}
+
+// D-4 at the gate: an entry's fields and entry types are read by its level, a system level by its
+// shape and a level of the workspace's own by its key; an own level the value leaves unsaid carries
+// its shape's fields but never takes its shape's list of types.
+func TestAnEntrysFieldsAndTypesAreReadByItsLevel(t *testing.T) {
+	bound := testBound()
+	values := StructureValues{
+		Levels: []Level{{Type: ItemTask, Key: "epic"}, {Type: ItemTask, Key: "task"}},
+		Fields: map[ItemType]LevelFields{
+			ItemTask: {Capabilities: []Capability{CapabilityCompletion}},
+			"epic":   {Capabilities: []Capability{CapabilityCompletion, CapabilityDueDate}},
+		},
+		EntryTypes: map[ItemType][]string{ItemTask: {"chore"}, "epic": {"initiative"}},
+	}
+	offered := NewOffered(bound, EffectiveStructure{Values: values})
+	task, _ := bound.Profile(ItemTask)
+	for _, tc := range []struct {
+		level    string
+		dueDate  bool
+		types    []string
+		dueShown bool
+	}{
+		{"epic", true, []string{"initiative"}, true},
+		{"", false, []string{"chore"}, false},
+		{"task", false, []string{"chore"}, false},
+		{"story", false, nil, false},
+	} {
+		carries := offered.Narrow(task, tc.level).Require(CapabilityDueDate, "/due_at") == nil
+		if carries != tc.dueDate {
+			t.Errorf("level %q carries a due date: %v", tc.level, carries)
+		}
+		if got := offered.EntryTypesOn(ItemTask, tc.level); !slices.Equal(got, tc.types) {
+			t.Errorf("level %q offers the types %v", tc.level, got)
+		}
+		hidden := slices.Contains(offered.Hidden(ItemTask, tc.level, nil).Capabilities, CapabilityDueDate)
+		if hidden == tc.dueShown {
+			t.Errorf("level %q marks the due date hidden: %v", tc.level, hidden)
+		}
 	}
 }

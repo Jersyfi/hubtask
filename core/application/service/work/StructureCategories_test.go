@@ -139,6 +139,28 @@ func TestTheWorkspaceNamesNoCategories(t *testing.T) {
 	}
 }
 
+func TestARungsOwnPluralIsStoredAndAnswered(t *testing.T) {
+	h := categoriesHarness(t)
+	out, err := h.invoke(t, usecase.Input{
+		"container_id": collectionID.String(),
+		"settings": map[string]any{"ladder": []any{map[string]any{
+			"key": "task", "shape": "TASK", "name": "Teilaufgabe", "plural_name": " Teilaufgaben ", "board": true,
+		}}},
+	})
+	if err != nil {
+		t.Fatalf("naming: %v", err)
+	}
+	if got := h.containers.stored[collectionID].Structure.Values.Levels[0].PluralName; got != "Teilaufgaben" {
+		t.Errorf("stored %q", got)
+	}
+	structure, _ := out["structure"].(map[string]any)
+	settings, _ := structure["settings"].(map[string]any)
+	ladder, _ := settings["ladder"].([]any)
+	if rung, _ := ladder[0].(map[string]any); rung["plural_name"] != "Teilaufgaben" {
+		t.Errorf("answered %v", ladder)
+	}
+}
+
 func TestADoneSectionsNameIsStoredAndAnswered(t *testing.T) {
 	h := categoriesHarness(t)
 	out, err := h.invoke(t, usecase.Input{

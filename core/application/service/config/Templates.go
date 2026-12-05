@@ -6,6 +6,7 @@ package config
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,6 +57,9 @@ func (d Desk) provenance(ctx context.Context, actor appshared.ActorContext, labe
 			return taken{}, err
 		}
 	}
+	if err := requireRelease(ctx, d.releaseGate(), template); err != nil {
+		return taken{}, err
+	}
 	switch {
 	case !collection.IsZero():
 		if !template.ForCollections() {
@@ -65,6 +69,43 @@ func (d Desk) provenance(ctx context.Context, actor appshared.ActorContext, labe
 		return taken{}, refused("config.template_not_for_hubs", "/template", map[string]string{"template": label})
 	}
 	return taken{label: template.Provenance(), template: &template, hub: hub, collection: collection}, nil
+}
+
+// releaseGate answers whether a template version is one every server can take: one that needs
+// no migration, or one the compatibility floor reached (data.md §7). Asked once per migration a
+// call meets; without the port nothing that needs one is reached.
+func (d Desk) releaseGate() func(context.Context, domain.Template) (bool, error) {
+	reached := map[int]bool{}
+	return func(ctx context.Context, t domain.Template) (bool, error) {
+		if t.RequiresFloor <= 0 {
+			return true, nil
+		}
+		if d.Floor == nil {
+			return false, nil
+		}
+		if known, asked := reached[t.RequiresFloor]; asked {
+			return known, nil
+		}
+		ok, err := d.Floor.Reached(ctx, int64(t.RequiresFloor))
+		if err != nil {
+			return false, err
+		}
+		reached[t.RequiresFloor] = ok
+		return ok, nil
+	}
+}
+
+// requireRelease refuses a template version named by its key and version that waits for the
+// release gate.
+func requireRelease(ctx context.Context, reaches func(context.Context, domain.Template) (bool, error), t domain.Template) error {
+	ready, err := reaches(ctx, t)
+	if err != nil {
+		return err
+	}
+	if !ready {
+		return shared.ErrConflict.WithDetail("levels.release_incomplete")
+	}
+	return nil
 }
 
 // record keeps the template version taken, with its document then: the base of the next upgrade.
@@ -90,6 +131,10 @@ func TemplateOutput(t domain.Template, taken *domain.TemplateUse) usecase.Output
 		"key": t.Key, "version": t.Version, "name": t.Name, "origin": string(t.Origin),
 		"provenance": t.Provenance(), "document": documentMap(t.Document), "created_at": t.CreatedAt,
 		"taken_version": nil, "update_available": false, "hub_document": nil, "collection_document": nil,
+		"requires_floor": nil, "update_waiting": false,
+	}
+	if t.RequiresFloor > 0 {
+		out["requires_floor"] = t.RequiresFloor
 	}
 	if t.ForHubs() {
 		out["hub_document"] = documentMap(t.Hub)
@@ -134,7 +179,8 @@ func (h ListConfigTemplates) Descriptor() usecase.Descriptor {
 			"Hubtask's own document templates (itil_service_desk). With hub_id, the templates a hub can take - " +
 			"those with a hub part - with the version that hub took; with collection_id, those with a " +
 			"collection part, with the version that collection took, and whether the workspace has to take " +
-			"the template's workspace part first.",
+			"the template's workspace part first. A version that needs a newer release than every server " +
+			"runs waits: the version before it is listed with update_waiting.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  scopeRead,
 		ReadOnly:    true,
@@ -176,12 +222,22 @@ func (h ListConfigTemplates) Descriptor() usecase.Descriptor {
 					}
 				}
 				newest := map[string]domain.Template{}
+				waiting := map[string]bool{}
 				var order []string
 				presets, err := h.Desk.presetTemplates(ctx, actor)
 				if err != nil {
 					return err
 				}
+				reaches := h.Desk.releaseGate()
 				for _, t := range append(presets, templates...) {
+					ready, err := reaches(ctx, t)
+					if err != nil {
+						return err
+					}
+					if !ready {
+						waiting[t.Key] = true
+						continue
+					}
 					held, seen := newest[t.Key]
 					if !seen {
 						order = append(order, t.Key)
@@ -197,6 +253,7 @@ func (h ListConfigTemplates) Descriptor() usecase.Descriptor {
 					shown := newest[key]
 					shown.Document = resolvedGoalSets(shown.Document, h.Desk.Clock.Now().UTC())
 					row := TemplateOutput(shown, byKey[key])
+					row["update_waiting"] = waiting[key]
 					if !place.IsZero() {
 						row["workspace_first"] = len(newest[key].Document) > 0 &&
 							!slices.ContainsFunc(workspace, func(u domain.TemplateUse) bool { return u.TemplateKey == key })
@@ -406,7 +463,9 @@ func (h PlanConfigTemplate) Descriptor() usecase.Descriptor {
 			"left unless named in take. Answers the changes, the document to apply and its plan; " +
 			"ApplyConfig with template set applies it and records the provenance. With hub_id, the template's " +
 			"hub part against that hub's own document, once the workspace took the template's own part; with " +
-			"collection_id, its collection part under that collection's handle, planned as the collection's hub's document.",
+			"collection_id, its collection part under that collection's handle, planned as the collection's hub's document. " +
+			"Without version, the newest version every server can take; a version that waits for every server " +
+			"to run this release is refused levels.release_incomplete.",
 		SideEffects: "None.",
 		TokenScope:  scopePlan,
 		ReadOnly:    true,
@@ -418,6 +477,7 @@ func (h PlanConfigTemplate) Descriptor() usecase.Descriptor {
 			{Name: "take", Kind: usecase.KindList, Description: "Key paths of the upgrade's changes to take; omitted takes every TAKE and leaves every CONFLICT."},
 			{Name: "answers", Kind: usecase.KindObject, Description: "The template's questions answered, by key: an answer takes the place of its mark, an open question its default; a block naming an open question with no default is left out."},
 			{Name: "samples", Kind: usecase.KindBool, Description: "True takes the template's sample entries into the hub, marked; only when the hub first takes the template, since an upgrade neither adds nor removes them."},
+			{Name: "add_only", Kind: usecase.KindBool, Description: "True adds what the place lacks and overwrites nothing: a change to a value the place has, or a removal, is left out and answered KEPT; a product it switches on is added, and at a hub an option it switches on."},
 		},
 		Audit:    usecase.AuditDeclaration{Action: PlannedAction, TargetType: target, Severity: audit.SeverityInfo},
 		Activity: usecase.ActivityDeclaration{Exempt: "a plan changes nothing."},
@@ -437,7 +497,9 @@ func (h PlanConfigTemplate) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			return h.Desk.planTemplate(ctx, actor, hub, collection, in.String("key"), in.Int("version"), take, answers, in.Bool("samples"))
+			return h.Desk.planTemplate(ctx, actor, hub, collection, in.String("key"), in.Int("version"), take, answers, templatePlanOptions{
+				samples: in.Bool("samples"), addOnly: in.Bool("add_only"),
+			})
 		}),
 	}
 }
@@ -494,7 +556,10 @@ func (d Desk) namingLocale(ctx context.Context, actor appshared.ActorContext) (s
 	return actor.NamingLocale(workspace.DefaultLocale), nil
 }
 
-func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hub, collection shared.ID, key string, version int, take []string, answers map[string]string, samples bool) (usecase.Output, error) {
+// templatePlanOptions are a template plan's switches: its samples, and whether it only adds.
+type templatePlanOptions struct{ samples, addOnly bool }
+
+func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hub, collection shared.ID, key string, version int, take []string, answers map[string]string, options templatePlanOptions) (usecase.Output, error) {
 	var out usecase.Output
 	err := d.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		templates, err := d.Store.ListTemplates(ctx)
@@ -506,14 +571,32 @@ func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hu
 			return err
 		}
 		templates = append(presets, templates...)
+		reaches := d.releaseGate()
 		var chosen *domain.Template
 		for i, t := range templates {
-			if t.Key == key && (version == 0 && (chosen == nil || t.Version > chosen.Version) || t.Version == version) {
+			if t.Key != key {
+				continue
+			}
+			if t.Version == version {
+				chosen = &templates[i]
+				break
+			}
+			if version != 0 || chosen != nil && t.Version <= chosen.Version {
+				continue
+			}
+			ready, err := reaches(ctx, t)
+			if err != nil {
+				return err
+			}
+			if ready {
 				chosen = &templates[i]
 			}
 		}
 		if chosen == nil {
 			return domain.ErrTemplateUnknown(key)
+		}
+		if err := requireRelease(ctx, reaches, *chosen); err != nil {
+			return err
 		}
 		locale, err := d.namingLocale(ctx, actor)
 		if err != nil {
@@ -544,12 +627,15 @@ func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hu
 		if document, err = d.answered(ctx, actor, *chosen, document, answers); err != nil {
 			return err
 		}
+		if hub.IsZero() && collection.IsZero() {
+			document = placedByLadder(document, now, chosen.Document, chosen.Hub)
+		}
 		// The samples are offered once, to a hub taking the template: an upgrade that compared
 		// them would trash the entries a person had started to try the flow on.
 		// Its pages come with the first take alone, for the same reason: the guide is the hub's
 		// to rewrite from then on.
 		takenBefore := slices.ContainsFunc(uses, func(u domain.TemplateUse) bool { return u.TemplateKey == key })
-		if !samples || takenBefore {
+		if !options.samples || takenBefore {
 			document = withoutSamples(document)
 		}
 		if takenBefore {
@@ -578,6 +664,11 @@ func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hu
 				base = took
 			}
 			base = withoutGoalSets(withoutTemplatePages(withoutSamples(base)))
+			if !hub.IsZero() {
+				if base, err = d.withGivenOptions(ctx, actor, base, now.Document, document); err != nil {
+					return err
+				}
+			}
 			changes := domain.ThreeWay(base, now.Document, document)
 			for _, change := range changes {
 				upgrades = append(upgrades, usecase.Output{
@@ -587,8 +678,25 @@ func (d Desk) planTemplate(ctx context.Context, actor appshared.ActorContext, hu
 			}
 			document = domain.UpgradeDocument(changes, take)
 		}
+		if options.addOnly {
+			var kept []usecase.Output
+			document, kept = addedOnly(d.planOf(now, document, domain.ModeMerge).Changes, document, !hub.IsZero())
+			upgrades = append(upgrades, kept...)
+		}
 		p := d.planOf(now, document, domain.ModeMerge)
+		relevel, err := d.relevelOf(ctx, actor, &p)
+		if err != nil {
+			return err
+		}
 		out = PlanOutput(p)
+		out["relevel"] = relevel
+		adds := []usecase.Output{}
+		for _, change := range p.Changes {
+			if change.Op == domain.OpAdd {
+				adds = append(adds, usecase.Output{"section": change.Section, "key": change.Key})
+			}
+		}
+		out["adds"] = adds
 		out["template"] = chosen.Provenance()
 		out["hub_id"] = nil
 		if !hub.IsZero() {
@@ -643,4 +751,275 @@ func (t TakenTemplates) TemplatesTaken(ctx context.Context, place shared.ID) ([]
 		keys = append(keys, use.TemplateKey)
 	}
 	return keys, nil
+}
+
+// Bundles names, per product, the template@version whose applied part switched it on at a hub or,
+// with a zero place, at the workspace (contract §10, ModuleState.bundle): the latest such part,
+// read from the recorded use, unless a later use switched it OFF or INHERIT. A use records the
+// template's document, the base of its next upgrade, so whether its apply wrote such a switch or
+// add_only kept the place's is read from the version that apply left. A switch made by hand is
+// not in the uses, so it is not seen here. It authorises nothing, as TemplatesTaken.
+func (t TakenTemplates) Bundles(ctx context.Context, place shared.ID) (map[module.Key]string, error) {
+	uses, err := t.Store.TemplateUses(ctx, place)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(uses, func(a, b domain.TemplateUse) int { return a.At.Compare(b.At) })
+	bundles := map[module.Key]string{}
+	for _, use := range uses {
+		label := domain.Provenance(use.TemplateKey, use.Version)
+		var left domain.Document
+		for name, block := range use.Document[sectionModules] {
+			key, err := module.Parse(strings.ToUpper(name))
+			if err != nil {
+				continue
+			}
+			switch state := text(block[switchAttribute]); state {
+			case "ON":
+				bundles[key] = label
+			case "OFF", "INHERIT":
+				if _, named := bundles[key]; !named {
+					continue
+				}
+				if left == nil {
+					if left, err = t.leftBy(ctx, place, label); err != nil {
+						return nil, err
+					}
+				}
+				if wrote, read := left[sectionModules][name]; !read || text(wrote[switchAttribute]) == state {
+					delete(bundles, key)
+				}
+			}
+		}
+	}
+	return bundles, nil
+}
+
+// leftBy is the place's document as the latest apply that took the template version left it;
+// an empty document where no version records one, so the use's own switch is taken as written.
+func (t TakenTemplates) leftBy(ctx context.Context, place shared.ID, label string) (domain.Document, error) {
+	const page = 50
+	before := 0
+	for {
+		versions, err := t.Store.List(ctx, place, before, page)
+		if err != nil {
+			return nil, err
+		}
+		for _, version := range versions {
+			if version.Template == label {
+				revision, err := t.Store.Find(ctx, version.Version)
+				if err != nil {
+					return nil, err
+				}
+				return revision.Document, nil
+			}
+			before = version.Version
+		}
+		if len(versions) < page {
+			return domain.Document{}, nil
+		}
+	}
+}
+
+// addedOnly is a bundle's document that adds what the place lacks and overwrites nothing (concept
+// §7.8): each value the place has goes back to the place's own and its change is answered KEPT,
+// and nothing is removed. Switching a product on adds it, so that change stays.
+func addedOnly(changes []domain.BlockChange, document domain.Document, atHub bool) (domain.Document, []usecase.Output) {
+	out := domain.Document{}
+	for name, section := range document {
+		out[name] = maps.Clone(section)
+	}
+	var kept []usecase.Output
+	for _, change := range changes {
+		keep := func() {
+			kept = append(kept, usecase.Output{
+				"path": change.Path(), "state": string(domain.UpgradeKept), "removed": change.Op == domain.OpRemove,
+				"base": nil, "ours": blockOrNil(change.Before), "theirs": blockOrNil(change.After),
+			})
+		}
+		switch {
+		case change.Op == domain.OpAdd:
+		case change.Op == domain.OpRemove:
+			delete(out[change.Section], change.Key)
+			keep()
+		case change.Section == sectionModules:
+			block, overwrites := moduleAddedOnly(change, atHub)
+			out[change.Section][change.Key] = block
+			if overwrites {
+				keep()
+			}
+		default:
+			block := maps.Clone(out[change.Section][change.Key])
+			overwrites := false
+			for _, field := range change.Fields {
+				if had, held := change.Before[field]; held && had != nil {
+					block[field] = had
+					overwrites = true
+				}
+			}
+			if overwrites {
+				out[change.Section][change.Key] = block
+				keep()
+			}
+		}
+	}
+	return out, kept
+}
+
+// moduleAddedOnly is a module's block that adds what the place lacks: a switch ON
+// stays, another switch goes back to the place's own, and the options are the place's with only
+// those it lacks added - at a hub also those the template switches on, which hide nothing and
+// which its parts need at the apply (a ladder of own levels, Own levels). It reports whether the
+// template set anything the place has differently.
+func moduleAddedOnly(change domain.BlockChange, atHub bool) (domain.Block, bool) {
+	block := maps.Clone(change.After)
+	overwrites := false
+	if had, held := change.Before[switchAttribute]; held && had != nil && slices.Contains(change.Fields, switchAttribute) &&
+		text(change.After[switchAttribute]) != "ON" {
+		block[switchAttribute] = had
+		overwrites = true
+	}
+	before, _ := change.Before[optionsAttribute].(map[string]any)
+	after, _ := change.After[optionsAttribute].(map[string]any)
+	options := maps.Clone(before)
+	if options == nil {
+		options = map[string]any{}
+	}
+	for key, value := range after {
+		if had, held := before[key]; held && (!atHub || text(value) != module.ValueOn) {
+			overwrites = overwrites || text(had) != text(value)
+			continue
+		}
+		options[key] = value
+	}
+	delete(block, optionsAttribute)
+	if len(options) > 0 {
+		block[optionsAttribute] = options
+	}
+	return block, overwrites
+}
+
+// relevelOf answers what the plan's ladder writes do with the levels they leave out where entries
+// stand (contract §10): each write's own structure preview, asked with the same input, so the
+// plan shows what the apply does - removed_levels as the template names it, every other level
+// hidden. A Move to the preview refuses (links.part_of_level, levels.move_refuses_children)
+// refuses the plan. The levels the plan creates are previewed as made.
+func (d Desk) relevelOf(ctx context.Context, actor appshared.ActorContext, p *plan) ([]usecase.Output, error) {
+	out := []usecase.Output{}
+	if len(p.Refusals) > 0 {
+		return out, nil
+	}
+	planned := plannedLevels(p)
+	previews := map[string]string{
+		"SetContainerStructure": previewContainerStructure, "SetWorkspaceStructure": previewWorkspaceStructure,
+	}
+	index := map[string]int{}
+	var entries []int
+	for _, op := range p.Ops {
+		settings, _ := op.Input["settings"].(map[string]any)
+		if _, ladder := settings[structureLadder]; !ladder || previews[op.UseCase] == "" {
+			continue
+		}
+		in := maps.Clone(op.Input)
+		if len(planned) > 0 {
+			in["planned_levels"] = planned
+		}
+		answer, err := d.preview(ctx, previews[op.UseCase], actor, in)
+		if err != nil {
+			if withheld(err) {
+				continue
+			}
+			p.Refusals = append(p.Refusals, fieldsOf(err, op.Path)...)
+			p.Hash = ""
+			continue
+		}
+		normal, err := normalise(map[string]any(answer))
+		if err != nil {
+			return nil, err
+		}
+		preview, _ := normal.(map[string]any)
+		lines, _ := preview["relevel"].([]any)
+		for _, raw := range lines {
+			line, _ := raw.(map[string]any)
+			from, to := text(line["from"]), line["to"]
+			key := from + "\x00" + text(to)
+			i, held := index[key]
+			if !held {
+				i, index[key] = len(out), len(out)
+				out, entries = append(out, usecase.Output{"from": from, "to": to}), append(entries, 0)
+			}
+			entries[i] += whole(line["entries"])
+		}
+	}
+	for i := range out {
+		out[i]["entries"] = entries[i]
+	}
+	return out, nil
+}
+
+// withGivenOptions counts a hub's option as the base's where the base names none and the hub holds
+// it at the standard set's value, or the newer version switches it on. Switching a product on at a
+// hub stores each option's value there (levels application.md §3.2): the set the hub was given, not
+// a change of its own; and an option switched on hides nothing, as a bundle adds a product it
+// switches on (configuration.md §8). Otherwise a newer version's options were a conflict, left out
+// by default, and its ladder refused for want of Own levels.
+func (d Desk) withGivenOptions(
+	ctx context.Context, actor appshared.ActorContext, base, ours, theirs domain.Document,
+) (domain.Document, error) {
+	listed, err := d.Catalogue.Invoke(ctx, "ListModules", actor, usecase.Input{})
+	if err != nil {
+		return nil, err
+	}
+	plain, err := normalise(listed)
+	if err != nil {
+		return nil, err
+	}
+	answer, _ := plain.(map[string]any)
+	standard := map[string]string{}
+	rows, _ := answer["modules"].([]any)
+	for _, raw := range rows {
+		row, _ := raw.(map[string]any)
+		options, _ := row[optionsAttribute].([]any)
+		for _, each := range options {
+			option, _ := each.(map[string]any)
+			value := module.ValueOff
+			if text(option["value"]) == module.ValueOn {
+				value = module.ValueOn
+			}
+			standard[strings.ToLower(text(row["module"]))+"."+text(option["option"])] = value
+		}
+	}
+	out, cloned := base, false
+	for key, block := range ours[sectionModules] {
+		held, _ := block[optionsAttribute].(map[string]any)
+		before, _ := base[sectionModules][key][optionsAttribute].(map[string]any)
+		wanted, _ := theirs[sectionModules][key][optionsAttribute].(map[string]any)
+		given := maps.Clone(before)
+		for option, value := range held {
+			_, named := before[option]
+			if !named && (standard[key+"."+option] == text(value) || text(wanted[option]) == module.ValueOn) {
+				if given == nil {
+					given = map[string]any{}
+				}
+				given[option] = value
+			}
+		}
+		if len(given) == len(before) {
+			continue
+		}
+		if !cloned {
+			out, cloned = maps.Clone(base), true
+			out[sectionModules] = maps.Clone(base[sectionModules])
+			if out[sectionModules] == nil {
+				out[sectionModules] = domain.Section{}
+			}
+		}
+		with := maps.Clone(out[sectionModules][key])
+		if with == nil {
+			with = domain.Block{}
+		}
+		with[optionsAttribute] = given
+		out[sectionModules][key] = with
+	}
+	return out, nil
 }

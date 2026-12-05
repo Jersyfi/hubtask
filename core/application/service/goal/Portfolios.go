@@ -12,6 +12,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/goal"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -256,7 +257,9 @@ type ListPortfolios struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h ListPortfolios) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListPortfoliosName, Permission: service.PermissionRead, ReadOnly: true,
+		Name:              ListPortfoliosName,
+		Option:            module.Portfolios,
+		JudgedAtWorkspace: "the workspace's portfolios, across hubs.", Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "The workspace's portfolios by name, nested by parent_id, each with its projects the caller " +
 			"may read, their dates and health. Needs READ at the workspace.",
 		SideEffects: "None. Reads only.", TokenScope: itemsRead,
@@ -297,7 +300,9 @@ type ReadPortfolio struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h ReadPortfolio) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadPortfolioName, Permission: service.PermissionRead, ReadOnly: true,
+		Name:              ReadPortfolioName,
+		Option:            module.Portfolios,
+		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "One portfolio as a table: each project the caller may read with its dates, health, how many " +
 			"entries it holds and how many are completed, as the caller's own query counts them; the " +
 			"portfolio's progress over them; its latest status update; and, for a caller who manages costs " +
@@ -438,7 +443,9 @@ type CreatePortfolio struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h CreatePortfolio) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: CreatePortfolioName, Permission: service.PermissionWriteItems,
+		Name:              CreatePortfolioName,
+		Option:            module.Portfolios,
+		JudgedAtWorkspace: "a portfolio is made for the workspace and names no hub.", Permission: service.PermissionWriteItems,
 		Summary: "Creates a portfolio of hubs and collections the caller may read, with dates and health per " +
 			"project and an optional parent portfolio. Needs WRITE_ITEMS at the workspace.",
 		SideEffects: "Writes the portfolio and an audit entry.", TokenScope: itemsWrite, Input: portfolioInput,
@@ -491,7 +498,9 @@ func (h UpdatePortfolio) Descriptor() usecase.Descriptor {
 		{Name: "expected_version", Kind: usecase.KindAny, Required: true, CallerOnly: true, Description: "The version read."},
 	}, portfolioInput...)
 	return descriptor(usecase.Descriptor{
-		Name: UpdatePortfolioName, Permission: service.PermissionWriteItems,
+		Name:              UpdatePortfolioName,
+		Option:            module.Portfolios,
+		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Replaces a portfolio's name, description, owner, parent, health and projects, held to the " +
 			"version read; a project the caller may not read is kept as it was. Needs WRITE_ITEMS at the workspace.",
 		SideEffects: "Writes the portfolio and an audit entry.", TokenScope: itemsWrite, Input: input,
@@ -577,7 +586,9 @@ type DeletePortfolio struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h DeletePortfolio) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DeletePortfolioName, Permission: service.PermissionWriteItems, Destructive: true,
+		Name:              DeletePortfolioName,
+		Option:            module.Portfolios,
+		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems, Destructive: true,
 		Summary: "Deletes a portfolio and its status updates, held to the version read; the portfolios in it " +
 			"move up to its parent, and its hubs and collections stay. Needs WRITE_ITEMS at the workspace.",
 		SideEffects: "Deletes the portfolio and writes an audit entry.", TokenScope: itemsWrite,
@@ -647,7 +658,9 @@ type ReportPortfolioStatus struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h ReportPortfolioStatus) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReportPortfolioStatusName, Permission: service.PermissionWriteItems,
+		Name:              ReportPortfolioStatusName,
+		Option:            module.Portfolios,
+		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Writes a portfolio's status update - ON_TRACK, AT_RISK or OFF_TRACK and a summary of at most " +
 			"10000 characters -, which becomes the portfolio's health. Kept as history. Needs WRITE_ITEMS at the workspace.",
 		SideEffects: "Writes the update, sets the portfolio's health and writes an audit entry.", TokenScope: itemsWrite,
@@ -702,7 +715,9 @@ type ListPortfolioUpdates struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h ListPortfolioUpdates) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListPortfolioUpdatesName, Permission: service.PermissionRead, ReadOnly: true,
+		Name:              ListPortfolioUpdatesName,
+		Option:            module.Portfolios,
+		JudgedAtWorkspace: "names a portfolio, which the gate does not locate: judged at the workspace.", Permission: service.PermissionRead, ReadOnly: true,
 		Summary:     "A portfolio's status updates, the latest first, at most 200. Needs READ at the workspace.",
 		SideEffects: "None. Reads only.", TokenScope: itemsRead,
 		Input: []usecase.Field{{Name: "portfolio_id", Kind: usecase.KindID, Required: true, Description: "The portfolio."}},

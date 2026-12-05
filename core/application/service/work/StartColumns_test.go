@@ -232,3 +232,43 @@ func TestTheStartingColumnsFollowTheAccountElseTheWorkspace(t *testing.T) {
 		})
 	}
 }
+
+// A template maps its workflows to its own types (story, bug), not to the system task: the new
+// board's columns show the statuses of the board level's types, each status once, so the stories
+// stand in the columns (#s5).
+func TestABoardLevelsTypesWorkflowsGiveTheNewColumnsTheirStatuses(t *testing.T) {
+	h := newHarness()
+	store := &startedColumns{}
+	shown := &mapping{}
+	h.handler.Buckets, h.handler.Workspaces, h.handler.Renderer = store, workspaces{locale: "de"}, echoRenderer{}
+	h.handler.Statuses = shown
+	triage := reviewWorkflow()
+	triage.Key, triage.Published.Statuses = "triage", []domain.WorkflowStatus{
+		{Key: "todo", Name: "To do", Category: domain.CategoryTodo},
+		{Key: "fixing", Name: "Fixing", Category: domain.CategoryInProgress},
+		{Key: "done", Name: "Done", Category: domain.CategoryDone},
+	}
+	h.handler.Workflow = WorkflowGate{Workflows: &workflowStore{
+		rows: []domain.Workflow{reviewWorkflow(), triage},
+		schemes: []domain.WorkflowScheme{
+			{ContainerID: hubID, EntryType: "story", WorkflowKey: "review"},
+			{ContainerID: hubID, EntryType: "bug", WorkflowKey: "triage"},
+		},
+	}}
+	values := boardOn(domain.ViewKanban)
+	values.Levels = []domain.Level{{Key: "epics", Type: domain.ItemTask}, {Type: domain.ItemTask, Board: true}}
+	values.EntryTypes = map[domain.ItemType][]string{domain.ItemTask: {"story", "bug"}}
+
+	if err := h.handler.startColumns(context.Background(), collectionUnder(), actor(), structured(values), now); err != nil {
+		t.Fatalf("starting the columns: %v", err)
+	}
+	want := []string{"todo", "review", "done", "rejected", "fixing"}
+	if len(shown.rows) != len(want) || len(store.inserted) != len(want) {
+		t.Fatalf("%d columns and %d mapped, want one per status of %v", len(store.inserted), len(shown.rows), want)
+	}
+	for i, status := range want {
+		if shown.rows[i].Status != status || shown.rows[i].BucketID != store.inserted[i].ID {
+			t.Errorf("column %d shows %+v, want %s", i, shown.rows[i], status)
+		}
+	}
+}

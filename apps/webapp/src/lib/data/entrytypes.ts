@@ -112,12 +112,16 @@ export function childTypes(types: readonly EntryType[], level: string, listed: r
   return levelTypes(types, below).filter((type) => !type.archived || listed.includes(type.key));
 }
 
-/** The icons the administration offers a type, from the design system's set. */
+/**
+ * The icons the administration offers a type and a level, from the design system's set. Every icon a
+ * shipped template names is among them, or a level would be drawn by its shape's mark (a test holds it).
+ */
 export const TYPE_ICONS: readonly IconName[] = [
   'tag', 'task', 'work-package', 'activity', 'square-check', 'star', 'flag', 'zap', 'lightbulb',
   'rocket', 'wrench', 'hammer', 'code', 'git-branch', 'shield', 'lock', 'key', 'circle-alert',
   'triangle-alert', 'file-text', 'book-open', 'briefcase', 'calendar', 'mail', 'inbox', 'user',
   'users', 'globe', 'house', 'heart', 'gift', 'shopping-cart', 'wallet', 'sparkles',
+  'compass', 'layers', 'box', 'list', 'search',
 ];
 
 /** Every type of a level as the administration lists it - archived ones included, last. */

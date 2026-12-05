@@ -89,7 +89,8 @@ func TestAProjectBecomesACollectionWithItsTypesAndWorkflow(t *testing.T) {
 	for _, record := range result.Records["entry_types"] {
 		types[record.Data["key"].(string)] = record.Data["level"].(string)
 	}
-	want := map[string]string{"epic": "TASK", "bug": "TASK", "story": "TASK", "sub_task": "WORK_PACKAGE"}
+	// The bug stands under its epic, so its type is the bug's at the work package's level.
+	want := map[string]string{"epic": "TASK", "bug_work_package": "WORK_PACKAGE", "story": "TASK", "sub_task": "WORK_PACKAGE"}
 	for key, level := range want {
 		if types[key] != level {
 			t.Errorf("entry type %s at %q, want %s (all %v)", key, types[key], level, types)
@@ -112,7 +113,7 @@ func TestAProjectBecomesACollectionWithItsTypesAndWorkflow(t *testing.T) {
 		t.Errorf("scheme = %+v", scheme)
 	}
 	bug := titled(result.Records["work_items"], "Card payment fails on retry")
-	if bug["entry_type"] != "bug" || bug["status"] != "done" || bug["is_completed"] != true {
+	if bug["entry_type"] != "bug_work_package" || bug["status"] != "done" || bug["is_completed"] != true {
 		t.Errorf("bug = type %v status %v completed %v", bug["entry_type"], bug["status"], bug["is_completed"])
 	}
 	if bug["notes"] != "Steps **to reproduce**\n\n- Pay by card" {
@@ -214,26 +215,83 @@ func TestTheChangeLogBecomesTheHistory(t *testing.T) {
 	}
 }
 
-// UC-IMP-04 check 4: links between issues become links of their type; an epic is what the
-// issue under it implements; a link to an issue the file does not carry is counted.
-func TestIssueLinksAndEpicsBecomeLinks(t *testing.T) {
+// UC-IMP-04 check 4: links between issues become links of their type; a link to an issue the
+// file does not carry is counted.
+func TestIssueLinksBecomeLinks(t *testing.T) {
 	result, err := IssueTracker{}.Convert(context.Background(), trackerSource(t, trackerFile(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	bug := titled(result.Records["work_items"], "Card payment fails on retry")
 	story := titled(result.Records["work_items"], "Remember the last payment method")
-	epic := titled(result.Records["work_items"], "Checkout redesign")
 	links := result.Records["entry_links"]
 	if recordOf(links, "link_type", "blocks") == nil || recordOf(links, "link_type", "blocks")["target_id"] != story["id"] {
 		t.Errorf("blocks = %+v", links)
 	}
-	implements := recordOf(links, "link_type", "implements")
-	if implements == nil || implements["source_id"] != bug["id"] || implements["target_id"] != epic["id"] {
-		t.Errorf("implements = %v", implements)
-	}
 	if result.Unmapped["links"] != 1 {
 		t.Errorf("unmapped = %v", result.Unmapped)
+	}
+}
+
+// UC-WRK-48 check 6: an epic and the issues under it in its project arrive as parent and
+// children, not as two linked top-level entries; a sub-task of such an issue stands under it.
+func TestAnEpicAndItsIssuesArriveAsParentAndChildren(t *testing.T) {
+	file := []byte(`{"issues": [
+	 {"key": "SHOP-2", "fields": {"project": {"key": "SHOP", "name": "Web shop"},
+	  "issuetype": {"name": "Story", "hierarchyLevel": 0}, "summary": "Pay by card",
+	  "parent": {"key": "SHOP-1"}}},
+	 {"key": "SHOP-3", "fields": {"project": {"key": "SHOP", "name": "Web shop"},
+	  "issuetype": {"name": "Sub-task", "subtask": true, "hierarchyLevel": -1}, "summary": "Store the card",
+	  "parent": {"key": "SHOP-2"}}},
+	 {"key": "SHOP-1", "fields": {"project": {"key": "SHOP", "name": "Web shop"},
+	  "issuetype": {"name": "Epic", "hierarchyLevel": 1}, "summary": "Checkout redesign"}}
+	]}`)
+	result, err := IssueTracker{}.Convert(context.Background(), trackerSource(t, file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := result.Records["work_items"]
+	epic, story, sub := titled(items, "Checkout redesign"), titled(items, "Pay by card"), titled(items, "Store the card")
+	if epic == nil || story == nil || sub == nil {
+		t.Fatalf("items = %+v, refused %+v", items, result.Refused)
+	}
+	if epic["parent_id"] != nil || epic["type"] != "TASK" {
+		t.Errorf("the epic stands under %v as %v, want a task at the top", epic["parent_id"], epic["type"])
+	}
+	if story["parent_id"] != epic["id"] || story["type"] != "WORK_PACKAGE" ||
+		!strings.HasPrefix(story["path"].(string), epic["path"].(string)) {
+		t.Errorf("the story stands under %v as %v at %v, want the epic's work package", story["parent_id"], story["type"], story["path"])
+	}
+	if sub["parent_id"] != story["id"] || sub["type"] != "ACTIVITY" {
+		t.Errorf("the sub-task stands under %v as %v, want the story's activity", sub["parent_id"], sub["type"])
+	}
+	if implements := recordOf(result.Records["entry_links"], "link_type", "implements"); implements != nil {
+		t.Errorf("the story still implements its epic: %v", implements)
+	}
+}
+
+// An epic in another project stands in another collection, on the task level as the issue does:
+// the rank refuses a parent in another place on the issue's own level, so the issue implements it
+// as before.
+func TestAnEpicInAnotherProjectStaysWhatItsIssueImplements(t *testing.T) {
+	file := []byte(`{"issues": [
+	 {"key": "PLAN-1", "fields": {"project": {"key": "PLAN", "name": "Roadmap"},
+	  "issuetype": {"name": "Epic", "hierarchyLevel": 1}, "summary": "Checkout redesign"}},
+	 {"key": "SHOP-2", "fields": {"project": {"key": "SHOP", "name": "Web shop"},
+	  "issuetype": {"name": "Story", "hierarchyLevel": 0}, "summary": "Pay by card",
+	  "parent": {"key": "PLAN-1"}}}
+	]}`)
+	result, err := IssueTracker{}.Convert(context.Background(), trackerSource(t, file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := result.Records["work_items"]
+	epic, story := titled(items, "Checkout redesign"), titled(items, "Pay by card")
+	if story["parent_id"] != nil || story["type"] != "TASK" || story["part_of_id"] != nil {
+		t.Errorf("the story stands under %v / part of %v as %v, want a task at its collection's top", story["parent_id"], story["part_of_id"], story["type"])
+	}
+	implements := recordOf(result.Records["entry_links"], "link_type", "implements")
+	if implements == nil || implements["source_id"] != story["id"] || implements["target_id"] != epic["id"] {
+		t.Errorf("implements = %v", implements)
 	}
 }
 

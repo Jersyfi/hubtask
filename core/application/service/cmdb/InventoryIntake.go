@@ -38,6 +38,9 @@ func (s Connectors) DeliverInventory(ctx context.Context, d AlertDelivery, parse
 	if err != nil {
 		return InventoryReceipt{}, err
 	}
+	if err := s.pushedDiscoveryAt(ctx, actor, c); err != nil {
+		return InventoryReceipt{}, err
+	}
 	doc, err := parse(c.Kind, d.Body)
 	if err != nil {
 		return InventoryReceipt{}, err

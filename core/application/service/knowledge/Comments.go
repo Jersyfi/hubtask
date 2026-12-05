@@ -9,6 +9,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -126,7 +127,7 @@ func (h AddPageComment) Descriptor() usecase.Descriptor {
 			}
 			return CommentOutput(comment), nil
 		}),
-	})
+	}, module.PageComments)
 }
 
 // ListPageComments reads a page's comments, oldest first.
@@ -173,7 +174,7 @@ func (h ListPageComments) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"data": data}, nil
 		}),
-	})
+	}, module.PageComments)
 }
 
 // ChangePageCommentCommand is the input, typed. A nil member is left alone.
@@ -270,7 +271,8 @@ func (h ChangePageComment) Execute(ctx context.Context, actor appshared.ActorCon
 // Descriptor is the catalogue entry.
 func (h ChangePageComment) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ChangePageCommentName, Permission: service.PermissionWriteItems,
+		Name:       ChangePageCommentName,
+		Permission: service.PermissionWriteItems,
 		Summary: "Rewrites a page comment's words - its author only (pages.comment_not_own) - or resolves " +
 			"or reopens its thread, which whoever may write the page may do. Only a thread's first " +
 			"comment resolves.",
@@ -297,7 +299,7 @@ func (h ChangePageComment) Descriptor() usecase.Descriptor {
 			}
 			return CommentOutput(comment), nil
 		}),
-	})
+	}, module.PageComments)
 }
 
 // DeletePageComment takes one's own comment back: the thread reads on, the words go.
@@ -307,7 +309,8 @@ type DeletePageComment struct{ Space Space }
 func (h DeletePageComment) Descriptor() usecase.Descriptor {
 	change := ChangePageComment(h)
 	return descriptor(usecase.Descriptor{
-		Name: DeletePageCommentName, Permission: service.PermissionWriteItems,
+		Name:        DeletePageCommentName,
+		Permission:  service.PermissionWriteItems,
 		Summary:     "Takes one's own page comment back. Its place in the thread stays, its words go.",
 		SideEffects: "Clears the comment's words and writes an audit entry.",
 		TokenScope:  pagesWrite,
@@ -324,5 +327,5 @@ func (h DeletePageComment) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{}, nil
 		}),
-	})
+	}, module.PageComments)
 }

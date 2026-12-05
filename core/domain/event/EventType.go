@@ -326,6 +326,9 @@ const (
 	// JumbleEntryConverted announces that an entry became work: an item exists at a destination
 	// with its provenance recorded, and the entry is settled. Consumers: automation, webhooks.
 	JumbleEntryConverted Type = "de.hubtask.jumble.entry.converted.v1"
+	// JumbleEntryFiled announces that an entry became a note in a hub, and the entry is settled.
+	// Consumers: automation, webhooks.
+	JumbleEntryFiled Type = "de.hubtask.jumble.entry.filed.v1"
 )
 
 // types is the closed set. Everything that needs to know which events exist reads it here - the
@@ -345,7 +348,7 @@ var types = [...]Type{
 	AttachmentAdded, AttachmentRemoved,
 	CommentCreated, CommentUpdated, CommentDeleted,
 	RuleRunStarted, RuleRunFinished, RuleRunFailed,
-	JumbleEntryReceived, JumbleEntryConverted,
+	JumbleEntryReceived, JumbleEntryConverted, JumbleEntryFiled,
 }
 
 // Types returns every defined event type.

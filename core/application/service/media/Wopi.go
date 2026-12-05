@@ -63,13 +63,13 @@ type WopiHost struct {
 	Pages PageWriter
 }
 
-// PageWriter is the knowledge module's answer to whether a person may write one of some pages -
-// a page's writers are decided by its hub and its restrictions, which only that module knows.
+// PageWriter is the Knowledge context's answer to whether a person may write one of some pages -
+// a page's writers are decided by its hub and its restrictions, which only that context knows.
 type PageWriter interface {
 	WritesAny(ctx context.Context, actor appshared.ActorContext, pageIDs []shared.ID) (bool, error)
 }
 
-// The knowledge module's scopes, which a document server's call carries for the questions it
+// The Knowledge context's scopes, which a document server's call carries for the questions it
 // asks of a page: the token stands for its person on that one file, and the page decides.
 const (
 	pagesRead  = "items:read"
@@ -412,7 +412,7 @@ func (h WopiHost) requireWrite(
 }
 
 // mayWrite answers whether the person may change an entry, a board or a page that holds the
-// file; the page's answer is the knowledge module's.
+// file; the page's answer is the Knowledge context's.
 func (h WopiHost) mayWrite(
 	ctx context.Context, actor appshared.ActorContext, object media.Object, served reach,
 ) (bool, error) {

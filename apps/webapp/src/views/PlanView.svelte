@@ -32,8 +32,8 @@
 
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import {
-    Banner, Button, Checkbox, DataTable, DetailPane, Dialog, Icon, IconButton, StateLozenge, Inline, Input, Popover, Select, Sheet, Skeleton, Stack, Timeline, VisuallyHidden, WorkPage,
-    type DataColumn, type DataRowMenu, type PageAction, type TimelineCarry, type TimelineColumn, type TimelineDependency, type TimelineLink,
+    Banner, Button, Checkbox, DataTable, DetailPane, Dialog, Icon, IconButton, Menu, StateLozenge, Inline, Input, Popover, SegmentedControl, Select, Sheet, Skeleton, Stack, Timeline, VisuallyHidden, WorkPage,
+    type DataColumn, type DataRowMenu, type IconName, type PageAction, type TimelineCarry, type TimelineColumn, type TimelineDependency, type TimelineLink, type TimelineRow,
   } from '@hubtask/design-system/components';
   import type { QueryKey } from '@hubtask/query';
   import type { BaselineComparison, PlanBaselineList, PlanSchedule, PlanTolerance, WorkItem } from '@hubtask/sync-engine';
@@ -82,11 +82,19 @@
   import PlanViewPanel from '../lib/planning/PlanViewPanel.svelte';
   import { accounts } from '../lib/data/accounts.svelte.ts';
   import { items } from '../lib/data/items.svelte.ts';
+  import { entryTypes } from '../lib/data/entrytypes.svelte.ts';
+  import { chosenColour, markOf } from '../lib/workspace/look.ts';
+  import { levelRows } from '../lib/data/levelrows.svelte.ts';
+  import { modules } from '../lib/data/modules.svelte.ts';
+  import { entryMark, levelColourIn, partMark, levelLooks, portfolioLevelOf, showChoices, showLine, shownLevel } from '../lib/entries/viewshow.ts';
+  import { partsOfEach } from '../lib/data/entryparts.svelte.ts';
+  import { partDays, spanOfParts } from '../lib/planning/partbars.ts';
+  import { labelTokens } from '@hubtask/design-system';
   import { views as savedViews } from '../lib/data/views.svelte.ts';
   import { VIEW_SCOPES, queryDocumentOf, scopeIdOf, type ViewScope } from '../lib/data/views.ts';
   import { readQuery, type Names } from '../lib/data/viewquery.ts';
   import {
-    headParts, isPlanView, keptRows, scheduleOfEntries, planChanges, planGroupingOf, planSetupOf, planViewDefault, slackEnd, tonesOf, type PlanViewSetup,
+    headParts, isPlanView, keptRows, outlineNumbers, scheduleOfEntries, planChanges, planGroupingOf, planSetupOf, planViewDefault, slackEnd, tonesOf, type PlanViewSetup,
   } from '../lib/data/planview.ts';
 
   interface Props {
@@ -134,9 +142,19 @@
   /** The baselines deleted behind an *Undo* not yet run out: off the screen, still on the server. */
   let leaving = $state<string[]>([]);
   const kept = $derived(baselines.filter((each) => !leaving.includes(each.id)));
+  // Whether the place uses baselines, which the baselines and the tolerance belong to: a read of an
+  // option that is off is refused, so neither is asked before the place's options say so.
+  let baselining = $state(false);
+  $effect(() => {
+    const at = planId;
+    baselining = false;
+    return untrack(() => modules.here(at, (next) => {
+      if (next.status === 'ready') baselining = (next.data.options_on ?? []).includes('planning.baselines');
+    }));
+  });
   $effect(() => {
     const path = schedulePath(planId, zone);
-    const listed = baselinesPath(planId);
+    const listed = baselining ? baselinesPath(planId) : undefined;
     if (isEntriesOnly) return;
     return untrack(() => {
       const stops = [
@@ -148,9 +166,9 @@
           }
           if (next.status === 'failed') refusal = renderProblem(next.error, messages).message;
         }),
-        engine.subscribe<PlanBaselineList>({ path: listed }, (next) => {
+        ...(listed ? [engine.subscribe<PlanBaselineList>({ path: listed }, (next) => {
           if (next.status === 'ready') baselines = next.data.data;
-        }),
+        })] : []),
       ];
       return () => stops.forEach((stop) => stop());
     });
@@ -161,7 +179,7 @@
   let tolerance = $state<PlanTolerance | undefined>(undefined);
   $effect(() => {
     const path = tolerancePath(planId, zone);
-    if (isEntriesOnly) return;
+    if (isEntriesOnly || !baselining) return;
     return untrack(() => engine.subscribe<PlanTolerance>({ path }, (next) => { if (next.status === 'ready') tolerance = next.data; }));
   });
   const mayShape = $derived(holds((rolePath && people.roleOf(rolePath, actor.account?.id, roleOrder())) ?? undefined, 'STRUCTURE').status === 'permitted');
@@ -347,6 +365,64 @@
       : setup.colourBy === 'assignee' ? tonesOf(rows.map((row) => assigneeOf.get(row.id)))
         : new Map<string, number>(),
   );
+  // The levels of a collection's ladder (scene #s9): each row's symbol and colour, the top level's
+  // titles bold, and outline numbers where a level nests, the classic project's tree.
+  const ladder = $derived(place?.type === 'COLLECTION' ? (place.structure?.settings.ladder ?? []) : []);
+  $effect(() => {
+    if (place?.type !== 'COLLECTION') return;
+    const at = place.parent_id ?? undefined;
+    return untrack(() => levelRows.open(at));
+  });
+  const looks = $derived(levelLooks(
+    ladder, levelRows.inUse, messages.locale, t,
+    levelColourIn(entryTypes.all, labelTokens),
+  ));
+  /** Every level of the workspace's look, for a part that stands on a rung of another place (#s8's epics). */
+  const workspaceLooks = $derived(levelLooks(
+    levelRows.inUse.map((level) => ({ key: level.key, shape: level.shape })), levelRows.inUse, messages.locale, t,
+    levelColourIn(entryTypes.all, labelTokens, containers.loadedCollections),
+  ));
+  const levelOf = $derived(new Map(items.onTimeline(planId).map((each) => [each.id, each.level])));
+  const isNumbered = $derived(setup.groupBy === 'outline' && ladder.some((rung) => (rung.nests ?? 0) > 0));
+  const numbers = $derived(isNumbered ? outlineNumbers(shownRows) : new Map<string, string>());
+  // The tree by level folds (scene #s9): a row with parts among those shown has a twist, and a
+  // folded row hides everything below it. The numbers are counted before, so they stay put.
+  const isFoldable = $derived(isEntriesOnly && ladder.length > 0 && setup.groupBy === 'outline');
+  let folded = $state<readonly string[]>([]);
+  const withParts = $derived(new Set(isFoldable ? shownRows.map((row) => row.entry.parent_id).filter((id): id is string => typeof id === 'string') : []));
+  const openRows = $derived.by(() => {
+    if (!isFoldable || folded.length === 0) return shownRows;
+    const hidden = new Set<string>();
+    for (const row of shownRows) {
+      const parent = row.entry.parent_id ?? undefined;
+      if (parent !== undefined && (folded.includes(parent) || hidden.has(parent))) hidden.add(row.id);
+    }
+    return shownRows.filter((row) => !hidden.has(row.id));
+  });
+  const fold = (id: string) => (folded = folded.includes(id) ? folded.filter((each) => each !== id) : [...folded, id]);
+  /** A row on its parent's own level is tagged so, as #s9 tags a phase in a phase. */
+  function tagOf(row: (typeof rows)[number]): string | undefined {
+    const level = levelOf.get(row.id);
+    const parent = row.entry.parent_id ?? undefined;
+    if (ladder.length === 0 || level === undefined || parent === undefined || levelOf.get(parent) !== level) return undefined;
+    const name = looks.get(level)?.name;
+    return name ? t('app.planview.tag_nested', { level: name }) : undefined;
+  }
+  /** Whether a light timeline draws a parent spanning what is below, which the legend then names. */
+  const hasSpans = $derived(isEntriesOnly && ladder.length > 0 && shownRows.some((row) => row.entry.summary));
+  /** A row's tile where the place has levels: its type's own where the type has one (#s8's flag), else its level's. */
+  const lookOf = (id: string) => {
+    const look = ladder.length > 0 ? looks.get(levelOf.get(id) ?? '') : undefined;
+    const item = look ? itemOn.get(id) : undefined;
+    return item ? entryMark(entryTypes.all, item, look) : look;
+  };
+  const itemOn = $derived(new Map(items.onTimeline(planId).map((each) => [each.id, each])));
+  const pick = (look: { readonly icon: IconName; readonly colorToken?: string } | undefined) => (look ? { icon: look.icon, ...(look.colorToken ? { colorToken: look.colorToken } : {}) } : {});
+  /** #s8's *Bars: Initiatives*: the level the roadmap draws, picked among the place's rungs. */
+  const barChoices = $derived(place?.type === 'COLLECTION' && ladder.length > 0 ? showChoices(ladder, levelRows.inUse, messages.locale, t) : []);
+  // A place of one rung draws that rung, whatever the line says of levels.
+  const barLevel = $derived(shownLevel(setup.line) ?? (ladder.length === 1 ? ladder[0]?.key : undefined));
+  const barItems = $derived([{ key: '', label: t('app.view.show_tree') }, ...barChoices].map((each) => ({ id: each.key, label: each.label, icon: (each.key || undefined) === barLevel ? ('check' as const) : undefined })));
   const toneOf = (row: (typeof rows)[number]) =>
     setup.colourBy === 'collection' ? tones.get(row.entry.collection_id) : setup.colourBy === 'assignee' ? tones.get(assigneeOf.get(row.id) ?? '') : undefined;
   const shortDay = (day: string | undefined, month: 'numeric' | 'short' = 'numeric') =>
@@ -355,12 +431,19 @@
   function noteOf(row: (typeof rows)[number]): string | undefined {
     const slip = slipOf(row.id) ?? 0;
     if (setup.bars.progress && row.entry.done && row.kind !== 'milestone') return t('app.planning.note_done');
+    if (!isGantt && row.entry.due_only && !row.entry.milestone) return undefined;
     if (row.kind === 'milestone') return slip > 0 ? t('app.planning.note_milestone_late', { date: shortDay(row.due, 'short'), days: String(slip) }) : shortDay(row.due, 'short');
     if (!isGantt) return undefined;
     if (setup.bars.critical && row.isCritical) return slip > 0 ? t('app.planning.note_critical_late', { days: String(slip) }) : t('app.planning.critical_named');
     if (setup.bars.slack && row.entry.total_float_days > 0 && row.kind === undefined && !row.entry.done) return t('app.planning.note_slack', { days: String(row.entry.total_float_days) });
     return undefined;
   }
+  /**
+   * A span without dates of its own says where it comes from, as #s9 writes it after the band; a
+   * row its tag already marks carries the tag alone, as the scene draws it.
+   */
+  const spanNoteOf = (row: (typeof rows)[number]) =>
+    isEntriesOnly && ladder.length > 0 && row.entry.summary && tagOf(row) === undefined ? t('app.planview.span_note') : undefined;
   const initialsOf = (id: string | undefined) => (accounts.nameOf(id ?? '') ?? '').split(/\s+/u).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
   const outline = $derived<TimelineColumn[]>(
     isGantt
@@ -384,23 +467,85 @@
   // The entries with no dates follow, which the chart trays with *Give it dates*.
   const undated = $derived(schedule?.undated ?? []);
   const undatedIds = $derived(new Set(undated.map((each) => each.item_id)));
-  const timelineRows = $derived([
-    ...shownRows.map((row) => ({
+
+  // #s8's roadmap: where the place's one level keeps its work as parts in other places, each entry's
+  // parts stand below it with their hub, read per entry for this reader (P-12). An entry without
+  // dates of its own spans its parts, marked so. The parts belong to other plans: never moved here.
+  const portfolioLevel = $derived(place?.type === 'COLLECTION' ? portfolioLevelOf(ladder, levelRows.inUse, setup.line) : undefined);
+  const heads = $derived(
+    portfolioLevel ? [...openRows.map((row) => row.id), ...undated.map((each) => each.item_id)].filter((id) => levelOf.get(id) === portfolioLevel) : [],
+  );
+  const partsHere = partsOfEach(() => heads);
+  const dayOf = (instant: string) => dateIn(instant, zone);
+  const partIds = $derived(new Set(heads.flatMap((id) => partsHere.of(id).map((part) => part.id))));
+  // A phone has no tray beside the chart: there a part stands under its entry only with a date.
+  const partsShownOf = (id: string) => (portfolioLevel === undefined ? [] : partsHere.of(id).filter((part) => !viewport.isCompact || part.due_at));
+  const hasPartsBelow = (id: string) => partsShownOf(id).length > 0;
+  const spanned = $derived(new Map(heads.filter((id) => undatedIds.has(id)).flatMap((id) => {
+    const span = spanOfParts(partsHere.of(id), dayOf);
+    return span ? [[id, span] as const] : [];
+  })));
+  const partCollectionKey = $derived([...new Set(heads.flatMap((id) => partsHere.of(id).map((part) => part.collection_id)))].filter(Boolean).sort().join(' '));
+  $effect(() => openEach(partCollectionKey));
+  const partHubKey = $derived([...new Set(partCollectionKey.split(' ').map((id) => (id ? (containers.find(id)?.parent_id ?? '') : '')))].filter(Boolean).sort().join(' '));
+  $effect(() => openEach(partHubKey));
+  function openEach(key: string): () => void {
+    const closers = untrack(() => key.split(' ').filter(Boolean).map((id) => containers.openSingle(id)));
+    return () => closers.forEach((close) => close());
+  }
+  /** The hub a part stands in, as #s8 marks it after the full title: its small tile; its collection where the hub is unknown. */
+  function placeOfPart(part: WorkItem): TimelineRow['place'] {
+    const collection = containers.find(part.collection_id);
+    const at = (collection?.parent_id ? containers.find(collection.parent_id) : undefined) ?? collection;
+    return at ? { name: at.name, icon: markOf(at), colorToken: chosenColour(at) } : undefined;
+  }
+  const partRowsOf = (id: string) => (hasPartsBelow(id) && !folded.includes(id)
+    ? partsShownOf(id).map((part) => ({
+        id: part.id,
+        title: part.title,
+        ...partDays(part, dayOf),
+        depth: 1,
+        isLocked: true,
+        isDone: setup.bars.progress && (part.completion?.is_completed ?? false),
+        place: placeOfPart(part),
+        // A part wears its type's tile, its bar solid in that colour (#s8: the epic's).
+        ...pick(partMark(entryTypes.all, part, workspaceLooks.get(part.level ?? ''))),
+      }))
+    : []);
+  const foldOf = (id: string, title: string) => ({ isOpen: !folded.includes(id), foldLabel: t('app.planview.fold_parts', { title }) });
+  const timelineRows = $derived<TimelineRow[]>([
+    ...openRows.flatMap((row) => [{
       id: row.id,
       title: row.title,
       start: row.entry.due_only ? undefined : row.start,
       due: row.due,
-      kind: row.kind === 'milestone' && !setup.bars.milestones ? undefined : row.kind,
+      // On the light look a date alone is a point, not a milestone's diamond (scene #s9).
+      kind: (row.kind === 'milestone' && !setup.bars.milestones) || (!isGantt && row.entry.due_only && !row.entry.milestone) ? undefined : row.kind,
       isCritical: isGantt && setup.bars.critical && row.isCritical,
       depth: row.depth,
       baseline: isGantt ? row.baseline : undefined,
       isLocked: !mayChange(row.id) || row.entry.external || row.entry.summary || row.entry.done,
       isDone: setup.bars.progress && row.entry.done,
       slack: isGantt && setup.bars.slack && !row.isCritical && !row.entry.done && row.kind === undefined ? slackEnd(row.due, row.entry.total_float_days) : undefined,
-      note: noteOf(row),
+      note: noteOf(row) ?? spanNoteOf(row),
       tone: toneOf(row),
-    })),
-    ...undated.map((each) => ({ id: each.item_id, title: each.title, isLocked: !mayChange(each.item_id) })),
+      outlineNumber: numbers.get(row.id),
+      icon: lookOf(row.id)?.icon,
+      colorToken: lookOf(row.id)?.colorToken,
+      hasStrongTitle: ladder.length > 0 && levelOf.get(row.id) === ladder[0]?.key,
+      tag: tagOf(row),
+      isOpen: withParts.has(row.id) ? !folded.includes(row.id) : undefined,
+      foldLabel: withParts.has(row.id) ? t('app.planview.fold_parts', { title: row.title }) : undefined,
+      ...(hasPartsBelow(row.id) ? foldOf(row.id, row.title) : {}),
+    }, ...partRowsOf(row.id)]),
+    ...undated.flatMap((each) => {
+      const span = spanned.get(each.item_id);
+      if (!span) return [{ id: each.item_id, title: each.title, isLocked: !mayChange(each.item_id) }];
+      return [{
+        id: each.item_id, title: each.title, ...span, kind: 'summary' as const, isLocked: true, note: t('app.planview.span_note'),
+        icon: lookOf(each.item_id)?.icon, colorToken: lookOf(each.item_id)?.colorToken, hasStrongTitle: true, ...foldOf(each.item_id, each.title),
+      }, ...partRowsOf(each.item_id)];
+    }),
   ]);
   const criticalCount = $derived(rows.filter((row) => row.isCritical).length);
 
@@ -505,6 +650,8 @@
   const opensBeside = $derived(place?.type === 'COLLECTION' && viewport.isLarge && device.openMode === 'panel');
   const timelinePath = $derived(`/collections/${planId}/timeline`);
   function openEntry(id: string) {
+    // A part stands in another place: it opens on its own page, not beside this plan.
+    if (partIds.has(id)) return onnavigate(`/items/${id}`);
     onnavigate(opensBeside ? `${timelinePath}?item=${encodeURIComponent(id)}` : `/items/${id}`);
   }
   const openItem = $derived(openItemId ? items.find(openItemId) : undefined);
@@ -722,8 +869,9 @@
   const showsTable = $derived(isEntriesOnly ? false : !isHub || part === 'table');
   const showsDependencies = $derived(isEntriesOnly ? false : !isHub || part === 'dependencies');
   // On a phone the fold is a sheet (§5.1): a tray inside a chart that scrolls sideways is not reached.
-  const chartRows = $derived(viewport.isCompact ? timelineRows.filter((row) => !undatedIds.has(row.id)) : timelineRows);
-  const undatedSaid = $derived(t('app.planning.figure_undated', { count: String(undated.length) }));
+  const chartRows = $derived(viewport.isCompact ? timelineRows.filter((row) => !undatedIds.has(row.id) || spanned.has(row.id)) : timelineRows);
+  // The tray holds every row without dates, a part without dates under an entry among them.
+  const undatedSaid = $derived(t('app.planning.figure_undated', { count: String(timelineRows.filter((row) => !row.start && !row.due).length) }));
   let isUndatedOpen = $state(false);
   const titleOfUndated = (id: string) => undated.find((each) => each.item_id === id)?.title ?? '';
   const slipOf = (id: string) => comparison?.entries.find((each) => each.item_id === id)?.finish_variance_days;
@@ -819,7 +967,7 @@
   {#snippet top()}
   {#if place?.type === 'COLLECTION'}
     <!-- A collection's *Timeline* is one of its views: its head is the collection's (CollectionHead). -->
-    <CollectionHead collectionId={planId} current="timeline" {onnavigate} figure={head.length > 0 ? headFigure : undefined} secondary={headSecondary} menu={headMenu} />
+    <CollectionHead collectionId={planId} current={viewAsked ? `view:${viewAsked}` : 'timeline'} {onnavigate} figure={head.length > 0 ? headFigure : undefined} secondary={headSecondary} menu={headMenu} />
   {:else if place}
     <ToolHead hubId={planId} tool="plan" current={part} {onnavigate} figure={head.length > 0 ? headFigure : undefined} secondary={headSecondary} menu={headMenu} />
   {/if}
@@ -895,6 +1043,8 @@
           rows={chartRows}
           look={isGantt ? 'gantt' : 'light'}
           titleHead={t(isGantt ? 'app.planview.head_task' : 'app.planview.head_entry')}
+          numberHead={t('app.planview.head_number')}
+          onFold={isFoldable || portfolioLevel ? fold : undefined}
           {outline}
           {outlineCell}
           hasWeekends={setup.bars.weekends}
@@ -919,6 +1069,14 @@
           {rowAction}
           onHold={openMenu}
         />
+        {#if hasSpans}
+          <!-- What the bars of a tree by level say (scene #s9), in words beside each mark. -->
+          <ul class="spans-legend" aria-label={t('app.planview.legend_label')}>
+            <li><span class="swatch" data-swatch="span" aria-hidden="true"></span>{t('app.planview.legend_span')}</li>
+            <li><span class="swatch" data-swatch="own" aria-hidden="true"></span>{t('app.planview.legend_own')}</li>
+            <li><span class="swatch" data-swatch="point" aria-hidden="true"></span>{t('app.planview.legend_point')}</li>
+          </ul>
+        {/if}
 
       </div>
       {#if openItemId}
@@ -1000,23 +1158,19 @@
     <div class="bars">
       <div class="controls" role="group" aria-label={t('app.planning.chart')}>
         {#if !isEntriesOnly}
-          <div class="segments quiet-segments" role="group" aria-label={t('app.planning.presentation')}>
-            {#each ['timeline', 'gantt'] as const as each (each)}
-              <button type="button" aria-pressed={setup.presentation === each} data-plan-presentation={each} onclick={() => (setup = { ...setup, presentation: each })}>
-                <Icon name={each === 'gantt' ? 'list' : 'clock'} size="sm" />{t(`app.planning.presentation_${each}`)}
-              </button>
-            {/each}
-          </div>
+          <SegmentedControl label={t('app.planning.presentation')} size="sm" idAttribute="plan-presentation"
+            segments={(['timeline', 'gantt'] as const).map((each) => ({ id: each, label: t(`app.planning.presentation_${each}`), icon: each === 'gantt' ? 'list' : 'clock' }))}
+            selected={setup.presentation} onselect={(id) => (setup = { ...setup, presentation: id as 'timeline' | 'gantt' })} />
         {/if}
         <div class="segments quiet-segments">
           <IconButton size="sm" icon="chevron-left" label={t('app.timeline.previous')} onclick={() => move(-1)} />
-          <button type="button" onclick={() => { anchor = today; shown = undefined; }}>{t('app.timeline.today')}</button>
+          <Button size="sm" tone="subtle" onclick={() => { anchor = today; shown = undefined; }}>{t('app.timeline.today')}</Button>
           <IconButton size="sm" icon="chevron-right" label={t('app.timeline.next')} onclick={() => move(1)} />
         </div>
-        <div class="segments quiet-segments" role="group" aria-label={t('app.planning.zoom')} data-zoom>
-          {#each scales as each (each.value)}
-            <button type="button" aria-pressed={scale === each.value} data-scale={each.value} onclick={() => { scale = scaleOf(each.value); anchor = current.from; shown = undefined; }}>{each.label}</button>
-          {/each}
+        <div data-zoom>
+          <SegmentedControl label={t('app.planning.zoom')} size="sm" idAttribute="scale"
+            segments={scales.map((each) => ({ id: each.value, label: each.label }))}
+            selected={scale} onselect={(id) => { scale = scaleOf(id as typeof scale); anchor = current.from; shown = undefined; }} />
         </div>
         <Button size="sm" tone="subtle" icon="maximize-2" data-fit onclick={fit}>{t('app.planning.fit')}</Button>
         <span class="grow-bar"></span>
@@ -1047,6 +1201,13 @@
         {:else}
           <!-- The light look's line, as scene plan draws it: grouping, what is seen, the hint, the tray at the end. -->
           <Button size="sm" tone="subtle" icon="layout-grid" data-plan-group-open onclick={() => (isPanelOpen = true)}>{t('app.planning.group_named', { name: t(`app.planview.group_${setup.groupBy}`) })}</Button>
+          {#if barChoices.length > 0}
+            <Menu label={t('app.planview.bars_pick')} items={barItems} onselect={(id) => (setup = { ...setup, line: showLine(setup.line, id || undefined) })}>
+              {#snippet trigger(props)}
+                <Button size="sm" tone="subtle" icon="layers" data-plan-bars {...props}>{t('app.planview.bars_named', { level: barItems.find((each) => (each.id || undefined) === barLevel)?.label ?? t('app.view.show_tree') })}</Button>
+              {/snippet}
+            </Menu>
+          {/if}
           {@render queryLine()}
           <span class="quiet">{t('app.planning.legend_timeline')}</span>
           {#if undated.length > 0}
@@ -1147,8 +1308,8 @@
       {:else if column.id === 'mode'}
         {#if mayWrite && !row.entry.external}
           {@const chosenMode = modeDraft[row.id] ?? row.entry.mode}
-          <!-- Chosen, then applied: a closed native select changes on every arrow key, and
-               each change would write and reschedule the plan (SC 3.2.2). -->
+          <!-- Chosen, then applied: a choice in a row of the plan writes and reschedules the
+               plan, which a person confirms rather than meets on a choice (SC 3.2.2). -->
           <Inline gap="050" align="end">
             <Select
               label={t('app.planning.mode_of', { title: row.title })}
@@ -1386,10 +1547,7 @@
   .controls[data-fill] { flex: 1 1 auto; }
   .legend { margin-inline-start: auto; }
   .segments { display: inline-flex; align-items: center; border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-md); overflow: hidden; background: var(--bg-surface); }
-  .segments button { display: inline-flex; align-items: center; gap: var(--sp-050); min-block-size: var(--layout-target); padding-inline: var(--sp-150); font: inherit; font-size: var(--fs-075); color: var(--text-primary); background: transparent; border: none; cursor: pointer; }
   .quiet-segments { background: var(--bg-surface-sunken); border-color: transparent; }
-  /* One selected look for every segmented control: the density switch's white chip (T-2). */
-  .quiet-segments button[aria-pressed='true'] { color: var(--text-primary); background: var(--bg-surface); font-weight: var(--fw-semibold); }
   .initials { display: inline-flex; align-items: center; justify-content: center; inline-size: var(--sp-300); block-size: var(--sp-300); border-radius: var(--r-full); font-size: var(--fs-065); font-weight: var(--fw-semibold); color: var(--text-brand); background: var(--accent-primary-subtle); }
   .warn { color: var(--text-danger); }
   .band { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-150); padding: var(--sp-200); border-radius: var(--r-md); background: var(--status-warning-surface); border: var(--bw-hairline) solid var(--status-warning-border); }
@@ -1409,6 +1567,12 @@
   .baseline { display: flex; align-items: center; gap: var(--sp-100); }
   .grow { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
   .window { flex: 1; min-width: 0; }
+  .spans-legend { display: flex; flex-wrap: wrap; gap: var(--sp-100) var(--sp-200); margin: var(--sp-200) 0 0; padding: 0; list-style: none; color: var(--text-secondary); font-size: var(--fs-075); }
+  .spans-legend li { display: inline-flex; align-items: center; gap: var(--sp-100); }
+  .swatch { display: inline-block; box-sizing: border-box; inline-size: var(--sp-400); block-size: var(--sp-150); border-radius: var(--r-sm); }
+  .swatch[data-swatch='span'] { background: repeating-linear-gradient(135deg, var(--bg-surface-sunken) 0 var(--sp-050), transparent var(--sp-050) var(--sp-100)); border: var(--bw-thick) dashed var(--text-subtle); }
+  .swatch[data-swatch='own'] { background: var(--accent-primary-subtle); border: var(--bw-hairline) solid var(--accent-primary); }
+  .swatch[data-swatch='point'] { inline-size: var(--sp-150); border: var(--bw-thick) solid var(--text-subtle); border-radius: var(--r-full); background: var(--bg-surface); }
   .split { display: flex; align-items: flex-start; gap: var(--sp-300); min-width: 0; }
   .block { display: flex; flex-direction: column; gap: var(--sp-250); min-width: 0; }
   .fields { display: grid; gap: var(--sp-150); }

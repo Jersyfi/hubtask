@@ -34,6 +34,10 @@ export interface Workspace {
   readonly collectionId?: string;
   /** Any entry's identifier, or nothing. */
   readonly itemId?: string;
+  /** Whether that collection works with a level below its top, which the levels step tells (concept §7.8). */
+  readonly hasLevels?: boolean;
+  /** An entry of another collection with levels below its top, where that collection has none or no entry. */
+  readonly levelsItemId?: string;
   /** Whether the jumble is the reader's to see: `READ` on the workspace itself. */
   readonly hasJumble: boolean;
   /** The module of the sidebar's first product row, where any product is on (user-experience.md §3.4). */
@@ -72,10 +76,13 @@ export function stepsFor(workspace: Workspace): readonly Step[] {
   }
   if (workspace.itemId) {
     steps.push({ id: 'entry', route: `/items/${workspace.itemId}`, selector: '[data-tour="entry"]', side: 'block-end' });
-    // The levels under an entry, where its type holds any; a list's entry holds none, and the step
-    // is passed over there.
-    steps.push({ id: 'levels', route: `/items/${workspace.itemId}`, selector: '[data-tour="levels"]', side: 'block-end' });
-  } else if (workspace.collectionId) {
+  }
+  // The levels under an entry of a collection with a level below its top - this one's, else one a
+  // collection with levels holds; a plain list has none to tell.
+  const levelsItem = workspace.levelsItemId ?? (workspace.hasLevels ? workspace.itemId : undefined);
+  if (levelsItem) {
+    steps.push({ id: 'levels', route: `/items/${levelsItem}`, selector: '[data-tour="levels"]', side: 'block-end' });
+  } else if (workspace.collectionId && workspace.hasLevels && !workspace.itemId) {
     // No entry yet - a fresh workspace: the levels are told at the list's "show what is inside",
     // which is where they show before an entry holds any.
     steps.push({ id: 'levels', route: `/collections/${workspace.collectionId}`, selector: '[data-tour="levels-inside"]', side: 'block-end' });
@@ -100,12 +107,11 @@ export function stepsFor(workspace: Workspace): readonly Step[] {
 }
 
 /**
- * Whether the tour may start at this address: only on the overview, where its first step is.
- * Its first step navigates, so a start anywhere else would replace an address somebody opened by
- * link or bookmark with the overview; it starts instead when they first arrive there.
+ * Whether a place's structure in force (`EffectiveStructure`) holds a level below its top: its
+ * settings' ladder, or before one its levels.
  */
-export function startsAt(path: string): boolean {
-  return path === '/';
+export function hasLevelsBelow(structure: { readonly settings?: { readonly ladder?: readonly unknown[] | null; readonly levels?: readonly unknown[] | null } } | undefined): boolean {
+  return (structure?.settings?.ladder ?? structure?.settings?.levels ?? []).length > 1;
 }
 
 /** The key under which this tab remembers the tour: `walked` to its end or skipped, or `at:<n>`, the step it stands at. */

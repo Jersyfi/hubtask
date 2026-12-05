@@ -205,7 +205,7 @@
         {/if}
         <div class="redirect">
           <Input label={t('app.mail.oauth_redirect')} value={redirectUrl} readonly />
-          <Button size="sm" tone="secondary" onclick={() => void copyRedirect()}>{t('app.mail.oauth_redirect_copy')}</Button>
+          <Button tone="secondary" onclick={() => void copyRedirect()}>{t('app.mail.oauth_redirect_copy')}</Button>
         </div>
         {#if oauthKind === 'custom'}
           <div class="pair">

@@ -40,7 +40,9 @@ export type Target =
   | { readonly kind: 'create'; readonly type: 'COLLECTION'; readonly parentId: string }
   | { readonly kind: 'capture' }
   /** A settings screen, opened at one of its rows: the element marked `data-setting` with `row`. */
-  | { readonly kind: 'setting'; readonly path: string; readonly row: string };
+  | { readonly kind: 'setting'; readonly path: string; readonly row: string }
+  /** A product or one of its options added to a hub, with what it needs (`partoffers.ts`). */
+  | { readonly kind: 'add-part'; readonly hubId: string; readonly module: string; readonly option?: string; readonly switchOn: boolean; readonly needs: readonly string[] };
 
 /** A candidate row with what it leads to. */
 export interface Offer extends Candidate {
@@ -203,6 +205,10 @@ export interface Reach {
   readonly hasSeveralPeople: boolean;
   /** The modules switched on; a module's page is offered only where it is on. */
   readonly modulesOn?: readonly string[];
+  /** The options in use at the workspace; a page an option brings is offered only where it is. */
+  readonly optionsOn?: readonly string[];
+  /** The options in use in any hub; a place an option brings is offered only where one is. */
+  readonly optionsAnywhere?: readonly string[];
 }
 
 function sectionOffers(groups: readonly SectionGroup[], area: Area, section: string, t: Translate): Offer[] {
@@ -231,7 +237,7 @@ function sectionOffers(groups: readonly SectionGroup[], area: Area, section: str
  * stand with *Create …*. Typed, the places are found as places instead.
  */
 export function goToOffers(reach: Reach, t: Translate): readonly Offer[] {
-  const places = primary({ hasJumble: reach.hasJumble === true, modulesOn: reach.modulesOn }).flatMap((destination) =>
+  const places = primary({ hasJumble: reach.hasJumble === true, modulesOn: reach.modulesOn, optionsOn: reach.optionsAnywhere }).flatMap((destination) =>
     destination.target.kind === 'route' && destination.id !== 'search' ? [{ id: destination.id, code: destination.code, path: destination.target.path }] : [],
   );
   const owned = products({ modulesOn: reach.modulesOn }).map((row) => ({ id: `product:${row.id}`, code: row.code, path: row.path }));
@@ -248,7 +254,7 @@ export function goToIcon(id: string): string {
 
 export function placeOffers(reach: Reach, t: Translate): readonly Offer[] {
   const offers: Offer[] = [
-    ...primary({ hasJumble: reach.hasJumble === true, modulesOn: reach.modulesOn }).flatMap((destination): Offer[] =>
+    ...primary({ hasJumble: reach.hasJumble === true, modulesOn: reach.modulesOn, optionsOn: reach.optionsAnywhere }).flatMap((destination): Offer[] =>
       destination.target.kind === 'route'
         ? [{ kind: 'place', id: destination.id, label: t(destination.code), ...(destination.words ? { keywords: t(destination.words) } : {}), area: destination.area, target: { kind: 'route', path: destination.target.path } }]
         : [],

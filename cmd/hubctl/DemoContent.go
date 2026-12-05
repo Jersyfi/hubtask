@@ -14,21 +14,29 @@ import (
 // another person of seed-demo.sh says goes through say, so that it is theirs there; the people
 // and groups are used only where the workspace has them by name.
 
-var demoModules = []string{"WORKFLOWS", "PLANNING", "KNOWLEDGE", "POSTS", "WHITEBOARD", "SERVICE_DESK", "ASSETS", "TIME", "GOALS", "AGENTS"}
+var demoModules = []string{"WORKFLOWS", "PLANNING", "KNOWLEDGE", "POSTS", "WHITEBOARD", "SERVICE_DESK", "ASSETS", "TIME", "GOALS", "INSIGHT", "AGENTS"}
+
+// demoOptions are the products' options outside Hubtask's standard set that the showcase uses: in
+// the workspace's standard set, so that every hub it makes afterwards has them.
+var demoOptions = [][2]string{{"WORKFLOWS", "approvals"}, {"PLANNING", "estimates"}, {"PLANNING", "sprints"}, {"PLANNING", "releases"},
+	{"PLANNING", "baselines"}, {"KNOWLEDGE", "help_articles"}, {"ASSETS", "register"}, {"TIME", "timesheets"}, {"TIME", "rates_budgets"}}
 
 // entryOptions are the optional fields of an entry.
 type entryOptions struct {
 	entryType, notes string
 	assignee         any
 	start, due       string
-	fields           map[string]any
-	labels           []any
+	// dueTimed keeps the due's time; any other due is a day (due_date_only), as the plans and
+	// lists the mockups draw say a date.
+	dueTimed bool
+	fields   map[string]any
+	labels   []any
+	// level and partOf place an entry on a ladder: its level, and its parent in another place.
+	level, partOf string
 }
 
 func (d *demo) run(ctx context.Context) {
-	for _, module := range demoModules {
-		d.write(ctx, "module "+module, "PUT", "/tenant/modules/"+module, map[string]any{"switch": "ON"})
-	}
+	d.modulesOn(ctx)
 	if _, held := d.held["hub.scrum"]; !held {
 		// The workspace takes each template first, as the gallery does; a second run finds the
 		// hubs marked and leaves the configuration as the first left it.
@@ -92,6 +100,21 @@ func (d *demo) constellations(ctx context.Context) {
 			d.entry(ctx, fmt.Sprintf("%s.entry%d", c.key, i), list, title, entryOptions{due: d.day(i*2+1, 9), fields: c.fields})
 		}
 	}
+}
+
+// modulesOn switches every product on at the workspace: a hub made afterwards starts with them all.
+func (d *demo) modulesOn(ctx context.Context) {
+	for _, module := range demoModules {
+		d.write(ctx, "module "+module, "PUT", "/tenant/modules/"+module, map[string]any{"switch": "ON"})
+	}
+	for _, option := range demoOptions {
+		d.write(ctx, "option "+option[1], "PUT", "/tenant/modules/"+option[0]+"/options/"+option[1], map[string]any{"value": "ON"})
+	}
+}
+
+// option writes one option of a product at the hub: ON adds it, OFF leaves it out.
+func (d *demo) option(ctx context.Context, hub, module, option, value string) {
+	d.write(ctx, "option "+option, "PUT", "/tenant/modules/"+module+"/options/"+option, map[string]any{"value": value, "hub_id": hub})
 }
 
 // take plans a template and applies exactly that plan, as the gallery takes it.
@@ -186,8 +209,11 @@ func (d *demo) item(ctx context.Context, key string, body map[string]any, o entr
 		}
 	}
 	for field, value := range map[string]any{"entry_type": o.entryType, "notes": o.notes, "assignee_id": o.assignee,
-		"start_at": o.start, "due_at": o.due} {
+		"start_at": o.start, "due_at": o.due, "level": o.level, "part_of_id": o.partOf} {
 		body[field] = value
+	}
+	if o.due != "" && !o.dueTimed {
+		body["due_at"], body["due_date_only"] = o.due[:10]+"T00:00:00Z", true
 	}
 	if len(o.fields) > 0 {
 		body["custom_fields"] = o.fields
@@ -250,6 +276,12 @@ func (d *demo) scrum(ctx context.Context) demoHub {
 	}
 	if fresh {
 		d.take(ctx, "scrum_team", h, false)
+		// The team breaks its sub-tasks into activities: a rung the template's ladder leaves out.
+		d.ladder(ctx, h, false,
+			demoRung{key: "epics", shape: "TASK", name: "Epic", children: []string{"task"}, standalone: true, types: []string{"epic"}},
+			demoRung{key: "task", shape: "TASK", name: "Story", children: []string{"work_package"}, standalone: true, board: true, types: []string{"story", "bug"}},
+			demoRung{key: "work_package", shape: "WORK_PACKAGE", name: "Sub-task", children: []string{"activity"}},
+			demoRung{key: "activity", shape: "ACTIVITY", name: "Aktivität"})
 		if jonas := d.who("Jonas Weber"); jonas != nil {
 			d.write(ctx, "membership Jonas", "POST", "/memberships", map[string]any{"account_id": jonas, "scope_type": "HUB", "scope_id": h, "role": "MEMBER"})
 		}
@@ -400,7 +432,7 @@ func (d *demo) yours(ctx context.Context, scrum, kanban, classic, desk demoHub) 
 		return nil
 	}
 	story, fresh := d.entry(ctx, "mine.story", scrum.coll["app"], "Passkey-Anmeldung: Wiederherstellung über ein zweites Gerät",
-		entryOptions{entryType: "story", assignee: d.self, due: d.day(0, 17)})
+		entryOptions{entryType: "story", assignee: d.self, due: d.day(0, 17), dueTimed: true})
 	if fresh {
 		d.write(ctx, "estimate", "PUT", "/items/"+story+"/estimate", map[string]any{"unit": "POINTS", "value": 3})
 		if sprint := d.runningSprint(ctx, scrum.coll["app"]); sprint != "" {
@@ -408,9 +440,9 @@ func (d *demo) yours(ctx context.Context, scrum, kanban, classic, desk demoHub) 
 		}
 	}
 	card, _ := d.entry(ctx, "mine.card", kanban.coll["board"], "Pressemitteilung zur Herbstmesse freigeben",
-		entryOptions{entryType: "card", assignee: d.self, due: d.day(-2, 12)})
+		entryOptions{entryType: "card", assignee: d.self, due: d.day(-2, 12), dueTimed: true})
 	phase, _ := d.entry(ctx, "mine.phase", classic.coll["plan"], "Lenkungskreis: Freigabe der Ausführungsplanung",
-		entryOptions{entryType: "deliverable", assignee: d.self, start: d.day(-3, 8), due: d.day(3, 12)})
+		entryOptions{entryType: "deliverable", assignee: d.self, start: d.day(-3, 8), due: d.day(3, 12), dueTimed: true})
 	incident, _ := d.entry(ctx, "mine.incident", desk.coll["desk"], "Geschäftsführung erreicht das Board-Portal nicht",
 		entryOptions{entryType: "incident", assignee: d.self, fields: map[string]any{"impact": "High", "urgency": "High", "priority": "P1"}})
 	return []string{story, card, phase, incident}
@@ -609,6 +641,8 @@ func (d *demo) serviceDesk(ctx context.Context) (demoHub, bool) {
 	if fresh {
 		// After the collections: the template's sample incidents land in the hub's first one.
 		d.take(ctx, "itil_service_desk", h, true)
+		// The template's hub part leaves Approvals out; the CAB's changes wait for one.
+		d.option(ctx, h, "WORKFLOWS", "approvals", "ON")
 		if cab := d.groups["Change Advisory Board"]; cab != "" {
 			d.write(ctx, "cab role", "POST", "/role-grants", map[string]any{"role": "cab_member", "scope_type": "HUB", "scope_id": h, "group_id": cab})
 		}

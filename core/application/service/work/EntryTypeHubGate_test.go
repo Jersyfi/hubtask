@@ -5,8 +5,10 @@ package work
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
 )
@@ -49,5 +51,44 @@ func TestAHubsOwnTypeStaysInsideItsHub(t *testing.T) {
 	types.bound = false
 	if err := keepsHubTypes(ctx, types, item, homeHub, otherHub); err != nil {
 		t.Errorf("leaving the hub without its types: %v", err)
+	}
+}
+
+// UC-WRK-50 check 16, contract C-2: a type other than the level's own is the option Types and
+// forms, asked at the entry's hub and collection; a system type's key is never gated, and a build
+// that cannot ask refuses.
+func TestATypeOfItsOwnNeedsTypesAndForms(t *testing.T) {
+	ctx := context.Background()
+	list := shared.MustParseID("0192f000-0000-7000-8000-0000000000a9")
+	cases := []struct {
+		name    string
+		options LadderOptions
+		key     string
+		refused bool
+	}{
+		{"no type sent", nil, "", false},
+		{"a system type's key, nobody asked", nil, "work_package", false},
+		{"its own type where the option is in use", &ladderOptions{}, "bug", false},
+		{"its own type where it is not", &ladderOptions{off: true}, "bug", true},
+		{"closed: nothing to ask", nil, "bug", true},
+	}
+	for _, c := range cases {
+		err := requireTypesForms(ctx, c.options, actor(), c.key, homeHub, list)
+		if !c.refused {
+			if err != nil {
+				t.Errorf("%s: %v", c.name, err)
+			}
+			continue
+		}
+		var refusal *shared.Error
+		if !errors.As(err, &refusal) || refusal.DetailCode != module.OptionOffCode || len(refusal.Fields) != 1 ||
+			refusal.Fields[0].Path != "/entry_type" || refusal.Params["option"] != module.TypesForms.Option {
+			t.Errorf("%s: %v, want module.option_off at /entry_type", c.name, err)
+		}
+	}
+	asked := &ladderOptions{}
+	_ = requireTypesForms(ctx, asked, actor(), "bug", homeHub, list)
+	if len(asked.asked) != 1 || asked.asked[0] != homeHub {
+		t.Errorf("asked at %v, want the entry's hub", asked.asked)
 	}
 }

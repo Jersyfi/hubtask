@@ -1,4 +1,4 @@
-# apps/webapp — the to-do application
+# apps/webapp — the web app
 
 The product UI in the browser, embedded into the binary and wrapped by the shells. Not the website
 (`apps/website`). How it is built is in [`README.md`](./README.md); what each screen draws is

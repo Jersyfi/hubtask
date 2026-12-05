@@ -26,7 +26,7 @@ The freelancer has tuned "Client A": two levels, a field "Hours" with a sum, a b
 2. Creating a hub or collection offers Hubtask's presets, the installation's, the workspace's and the person's own, each marked with where it comes from.
 3. A workspace preset can be renamed, changed and withdrawn by whoever may change the workspace's shape; collections made from it keep their settings.
 4. An administrator can make a preset the workspace's default and lock individual settings for every collection.
-5. The first person of a new workspace is asked once what they use Hubtask for — for myself, our household, my clients, our team — and gets hubs and collections on matching presets; they can skip it, and everything made can be renamed, changed or removed.
+5. The first person of a new workspace finds *Choose what you use Hubtask for* among Today's first steps — nothing opens by itself over the first page — and, choosing it, is asked what they use Hubtask for — for myself, our household, my clients, our team — and gets hubs and collections on matching presets; they can skip it, and everything made can be renamed, changed or removed.
 
 ## Where it ends
 

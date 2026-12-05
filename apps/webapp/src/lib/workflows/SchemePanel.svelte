@@ -141,7 +141,7 @@
       <Select label={t('app.workflow_designer.hub')} options={hubOptions} placeholder={t('app.workflow_designer.choose_hub')} bind:value={hub} />
       <Select label={t('app.workflow_designer.collection')} options={collectionOptions} bind:value={collection} />
       <Select label={t('app.workflow_designer.entry_type')} options={typeOptions} bind:value={entryType} />
-      <Button tone="secondary" size="sm" data-propose-scheme isBusy={isBusy}
+      <Button tone="secondary" data-propose-scheme isBusy={isBusy}
         disabledReason={hub ? undefined : t('app.workflow_designer.choose_hub')} onclick={propose}>
         {t('app.workflow_designer.preview_use')}
       </Button>

@@ -15,6 +15,7 @@ import type { WorkflowList } from '@hubtask/sync-engine';
 
 import { boardShapeIn, statusCode, statusLabel } from '../data/workflows.ts';
 import { statusTone } from '../workflows/summary.ts';
+import { markOf } from '../product/catalogue.ts';
 
 /** The kinds `/search:all` answers, as the contract names them. */
 export type Kind = 'ENTRY' | 'TICKET' | 'PAGE' | 'POST' | 'WHITEBOARD' | 'GOAL' | 'DASHBOARD' | 'ASSET' | 'PERSON' | 'FILE' | 'COMMENT' | 'PORTFOLIO' | 'RELEASE' | 'SPRINT';
@@ -60,10 +61,11 @@ export const PAGE_KINDS: readonly Kind[] = ['ENTRY', 'TICKET', 'PAGE', 'POST', '
 
 /**
  * The module a kind needs, by the manifest's module keys; a kind whose module is off is never
- * asked and never drawn (P-17). Without TICKET asked, the server counts tickets as entries.
+ * asked and never drawn (P-17). Without TICKET asked, the server counts tickets as entries. A page
+ * needs none: notes are the base's (UC-DOC-19 check 1).
  */
 const MODULE: Partial<Record<Kind, string>> = {
-  TICKET: 'SERVICE_DESK', PAGE: 'KNOWLEDGE', POST: 'POSTS', WHITEBOARD: 'WHITEBOARD', GOAL: 'GOALS', DASHBOARD: 'GOALS', PORTFOLIO: 'GOALS', ASSET: 'ASSETS',
+  TICKET: 'SERVICE_DESK', POST: 'POSTS', WHITEBOARD: 'WHITEBOARD', GOAL: 'GOALS', DASHBOARD: 'INSIGHT', PORTFOLIO: 'GOALS', ASSET: 'ASSETS',
   RELEASE: 'PLANNING', SPRINT: 'PLANNING',
 };
 
@@ -122,6 +124,12 @@ export function arrange(hits: readonly Hit[], kinds: readonly Kind[], narrowed?:
 }
 
 /** A kind whose title alone does not say what it is: its row names it. */
+/** The kind a hit's words name: where the workspace has no Wiki, a page is a note. */
+export const wordKind = <K extends string>(kind: K, wikiOn: boolean): K | 'NOTE' => (kind === 'PAGE' && !wikiOn ? 'NOTE' : kind);
+
+/** Whether the workspace uses the Wiki, by the manifest's modules. */
+export const wikiIn = (modulesOn: readonly string[] | undefined) => (modulesOn ?? []).includes('KNOWLEDGE');
+
 export const saysItsKind = (kind: Kind) => ['POST', 'FILE', 'COMMENT', 'PORTFOLIO', 'RELEASE', 'SPRINT'].includes(kind);
 
 function objectPath(kind: string, id: string): string | undefined {
@@ -242,13 +250,16 @@ export function ordered(hits: readonly Hit[], order: Order, locale: string): Hit
   return [...hits].sort((a, b) => collator.compare(a.title, b.title));
 }
 
-/** A hit's tile: the product's colour and mark, which identify and mean nothing (WB-2). */
-export function tileOf(hit: Pick<Hit, 'kind' | 'state' | 'on'>): { readonly icon: string; readonly product?: 'pages' | 'whiteboards' | 'goals' | 'assets' | 'desk' | 'plans'; readonly color?: string } {
+/**
+ * A hit's tile: the product's colour and mark, which identify and mean nothing (WB-2). Where the
+ * workspace has no Wiki a page is a note and draws no product's tile.
+ */
+export function tileOf(hit: Pick<Hit, 'kind' | 'state' | 'on'>, wikiOn = true): { readonly icon: string; readonly product?: 'pages' | 'whiteboards' | 'goals' | 'assets' | 'desk' | 'plans'; readonly color?: string } {
   const on = hit.kind === 'FILE' || hit.kind === 'COMMENT' ? (hit.on?.kind ?? 'ENTRY') : hit.kind;
   const mark = hit.kind === 'FILE' ? 'paperclip' : hit.kind === 'COMMENT' ? 'message-square' : undefined;
   switch (on) {
     case 'PAGE':
-      return { icon: mark ?? 'book-open', product: 'pages' };
+      return wikiOn ? { icon: mark ?? 'book-open', product: 'pages' } : { icon: mark ?? 'file-text' };
     case 'POST':
       return { icon: 'bell', product: 'pages' };
     case 'WHITEBOARD':
@@ -256,7 +267,7 @@ export function tileOf(hit: Pick<Hit, 'kind' | 'state' | 'on'>): { readonly icon
     case 'GOAL':
       return { icon: 'flag', product: 'goals' };
     case 'DASHBOARD':
-      return { icon: 'layout-grid', product: 'goals' };
+      return { icon: 'gauge', color: markOf('INSIGHT').colorToken };
     case 'PORTFOLIO':
       return { icon: 'briefcase', product: 'goals' };
     case 'RELEASE':

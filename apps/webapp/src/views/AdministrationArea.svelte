@@ -14,6 +14,7 @@
   import ChangesView from './ChangesView.svelte';
   import EntryTypeView from './EntryTypeView.svelte';
   import EntryTypesView from './EntryTypesView.svelte';
+  import LevelsView from './LevelsView.svelte';
   import IdentityProviderView from './IdentityProviderView.svelte';
   import LinkTypesView from './LinkTypesView.svelte';
   import MachinesView from './MachinesView.svelte';
@@ -118,6 +119,8 @@
   {#key route.params.key}
     <EntryTypeView typeKey={route.params.key ?? ''} onnavigate={(path) => onnavigate(path)} />
   {/key}
+{:else if route.name === 'levels'}
+  <LevelsView />
 {:else if route.name === 'link-types'}
   <LinkTypesView />
 {:else if route.name === 'changes'}

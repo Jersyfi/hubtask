@@ -15,6 +15,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	"github.com/Jersyfi/hubtask/core/domain/model/calendar"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -187,6 +188,44 @@ type fixture struct {
 	events  *eventLog
 	clocks  SLAClocks
 	ids     *seqIDs
+	// promises answers the service desk's Promises at the entry's hub.
+	promises *optionAt
+}
+
+// optionAt answers one option at a place, recording where and by whom it was asked.
+type optionAt struct {
+	ref    module.OptionRef
+	off    bool
+	asked  []askedAt
+	actors []appshared.ActorContext
+}
+
+func (o *optionAt) RequireOption(_ context.Context, actor appshared.ActorContext, hub, collection shared.ID, ref module.OptionRef) error {
+	o.asked, o.actors = append(o.asked, askedAt{hub, collection}), append(o.actors, actor)
+	if o.off || ref != o.ref {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	return nil
+}
+
+// elapsed is the timer pass's handler beside the fixture's clocks.
+func (f fixture) elapsed() SLAElapsed {
+	return SLAElapsed{
+		Records: f.records, Items: f.items, Events: f.events, IDs: f.ids,
+		Containers: f.clocks.Containers, Options: f.clocks.Options,
+	}
+}
+
+// fire runs the timer pass at a moment.
+func (f fixture) fire(t *testing.T, elapsed SLAElapsed, moment time.Time) {
+	t.Helper()
+	fire := calendarservice.FireTimers{
+		Timers: f.timers, Clock: at(moment),
+		Elapsed: map[calendar.Purpose]calendarservice.TimerElapsed{calendar.PurposeSLA: elapsed},
+	}
+	if _, err := fire.Execute(context.Background(), appshared.ActorContext{TenantID: tenantID, Kind: appshared.ActorSystem}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // Monday 2 November 2026, 09:00 in Berlin; the office is open 08:00-18:00 on weekdays.
@@ -220,6 +259,7 @@ func newFixture(t *testing.T) fixture {
 	ids := &seqIDs{}
 	f := fixture{
 		timers: &timerStore{}, records: &recordStore{}, events: &eventLog{}, ids: ids,
+		promises: &optionAt{ref: module.Promises},
 		items: &itemStore{item: work.WorkItem{
 			ID: itemID, TenantID: tenantID, CollectionID: collection, EntryType: "incident", Status: "open",
 			CreatedBy: requesterID, CustomFields: map[string]any{"priority": "p1"},
@@ -228,7 +268,8 @@ func newFixture(t *testing.T) fixture {
 	f.clocks = SLAClocks{
 		Calendars: calendarStore{office: office}, Policies: policyStore{rows: []domain.SLAPolicy{policy}},
 		Records: f.records, Items: f.items, IDs: ids,
-		Timers: calendarservice.Clocks{Timers: f.timers, IDs: ids},
+		Timers:     calendarservice.Clocks{Timers: f.timers, IDs: ids},
+		Containers: inHub{}, Options: f.promises,
 	}
 	return f
 }
@@ -375,10 +416,8 @@ func TestARunOutGoalIsAtRiskThenBreached(t *testing.T) {
 	f := newFixture(t)
 	f.deliver(t, event.ItemCreated, monday, nil)
 	fire := calendarservice.FireTimers{
-		Timers: f.timers,
-		Elapsed: map[calendar.Purpose]calendarservice.TimerElapsed{
-			calendar.PurposeSLA: SLAElapsed{Records: f.records, Items: f.items, Events: f.events, IDs: f.ids},
-		},
+		Timers:  f.timers,
+		Elapsed: map[calendar.Purpose]calendarservice.TimerElapsed{calendar.PurposeSLA: f.elapsed()},
 	}
 	actor := appshared.ActorContext{TenantID: tenantID, Kind: appshared.ActorSystem}
 
@@ -551,5 +590,51 @@ func TestADeletedPolicyMovesNoClockAlreadyRunning(t *testing.T) {
 	f.deliver(t, event.ItemUpdated, monday.Add(2*time.Hour), map[string]any{"change_set": map[string]any{"title": map[string]any{}}})
 	if still := f.records.goal(domain.GoalResolution); still.Standing != domain.StandingPaused {
 		t.Fatalf("the deleted policy's paused goal was moved: %+v", still)
+	}
+}
+
+// A hub that leaves the desk's Promises out holds its requests to no policy (application.md §3.1):
+// asked as the system at the entry's collection and its hub, no clock starts, and a clock running
+// from before records no breach and announces nothing; without the port none does either.
+func TestWherePromisesAreOutOfUseNoClockStartsAndNoGoalRunsOut(t *testing.T) {
+	f := newFixture(t)
+	f.promises.off = true
+	f.deliver(t, event.ItemCreated, monday, nil)
+	if len(f.timers.rows) != 0 || len(f.records.rows) != 0 {
+		t.Errorf("with Promises out of use %d timers and %d goals started, want none", len(f.timers.rows), len(f.records.rows))
+	}
+	want := askedAt{Hub: deskHub, Collection: collection}
+	if len(f.promises.asked) == 0 || f.promises.asked[0] != want || f.promises.actors[0].Kind != appshared.ActorSystem ||
+		f.promises.actors[0].TenantID != tenantID {
+		t.Errorf("asked at %v as %v, want %v as the system", f.promises.asked, f.promises.actors, want)
+	}
+
+	f.promises.off = false
+	f.deliver(t, event.ItemCreated, monday, nil)
+	if f.records.goal(domain.GoalFirstResponse).Standing != domain.StandingRunning {
+		t.Fatal("with Promises in use the first response did not start")
+	}
+	f.promises.off = true
+	f.fire(t, f.elapsed(), monday.Add(2*time.Hour))
+	if got := f.records.goal(domain.GoalFirstResponse); got.Standing != domain.StandingRunning || got.AtRiskAt != nil {
+		t.Errorf("with Promises out of use the first response ran out as %+v", got)
+	}
+	if len(f.events.events) != 0 {
+		t.Errorf("with Promises out of use %d moments were announced, want none", len(f.events.events))
+	}
+
+	bare := newFixture(t)
+	bare.clocks.Options = nil
+	bare.deliver(t, event.ItemCreated, monday, nil)
+	if len(bare.timers.rows) != 0 {
+		t.Errorf("without the port %d timers started, want none", len(bare.timers.rows))
+	}
+	ran := newFixture(t)
+	ran.deliver(t, event.ItemCreated, monday, nil)
+	elapsed := ran.elapsed()
+	elapsed.Options = nil
+	ran.fire(t, elapsed, monday.Add(2*time.Hour))
+	if len(ran.events.events) != 0 || ran.records.goal(domain.GoalFirstResponse).Standing != domain.StandingRunning {
+		t.Errorf("without the port a goal ran out: %d moments announced", len(ran.events.events))
 	}
 }

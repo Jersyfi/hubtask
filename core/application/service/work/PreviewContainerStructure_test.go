@@ -39,7 +39,7 @@ func newPreviewHarness(t *testing.T) (*structureHarness, *usecase.Registry) {
 	hub.Structure = domain.StructureLayer{Preset: domain.PresetProject, Values: project.Values}
 	h.containers.stored[hubID] = hub
 
-	preview := PreviewContainerStructure{Set: h.set, Shapes: summerPartyShapes()}
+	preview := PreviewContainerStructure{Set: h.set, Shapes: summerPartyShapes(), Reader: &reader{}}
 	registry, err := usecase.NewRegistry(nil, preview.Descriptor())
 	if err != nil {
 		t.Fatalf("the catalogue refused the entry: %v", err)
@@ -69,8 +69,8 @@ func summerPartyShapes() entryShapes {
 }
 
 // UC-WRK-24 checks 2 and 7: switching the hub to a list names the levels with their counts, the
-// values on entries still shown, the views - over every collection that follows it - and the
-// collection that keeps its own views; and writes nothing.
+// values on entries still shown - over every collection that follows it - and the collection that
+// keeps its own views; and writes nothing. A list offers every layout (C-4), so no view is lost.
 func TestAPreviewOfAHubNamesWhatWouldNoLongerBeShownAndWhoKeepsItsOwn(t *testing.T) {
 	h, registry := newPreviewHarness(t)
 
@@ -93,8 +93,7 @@ func TestAPreviewOfAHubNamesWhatWouldNoLongerBeShownAndWhoKeepsItsOwn(t *testing
 	if !reflect.DeepEqual(out["fields"], wantFields) {
 		t.Errorf("fields = %v", out["fields"])
 	}
-	views, _ := out["views"].([]any)
-	if !slices.Contains(views, any("KANBAN")) {
+	if views, _ := out["views"].([]any); len(views) != 0 {
 		t.Errorf("views = %v", views)
 	}
 	wantKeeping := []any{map[string]any{
@@ -118,6 +117,8 @@ func TestAPreviewOfAWideningNarrowsNothing(t *testing.T) {
 	h, registry := newPreviewHarness(t)
 	list, _ := domain.FindPreset(domain.PresetList, domain.NewStructureBound(seededProfiles(), seededProfiles()))
 	collection := h.containers.stored[collectionID]
+	// A list stored before it offered every layout (C-4): its views are a subset of the project's.
+	list.Values.Views = &domain.Views{Offered: []domain.ViewLayout{domain.ViewListCollapsed}, Default: domain.ViewListCollapsed}
 	collection.Structure = domain.StructureLayer{Preset: domain.PresetList, Values: list.Values}
 	h.containers.stored[collectionID] = collection
 

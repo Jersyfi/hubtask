@@ -45,6 +45,8 @@ type mapping struct {
 	statused []placedByStatus
 	// completedIn are the columns whose open entries were completed.
 	completedIn []shared.ID
+	// levels are the board levels the writes and counts were asked for, in order.
+	levels []string
 }
 
 // completedBy checks that a bulk completion wrote the entry's history: completed, by the actor,
@@ -72,31 +74,52 @@ type placedByStatus struct {
 	from      shared.ID
 }
 
-func (m *mapping) CompleteInColumn(_ context.Context, _ shared.ID, column shared.ID, _ shared.ID, _ time.Time) ([]repository.MovedEntry, error) {
+func (m *mapping) CompleteInColumn(_ context.Context, _ shared.ID, level string, column shared.ID, _ shared.ID, _ time.Time) ([]repository.MovedEntry, error) {
+	m.levels = append(m.levels, level)
 	m.completedIn = append(m.completedIn, column)
 	return []repository.MovedEntry{{ID: taskID, Version: 5}}, nil
 }
 
-func (m *mapping) PlaceUnplaced(_ context.Context, _ shared.ID, completed bool, column shared.ID, _ time.Time) ([]repository.MovedEntry, error) {
+func (m *mapping) PlaceUnplaced(_ context.Context, _ shared.ID, level string, completed bool, column shared.ID, _ time.Time) ([]repository.MovedEntry, error) {
+	m.levels = append(m.levels, level)
 	m.placed = append(m.placed, placedByStatus{completed: completed, from: unplaced, column: column})
 	return nil, nil
 }
 
-func (m *mapping) Cells(context.Context, shared.ID) ([]domain.BoardCell, error) { return m.cells, nil }
+func (m *mapping) Cells(_ context.Context, _ shared.ID, level string) ([]domain.BoardCell, error) {
+	m.levels = append(m.levels, level)
+	return m.cells, nil
+}
 
-func (m *mapping) SetStatusInColumn(_ context.Context, _ shared.ID, column shared.ID, completed bool, status string, _ time.Time) ([]repository.MovedEntry, error) {
+func (m *mapping) SetStatusInColumn(_ context.Context, _ shared.ID, level string, column shared.ID, completed bool, status string, _ time.Time) ([]repository.MovedEntry, error) {
+	m.levels = append(m.levels, level)
 	m.statused = append(m.statused, placedByStatus{status: status, column: column, completed: completed})
 	return []repository.MovedEntry{{ID: taskID, Version: 4}}, nil
 }
 
-func (m *mapping) PlaceByCompletion(_ context.Context, _ shared.ID, completed bool, from, column shared.ID, _ time.Time) ([]repository.MovedEntry, error) {
+func (m *mapping) PlaceByCompletion(_ context.Context, _ shared.ID, level string, completed bool, from, column shared.ID, _ time.Time) ([]repository.MovedEntry, error) {
+	m.levels = append(m.levels, level)
 	m.placed = append(m.placed, placedByStatus{completed: completed, from: from, column: column})
 	return []repository.MovedEntry{{ID: taskID, Version: 3}}, nil
 }
 
-func (m *mapping) PlaceByStatus(_ context.Context, _ shared.ID, status string, column shared.ID, _ time.Time) ([]repository.MovedEntry, error) {
+func (m *mapping) PlaceByStatus(_ context.Context, _ shared.ID, level, status string, column shared.ID, _ time.Time) ([]repository.MovedEntry, error) {
+	m.levels = append(m.levels, level)
 	m.placed = append(m.placed, placedByStatus{status: status, column: column})
 	return []repository.MovedEntry{{ID: taskID, Version: 3}}, nil
+}
+
+// The batches of a change of the board level move nothing here; the database test proves them.
+func (m *mapping) ClearBoardColumns(context.Context, shared.ID, string, int, time.Time) ([]repository.MovedEntry, error) {
+	return nil, nil
+}
+
+func (m *mapping) PlaceByStatusBatch(context.Context, shared.ID, string, string, shared.ID, int, time.Time) ([]repository.MovedEntry, error) {
+	return nil, nil
+}
+
+func (m *mapping) PlaceUnplacedBatch(context.Context, shared.ID, string, bool, shared.ID, int, time.Time) ([]repository.MovedEntry, error) {
+	return nil, nil
 }
 
 func (m *mapping) List(context.Context, shared.ID) ([]domain.ColumnStatus, error) { return m.rows, nil }

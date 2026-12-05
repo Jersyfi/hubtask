@@ -50,6 +50,7 @@
   import { toast } from '../lib/frame/toasts.svelte.ts';
   import { page as frame } from '../lib/frame/page.svelte.ts';
   import { viewport } from '../lib/frame/viewport.svelte.ts';
+  import ObjectHistory from '../lib/history/ObjectHistory.svelte';
   import WidgetChart, { type ListEntry } from '../lib/goals/WidgetChart.svelte';
   import ProductEmpty from '../lib/product/ProductEmpty.svelte';
   import SharingPicker, { type Sharing } from '../lib/goals/SharingPicker.svelte';
@@ -91,6 +92,8 @@
   const mayEdit = $derived(dashboard !== undefined && (dashboard.sharing !== 'PRIVATE' || dashboard.owner_id === actor.account?.id));
   const placeHub = $derived(hubOf(dashboard));
   const placeName = $derived(placeHub ? (containers.find(placeHub)?.name ?? t('app.goals.hub_unread')) : t('app.goals.workspace'));
+  // Its place's Insight: the hub's tool, or the workspace's (UC-WRK-50 check 15).
+  const insightPath = $derived(placeHub ? `/hubs/${placeHub}/insight` : '/insight');
   const locale = $derived(messages.locale);
 
   let failure = $state<string | undefined>(undefined);
@@ -340,12 +343,13 @@
     const at = dashboard;
     if (!at) return;
     const ok = await act(() => goals.removeDashboard(at), t('app.dashboards.deleted', { name: at.name }));
-    if (ok) { isDeleting = false; onnavigate('/goals?tab=dashboards'); }
+    if (ok) { isDeleting = false; onnavigate(insightPath); }
   }
 
   // --- By mail ----------------------------------------------------------------------------------
 
   let isDigestOpen = $state(false);
+  let isHistoryOpen = $state(false);
   let digest = $state<DashboardDigest | undefined>(undefined);
   const digestDraft = $state({ cadence: 'WEEKLY' as 'DAILY' | 'WEEKLY', weekday: '1', hour: '8' });
   $effect(() => {
@@ -663,10 +667,10 @@
     subtitle={dashboard ? [t(`app.dashboards.subtitle_${dashboard.sharing}`, { place: placeName }), ...(computedAgo ? [t('app.dashboards.computed_ago', { when: computedAgo })] : [])].join(' · ') : undefined}
     isTitleInBar={viewport.isCompact}
     breadcrumb={{
-      trail: [{ id: 'dashboards', label: t('app.goals.tab_dashboards'), href: '/goals?tab=dashboards' }, { id: 'dashboard', label: dashboard?.name ?? '' }],
+      trail: [{ id: 'dashboards', label: t('app.nav.insight'), href: insightPath }, { id: 'dashboard', label: dashboard?.name ?? '' }],
       label: t('app.goals.trail'),
       expandLabel: t('app.goals.expand_trail'),
-      onnavigate: () => onnavigate('/goals?tab=dashboards'),
+      onnavigate: () => onnavigate(insightPath),
     }}
     primary={undefined}
     secondary={mayEdit
@@ -678,6 +682,7 @@
       label: t('app.goals.more'),
       items: [
         { id: 'digest', label: t('app.dashboards.digest'), icon: 'mail' as const },
+        { id: 'history', label: t('app.history.show'), icon: 'clock' as const },
         ...(mayEdit ? [
           { id: 'rename', label: t('app.dashboards.rename'), icon: 'pencil' as const },
           { id: 'delete', label: t('app.dashboards.delete'), icon: 'trash' as const, isDestructive: true, hasSeparatorBefore: true },
@@ -685,6 +690,7 @@
       ],
       onselect: (id: string) => {
         if (id === 'digest') isDigestOpen = true;
+        if (id === 'history') isHistoryOpen = true;
         if (id === 'cancel') discard();
         if (id === 'rename') openSharing();
         if (id === 'delete') isDeleting = true;
@@ -856,6 +862,8 @@
       onlist={editedList ? () => { const widget = editedList; closeWidget(); if (widget) openList(widget); } : undefined} />
   </aside>
 {/snippet}
+
+{#if dashboard}<ObjectHistory kind="dashboard" id={dashboard.id} name={dashboard.name} bind:isOpen={isHistoryOpen} />{/if}
 
 {#if isDigestOpen}
   <Dialog size="m" bind:isOpen={isDigestOpen} title={t('app.dashboards.digest_title')} dismissLabel={t('app.links.cancel')}

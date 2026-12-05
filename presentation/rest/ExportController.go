@@ -34,6 +34,8 @@ var exportColumns = []string{
 	"id", "type", "title", "notes", "collection_id", "parent_id", "depth",
 	"is_completed", "completed_at", "start_at", "due_at", "due_date_only", "due_time_zone",
 	"assignee_id", "bucket_id", "order_key", "created_at", "updated_at",
+	// Last, so that no column before it moved: the name of the entry's level (UC-WRK-47 check 7).
+	"level_name",
 }
 
 // exportViewWriter writes a view's export in the format the body names (`x-hubtask-rest-writer`),

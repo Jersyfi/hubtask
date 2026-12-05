@@ -19,6 +19,10 @@ type Boards struct {
 	Buckets repository.Buckets
 	// Statuses is the column-status mapping; nil reads every status as *Ohne Spalte*'s.
 	Statuses repository.BucketStatuses
+	// Containers and Ladders read the collection's ladder for its board level (D-9); unwired,
+	// the board stands on the system task.
+	Containers repository.Containers
+	Ladders    Ladders
 }
 
 // Wired reports whether the build reads boards; one without couples nothing.
@@ -31,12 +35,34 @@ func (b Boards) Of(ctx context.Context, collectionID shared.ID) (domain.Board, e
 		return domain.Board{}, err
 	}
 	board := domain.Board{Columns: columns}
-	if b.Statuses != nil && len(columns) > 0 {
+	if len(columns) == 0 {
+		return board, nil
+	}
+	if board.Level, err = b.Level(ctx, collectionID); err != nil {
+		return domain.Board{}, err
+	}
+	if b.Statuses != nil {
 		if board.Mapping, err = b.Statuses.List(ctx, collectionID); err != nil {
 			return domain.Board{}, err
 		}
 	}
 	return board, nil
+}
+
+// Level answers the collection's board level as it is stored: empty for the system task.
+func (b Boards) Level(ctx context.Context, collectionID shared.ID) (string, error) {
+	if b.Containers == nil || b.Ladders.Profiles == nil {
+		return "", nil
+	}
+	collection, err := b.Containers.Find(ctx, collectionID)
+	if err != nil {
+		return "", err
+	}
+	hierarchy, err := b.Ladders.For(ctx, collection)
+	if err != nil {
+		return "", err
+	}
+	return domain.StoredLevel(hierarchy.BoardLevel()), nil
 }
 
 // couple answers after with its column agreeing: under a workflow - the entry carries a status -

@@ -226,9 +226,9 @@ test('chromium: 1280 px — the trail, the head in place, the details rows, the 
   // The subtree: a task holding work packages and an activity of its own is headed by neither
   // name alone, and its count is every direct child of either kind - completed out of how many
   // (UC-WRK-03 check 5); every level, and a count on a branch.
-  // The count stands beside the section's heading (ET-2).
+  // The count stands beside the section's heading (ET-2), in words, as #s7 draws it.
   assert.equal(await page.getByRole('heading', { level: 2, name: /Under this entry/ }).count(), 1);
-  assert.equal((await page.locator('#entry-parts .count').first().textContent()).trim(), '1/3', 'the section head does not count every kind');
+  assert.equal((await page.locator('#entry-parts .count').first().textContent()).trim(), '1 of 3', 'the section head does not count every kind');
   const rows = page.locator('.level .row [data-row], .level [data-row]');
   assert.equal(await rows.count(), 5, 'direct children open and their activities shown');
   assert.equal(await page.getByText('1/2', { exact: true }).count() >= 1, true);
@@ -296,7 +296,7 @@ test('chromium: 1280 px — the trail, the head in place, the details rows, the 
   assert.deepEqual(unstubbed(), []);
 });
 
-test('chromium: 375 px — the key in the bar, the details behind All properties, a row opens a drawer', async (t) => {
+test('chromium: 375 px — the key in the bar, the place and plan in view, the rest behind All properties, a row opens a drawer', async (t) => {
   const browser = await sharedChromium(t);
   const { page, failures, close, unstubbed } = await openEntry(browser, 375);
   t.after(close);
@@ -304,8 +304,10 @@ test('chromium: 375 px — the key in the bar, the details behind All properties
   // The bar names the entry by its key (task.m); the head carries the whole title.
   assert.match((await page.getByRole('banner', { name: 'Application bar' }).locator('[data-bar="title"]').textContent()).trim(), /^KITCHEN-\d+$/);
   assert.equal(await page.getByRole('link', { name: COLLECTION.name }).count(), 1, 'the parent as the way up');
-  // On a phone the rail is a sheet behind *All properties* (§7): closed until asked for.
-  assert.equal(await page.locator('[data-detail]').filter({ visible: true }).count(), 0, 'the details stand open on a phone');
+  // On a phone the rail is a sheet behind *All properties* (§7); the rows #s7 draws stand above it.
+  const shown = await page.locator('[data-phone-properties] [data-detail]').filter({ visible: true }).evaluateAll((rows) => rows.map((row) => row.dataset.detail));
+  assert.ok(shown.every((id) => ['parent', 'level', 'assignee', 'due', 'estimate'].includes(id)), `only the place and the plan stand in view: ${shown}`);
+  assert.equal(await page.locator('[data-detail]:not([data-phone-properties] [data-detail])').filter({ visible: true }).count(), 0, 'the other details stand open on a phone');
   await page.getByRole('button', { name: /^All properties/ }).click();
   await unfoldFields(page);
   await page.getByRole('dialog').locator('[data-detail="due"]').click();
@@ -316,11 +318,11 @@ test('chromium: 375 px — the key in the bar, the details behind All properties
   await drawer.waitFor({ state: 'hidden', timeout: 5_000 });
   const scroll = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: window.innerWidth }));
   assert.equal(scroll.width, scroll.viewport, 'the entry scrolls sideways');
-  // The subtree's indent is capped in the narrow tree - read where it is drawn: on a phone one
-  // section shows at a time (§7). The sheet closes first.
+  // The subtree's indent is capped in the narrow tree. On a phone the parts stand under the
+  // properties without a mark of their own (#s7). The sheet closes first.
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'hidden', timeout: 5_000 });
-  await page.getByRole('navigation', { name: /^Sections of/ }).getByRole('link', { name: /^Parts/ }).click();
+  assert.equal(await page.getByRole('navigation', { name: /^Sections of/ }).getByRole('link', { name: /^Parts/ }).count(), 0, 'no mark for the parts');
   await page.locator('.task-row').first().waitFor();
   const indents = await page.locator('.task-row').evaluateAll((rows) => rows.map((row) => getComputedStyle(row).paddingInlineStart));
   assert.deepEqual([...new Set(indents)].sort(), ['0px', '16px'], `the indent steps are ${indents}`);
@@ -421,17 +423,19 @@ test('chromium: 1280 px — the details column is the capability matrix, and not
 
   // A task carries all fourteen; a work package neither a cover nor a repeat; an activity five of
   // the fourteen, and among them neither notes nor labels. `domain-model.md` §2, which the
-  // manifest answers and this client may not second-guess.
+  // manifest answers and this client may not second-guess. Each also has the row *Parent*: the
+  // task, at the top, may take one from another place; the work package and the activity show
+  // theirs in the tree (#s7).
   const task = await rowsOf(ENTRY.id);
-  assert.deepEqual(task, ['assignee', 'due', 'labels', 'reminders', 'recurrence', 'language', 'cover', 'attachments'].sort());
+  assert.deepEqual(task, ['assignee', 'due', 'labels', 'reminders', 'recurrence', 'language', 'cover', 'attachments', 'parent'].sort());
 
   const pack = await rowsOf(CHILDREN[ENTRY.id][0].id);
-  assert.deepEqual(pack, ['assignee', 'due', 'labels', 'reminders', 'language', 'attachments'].sort());
+  assert.deepEqual(pack, ['assignee', 'due', 'labels', 'reminders', 'language', 'attachments', 'parent'].sort());
   // The pages' editor arrives a moment after the head (E-3, a lazy chunk).
   await page.getByRole('textbox', { name: 'Notes', exact: true }).waitFor({ timeout: 10_000 }).catch(() => assert.fail('a work package carries notes'));
 
   const activity = await rowsOf(CHILDREN[CHILDREN[ENTRY.id][0].id][0].id);
-  assert.deepEqual(activity, ['assignee', 'due', 'reminders', 'language'].sort());
+  assert.deepEqual(activity, ['assignee', 'due', 'reminders', 'language', 'parent'].sort());
   assert.equal(await page.locator('#entry-description').count(), 0, 'an activity was offered notes it cannot keep');
   // And no conversation either: no tab standing there with a gate inside it saying so.
   assert.deepEqual(

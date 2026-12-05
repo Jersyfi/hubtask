@@ -57,3 +57,10 @@ export const busyInPlace: Story = {
     'Switch busy and back: neither button changes its size. Without an icon the spinner is laid over the label, which keeps its place; with one it takes the icon’s.',
   args: { mode: 'busy-in-place' },
 };
+
+export const iconEnd: Story = {
+  name: 'An icon after the label',
+  about:
+    'Where the press leads: a chevron after *Options* that unfolds what the button controls, turning as it opens; `aria-expanded` says the state, the icon only draws it.',
+  args: { mode: 'icon-end' },
+};

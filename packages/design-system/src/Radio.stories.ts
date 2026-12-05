@@ -22,3 +22,10 @@ export const gated: Story = {
   about: 'Each option may carry its own reason, and the reason is announced with the option rather than with the group.',
   args: { mode: 'gated' },
 };
+
+export const headed: Story = {
+  name: 'Named by a heading, one answer with a symbol',
+  about:
+    'Where a panel already asks the question as a section heading, `labelledBy` names the group by it and no legend is drawn, so every section keeps one heading style. An answer of another kind carries a symbol before its label; the chosen answer reads in bold.',
+  args: { mode: 'headed' },
+};
