@@ -43,7 +43,7 @@ func seedBoard(ctx context.Context, t *testing.T) (hub, board, entry shared.ID) 
 }
 
 // A board is read as it was written, its cards are where it points, and the trash takes them
-// away (migration 0240).
+// away (migration 0240): a board in the trash names no entry (UC-CNV-02 check 4).
 func TestABoardIsReadAsItWasWritten(t *testing.T) {
 	ctx := context.Background()
 	hub, board, entry := seedBoard(ctx, t)

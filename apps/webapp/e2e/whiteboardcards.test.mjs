@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Cards of an entry, a page and a board (UC-CNV-02 checks 10, 11, 12 and 13): a page's card with its
+// Cards of an entry, a page and a board (UC-CNV-02 checks 2, 10, 11, 12 and 13): a page's card with its
 // icon and title, a board's with its title and how many objects it holds and no frame's name, each
 // leading where it names; *Page or whiteboard* from *Insert*; a Hubtask address pasted alone made its
 // card; several entries put at once side by side; *Make it a dependency* between two entry cards,
@@ -167,7 +167,7 @@ test('chromium: *Page or whiteboard* in *Insert* puts a page\'s card; a Hubtask 
   assert.deepEqual(failures, []);
 });
 
-test('chromium: *Put entries* puts several ticked entries at once as cards side by side (UC-CNV-02 check 12)', async (t) => {
+test('chromium: *Put entries* puts several ticked entries at once as cards side by side, chosen from what search answers (UC-CNV-02 checks 2 and 12)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
   const { page, context, failures, canvas } = await open(browser, { elements: [note] });
