@@ -6,8 +6,9 @@
 // as a Switch's track at md and the space step under it at sm, whole boxes; focus turns the
 // picture's own edge into the focus colour, from the input and from a row that hosts it; a
 // RadioItem group across a table's rows walks with the arrows; a Menu's choices are heard as
-// radio and checkbox items, a checkbox item leaving the menu open; filter chips stand one height
-// per size and a single choice moves with the arrows. Chromium only.
+// radio and checkbox items, a checkbox item leaving the menu open, and a sheet groups its radio
+// items as the menu does; filter chips stand one height per size and a single choice moves with the arrows.
+// Chromium only.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -137,6 +138,22 @@ test('chromium: a menu\'s choices are radio and checkbox items, checked, and a c
     assert.ok(mark > label, 'the mark does not stand after the label');
     await page.keyboard.press('Escape');
     assert.match(await page.locator('.host').innerText(), /Order: name · Labels: bug, design/);
+  });
+});
+
+test('chromium: a sheet groups its radio items as the menu does, beside its act', { timeout: 2 * 60_000 }, async () => {
+  await withStory('wave-5-shell-sheet--choices', async (page) => {
+    await page.getByRole('button', { name: 'Order' }).click();
+    const order = page.getByRole('menu', { name: 'Order' });
+    await order.waitFor();
+    assert.equal(await order.getByRole('menuitemradio').count(), 3);
+    assert.equal(await order.getByRole('group').getByRole('menuitemradio').count(), 3, 'the orders are no group of their own');
+    assert.equal(await order.getByRole('group').getByRole('menuitem').count(), 0);
+    assert.equal(await order.getByRole('menuitemradio', { name: 'Your order', checked: true }).count(), 1);
+    // The arrows still walk every row, across the group's edge.
+    await order.getByRole('menuitemradio', { name: 'Last changed' }).focus();
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Reverse the order');
   });
 });
 

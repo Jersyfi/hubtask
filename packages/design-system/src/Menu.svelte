@@ -22,7 +22,7 @@
   import Sheet from './Sheet.svelte';
   import { isCompactWidth, closeName } from './media.ts';
   import { focusReturn, rovingIndex, typeAheadIndex } from './focus.ts';
-  import { MENU_ROWS, menuItemRole, openOverlay, type MenuItem } from './overlay.ts';
+  import { MENU_ROWS, menuItemRole, menuRuns, openOverlay, type MenuItem } from './overlay.ts';
   import { scrollEdges } from './scrollEdges.ts';
   import type { Placement } from './anchor.ts';
 
@@ -84,18 +84,7 @@
   let opener: Element | null = null;
 
   const labels = $derived(items.map((item) => item.label));
-  /** The items in runs: consecutive radio items form a group where the menu holds other items too. */
-  const runs = $derived.by(() => {
-    const out: { items: { item: MenuItem; index: number }[]; isGroup: boolean }[] = [];
-    items.forEach((item, index) => {
-      const isRadio = item.kind === 'radio';
-      const last = out.at(-1);
-      if (last && last.isGroup === isRadio && !(isRadio && item.hasSeparatorBefore)) last.items.push({ item, index });
-      else out.push({ items: [{ item, index }], isGroup: isRadio });
-    });
-    if (out.length === 1) out[0]!.isGroup = false;
-    return out;
-  });
+  const runs = $derived(menuRuns(items));
 
   const triggerProps = $derived({
     'aria-expanded': isOpen,

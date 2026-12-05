@@ -92,5 +92,27 @@ export function menuItemRole(item: MenuItem): 'menuitem' | 'menuitemradio' | 'me
   return item.kind === 'radio' ? 'menuitemradio' : item.kind === 'checkbox' ? 'menuitemcheckbox' : 'menuitem';
 }
 
+/** A run of a menu's items: consecutive radio items are a group where the menu holds other items too. */
+export interface MenuRun {
+  readonly items: { readonly item: MenuItem; readonly index: number }[];
+  isGroup: boolean;
+}
+
+/**
+ * The items in runs (APG menu): a set of radio items among plain ones is a group of its own, one
+ * chosen within it, not within the whole menu. A separator before a radio item starts a new set.
+ */
+export function menuRuns(items: readonly MenuItem[]): MenuRun[] {
+  const out: MenuRun[] = [];
+  items.forEach((item, index) => {
+    const isRadio = item.kind === 'radio';
+    const last = out.at(-1);
+    if (last && last.isGroup === isRadio && !(isRadio && item.hasSeparatorBefore)) last.items.push({ item, index });
+    else out.push({ items: [{ item, index }], isGroup: isRadio });
+  });
+  if (out.length === 1) out[0]!.isGroup = false;
+  return out;
+}
+
 /** Every row of a menu, whatever its kind: what the arrows walk. */
 export const MENU_ROWS = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]';
