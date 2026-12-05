@@ -55,6 +55,7 @@
   import Icon from './Icon.svelte';
   import LadderLine from './LadderLine.svelte';
   import { sharedReason } from './reason.ts';
+  import VisuallyHidden from './VisuallyHidden.svelte';
 
   interface Props extends Disableable {
     /** The question the cards answer: the group's legend and accessible name. */
@@ -88,10 +89,24 @@
   }: Props = $props();
 
   const uid = `choice-cards-${instanceId}`;
+  /** The chips or views a tile names before it counts the rest: a narrow tile holds one and a count. */
+  const PILLS_ON_A_TILE = 1;
   const shared = sharedReason();
   const groupReasonId = $derived(shared(disabledReason));
   const reasonId = $derived(disabledReason ? (groupReasonId ?? `${uid}-reason`) : undefined);
 </script>
+
+{#snippet pills(items: readonly string[], id: string, line: string, pill: string)}
+  <!-- A tile names the first few and counts the rest, so the line does not wrap; a reader hears all. -->
+  {@const shown = layout === 'grid' ? items.slice(0, PILLS_ON_A_TILE) : items}
+  <span {id} class={line}>
+    {#each shown as item, index (index)}<span class={pill}>{item}</span>{/each}
+    {#if shown.length < items.length}
+      <span class={[pill, 'more']} aria-hidden="true">+{items.length - shown.length}</span>
+      <VisuallyHidden>{items.slice(shown.length).join(', ')}</VisuallyHidden>
+    {/if}
+  </span>
+{/snippet}
 
 {#snippet cards(list: readonly ChoiceCard[])}
   <div class="cards">
@@ -136,16 +151,8 @@
           {#if hasLadder}
             <span class="ladder"><LadderLine id={`${optionId}-ladder`} rungs={option.ladder ?? []} note={option.ladderNote} /></span>
           {/if}
-          {#if hasViews}
-            <span id={`${optionId}-views`} class="views">
-              {#each option.views ?? [] as view (view)}<span class="view">{view}</span>{/each}
-            </span>
-          {/if}
-          {#if hasChips}
-            <span id={`${optionId}-chips`} class="chips">
-              {#each option.chips ?? [] as chip (chip)}<span class="chip">{chip}</span>{/each}
-            </span>
-          {/if}
+          {#if hasViews}{@render pills(option.views ?? [], `${optionId}-views`, 'views', 'view')}{/if}
+          {#if hasChips}{@render pills(option.chips ?? [], `${optionId}-chips`, 'chips', 'chip')}{/if}
           {#if option.message}
             <span id={`${optionId}-message`} class="message"><span class="message-mark" aria-hidden="true"><Icon name="info" size="sm" /></span><span>{option.message}</span></span>
           {/if}
@@ -454,6 +461,30 @@
   }
 
   .choices[data-layout='grid'] .title { font-size: var(--fs-100); line-height: var(--lh-snug); }
+
+  /* A tile keeps its lines: the name and its line at two each, the chips and the views on one line
+     that ends in an ellipsis, a level's types on one line beside its chip. The tiles of a row share
+     the tallest one's height (the grid's own stretch). */
+  .choices[data-layout='grid'] :is(.title, .line) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  .choices[data-layout='grid'] :is(.chips, .views) { flex-wrap: nowrap; min-inline-size: 0; }
+  /* In a narrow tile the named ones give way, each by its own length, and end in an ellipsis; the
+     count stays whole. */
+  .choices[data-layout='grid'] :is(.chip, .view) {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .choices[data-layout='grid'] .more { flex: none; }
+  .choices[data-layout='grid'] .ladder :global(.rung) { flex-wrap: nowrap; }
+  .choices[data-layout='grid'] .ladder :global(.types) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {

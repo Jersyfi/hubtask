@@ -81,6 +81,17 @@
           views: ['Initiatives with progress', 'Roadmap by initiative'],
         },
         {
+          value: 'itil', label: 'ITIL service desk', icon: 'inbox',
+          description: 'Incidents, service requests, problems and changes with priorities, targets and approvals.',
+          ladder: [
+            { name: 'Ticket', shape: 'TASK', colorToken: 'red', types: ['Incident', 'Service request', 'Problem', 'Change'], nests: true, note: 'nested' },
+            { name: 'Sub-task', shape: 'WORK_PACKAGE' },
+          ],
+          ladderNote: 'an incident under an incident',
+          views: ['Mine', 'Unassigned', 'About to breach', 'Waiting for the customer', 'Major incidents'],
+          chips: ['Service desk', 'Workflows', 'Knowledge'],
+        },
+        {
           value: 'scaled', label: 'Scaled agile', icon: 'layers',
           description: 'The version this installation had before.',
           message: 'The new version arrives with the next update.',
