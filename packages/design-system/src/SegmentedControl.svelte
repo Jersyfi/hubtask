@@ -92,15 +92,15 @@
     const next = { x: `${x}px`, y: `${node.offsetTop}px`, w: `${node.offsetWidth}px`, h: `${node.offsetHeight}px` };
     if (place && next.x === place.x && next.y === place.y && next.w === place.w && next.h === place.h) return;
     place = next;
+    // Placed a frame after its first measure, by whichever measured it first - a control mounted
+    // hidden is measured by the observer once shown - so the next change slides.
+    if (!isPlaced) requestAnimationFrame(() => (isPlaced = true));
   }
 
   $effect(() => {
     void chosen;
     void segments.length;
-    untrack(() => {
-      measure();
-      if (place && !isPlaced) requestAnimationFrame(() => (isPlaced = true));
-    });
+    untrack(measure);
   });
 
   $effect(() => {
