@@ -94,6 +94,11 @@ const columns = (rows) => ({
 const byDone = (rows) => ({
   json: { data: [], groups: ['false', 'true'].map((key) => group(key, rows.filter((row) => String(row.completion.is_completed) === key))), page: done, total: rows.length },
 });
+/** A board grouped by status: a group per status of the stories' workflow, a card's status its column's. */
+const STATUS_OF = new Map(BUCKETS.map((bucket, at) => [bucket.id, ['todo', 'doing', 'done'][at]]));
+const byStatus = (rows) => ({
+  json: { data: [], groups: [...new Set(STATUS_OF.values())].map((key) => group(key, rows.filter((row) => STATUS_OF.get(row.bucket_id) === key).map((row) => ({ ...row, status: key })))), page: done, total: rows.length },
+});
 const page = (data) => ({ json: { data, groups: [], page: done, total: data.length } });
 const levelOf = (filter) => {
   if (!filter) return undefined;
@@ -132,7 +137,8 @@ async function board(t, { width = 1440, height = 900, isMobile = false, refuse, 
           return { json: { data: [], groups: all.slice(at, at + 1), groups_page: { next_cursor: next, has_more: next !== null }, page: done, total: null } };
         }
         if (body.group_by?.field === 'parent') return lanes(shown, epicStatus);
-        if (body.group_by?.field === 'ancestor.epic') return epicLanes(shown);
+        if (body.group_by?.field === 'ancestor.epic') return level === 'story' ? lanes(shown) : epicLanes(shown);
+        if (body.group_by?.field === 'status') return byStatus(shown);
         if (body.group_by?.field === 'bucket_id') return columns(shown);
         if (body.group_by?.field === 'entry_type') return { json: { data: [], groups: [group('story', shown)], page: done, total: shown.length } };
         return page(shown);
@@ -516,6 +522,43 @@ for (const [name, field, expected] of [['Board by parent', 'parent', [CHECKOUT.i
   });
 }
 
+
+// A saved board grouped by status with lanes by the epic (a template's *Board by epic*): from it the
+// Board opens with its own columns and no failure, and back on the view the Board's *Create column*
+// is gone again — a view's board is a board of its own, nothing of the other is kept.
+test('chromium: from a board by status in lanes by epic, the Board opens without an error, and the view again has no Create column (UC-WRK-49 check 2)', async (t) => {
+  const shape = (statuses) => ({ statuses: statuses.map(([key, name, category]) => ({ key, name, category, color_token: 'label-blue' })), steps: [] });
+  const workflows = {
+    data: [{ key: 'story_flow', system: false, name: 'Story flow', published: shape([['todo', 'To do', 'TODO'], ['doing', 'Doing', 'IN_PROGRESS'], ['done', 'Done', 'DONE']]), draft: null, published_at: null, version: 1 }],
+    scheme: [{ container_id: APP.id, entry_type: 'story', workflow: 'story_flow' }],
+  };
+  const typed = { ...APP, structure: { ...APP.structure, settings: { ...APP.structure.settings, ladder: APP.structure.settings.ladder.map((rung) => ({ ...rung, entry_types: [rung.key] })) } } };
+  const byEpic = { ...savedBoard(3, 'Board by epic', 'status'), grouping: { field: 'status', lanes_by: 'ancestor.epic' } };
+  const { page, errors } = await board(t, { views: [byEpic], place: typed, workflows, atAddress: true, show: null, lanes: false });
+  const createColumn = page.getByRole('button', { name: 'Create column', exact: true });
+  const laned = async () => {
+    await chooseView(page, 'Board by epic');
+    await page.waitForURL(/[?&]view=/);
+    await page.getByRole('heading', { name: /Without Epic/ }).waitFor({ timeout: 5_000 }).catch(() => assert.fail(`the lanes are not drawn: ${JSON.stringify(errors())}`));
+    assert.deepEqual(await page.locator('.heads [data-part="head"] h3 [aria-hidden="true"]').allTextContents(), ['To do', 'Doing', 'Done'], 'a column per status of the stories\' workflow');
+    assert.equal(await createColumn.count(), 0, 'a board by status creates no column');
+  };
+  const plain = async () => {
+    await chooseView(page, 'Board');
+    await page.waitForURL(/[?&]layout=board/);
+    await page.locator(`[data-column-zone="${BUCKETS[1].id}"]`).waitFor({ timeout: 5_000 }).catch(() => assert.fail(`the Board is not drawn: ${JSON.stringify(errors())}`));
+    assert.deepEqual(await columnKeys(page), BUCKETS.map((bucket) => bucket.id), 'every column of the board');
+    await createColumn.waitFor({ timeout: 5_000 }).catch(async () => assert.fail(`the Board offers no Create column: ${JSON.stringify(errors())}`));
+    assert.equal(await page.getByText('Something did not work').count(), 0, 'no failure is shown');
+    assert.deepEqual(errors(), [], 'the switch throws nothing');
+  };
+  assert.equal(await createColumn.count(), 1, 'the Board first, with its Create column');
+  await laned();
+  await plain();
+  await laned();
+  assert.equal(await page.getByRole('heading', { level: 3, name: 'To do' }).count(), 1, 'one head per column, none of the Board\'s left over');
+  assert.deepEqual(errors(), []);
+});
 
 /** The board's own box and where its sticky parts stand, as the reader sees them. */
 const placed = (page) => page.evaluate(() => {

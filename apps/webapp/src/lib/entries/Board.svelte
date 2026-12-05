@@ -554,6 +554,12 @@
   const shownBuckets = $derived(
     [...columns, null].filter((bucket) => (bucket !== null || cardsOf(null).length > 0 || unmapped.length > 0) && (!isOneColumn || (bucket?.id ?? NO_COLUMN) === shownKey)),
   );
+  /**
+   * The columns of the rows drawn only in lanes: none where they are gone. Svelte can reconcile
+   * such a row once more after the switch to the plain board, with that board's columns, which it
+   * never drew there, and throws (known-traps.md, "Clients"); empty, the row is taken away.
+   */
+  const headBuckets = $derived(isSplit ? shownBuckets : []);
   /** A lane as it reads: its parent, *Not available* and *Without <level>*, else its value's name. */
   function laneTitle(lane: string): string {
     if (byParent) return parentLaneName(lane);
@@ -1306,7 +1312,7 @@
       <!-- In lanes the columns' heads stand once above the lanes, and each lane holds only cells
            (scene #s5); the grid gives every column an equal share, so a head stands over its cells. -->
       <div class="lanes-head heads" bind:this={heads}>
-        {#each shownBuckets as bucket (bucket?.id ?? 'none')}
+        {#each headBuckets as bucket (bucket?.id ?? 'none')}
           {@const bucketId = bucket?.id ?? null}
           {@const shown = bucket ? (bucket.statuses ?? []) : unmapped}
           <BucketColumn
@@ -1421,7 +1427,7 @@
       <!-- A grouped read draws a column's first 50 cards; in lanes the rest are offered once, under
            the last lane, each beneath its column. -->
       <div class="lanes-head">
-        {#each shownBuckets as bucket (bucket?.id ?? 'none')}
+        {#each headBuckets as bucket (bucket?.id ?? 'none')}
           {@const bucketId = bucket?.id ?? null}
           <div>
             {#if items.columnHasMore(collectionId, bucketId)}
