@@ -2251,7 +2251,9 @@ a page's, a board's, an object's); the client takes it from the entry's collecti
 viewer of a private hub is not offered the act whatever the workspace grants. Where the app's
 lists do not hold that collection (its hub's level not read yet, a hub of more than 200
 collections, an entry shared alone), the board reads the collection itself while such a connector
-is chosen, once, and the act appears when the role is known. While a version is
+is chosen, once, and the act appears when the role is known. As H built it: a menu opened before the role is known holds the act's
+row disabled in its place, which then becomes the act or stays disabled with its reason while
+that menu is open (build-plan §10). While a version is
 looked at no act of this table that changes the board is offered (build-plan, row H). A refusal
 of the link is said in words.
 
