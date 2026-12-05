@@ -1585,9 +1585,13 @@ not asked yet (`AskedReferences`), and one that left and comes back is asked aga
 resolved stays known across the requests and across *Back to now*, so a card never reads as
 unavailable while it is asked again. A card has three states (`cardState`): resolved and visible
 to the reader (its title), resolved and out of reach ("Not available to you"), not resolved yet
-(its frame and kind without words; "—" in the list and the words view). A refused request is said
-once with *Try again*, and its cards stay without words. A read that fails on the network is
-answered from the device's copy, which names what it does not hold as out of reach. A card's title
+(its kind's glyph and quiet bars where its words will stand; "—" in the list and the words view).
+A refused request is said by one message with *Try again*, which closes once its cards resolve or
+the board is left; its cards stay without words, and an answer that arrives after the board was
+left changes nothing. A read that fails on the network is answered from the device's copy, which
+names what it does not hold as out of reach. A title is asked again only for an entry ticked on
+the board: no event of the live changes reaches the board's cards (`references:resolve` is a read
+nobody watches), so a title changed elsewhere shows when the board is opened again. A card's title
 is measured with the board's one measurer, again once when the fonts arrive, broken between words
 and a word wider than a line between graphemes, and cut with an ellipsis at the lines its kind
 holds - an entry's two, a page's and a board's one -; the whole title is the card's `<title>`. A page's card draws its
@@ -2251,10 +2255,13 @@ a page's, a board's, an object's); the client takes it from the entry's collecti
 viewer of a private hub is not offered the act whatever the workspace grants. Where the app's
 lists do not hold that collection (its hub's level not read yet, a hub of more than 200
 collections, an entry shared alone), the board reads the collection itself while such a connector
-is chosen, once, and the act appears when the role is known. As H built it: a menu opened before the role is known holds the act's
-row disabled in its place, which then becomes the act or stays disabled with its reason while
-that menu is open (build-plan §10). While a version is
-looked at no act of this table that changes the board is offered (build-plan, row H). A refusal
+is chosen. A menu opened while the role is read - the object's menu and the selection bar's ⋯ -
+draws the act's row disabled in its place, saying it checks whether the person may change the
+start entry; where a read the role needs failed, the row says it could not be checked, and each
+opening of a menu asks that read again. Once the role is known the row is the act, or, in the
+opening that drew it, stays disabled with "You may not change TAMA-31."; the next opening leaves
+it out (build-plan §10). The command palette lists the act only once it can act. While a version
+is looked at no act of this table that changes the board is offered (build-plan, row H). A refusal
 of the link is said in words.
 
 ---
