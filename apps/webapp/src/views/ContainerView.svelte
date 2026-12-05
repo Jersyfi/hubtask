@@ -247,7 +247,17 @@
    * design-system.md §11.10) and sent nowhere; saving a view is its own act, and a switch here
    * writes no `SavedView`.
    */
-  let layout = $state('LIST_COLLAPSED');
+  let chosenLayout = $state('LIST_COLLAPSED');
+  /** The layout drawn: a saved view's while the address opens one, else the one chosen. */
+  let layout = $derived.by(() => {
+    void viewKey;
+    return untrack(() => (currentView && currentView.layout !== 'TIMELINE' ? currentView.layout : chosenLayout));
+  });
+  /** A layout chosen here, or opened from the device: drawn, and the one a view's end returns to. */
+  function drawLayout(next: string) {
+    chosenLayout = next;
+    layout = next;
+  }
   let query = $state<ItemsQuery>({});
 
   const container = $derived(containers.find(id));
@@ -345,14 +355,14 @@
       choosable: string[];
     };
     untrack(() => {
-      layout = openingLayout({
+      drawLayout(openingLayout({
         store: deviceStore(),
         accountId: account,
         collectionId: wanted,
         offered: read.views?.offered ?? [],
         preferred: read.views?.default,
         drawable: read.choosable,
-      });
+      }));
     });
   });
 
@@ -401,7 +411,7 @@
       go(timelinePath(viewAsked));
       return;
     }
-    layout = chosen;
+    drawLayout(chosen);
     if (isListLayout(chosen)) lastList = chosen;
     rememberLayout(deviceStore(), actor.account?.id, id, chosen);
   }
@@ -575,21 +585,32 @@
       rollupKeys,
     };
   });
-  /** The arrangement in force: what the device kept for this collection, else the template's. */
-  let arrangement = $state<ListArrangement | undefined>(undefined);
+  /** What the device kept for this collection, else the template's. */
+  let deviceArrangement = $state<ListArrangement | undefined>(undefined);
   $effect(() => {
     const wanted = id;
     const account = actor.account?.id;
     const offered = listOffer;
     untrack(() => {
-      arrangement = offered ? openingArrangement({ store: deviceStore(), accountId: account, collectionId: wanted, offer: offered }) : undefined;
+      deviceArrangement = offered ? openingArrangement({ store: deviceStore(), accountId: account, collectionId: wanted, offer: offered }) : undefined;
     });
+  });
+  /**
+   * The arrangement in force: a saved view's while the address opens one, else the device's. A
+   * view's is its own, never written to the device, so its end gives the device's back.
+   */
+  let arrangement = $derived.by(() => {
+    void viewKey;
+    const held = deviceArrangement;
+    return untrack(() => (currentView ? arrangementOfView(held, currentView.layout, currentView.visible_fields ?? undefined, currentView.grouping as Record<string, unknown>) : held));
   });
   $effect(() => {
     if (container?.type === 'COLLECTION') return untrack(() => buckets.open(container.id));
   });
   function arrange(next: ListArrangement) {
     arrangement = next;
+    if (currentView) return;
+    deviceArrangement = next;
     rememberArrangement(deviceStore(), actor.account?.id, id, next);
   }
   /** A column head pressed: that order, and the other direction when it already is. */
@@ -1029,25 +1050,21 @@
     { id: 'feeds', label: t('app.views.menu_feeds'), icon: 'calendar' as const },
   ]);
 
-  // A saved view the address names is opened once it is read (the bar's view, §3); leaving it for
-  // a layout's own tab leaves its query and grouping behind, so the plain Board has its columns.
-  // Applied a microtask later, outside the flush: written from inside an effect, the view's state
-  // re-ran the board's blocks eagerly while the old board was being torn down, and Svelte 5.59
-  // then reconciled a destroyed keyed each (`items.get(key).e` of undefined).
-  let viewOpened = $state<string | undefined>(undefined);
+  /**
+   * The saved view the address opens (the bar's view, §3), once it is read, and what of it decides
+   * the screen: a fresh read of the same view keeps what the person changed in it. Everything the
+   * view sets is derived from it - leaving it for a layout's own tab gives back that layout's own
+   * state - so no effect writes the view's state while a board is torn down.
+   */
+  const currentView = $derived(viewAsked ? heldViews.find((each) => each.id === viewAsked) : undefined);
+  const viewKey = $derived(currentView ? JSON.stringify([currentView.id, currentView.layout, currentView.query, currentView.grouping, currentView.visible_fields]) : '');
+  const viewState = $derived.by(() => {
+    void viewKey;
+    return untrack(() => (currentView ? stateOfView(queryOf(currentView.query as Record<string, unknown>, currentView.grouping as Record<string, unknown>), currentView.grouping as Record<string, unknown>) : stateOfView({}, undefined)));
+  });
+  // A view of the timeline is the timeline's own address (§6.3).
   $effect(() => {
-    const wanted = viewAsked;
-    const view = wanted ? heldViews.find((each) => each.id === wanted) : undefined;
-    if (!wanted && viewOpened !== undefined) {
-      viewOpened = undefined;
-      queueMicrotask(resetView);
-      return;
-    }
-    if (!view || viewOpened === view.id) return;
-    viewOpened = view.id;
-    queueMicrotask(() => {
-      applyView(queryOf(view.query as Record<string, unknown>, view.grouping as Record<string, unknown>), view.layout, view.name, view.visible_fields ?? undefined, view.grouping as Record<string, unknown>);
-    });
+    if (currentView?.layout === 'TIMELINE') untrack(() => onreplace(timelinePath(viewAsked)));
   });
   const barCurrent = $derived(viewAsked ? `view:${viewAsked}` : viewOfLayout(layout));
 
@@ -1065,51 +1082,61 @@
     }
   }
 
-  /** Opens a view: its query and its layout together - the half only a client knows what to do with is the layout. */
-  function applyView(asked: ItemsQuery, appliedLayout: string, name: string, visible?: readonly string[], grouping?: Record<string, unknown>) {
+  /**
+   * The whole of a view's state: what it does not name is the layout's own, never the last view's.
+   * The line is spelled with the names read by then; a filter no text spells is kept whole.
+   */
+  function stateOfView(asked: ItemsQuery, grouping: Record<string, unknown> | undefined) {
     const spelled = lineOf(asked, names);
-    kept = spelled === undefined ? asked.filter : undefined;
-    line = spelled ?? '';
-    sortField = asked.sort?.[0]?.field ?? '';
-    sortDir = asked.sort?.[0]?.dir ?? 'ASC';
-    // The whole of the view's state: what it does not name is the layout's own, never the last view's.
-    columnsBy = asked.group?.field ?? 'bucket_id';
-    lanesBy = typeof grouping?.['lanes_by'] === 'string' ? grouping['lanes_by'] : '';
-    dateField = typeof grouping?.['date_field'] === 'string' ? grouping['date_field'] : 'due_at';
-    showsLimits = grouping?.['limits'] !== false;
-    chooseLayout(appliedLayout, true);
-    if (arrangement && listOffer) {
-      // A view that names no list grouping groups its list by its field where the list offers it:
-      // a template's *By parent* or *By goal* names only `field`.
-      const list = grouping?.['list'] ?? (isListLayout(appliedLayout) ? grouping?.['field'] : undefined);
-      const done = grouping?.['done'];
-      arrange({
-        ...arrangement,
-        ...(offeredGrouping(listOffer, list) ? { grouping: offeredGrouping(listOffer, list) as ListGrouping } : {}),
-        ...(done === 'inline' || done === 'bottom' || done === 'hidden' ? { done } : {}),
-      });
-    }
-    // The fields the view shows, as far as this collection offers them (concept round 2, §2).
-    if (visible && visible.length > 0 && arrangement && listOffer) {
-      const offered = offeredFields(listOffer);
-      arrange({ ...arrangement, fields: offered.filter((field) => visible.includes(field)) });
-    }
-    announcer.say(t('app.views.layout_applied', { name, layout: t(`app.view.${appliedLayout}`) }));
-    baseSetup = setup;
+    return {
+      kept: spelled === undefined ? asked.filter : undefined,
+      line: spelled ?? '',
+      sortField: asked.sort?.[0]?.field ?? '',
+      sortDir: asked.sort?.[0]?.dir ?? ('ASC' as 'ASC' | 'DESC'),
+      columnsBy: asked.group?.field ?? 'bucket_id',
+      lanesBy: typeof grouping?.['lanes_by'] === 'string' ? grouping['lanes_by'] : '',
+      dateField: typeof grouping?.['date_field'] === 'string' ? grouping['date_field'] : 'due_at',
+      showsLimits: grouping?.['limits'] !== false,
+    };
   }
 
-  /** A layout's own tab after a saved view: no line, no order, the board by its columns. */
-  function resetView() {
-    kept = undefined;
-    line = '';
-    sortField = '';
-    sortDir = 'ASC';
-    columnsBy = 'bucket_id';
-    lanesBy = '';
-    dateField = 'due_at';
-    showsLimits = true;
-    // The tab's view was taken before this ran; it is the layout's own state, so nothing counts as changed.
-    if (arrangement && !barCurrent.startsWith('view:')) baseSetup = setup;
+  /**
+   * A view's list arrangement over the one in force. A view that names no list grouping groups its
+   * list by its field where the list offers it: a template's *By parent* or *By goal* names only
+   * `field`. The fields it shows, as far as this collection offers them (concept round 2, §2).
+   */
+  function arrangementOfView(held: ListArrangement | undefined, viewLayout: string, visible?: readonly string[], grouping?: Record<string, unknown>): ListArrangement | undefined {
+    if (!held || !listOffer) return held;
+    const list = grouping?.['list'] ?? (isListLayout(viewLayout) ? grouping?.['field'] : undefined);
+    const done = grouping?.['done'];
+    const offered = offeredFields(listOffer);
+    return {
+      ...held,
+      ...(offeredGrouping(listOffer, list) ? { grouping: offeredGrouping(listOffer, list) as ListGrouping } : {}),
+      ...(done === 'inline' || done === 'bottom' || done === 'hidden' ? { done } : {}),
+      ...(visible && visible.length > 0 ? { fields: offered.filter((field) => visible.includes(field)) } : {}),
+    };
+  }
+
+  /**
+   * Opens a view from the menu or the views dialog, where the address names none: its query and
+   * its layout together - the half only a client knows what to do with is the layout. Its
+   * arrangement stays on the screen, never on the device.
+   */
+  function applyView(asked: ItemsQuery, appliedLayout: string, name: string, visible?: readonly string[], grouping?: Record<string, unknown>) {
+    const state = stateOfView(asked, grouping);
+    kept = state.kept;
+    line = state.line;
+    sortField = state.sortField;
+    sortDir = state.sortDir;
+    columnsBy = state.columnsBy;
+    lanesBy = state.lanesBy;
+    dateField = state.dateField;
+    showsLimits = state.showsLimits;
+    chooseLayout(appliedLayout, true);
+    arrangement = arrangementOfView(arrangement, appliedLayout, visible, grouping);
+    announcer.say(t('app.views.layout_applied', { name, layout: t(`app.view.${appliedLayout}`) }));
+    baseSetup = setup;
   }
 
   function choseFromMenu(id: string) {
@@ -1172,22 +1199,21 @@
    * The order, the toolbar's own menu (design-system.md §11.1): the fields the installation lets
    * the entries be ordered by, narrowed to what this collection carries, and the direction.
    */
-  let sortField = $state('');
-  let sortDir = $state<'ASC' | 'DESC'>('ASC');
+  let sortField = $derived(viewState.sortField);
+  let sortDir = $derived(viewState.sortDir);
   const sortFields = $derived(
     offeredByProfile(sortableFields(manifest.value, customFieldFilters), carriedHere).map((field) => field.field),
   );
 
   // --- The one panel *Ansicht* (E-21, scene viewcfg) ------------------------------------------
   /** What is seen, as the Hubtask query typed (§6.11); the tree is read from it. */
-  let line = $state('');
+  let line = $derived(viewState.line);
   /** A saved view's filter no text spells, kept whole beside the line (ADR-0102: a view keeps its tree). */
-  let kept = $state<ItemsQuery['filter']>(undefined);
-  let columnsBy = $state('bucket_id');
-  let lanesBy = $state('');
-  let dateField = $state('due_at');
-  let showsLimits = $state(true);
-  let baseSetup = $state<ViewSetup | undefined>(undefined);
+  let kept = $derived<ItemsQuery['filter']>(viewState.kept);
+  let columnsBy = $derived(viewState.columnsBy);
+  let lanesBy = $derived(viewState.lanesBy);
+  let dateField = $derived(viewState.dateField);
+  let showsLimits = $derived(viewState.showsLimits);
 
   /** A release or a sprint the line names, read only then (§6.11, Q-2). */
   const planned = planNames(() => ({
@@ -1323,15 +1349,16 @@
     dateField = next.dateField;
     showsLimits = next.limits;
   }
-  // The tab's view is what the changes are counted against, taken when the tab changes. A layout's
-  // own tab asks nothing and orders by hand, so a line, an order or lanes carried into it from the
-  // panel stay counted as changes rather than becoming the tab's (scene viewcfg 1).
-  $effect(() => {
+  // The tab's view is what the changes are counted against, taken when the tab or its saved view
+  // changes. A layout's own tab asks nothing and orders by hand, so a line, an order or lanes
+  // carried into it from the panel stay counted as changes rather than becoming the tab's (scene
+  // viewcfg 1); a saved view's is the view as it opened.
+  const isArranged = $derived(arrangement !== undefined);
+  let baseSetup = $derived.by<ViewSetup | undefined>(() => {
     void barCurrent;
-    if (!arrangement) return;
-    untrack(() => {
-      if (!barCurrent.startsWith('view:')) baseSetup = { ...setup, line: '', order: undefined, lanesBy: '' };
-    });
+    void viewKey;
+    if (!isArranged) return undefined;
+    return untrack(() => (currentView ? setup : { ...setup, line: '', order: undefined, lanesBy: '' }));
   });
   // A line handed over in memory (a dashboard widget's *Als Liste öffnen*) is applied once the
   // tab's view is taken, so it counts as a change to save or discard, never as the view.
@@ -1348,7 +1375,6 @@
   // The level arrives after the tab's view is taken: a list's board is by done either way.
   const baseShown = $derived(baseSetup ? { ...baseSetup, columnsBy: columnsOf(baseSetup.columnsBy, stateMode) } : undefined);
   const viewChanged = $derived(baseShown ? changedParts(setup, baseShown) : 0);
-  const currentView = $derived(viewAsked ? heldViews.find((each) => each.id === viewAsked) : undefined);
   const baseName = $derived(currentView?.name ?? t(`app.view.${baseSetup?.layout ?? layout}`));
   const mayOverwrite = $derived(currentView !== undefined && (currentView.owner_id === actor.account?.id || holds(structureRole ?? undefined, 'STRUCTURE').status === 'permitted'));
 
@@ -1568,7 +1594,7 @@
         if (item && !item.disabledReason) choseFromMenu(item.id);
       }
       if (wish.add && mayCreateIn(container, myRole, manifest.value)) {
-        if (layout === 'KANBAN' || layout === 'TIMELINE') layout = listLayout;
+        if (layout === 'KANBAN' || layout === 'TIMELINE') drawLayout(listLayout);
         isAddWished = true;
       }
     });

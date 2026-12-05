@@ -480,9 +480,8 @@ const savedBoard = (n, name, field) => ({
 /** The columns drawn, by the value each stands for, in order. */
 const columnKeys = (page) => page.locator('[data-column-zone]').evaluateAll((zones) => zones.map((zone) => zone.getAttribute('data-column-zone')));
 
-// The bucket board open, a saved board grouped by another field once crashed Svelte's keyed each
-// where the replica held that board already, and the bar's Board afterwards kept the view's
-// grouping, one column.
+// From the bucket board, a saved board grouped by another field opens in place where the replica
+// holds that board already, with no failure, and the bar's Board afterwards has its own columns.
 for (const [name, field, expected] of [['Board by parent', 'parent', [CHECKOUT.id, OFFLINE.id, 'UNAVAILABLE', 'none']], ['Board by type', 'entry_type', ['story']]]) {
   test(`chromium: from the Board, ${name} opens in place without an error, and the Board after it has its columns again (UC-WRK-49 check 2)`, async (t) => {
     const views = [savedBoard(1, 'Board by parent', 'parent'), savedBoard(2, 'Board by type', 'entry_type')];
@@ -493,6 +492,7 @@ for (const [name, field, expected] of [['Board by parent', 'parent', [CHECKOUT.i
       await page.locator(`[data-column-zone="${expected[0]}"]`).waitFor({ timeout: 5_000 }).catch(() => assert.fail(`the grouped board is not drawn: ${JSON.stringify(errors())}`));
       assert.ok(reads.some((body) => body.group_by?.field === field && body.group_by.limit_per_group !== 1), 'the view\'s grouping is read');
       assert.deepEqual(await columnKeys(page), expected, 'a column per group');
+      assert.equal(await page.getByText('This screen stopped working').count(), 0, 'no failure is shown');
     };
     const plain = async () => {
       await chooseView(page, 'Board');
@@ -500,6 +500,7 @@ for (const [name, field, expected] of [['Board by parent', 'parent', [CHECKOUT.i
       await page.locator(`[data-column-zone="${BUCKETS[1].id}"]`).waitFor({ timeout: 5_000 }).catch(() => assert.fail('the Board keeps the view\'s grouping'));
       assert.deepEqual(await columnKeys(page), BUCKETS.map((bucket) => bucket.id), 'every column of the board again');
       assert.equal(await page.getByText(/changed/).count(), 0, 'the Board carries none of the view\'s state as a change');
+      assert.equal(await page.getByText('This screen stopped working').count(), 0, 'no failure is shown');
     };
     assert.deepEqual(await columnKeys(page), BUCKETS.map((bucket) => bucket.id), 'the bucket board first');
     await opened();

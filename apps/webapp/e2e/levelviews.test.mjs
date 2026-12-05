@@ -394,6 +394,8 @@ test('chromium: Backlog by epic shows each story\'s points in a Points column wh
   const headOf = (title) => page.locator('.parent-head').filter({ hasText: title }).locator('.cell[data-field="estimate"]');
   assert.equal((await headOf('Checkout redesign').innerText()).trim(), '5 points', 'the epic\'s head adds up its stories\' points (#s6)');
   assert.equal((await headOf('Offline mode').innerText()).trim(), '', 'a size adds up to nothing');
+  const stored = await page.evaluate((key) => localStorage.getItem(key), `hubtask.list.${ACCOUNT.id}.${APP.id}`);
+  assert.ok(stored === null || !JSON.parse(stored).fields.includes('estimate'), `the view's fields stay the view's, not the device's: ${stored}`);
   assert.deepEqual(errors(), []);
 
   // Where the place leaves estimates out, the same view shows no Points and asks none.
