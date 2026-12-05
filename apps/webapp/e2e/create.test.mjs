@@ -25,7 +25,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { ACCOUNT, COLLECTION, HUB, ITEMS, MANIFEST, PAGE, PERMISSIONS, signedIn } from './fixture.mjs';
 import { serve } from './serve.mjs';
-import { choose } from './choose.mjs';
+import { choose, chosenValue } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -178,8 +178,8 @@ test('chromium: the place is preset from where one stands, a chip one changes, a
   await land(page, `/collections/${COLLECTION.id}`);
   await summon(page);
   const place = createOf(page).getByRole('combobox', { name: 'Where it is made' });
-  assert.equal(await place.inputValue(), `c:${COLLECTION.id}`);
-  assert.match(await createOf(page).locator('label.place').innerText(), /in Kitchen/u);
+  assert.equal(await chosenValue(place), `c:${COLLECTION.id}`);
+  assert.match(await place.innerText(), /Kitchen/u);
   await page.keyboard.press('Escape');
 
   // Standing nowhere and having made nothing: no hub, so only what needs none.
@@ -193,7 +193,7 @@ test('chromium: the place is preset from where one stands, a chip one changes, a
   await choose(createOf(fresh.page).getByRole('combobox', { name: 'Where it is made' }), `h:${HUB.id}`);
   await createOf(fresh.page).locator('[data-kind="note"]').first().waitFor({ timeout: 5_000 });
   assert.deepEqual(await kindsOf(fresh.page), ['entry', 'note', 'whiteboard', 'goal', 'dashboard', 'asset', 'time', 'collection']);
-  assert.match(await createOf(fresh.page).locator('label.place').innerText(), /in House/u);
+  assert.match(await createOf(fresh.page).getByRole('combobox', { name: 'Where it is made' }).innerText(), /House/u);
   assert.deepEqual(failures, []);
   assert.deepEqual(fresh.failures, []);
 });

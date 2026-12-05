@@ -13,7 +13,7 @@
   // On a phone the same content is a sheet over the bottom bar (§7); the ＋ that opens it stays
   // in its place, and a long press on it makes the last kind (`AppFrame`).
   import { untrack } from 'svelte';
-  import { Dialog, Icon, Kbd, ProductTile, Sheet, type IconName } from '@hubtask/design-system/components';
+  import { Dialog, Icon, Kbd, ProductTile, Select, Sheet, type IconName } from '@hubtask/design-system/components';
   import FailureNote from '../frame/FailureNote.svelte';
   import type { TransportError } from '@hubtask/sync-engine';
 
@@ -211,16 +211,10 @@
 
 {#snippet placeChip()}
   {#if placeOptions.length > 0}
-    <!-- The place as a chip one changes (C-2): a native list, so a phone and a keyboard both pick. -->
-    <label class="place">
-      <Icon name="hub" size="sm" />
-      <span>{placeName ? t('app.create.in', { name: placeName }) : t('app.create.place_none')}</span>
-      <Icon name="chevron-down" size="sm" />
-      <select aria-label={t('app.create.place')} value={placeValue} onchange={(event) => choosePlace((event.currentTarget as HTMLSelectElement).value)}>
-        {#if placeValue === ''}<option value="" disabled>{t('app.create.place_none')}</option>{/if}
-        {#each placeOptions as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
-      </select>
-    </label>
+    <!-- The place one changes (C-2): the design system's select, so a phone and a keyboard both pick. -->
+    <div class="place">
+      <Select label={t('app.create.place')} isLabelHidden size="sm" options={placeOptions} placeholder={t('app.create.place_none')} value={placeValue} onchange={(event) => choosePlace(event.currentTarget.value)} />
+    </div>
   {/if}
 {/snippet}
 
@@ -332,25 +326,7 @@
   .line:focus-within { border-color: var(--accent-primary); }
   .field { flex: 1 1 auto; min-inline-size: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; outline: none; }
 
-  .place {
-    display: inline-flex;
-    align-self: flex-start;
-    align-items: center;
-    gap: var(--sp-050);
-    flex: none;
-    padding: var(--sp-025) var(--sp-100);
-    border-radius: var(--r-md);
-    position: relative;
-    background: var(--accent-primary-subtle);
-    color: var(--text-primary);
-    font-size: var(--fs-075);
-    cursor: pointer;
-  }
-
-  /* The list lies over the chip, unseen: the chip is what is drawn, the list what is pressed. */
-  .place select { position: absolute; inset: 0; inline-size: 100%; opacity: 0; font: inherit; cursor: pointer; }
-
-  .place:focus-within { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  .place { align-self: flex-start; flex: none; max-inline-size: 100%; }
 
   .head { margin: 0 0 var(--sp-050); color: var(--text-secondary); font-size: var(--fs-065); font-weight: var(--fw-medium); text-transform: uppercase; }
 

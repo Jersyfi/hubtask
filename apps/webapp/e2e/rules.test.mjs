@@ -529,10 +529,10 @@ test('chromium: a condition is composed as a tree in the gate and in a branch, a
   // The gate's condition: the sentence it holds becomes "any of" it and one more, with a group under them.
   await page.locator('[data-card="conditions/0"]').click();
   await inspector.getByRole('button', { name: 'Add another sentence' }).click();
-  await choose(inspector.locator('select.mode').first(), 'any');
+  await choose(inspector.getByRole('combobox', { name: 'How the rows combine' }).first(), 'any');
   await choose(inspector.locator('[data-sentence="1"] button[role="combobox"]').nth(0), 'completed');
   await inspector.getByRole('button', { name: 'Add a group' }).click();
-  await choose(inspector.locator('[data-group="2"] select.mode'), 'none');
+  await choose(inspector.locator('[data-group="2"]').getByRole('combobox', { name: 'How the rows combine' }), 'none');
   await choose(inspector.locator('[data-sentence="2/0"] button[role="combobox"]').nth(0), 'archived');
   assert.equal(await inspector.locator('code.compiled').textContent(), "item.type == 'TASK' || item.completed == true || (!(item.archived == true))");
   // On the canvas: the sentences in words, the modes as chips, the group marked.
@@ -589,10 +589,10 @@ test('chromium: the gate is edited as one thing, a group is offered from the fir
   // hold together.
   const composer = inspector.locator('[data-condition="0"]');
   assert.deepEqual((await composer.locator('.adds button').allTextContents()).map((text) => text.trim()), ['Add another sentence', 'Add a group']);
-  assert.equal(await composer.locator('select.mode').count(), 0, 'one sentence has no mode');
+  assert.equal(await composer.getByRole('combobox', { name: 'How the rows combine' }).count(), 0, 'one sentence has no mode');
   await composer.locator('.adds button').nth(1).click();
   await page.waitForTimeout(150);
-  assert.equal(await composer.locator('select.mode').count(), 2, 'the root\'s mode and the new group\'s');
+  assert.equal(await composer.getByRole('combobox', { name: 'How the rows combine' }).count(), 2, 'the root\'s mode and the new group\'s');
   assert.equal(await composer.locator('code.compiled').textContent(), "item.type == 'TASK' && (item.type == 'TASK')");
 
   // The condition is removed from the same panel, and only then is one offered again.

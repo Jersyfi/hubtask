@@ -17,7 +17,7 @@ import { sharedChromium } from './browser.mjs';
 import { pressArea } from './press.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, BUCKETS, COLLECTION, HUB, ITEMS, LABELS, MANIFEST, PAGE, signedIn, openSettings, viewBar, chooseView, newInHead, openNewCollection, kindChoice } from './fixture.mjs';
-import { choose } from './choose.mjs';
+import { choose, chosenValue } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -314,7 +314,7 @@ test('chromium: 1280 px — the hub: create a collection primary, import beside 
   const made = page.getByRole('group', { name: 'Create' });
   await made.locator('[data-kind="collection"]').first().waitFor({ timeout: 5_000 });
   assert.equal(await page.getByRole('menu').count(), 0, 'a menu of its own beside Create');
-  assert.equal(await made.getByRole('combobox', { name: 'Where it is made' }).inputValue(), `h:${HUB.id}`);
+  assert.equal(await chosenValue(made.getByRole('combobox', { name: 'Where it is made' })), `h:${HUB.id}`);
   await page.keyboard.press('Escape');
   await made.waitFor({ state: 'hidden', timeout: 5_000 });
   assert.equal(await page.getByRole('main').getByRole('button', { name: /Import/ }).count(), 0, 'import beside the head as well as in its menu');

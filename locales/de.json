@@ -11226,7 +11226,6 @@
   "app.create.line_label": "Ein neuer Eintrag in einem Satz",
   "app.create.place": "Wo es entsteht",
   "app.create.place_none": "Ort wählen",
-  "app.create.in": "in {name}",
   "app.create.kinds": "Was erstellt wird",
   "app.create.last": "Zuletzt erstellt",
   "app.create.here": "Hier in {name}",
