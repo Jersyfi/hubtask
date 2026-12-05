@@ -462,6 +462,23 @@ test('chromium: every add opens capture pointed at its place - the chip, suggest
   );
   assert.equal(await modes().getByRole('radio', { name: 'One entry' }).getAttribute('aria-checked'), 'true');
 
+  // The arrows walk the ways and choose as they go, and focus stays on the choice (a radio group);
+  // a way to type chosen by the pointer puts the caret in the field.
+  const way = (name) => modes().getByRole('radio', { name });
+  const isFocused = (locator) => locator.evaluate((element) => element === document.activeElement);
+  await way('One entry').focus();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await way('Several lines').getAttribute('aria-checked'), 'true', 'the arrow chose the next way');
+  await dialogOf(page).evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+  assert.equal(await isFocused(way('Several lines')), true, 'focus stays on the choice, not in the field');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await way('One entry').getAttribute('aria-checked'), 'true', 'the next arrow chooses again');
+  assert.equal(await isFocused(way('One entry')), true);
+  await way('Several lines').click();
+  await fieldOf(page).evaluate((element) => new Promise((done) => requestAnimationFrame(() => done(element))));
+  assert.equal(await isFocused(fieldOf(page)), true, 'a pointer\'s choice puts the caret in the field');
+  await way('One entry').click();
+
   // `@` lists the collections as they are typed; picking one writes the whole name.
   await fieldOf(page).pressSequentially('Tiles @Kit');
   const offers = dialogOf(page).getByRole('listbox', { name: 'Collections' });

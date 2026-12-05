@@ -694,13 +694,15 @@
   }
 
   /**
-   * The four ways of adding are tabs of this one dialog (design-system.md §11.8): a template and an
-   * import stay here, under the same chips, so the person always sees where it lands.
+   * The four ways of adding are one choice of this dialog (design-system.md §11.8): a template and
+   * an import stay here, under the same chips, so the person always sees where it lands. A way
+   * chosen by the pointer puts the caret in the field; one walked to by the arrows keeps focus on
+   * the choice, or the next arrow would move the caret instead.
    */
-  function chooseMode(next: Mode) {
+  function chooseMode(next: Mode, source: 'pointer' | 'keyboard') {
     mode = next;
     if (next === 'import') isImportOpen = true;
-    if (next === 'one' || next === 'lines') void Promise.resolve().then(() => field?.querySelector('textarea')?.focus());
+    if (source === 'pointer' && (next === 'one' || next === 'lines')) void Promise.resolve().then(() => field?.querySelector('textarea')?.focus());
   }
 
   /** The modes on offer here: a template and an import only into a collection, an import only to who may shape it. */
@@ -716,7 +718,6 @@
     if (modeReason(mode)) untrack(() => (mode = 'one'));
   });
 
-  /** Roving focus over the mode tabs: the arrows move and choose, as a tab list does. */
   // A door sets what it knows when the field opens; the person's own choices start fresh.
   $effect(() => {
     if (!isOpen) return;
@@ -769,7 +770,7 @@
     {#if !inPlace}
     <SegmentedControl label={t('app.capture.modes')} size="sm" isJustified idAttribute="mode"
       segments={modes.map((each) => ({ id: each, label: t(`app.capture.mode_${each}`), unavailableReason: modeReason(each) }))}
-      selected={mode} onselect={(id) => chooseMode(id as Mode)} />
+      selected={mode} onselect={(id, source) => chooseMode(id as Mode, source)} />
     {/if}
 
     <!-- Where it goes, as pills at the top rather than a sentence under the field: the place, the

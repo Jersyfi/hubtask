@@ -35,7 +35,12 @@
     label: string;
     segments: readonly Segment[];
     selected?: string;
-    onselect?: (id: string) => void;
+    /**
+     * A choice made, and how: by the pointer, or by the keyboard - the arrows, or Space and Enter
+     * on a segment. A caller that moves focus on a choice does so only on a pointer's, or the
+     * arrows would leave the group they walk (APG radio group).
+     */
+    onselect?: (id: string, source: 'pointer' | 'keyboard') => void;
     /** The control height of the scale: `md` beside a form's fields, `sm` in a head or a toolbar. */
     size?: ControlSize;
     /** Marks alone, where a head has room only for icons: each label is still the radio's name and its tooltip. */
@@ -106,10 +111,10 @@
     return () => observer.disconnect();
   });
 
-  function choose(segment: Segment) {
+  function choose(segment: Segment, source: 'pointer' | 'keyboard') {
     if (segment.unavailableReason !== undefined) return;
     selected = segment.id;
-    onselect?.(segment.id);
+    onselect?.(segment.id, source);
   }
 
   function onKeydown(event: KeyboardEvent) {
@@ -120,7 +125,7 @@
     const segment = segments[moved];
     if (!segment) return;
     focused = moved;
-    choose(segment);
+    choose(segment, 'keyboard');
     segmentElements[moved]?.focus();
   }
 
@@ -171,9 +176,10 @@
       title={isIconOnly ? segment.label : undefined}
       tabindex={position === stop ? 0 : -1}
       bind:this={segmentElements[position]}
-      onclick={() => {
+      onclick={(event) => {
         focused = position;
-        choose(segment);
+        // A click with no detail is Space or Enter on the focused segment.
+        choose(segment, event.detail === 0 ? 'keyboard' : 'pointer');
       }}
     >
       {#if segment.icon}<Icon name={segment.icon} size="sm" />{/if}
