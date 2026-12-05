@@ -353,7 +353,6 @@ test('the controls the press walk still found short reach a thumb\'s target on a
     assert.ok(block(path).includes(`${selector} { min-block-size: var(--layout-target); }`), `${path} ${selector}`);
   grows('lib/media/AttachmentPanel.svelte', 'button.name');
   grows('lib/pages/PageCover.svelte', '.tabs button');
-  grows('views/SearchView.svelte', '.orders button');
   overhangs('lib/capture/CaptureDialog.svelte', 'button.pill');
   overhangs('lib/capture/CaptureDialog.svelte', '.token');
   grows('lib/pages/LiveEmbed.svelte', '.row');
@@ -362,7 +361,6 @@ test('the controls the press walk still found short reach a thumb\'s target on a
   overhangs('views/PortalView.svelte', '.card-head a');
   overhangs('views/AgentsView.svelte', '.agent-card a.name');
   overhangs('lib/pages/PageStarts.svelte', 'button.link');
-  overhangs('views/PagesView.svelte', '.which button');
   overhangs('views/SprintView.svelte', '.card-title');
   overhangs('lib/files/EntryFiles.svelte', '.what a');
   overhangs('lib/assets/Care.svelte', '.act');

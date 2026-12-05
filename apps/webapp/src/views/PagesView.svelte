@@ -23,7 +23,7 @@
   import { page as frame } from '../lib/frame/page.svelte.ts';
   import { untrack, type Snippet } from 'svelte';
   import {
-    AvatarGroup, Badge, Banner, Breadcrumb, Button, Dialog, EmptyState, Icon, IconButton, Inline, Input, Menu, PageHeader, PageOutline, Select, Sheet, Spinner, Stack, Switch,
+    AvatarGroup, Badge, Banner, Breadcrumb, Button, Dialog, EmptyState, Icon, IconButton, Inline, Input, Menu, PageHeader, PageOutline, SegmentedControl, Select, Sheet, Spinner, Stack, Switch,
     TemplateCard, TemplateGallery, Textarea, TrustLine, VisuallyHidden, WorkPage,
   } from '@hubtask/design-system/components';
   import { type Passage, type SelectedBlock } from '@hubtask/editor';
@@ -1007,10 +1007,9 @@
               <section class="comments" aria-labelledby="page-comments-head" data-page-margin>
                 <div class="comments-head">
                   <h2 class="caps" id="page-comments-head">{t('app.pages.comments_count', { count: String(openThreads) })}</h2>
-                  <span class="which" role="group" aria-label={t('app.pages.comments_which')}>
-                    <button type="button" aria-pressed={!showResolved} onclick={() => (showResolved = false)}>{t('app.pages.comments_open_tab')}</button>
-                    <button type="button" aria-pressed={showResolved} data-page-resolved onclick={() => (showResolved = true)}>{t('app.pages.comments_resolved_tab')}</button>
-                  </span>
+                  <SegmentedControl label={t('app.pages.comments_which')} size="sm" idAttribute="page-comments"
+                    segments={[{ id: 'open', label: t('app.pages.comments_open_tab') }, { id: 'resolved', label: t('app.pages.comments_resolved_tab') }]}
+                    selected={showResolved ? 'resolved' : 'open'} onselect={(id) => (showResolved = id === 'resolved')} />
                 </div>
                 <!-- Whole-page comments on top of the same column (S-5), the passages' beside them. -->
                 {#each pageThreads as thread (thread.first.id)}
@@ -1253,17 +1252,6 @@
     letter-spacing: var(--ls-caps);
     text-transform: uppercase;
   }
-  .which { display: inline-flex; gap: var(--sp-050); font-size: var(--fs-075); }
-  .which button {
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--text-secondary);
-    font: inherit;
-    cursor: pointer;
-  }
-  .which button[aria-pressed='true'] { color: var(--text-primary); font-weight: var(--fw-semibold); }
-  .which button:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   .write {
     display: grid;
     gap: var(--sp-050);
@@ -1353,14 +1341,5 @@
      shows where the head is pointed at or reached by the keyboard; a touch screen always shows it. */
   @media (hover: hover) {
     .column:not(:hover) .page-adds:not(:focus-within) { opacity: 0; }
-  }
-
-  /* A thumb's target (§7): where the pointer is coarse or the window a phone's, the control's press
-     reaches layout.target, by its own height or beyond its drawn box. */
-  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (pointer: coarse), (width < 600px) {
-    .which button { display: inline-flex; align-items: center; min-block-size: var(--layout-target); min-inline-size: var(--layout-target); justify-content: center; }
-    .which button { position: relative; }
-    .which button::after { content: ''; position: absolute; inset-block: min(0%, calc((100% - var(--layout-target)) / 2)); inset-inline: min(0%, calc((100% - var(--layout-target)) / 2)); }
   }
 </style>

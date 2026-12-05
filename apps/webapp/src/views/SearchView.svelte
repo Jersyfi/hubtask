@@ -32,6 +32,7 @@
     PageHeader,
     ProductTile,
     QueryLine,
+    SegmentedControl,
     Skeleton,
     Stack,
     TaskRow,
@@ -847,11 +848,9 @@
           <!-- A phone says the count once, beside its filters' sheet. -->
           {#if !viewport.isCompact}<p class="count"><b>{t('app.search.count', { count: shownCount })}</b> <span>{t('app.search.count_where')}</span></p>{/if}
           <div class="tools">
-            <div class="orders" role="group" aria-label={t('app.search.order')}>
-              {#each ['RELEVANCE', 'UPDATED', 'CREATED'] as const as each (each)}
-                <button type="button" aria-pressed={order === each} onclick={() => (order = each)}>{t('app.search.order_value', { order: each })}</button>
-              {/each}
-            </div>
+            <SegmentedControl label={t('app.search.order')} size="sm" idAttribute="order"
+              segments={(['RELEVANCE', 'UPDATED', 'CREATED'] as const).map((each) => ({ id: each, label: t('app.search.order_value', { order: each }) }))}
+              selected={order} onselect={(id) => (order = id as Order)} />
             <Button size="sm" tone="secondary" icon="star" onclick={() => void saveAsView()} isBusy={saving}>{t('app.search.save_view')}</Button>
             {#if shareable !== '' && canCopy(navigator.clipboard)}
               <Button size="sm" tone="subtle" icon="link" onclick={() => void copyLink()}>{t(copied ? 'app.search.link_copied' : 'app.search.copy_link')}</Button>
@@ -1042,7 +1041,7 @@
 
   .facet[aria-pressed='true'] { background: var(--bg-surface-pressed); font-weight: var(--fw-semibold); }
 
-  .facet:focus-visible, .orders button:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  .facet:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
 
   .n { color: var(--text-subtle); font-variant-numeric: tabular-nums; }
 
@@ -1055,12 +1054,6 @@
   .count span { color: var(--text-subtle); font-size: var(--fs-075); }
 
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
-
-  .orders { display: inline-flex; padding: var(--sp-025); border-radius: var(--r-md); background: var(--bg-recess); }
-
-  .orders button { padding: var(--sp-050) var(--sp-150); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-secondary); font: inherit; font-size: var(--fs-075); cursor: pointer; }
-
-  .orders button[aria-pressed='true'] { background: var(--bg-surface); color: var(--text-primary); font-weight: var(--fw-semibold); }
 
   .list { border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-lg); background: var(--bg-surface); overflow: hidden; }
 
@@ -1081,6 +1074,5 @@
   @media (pointer: coarse), (width < 600px) {
     .chip { position: relative; }
     .chip::after { content: ''; position: absolute; inset-block: min(0%, calc((100% - var(--layout-target)) / 2)); inset-inline: min(0%, calc((100% - var(--layout-target)) / 2)); }
-    .orders button { min-block-size: var(--layout-target); }
   }
 </style>
