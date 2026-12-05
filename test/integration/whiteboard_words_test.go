@@ -225,3 +225,109 @@ func wordsFilled(ctx context.Context, t *testing.T, pool *pgxpool.Pool) int {
 	}
 	return n
 }
+
+// escapedReferenceTexts are texts as a person or a file writes them, escaped by the board's
+// writer, and the references the board's reader draws in each (specification.md §2.4), as
+// reference.Extract reads them (core/domain/model/reference/Reference_test.go holds the same nine).
+func escapedReferenceTexts(a, b shared.ID) []struct {
+	text string
+	want []string
+} {
+	return []struct {
+		text string
+		want []string
+	}{
+		{"[](hubtask:entry/" + a.String() + ")", []string{"ENTRY/" + a.String() + "#/MENTION"}},
+		{"![](hubtask:view/" + b.String() + ")", []string{"VIEW/" + b.String() + "#/EMBED"}},
+		{`[\](hubtask:entry/` + a.String() + `)`, nil},
+		{`\[](hubtask:entry/` + a.String() + `)`, nil},
+		{`\[\](hubtask:entry/` + a.String() + `)`, nil},
+		{`\\[](hubtask:entry/` + a.String() + `)`, []string{"ENTRY/" + a.String() + "#/MENTION"}},
+		{"[](hubtask:entry/" + a.String() + ")[](hubtask:view/" + b.String() + ")",
+			[]string{"ENTRY/" + a.String() + "#/MENTION", "VIEW/" + b.String() + "#/MENTION"}},
+		{`[a\]b](hubtask:page/` + a.String() + `#intro)`, []string{"PAGE/" + a.String() + "#intro/MENTION"}},
+		{`[x\](hubtask:entry/` + a.String() + `)`, nil},
+	}
+}
+
+// PostgreSQL's regular expressions are not Go's: the trigger's grammar (migration 0454) finds in
+// each of the nine texts what reference.Extract finds, and a board and a page holding them keep
+// exactly those references.
+func TestTheTriggerSkipsAnEscapedReference(t *testing.T) {
+	ctx := context.Background()
+	admin := adminPool(ctx, t)
+	a, b := freshID(t), freshID(t)
+	texts := escapedReferenceTexts(a, b)
+	for _, tc := range texts {
+		var extracted []string
+		for _, f := range reference.Extract(tc.text) {
+			extracted = append(extracted, string(f.Reference.Kind)+"/"+f.Reference.ID.String()+"#"+f.Reference.Anchor+"/"+string(f.Strength))
+		}
+		var found []string
+		rows, err := admin.Query(ctx, `SELECT target_kind || '/' || target_id || '#' || anchor || '/' || strength
+			FROM entry_references_of($1) ORDER BY 1`, tc.text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var each string
+			if err := rows.Scan(&each); err != nil {
+				t.Fatal(err)
+			}
+			found = append(found, each)
+		}
+		rows.Close()
+		if strings.Join(found, " ") != strings.Join(tc.want, " ") || strings.Join(extracted, " ") != strings.Join(tc.want, " ") {
+			t.Errorf("%s: the trigger finds %q, reference.Extract %q, want %q", tc.text, found, extracted, tc.want)
+		}
+	}
+
+	_, board, _ := seedBoard(ctx, t)
+	repo := postgres.NewWhiteboardRepository()
+	var body []string
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		current, err := repo.Find(ctx, board)
+		if err != nil {
+			return err
+		}
+		current.Scene = whiteboard.Scene{}
+		for i, tc := range texts {
+			current.Scene.Elements = append(current.Scene.Elements, whiteboard.Element{
+				ID: "n" + strconv.Itoa(i), Kind: whiteboard.KindSticky, X: float64(200 * i), Width: 160, Height: 160, Text: tc.text,
+			})
+			body = append(body, tc.text)
+		}
+		return repo.Update(ctx, current, current.Version)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{}
+	for _, tc := range texts {
+		for _, w := range tc.want {
+			want[w] = true
+		}
+	}
+	// The board and the page each keep one row per object and anchor, the strongest drawing winning:
+	// the entry as a mention, the view as an embed, the page with its anchor.
+	if rows := countIn(ctx, t, `SELECT count(*) FROM whiteboard_reference WHERE whiteboard_id = $1`, board.String()); rows != 3 {
+		t.Errorf("the board keeps %d references, want 3 of %v", rows, want)
+	}
+	if rows := countIn(ctx, t, `SELECT count(*) FROM whiteboard_reference WHERE whiteboard_id = $1
+		AND ((target_kind = 'ENTRY' AND target_id = $2 AND strength = 'MENTION') OR (target_kind = 'VIEW' AND target_id = $3 AND strength = 'EMBED')
+		  OR (target_kind = 'PAGE' AND target_id = $2 AND anchor = 'intro'))`, board.String(), a.String(), b.String()); rows != 3 {
+		t.Errorf("the board keeps %d of the references drawn, want 3", rows)
+	}
+
+	_, page, _ := seedSpace(ctx, t)
+	if _, err := admin.Exec(ctx, `UPDATE page SET body = $1 WHERE id = $2`, strings.Join(body, "\n"), page.String()); err != nil {
+		t.Fatal(err)
+	}
+	if rows := countIn(ctx, t, `SELECT count(*) FROM page_reference WHERE page_id = $1`, page.String()); rows != 3 {
+		t.Errorf("the page keeps %d references, want 3", rows)
+	}
+	if rows := countIn(ctx, t, `SELECT count(*) FROM page_reference WHERE page_id = $1
+		AND ((target_kind = 'ENTRY' AND target_id = $2 AND strength = 'MENTION') OR (target_kind = 'VIEW' AND target_id = $3 AND strength = 'EMBED')
+		  OR (target_kind = 'PAGE' AND target_id = $2 AND anchor = 'intro'))`, page.String(), a.String(), b.String()); rows != 3 {
+		t.Errorf("the page keeps %d of the references drawn, want 3", rows)
+	}
+}

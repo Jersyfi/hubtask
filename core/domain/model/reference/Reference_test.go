@@ -85,3 +85,34 @@ func pad(i int) string {
 	}
 	return string(out)
 }
+
+// escapedTexts are texts as a person or a file writes them, escaped by the board's writer, and the
+// references the board's reader draws in each (specification.md §2.4); entry_references_of holds
+// the same nine (test/integration/whiteboard_words_test.go).
+var escapedTexts = []struct {
+	text string
+	want []string
+}{
+	{"[](hubtask:entry/" + entry.String() + ")", []string{"ENTRY/" + entry.String() + "#/MENTION"}},
+	{"![](hubtask:view/" + view.String() + ")", []string{"VIEW/" + view.String() + "#/EMBED"}},
+	{`[\](hubtask:entry/` + entry.String() + `)`, nil},
+	{`\[](hubtask:entry/` + entry.String() + `)`, nil},
+	{`\[\](hubtask:entry/` + entry.String() + `)`, nil},
+	{`\\[](hubtask:entry/` + entry.String() + `)`, []string{"ENTRY/" + entry.String() + "#/MENTION"}},
+	{"[](hubtask:entry/" + entry.String() + ")[](hubtask:view/" + view.String() + ")",
+		[]string{"ENTRY/" + entry.String() + "#/MENTION", "VIEW/" + view.String() + "#/MENTION"}},
+	{`[a\]b](hubtask:page/` + entry.String() + `#intro)`, []string{"PAGE/" + entry.String() + "#intro/MENTION"}},
+	{`[x\](hubtask:entry/` + entry.String() + `)`, nil},
+}
+
+func TestAnEscapedBracketMakesNoReference(t *testing.T) {
+	for _, tc := range escapedTexts {
+		var got []string
+		for _, f := range reference.Extract(tc.text) {
+			got = append(got, string(f.Reference.Kind)+"/"+f.Reference.ID.String()+"#"+f.Reference.Anchor+"/"+string(f.Strength))
+		}
+		if strings.Join(got, " ") != strings.Join(tc.want, " ") {
+			t.Errorf("%s: found %q, want %q", tc.text, got, tc.want)
+		}
+	}
+}

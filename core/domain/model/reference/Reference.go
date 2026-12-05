@@ -125,8 +125,12 @@ type Found struct {
 	Strength  Strength
 }
 
+// addressPattern is the grammar of a reference, the same as entry_references_of (migration 0454).
+// An escape pair - a backslash before a character of specification.md §2.4's escape row - is a
+// match of its own without a kind, so an escaped bracket neither starts nor ends a reference.
 var addressPattern = regexp.MustCompile(
-	`(!?)\[[^\]]*\]\(hubtask:([a-z]+)/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)`)
+	"\\\\[*_~`\\[\\]()\\\\-]|" +
+		`(!?)\[((?:[^\]\\]|\\.)*)\]\(hubtask:([a-z]+)/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)`)
 
 // MaxPerText bounds the references one text holds, so that a pasted list cannot turn one write
 // into thousands of rows.
@@ -141,12 +145,15 @@ func Extract(markdown string) []Found {
 	var found []Found
 	index := map[Reference]int{}
 	for _, match := range addressPattern.FindAllStringSubmatch(markdown, -1) {
-		kind := Kind(strings.ToUpper(match[2]))
-		id, err := shared.ParseID(strings.ToLower(match[3]))
+		if match[3] == "" {
+			continue
+		}
+		kind := Kind(strings.ToUpper(match[3]))
+		id, err := shared.ParseID(strings.ToLower(match[4]))
 		if err != nil {
 			continue
 		}
-		ref, err := New(kind, id, match[4])
+		ref, err := New(kind, id, match[5])
 		if err != nil {
 			continue
 		}
