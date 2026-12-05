@@ -194,3 +194,37 @@ test('CreatableSelect: a click in the text moves the caret and keeps the list; t
   await chevron.click();
   await list.waitFor();
 }));
+
+test('CreatableSelect: a partly typed name left takes the option it heads for, as list autocomplete does, in chromium', { timeout: 2 * 60_000 }, () => resting(async ({ page, field, chosen, list }) => {
+  // Tab takes the highlighted row, the first match - not a near-duplicate beside it.
+  await field.fill('Deli');
+  await list.waitFor();
+  await page.keyboard.press('Tab');
+  await list.waitFor({ state: 'detached' });
+  assert.equal(await chosen.innerText(), 'g-delivery', 'Tab made a new name beside the option that matches');
+  assert.equal(await field.inputValue(), 'Delivery');
+
+  // A press elsewhere takes it too.
+  await field.fill('Supp');
+  await list.waitFor();
+  await page.mouse.click(1200, 760);
+  await list.waitFor({ state: 'detached' });
+  assert.equal(await chosen.innerText(), 'g-support', 'a press elsewhere made a new name beside the option that matches');
+
+  // The create row, when the keyboard went to it, is what Tab takes.
+  await field.fill('Deli');
+  await list.waitFor();
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await activeText(field), 'Create “Deli”');
+  await page.keyboard.press('Tab');
+  assert.equal(await chosen.innerText(), 'new: Deli');
+}));
+
+test('CreatableSelect: a cleared field left means nothing, in chromium', { timeout: 2 * 60_000 }, () => resting(async ({ page, field, chosen }) => {
+  assert.equal(await chosen.innerText(), 'g-design');
+  await field.fill('');
+  await page.keyboard.press('Tab');
+  assert.equal(await chosen.innerText(), '', 'the cleared field put back the group it held');
+  assert.equal(await field.inputValue(), '');
+}));
+

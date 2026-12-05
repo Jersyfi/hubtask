@@ -8,8 +8,9 @@
   // is, so Enter never creates by accident.
   //
   // A new name is not made here. The field holds it, marked new, and the caller makes it with the
-  // form it belongs to, so a cancelled form leaves nothing behind. A name typed and left - Tab, a
-  // press elsewhere, the form's own button - is kept as if chosen (`keptOf`). `Escape` closes the
+  // form it belongs to, so a cancelled form leaves nothing behind. Text typed and left - Tab, a
+  // press elsewhere, the form's own button - takes the row the keyboard is on, cleared text the
+  // answer "none" (`keptOf`). `Escape` closes the
   // list first, then puts back what the field held before typing, and only then reaches the dialog
   // (layers.ts). Enter in the open list chooses and never submits the form around it. An option
   // with an empty value is the answer "none": the empty field shows its label as the placeholder.
@@ -20,7 +21,7 @@
   import type { ControlSize, Disableable } from './control.ts';
   import { openOverlay } from './overlay.ts';
   import { scrollEdges } from './scrollEdges.ts';
-  import { creatableRowsOf, isRowChoosable, keptOf, moveInEditable, type CreatableChoice, type EditableRow, type Option } from './select.ts';
+  import { creatableRowsOf, isRowChoosable, keptOf, moveInEditable, startOfTyped, type CreatableChoice, type EditableRow, type NoneRow, type Option } from './select.ts';
 
   interface Props extends Disableable {
     label: string;
@@ -114,18 +115,17 @@
     text = committed;
   }
 
-  /** Focus leaves with typed text: the name is kept, unless the caller's rule refuses it - then it stays typed, its reason beside it. */
+  /** Focus leaves with typed text: what it takes is chosen, unless the caller's rule refuses it - then it stays typed, its reason beside it. */
   function leave(): void {
     close();
     if (!isTyping) return;
-    const kept = keptOf(options, text, locale, refusalOf);
-    if (kept && isRowChoosable(kept)) choose(kept);
-    else if (kept === undefined) restore();
+    choose(keptOf(rows, active, text));
   }
 
-  function choose(row: EditableRow | undefined): void {
-    if (!row || !isRowChoosable(row)) return;
-    const next: CreatableChoice = row.kind === 'create' ? { value: '', created: row.text } : { value: row.option.value };
+  function choose(row: EditableRow | NoneRow | undefined): void {
+    if (!row || (row.kind !== 'none' && !isRowChoosable(row))) return;
+    const next: CreatableChoice =
+      row.kind === 'none' ? { value: '' } : row.kind === 'create' ? { value: '', created: row.text } : { value: row.option.value };
     close();
     isTyping = false;
     if (next.value === value && next.created === created) {
@@ -142,7 +142,7 @@
     text = event.currentTarget.value;
     isTyping = true;
     if (!isOpen) isOpen = true;
-    active = 0;
+    active = startOfTyped(rows, text, locale);
   }
 
   function onKeydown(event: KeyboardEvent): void {

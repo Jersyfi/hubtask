@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { FILTER_FROM, createOffered, creatableRowsOf, hasFilter, isChoosable, isRowChoosable, keptOf, moveIn, moveInEditable, opensOn, rowsOf, startOf, typeAhead } from '../src/select.ts';
+import { FILTER_FROM, createOffered, creatableRowsOf, hasFilter, isChoosable, isRowChoosable, keptOf, moveIn, moveInEditable, opensOn, rowsOf, startOf, startOfTyped, typeAhead } from '../src/select.ts';
 
 const option = (value, extra = {}) => ({ value, label: value[0].toUpperCase() + value.slice(1), ...extra });
 
@@ -132,16 +132,25 @@ test('the create row stands last, after the matches, and carries the reason it c
   assert.equal(isRowChoosable(undefined), false);
 });
 
-test('a name typed and left is kept: the option it names, else the new name, never dropped', () => {
+test('a name typed and left takes the row the keyboard is on: an option that matches before a new name', () => {
   const options = [{ value: '', label: 'Not now' }, option('design'), option('delivery')];
-  assert.equal(keptOf(options, ''), undefined, 'blank text keeps nothing');
-  assert.equal(keptOf(options, '   '), undefined);
-  assert.equal(keptOf(options, ' DELIVERY ').option.value, 'delivery', 'a case-only match is the option');
-  assert.equal(keptOf(options, 'not now').option.value, '', 'the answer "none" by its label');
-  assert.deepEqual(keptOf(options, '  Ops '), { kind: 'create', text: 'Ops' });
-  const refused = keptOf(options, 'x', undefined, () => 'Too short');
+  assert.deepEqual(keptOf(creatableRowsOf(options, ''), 0, ''), { kind: 'none' }, 'cleared text is the answer "none"');
+  assert.deepEqual(keptOf(creatableRowsOf(options, '   '), 0, '   '), { kind: 'none' });
+  const partly = creatableRowsOf(options, 'deli');
+  assert.equal(keptOf(partly, 0, 'deli').option.value, 'delivery', 'a partly typed name takes the option it heads for');
+  assert.deepEqual(keptOf(partly, 1, 'deli'), { kind: 'create', text: 'deli' }, 'the create row, when the keyboard is on it');
+  assert.equal(keptOf(partly, 7, 'deli').option.value, 'delivery', 'a row out of reach is the first row');
+  assert.deepEqual(keptOf(creatableRowsOf(options, '  Ops '), 0, '  Ops '), { kind: 'create', text: 'Ops' }, 'a new name only when no option matches');
+  const refused = keptOf(creatableRowsOf(options, 'x', undefined, () => 'Too short'), 0, 'x');
   assert.equal(refused.disabledReason, 'Too short', 'a refused name is kept with its reason');
   assert.equal(isRowChoosable(refused), false);
+});
+
+test('typing puts the keyboard on the option the text names, case folded, else on the first row', () => {
+  const options = [option('design system'), option('design')];
+  assert.equal(startOfTyped(creatableRowsOf(options, 'DESIGN'), 'DESIGN'), 1);
+  assert.equal(startOfTyped(creatableRowsOf(options, 'des'), 'des'), 0);
+  assert.equal(startOfTyped(creatableRowsOf(options, 'Ops'), 'Ops'), 0);
 });
 
 test('in an editable field Home and End move the caret, not the list', () => {

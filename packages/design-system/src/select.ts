@@ -155,25 +155,28 @@ export function creatableRowsOf(
   return rows;
 }
 
+/** What a creatable field takes for cleared text left: the answer "none". */
+export interface NoneRow {
+  readonly kind: 'none';
+}
+
 /**
- * What a creatable field keeps of text typed and left without a choice - by Tab, a press elsewhere,
- * the form's own button: the option it names, case folded, else the new name, which may carry the
- * caller's refusal. Blank text keeps nothing. The person typed the name on purpose, so leaving the
- * field never drops it unsaid.
+ * What a creatable field takes when focus leaves with typed text - by Tab, a press elsewhere, the
+ * form's own button: cleared text is the answer "none"; otherwise the row the keyboard is on, or
+ * the first, as a list autocomplete combobox does (WAI-ARIA APG). The matches stand before the
+ * create row, so typed text becomes a new name only when no option matches it. A refused new name
+ * comes back with its reason, for the field to keep typed.
  */
-export function keptOf(
-  options: readonly Option[],
-  typed: string,
-  locale?: string,
-  reasonOf?: (text: string) => string | undefined,
-): EditableRow | undefined {
-  const text = typed.trim();
-  if (text === '') return undefined;
-  const folded = text.toLocaleLowerCase(locale);
-  const named = options.find((option) => option.label.trim().toLocaleLowerCase(locale) === folded || (option.value !== '' && option.value.toLocaleLowerCase(locale) === folded));
-  if (named) return { kind: 'option', option: named, section: 0 };
-  const reason = reasonOf?.(text);
-  return reason === undefined ? { kind: 'create', text } : { kind: 'create', text, disabledReason: reason };
+export function keptOf(rows: readonly EditableRow[], active: number, typed: string): EditableRow | NoneRow | undefined {
+  if (typed.trim() === '') return { kind: 'none' };
+  return rows[active] ?? rows[0];
+}
+
+/** Where the keyboard goes as the person types: the option the text names, case folded, else the first row. */
+export function startOfTyped(rows: readonly EditableRow[], typed: string, locale?: string): number {
+  const folded = typed.trim().toLocaleLowerCase(locale);
+  const at = rows.findIndex((row) => row.kind === 'option' && row.option.label.trim().toLocaleLowerCase(locale) === folded);
+  return at >= 0 ? at : 0;
 }
 
 /** Whether a row of either kind can be chosen. */
