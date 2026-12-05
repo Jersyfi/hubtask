@@ -83,13 +83,12 @@
   }
 </script>
 
-<!-- `tabindex="-1"`: the group holds the arrows of a single choice, the chips carry its roving 0. -->
+<!-- The group holds the arrows of a single choice, which bubble from its chips; the chips carry its roving 0. -->
 <div
   class="chips"
   data-size={size}
   role={isMultiple ? 'group' : 'radiogroup'}
   aria-label={label}
-  tabindex="-1"
   bind:this={group}
   onkeydown={onKeydown}
   onfocusout={onFocusout}

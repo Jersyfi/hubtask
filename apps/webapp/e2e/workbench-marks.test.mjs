@@ -148,6 +148,8 @@ test('chromium: filter chips stand one height per size; one of them moves with t
   });
   await withStory('wave-1-forms-filter-chips--single', async (page) => {
     const group = page.getByRole('radiogroup', { name: 'Kind' });
+    // A press in a gap between chips leaves focus where it was: the group itself takes none.
+    assert.equal(await group.getAttribute('tabindex'), null);
     await group.getByRole('radio', { name: /Everything/ }).focus();
     await page.keyboard.press('ArrowRight');
     assert.equal(await group.getByRole('radio', { name: /Entries/, checked: true }).count(), 1, 'the arrow did not choose the next chip');
