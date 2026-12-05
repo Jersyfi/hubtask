@@ -560,6 +560,8 @@
    * never drew there, and throws (known-traps.md, "Clients"); empty, the row is taken away.
    */
   const headBuckets = $derived(isSplit ? shownBuckets : []);
+  /** The same for a folded lane's counts, drawn only in lanes by parent. */
+  const foldBuckets = $derived(byParent ? shownBuckets : []);
   /** A lane as it reads: its parent, *Not available* and *Without <level>*, else its value's name. */
   function laneTitle(lane: string): string {
     if (byParent) return parentLaneName(lane);
@@ -1344,7 +1346,7 @@
     {#if byParent && foldedLanes[lane]}
       <!-- A folded lane is one line of counts, each under its column, so the board stays scannable. -->
       <div class="lane-counts">
-        {#each shownBuckets as bucket (bucket?.id ?? 'none')}
+        {#each foldBuckets as bucket (bucket?.id ?? 'none')}
           {@const count = zoneCards(zoneOf(bucket?.id ?? 'none', lane)).length}
           <!-- Counted from the cards read so far: a plus where the column has more to read and the
                lane may hold some of it - not where every entry of the lane is read already. -->

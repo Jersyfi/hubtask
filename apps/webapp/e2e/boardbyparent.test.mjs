@@ -560,6 +560,11 @@ test('chromium: from a board by status in lanes by epic, the Board opens without
   await plain();
   await laned();
   assert.equal(await page.getByRole('heading', { level: 3, name: 'To do' }).count(), 1, 'one head per column, none of the Board\'s left over');
+  // A folded lane is a row of counts under the columns: the Board opens from it as well.
+  await page.getByRole('button', { name: 'Fold “Without Epic”' }).click();
+  await page.getByRole('button', { name: 'Show “Without Epic”' }).waitFor({ timeout: 5_000 });
+  await plain();
+  await laned();
   assert.deepEqual(errors(), []);
 });
 
