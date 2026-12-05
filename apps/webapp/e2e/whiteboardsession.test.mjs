@@ -457,7 +457,7 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   assert.ok(!covering.markup.includes('Secret plan') && !covering.markup.includes('>Mara<'), 'the picture carries a covered note\'s words or maker');
   assert.ok(covering.carried.includes('Pairing worked') && !covering.carried.includes('█') && !covering.carried.includes('Secret plan'), 'the carried board holds a covered note');
 
-  // *Task from it* over a covered note and a readable one turns the readable one and says why once.
+  // *Task from it* over a covered note and a readable one turns the readable one, and its dialog says how many it left out.
   const leftOutSaid = moderator.locator('.toast', { hasText: 'Covered notes of others were left out.' });
   for (const shown of await leftOutSaid.all()) await shown.getByRole('button', { name: 'Dismiss' }).click();
   await leftOutSaid.first().waitFor({ state: 'detached', timeout: 5_000 });
@@ -471,7 +471,7 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   await moderator.locator('[data-board-bar]').getByRole('button', { name: 'Task from it' }).click();
   const making = moderator.getByRole('dialog', { name: 'Make a task from it' });
   await making.waitFor({ timeout: 5_000 });
-  await leftOutSaid.first().waitFor({ timeout: 5_000 });
+  await making.getByText('1 covered note of another person was left out.', { exact: true }).waitFor({ timeout: 5_000 });
   await making.getByRole('button', { name: 'Cancel' }).last().click();
   await making.waitFor({ state: 'detached', timeout: 5_000 });
   await moderator.keyboard.press('Escape');

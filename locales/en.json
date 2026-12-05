@@ -16653,6 +16653,7 @@
   "app.whiteboards.private_started": "Private mode is on: new notes are covered for others until someone reveals them.",
   "app.whiteboards.covered": "Covered",
   "app.whiteboards.covered_left_out": "Covered notes of others were left out. Copy again after Reveal to include them.",
+  "app.whiteboards.covered_left_out_tasks": "{count, plural, one {# covered note of another person was left out.} other {# covered notes of other people were left out.}}",
   "app.whiteboards.covered_left_out_export": "Covered notes of others were left out. Export again after Reveal to include them.",
   "app.whiteboards.bring": "Everyone to me",
   "app.whiteboards.bring_hint": "Everyone's board here follows yours. Whoever moves their own stops following.",

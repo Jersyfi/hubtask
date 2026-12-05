@@ -6,13 +6,11 @@
   // twenty-two types still fit every width (L-7). The words become the title, the note the card.
   import { Button, Dialog, Radio, Select } from '@hubtask/design-system/components';
   import type { Element } from '@hubtask/whiteboard';
-  import { untrack } from 'svelte';
 
   import { manifest } from '../../../data/capabilities.svelte.ts';
   import { entryTypes, entryTypesOffered, offeredTypes, typesShown } from '../../../data/entrytypes.svelte.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
-  import { toast } from '../../../frame/toasts.svelte.ts';
-  import { leavesCoveredOut } from '../../objectacts.ts';
+  import { coveredLeftOut } from '../../objectacts.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
 
   interface Props {
@@ -33,8 +31,8 @@
     return offeredTypes(entryTypes.all, 'TASK', entryTypesOffered(chosen?.settings, 'TASK'), store.board.hub_id);
   });
   const options = $derived(kinds.map((each) => ({ value: each.key, label: each.name ?? t('app.whiteboards.entry_type_task') })));
-  // Another person's covered notes become no task; said once as the dialog opens, as every other way out says it.
-  $effect(() => { if (isOpen) untrack(() => { if (leavesCoveredOut(store)) toast.show({ text: t('app.whiteboards.covered_left_out') }); }); });
+  // Another person's covered notes become no task: the dialog says how many it leaves out.
+  const leftOut = $derived.by(() => { void store.version; void store.selected; return isOpen ? coveredLeftOut(store) : 0; });
   const many = $derived(notes.length > 1 || store.chosen?.kind === 'FRAME');
 
   function make() {
@@ -46,6 +44,7 @@
 <Dialog size="s" bind:isOpen title={many ? t('app.whiteboards.make_entries_title', { count: String(notes.length) }) : t('app.whiteboards.make_entry_title')} dismissLabel={t('app.links.cancel')}>
   <div class="task" data-board-make>
     <p class="quiet">{t('app.whiteboards.make_entry_hint')}</p>
+    {#if leftOut > 0}<p class="quiet" data-board-left-out>{t('app.whiteboards.covered_left_out_tasks', { count: leftOut })}</p>{/if}
     {#if collections.length === 0}
       <p class="quiet">{t('app.whiteboards.no_collections')}</p>
     {:else}

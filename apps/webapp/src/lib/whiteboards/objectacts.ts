@@ -45,9 +45,9 @@ export function taskNotes(store: BoardStore): Element[] {
   return taskCandidates(store).filter((e) => !store.covered.has(e.id));
 }
 
-/** Whether *Task from it* leaves a covered note of someone else out, which the person is told (§10.2). */
-export function leavesCoveredOut(store: BoardStore): boolean {
-  return taskCandidates(store).some((e) => store.covered.has(e.id));
+/** How many covered notes of someone else *Task from it* leaves out, which the dialog says (§10.2). */
+export function coveredLeftOut(store: BoardStore): number {
+  return taskCandidates(store).filter((e) => store.covered.has(e.id)).length;
 }
 
 /**
