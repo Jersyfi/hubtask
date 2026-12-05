@@ -227,15 +227,21 @@
   // comments and the stage's size are known (F-3's open item: at 390 it stood under the sheet).
   // One the comments do not hold - taken back, or of another board - is said in the pane, and the
   // board opens as it would without it.
+  // A read that failed keeps the thread asked for: once *Try again* reads the comments, it is shown.
+  let isOpenedWithout = false;
   $effect(() => {
     const asked = store.threadAsked;
     const comment = asked ? store.comments.find((each) => each.id === asked) : undefined;
     if (!asked || store.view.width <= 1 || (!comment && !store.hasComments && !store.commentsFailed)) return;
     untrack(() => {
+      // The comments could not be read: the pane says so, and the board opens as it would without the thread.
+      if (!comment && !store.hasComments) {
+        if (!isOpenedWithout) store.fitOpening();
+        isOpenedWithout = true;
+        return;
+      }
       store.threadAsked = undefined;
       if (comment) void tick().then(() => store.showThread(comment, () => (presence.following = undefined)));
-      // The comments could not be read: the pane says so, and the board opens as it would without the thread.
-      else if (!store.hasComments) store.fitOpening();
       else {
         store.openThread = undefined;
         store.isThreadGone = true;

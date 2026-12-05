@@ -857,10 +857,14 @@ test('chromium: a thread asked for that the board does not hold is said not to b
 test('chromium: a thread asked for whose comments cannot be read: the pane says so, and the board opens showing what it holds', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 'n1', kind: 'STICKY', x: 2400, y: 1600, width: 180, height: 150, text: 'Far away', color_token: 'red' };
-  const { page, context, failures, canvas } = await open(browser, { elements: [note], writable: false, path: `/whiteboards/${BOARD_ID}?comment=${THREAD}`, failComments: true });
+  const near = { id: 'n0', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Near', color_token: 'yellow' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [near, note], writable: false, path: `/whiteboards/${BOARD_ID}?comment=${THREAD}`, failComments: true });
   t.after(() => context.close());
   await page.locator('[data-board-side]').getByText(/^This needs a connection\./u).first().waitFor({ timeout: 10_000 });
   assert.equal(await page.locator('[data-board-side]').getByText('No comments yet.').count(), 0, 'a failed read reads as a board without comments');
+  // No counts while the read has failed: nothing is known to count.
+  const views = page.locator('[data-board-side]').getByRole('radiogroup', { name: 'Which comments' });
+  assert.deepEqual((await views.getByRole('radio').allTextContents()).map((each) => each.trim()), ['Open', 'Resolved'], 'the failed read is counted as no comments');
   await page.waitForFunction(() => {
     const at = document.querySelector('[role="application"] g.object[data-id="n1"]')?.getBoundingClientRect();
     return !!at && at.left >= 0 && at.right <= window.innerWidth && at.top >= 0 && at.bottom <= window.innerHeight;
@@ -871,6 +875,16 @@ test('chromium: a thread asked for whose comments cannot be read: the pane says 
   await page.route(`**/api/v1/whiteboards/${BOARD_ID}/comments`, (route) => route.fulfill({ json: { data: [comment(THREAD)] } }));
   await page.locator('[data-board-side]').getByRole('button', { name: 'Try again' }).click();
   await page.locator(`[data-board-thread="${THREAD}"]`).waitFor({ timeout: 10_000 });
+  // Read, the board goes to the thread asked for: its note in the middle of the room beside the pane.
+  const inMiddle = () => {
+    const at = document.querySelector('[role="application"] g.object[data-id="n1"]')?.getBoundingClientRect();
+    const pane = document.querySelector('[data-board-side]')?.getBoundingClientRect();
+    if (!at || !pane) return false;
+    const [x, y] = [at.left + at.width / 2, at.top + at.height / 2];
+    return x > pane.left * 0.3 && x < pane.left * 0.7 && y > window.innerHeight * 0.3 && y < window.innerHeight * 0.7;
+  };
+  await page.waitForFunction(inMiddle, null, { timeout: 10_000 }).catch(() => {});
+  assert.equal(await page.evaluate(inMiddle), true, 'the board did not go to the thread once its comments were read');
   assert.deepEqual(failures, []);
 });
 

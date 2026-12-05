@@ -12481,6 +12481,8 @@
   "app.whiteboards.comments_shown": "Welche Kommentare",
   "app.whiteboards.comments_open_count": "Offen · {count}",
   "app.whiteboards.comments_done_count": "Erledigt · {count}",
+  "app.whiteboards.comments_open_plain": "Offen",
+  "app.whiteboards.comments_done_plain": "Erledigt",
   "app.whiteboards.comments_to_me": "Nur an mich",
   "app.whiteboards.comment_you": "Du",
   "app.whiteboards.comment_at_words": "an „{words}“",

@@ -141,12 +141,15 @@
   const nameOf = (id: string | null) => (id && id === me ? t('app.whiteboards.comment_you') : personOf(id));
 </script>
 
-<!-- Scene comments: *Open · 3 | Resolved · 5* as the segmented control, *Only to me* beside it; a
+<!-- Scene comments: *Open · 3 | Resolved · 5* as the segmented control - no counts while the read
+     has failed -, *Only to me* beside it; a
      thread a card headed by what it is pinned to, the open one ringed. -->
 <Stack gap="150">
   <Inline gap="100" align="center" justify="between">
     <ViewSwitcher label={t('app.whiteboards.comments_shown')}
-      views={[{ id: 'open', label: t('app.whiteboards.comments_open_count', { count: String(counts.open) }) }, { id: 'done', label: t('app.whiteboards.comments_done_count', { count: String(counts.done) }) }]}
+      views={failed
+        ? [{ id: 'open', label: t('app.whiteboards.comments_open_plain') }, { id: 'done', label: t('app.whiteboards.comments_done_plain') }]
+        : [{ id: 'open', label: t('app.whiteboards.comments_open_count', { count: String(counts.open) }) }, { id: 'done', label: t('app.whiteboards.comments_done_count', { count: String(counts.done) }) }]}
       selected={withResolved ? 'done' : 'open'} onselect={(id) => (withResolved = id === 'done')} />
     <Button size="sm" tone="subtle" icon="at-sign" aria-pressed={isOnlyMine} onclick={() => (isOnlyMine = !isOnlyMine)}>{t('app.whiteboards.comments_to_me')}</Button>
   </Inline>
