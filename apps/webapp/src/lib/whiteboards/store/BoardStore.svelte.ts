@@ -1163,7 +1163,8 @@ export class BoardStore {
   /** A toast whose act changes the board: closed when a version is looked at, where it cannot act. */
   #offer(spec: Parameters<typeof toast.show>[0]): ToastHandle {
     const handle = toast.show(spec);
-    this.#offers.push(handle);
+    // A toast closed meanwhile has nothing left to close: its handle goes.
+    this.#offers = [...this.#offers.filter((each) => each.isShown()), handle];
     return handle;
   }
 

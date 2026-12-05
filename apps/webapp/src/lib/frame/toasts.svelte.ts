@@ -17,6 +17,8 @@ import { ToastModel, millisecondsOf, type ToastEntry, type ToastSpec } from './t
 /** The handle a caller keeps: to take its message away when what it reports is over. */
 export interface ToastHandle {
   dismiss(): void;
+  /** Whether the toast still stands: neither dismissed nor run out. */
+  isShown(): boolean;
 }
 
 class Toasts {
@@ -36,7 +38,7 @@ class Toasts {
     const id = this.#model.show(spec, Date.now());
     announcer.say(spec.text);
     this.#sync();
-    return { dismiss: () => this.dismiss(id) };
+    return { dismiss: () => this.dismiss(id), isShown: () => this.#model.entries.some((each) => each.id === id) };
   }
 
   hold(id: number): void {
