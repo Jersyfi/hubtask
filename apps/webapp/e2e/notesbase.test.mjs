@@ -193,7 +193,7 @@ test('the note\'s history reads an earlier version and brings it back without th
   await page.reload();
   const history = page.locator('[data-note-acts]').getByRole('button', { name: 'History · 2 versions' });
   await history.click();
-  await page.getByRole('button', { name: /Before the move/ }).click();
+  await page.getByRole('radio', { name: /Before the move/ }).click();
   await page.getByText(older).first().waitFor({ timeout: 5_000 });
   const restored = page.waitForResponse((answer) => answer.url().endsWith(`/pages/${HANDBOOK.id}/versions/1:restore`), { timeout: 5_000 });
   await page.getByRole('button', { name: 'Bring this version back' }).click();

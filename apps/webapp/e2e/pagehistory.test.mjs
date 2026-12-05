@@ -69,7 +69,7 @@ test('a version brought back stands in the live document, and the next save keep
   await body.getByText('Welcome to the team.').waitFor({ timeout: 5_000 });
   await page.getByRole('button', { name: 'More for this page' }).click();
   await page.getByRole('menuitem', { name: 'History' }).click();
-  await page.getByRole('button', { name: /Sent to legal/ }).click();
+  await page.getByRole('radio', { name: /Sent to legal/ }).click();
   await page.getByRole('button', { name: 'Bring this version back' }).click();
   await page.getByRole('button', { name: 'Back to the page' }).click();
   await body.getByText(OLDER).waitFor({ timeout: 5_000 });
@@ -110,7 +110,7 @@ test('the history lists the versions with person, time and name, and compares on
   await sides.locator('[data-page-version] .page-body > p[data-change="removed"]', { hasText: OLDER }).waitFor({ timeout: 5_000 });
   await sides.locator('[data-page-version] .page-body > p[data-change="added"]', { hasText: 'Welcome to the team.' }).waitFor();
   assert.equal(await sides.getByRole('textbox').count(), 0, 'a version is read, not written');
-  assert.equal(await history.getByRole('button', { name: /Sent to legal/ }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await history.getByRole('radio', { name: /Sent to legal/ }).isChecked(), true);
   assert.match(await history.innerText(), /1 place/);
   await history.getByRole('radio', { name: 'Changes only' }).click();
   const changes = history.locator('[data-history-changes]');

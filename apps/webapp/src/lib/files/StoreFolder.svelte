@@ -6,7 +6,7 @@
   // the folder by its caller, so the path is fixed for its life.
 
   import { untrack } from 'svelte';
-  import { Icon } from '@hubtask/design-system/components';
+  import { Icon, RadioItem } from '@hubtask/design-system/components';
   import type { FileStoreFolder, FileStoreItem } from '@hubtask/sync-engine';
 
   import { fileStoreFolderPath, sortItems } from '../data/filestore.ts';
@@ -25,6 +25,7 @@
 
   const { connectionId, folder, picked, onopen, onpick }: Props = $props();
 
+  const uid = $props.id();
   const read = resource<FileStoreFolder>(untrack(() => fileStoreFolderPath(connectionId, folder)));
   const items = $derived(read.state.status === 'ready' ? sortItems(read.state.data.data, messages.locale) : []);
 </script>
@@ -39,15 +40,15 @@
   {:else}
     <ul class="items">
       {#each items as item (item.ref)}
-        <li class:chosen={item.ref === picked}>
+        <li>
           {#if item.folder}
             <button type="button" class="item" data-store-item={item.ref} onclick={() => onopen(item)}>
               <Icon name="folder" size="sm" /><span class="name">{item.name}</span><Icon name="chevron-right" size="sm" />
             </button>
           {:else}
-            <button type="button" class="item" data-store-item={item.ref} aria-pressed={item.ref === picked} onclick={() => onpick(item)}>
-              <Icon name="file-text" size="sm" /><span class="name">{item.name}</span>
-            </button>
+            <RadioItem name={`${uid}-file`} value={item.ref} group={picked ?? ''} label={item.name} layout="row" data-store-item={item.ref} onchange={() => onpick(item)}>
+              <span class="file"><Icon name="file-text" size="sm" /><span class="name">{item.name}</span></span>
+            </RadioItem>
           {/if}
         </li>
       {/each}
@@ -65,7 +66,7 @@
   }
   .item:hover { background: var(--bg-surface-hover); }
   .item:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
-  .chosen .item { background: var(--bg-surface-pressed); font-weight: var(--fw-medium); }
+  .file { display: flex; align-items: center; gap: var(--sp-050); }
   .name { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
   .quiet { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
   .refusal { margin: 0; color: var(--text-danger); font-size: var(--fs-075); }

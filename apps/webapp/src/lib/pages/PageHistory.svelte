@@ -6,7 +6,7 @@
   // it back and naming it are buttons on top. Each version is drawn as formatted text, its changed
   // blocks marked; the comparison is the client's, block by block (compare.ts).
 
-  import { Button, Inline, StateLozenge, ViewSwitcher } from '@hubtask/design-system/components';
+  import { Button, Inline, RadioItem, StateLozenge, ViewSwitcher } from '@hubtask/design-system/components';
   import { compareBlocks } from '@hubtask/editor';
 
   import { t } from '../i18n/i18n.svelte.ts';
@@ -44,6 +44,7 @@
   }
 
   const { title, body, changedBy, changedAt, versions, chosen, writable, wide, nameOf, when, onchoose, onrestore, onname, onclose, backLabel }: Props = $props();
+  const uid = $props.id();
 
   let layout = $state<'side' | 'changes'>('side');
   const compared = $derived(chosen ? compareBlocks(chosen.body, body) : undefined);
@@ -66,19 +67,20 @@
       <h2 id="history-versions" class="head">{t('app.pages.history_versions', { count: String(versions.length) })}</h2>
       <ol>
         <li class="version now" aria-current="true">
-          <span class="mark on" aria-hidden="true"></span>
+          <span class="mark" aria-hidden="true"></span>
           <span class="what"><span class="when">{t('app.pages.history_now')}</span><span class="who">{changedBy} · {when(changedAt)}</span></span>
         </li>
         {#each versions as version (version.seq)}
+          {@const who = `${nameOf(version.author_id)}${version.restored_from ? ` · ${t('app.pages.version_restored_from', { seq: String(version.restored_from) })}` : ''}`}
           <li>
-            <button type="button" class="version" aria-pressed={chosen?.seq === version.seq} onclick={() => onchoose(version.seq)}>
-              <span class="mark" class:chosen={chosen?.seq === version.seq} aria-hidden="true"></span>
+            <RadioItem name={`${uid}-version`} value={String(version.seq)} group={chosen ? String(chosen.seq) : ''} layout="row"
+              label={[when(version.created_at), who, version.name].filter(Boolean).join(' · ')} onchange={() => onchoose(version.seq)}>
               <span class="what">
                 <span class="when">{when(version.created_at)}</span>
-                <span class="who">{nameOf(version.author_id)}{version.restored_from ? ` · ${t('app.pages.version_restored_from', { seq: String(version.restored_from) })}` : ''}</span>
+                <span class="who">{who}</span>
                 {#if version.name}<StateLozenge size="sm" tone="brand" icon="tag" label={version.name} />{/if}
               </span>
-            </button>
+            </RadioItem>
           </li>
         {:else}
           <li class="quiet">{t('app.pages.no_versions')}</li>
@@ -138,13 +140,10 @@
   .versions { border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-lg); background: var(--bg-raised); }
   .head { margin: 0; padding: var(--sp-150) var(--sp-200); font-size: var(--fs-100); border-block-end: var(--bw-hairline) solid var(--border-subtle); }
   ol { margin: 0; padding: var(--sp-100); list-style: none; display: grid; gap: var(--sp-025); }
-  .version { display: flex; gap: var(--sp-100); align-items: flex-start; inline-size: 100%; padding: var(--sp-100); border: none; border-radius: var(--r-md); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-  button.version:hover { background: var(--bg-surface-hover); }
-  button.version[aria-pressed='true'] { background: var(--accent-primary-subtle); }
-  .mark { flex: none; inline-size: var(--sp-200); block-size: var(--sp-200); margin-block-start: var(--sp-025); border: var(--bw-ring) solid var(--border-strong); border-radius: var(--r-full); }
-  .mark.on { background: var(--accent-primary); border-color: var(--accent-primary); }
-  .mark.chosen { border-color: var(--accent-primary); }
-  .what { display: grid; gap: var(--sp-025); justify-items: start; }
+  .version { display: flex; gap: var(--sp-100); align-items: flex-start; padding-block: var(--density-row-block); padding-inline: var(--sp-100); }
+  /* The page as it stands: a filled dot as large as a radio's ring, where the versions below are radios. */
+  .mark { flex: none; box-sizing: border-box; inline-size: var(--layout-switch-height); block-size: var(--layout-switch-height); border-radius: var(--r-full); background: var(--accent-primary); }
+  .what { display: grid; gap: var(--sp-025); justify-items: start; font-weight: var(--fw-regular); }
   .when { font-weight: var(--fw-semibold); }
   .who { color: var(--text-subtle); font-size: var(--fs-090); }
   .note { margin: 0; padding: var(--sp-150) var(--sp-200); border-block-start: var(--bw-hairline) solid var(--border-subtle); color: var(--text-subtle); font-size: var(--fs-090); }
