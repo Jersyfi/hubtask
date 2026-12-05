@@ -133,7 +133,8 @@
   const isArchived = $derived(place ? archivalOf(place) !== 'active' : false);
   const mayWrite = $derived(holds((rolePath && people.roleOf(rolePath, actor.account?.id, roleOrder())) ?? undefined, 'WRITE_ITEMS').status === 'permitted');
 
-  let schedule = $state<PlanSchedule | undefined>(undefined);
+  /** The schedule the server answered, where the plan is the planning module's. */
+  let served = $state<PlanSchedule | undefined>(undefined);
   // While the server is away the plan is the copy's (UC-PLN-02 check 9): the entries' own dates and
   // dependencies, nothing proposed, no float or critical chain - said, so nobody reads it as scheduled.
   let fromCopy = $state(false);
@@ -160,7 +161,7 @@
       const stops = [
         engine.subscribe<PlanSchedule>({ path }, (next) => {
           if (next.status === 'ready') {
-            schedule = next.data;
+            served = next.data;
             fromCopy = next.source === 'replica';
             refusal = undefined;
           }
@@ -246,7 +247,7 @@
     );
   });
 
-  const rows = $derived(schedule ? ganttRows(schedule, comparison, (instant) => dateIn(instant, zone)) : []);
+  const rows = $derived.by(() => (schedule ? ganttRows(schedule, comparison, (instant) => dateIn(instant, zone)) : []));
   const byId = $derived(new Map(rows.map((row) => [row.id, row])));
 
   // The hub's releases and the sprints of the plan's collections, read where the line names one or
@@ -290,12 +291,18 @@
         id: each.id, start: each.start_at ? dateIn(each.start_at, zone) : undefined, due: each.due_at ? dateIn(each.due_at, zone) : undefined,
       })))
     : []);
+  // Derived from the entries read, never written by an effect: the rows' keyed blocks follow it
+  // (known-traps.md, "Clients").
+  const reading = $derived(isEntriesOnly ? items.stateOf(`timeline:${planId}`) : undefined);
+  const schedule = $derived(
+    !isEntriesOnly
+      ? served
+      : reading?.status !== 'ready' && read.length === 0
+        ? undefined
+        : (scheduleOfEntries(read, entryDependencies, (instant) => dateIn(instant, zone), zone) as unknown as PlanSchedule),
+  );
   $effect(() => {
-    if (!isEntriesOnly) return;
-    const reading = items.stateOf(`timeline:${planId}`);
     if (reading?.status === 'failed') refusal = renderProblem(reading.error, messages).message;
-    if (reading?.status !== 'ready' && read.length === 0) return;
-    schedule = scheduleOfEntries(read, entryDependencies, (instant) => dateIn(instant, zone), zone) as unknown as PlanSchedule;
   });
   const assigneeOf = $derived(new Map(items.onTimeline(planId).map((each) => [each.id, each.assignee_id ?? undefined])));
   /** Whether the reader may move this entry: a contributor moves only their own (P-05). */
