@@ -43,6 +43,8 @@
      * row of toggle buttons, each its own stop, and the arrows choose nothing.
      */
     isAction?: boolean;
+    /** Whether the row keeps one line and scrolls sideways - a phone's kinds above its results. */
+    isOneLine?: boolean;
     /** The chosen ids: one at most unless `isMultiple`. */
     selected?: readonly string[];
     /** The new choice, after a press or the arrows. */
@@ -51,7 +53,7 @@
     size?: ControlSize;
   }
 
-  let { label, chips, isMultiple = false, isAction = false, selected = $bindable([]), onchange, size = 'md' }: Props = $props();
+  let { label, chips, isMultiple = false, isAction = false, isOneLine = false, selected = $bindable([]), onchange, size = 'md' }: Props = $props();
 
   /** Toggle buttons, each its own stop, rather than a radio group walked by the arrows. */
   const isButtons = $derived(isMultiple || isAction);
@@ -100,6 +102,7 @@
 <div
   class="chips"
   data-size={size}
+  data-one-line={isOneLine ? '' : undefined}
   role={isButtons ? 'group' : 'radiogroup'}
   aria-label={label}
   bind:this={group}
@@ -142,6 +145,10 @@
 <style>
   .chips { display: flex; flex-wrap: wrap; gap: var(--sp-100); }
   .chips[data-size='sm'] { gap: var(--sp-050); }
+  /* One line that scrolls: the chips keep their width, and a focused chip scrolls into view. Its
+     focus ring is inset, so the scrolling box clips none of it. */
+  .chips[data-one-line] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .chips[data-one-line] .chip { flex: none; }
 
   /* A pill as tall as the scale's control of its size, so a row of chips lines up with the fields
      and buttons beside it; its border is its own, the edge rule 5 turns into the focus colour. */

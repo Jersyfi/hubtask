@@ -8,8 +8,8 @@
 // RadioItem group across a table's rows walks with the arrows; a Menu's choices are heard as
 // radio and checkbox items, a checkbox item leaving the menu open, and a sheet groups its radio
 // items as the menu does; a RadioItem row of a pick list is pressed anywhere and walks with the
-// arrows; filter chips stand one height per size, a single choice moves with the arrows, and one
-// whose press acts at once does not.
+// arrows; filter chips stand one height per size, a single choice moves with the arrows, one whose
+// press acts at once does not, and a row kept to one line scrolls sideways.
 // Chromium only.
 
 import { test } from 'node:test';
@@ -192,6 +192,13 @@ test('chromium: filter chips stand one height per size; one of them moves with t
     assert.equal(await group.getByRole('radio', { name: /Entries/, checked: true }).count(), 1, 'the arrow did not choose the next chip');
     assert.equal(await group.getByRole('radio', { checked: true }).count(), 1);
   });
+  // A row that keeps one line scrolls sideways where it is wider than its place.
+  await withStory('wave-1-forms-filter-chips--one-line', async (page) => {
+    const group = page.getByRole('radiogroup', { name: 'Kind' });
+    const tops = await group.getByRole('radio').evaluateAll((all) => all.map((chip) => chip.getBoundingClientRect().top));
+    assert.equal(new Set(tops).size, 1, `the chips wrap: ${tops}`);
+    assert.ok(await group.evaluate((node) => node.scrollWidth > node.clientWidth), 'the row is not wider than its place');
+  }, { viewport: { width: 320, height: 700 } });
   // A row whose press acts at once is buttons: the arrows act on nothing, Tab walks, a press acts once.
   await withStory('wave-1-forms-filter-chips--action', async (page) => {
     const group = page.getByRole('group', { name: 'With a template' });

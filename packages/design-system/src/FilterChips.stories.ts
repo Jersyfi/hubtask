@@ -30,6 +30,13 @@ export const action: Story = {
   args: { mode: 'action' },
 };
 
+export const oneLine: Story = {
+  name: 'One line that scrolls',
+  about:
+    'A phone\'s kinds above its results keep one line (`isOneLine`) and scroll sideways rather than wrap and push the results down. Narrow the window to see the row scroll; the arrows bring a chip into view.',
+  args: { mode: 'one-line' },
+};
+
 export const states: Story = {
   name: 'Every state, both sizes',
   about:

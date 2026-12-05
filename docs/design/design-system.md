@@ -269,9 +269,10 @@ buttons as well (`isAction`): an arrow that chose would act on every step. A chi
 scale's control height for its size, its own border the edge focus turns into the focus colour;
 chosen, it carries a tick before its label as well as the accent's subtle surface (rule 3); a
 template's emoji is a `mark` before the label, drawn and never heard; a count stands after the
-label; unavailable, it is dashed and says why in a bubble. **Two to five short answers are a
-`SegmentedControl`; more, a row that wraps or answers with counts are `FilterChips`; a list a person
-scrolls is a `Select` or a `MultiSelect`.**
+label; unavailable, it is dashed and says why in a bubble. A row above a phone's results keeps one
+line and scrolls sideways (`isOneLine`). **Two to five short answers are a `SegmentedControl`; more,
+a row that wraps or answers with counts are `FilterChips`; a list a person scrolls is a `Select` or
+a `MultiSelect`.**
 
 `DoneMark` says whether a step is done and is never pressed: a setup's first steps. It must not
 look like a control, so it is round where a box is square, a dashed ring while it waits where a

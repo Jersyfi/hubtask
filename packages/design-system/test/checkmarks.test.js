@@ -105,6 +105,7 @@ test('FilterChips: one of them is a radio group, several or acting ones are pres
   assert.match(markup, /\{#if isOn\}<span class="tick" aria-hidden="true"><Icon name="check"/);
   assert.match(markup, /\{#if chip\.mark\}<span class="mark" aria-hidden="true">\{chip\.mark\}<\/span>\{\/if\}/);
   const style = styleOf(text);
+  assert.match(style, /\.chips\[data-one-line\] \{ flex-wrap: nowrap; overflow-x: auto;/);
   assert.match(style, /min-block-size: var\(--density-control-md-min\);/);
   assert.match(style, /min-block-size: var\(--density-control-sm-min\);/);
   assert.match(style, /\.chip:focus-visible \{[^}]*border-color: var\(--focus-ring\);\s*box-shadow: inset 0 0 0 var\(--bw-hairline\) var\(--focus-ring\);/);

@@ -4,7 +4,7 @@
   import FilterChips, { type FilterChip } from './FilterChips.svelte';
   import Stack from './Stack.svelte';
 
-  const { mode = 'single' }: { mode?: 'single' | 'multiple' | 'action' | 'states' } = $props();
+  const { mode = 'single' }: { mode?: 'single' | 'multiple' | 'action' | 'one-line' | 'states' } = $props();
 
   const kinds: FilterChip[] = [
     { id: 'all', label: 'Everything', count: 42 },
@@ -44,6 +44,8 @@
     <FilterChips label="Template groups" chips={groups} bind:selected={shown} isMultiple />
     <p class="said">Shown: {shown.join(', ') || 'none'}</p>
   </Stack>
+{:else if mode === 'one-line'}
+  <FilterChips label="Kind" chips={kinds} bind:selected={kind} size="sm" isOneLine />
 {:else if mode === 'action'}
   <Stack gap="200">
     <FilterChips label="With a template" chips={templates} bind:selected={started} isAction onchange={() => (starts += 1)} />
