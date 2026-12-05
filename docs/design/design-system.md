@@ -264,8 +264,9 @@ submits the form; `Escape` closes the list, a second puts back what the field he
 the dialog. A new name shows a *New* badge and is made by the caller with its form, so a cancelled
 form leaves nothing. The caller's rule for a name stands under the field as the person types, and
 the create row then cannot be chosen. Text typed and left without a choice - Tab, a press elsewhere,
-the form's own button - is kept as the option it names or as the new name; a name the rule refuses
-stays typed beside its reason. An option with an empty value is the answer "none": the empty field
+the form's own button - takes the row the keyboard is on, the first match unless the arrows moved
+it, as list autocomplete does: typed text becomes a new name only when no option matches it.
+Cleared text left is the answer "none". A name the rule refuses stays typed beside its reason. An option with an empty value is the answer "none": the empty field
 shows its label as the placeholder, so typing starts a name. A click in the text moves the caret and
 keeps the list open; the chevron opens and closes it for a pointer. In both selects, a key that ends
 an input method's composition chooses nothing.
