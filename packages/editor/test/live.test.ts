@@ -383,6 +383,7 @@ test('a device seen for the first time is told this device\'s state once, unchan
   socket.sent.length = 0;
   newcomer.setLocalState({ name: 'Ada' });
   socket.push(framed(newcomer));
+  await flush();
   const answers = awarenessIn(socket.sent);
   assert.equal(answers.length, 1, 'a newcomer is not answered once');
   // The newcomer learns this device's state; nothing in it changed, its clock included.
@@ -395,6 +396,7 @@ test('a device seen for the first time is told this device\'s state once, unchan
   socket.push(framed(newcomer));
   newcomer.setLocalState(null);
   socket.push(framed(newcomer));
+  await flush();
   assert.deepEqual(awarenessIn(socket.sent), [], 'a known device\'s message is answered');
 });
 
@@ -409,6 +411,7 @@ test('two devices that come at once each tell the other once, and then nothing m
   // The server relays each device's awareness to the other, until neither sends any more.
   const told = [0, 0];
   for (let round = 0; round < 10; round += 1) {
+    await flush();
     const out = sockets.map((socket) => awarenessIn(socket.sent.splice(0)));
     if (out.every((each) => each.length === 0)) break;
     out.forEach((each, from) => {
@@ -421,4 +424,100 @@ test('two devices that come at once each tell the other once, and then nothing m
   assert.deepEqual(told, [2, 2]);
   assert.deepEqual(live[0]!.awareness.getStates().get(docs[1]!.clientID), { name: 'Clara' });
   assert.deepEqual(live[1]!.awareness.getStates().get(docs[0]!.clientID), { name: 'Ada' });
+});
+
+/**
+ * Devices joined by a relay as the server's: each awareness message one device sends reaches every
+ * other open one, until none sends any more; `sent` counts the awareness messages each device sent.
+ */
+async function relayed(sockets: FakeSocket[], sent: number[]): Promise<void> {
+  for (let round = 0; round < 50; round += 1) {
+    await flush();
+    const out = sockets.map((socket) => awarenessIn(socket.sent.splice(0)));
+    if (out.every((each) => each.length === 0)) return;
+    out.forEach((each, from) => {
+      sent[from] = (sent[from] ?? 0) + each.length;
+      for (const update of each) for (const [to, socket] of sockets.entries()) {
+        if (to !== from && socket.readyState === 1) socket.push(Uint8Array.from([1, ...encoding.encode((encoder) => encoding.writeVarUint8Array(encoder, update))]));
+      }
+    });
+  }
+  assert.fail('the devices still send');
+}
+
+test('a device that opens among others is answered once by each, and answers none of their answers back', async (t) => {
+  const sockets: FakeSocket[] = [];
+  const live: LiveDocument[] = [];
+  t.after(() => live.forEach((each) => each.destroy()));
+  const sent: number[] = [];
+  for (let at = 0; at < 8; at += 1) {
+    const socket = new FakeSocket();
+    sockets.push(socket);
+    const each = new LiveDocument(new Y.Doc(), { open: () => socket, writable: false });
+    live.push(each);
+    await flush();
+    each.awareness.setLocalState({ name: `Person ${at}` });
+    const before = [...sent];
+    socket.open();
+    await relayed(sockets, sent);
+    const added = sent.map((count, who) => count - (before[who] ?? 0));
+    assert.deepEqual(added, [...Array(at).fill(1), 1], `the ${at + 1}. device: each one there answers once, it sends its opening alone`);
+  }
+  for (const each of live) assert.equal(each.awareness.getStates().size, 8, 'a device does not know everyone');
+});
+
+test('devices that open at once all know each other, each sending its opening and one answer at most per other', async (t) => {
+  const count = 8;
+  const sockets = Array.from({ length: count }, () => new FakeSocket());
+  const live = sockets.map((socket) => new LiveDocument(new Y.Doc(), { open: () => socket, writable: false }));
+  t.after(() => live.forEach((each) => each.destroy()));
+  await flush();
+  live.forEach((each, at) => each.awareness.setLocalState({ name: `Person ${at}` }));
+  // Each opening reaches only those already there, before anyone could answer.
+  const sent: number[] = [];
+  for (const [at, socket] of sockets.entries()) {
+    socket.open();
+    const opening = awarenessIn(socket.sent.splice(0));
+    sent[at] = opening.length;
+    for (const update of opening) for (const other of sockets.slice(0, at)) other.push(Uint8Array.from([1, ...encoding.encode((encoder) => encoding.writeVarUint8Array(encoder, update))]));
+  }
+  await relayed(sockets, sent);
+  for (const each of sent) assert.ok(each <= count, `a device sent ${each} messages`);
+  for (const each of live) assert.equal(each.awareness.getStates().size, count, 'a device does not know everyone');
+});
+
+test('newcomers whose states together pass the server\'s bound are answered in several messages, each within it', async (t) => {
+  const socket = new FakeSocket();
+  const live = new LiveDocument(new Y.Doc(), { open: () => socket, writable: false });
+  const others = Array.from({ length: 12 }, () => new awarenessProtocol.Awareness(new Y.Doc()));
+  t.after(() => { live.destroy(); others.forEach((each) => each.destroy()); });
+  await flush();
+  socket.open();
+  live.awareness.setLocalState({ name: 'Clara' });
+  socket.sent.length = 0;
+  // One message that brings twelve devices of about 2 KiB each.
+  others.forEach((each, at) => each.setLocalState({ name: `Person ${at}`, note: 'x'.repeat(2000) }));
+  const update = encoding.encode((encoder) => {
+    encoding.writeVarUint(encoder, others.length);
+    for (const each of others) {
+      encoding.writeVarUint(encoder, each.clientID);
+      encoding.writeVarUint(encoder, each.meta.get(each.clientID)?.clock ?? 0);
+      encoding.writeVarString(encoder, JSON.stringify(each.getLocalState()));
+    }
+  });
+  socket.push(Uint8Array.from([1, ...encoding.encode((encoder) => encoding.writeVarUint8Array(encoder, update))]));
+  await flush();
+  const sent = socket.sent.filter((message) => message[0] === 1);
+  assert.ok(sent.length > 1, 'one answer past the bound');
+  for (const message of sent) assert.ok(message.length <= 16 * 1024, `an answer of ${message.length} bytes`);
+  const carried = new Set(awarenessIn(sent).flatMap((each) => {
+    const decoder = decoding.createDecoder(each);
+    return Array.from({ length: decoding.readVarUint(decoder) }, () => {
+      const id = decoding.readVarUint(decoder);
+      decoding.readVarUint(decoder);
+      decoding.readVarString(decoder);
+      return id;
+    });
+  }));
+  for (const each of others) assert.ok(carried.has(each.clientID), 'a newcomer was not carried');
 });

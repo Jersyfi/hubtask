@@ -46,6 +46,9 @@ export const OPEN_DEADLINE_MS = 10_000;
  */
 export const AWARENESS_TIMEOUT_MS = awarenessProtocol.outdatedTimeout;
 
+/** The most one awareness message may hold: the server ends a connection that sends a larger one (whiteboard specification-client.md §3.7). */
+const AWARENESS_MAX_BYTES = 16 * 1024;
+
 /** The close code the server ends a connection with when access ends while connected. */
 export const CLOSE_ACCESS_ENDED = 4403;
 /** The close code of a writer past its byte budget; the reason names the seconds to wait. */
@@ -314,9 +317,16 @@ export class LiveDocument {
         }
         return;
       }
-      case MESSAGE_AWARENESS:
-        awarenessProtocol.applyAwarenessUpdate(this.awareness, decoding.readVarUint8Array(decoder), this);
+      case MESSAGE_AWARENESS: {
+        const update = decoding.readVarUint8Array(decoder);
+        this.#knowsMe = carries(update, this.doc.clientID);
+        try {
+          awarenessProtocol.applyAwarenessUpdate(this.awareness, update, this);
+        } finally {
+          this.#knowsMe = false;
+        }
         return;
+      }
       case MESSAGE_COMPACTION_DUE: {
         if (!this.#options.writable) return;
         const head = decoding.readVarUint(decoder);
@@ -381,14 +391,42 @@ export class LiveDocument {
     this.#send(encoding.toUint8Array(encoder));
   };
 
+  /** Whether the awareness message being applied carries this device's own state: its sender knows it. */
+  #knowsMe = false;
+  /** Devices seen for the first time whose answer is due, sent together at the end of the burst. */
+  #newcomers: number[] = [];
+
   #onAwareness = ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }, origin: unknown) => {
     if (origin === this) {
       // The server keeps no awareness, so a device seen for the first time knows nothing of this
-      // one until its next renewal. Told once, unchanged: the others ignore a clock they hold.
-      if (added.length > 0 && this.awareness.getLocalState() !== null) this.#send(awarenessMessage(this.awareness, [this.doc.clientID]));
+      // one until its next renewal - unless its message carries this device's state, as an answer
+      // does. Told once, unchanged: the others ignore a clock they hold.
+      if (added.length === 0 || this.#knowsMe || this.awareness.getLocalState() === null) return;
+      if (this.#newcomers.length === 0) queueMicrotask(this.#answer);
+      this.#newcomers.push(...added);
       return;
     }
     this.#send(awarenessMessage(this.awareness, [...added, ...updated, ...removed]));
+  };
+
+  /**
+   * One answer for every newcomer of a burst, carrying their states beside this device's: each of
+   * them then knows it is known here, and answers nothing back. Past the server's bound the
+   * newcomers are carried in several answers; one too large to carry is answered without its state.
+   */
+  #answer = () => {
+    const states = this.awareness.getStates();
+    const newcomers = [...new Set(this.#newcomers)].filter((id) => states.has(id));
+    this.#newcomers = [];
+    if (this.#destroyed || newcomers.length === 0 || this.awareness.getLocalState() === null) return;
+    const answer = (ids: number[]) => awarenessMessage(this.awareness, [this.doc.clientID, ...ids]);
+    const groups: number[][] = [[]];
+    for (const id of newcomers) {
+      const last = groups.at(-1) as number[];
+      if (answer([...last, id]).length <= AWARENESS_MAX_BYTES) last.push(id);
+      else if (answer([id]).length <= AWARENESS_MAX_BYTES) groups.push([id]);
+    }
+    for (const ids of groups) this.#send(answer(ids));
   };
 
   #send(message: Uint8Array): void {
@@ -400,6 +438,19 @@ export class LiveDocument {
     this.#status = status;
     this.#options.onStatus?.(status);
   }
+}
+
+/** Whether an awareness update holds a state for this client - not its removal. */
+function carries(update: Uint8Array, clientID: number): boolean {
+  const decoder = decoding.createDecoder(update);
+  const count = decoding.readVarUint(decoder);
+  for (let i = 0; i < count; i++) {
+    const id = decoding.readVarUint(decoder);
+    decoding.readVarUint(decoder);
+    const state = decoding.readVarString(decoder);
+    if (id === clientID) return state !== 'null';
+  }
+  return false;
 }
 
 function awarenessMessage(awareness: awarenessProtocol.Awareness, clients: number[]): Uint8Array {
