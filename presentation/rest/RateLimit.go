@@ -216,14 +216,85 @@ func writeRateLimitHeaders(w http.ResponseWriter, decision Decision) {
 // A token's bucket is tokenDepth deep, so a page load passes at once; an address's stays burst
 // deep (RateLimitConfig.TokenDepth).
 //
+// A download whose capability verifies counts against no address: the capability and media levels
+// count it per link and per workspace (security.md §9). One that does not verify stays in the
+// address's bucket, so guessing links costs what it did. A nil capability verifies none.
+//
 // The credential is fingerprinted rather than used as the key. The map ends up in a heap dump,
 // and a heap dump with live tokens in it is a second incident on top of the first (rule 10).
-func CredentialBucket(anonymousPerMinute, tokenPerMinute, burst, tokenDepth int) func(*http.Request) Bucket {
+func CredentialBucket(anonymousPerMinute, tokenPerMinute, burst, tokenDepth int, capability Capability) func(*http.Request) Bucket {
 	return func(r *http.Request) Bucket {
 		if credential, err := bearerCredential(r); err == nil && credential != "" {
 			return Bucket{Key: "t" + fingerprint(credential), Limit: tokenPerMinute, Burst: tokenDepth}
 		}
+		if _, _, ok := capability.Of(r); ok {
+			return Bucket{}
+		}
 		return Bucket{Key: "a" + ClientAddress(r), Limit: anonymousPerMinute, Burst: burst}
+	}
+}
+
+// Capability answers the workspace and the token of a media download whose signed link verifies;
+// ok is false for any other request.
+type Capability func(*http.Request) (tenant shared.ID, token string, ok bool)
+
+// Of is the capability of the request; a nil Capability verifies none.
+func (c Capability) Of(r *http.Request) (shared.ID, string, bool) {
+	if c == nil {
+		return "", "", false
+	}
+	return c(r)
+}
+
+// MediaCapability verifies a GET of a media object's content by its link's signature and expiry
+// alone, without the database: authentication, which decides nothing (rule 2). The link names its
+// workspace, so the limiter knows it before any lookup, as FeedBucket knows its feed.
+func MediaCapability(tokens MediaTokenValidator, now func() time.Time) Capability {
+	return func(r *http.Request) (shared.ID, string, bool) {
+		if r.Method != http.MethodGet || tokens == nil {
+			return "", "", false
+		}
+		rest, ok := strings.CutPrefix(r.URL.Path, APIBasePath+"/media/")
+		if !ok {
+			return "", "", false
+		}
+		id, ok := strings.CutSuffix(rest, mediaContentSuffix)
+		if !ok || id == "" || strings.Contains(id, "/") {
+			return "", "", false
+		}
+		token := r.URL.Query().Get("token")
+		if token == "" {
+			return "", "", false
+		}
+		tenant, err := tokens.ValidateDownload(token, shared.ID(id), now())
+		if err != nil {
+			return "", "", false
+		}
+		return tenant, token, true
+	}
+}
+
+// CapabilityBucket counts per download link, at the anonymous budget: a leaked link fetches no
+// more than a stranger's address may. Fingerprinted for the reason a credential is.
+func CapabilityBucket(capability Capability, perMinute, burst int) func(*http.Request) Bucket {
+	return func(r *http.Request) Bucket {
+		_, token, ok := capability.Of(r)
+		if !ok {
+			return Bucket{}
+		}
+		return Bucket{Key: fingerprint(token), Limit: perMinute, Burst: burst}
+	}
+}
+
+// MediaBucket counts a workspace's downloads in a budget of their own, apart from its API budget,
+// so pictures never spend the reads its people make; a rate of zero is no wall, as TenantBucket's.
+func MediaBucket(capability Capability, perMinute, depth int) func(*http.Request) Bucket {
+	return func(r *http.Request) Bucket {
+		tenant, _, ok := capability.Of(r)
+		if !ok || perMinute <= 0 {
+			return Bucket{}
+		}
+		return Bucket{Key: tenant.String(), Limit: perMinute, Burst: depth}
 	}
 }
 

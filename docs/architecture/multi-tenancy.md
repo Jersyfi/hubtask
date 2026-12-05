@@ -408,6 +408,10 @@ check-then-act: two creates at the last place can both pass.
 The two per-process rows are each process's configuration, not quotas: no plan or exception moves
 them, and with N replicas a workspace may reach N times the number.
 
+A media download with a valid signed link counts per link, at the anonymous rate, and per
+workspace, at the workspace's rate in a budget of its own, not per address and not against the
+workspace's API budget (`security.md` §9); a link that does not verify counts per address.
+
 **The AI budget** is counted per source in provider-reported tokens over the workspace's calendar
 day — midnight in `tenant.default_time_zone`, which is when it renews (UC-AI-07 check 2) — from the
 billing ledger, whose two AI rows are dated by that day while every other metric keeps the UTC day.

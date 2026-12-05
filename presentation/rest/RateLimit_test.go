@@ -122,7 +122,7 @@ func serveLimited(t *testing.T, limited Limited, r *http.Request) (*httptest.Res
 func TestTheBudgetIsReportedOnEveryAnswer(t *testing.T) {
 	limited := Limited{
 		Limiter: NewRateLimiter(), Level: "credential",
-		Bucket: CredentialBucket(60, 600, 10, 10),
+		Bucket: CredentialBucket(60, 600, 10, 10, nil),
 		Clock:  func() time.Time { return start },
 	}
 
@@ -144,7 +144,7 @@ func TestTheBudgetIsReportedOnEveryAnswer(t *testing.T) {
 func TestACredentialGetsTheTokenBudget(t *testing.T) {
 	limited := Limited{
 		Limiter: NewRateLimiter(), Level: "credential",
-		Bucket: CredentialBucket(60, 600, 10, 10),
+		Bucket: CredentialBucket(60, 600, 10, 10, nil),
 		Clock:  func() time.Time { return start },
 	}
 
@@ -162,7 +162,7 @@ func TestAnExhaustedBudgetIs429WithRetryAfter(t *testing.T) {
 	limiter := NewRateLimiter()
 	limited := Limited{
 		Limiter: limiter, Level: "credential",
-		Bucket: CredentialBucket(60, 600, 2, 2),
+		Bucket: CredentialBucket(60, 600, 2, 2, nil),
 		Clock:  func() time.Time { return start },
 	}
 	newRequest := func() *http.Request {
@@ -201,7 +201,7 @@ func TestBudgetsAreSeparatedByCredentialAndAddress(t *testing.T) {
 	limiter := NewRateLimiter()
 	limited := Limited{
 		Limiter: limiter, Level: "credential",
-		Bucket: CredentialBucket(60, 600, 1, 1),
+		Bucket: CredentialBucket(60, 600, 1, 1, nil),
 		Clock:  func() time.Time { return start },
 	}
 
@@ -297,7 +297,7 @@ func TestTheCredentialIsNotItsOwnBucketKey(t *testing.T) {
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, APIBasePath+"/containers", nil)
 	r.Header.Set("Authorization", "Bearer "+credential)
 
-	key := CredentialBucket(60, 600, 10, 10)(r).Key
+	key := CredentialBucket(60, 600, 10, 10, nil)(r).Key
 	if key == "" {
 		t.Fatal("no bucket for a presented credential")
 	}
@@ -361,7 +361,7 @@ func TestAnAgentSpendsTheSameBudgetAtTheAgentEndpoint(t *testing.T) {
 	limiter := NewRateLimiter()
 	limited := Limited{
 		Limiter: limiter, Level: "credential",
-		Bucket: CredentialBucket(60, 2, 2, 2),
+		Bucket: CredentialBucket(60, 2, 2, 2, nil),
 		Clock:  func() time.Time { return start },
 	}
 
@@ -463,7 +463,7 @@ func TestATokenTakesAPageLoadAtOnceAndTheSignInDoesNot(t *testing.T) {
 	limiter := NewRateLimiter()
 	credentialLevel := Limited{
 		Limiter: limiter, Level: "credential",
-		Bucket: CredentialBucket(limits.AnonymousPerMinute, limits.TokenPerMinute, limits.Burst, limits.TokenDepth()),
+		Bucket: CredentialBucket(limits.AnonymousPerMinute, limits.TokenPerMinute, limits.Burst, limits.TokenDepth(), nil),
 		Clock:  func() time.Time { return start },
 	}
 	signedIn := func() *http.Request {

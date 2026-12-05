@@ -345,6 +345,8 @@ func run() error {
 	// answers are one decision: a bucket signs its own transfers, and a local installation lets
 	// this server's content routes stand in for it with a token (arc42 §8.4).
 	mediaTokens := security.NewMediaTokenIssuer(cfg.SecretKey)
+	// The limiter verifies a download's signed link before any lookup (rest.MediaCapability).
+	mediaCapability := rest.MediaCapability(mediaTokens, clockadapter.System{}.Now)
 	mediaStore, mediaTransfers, err := buildObjectStore(cfg, mediaTokens, registry, metrics)
 	if err != nil {
 		return fmt.Errorf("object storage: %w", err)
@@ -4693,7 +4695,8 @@ func run() error {
 									cfg.RateLimit.AnonymousPerMinute,
 									cfg.RateLimit.TokenPerMinute,
 									cfg.RateLimit.Burst,
-									cfg.RateLimit.TokenDepth()),
+									cfg.RateLimit.TokenDepth(),
+									mediaCapability),
 								// The auth bucket (T-02): stricter than the anonymous budget, on the
 								// three routes where a credential is guessed rather than presented.
 								// In front of the ledger and the Argon2id work, so a fast guesser is
@@ -4728,32 +4731,45 @@ func run() error {
 												Level: "public_network",
 												Bucket: rest.PublicFormNetworkBucket(
 													cfg.RateLimit.AuthPerMinute, cfg.RateLimit.Burst),
-												Next: rest.Localised{
-													Locale: cfg.Locale,
-													// The catalogues present decide what a header lands
-													// on; the renderer is the matcher.
-													Negotiator: renderer,
-													Next: rest.Authenticated{
-														Routes:        apiRoutes,
-														Authenticator: authenticate,
-														Locale:        cfg.Locale,
-														Next: rest.Limited{
-															// The workspace's own per-token ceiling,
-															// engaging only where one is configured.
-															Limiter: limiter, Signals: metrics,
-															Level:  "token",
-															Bucket: rest.OverrideBucket(cfg.RateLimit.TokenDepth()),
-															Next: rest.Limited{
-																Limiter: limiter, Signals: metrics,
-																Level: "tenant",
-																Bucket: rest.TenantBucket(
-																	cfg.RateLimit.TenantPerMinute, cfg.RateLimit.TenantDepth()),
-																Next: rest.TenantShedding{
-																	Routes: apiRoutes, Admit: admitTenant, Signals: metrics,
-																	Next: rest.Idempotent{
-																		Guard:  idempotency.Guard{Store: postgres.NewIdempotencyStore(), UnitOfWork: unitOfWork},
-																		Routes: apiRoutes,
-																		Next:   apiRoutes,
+												// A download whose signed link verifies counts per link, at the anonymous
+												// rate, and per workspace, apart from its API budget (security.md §9); the
+												// credential level let it pass the address. Every other request passes both.
+												Next: rest.Limited{
+													Limiter: limiter, Signals: metrics,
+													Level:  "capability",
+													Bucket: rest.CapabilityBucket(mediaCapability, cfg.RateLimit.AnonymousPerMinute, cfg.RateLimit.Burst),
+													Next: rest.Limited{
+														Limiter: limiter, Signals: metrics,
+														Level:  "media",
+														Bucket: rest.MediaBucket(mediaCapability, cfg.RateLimit.TenantPerMinute, cfg.RateLimit.TenantDepth()),
+														Next: rest.Localised{
+															Locale: cfg.Locale,
+															// The catalogues present decide what a header lands
+															// on; the renderer is the matcher.
+															Negotiator: renderer,
+															Next: rest.Authenticated{
+																Routes:        apiRoutes,
+																Authenticator: authenticate,
+																Locale:        cfg.Locale,
+																Next: rest.Limited{
+																	// The workspace's own per-token ceiling,
+																	// engaging only where one is configured.
+																	Limiter: limiter, Signals: metrics,
+																	Level:  "token",
+																	Bucket: rest.OverrideBucket(cfg.RateLimit.TokenDepth()),
+																	Next: rest.Limited{
+																		Limiter: limiter, Signals: metrics,
+																		Level: "tenant",
+																		Bucket: rest.TenantBucket(
+																			cfg.RateLimit.TenantPerMinute, cfg.RateLimit.TenantDepth()),
+																		Next: rest.TenantShedding{
+																			Routes: apiRoutes, Admit: admitTenant, Signals: metrics,
+																			Next: rest.Idempotent{
+																				Guard:  idempotency.Guard{Store: postgres.NewIdempotencyStore(), UnitOfWork: unitOfWork},
+																				Routes: apiRoutes,
+																				Next:   apiRoutes,
+																			},
+																		},
 																	},
 																},
 															},
