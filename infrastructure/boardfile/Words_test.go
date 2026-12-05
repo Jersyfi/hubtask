@@ -98,3 +98,23 @@ func TestARunsWordsAreEscapedInsideItsMarks(t *testing.T) {
 		t.Errorf("rich text: %q", got)
 	}
 }
+
+// A label's words are escaped by its lines, not by its runs: a backslash a line's end leaves last is
+// escaped, and a list's mark written across two runs is escaped too.
+func TestALabelsWordsAreEscapedByTheirLines(t *testing.T) {
+	for html, want := range map[string]string{
+		`<p>a\ </p><p>b</p>`:        "a\\\\\nb",
+		`a\ <br>b`:                  "a\\\\\nb",
+		`<b>a\ </b>`:                `**a\ **`,
+		`1<span>. x</span>`:         `1\. x`,
+		`-<span> x</span>`:          `\- x`,
+		`<p>x</p>1<span>. y</span>`: "x\n1\\. y",
+		`<li>1. x</li>`:             `- 1\. x`,
+		`<li>a</li>`:                `- a`,
+		`<b>1. x</b>`:               `**1\. x**`,
+	} {
+		if words, _, _ := htmlWords(strings.NewReader(html)); words != want {
+			t.Errorf("%s: %q, want %q", html, words, want)
+		}
+	}
+}

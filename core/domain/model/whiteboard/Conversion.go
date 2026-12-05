@@ -299,20 +299,52 @@ func PlainWords(words string) string {
 	if !strings.ContainsAny(words, plainMarks+"\\-.") {
 		return words
 	}
-	lines := strings.Split(words, "\n")
-	for i, line := range lines {
-		lines[i] = plainLine(line)
-	}
-	return strings.Join(lines, "\n")
+	return PlainWordsAmong(words, nil)
 }
 
-func plainLine(line string) string {
-	list := listMark(line)
+// PlainWordsAmong is PlainWords for a text of which only the bytes plain names are a file's words,
+// the others marks a reader wrote around them, which stay as written; nil names every byte. Each
+// line is escaped whole, so what follows a run decides as the line's end does: a list's mark is
+// looked for at the line's start and at its first plain byte.
+func PlainWordsAmong(words string, plain []bool) string {
 	var out strings.Builder
-	out.Grow(len(line) + 8)
+	out.Grow(len(words) + 8)
+	for at := 0; ; {
+		end := strings.IndexByte(words[at:], '\n')
+		if end < 0 {
+			end = len(words)
+		} else {
+			end += at
+		}
+		var mask []bool
+		if plain != nil {
+			mask = plain[at:end]
+		}
+		plainLine(&out, words[at:end], mask)
+		if end == len(words) {
+			return out.String()
+		}
+		out.WriteByte('\n')
+		at = end + 1
+	}
+}
+
+func plainLine(out *strings.Builder, line string, plain []bool) {
+	isPlain := func(j int) bool { return plain == nil || plain[j] }
+	list := listMark(line)
+	if list < 0 || !isPlain(list) {
+		list = -1
+		if first := slices.Index(plain, true); first > 0 {
+			if mark := listMark(line[first:]); mark >= 0 {
+				list = first + mark
+			}
+		}
+	}
 	for j := 0; j < len(line); j++ {
 		c := line[j]
 		switch {
+		case !isPlain(j):
+			out.WriteByte(c)
 		case j == list, strings.IndexByte(plainMarks, c) >= 0:
 			out.WriteByte('\\')
 			out.WriteByte(c)
@@ -322,7 +354,6 @@ func plainLine(line string) string {
 			out.WriteByte(c)
 		}
 	}
-	return out.String()
 }
 
 // listMark answers where a line that would read as a list item has its mark - the `-` of `- ` or

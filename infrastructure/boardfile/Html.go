@@ -7,6 +7,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"golang.org/x/net/html"
 
@@ -23,10 +24,10 @@ import (
 func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 	limited := &io.LimitedReader{R: fragment, N: maxLabelHTML}
 	tokenizer := html.NewTokenizer(limited)
-	var out strings.Builder
+	var out labelText
 	newLine := func() {
 		if out.Len() > 0 && !strings.HasSuffix(out.String(), "\n") {
-			out.WriteByte('\n')
+			out.mark("\n")
 		}
 	}
 	skip := 0
@@ -34,8 +35,8 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 	// inside it are open; -1 for none. A link inside a link is its words: its end closes nothing.
 	link, address, inner := -1, "", 0
 	// The last token's text as written and where it starts in out; -1 when the last was no text.
-	// Its words are escaped as plain words, a link's brackets among them, so a label cannot end its
-	// link.
+	// Its words are escaped as plain words when the label is whole, a link's brackets among them, so
+	// a label cannot end its link.
 	lastText, lastRaw := -1, ""
 	for {
 		kind := tokenizer.Next()
@@ -50,25 +51,25 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 		switch kind {
 		case html.TextToken:
 			if skip == 0 {
-				out.WriteString(domain.PlainWords(spaces.ReplaceAllString(token.Data, " ")))
+				out.words(spaces.ReplaceAllString(token.Data, " "))
 			}
 		case html.StartTagToken, html.EndTagToken, html.SelfClosingTagToken:
 			start := kind != html.EndTagToken
 			switch token.Data {
 			case "b", "strong":
-				out.WriteString("**")
+				out.mark("**")
 			case "i", "em":
-				out.WriteString("*")
+				out.mark("*")
 			case "s", "strike", "del":
-				out.WriteString("~~")
+				out.mark("~~")
 			case "br":
-				out.WriteByte('\n')
+				out.mark("\n")
 			case "p", "div", "ul", "ol", "html", "body", "head":
 				newLine()
 			case "li":
 				if start {
 					newLine()
-					out.WriteString("- ")
+					out.mark("- ")
 				}
 			case "a":
 				switch href := attribute(token, "href"); {
@@ -79,7 +80,7 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 					rich = true
 				case start && domain.WebAddress(href):
 					link, address = out.Len(), href
-					out.WriteByte('[')
+					out.mark("[")
 				case !start && link >= 0 && inner > 0:
 					inner--
 				case !start && link >= 0:
@@ -106,26 +107,87 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 	if limited.N == 0 {
 		var one [1]byte
 		if n, _ := fragment.Read(one[:]); n > 0 {
-			written := out.String()
 			if lastText >= 0 {
 				kept := html.UnescapeString(cutMarkup.ReplaceAllString(lastRaw, ""))
-				written = written[:lastText] + domain.PlainWords(spaces.ReplaceAllString(kept, " "))
+				out.cut(lastText)
+				out.words(spaces.ReplaceAllString(kept, " "))
 			}
-			return strings.ToValidUTF8(plainWords(written), ""), rich, true
+			return strings.ToValidUTF8(out.escaped(), ""), rich, true
 		}
 	}
-	return plainWords(out.String()), rich, false
+	return out.escaped(), rich, false
+}
+
+// labelText is a label's text as htmlWords writes it, its words as written and the marks around
+// them, which bytes are words kept beside it: the words are escaped by whole lines at the end, so
+// that a line's end and a list's mark are judged where they stand, not where a run ends.
+type labelText struct {
+	strings.Builder
+	plain []bool
+}
+
+func (l *labelText) words(s string) { l.write(s, true) }
+func (l *labelText) mark(s string)  { l.write(s, false) }
+
+func (l *labelText) write(s string, plain bool) {
+	l.WriteString(s)
+	for range len(s) {
+		l.plain = append(l.plain, plain)
+	}
+}
+
+// cut keeps the first n bytes.
+func (l *labelText) cut(n int) {
+	kept := l.String()[:n]
+	l.Reset()
+	l.WriteString(kept)
+	l.plain = l.plain[:n]
+}
+
+// escaped is the label's words: each line without the spaces at its edges, the text without the
+// white space at its ends, then the words escaped by their lines (domain.PlainWordsAmong).
+func (l *labelText) escaped() string {
+	text := l.String()
+	var trimmed strings.Builder
+	var plain []bool
+	for at := 0; at <= len(text); {
+		end := strings.IndexByte(text[at:], '\n')
+		if end < 0 {
+			end = len(text)
+		} else {
+			end += at
+		}
+		from, to := at, end
+		for from < to && text[from] == ' ' {
+			from++
+		}
+		for to > from && text[to-1] == ' ' {
+			to--
+		}
+		if at > 0 {
+			trimmed.WriteByte('\n')
+			plain = append(plain, false)
+		}
+		trimmed.WriteString(text[from:to])
+		plain = append(plain, l.plain[from:to]...)
+		at = end + 1
+	}
+	words := trimmed.String()
+	start := len(words) - len(strings.TrimLeftFunc(words, unicode.IsSpace))
+	end := len(strings.TrimRightFunc(words, unicode.IsSpace))
+	if start >= end {
+		return ""
+	}
+	return domain.PlainWordsAmong(words[start:end], plain[start:end])
 }
 
 // closeLink ends a link whose label starts at link: its address after the label, and the address
 // as its label where it has none.
-func closeLink(out *strings.Builder, link int, address string) {
+func closeLink(out *labelText, link int, address string) {
 	if strings.TrimSpace(out.String()[link+1:]) == "" {
-		out.WriteString(domain.PlainWords(address))
+		out.words(address)
 	}
-	out.WriteString("](")
-	out.WriteString(linkAddress(address))
-	out.WriteByte(')')
+	out.mark("](" + linkAddress(address) + ")")
 }
 
 // linkAddress writes a link's address as the board's writer does (specification.md §2.4): `(` and
@@ -149,17 +211,12 @@ func attribute(token html.Token, name string) string {
 	return ""
 }
 
-func plainWords(written string) string {
-	return strings.TrimSpace(lineEdges.ReplaceAllString(written, "\n"))
-}
-
 // maxLabelHTML is the most of a label's HTML that is read: a tokenizer holds a whole text in its
 // buffer, several times its size, and a board keeps 2,000 characters of it.
 const maxLabelHTML = 1 << 20
 
 var (
-	spaces    = regexp.MustCompile(`\s+`)
-	lineEdges = regexp.MustCompile(` *\n *`)
+	spaces = regexp.MustCompile(`\s+`)
 	// cutMarkup is the start of a tag or an escape at the end of a text cut at maxLabelHTML.
 	cutMarkup = regexp.MustCompile(`(<[/!?]?[A-Za-z]*|&#?[A-Za-z0-9]*)$`)
 )
