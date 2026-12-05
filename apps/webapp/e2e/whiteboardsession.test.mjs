@@ -955,3 +955,23 @@ test('chromium: a reader, who has no pane, mutes the timer\'s tones in the sessi
   assert.equal(await reader.evaluate(() => window.tones), 3, 'a muted reader heard the tones');
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
+
+test('chromium: a reader with no writer here reads how many voted, never "0 of 0" (UC-CNV-05 check 5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const doc = new Doc();
+  new Board(doc).seed(ELEMENTS);
+  const update = Y.encodeStateAsUpdate(doc);
+  const vector = Y.encodeStateVector(doc);
+  const people = await session(browser, [{ account: READER, writable: false }], {
+    drawing: [Buffer.from([0, 1, ...varUint(update.length), ...update]), Buffer.from([0, 0, ...varUint(vector.length), ...vector])],
+  });
+  t.after(() => close(people));
+  const [{ page: reader }] = people;
+  // A writer who is not here starts a vote: its update reaches the reader, as the server relays it.
+  const before = Y.encodeStateVector(doc);
+  new Facilitation(doc).startVoting({ id: 'v1', perPerson: 3, anonymous: false, shownAtEnd: true, startedBy: ACCOUNT.id });
+  people.relay(Y.encodeStateAsUpdate(doc, before));
+  await sessionBar(reader).getByText('0 voted', { exact: true }).waitFor({ timeout: 10_000 });
+  assert.equal(await sessionBar(reader).getByText(/of\s0/u).count(), 0, 'the reader reads a total of nobody');
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
