@@ -93,7 +93,7 @@ test('an empty space offers a wiki import that opens on the wikis and documents'
     const start = page.locator('[data-space-start]');
     await start.getByText("Start this hub's pages").waitFor({ timeout: 15_000 });
     await start.locator('[data-space-import]').getByRole('button', { name: 'Choose a source' }).click();
-    const panel = page.getByRole('dialog', { name: 'Capture' }).getByRole('tabpanel');
+    const panel = page.getByRole('dialog', { name: 'Capture' });
     await panel.getByText('Wikis and documents').first().waitFor({ timeout: 10_000 });
     assert.equal(await panel.getByText('Spreadsheets', { exact: true }).count(), 0, 'a source that lands no pages is offered first');
     await panel.getByRole('button', { name: 'Every source' }).click();

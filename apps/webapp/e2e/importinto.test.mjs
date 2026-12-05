@@ -104,9 +104,9 @@ test('chromium: Import a file, from capture in a collection, lands the file ther
   await page.waitForTimeout(600);
   // Importing is one of capture's ways of adding: a tab, the import in its panel, the dialog the same.
   await page.getByRole('main').locator('button[data-opener="add-entry"]').first().click();
-  await page.getByRole('dialog', { name: 'Capture' }).getByRole('tab', { name: 'Import a file' }).click();
+  await page.getByRole('dialog', { name: 'Capture' }).getByRole('radio', { name: 'Import a file' }).click();
 
-  const dialog = page.getByRole('dialog', { name: 'Capture' }).getByRole('tabpanel');
+  const dialog = page.getByRole('dialog', { name: 'Capture' });
   await dialog.waitFor({ timeout: 10_000 });
   assert.equal(await dialog.getByText(`The entries land in ${COLLECTION.name}.`, { exact: false }).count(), 1, 'the dialog does not say where the entries land');
   // Where from: the sources as cards; one press chooses and moves on.
@@ -223,8 +223,8 @@ test('chromium: an issue tracker\'s epic and its issues land in the collection a
   await page.goto(`${served.origin}/collections/${COLLECTION.id}`);
   await page.getByText(ITEMS[2].title).first().waitFor();
   await page.getByRole('main').locator('button[data-opener="add-entry"]').first().click();
-  await page.getByRole('dialog', { name: 'Capture' }).getByRole('tab', { name: 'Import a file' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Capture' }).getByRole('tabpanel');
+  await page.getByRole('dialog', { name: 'Capture' }).getByRole('radio', { name: 'Import a file' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Capture' });
   await dialog.waitFor({ timeout: 10_000 });
   await dialog.getByRole('button', { name: 'Choose Jira' }).click();
   await dialog.locator('input[type="file"]').waitFor({ state: 'attached', timeout: 5_000 });

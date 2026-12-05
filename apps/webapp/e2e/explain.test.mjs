@@ -255,8 +255,8 @@ async function openPart(page, tab, mayShape) {
   await add.first().click();
   // The templates are a way of adding: a tab of capture, the list in its panel.
   const capture = page.getByRole('dialog', { name: 'Capture' });
-  await capture.getByRole('tab', { name: 'From a template' }).click();
-  const dialog = capture.getByRole('tabpanel');
+  await capture.getByRole('radio', { name: 'From a template' }).click();
+  const dialog = capture;
   await dialog.waitFor();
   return dialog;
 }
@@ -287,7 +287,8 @@ for (const [role, may] of [['OWNER', { use: true, shape: true }], ['MEMBER', { u
       assert.equal(await rows.nth(0).getByRole('button', { name: 'Edit' }).count(), 0);
     }
     assert.equal(await dialog.getByRole('button', { name: 'Define a template' }).count(), may.shape ? 1 : 0);
-    assert.equal(await dialog.locator('[aria-disabled="true"]').count(), 0, 'a control is drawn off with a reason');
+    // The panel's own controls; capture's ways of adding above it say their own refusals.
+    assert.equal(await dialog.locator('[aria-disabled="true"]:not([role="radio"])').count(), 0, 'a control is drawn off with a reason');
 
     if (may.shape) {
       // Generate is never switched off for an empty description: pressed, the field says so.
