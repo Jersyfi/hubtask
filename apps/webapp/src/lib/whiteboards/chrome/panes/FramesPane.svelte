@@ -31,7 +31,8 @@
   function actsOf(at: number): MenuItem[] {
     return [
       { id: 'rename', label: t('app.whiteboards.frame_rename'), icon: 'pencil' },
-      ...(viewport.isCompact ? [] : [{ id: 'present', label: t('app.whiteboards.present_from_here'), icon: 'presentation' as const }]),
+      // A version looked at is not presented: the others would be taken to frames of then.
+      ...(viewport.isCompact ? [] : [{ id: 'present', label: t('app.whiteboards.present_from_here'), icon: 'presentation' as const, ...(store.looking ? { disabledReason: t('app.whiteboards.present_looking') } : {}) }]),
       {
         id: 'up', label: t('app.whiteboards.frame_up'), icon: 'chevron-up', shortcut: keys('frames.up'), hasSeparatorBefore: true,
         disabledReason: at === 0 ? t('app.whiteboards.frame_first_already') : undefined,

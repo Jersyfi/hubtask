@@ -87,7 +87,12 @@
       : []),
     { id: 'grid', label: t(store.isGridOn ? 'app.whiteboards.grid_off' : 'app.whiteboards.grid_on'), icon: 'columns-3', hasSeparatorBefore: true },
     ...viewRows,
-    ...(boardMenu?.items ?? []).map((item, i) => (i === 0 ? { ...item, hasSeparatorBefore: true } : item)),
+    // The screen's verbs change the board: while a version is looked at they wait, with their reason.
+    ...(boardMenu?.items ?? []).map((item, i) => ({
+      ...item,
+      ...(i === 0 ? { hasSeparatorBefore: true } : {}),
+      ...(store.looking ? { disabledReason: t('app.whiteboards.looking_menu_reason') } : {}),
+    })),
   ]);
 
   function menuChose(id: string) {

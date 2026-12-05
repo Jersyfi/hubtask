@@ -9,7 +9,7 @@
  */
 
 import type { BoardStore } from '../store/BoardStore.svelte.ts';
-import { copyPicture, exportBoard, keptChoice, unavailable, whatOf, type Background, type Choice, type Format, type Left, type Scale, type What } from './exports.ts';
+import { copyPicture, exportBoard, formatsUnavailable, keptChoice, unavailable, whatOf, type Background, type Choice, type Format, type Left, type Scale, type What } from './exports.ts';
 
 /** What is chosen on the board, so a part picked in the pane holds until the board's choice changes. */
 const boardChoice = (store: BoardStore) => `${store.chosen?.id ?? ''}|${store.selected.join(',')}`;
@@ -75,10 +75,14 @@ export class Exporting {
     return { what: this.what, format: this.format, scale: this.scale, background: this.background };
   }
 
-  /** The part as chosen, or the whole board where the chosen part has gone (its frame or selection let go). */
+  /**
+   * The part as chosen, or the whole board where the chosen part has gone (its frame or selection
+   * let go); the format as chosen, or a picture where it cannot be made now (a version looked at).
+   */
   get sure(): Choice {
     const choice = this.choice;
-    return unavailable(this.#store)[choice.what] ? { ...choice, what: 'board' } : choice;
+    const part = unavailable(this.#store)[choice.what] ? { ...choice, what: 'board' as const } : choice;
+    return formatsUnavailable(this.#store)[part.format] ? { ...part, format: 'png' } : part;
   }
 
   save(): Promise<void> {

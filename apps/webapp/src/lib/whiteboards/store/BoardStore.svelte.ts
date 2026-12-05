@@ -366,7 +366,6 @@ export class BoardStore {
   withResolved = $state(false);
   /** Where the comment tool was pressed: the next thread stands there. */
   commentAt = $state<Point | undefined>(undefined);
-  pins = $derived(threadsOf(this.comments, this.withResolved).map(({ thread, replies }) => ({ thread, count: 1 + replies.length, at: pinOf(thread, this.byId) })));
   openThreads = $derived(threadsOf(this.comments, false).length);
 
   /** The board's versions, newest first, once asked for; the one being named and its name. */
@@ -378,6 +377,8 @@ export class BoardStore {
    * it saved them (§10.2), until *Back to now*, Escape or another version.
    */
   looking = $state.raw<{ version: WhiteboardVersion; scene: LiveScene; covers: Covers } | undefined>(undefined);
+  // Today's comments are not pinned over a version looked at: a note of then may not have held them.
+  pins = $derived(this.looking ? [] : threadsOf(this.comments, this.withResolved).map(({ thread, replies }) => ({ thread, count: 1 + replies.length, at: pinOf(thread, this.byId) })));
   /** The version a person asked to bring back, while they confirm it replaces the board for everyone. */
   restoring = $state<WhiteboardVersion | undefined>(undefined);
   isRestoreAsked = $state(false);

@@ -83,6 +83,17 @@ export function unavailable(store: BoardStore): Record<What, string | undefined>
   };
 }
 
+/**
+ * The formats that cannot be made now, each with its reason: while a version is looked at, those
+ * the server builds from the live board - the package and the notes - since every other format
+ * holds the version shown.
+ */
+export function formatsUnavailable(store: BoardStore): Partial<Record<Format, string>> {
+  if (!store.looking) return {};
+  const reason = t('app.whiteboards.export_looking_native');
+  return { package: reason, csv: reason };
+}
+
 /** A part's objects with the connectors that join two of them. */
 function joined(elements: readonly Element[], ids: ReadonlySet<string>): Element[] {
   return elements.filter((e) => ids.has(e.id) || (e.kind === 'CONNECTOR' && ids.has(e.from ?? '') && ids.has(e.to ?? '')));
@@ -124,7 +135,9 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
   const weights = faceWeights();
   const chip = (ref: Parameters<BoardStore['chipName']>[0]) => store.chipName(ref);
   const ids = new Set(part.map((e) => e.id));
-  const board = carries ? carriedBoard(store.board.title, new Date().toISOString(), leftOut(store.model.scene().filter((e) => ids.has(e.id)), store.covered)) : undefined;
+  // The board a picture carries is the one it shows: a version looked at, else the live document.
+  const drawn = store.looking ? store.elements : store.model.scene();
+  const board = carries ? carriedBoard(store.board.title, new Date().toISOString(), leftOut(drawn.filter((e) => ids.has(e.id)), store.covered)) : undefined;
   if (carries) tellLeftOut(store, part);
   return toSvg(part, {
     title: store.board.title,

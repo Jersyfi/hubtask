@@ -42,12 +42,12 @@
 {#snippet exportFoot()}
   {#if exporting}
     <Button size="sm" icon="copy" disabledReason={exporting.isBusy ? t('app.whiteboards.export_busy') : undefined} onclick={() => exporting.copy()}>{t('app.whiteboards.export_copy')}</Button>
-    <Button size="sm" tone="primary" icon="download" isBusy={exporting.isBusy} busyLabel={t('app.whiteboards.export_saving')} onclick={() => void exporting.save()}>{t('app.whiteboards.export_save', { format: exporting.format })}</Button>
+    <Button size="sm" tone="primary" icon="download" isBusy={exporting.isBusy} busyLabel={t('app.whiteboards.export_saving')} onclick={() => void exporting.save()}>{t('app.whiteboards.export_save', { format: exporting.sure.format })}</Button>
   {/if}
 {/snippet}
 
 {#snippet framesFoot()}
-  <Button size="sm" tone="primary" icon="presentation" onclick={() => onpresent(presentFrom)}>{t('app.whiteboards.present_from_here')}</Button>
+  <Button size="sm" tone="primary" icon="presentation" disabledReason={store.looking ? t('app.whiteboards.present_looking') : undefined} onclick={() => onpresent(presentFrom)}>{t('app.whiteboards.present_from_here')}</Button>
 {/snippet}
 
 {#snippet commentsFoot()}

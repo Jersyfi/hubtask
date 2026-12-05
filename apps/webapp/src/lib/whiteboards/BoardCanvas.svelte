@@ -108,7 +108,7 @@
   $effect(() => palette.provide('whiteboard', {
     rows: (words) => boardRows([
       ...offeredActs(store, t),
-      ...(store.frames.length > 0 && !viewport.isCompact ? [{ id: 'present', label: t('app.whiteboards.present'), icon: 'presentation' as const, run: () => void presenting.start(boardElement) }] : []),
+      ...(store.frames.length > 0 && !viewport.isCompact && !store.looking ? [{ id: 'present', label: t('app.whiteboards.present'), icon: 'presentation' as const, run: () => void presenting.start(boardElement) }] : []),
       ...(store.writable && store.selected.length > 0 ? menuActs(actsOf(store), (id) => runAct(store, id)) : []),
     ], words, t('app.whiteboards.palette_heading')),
   }));

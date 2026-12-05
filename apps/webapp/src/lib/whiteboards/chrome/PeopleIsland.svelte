@@ -48,7 +48,7 @@
     <BarSeam />
   {/if}
   {#if !viewport.isCompact}
-    <Button size="sm" tone="subtle" icon="presentation" aria-label={isTablet ? t('app.whiteboards.present') : undefined} disabledReason={store.frames.length === 0 ? t('app.whiteboards.present_none') : undefined} data-board-present onclick={onpresent}>
+    <Button size="sm" tone="subtle" icon="presentation" aria-label={isTablet ? t('app.whiteboards.present') : undefined} disabledReason={store.looking ? t('app.whiteboards.present_looking') : store.frames.length === 0 ? t('app.whiteboards.present_none') : undefined} data-board-present onclick={onpresent}>
       {isTablet ? '' : t('app.whiteboards.present')}
     </Button>
   {/if}

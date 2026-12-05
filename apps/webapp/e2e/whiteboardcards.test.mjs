@@ -558,6 +558,61 @@ test('chromium: a version looked at is drawn read-only with a band across the bo
   assert.deepEqual(failures, []);
 });
 
+const FRAMED = [...NOW, { id: 'f1', kind: 'FRAME', x: -40, y: -60, width: 500, height: 260, text: 'Sprint' }];
+const looked = (page) => page.getByRole('status').filter({ hasText: 'read only. Nothing here changes the whiteboard.' });
+
+test('chromium: while a version is looked at, nothing offered acts on the board now: no *Present*, no rename or trash, no comment pins; exports hold the version or wait (UC-CNV-06 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: FRAMED, comments: [comment(THREAD)], versions: [version(2, FRAMED), version(1, [...OLD, FRAMED[2]], { name: 'Before the retro' })] });
+  t.after(() => context.close());
+  const pin = canvas.getByRole('button', { name: 'Comment, 1 in the thread' });
+  await pin.waitFor({ timeout: 10_000 });
+  const present = page.locator('[data-board-present]');
+  assert.equal(await present.isDisabled(), false, 'Present is not offered on a board with frames');
+  await page.locator('[data-board-sheet=history]').click();
+  await page.locator('[data-board-side]').getByRole('radio', { name: /Before the retro/ }).check();
+  await looked(page).waitFor({ timeout: 10_000 });
+  // a: *Present* waits, with its reason.
+  assert.equal(await present.isDisabled(), true, 'Present is offered on a version looked at');
+  await page.getByText('Back to now to present.').first().waitFor({ state: 'attached', timeout: 5_000 });
+  // c: today's pins are not drawn over the version.
+  assert.equal(await pin.count(), 0, 'today\'s comment pin is drawn over the version');
+  // d: the board's own verbs wait, with their reason.
+  await page.getByRole('button', { name: 'More on this board' }).click();
+  for (const name of ['Rename', 'Put in the trash']) assert.equal(await page.getByRole('menuitem', { name }).getAttribute('aria-disabled'), 'true', `${name} is offered on a version looked at`);
+  await page.getByText('Back to now to change the whiteboard.').first().waitFor({ state: 'attached', timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  // b: the export pane says what a picture holds; what the server builds from the live board waits.
+  await page.getByRole('button', { name: 'More on this board' }).click();
+  await page.getByRole('menuitem', { name: 'Export …' }).click();
+  const pane = page.locator('[data-board-side]');
+  await pane.locator('[data-export-looking]').filter({ hasText: /^As of / }).waitFor({ timeout: 5_000 });
+  for (const name of [/Hubtask package/u, /Notes as CSV/u]) assert.equal(await pane.getByRole('radio', { name }).isDisabled(), true, `${name} is offered on a version looked at`);
+  await pane.getByText('Back to now to export the whiteboard itself.').first().waitFor({ state: 'attached', timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: an SVG exported while a version is looked at carries that version, not the board now (UC-CNV-06 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=history]').click();
+  await page.locator('[data-board-side]').getByRole('radio', { name: /Before the retro/ }).check();
+  await looked(page).waitFor({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'More on this board' }).click();
+  await page.getByRole('menuitem', { name: 'Export …' }).click();
+  const pane = page.locator('[data-board-side]');
+  await pane.getByRole('radio', { name: /^SVG/u }).check();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export SVG' }).click();
+  const svg = await (await (await download).createReadStream()).toArray().then((chunks) => Buffer.concat(chunks).toString('utf8'));
+  assert.ok(svg.includes('Gone since') && !svg.includes('Added later'), 'the picture does not draw the version');
+  // The board the picture carries, for an import, is the version too.
+  const carried = JSON.parse(Buffer.from(/<hubtask-board[^>]*>([^<]+)<\/hubtask-board>/u.exec(svg)[1], 'base64').toString('utf8'));
+  assert.deepEqual(carried.elements.map((e) => `${e.id}:${e.text}`).sort(), ['n1:Words of then', 'n3:Gone since'], 'the board the picture carries is the board now');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a version whose answer arrives after *Now* was chosen is not drawn (UC-CNV-06 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
