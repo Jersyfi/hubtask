@@ -808,6 +808,41 @@ test('chromium: the widget editor releases an inherited filter and names its fie
   assert.deepEqual(walk.errors(), []);
 });
 
+// UC-GOL-04 check 21: two conditions on one field (a span of days) are two chips of one field; a
+// press on either releases the field, so both go, and a second press takes it back.
+test('chromium: the widget editor releases a field whose two conditions are two chips', async (t) => {
+  const browser = await sharedChromium(t);
+  const widget = {
+    id: '01a0e2e0-0000-7000-8000-00000000a671', title: 'By status', chart: 'BAR', source: 'QUERY', view_id: null,
+    query: { scope: { workspace: true }, aggregate: { function: 'COUNT', group_by: 'status' } },
+    goal_ids: [], compare: null, cumulative: false, text: '', column: '', released: [], x: 0, y: 0, w: 6, h: 2,
+  };
+  const board = { id: '01a0e2e0-0000-7000-8000-00000000a672', name: 'Desk', hub_id: null, owner_id: ACCOUNT.id, sharing: 'PRIVATE', group_ids: [], filter: 'due: >=@today due: <@today+P7D', version: 1, widgets: [widget] };
+  const puts = [];
+  const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer: goalsBackend({ seed: { dashboards: [board], puts, figures: { [widget.id]: [{ group: 'todo', period: null, count: 3, value: null }] } } }) });
+  t.after(walk.close);
+  const { page } = walk;
+
+  await page.goto(`${served.origin}/dashboards/${board.id}`);
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'Change By status' }).click();
+  const chips = page.locator('[data-widget-editor]').getByRole('group', { name: /inherited/iu }).getByRole('button');
+  await chips.first().waitFor({ timeout: 10_000 });
+  assert.equal(await chips.count(), 2, 'one chip per condition');
+  const pressed = () => chips.evaluateAll((all) => all.map((chip) => chip.getAttribute('aria-pressed')));
+  assert.deepEqual(await pressed(), ['true', 'true'], 'both conditions are inherited');
+  await chips.first().click();
+  assert.deepEqual(await pressed(), ['false', 'false'], 'a press releases the field, both its conditions');
+  await chips.last().click();
+  assert.deepEqual(await pressed(), ['true', 'true'], 'a press on the other takes the field back');
+  await chips.last().click();
+  await page.locator('[data-widget-editor]').getByRole('button', { name: 'Apply' }).click();
+  await page.locator('[data-edit-band]').getByRole('button', { name: 'Done' }).click();
+  await page.locator('[data-edit-band]').waitFor({ state: 'detached', timeout: 5_000 });
+  assert.deepEqual(puts[0].widgets[0].released, ['due_at']);
+  assert.deepEqual(walk.errors(), []);
+});
+
 test('chromium 390 phone: the widget editor stands above the grid, the phone\'s width', async (t) => {
   const browser = await sharedChromium(t);
   const widget = {

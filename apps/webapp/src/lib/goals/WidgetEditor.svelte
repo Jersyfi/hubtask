@@ -331,8 +331,8 @@
           chips={inherited.map((chip) => ({ id: chip.field + chip.piece, label: chip.piece, describedBy: hintId }))}
           selected={inherited.filter((chip) => !draft.released.includes(chip.field)).map((chip) => chip.field + chip.piece)}
           onchange={(held) => {
-            const kept = new Set(inherited.filter((chip) => held.includes(chip.field + chip.piece)).map((chip) => chip.field));
-            const toggled = inherited.find((chip) => kept.has(chip.field) === draft.released.includes(chip.field));
+            // The pressed chip is the one whose held state changed; its field's other chips follow it.
+            const toggled = inherited.find((chip) => held.includes(chip.field + chip.piece) === draft.released.includes(chip.field));
             if (toggled) toggleReleased(toggled.field);
           }}
         />
