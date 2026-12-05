@@ -176,3 +176,22 @@ test('chromium: a chosen radio keeps its whole dot under focus, at md and at sm'
   });
 });
 
+test('chromium: in forced colours a chosen radio and a chosen swatch stay marked', { timeout: 2 * 60_000 }, async () => {
+  await withStory('wave-1-forms-radio--states', async (page) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    const group = page.getByRole('group', { name: 'Repeat (md)' });
+    const chosen = await pictureOf(group.getByRole('radio', { checked: true }));
+    const other = await pictureOf(group.getByRole('radio', { checked: false }).first());
+    assert.notEqual(chosen.inset, 'none', 'the chosen radio has no dot in forced colours');
+    assert.notDeepEqual([chosen.inset, chosen.edge], [other.inset, other.edge], 'a chosen radio looks as an unchosen one');
+  });
+  await withStory('wave-1-forms-swatch--colours', async (page) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    const look = (name) => page.getByRole('radio', { name, exact: true }).evaluate((input) => {
+      const style = getComputedStyle(input.parentElement);
+      return [style.borderTopColor, style.borderTopWidth, style.boxShadow];
+    });
+    assert.notDeepEqual(await look('teal'), await look('blue'), 'the chosen swatch looks as the others');
+  });
+});
+

@@ -91,6 +91,14 @@
   .swatch[data-token='magenta'] { background: var(--label-magenta-bg); }
   .swatch[data-token='violet'] { background: var(--label-violet-bg); }
 
+  /* Forced colours paint every swatch the same and drop the ring's colour: the swatch keeps its
+     own, and the chosen one carries a ring in the highlight. Its words say which colour it is. */
+  @media (forced-colors: active) {
+    .swatch { forced-color-adjust: none; border-color: CanvasText; }
+    .swatch:has(.native:checked) { border-color: Highlight; box-shadow: inset 0 0 0 var(--bw-ring) Highlight; }
+    .swatch:has(.native:focus-visible) { outline-color: Highlight; }
+  }
+
   /* Under a thumb the round swatch grows; a square grows with the density by itself. */
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {

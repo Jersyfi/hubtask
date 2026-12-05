@@ -84,6 +84,21 @@
   .radio-mark[data-unavailable] { background: var(--bg-surface-sunken); border-color: var(--border-subtle); }
   .radio-mark[data-unavailable][data-on] { box-shadow: inset 0 0 0 var(--fill) var(--border-default); border-color: var(--border-default); }
 
+  /* Forced colours drop every shadow, so a chosen ring would look as an empty one: the mark keeps
+     its own system colours, the dot in the highlight, and draws focus as a ring outside it. */
+  @media (forced-colors: active) {
+    .radio-mark { forced-color-adjust: none; border-color: CanvasText; background: Canvas; }
+    .radio-mark[data-on] { border-color: Highlight; box-shadow: inset 0 0 0 calc(var(--bw-thick) + var(--fill)) Highlight; }
+    .radio-mark[data-unavailable] { border-color: GrayText; }
+    .radio-mark[data-unavailable][data-on] { box-shadow: inset 0 0 0 calc(var(--bw-thick) + var(--fill)) GrayText; }
+
+    :global([data-check-host]:focus-visible) + .radio-mark,
+    :global([data-check-host]:focus-visible) .radio-mark {
+      outline: var(--bw-ring) solid Highlight;
+      outline-offset: var(--bw-hairline);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .radio-mark { transition-duration: var(--dur-instant); }
   }
