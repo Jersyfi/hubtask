@@ -7,7 +7,7 @@
   // may draw replies and resolves; only its author rewrites a comment in place or takes it back. A
   // reader reads them and writes none. A new thread is written at the pane's foot (`CommentComposer`).
 
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { Avatar, Button, Icon, IconButton, Inline, Stack, Textarea, ViewSwitcher } from '@hubtask/design-system/components';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
   import type { ElementKind } from '@hubtask/whiteboard';
@@ -101,10 +101,15 @@
   async function rewrite(comment: WhiteboardComment) {
     const body = mentionsBack(rewriteDraft.trim(), rewriting?.named ?? []);
     if (body === '') return;
-    if (body === comment.body.trim() || await act(() => whiteboards.changeComment(comment, { body }))) {
-      rewriting = undefined;
-      rewriteDraft = '';
-    }
+    if (body === comment.body.trim() || await act(() => whiteboards.changeComment(comment, { body }))) await stopRewrite(comment.id);
+  }
+
+  /** The field gives way to the comment; the focus goes back to *Edit*, which opened it. */
+  async function stopRewrite(id: string) {
+    rewriting = undefined;
+    rewriteDraft = '';
+    await tick();
+    document.querySelector<HTMLElement>(`[data-board-comment="${id}"] button[data-board-rewrite-open]`)?.focus();
   }
 
   function show(thread: WhiteboardComment) {
@@ -142,7 +147,7 @@
           <span>{pinned ? (pinned.words ? t('app.whiteboards.comment_at_words', { words: pinned.words }) : kindName(pinned.kind)) : t('app.whiteboards.comment_at_place')}</span>
         </button>
         {#each isOpen ? [thread, ...replies] : [thread] as comment (comment.id)}
-          <div class="comment">
+          <div class="comment" data-board-comment={comment.id}>
             <Avatar name={personOf(comment.author_id)} size="sm" />
             <div class="body">
               <p class="meta"><strong class="name">{nameOf(comment.author_id)}</strong> · <span title={formatDateTime(comment.created_at, messages.locale)}>{formatRelative(comment.created_at, messages.locale)}</span>{#if comment.edited_at && !comment.deleted}{' · '}<span title={formatDateTime(comment.edited_at, messages.locale)}>{t('app.whiteboards.comment_edited')}</span>{/if}</p>
@@ -151,7 +156,7 @@
                 <Stack gap="050">
                   <Textarea label={t('app.whiteboards.comment_rewrite')} isLabelHidden rows={3} bind:value={rewriteDraft} data-board-rewrite />
                   <Inline gap="050" justify="end">
-                    <Button size="sm" tone="subtle" onclick={() => { rewriting = undefined; rewriteDraft = ''; }}>{t('app.links.cancel')}</Button>
+                    <Button size="sm" tone="subtle" onclick={() => void stopRewrite(comment.id)}>{t('app.links.cancel')}</Button>
                     <Button size="sm" tone="primary" disabledReason={rewriteDraft.trim() === '' ? t('app.whiteboards.comment_needs_words') : undefined} onclick={() => void rewrite(comment)}>{t('app.whiteboards.comment_save')}</Button>
                   </Inline>
                 </Stack>
@@ -169,7 +174,7 @@
             </div>
             {#if isOpen && comment.author_id === me && !comment.deleted && writable && rewriting?.id !== comment.id}
               <span class="own">
-                <IconButton size="sm" tone="subtle" icon="pencil" label={t('app.whiteboards.comment_rewrite')} onclick={() => startRewrite(comment)} />
+                <IconButton size="sm" tone="subtle" icon="pencil" label={t('app.whiteboards.comment_rewrite')} onclick={() => startRewrite(comment)} data-board-rewrite-open />
                 <IconButton size="sm" tone="subtle" icon="trash" label={t('app.whiteboards.comment_delete')} onclick={() => act(() => whiteboards.deleteComment(comment))} />
               </span>
             {/if}

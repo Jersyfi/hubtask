@@ -1434,6 +1434,8 @@ export class BoardStore {
     this.isRestoreAsked = false;
     this.restoring = undefined;
     this.backToNow();
+    // The band whose act opened the dialog is gone with the version: the focus goes to the board.
+    void tick().then(() => this.parts.surface?.focus());
     try {
       const version = await whiteboards.version(board.id, seq);
       const when = formatDateTime(version.created_at, messages.locale);

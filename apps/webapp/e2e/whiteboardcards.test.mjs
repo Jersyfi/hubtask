@@ -501,6 +501,32 @@ test('chromium: the author rewrites a comment in place; it then says it was edit
   assert.deepEqual(failures, []);
 });
 
+test('chromium: *Cancel* in a comment\'s rewrite gives the focus back to *Edit*; after a version is brought back the focus is on the board', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { elements: NOW, comments: [comment(THREAD)], versions: VERSIONS.map((each) => ({ ...each })), path: `/whiteboards/${BOARD_ID}?comment=${THREAD}` });
+  t.after(() => context.close());
+  const pane = page.locator('[data-board-side]');
+  const thread = pane.locator(`[data-board-thread="${THREAD}"]`);
+  await thread.getByRole('button', { name: 'Edit' }).click();
+  await thread.getByRole('textbox', { name: 'Edit' }).waitFor();
+  await thread.getByRole('button', { name: 'Cancel' }).click();
+  const edit = thread.getByRole('button', { name: 'Edit' });
+  await edit.waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => document.activeElement?.tagName === 'BUTTON', null, { timeout: 5_000 }).catch(() => {});
+  assert.ok(await edit.evaluate((button) => button === document.activeElement), 'the focus did not go back to *Edit*');
+
+  await page.locator('[data-board-sheet=history]').click();
+  await pane.getByRole('radio', { name: /Before the retro/ }).check();
+  const band = page.getByRole('status').filter({ hasText: 'read only. Nothing here changes the whiteboard.' });
+  await band.getByRole('button', { name: 'Bring this back' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Bring this version back for everyone?' });
+  await dialog.getByRole('button', { name: 'Bring it back' }).click();
+  await band.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'application', null, { timeout: 5_000 }).catch(() => {});
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role') ?? document.activeElement?.tagName), 'application', 'the focus fell out of the board');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: at 390 a thread asked for by the address opens with its note above the sheet, on a board whose first frame lies elsewhere', async (t) => {
   const browser = await sharedChromium(t);
   // A phone opens on the first frame (an import brings frames): the commented note lies far from it.
