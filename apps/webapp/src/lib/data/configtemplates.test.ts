@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SECTIONS, addsOnly, answersOf, asksMoreAcknowledgement, asksWorkspaceFirst, startsWithWorkspace, byOrigin, changeWords, galleryScope, modulesToSwitchOn, offerOf, offersSamples, refusalWords, takenFirst, waitsForUpdate } from './configtemplates.ts';
+import { SECTIONS, addsOnly, answersOf, asksMoreAcknowledgement, asksWorkspaceFirst, startsWithWorkspace, byOrigin, changeWords, galleryScope, modulesToSwitchOn, offerOf, openRequired, offersSamples, refusalWords, takenFirst, waitsForUpdate } from './configtemplates.ts';
 
 test('the gallery draws the four origins in order and leaves an empty one out', () => {
   const groups = byOrigin([
@@ -150,4 +150,13 @@ test('a plan asked again asks the acknowledgement anew only for a flag the plan 
   assert.equal(asksMoreAcknowledgement(permissions, both), true, 'hiding data is a new flag');
   assert.equal(asksMoreAcknowledgement(both, permissions), false, 'a flag gone asks nothing');
   assert.equal(asksMoreAcknowledgement(undefined, none), false);
+});
+
+test('the questions a plan was refused for as required and open are named by key', () => {
+  assert.deepEqual(openRequired({ fieldErrors: [
+    { path: '/answers/first_group', code: 'config.answer_required' },
+    { path: '/answers/team', code: 'config.answer_unknown' },
+    { path: '/types', code: 'config.answer_required' },
+  ] }), ['first_group']);
+  assert.deepEqual(openRequired({}), []);
 });

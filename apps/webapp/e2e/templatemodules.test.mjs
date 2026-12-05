@@ -235,6 +235,27 @@ test('chromium: a plan that asks a new acknowledgement after the group is made a
   assert.deepEqual(failures, []);
 });
 
+// A required GROUP question without a default is answered by a new name alone: the take is offered,
+// makes the group, and shows the plan asked with it before anything is applied.
+test('chromium: a required group question answered by a new name offers the take', async (t) => {
+  const browser = await sharedChromium(t);
+  const required = { status: 422, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'Refused', status: 422, code: 'validation.failed', detail_code: 'config.refused', field_errors: [{ path: '/answers/first_group', code: 'config.answer_required' }] } };
+  const { context, dialog, name, groups, applied, failures } = await groupTemplate(browser, {
+    required: true,
+    planOf: (answers) => (answers.first_group ? { json: { ...planned, template: 'itil_service_desk' } } : required),
+  });
+  t.after(() => context.close());
+  await name();
+  await take(dialog).click();
+  await dialog.locator('[data-plan-changes]').waitFor({ timeout: 10_000 });
+  assert.deepEqual(groups.map((group) => group.name), ['First line']);
+  assert.deepEqual(applied, [], 'a plan nobody saw was applied');
+  await take(dialog).click();
+  await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
+  assert.equal(applied.length, 1);
+  assert.deepEqual(failures, []);
+});
+
 const PROJECT = { ...SCRUM, key: 'classic_project', name: 'Classic project', provenance: 'classic_project@1' };
 const GARDEN = { ...HUB, id: '01a0e2e0-0000-7000-8000-00000014b0a1', name: 'Garden', order_key: 'a1' };
 

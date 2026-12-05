@@ -25,7 +25,7 @@
   import { holds, holdsHere, roleOrder } from '../data/capability.svelte.ts';
   import { containers } from '../data/containers.svelte.ts';
   import { people } from '../data/people.svelte.ts';
-  import { addsOnly, answersOf, asksMoreAcknowledgement, asksWorkspaceFirst, changeWords, modulesToSwitchOn, offerOf, offersSamples, refusalWords, startsWithWorkspace, takenFirst } from '../data/configtemplates.ts';
+  import { addsOnly, answersOf, asksMoreAcknowledgement, asksWorkspaceFirst, changeWords, modulesToSwitchOn, offerOf, offersSamples, openRequired, refusalWords, startsWithWorkspace, takenFirst } from '../data/configtemplates.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
   import { modules, switchOnFor } from '../data/modules.svelte.ts';
   import { groups as workspaceGroups } from '../data/groups.svelte.ts';
@@ -88,6 +88,8 @@
    */
   let isPlanStale = $state(false);
   const current = $derived(isPlanStale ? undefined : plan);
+  /** The required questions without a default the last plan was refused for: asked before any plan. */
+  let unanswered = $state<string[]>([]);
   /** Whether the bundle shown was chosen from the bundle list, so its preview opens on its head. */
   let isChosenFromList = $state(false);
   /** The plan shown is the workspace's part, which this place's waits on; its own follows it. */
@@ -119,7 +121,7 @@
     return untrack(() => workspaceGroups.open());
   });
   const creates = $derived(chosen ? createsOf(chosen) : []);
-  const hasAnswers = $derived(plan !== undefined && (((chosen?.questions?.length ?? 0) > 0) || (samplesOffered && !isWorkspaceFirst)));
+  const hasAnswers = $derived((plan !== undefined || unanswered.length > 0) && (((chosen?.questions?.length ?? 0) > 0) || (samplesOffered && !isWorkspaceFirst)));
 
   $effect(() => {
     const next = template;
@@ -138,6 +140,7 @@
     dialogFailure = undefined;
     plan = undefined;
     isPlanStale = false;
+    unanswered = [];
     take = [];
     isWorkspaceFirst = false;
     if (isPreviewOnly || offerOf(next) === 'IN_USE') {
@@ -163,9 +166,11 @@
           take = takenFirst(plan.upgrade);
           isWorkspaceFirst = true;
         } catch (inner) {
+          unanswered = openRequired(inner as TransportError);
           dialogFailure = renderProblem(inner as never, messages).message;
         }
       } else {
+        unanswered = openRequired(error as TransportError);
         dialogFailure = renderProblem(error as never, messages).message;
       }
     } finally {
@@ -186,10 +191,12 @@
       if (asksMoreAcknowledgement(plan?.flags, next.flags)) acknowledged = false;
       plan = next;
       isPlanStale = false;
+      unanswered = [];
       return true;
     } catch (error) {
       if (mine !== asked) return false;
       isPlanStale = true;
+      unanswered = openRequired(error as TransportError);
       dialogFailure = renderProblem(error as never, messages).message;
       return false;
     }
@@ -221,8 +228,12 @@
     await answer(key, choice.value);
   }
 
+  /** Every required question left open holds a new group: the press makes them, then plans. */
+  const awaitsGroups = $derived(unanswered.length > 0 && unanswered.every((key) => newGroups[key] !== undefined));
+
   async function apply() {
-    if (!current?.plan_hash || !chosen) return;
+    const wasShown = Boolean(current?.plan_hash);
+    if (!chosen || (!wasShown && !awaitsGroups)) return;
     busy = 'apply';
     dialogFailure = undefined;
     try {
@@ -235,7 +246,8 @@
         // The plan applied is the one asked with the groups; refused, its refusal stands, and one
         // that asks a new acknowledgement is shown for it first.
         if (!(await replan()) || !current?.plan_hash) return;
-        if (needsAcknowledge(current.flags) && !acknowledged) return;
+        // A plan nobody saw - a required question waited for its group - is shown before it applies.
+        if (!wasShown || (needsAcknowledge(current.flags) && !acknowledged)) return;
       }
       if (!current) return;
       // The workspace's part switches its products on for the workspace and in no existing hub
@@ -314,6 +326,9 @@
   // The one primary, named with what it does: switching the modules a take needs, or the take.
   const primary = $derived.by<DialogAction | undefined>(() => {
     const plan = current;
+    if (!plan?.plan_hash && awaitsGroups && chosen) {
+      return { label: t('app.templates.take_template'), isBusy: busy === 'apply', onclick: () => void apply() };
+    }
     if (!plan || !chosen) return undefined;
     if (needed.length > 0 && maySwitch) {
       return { label: t('app.templates.switch_on_and_use', { modules: neededNames }), isBusy: busy === 'modules', onclick: () => void switchOnAndUse() };
@@ -353,7 +368,7 @@
               {/if}
             </section>
           {/if}
-          {#if plan && hasAnswers}
+          {#if hasAnswers}
             <section class="group" aria-label={t('app.templates.answers_title')}>
               <h3>{t('app.templates.answers_title')}</h3>
               {#if chosen.questions && chosen.questions.length > 0}

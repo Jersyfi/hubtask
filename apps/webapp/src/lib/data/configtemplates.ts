@@ -212,3 +212,10 @@ interface Flags {
 export function asksMoreAcknowledgement(before: Flags | undefined, after: Flags): boolean {
   return (after.hides_data && !before?.hides_data) || (after.changes_permissions && !before?.changes_permissions);
 }
+
+/** The questions a plan was refused for because they are required and left open, by key. */
+export function openRequired(error: { readonly fieldErrors?: readonly { readonly path?: string; readonly code?: string }[] }): string[] {
+  return (error.fieldErrors ?? [])
+    .filter((each) => each.code === 'config.answer_required' && each.path?.startsWith('/answers/'))
+    .map((each) => (each.path ?? '').slice('/answers/'.length));
+}
