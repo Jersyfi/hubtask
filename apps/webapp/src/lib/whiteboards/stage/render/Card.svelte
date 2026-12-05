@@ -20,6 +20,14 @@
   const reach = $derived(cardState(target));
   const tile = tokenLength('--sp-300');
   const glyph = tokenLength('--fs-100');
+  /** The title's lines, measured again once when the fonts arrive, as the board's other words are. */
+  const titleRows = $derived.by(() => {
+    void ctx.fontEpoch?.();
+    const title = target?.available ? target.title ?? '' : '';
+    return kind === 'ENTRY'
+      ? titleLines(title, e.width - 36, Math.floor((e.height - 76) / 18), { size: 14 }, measurer)
+      : titleLines(title, e.width - 24 - tile - 12 - glyph - 8, 1, { size: 14, bold: true }, measurer);
+  });
   /** A page's icon is its own character where it has one; else the pages' glyph. */
   const pageIcon = $derived(kind === 'PAGE' && target?.icon ? target.icon : undefined);
 </script>
@@ -36,7 +44,7 @@
     {:else}
       <g transform={`translate(${e.x + 12 + tile / 2} ${e.y + 14 + tile / 2})`} class={`card-glyph ${kind === 'PAGE' ? 'pages' : 'boards'}`}><DrawnIcon name={kind === 'PAGE' ? 'book-open' : 'frame'} side="--fs-100" /></g>
     {/if}
-    {#each titleLines(target.title ?? '', e.width - 24 - tile - 12 - glyph - 8, 1, { size: 14, bold: true }, measurer) as row, i (i)}
+    {#each titleRows as row, i (i)}
       <text x={e.x + 20 + tile} y={e.y + 31} class="words title">{row}</text>
     {/each}
     {#if kind === 'WHITEBOARD'}
@@ -60,7 +68,7 @@
       onclick={(event) => { event.preventDefault(); ctx.openCard(e); }}
       aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}
     ><text x={e.x + 12} y={e.y + 24} class="key open-key">{target.key ?? '↗'}</text></a>{:else}<text x={e.x + 12} y={e.y + 24} class="key">{target.key ?? ''}</text>{/if}
-    {#each titleLines(target.title ?? '', e.width - 36, Math.floor((e.height - 76) / 18), { size: 14 }, measurer) as row, i (i)}
+    {#each titleRows as row, i (i)}
       <text x={e.x + 12} y={e.y + 48 + i * 18} class="words">{row}</text>
     {/each}
     {#if target.assignee_id}

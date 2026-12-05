@@ -160,6 +160,7 @@
     editingCell: undefined,
     detail: () => 'words',
     card: (e) => (e.target ? cards.get(e.target.id.toLowerCase()) : undefined),
+    fontEpoch: () => fontEpoch,
     personName: (account) => accounts.nameOf(account) ?? '',
     isInteractive: false,
     cover: (id) => media.pictureUrl(id, Date.now()),

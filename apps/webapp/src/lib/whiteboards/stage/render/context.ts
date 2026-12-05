@@ -45,6 +45,8 @@ export interface RenderContext {
   /** How words of a size on an object whose shorter side is `side` are drawn at the zoom (§4.7). */
   detail(size: number, side: number): 'words' | 'bars' | 'none';
   card(e: Element): ReferenceTarget | undefined;
+  /** Rises when the fonts arrive: what a drawing measures itself is measured again then (§4.2). Absent, it never rises. */
+  fontEpoch?(): number;
   personName(account: string): string;
   /** Where a picture loads from now; one in the view (`isInView`, default true) before one beside it. */
   cover(mediaId: string | undefined, isInView?: boolean): string | undefined;

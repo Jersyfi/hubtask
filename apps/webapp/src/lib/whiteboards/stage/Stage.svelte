@@ -588,6 +588,7 @@
     get editingCell() { return store.editingCell; },
     detail: (size, side) => (side < boxFrom ? 'none' : size < wordsFrom ? 'bars' : 'words'),
     card: (e) => store.cardOf(e),
+    fontEpoch: () => fontEpoch,
     personName: (account) => accounts.nameOf(account) ?? '',
     cover: (id, isInView) => media.pictureUrl(id, Date.now(), isInView),
     coverLoaded: (id, outcome) => media.pictureLoaded(id, outcome),

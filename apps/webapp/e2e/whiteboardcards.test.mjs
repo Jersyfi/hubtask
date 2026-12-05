@@ -58,8 +58,9 @@ const TARGETS = [
 // vector, which a writer answers and so turns live, seeding the saved scene.
 const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
 
-async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false, connecting = false, resolving, unlisted = false }) {
+async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false, connecting = false, resolving, unlisted = false, holdFonts }) {
   const { page, context, failures } = await signedIn(browser, width, height);
+  if (holdFonts) await context.route(/\.woff2$/u, (route) => (holdFonts.isOpen ? route.fallback() : holdFonts.held.push(route)));
   // Connecting: the socket opens and the server hands nothing out, so the board stays read from its saved scene.
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { if (!connecting) for (const message of EMPTY_DRAWING) ws.send(message); });
   const asked = [];
@@ -347,6 +348,34 @@ test('chromium: a board of more cards than one resolve takes names every card it
   assert.equal(await canvas.getByText('Not available to you').count(), 0, 'a card the reader may see says it is not available');
   assert.ok(asked.every((refs) => refs.length <= 100), `a resolve asked for more than a hundred: ${asked.map((refs) => refs.length)}`);
   assert.equal(new Set(asked.flat().map((ref) => ref.id)).size, 112);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a card\'s title is broken again when the fonts arrive, as the board\'s other words are (specification-client §4.2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const id = '01a0e2e0-0000-7000-8000-0000000e0001';
+  const title = 'Wire up the kitchen island lights with a dimmer and two separate circuits';
+  const card = { id: 'k', kind: 'CARD', x: 0, y: 0, width: 260, height: 148, target: { kind: 'ENTRY', id } };
+  // The fonts are held until the card stands, measured with the fallback.
+  const fonts = { held: [], isOpen: false };
+  const { page, context, failures, canvas } = await open(browser, { elements: [card], writable: false, targets: [entryTarget(id, 'TAMA-77', title)], holdFonts: fonts });
+  t.after(() => context.close());
+  await canvas.locator('g.card[data-id=k] text.words').first().waitFor({ timeout: 10_000 });
+  fonts.isOpen = true;
+  for (const route of fonts.held.splice(0)) await route.fallback();
+  await page.evaluate(() => document.fonts.ready);
+  // Each line broken greedily under the loaded font: it fits, and with the next line's first word it would not.
+  const broken = await page.waitForFunction((width) => {
+    const rows = [...document.querySelectorAll('[role="application"] g.card[data-id="k"] text.words')];
+    if (rows.length < 2) return false;
+    const probe = rows[0].cloneNode();
+    rows[0].parentNode.append(probe);
+    const wide = (text) => { probe.textContent = text; return probe.getComputedTextLength(); };
+    const greedy = rows.every((row, i) => wide(row.textContent) <= width && (i === rows.length - 1 || wide(`${row.textContent} ${rows[i + 1].textContent.split(' ')[0]}`) > width));
+    probe.remove();
+    return greedy;
+  }, 260 - 36, { timeout: 5_000 }).then(() => true, () => false);
+  assert.ok(broken, 'the title stands as the fallback font broke it');
   assert.deepEqual(failures, []);
 });
 
