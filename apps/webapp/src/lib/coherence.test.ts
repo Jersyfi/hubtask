@@ -379,6 +379,8 @@ interface Node { type: string; name?: string; start: number; attributes?: { type
 
 /** A component's `size`, `md` when it sets none, `undefined` when it is an expression. */
 function sizeOf(node: Node): string | undefined {
+  // The view switcher draws `sm` whatever it is given: a head's control.
+  if (node.name === 'ViewSwitcher') return 'sm';
   const attribute = node.attributes?.find((each) => each.type === 'Attribute' && each.name === 'size');
   if (!attribute) return 'md';
   const value = Array.isArray(attribute.value) ? attribute.value[0] : attribute.value;
@@ -399,16 +401,18 @@ function childrenOf(nodes: readonly Node[] | undefined): Node[] {
 test('a button beside a field takes the field\'s size: one control height in a row (design-system.md §5)', () => {
   const offenders: string[] = [];
   for (const { path, text } of sources) {
+    const line = (node: Node) => text.slice(0, node.start).split('\n').length;
     const visit = (node: unknown): void => {
       if (!node || typeof node !== 'object') return;
       const own = node as Node;
-      const nodes = (own.fragment as { nodes?: Node[] } | undefined)?.nodes;
+      // A snippet's body is a row as much as an element's children: heads and toolbars are snippets.
+      const nodes = ((own.fragment ?? own.body) as { nodes?: Node[] } | undefined)?.nodes;
       if (nodes && own.type !== 'Root') {
         const row = childrenOf(nodes).filter((each) => each.type === 'Component');
         for (const field of row.filter((each) => ONE_LINE_FIELDS.has(each.name ?? ''))) {
           for (const button of row.filter((each) => BUTTONS.has(each.name ?? ''))) {
             const [a, b] = [sizeOf(field), sizeOf(button)];
-            if (a && b && a !== b) offenders.push(`${path}:${text.slice(0, button.start).split('\n').length} ${field.name} ${a} beside ${button.name} ${b}`);
+            if (a && b && a !== b) offenders.push(`${path}:${line(button)} ${field.name} ${a} beside ${button.name} ${b}`);
           }
         }
       }
