@@ -156,6 +156,12 @@ type Attachments interface {
 	Elements(ctx context.Context, itemID shared.ID) ([]work.SetElement, error)
 }
 
+// BoardFiles is the files placed on a whiteboard, read a page at a time (decisions.md D-01).
+type BoardFiles interface {
+	// ListForBoard returns one page of a board's files that are not deleted, by their id.
+	ListForBoard(ctx context.Context, boardID shared.ID, page repository.Page) (ObjectPage, error)
+}
+
 // CiFiles is the files an inventory object holds (migration 0434). An object's files are a plain
 // set: inventory writing is online-only, so there is no tag to merge on.
 type CiFiles interface {

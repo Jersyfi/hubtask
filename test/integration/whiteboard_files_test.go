@@ -7,8 +7,10 @@ package integration
 
 import (
 	"context"
+	"slices"
 	"testing"
 
+	workrepo "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
 )
@@ -54,6 +56,85 @@ func TestABoardsFilesListStaysInItsWorkspace(t *testing.T) {
 		}
 		if placed, err := repo.PlacedMedia(ctx, board); err != nil || len(placed) != 0 {
 			t.Errorf("the workspace next door read the placed files %v, %v", placed, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// placedFiles places count uploads of Anna's on a fresh board of workspace A and answers the board
+// and the files, ordered by id.
+func placedFiles(ctx context.Context, t *testing.T, count int) (shared.ID, []shared.ID) {
+	t.Helper()
+	_, board, _ := seedBoard(ctx, t)
+	files := make([]shared.ID, 0, count)
+	for range count {
+		files = append(files, boardUpload(ctx, t, tenantA, authorA))
+	}
+	repo := postgres.NewWhiteboardRepository()
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		for _, id := range files {
+			if err := repo.AttachMedia(ctx, board, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(files)
+	return board, files
+}
+
+// A board's files are read a page at a time by their id, the next page from the signed cursor, a
+// deleted file left out (ListWhiteboardMedia, decisions.md D-01).
+func TestPageBoardMediaPagesByKey(t *testing.T) {
+	ctx := context.Background()
+	board, files := placedFiles(ctx, t, 5)
+	if _, err := adminPool(ctx, t).Exec(ctx, `UPDATE media_object SET deleted_at = now() WHERE id = $1`, files[2].String()); err != nil {
+		t.Fatal(err)
+	}
+	want := slices.Delete(slices.Clone(files), 2, 3)
+	var got []shared.ID
+	pages, cursor := 0, ""
+	for {
+		var page workrepo.PageInfo
+		if err := read(ctx, t, tenantA, func(ctx context.Context) error {
+			listed, err := mediaRepo().ListForBoard(ctx, board, workrepo.Page{Cursor: cursor, Size: 2})
+			for _, object := range listed.Objects {
+				got = append(got, object.ID)
+			}
+			page = listed.Info
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		pages++
+		if !page.HasMore {
+			break
+		}
+		cursor = page.NextCursor
+	}
+	if !slices.Equal(got, want) || pages != 2 {
+		t.Fatalf("read %v in %d pages, want %v in 2", got, pages, want)
+	}
+	if err := read(ctx, t, tenantA, func(ctx context.Context) error {
+		_, err := mediaRepo().ListForBoard(ctx, board, workrepo.Page{Cursor: "made-up", Size: 2})
+		return err
+	}); err == nil {
+		t.Fatal("a cursor this server did not sign was taken")
+	}
+}
+
+// The workspace next door reads none of a board's files, whatever cursor it holds.
+func TestPageBoardMediaSeesNoOtherWorkspacesFiles(t *testing.T) {
+	ctx := context.Background()
+	board, _ := placedFiles(ctx, t, 3)
+	if err := read(ctx, t, tenantB, func(ctx context.Context) error {
+		listed, err := mediaRepo().ListForBoard(ctx, board, workrepo.Page{Size: 200})
+		if err != nil || len(listed.Objects) != 0 || listed.Info.HasMore {
+			t.Errorf("the workspace next door read %+v, %v", listed, err)
 		}
 		return nil
 	}); err != nil {

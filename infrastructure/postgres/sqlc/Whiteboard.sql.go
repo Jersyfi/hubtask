@@ -772,6 +772,75 @@ func (q *Queries) NameWhiteboardVersion(ctx context.Context, arg NameWhiteboardV
 	return result.RowsAffected(), nil
 }
 
+const pageBoardMedia = `-- name: PageBoardMedia :many
+SELECT m.id, m.tenant_id, m.storage_key, m.file_name, m.mime_type, m.byte_size, m.checksum,
+       m.usage, m.status, m.ref_count, m.created_by, m.created_at, m.deleted_at
+FROM whiteboard_media b JOIN media_object m ON m.tenant_id = b.tenant_id AND m.id = b.media_id
+WHERE b.tenant_id = current_tenant_id() AND b.whiteboard_id = $1::uuid
+  AND m.deleted_at IS NULL
+  AND ($2::uuid IS NULL OR b.media_id > $2::uuid)
+ORDER BY b.media_id
+LIMIT $3
+`
+
+type PageBoardMediaParams struct {
+	WhiteboardID pgtype.UUID
+	After        pgtype.UUID
+	PageSize     int32
+}
+
+type PageBoardMediaRow struct {
+	ID         pgtype.UUID
+	TenantID   pgtype.UUID
+	StorageKey string
+	FileName   *string
+	MimeType   string
+	ByteSize   int64
+	Checksum   *string
+	Usage      string
+	Status     string
+	RefCount   int32
+	CreatedBy  pgtype.UUID
+	CreatedAt  pgtype.Timestamptz
+	DeletedAt  pgtype.Timestamptz
+}
+
+// One page of the files placed on a board as media objects, by the file's id: the keyset is
+// whiteboard_media's primary key (api-guidelines.md §4).
+func (q *Queries) PageBoardMedia(ctx context.Context, arg PageBoardMediaParams) ([]PageBoardMediaRow, error) {
+	rows, err := q.db.Query(ctx, pageBoardMedia, arg.WhiteboardID, arg.After, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PageBoardMediaRow{}
+	for rows.Next() {
+		var i PageBoardMediaRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StorageKey,
+			&i.FileName,
+			&i.MimeType,
+			&i.ByteSize,
+			&i.Checksum,
+			&i.Usage,
+			&i.Status,
+			&i.RefCount,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const placedBoardMedia = `-- name: PlacedBoardMedia :many
 SELECT media_id FROM whiteboard_media
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = $1::uuid

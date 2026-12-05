@@ -144,6 +144,18 @@ WHERE b.tenant_id = current_tenant_id() AND b.whiteboard_id = sqlc.arg('whiteboa
   AND m.deleted_at IS NULL
 ORDER BY m.id;
 
+-- name: PageBoardMedia :many
+-- One page of the files placed on a board as media objects, by the file's id: the keyset is
+-- whiteboard_media's primary key (api-guidelines.md §4).
+SELECT m.id, m.tenant_id, m.storage_key, m.file_name, m.mime_type, m.byte_size, m.checksum,
+       m.usage, m.status, m.ref_count, m.created_by, m.created_at, m.deleted_at
+FROM whiteboard_media b JOIN media_object m ON m.tenant_id = b.tenant_id AND m.id = b.media_id
+WHERE b.tenant_id = current_tenant_id() AND b.whiteboard_id = sqlc.arg('whiteboard_id')::uuid
+  AND m.deleted_at IS NULL
+  AND (sqlc.narg('after')::uuid IS NULL OR b.media_id > sqlc.narg('after')::uuid)
+ORDER BY b.media_id
+LIMIT sqlc.arg('page_size');
+
 -- name: CountWhiteboardMedia :one
 SELECT count(*)::int FROM whiteboard_media
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id');
