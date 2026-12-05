@@ -63,7 +63,7 @@
   import { groupTone } from '../servicedesk/queues.ts';
   import { entryMark, type MarkLook, hasLevelAbove, shapeIcon, type LevelLook } from './viewshow.ts';
   import { cardParentOf } from './cardparent.ts';
-  import { NO_COLUMN, columnRefusals, unmappedStatuses } from './boardlevel.ts';
+  import { NO_COLUMN, columnRefusals, laneMayHoldMore, unmappedStatuses } from './boardlevel.ts';
   import StateChip from './StateChip.svelte';
   import EntryMark from './EntryMark.svelte';
   import { chipOf, markOf } from './statechip.ts';
@@ -559,15 +559,14 @@
     if (byParent) return parentLaneName(lane);
     return lane === '' ? t('app.board.lane_none') : (laneName?.(lane) ?? lane);
   }
-  /**
-   * Whether a lane may hold entries not read yet: its group says how many it holds - its count, or
-   * its whole page where no more follows - and a lane with all of them read holds no more.
-   */
+  /** The cards read so far in every column, by id. */
+  const readIds = $derived(new Set([null, ...columns].flatMap((bucket) => cardsOf(bucket?.id ?? null)).map((card) => card.id)));
+  /** Whether a lane may hold entries not read yet (`laneMayHoldMore`). */
   function laneMayHaveMore(lane: string): boolean {
-    const served = laneGroups.find((each) => (each.key ?? '') === lane);
-    const total = served?.count ?? (served?.page?.has_more === false ? served.data.length : undefined);
-    return total === undefined || entriesOfLane(lane) < total;
+    return laneMayHoldMore(laneGroups.find((each) => (each.key ?? '') === lane), readIds);
   }
+  /** Whether a column drawn has cards after the ones read: a lane by a field may hold some of them. */
+  const isAnyColumnPartial = $derived(shownBuckets.some((bucket) => items.columnHasMore(collectionId, bucket?.id ?? null)));
   function entriesOfLane(lane: string): number {
     if (!lanesBy) return 0;
     return [null, ...columns].flatMap((bucket) => cardsOf(bucket?.id ?? null)).filter((card) => laneOfCard(card) === lane).length;
@@ -1331,7 +1330,11 @@
     {#each laneKeys as lane (lane)}
     <div class="lane-row" data-lane={lanesBy ? lane : undefined}>
     {#if byParent}{#if laneGroups.length > 0}{@render parentHead(lane)}{/if}
-    {:else if lanesBy}<p class="lane-head"><b>{laneTitle(lane)}</b> <span>{entriesOfLane(lane)}</span></p>{/if}
+    {:else if lanesBy}
+      <!-- Counted from the cards read so far: a plus while a column has more to read. -->
+      {@const count = entriesOfLane(lane)}
+      <p class="lane-head"><b>{laneTitle(lane)}</b> {#if isAnyColumnPartial}<span><span aria-hidden="true">{count}+</span><VisuallyHidden>{t('app.board.lane_count_partial', { name: laneTitle(lane), count: String(count) })}</VisuallyHidden></span>{:else}<span>{count}</span>{/if}</p>
+    {/if}
     {#if byParent && foldedLanes[lane]}
       <!-- A folded lane is one line of counts, each under its column, so the board stays scannable. -->
       <div class="lane-counts">

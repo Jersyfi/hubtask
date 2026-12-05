@@ -165,3 +165,22 @@ export function columnReorders(current: readonly string[], desired: readonly str
 export function stagesProblem(stages: readonly Stage[]): string | undefined {
   return stages.some((stage) => stage.name.trim() === '') ? 'app.view.columns_name_needed' : undefined;
 }
+
+/** A lane's group as the board reads it: its rows on this page, and how many it holds. */
+export interface LaneGroup {
+  readonly count?: number | null;
+  readonly data: readonly { readonly id: string }[];
+  readonly page?: { readonly has_more?: boolean } | null;
+}
+
+/**
+ * Whether a lane may hold entries not read yet: unless its group names every row it holds - its
+ * whole page - and each of them is read. Rows are compared by id, not counted, so a card added
+ * here and not yet a row of the group does not stand for one that is unread. A lane with no group
+ * - by a field - or whose group pages on may hold more.
+ */
+export function laneMayHoldMore(group: LaneGroup | undefined, read: ReadonlySet<string>): boolean {
+  if (!group) return true;
+  const isWhole = group.page?.has_more === false || (group.count != null && group.count === group.data.length);
+  return !isWhole || group.data.some((row) => !read.has(row.id));
+}

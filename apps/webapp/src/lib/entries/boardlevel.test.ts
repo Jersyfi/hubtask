@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { UNMAPPED, columnPlan, columnRefusals, columnReorders, mappedColumns, stagesProblem, statusPlaces, unmappedStatuses } from './boardlevel.ts';
+import { UNMAPPED, columnPlan, columnRefusals, columnReorders, laneMayHoldMore, mappedColumns, stagesProblem, statusPlaces, unmappedStatuses } from './boardlevel.ts';
 
 const step = (to: string, allowed = true) => ({ key: `to_${to}`, name: null, to, requires: [], asks: [], allowed, missing: [], checks: [] }) as never;
 
@@ -88,4 +88,17 @@ test('the columns move only where they do not stand in the stages\' order', () =
 test('every stage needs a name', () => {
   assert.equal(stagesProblem([{ name: 'To do', isDone: false }, { name: 'Done', isDone: true }]), undefined);
   assert.equal(stagesProblem([{ name: ' ', isDone: false }, { name: 'Done', isDone: true }]), 'app.view.columns_name_needed');
+});
+
+test('a lane may hold entries not read yet unless its group names every row and each is read', () => {
+  const rows = [{ id: 'a' }, { id: 'b' }];
+  // A lane by a field has no group of its own: what is not read may be in it.
+  assert.equal(laneMayHoldMore(undefined, new Set(['a', 'b'])), true);
+  // The group's whole page, every row read: nothing more.
+  assert.equal(laneMayHoldMore({ data: rows, page: { has_more: false } }, new Set(['a', 'b'])), false);
+  assert.equal(laneMayHoldMore({ count: 2, data: rows }, new Set(['a', 'b'])), false, 'a count the page holds whole');
+  // A row of the group not read yet: more.
+  assert.equal(laneMayHoldMore({ data: rows, page: { has_more: false } }, new Set(['a'])), true);
+  // A card added here is read but no row of the group: it does not stand for the row not read.
+  assert.equal(laneMayHoldMore({ count: 2, data: rows }, new Set(['a', 'new'])), true, 'a card added locally hid the plus');
 });
