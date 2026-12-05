@@ -252,10 +252,11 @@
       {/if}
       <!-- The chevron is the field's picture of a list, not a second stop for the keyboard; a
            pointer opens and closes the list on it, while a click in the text only moves the caret.
-           The press keeps the focus in the field. -->
+           The press brings the focus into the field, or keeps it there. -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <span class="chevron" aria-hidden="true" onpointerdown={(event) => {
         event.preventDefault();
+        if (!unavailable) shell?.querySelector('input')?.focus();
         if (isOpen) close();
         else open();
       }}><Icon name="chevron-down" size="sm" /></span>

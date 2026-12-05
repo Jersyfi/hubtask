@@ -228,3 +228,11 @@ test('CreatableSelect: a cleared field left means nothing, in chromium', { timeo
   assert.equal(await field.inputValue(), '');
 }));
 
+test('CreatableSelect: the chevron of a field without focus opens the list and moves the focus in, in chromium', { timeout: 2 * 60_000 }, () => resting(async ({ page, field, list }) => {
+  assert.notEqual(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'combobox');
+  await page.locator('.host .chevron').click();
+  await list.waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'combobox', 'the chevron opened a list the keys cannot reach');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await activeText(field), 'Delivery');
+}));
