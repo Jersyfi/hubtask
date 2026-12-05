@@ -468,6 +468,8 @@
   $effect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !selection.isOn) return;
+      // An overlay that took the key - a select's open list - marks it; one press closes one layer.
+      if (event.defaultPrevented) return;
       if (document.querySelector('dialog[open], [role="dialog"], [role="menu"]')) return;
       selection.stop();
     };
