@@ -627,6 +627,8 @@ func xmlShapes() []xmlShape {
 	}
 	distinctKeys := keys.String()
 	emptyBoard := base64.StdEncoding.EncodeToString([]byte(`{"format":"hubtask.whiteboard","version":2,"elements":[]}`))
+	// A board naming an IMAGE the drawing does not provide, so that the drawing is scanned whole.
+	imageBoard := board + base64.StdEncoding.EncodeToString([]byte(pictureBoard)) + "</hubtask-board></metadata>"
 	malformed, tooMany := "whiteboards.convert_file_malformed", "whiteboards.convert_too_many_elements"
 	return []xmlShape{
 		{"SVG: text split by comments", repeated(svg, "x<!---->", "</svg>"), ""},
@@ -641,6 +643,9 @@ func xmlShapes() []xmlShape {
 		{"SVG: a text of the whole size", whole(svg, "v", `</svg>`), ""},
 		{"SVG: a carried board split by comments", repeated(board, "e<!---->", "</hubtask-board></metadata></svg>"), malformed},
 		{"SVG: a carried board and many images", numbered(board+emptyBoard+"</hubtask-board></metadata>", `<image data-hubtask-id="i%d" href="x"/>`, "</svg>"), ""},
+		{"SVG: a carried board and one image of every attribute", repeated(imageBoard+"<image", ` a=""`, "/></svg>"), "whiteboards.convert_too_many_parts"},
+		{"SVG: a carried board and empty images", repeated(imageBoard, "<image/>", "</svg>"), ""},
+		{"SVG: a carried board and images of escaped ids", repeated(imageBoard, `<image data-hubtask-id="&#113;" href="&lt;"/>`, "</svg>"), ""},
 		{"SVG: a drawing past the bounds, the board last", repeated(svg, "<tspan/>", `<metadata><hubtask-board xmlns="urn:hubtask:whiteboard">`+emptyBoard+"</hubtask-board></metadata></svg>"), ""},
 		{"OPML: text split by comments", repeated(opml, "x<!---->", "</body></opml>"), malformed},
 		{"OPML: a title split by comments", repeated(`<opml><head><title>`, "x<!---->", `</title></head><body><outline text="a"/></body></opml>`), ""},

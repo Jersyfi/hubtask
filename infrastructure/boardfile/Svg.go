@@ -11,6 +11,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -167,11 +168,21 @@ func localName(tag []byte) string {
 	return string(name)
 }
 
-// pictureTags scans a board-first SVG's drawing for `<image data-hubtask-id>` tags of the ids wanted,
-// the first of an id, without decoding anything else: comments, sections and instructions are
-// skipped as xmlBudget.take skips them. What it keeps is bounded by the board, not by the drawing.
-func pictureTags(ctx context.Context, drawing []byte, wanted map[string]bool) (map[string]string, error) {
+// pictureTags scans a board-first SVG's drawing for `image` tags, prefixed or not, whose
+// `data-hubtask-id` names an id wanted, the first of an id, decoding nothing else: comments, sections
+// and instructions are skipped as xmlBudget.take skips them, and nothing else of the drawing is
+// trusted (D-05). A tag is read from its own bytes, so the scan allocates only what it keeps: an
+// image tag of more than MaxXMLAttributes attributes is refused as walkXML refuses it, and a kept tag
+// longer than a picture of limit bytes can be is refused as dataPicture refuses the picture.
+func pictureTags(ctx context.Context, drawing []byte, wanted map[string]bool, limit int64) (map[string]string, error) {
 	hrefs := map[string]string{}
+	most := (limit+2)/3*4 + tagSlack
+	// An id is decoded only where it can name one wanted: no character's reference is longer than
+	// referenceBytes, so a longer value is passed over without allocating.
+	reach := 0
+	for id := range wanted {
+		reach = max(reach, referenceBytes*len(id))
+	}
 	for at, n := 0, 1; len(hrefs) < len(wanted); n++ {
 		if n%tick == 0 {
 			if err := ctx.Err(); err != nil {
@@ -184,7 +195,7 @@ func pictureTags(ctx context.Context, drawing []byte, wanted map[string]bool) (m
 		}
 		at += found
 		rest := drawing[at:]
-		end := 0
+		end := 1
 		switch {
 		case bytes.HasPrefix(rest, []byte("<!--")):
 			end = past(rest, 4, "-->")
@@ -192,13 +203,32 @@ func pictureTags(ctx context.Context, drawing []byte, wanted map[string]bool) (m
 			end = past(rest, 9, "]]>")
 		case bytes.HasPrefix(rest, []byte("<?")):
 			end = past(rest, 2, "?>")
-		case bytes.HasPrefix(rest, []byte("<image")) && len(rest) > len("<image") && strings.IndexByte(" \t\r\n/>", rest[len("<image")]) >= 0:
-			_, end = startTag(rest)
-			if end > 0 {
-				keep(hrefs, rest[:end], wanted)
+		case opensImage(rest):
+			var attributes int
+			attributes, end = startTag(rest)
+			if attributes > domain.MaxXMLAttributes {
+				return nil, domain.ConvertTooManyParts(domain.MaxXMLAttributes)
 			}
-		default:
-			end = 1
+			if end < 0 {
+				break
+			}
+			rawID, rawHref, ok := pictureAttributes(rest[:end])
+			if !ok || len(rawID) > reach {
+				break
+			}
+			if bytes.IndexByte(rawID, '&') < 0 && !wanted[string(rawID)] {
+				break
+			}
+			id, ok := unescaped(rawID)
+			if _, seen := hrefs[id]; !ok || !wanted[id] || seen {
+				break
+			}
+			if int64(end) > most {
+				return nil, domain.ConvertTooLarge(limit)
+			}
+			if hrefs[id], ok = unescaped(rawHref); !ok {
+				delete(hrefs, id)
+			}
 		}
 		if end < 0 {
 			break
@@ -208,20 +238,149 @@ func pictureTags(ctx context.Context, drawing []byte, wanted map[string]bool) (m
 	return hrefs, nil
 }
 
-// keep reads one image tag's attributes and keeps its address where its id is wanted and not kept
-// yet. A tag that does not decode is passed over, as a drawing's damage is.
-func keep(hrefs map[string]string, tag []byte, wanted map[string]bool) {
-	decoder := xml.NewDecoder(bytes.NewReader(tag))
-	decoder.Strict = true
-	token, err := decoder.RawToken()
-	start, ok := token.(xml.StartElement)
-	if err != nil || !ok {
-		return
+// referenceBytes is the longest a reference to one character is written, `&#x10FFFF;`.
+const referenceBytes = 10
+
+// tagSlack is what a kept image tag may hold beside its picture's address: its other attributes.
+const tagSlack = 64 << 10
+
+// opensImage reports whether markup opens a start tag whose local name is `image`. The name ends at
+// the next `<` too, so that a scan of unclosed names stays linear.
+func opensImage(markup []byte) bool {
+	at := 1
+	for at < len(markup) && !space(markup[at]) && markup[at] != '/' && markup[at] != '>' && markup[at] != '<' {
+		at++
 	}
-	id := attrOf(start.Attr, "data-hubtask-id")
-	if _, seen := hrefs[id]; wanted[id] && !seen {
-		hrefs[id] = attrOf(start.Attr, "href")
+	name := markup[1:at]
+	if colon := bytes.LastIndexByte(name, ':'); colon >= 0 {
+		name = name[colon+1:]
 	}
+	return string(name) == "image"
+}
+
+// pictureAttributes answers a start tag's `data-hubtask-id` and `href`, each by its local name and
+// as written, from its bytes: ok is false for a tag without the id or not well formed, which is
+// passed over as a drawing's damage is.
+func pictureAttributes(tag []byte) (id, href []byte, ok bool) {
+	at := 1
+	for at < len(tag) && !space(tag[at]) && tag[at] != '/' && tag[at] != '>' {
+		at++
+	}
+	for {
+		for at < len(tag) && space(tag[at]) {
+			at++
+		}
+		if at >= len(tag) || tag[at] == '/' || tag[at] == '>' {
+			break
+		}
+		from := at
+		for at < len(tag) && !space(tag[at]) && tag[at] != '=' && tag[at] != '/' && tag[at] != '>' {
+			at++
+		}
+		name := tag[from:at]
+		for at < len(tag) && space(tag[at]) {
+			at++
+		}
+		if at >= len(tag) || tag[at] != '=' || len(name) == 0 {
+			return nil, nil, false
+		}
+		at++
+		for at < len(tag) && space(tag[at]) {
+			at++
+		}
+		if at >= len(tag) || (tag[at] != '"' && tag[at] != '\'') {
+			return nil, nil, false
+		}
+		closing := bytes.IndexByte(tag[at+1:], tag[at])
+		if closing < 0 {
+			return nil, nil, false
+		}
+		value := tag[at+1 : at+1+closing]
+		at += closing + 2
+		if bytes.IndexByte(value, '<') >= 0 {
+			return nil, nil, false
+		}
+		if colon := bytes.LastIndexByte(name, ':'); colon >= 0 {
+			name = name[colon+1:]
+		}
+		switch {
+		case string(name) == "data-hubtask-id" && id == nil:
+			id = value
+		case string(name) == "href" && href == nil:
+			href = value
+		}
+	}
+	return id, href, id != nil
+}
+
+func space(b byte) bool { return b == ' ' || b == '\t' || b == '\r' || b == '\n' }
+
+// unescaped answers an attribute's value as the strict decoder reads it: XML's five entities and
+// character references replaced, ok false for any other reference. A value without one is not copied
+// twice.
+func unescaped(value []byte) (string, bool) {
+	if bytes.IndexByte(value, '&') < 0 {
+		return string(value), true
+	}
+	out := make([]byte, 0, len(value))
+	for len(value) > 0 {
+		amp := bytes.IndexByte(value, '&')
+		if amp < 0 {
+			out = append(out, value...)
+			break
+		}
+		out = append(out, value[:amp]...)
+		semi := bytes.IndexByte(value[amp:], ';')
+		if semi < 0 {
+			return "", false
+		}
+		name := string(value[amp+1 : amp+semi])
+		value = value[amp+semi+1:]
+		switch name {
+		case "lt":
+			out = append(out, '<')
+		case "gt":
+			out = append(out, '>')
+		case "amp":
+			out = append(out, '&')
+		case "apos":
+			out = append(out, '\'')
+		case "quot":
+			out = append(out, '"')
+		default:
+			r, ok := characterReference(name)
+			if !ok {
+				return "", false
+			}
+			out = utf8.AppendRune(out, r)
+		}
+	}
+	return string(out), true
+}
+
+// characterReference answers the character `#n` or `#xh` names, ok false for anything else or a
+// character XML does not allow.
+func characterReference(name string) (rune, bool) {
+	base, digits := 10, ""
+	switch {
+	case strings.HasPrefix(name, "#x"):
+		base, digits = 16, name[2:]
+	case strings.HasPrefix(name, "#"):
+		digits = name[1:]
+	default:
+		return 0, false
+	}
+	n, err := strconv.ParseUint(digits, base, 32)
+	r := rune(n)
+	if err != nil || digits == "" || digits[0] == '+' || !isXMLChar(r) {
+		return 0, false
+	}
+	return r, true
+}
+
+// isXMLChar reports whether XML allows a character in a document, as encoding/xml judges it.
+func isXMLChar(r rune) bool {
+	return r == 0x09 || r == 0x0A || r == 0x0D || r >= 0x20 && r <= 0xD7FF || r >= 0xE000 && r <= 0xFFFD || r >= 0x10000 && r <= 0x10FFFF
 }
 
 // namespaces answers the namespace declarations among an element's attributes.
@@ -280,7 +439,7 @@ func (r *reading) svg(data []byte) error {
 				wanted[e.ID] = true
 			}
 		}
-		if carried.hrefs, err = pictureTags(r.ctx, carried.drawing, wanted); err != nil {
+		if carried.hrefs, err = pictureTags(r.ctx, carried.drawing, wanted, r.source.MaxFileBytes); err != nil {
 			return err
 		}
 	}

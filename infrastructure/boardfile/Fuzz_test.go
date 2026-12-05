@@ -101,7 +101,11 @@ func FuzzSvg(f *testing.F) {
 		// The board first, then a drawing the reader only scans for its pictures (D-05).
 		[]byte(`<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard">`+
 			base64.StdEncoding.EncodeToString([]byte(`{"format":"hubtask.whiteboard","version":2,"elements":[{"id":"p","kind":"IMAGE","x":0,"y":0,"width":4,"height":3,"media_id":"0192f000-0000-7000-8000-0000000000a1"}]}`))+
-			`</hubtask-board></metadata><!-- <image data-hubtask-id="p" href="x"/> --><g><image data-hubtask-id="p" href="data:,x"/><image data-hubtask-id="p" href="y"/></g></svg>`))
+			`</hubtask-board></metadata><!-- <image data-hubtask-id="p" href="x"/> --><g><image data-hubtask-id="p" href="data:,x"/><image data-hubtask-id="p" href="y"/></g></svg>`),
+		// A drawing of image tags that are prefixed, escaped, broken or of many attributes.
+		[]byte(`<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard">`+
+			base64.StdEncoding.EncodeToString([]byte(`{"format":"hubtask.whiteboard","version":2,"elements":[{"id":"p","kind":"IMAGE","x":0,"y":0,"width":4,"height":3,"media_id":"0192f000-0000-7000-8000-0000000000a1"}]}`))+
+			`</hubtask-board></metadata><image a="" a="" a=""/><image broken data-hubtask-id="p"/><x:image data-hubtask-id='&#112;' x:href="data:,x"/><image`+strings.Repeat(` a=""`, 1001)+`/></svg><svg/>`))
 }
 
 func FuzzExcalidraw(f *testing.F) {
