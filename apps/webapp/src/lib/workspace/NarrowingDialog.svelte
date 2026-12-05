@@ -10,7 +10,7 @@
   and the level can be put back instead.
 -->
 <script lang="ts">
-  import { Button, Callout, Dialog, Inline, MoveCheck, Radio, Select, Stack, type MoveCheckItem } from '@hubtask/design-system/components';
+  import { Button, Callout, Dialog, Inline, MoveCheck, Radio, RadioItem, Select, Stack, type MoveCheckItem } from '@hubtask/design-system/components';
   import type { StructurePreview, StructureSettings } from '@hubtask/sync-engine';
 
   import { levelWords } from '../data/levels.ts';
@@ -133,14 +133,21 @@
             {#if row.children > 0}{t('app.structure.ladder.remove_reach_children', { count: row.children, below: below.length > 0 ? new Intl.ListFormat(messages.locale, { type: 'conjunction' }).format(below) : t('app.structure.ladder.entries_word') })}{/if}
             {t('app.structure.ladder.remove_choose')}</Callout>
           <div class="choices" role="radiogroup" aria-label={t('app.structure.ladder.remove_choice', { level: name })}>
-            <label class="choice" data-on={choiceOf(row.from) === 'HIDE' ? '' : undefined}>
-              <input class="dot" type="radio" name={`relevel-${row.from}`} checked={choiceOf(row.from) === 'HIDE'} onchange={() => choose(row.from, 'HIDE')} />
-              <span><b>{t('app.structure.ladder.hide')}</b><small>{t('app.structure.ladder.hide_about')}</small></span>
-            </label>
+            <div class="choice" data-on={choiceOf(row.from) === 'HIDE' ? '' : undefined}>
+              <RadioItem name={`relevel-${row.from}`} value="HIDE" label={t('app.structure.ladder.hide')} group={choiceOf(row.from) === 'HIDE' ? 'HIDE' : 'MOVE'} aria-describedby={`relevel-${row.from}-hide`} onchange={() => choose(row.from, 'HIDE')} />
+              <small id={`relevel-${row.from}-hide`}>{t('app.structure.ladder.hide_about')}</small>
+            </div>
             <div class="choice" data-on={choiceOf(row.from) !== 'HIDE' ? '' : undefined}>
-              <input class="dot" id={`relevel-${row.from}-move`} type="radio" name={`relevel-${row.from}`} checked={choiceOf(row.from) !== 'HIDE'} aria-disabled={targets.length === 0 ? 'true' : undefined} aria-describedby={`relevel-${row.from}-about`} onclick={(event) => { if (targets.length === 0) event.preventDefault(); }} onchange={() => targets[0] && choose(row.from, targets[0])} />
-              <span>
-                <label for={`relevel-${row.from}-move`}><b>{t('app.structure.ladder.move_to')}</b></label>
+              <RadioItem
+                name={`relevel-${row.from}`}
+                value="MOVE"
+                label={t('app.structure.ladder.move_to')}
+                group={choiceOf(row.from) === 'HIDE' ? 'HIDE' : 'MOVE'}
+                disabledReason={targets.length === 0 ? t('app.structure.ladder.move_none') : undefined}
+                aria-describedby={targets.length > 0 ? `relevel-${row.from}-about` : undefined}
+                onchange={() => targets[0] && choose(row.from, targets[0])}
+              />
+              <span class="more">
                 {#if targets.length > 0}
                   <span class="target">
                     <Select
@@ -152,7 +159,7 @@
                     />
                   </span>
                 {/if}
-                <small id={`relevel-${row.from}-about`}>{t(targets.length > 0 ? 'app.structure.ladder.move_about' : 'app.structure.ladder.move_none')}</small>
+                {#if targets.length > 0}<small id={`relevel-${row.from}-about`}>{t('app.structure.ladder.move_about')}</small>{/if}
               </span>
             </div>
           </div>
@@ -243,29 +250,18 @@
   .relevel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-100); }
   .relevel > :global(button) { justify-self: start; }
   .choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-100); }
+  /* A card per answer: its radio, and under it what the answer does. */
   .choice {
-    display: flex;
-    gap: var(--sp-150);
-    align-items: flex-start;
+    display: grid;
+    gap: var(--sp-050);
     padding: var(--sp-150);
     border: var(--bw-hairline) solid var(--border-subtle);
     border-radius: var(--r-md);
-    cursor: pointer;
   }
   .choice[data-on] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
-  .choice > span { display: grid; gap: var(--sp-050); min-inline-size: 0; }
+  .choice small, .more { padding-inline-start: calc(var(--layout-switch-height) + var(--sp-100)); }
   .choice small { color: var(--text-secondary); font-size: var(--fs-075); }
+  .more { display: grid; gap: var(--sp-050); min-inline-size: 0; }
+  .more small { padding-inline-start: 0; }
   .target { display: inline-flex; }
-  .dot {
-    appearance: none;
-    flex: none;
-    inline-size: var(--sp-200);
-    block-size: var(--sp-200);
-    margin: var(--sp-025) 0 0;
-    border: var(--bw-thick) solid var(--border-default);
-    border-radius: var(--r-full);
-    background: var(--bg-surface);
-  }
-  .dot:checked { border-color: var(--accent-primary); border-width: var(--sp-050); }
-  .dot:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
 </style>

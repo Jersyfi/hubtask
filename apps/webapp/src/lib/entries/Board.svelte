@@ -32,6 +32,7 @@
     LabelChip,
     LoadMore,
     Menu,
+    Radio,
     Skeleton,
     StateLozenge,
     ViewSwitcher,
@@ -1532,12 +1533,11 @@
   >
     <p class="notice">{t('app.board.delete_confirm')}</p>
     {#if successor !== undefined}
-      <fieldset class="successor">
-        <legend>{t('app.board.done_successor')}</legend>
-        {#each columns.filter((each) => each.id !== column.id) as other (other.id)}
-          <label class="choice"><input type="radio" name="done-successor" value={other.id} bind:group={successor} />{other.name}</label>
-        {/each}
-      </fieldset>
+      <Radio
+        label={t('app.board.done_successor')}
+        options={columns.filter((each) => each.id !== column.id).map((other) => ({ value: other.id, label: other.name }))}
+        bind:value={() => successor ?? '', (chosen) => (successor = chosen)}
+      />
     {/if}
     {#snippet actions()}
       <Button tone="secondary" onclick={() => (isDeletingColumn = false)}>
@@ -1752,10 +1752,6 @@
 
   .steps { display: grid; gap: var(--sp-050); margin: 0; padding: 0; list-style: none; }
   .steps .to { margin-inline-start: var(--sp-100); color: var(--text-subtle); }
-
-  .successor { display: grid; gap: var(--sp-050); margin: 0; padding: 0; border: 0; }
-  .successor legend { padding: 0; margin-block-end: var(--sp-050); font-weight: var(--fw-medium); }
-  .choice { display: flex; align-items: center; gap: var(--sp-100); }
 
   /* The card's wrapper carries what the two paths read — the identity a key press finds, and the
      state a drag draws. The card itself is the design system's. */

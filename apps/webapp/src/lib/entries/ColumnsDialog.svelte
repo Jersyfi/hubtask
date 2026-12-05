@@ -8,7 +8,7 @@
   // no entry moves. A write after `columns:add` that fails is named, and what was made stays: the
   // columns exist, and undoing them silently would lose what the person saw being made.
   import { untrack } from 'svelte';
-  import { Button, Callout, Dialog, IconButton, Input, Menu, type MenuItem } from '@hubtask/design-system/components';
+  import { Button, Callout, Dialog, IconButton, Input, Menu, RadioItem, type MenuItem } from '@hubtask/design-system/components';
   import type { BoardSwitch, Bucket } from '@hubtask/sync-engine';
 
   import { announcer } from '../announce.svelte.ts';
@@ -159,17 +159,17 @@
             disabledReason={isMade ? t('app.view.columns_made') : undefined}
             oninput={(event: Event) => (stages = stages.map((each, at) => (at === index ? { ...each, name: (event.currentTarget as HTMLInputElement).value } : each)))}
           />
-          <label class="done" data-done={stage.isDone ? '' : undefined}>
-            <input
-              class="dot"
-              type="radio"
+          <span class="done">
+            <RadioItem
               name={groupName}
-              checked={stage.isDone}
-              aria-disabled={isMade ? 'true' : undefined}
-              onchange={() => { if (!isMade) stages = stages.map((each, at) => ({ ...each, isDone: at === index })); }}
+              value={String(index)}
+              label={t('app.view.columns_means_done')}
+              density="sm"
+              group={String(stages.findIndex((each) => each.isDone))}
+              disabledReason={isMade ? t('app.view.columns_made') : undefined}
+              onchange={() => (stages = stages.map((each, at) => ({ ...each, isDone: at === index })))}
             />
-            <span>{t('app.view.columns_means_done')}</span>
-          </label>
+          </span>
         </li>
       {/each}
     </ol>
@@ -189,18 +189,5 @@
   .facts { margin: 0; padding-inline-start: var(--sp-200); }
   .stages { display: grid; gap: var(--sp-100); margin: 0; padding: 0; list-style: none; }
   .stage { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-100); align-items: center; }
-  .done { display: inline-flex; gap: var(--sp-100); align-items: center; color: var(--text-subtle); white-space: nowrap; }
-  .done[data-done] { color: var(--text-primary); font-weight: var(--fw-semibold); }
-  .dot {
-    appearance: none;
-    flex: none;
-    inline-size: var(--sp-200);
-    block-size: var(--sp-200);
-    margin: 0;
-    border: var(--bw-thick) solid var(--border-default);
-    border-radius: var(--r-full);
-    background: var(--bg-surface);
-  }
-  .dot:checked { border-color: var(--accent-primary); border-width: var(--sp-050); }
-  .dot:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  .done { display: inline-flex; white-space: nowrap; }
 </style>
