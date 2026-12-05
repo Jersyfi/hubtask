@@ -19,6 +19,7 @@
   import { mount, tick, unmount, untrack } from 'svelte';
 
   import './page-text.css';
+  import './task-list.css';
   import { BlockHandle, BoxPopover, Button, FloatingToolbar, IconButton, InsertList, Menu, Toolbar, UploadField } from '@hubtask/design-system/components';
   import {
     Doc, LiveDocument, actOnLine, createPageEditor, lineAt, insertReference, insertWikiBlock, linkLineToEntry, markdownOf, mirrorCompletion, parseAddress, passageTops,

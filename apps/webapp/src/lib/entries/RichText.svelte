@@ -20,6 +20,7 @@
   import { referencesIn, resolveRequest, targetLabel } from '../data/links.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
   import { catchUpOnBlur } from './richtext.ts';
+  import '../pages/task-list.css';
 
   interface Props {
     /** The Markdown shown and edited. */
@@ -249,8 +250,6 @@
     border-inline-start: var(--bw-thick) solid var(--border-default);
     color: var(--text-secondary);
   }
-  .rich :global(.page-body ul[data-type='taskList']) { list-style: none; padding-inline-start: var(--sp-050); }
-  .rich :global(.page-body ul[data-type='taskList'] li) { display: flex; gap: var(--sp-100); align-items: baseline; }
   .rich :global(.page-body table) { border-collapse: collapse; }
   .rich :global(.page-body th),
   .rich :global(.page-body td) { padding: var(--sp-025) var(--sp-100); border: var(--bw-hairline) solid var(--border-subtle); text-align: start; }
@@ -260,17 +259,5 @@
     background: var(--accent-primary-subtle);
     color: var(--text-brand);
     cursor: pointer;
-  }
-
-  /* A thumb's target (§7): where the pointer is coarse or the window a phone's, the control's press
-     reaches layout.target, by its own height or beyond its drawn box. */
-  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (pointer: coarse), (width < 600px) {
-    /* Room at the start for the press: a folded section clips what stands past its edge. */
-    .rich :global(.page-body ul[data-type='taskList']) { padding-inline-start: var(--sp-200); }
-    /* Each item as tall as the press, so the boxes of two items do not take each other's. */
-    .rich :global(.page-body ul[data-type='taskList'] li) { padding-block: max(0%, calc((var(--layout-target) - 1lh) / 2)); }
-    .rich :global(.page-body ul[data-type='taskList'] li > label) { position: relative; z-index: var(--z-raised); }
-    .rich :global(.page-body ul[data-type='taskList'] li > label::after) { content: ''; position: absolute; inset-block: min(0%, calc((100% - var(--layout-target)) / 2)); inset-inline: min(0%, calc((100% - var(--layout-target)) / 2)); }
   }
 </style>

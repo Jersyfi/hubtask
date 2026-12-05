@@ -953,3 +953,33 @@ test('chromium: 375 px — a task list in the description gives each box a 44 px
   }
   assert.deepEqual(failures, []);
 });
+
+// One box in the product (design-system.md §4, wave 1): a task list's box is CheckMark's, as tall as
+// a switch's track, filled with the accent when ticked, and Space on it ticks it.
+test('chromium: a task list in the description draws the product\'s box, and Space ticks it', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await signedIn(browser, 1280, 900);
+  t.after(() => context.close());
+  const entry = ITEMS[0];
+  await page.route(new RegExp(`/api/v1/items/${entry.id}(\\?.*)?$`), (route) => route.request().method() === 'GET'
+    ? route.fulfill({ json: { ...entry, notes: '- [ ] Buy the tiles\n- [x] Measure the wall' } })
+    : route.fallback());
+  await page.goto(`${served.origin}/items/${entry.id}`);
+  await page.getByRole('navigation', { name: /^Sections of/ }).getByRole('link', { name: /^Description/ }).click();
+  const inputs = page.locator('ul[data-type="taskList"] li > label > input[type="checkbox"]');
+  await inputs.first().waitFor({ state: 'attached', timeout: 10_000 });
+  const look = (input) => input.evaluate((node) => {
+    const box = getComputedStyle(node.parentElement, '::before');
+    return { width: parseFloat(box.width), height: parseFloat(box.height), appearance: getComputedStyle(node).opacity, fill: box.backgroundColor, tick: getComputedStyle(node.parentElement, '::after').content };
+  });
+  const open = await look(inputs.nth(0));
+  const done = await look(inputs.nth(1));
+  assert.deepEqual([open.width, open.height], [20, 20], `the box is ${open.width}×${open.height}`);
+  assert.equal(open.appearance, '0', 'the browser\'s own box shows');
+  assert.notEqual(done.fill, open.fill, 'a ticked box is not filled');
+  assert.equal(done.tick, '""', 'a ticked box has no tick');
+  await inputs.nth(0).focus();
+  await page.keyboard.press('Space');
+  assert.equal(await inputs.nth(0).isChecked(), true, 'Space did not tick the box');
+  assert.deepEqual(failures, []);
+});

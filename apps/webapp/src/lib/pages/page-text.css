@@ -45,8 +45,6 @@
   border-inline-start: var(--bw-thick) solid var(--border-default);
   color: var(--text-secondary);
 }
-.page-text .page-body ul[data-type='taskList'] { list-style: none; padding-inline-start: var(--sp-050); }
-.page-text .page-body ul[data-type='taskList'] li { display: flex; gap: var(--sp-100); align-items: baseline; }
 .page-text .page-mention {
   padding-inline: var(--sp-025);
   border-radius: var(--r-xs);
