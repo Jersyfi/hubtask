@@ -2009,6 +2009,8 @@ export class BoardStore {
    * keyboard (a click with no pointer behind it) it acts at once, at the centre of the view.
    */
   pickTool(next: Tool, byKeyboard: boolean, hold = false): void {
+    // Another tool gives a pending pin up: it would point at nothing the person is doing.
+    if (next !== 'COMMENT') this.commentAt = undefined;
     this.held = hold;
     this.tool = next;
     if (next === 'select') this.held = false;

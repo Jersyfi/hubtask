@@ -1087,7 +1087,7 @@ test('chromium: a comment pinned with C stands where the board was clicked, and 
   assert.deepEqual(failures, []);
 });
 
-test('chromium: the new thread\'s pin stands with the writer\'s initials where the board was clicked, until it is sent, Escape or the pane closes (scene comments)', async (t) => {
+test('chromium: the new thread\'s pin stands with the writer\'s initials where the board was clicked, until it is sent, Escape, another tool or the pane closes (scene comments)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
   const { page, context, failures, canvas } = await open(browser, { elements: [note] });
@@ -1108,6 +1108,13 @@ test('chromium: the new thread\'s pin stands with the writer\'s initials where t
   // Escape gives it up.
   await page.keyboard.press('Escape');
   await pending.waitFor({ state: 'detached', timeout: 5_000 });
+  // Another tool gives it up, and the composer's line says it pins at the view again.
+  await pinAt();
+  await page.locator('[data-board-tools]').getByRole('button', { name: /^Pen/u }).click();
+  await pending.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await pane.getByText('Pinned where you clicked.').count(), 0, 'the composer still says the pin stands where the board was clicked');
+  await canvas.focus();
+  await page.keyboard.press('Escape');
   // Closing the pane gives it up.
   await pinAt();
   await pane.getByRole('button', { name: 'Close' }).click();
