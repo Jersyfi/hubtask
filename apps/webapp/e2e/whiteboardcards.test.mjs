@@ -1261,6 +1261,18 @@ test('chromium: a version saved under private mode draws another\'s covered word
   assert.deepEqual(failures, []);
 });
 
+test('chromium: the pane\'s heading, focused as the pane opens from the keyboard, draws no focus ring: it is no field and no Tab stop', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const { page, context, failures } = await open(browser, { elements: [note] });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=comments]').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'board-sheet-title', null, { timeout: 5_000 });
+  assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none', 'the focused heading draws a ring');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a comment pinned with C stands where the board was clicked, and the composer says so (scene comments)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };

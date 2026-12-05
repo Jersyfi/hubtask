@@ -90,8 +90,8 @@
   .head { display: flex; align-items: center; gap: var(--sp-100); padding: var(--sp-200) var(--sp-200) var(--sp-150); }
   .glyph { display: inline-flex; flex: none; color: var(--text-secondary); }
   .title { flex: 1 1 auto; margin: 0; font-size: var(--fs-200); font-weight: var(--fw-semibold); }
+  /* Focused only by the pane's opening, for a screen reader, never by Tab: no ring, as a page's main has none. */
   .title:focus { outline: none; }
-  .title:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-100); padding: var(--sp-150) var(--sp-200) var(--sp-200); border-block-start: var(--bw-hairline) solid var(--border-subtle); }
   .body { display: grid; align-content: start; gap: var(--sp-150); min-block-size: 0; padding: 0 var(--sp-200) var(--sp-200); overflow-y: auto; overscroll-behavior: contain; }
 
