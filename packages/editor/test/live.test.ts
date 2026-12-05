@@ -445,7 +445,7 @@ async function relayed(sockets: FakeSocket[], sent: number[]): Promise<void> {
   assert.fail('the devices still send');
 }
 
-test('a device that opens among others is answered once by each, and answers none of their answers back', async (t) => {
+test('UC-CNV-05 check 3: a device that opens among others is answered once by each, and answers none of their answers back', async (t) => {
   const sockets: FakeSocket[] = [];
   const live: LiveDocument[] = [];
   t.after(() => live.forEach((each) => each.destroy()));
@@ -466,7 +466,7 @@ test('a device that opens among others is answered once by each, and answers non
   for (const each of live) assert.equal(each.awareness.getStates().size, 8, 'a device does not know everyone');
 });
 
-test('devices that open at once all know each other, each sending its opening and one answer at most per other', async (t) => {
+test('UC-CNV-05 check 3: devices that open at once all know each other, each sending its opening and one answer at most per other', async (t) => {
   const count = 8;
   const sockets = Array.from({ length: count }, () => new FakeSocket());
   const live = sockets.map((socket) => new LiveDocument(new Y.Doc(), { open: () => socket, writable: false }));
