@@ -124,6 +124,14 @@ function saveWhere(page, accepts) {
   return page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID) && accepts(request.postDataJSON().elements ?? []), { timeout: 15_000 });
 }
 
+/** A hub's page as `GET /hubs/{hubId}/pages` answers it, every member the contract requires. */
+const pageRow = (id, title, extra = {}) => ({
+  id, hub_id: HUB.id, parent_id: null, title, icon: null, position: 'a0', template: false, content_language: null, owner_id: null,
+  verified_until: null, verified_at: null, verified_by: null, due_for_review: false, archived: false, restricted: false, daily_for: null,
+  trashed_at: null, created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
+  ...extra,
+});
+
 const CARDS = [
   { id: 'p1', kind: 'CARD', x: 0, y: 0, width: 260, height: 52, target: { kind: 'PAGE', id: PAGE_ID } },
   { id: 'b1', kind: 'CARD', x: 320, y: 0, width: 260, height: 76, target: { kind: 'WHITEBOARD', id: OTHER_BOARD, anchor: 'q1' } },
@@ -155,7 +163,7 @@ test('chromium: *Page or whiteboard* in *Insert* puts a page\'s card; a Hubtask 
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
   const { page, context, failures, canvas } = await open(browser, { elements: [note] });
   t.after(() => context.close());
-  await page.route(`**/api/v1/hubs/${HUB.id}/pages`, (route) => route.fulfill({ json: { data: [{ id: PAGE_ID, hub_id: HUB.id, parent_id: null, title: 'Team rituals', icon: null, position: 'a0', created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1 }] } }));
+  await page.route(`**/api/v1/hubs/${HUB.id}/pages`, (route) => route.fulfill({ json: { data: [pageRow(PAGE_ID, 'Team rituals')] } }));
   await page.getByRole('button', { name: 'Insert' }).click();
   await page.getByRole('menuitem', { name: 'Page or whiteboard' }).click();
   const dialog = page.getByRole('dialog', { name: 'Page or whiteboard' });
