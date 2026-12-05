@@ -15,6 +15,7 @@ const sourceDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const source = (name) => fs.readFileSync(path.join(sourceDir, name), 'utf8');
 const markupOf = (text) => text.slice(text.lastIndexOf('</script>'), text.indexOf('<style>'));
 const styleOf = (text) => text.slice(text.indexOf('<style>')).replace(/\/\*[\s\S]*?\*\//g, '');
+const scriptOf = (text) => text.slice(text.indexOf('<script'), text.indexOf('</script>'));
 
 for (const [name, root] of [['CheckMark.svelte', 'check-mark'], ['RadioMark.svelte', 'radio-mark']]) {
   test(`${name}: border-box, md as tall as a switch's track, sm the step under it`, () => {
@@ -93,12 +94,14 @@ test('MultiSelect: an option of the open list draws the shared box and hosts it'
   assert.match(markup, /data-check-host=""\s*bind:this=\{rows\[option\.value\]\}\s*>\s*<span class="box"><CheckMark checked=\{isOn\} isUnavailable=\{isStuck\} \/><\/span>/);
 });
 
-test('FilterChips: one of them is a radio group, several are pressed buttons; a chosen chip carries a tick', () => {
+test('FilterChips: one of them is a radio group, several or acting ones are pressed buttons; a chosen chip carries a tick', () => {
   const text = source('FilterChips.svelte');
+  assert.match(scriptOf(text), /const isButtons = \$derived\(isMultiple \|\| isAction\);/);
+  assert.match(scriptOf(text), /function onKeydown\(event: KeyboardEvent\) \{\s*if \(isButtons\) return;/);
   const markup = markupOf(text);
-  assert.match(markup, /role=\{isMultiple \? 'group' : 'radiogroup'\}/);
-  assert.match(markup, /role=\{isMultiple \? undefined : 'radio'\}/);
-  assert.match(markup, /aria-pressed=\{isMultiple \? isOn : undefined\}/);
+  assert.match(markup, /role=\{isButtons \? 'group' : 'radiogroup'\}/);
+  assert.match(markup, /role=\{isButtons \? undefined : 'radio'\}/);
+  assert.match(markup, /aria-pressed=\{isButtons \? isOn : undefined\}/);
   assert.match(markup, /\{#if isOn\}<span class="tick" aria-hidden="true"><Icon name="check"/);
   const style = styleOf(text);
   assert.match(style, /min-block-size: var\(--density-control-md-min\);/);

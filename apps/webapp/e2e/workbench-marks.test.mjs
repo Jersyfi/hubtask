@@ -8,7 +8,8 @@
 // RadioItem group across a table's rows walks with the arrows; a Menu's choices are heard as
 // radio and checkbox items, a checkbox item leaving the menu open, and a sheet groups its radio
 // items as the menu does; a RadioItem row of a pick list is pressed anywhere and walks with the
-// arrows; filter chips stand one height per size and a single choice moves with the arrows.
+// arrows; filter chips stand one height per size, a single choice moves with the arrows, and one
+// whose press acts at once does not.
 // Chromium only.
 
 import { test } from 'node:test';
@@ -190,6 +191,19 @@ test('chromium: filter chips stand one height per size; one of them moves with t
     await page.keyboard.press('ArrowRight');
     assert.equal(await group.getByRole('radio', { name: /Entries/, checked: true }).count(), 1, 'the arrow did not choose the next chip');
     assert.equal(await group.getByRole('radio', { checked: true }).count(), 1);
+  });
+  // A row whose press acts at once is buttons: the arrows act on nothing, Tab walks, a press acts once.
+  await withStory('wave-1-forms-filter-chips--action', async (page) => {
+    const group = page.getByRole('group', { name: 'With a template' });
+    assert.equal(await group.getByRole('radio').count(), 0, 'an acting row is a radio group');
+    await group.getByRole('button', { name: 'Announcement' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.locator('.said').innerText(), 'Started: none · 0 starts', 'an arrow acted');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('.said').innerText(), 'Started: release · 1 starts');
+    assert.equal(await group.getByRole('button', { name: 'Release note' }).getAttribute('aria-pressed'), 'true');
   });
 });
 

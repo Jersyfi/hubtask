@@ -7,7 +7,8 @@
   // such row in the product stands the same.
   //
   // One of them is a radio group, as `SegmentedControl` is: one stop, the arrows move and choose.
-  // Several are toggle buttons in a named group, each its own stop and `aria-pressed`. A chosen
+  // Several are toggle buttons in a named group, each its own stop and `aria-pressed`; so is one of
+  // them whose press acts at once, where an arrow that chose would act on every step. A chosen
   // chip carries a tick before its label as well as its tint (rule 3: never colour alone).
 
   import Icon from './Icon.svelte';
@@ -35,6 +36,11 @@
     chips: readonly FilterChip[];
     /** One of them (a radio group) or several (toggle buttons). */
     isMultiple?: boolean;
+    /**
+     * Whether a press acts at once - starts a post from a template, writes. One of them is then a
+     * row of toggle buttons, each its own stop, and the arrows choose nothing.
+     */
+    isAction?: boolean;
     /** The chosen ids: one at most unless `isMultiple`. */
     selected?: readonly string[];
     /** The new choice, after a press or the arrows. */
@@ -43,7 +49,10 @@
     size?: ControlSize;
   }
 
-  let { label, chips, isMultiple = false, selected = $bindable([]), onchange, size = 'md' }: Props = $props();
+  let { label, chips, isMultiple = false, isAction = false, selected = $bindable([]), onchange, size = 'md' }: Props = $props();
+
+  /** Toggle buttons, each its own stop, rather than a radio group walked by the arrows. */
+  const isButtons = $derived(isMultiple || isAction);
 
   const instanceId = $props.id();
   const reasonId = (id: string) => `chips-${instanceId}-reason-${id}`;
@@ -67,7 +76,7 @@
   // A single choice walks as a radio group does (APG): the arrows move and choose in one press,
   // and an unavailable chip takes focus, so a keyboard reader hears why it is off.
   function onKeydown(event: KeyboardEvent) {
-    if (isMultiple) return;
+    if (isButtons) return;
     const dir = group !== null && getComputedStyle(group).direction === 'rtl' ? 'rtl' : 'ltr';
     const moved = rovingIndex(event.key, stop, chips.length, { orientation: 'horizontal', dir });
     if (moved === null) return;
@@ -89,7 +98,7 @@
 <div
   class="chips"
   data-size={size}
-  role={isMultiple ? 'group' : 'radiogroup'}
+  role={isButtons ? 'group' : 'radiogroup'}
   aria-label={label}
   bind:this={group}
   onkeydown={onKeydown}
@@ -101,16 +110,16 @@
     <button
       type="button"
       class="chip"
-      role={isMultiple ? undefined : 'radio'}
-      aria-checked={isMultiple ? undefined : isOn}
-      aria-pressed={isMultiple ? isOn : undefined}
+      role={isButtons ? undefined : 'radio'}
+      aria-checked={isButtons ? undefined : isOn}
+      aria-pressed={isButtons ? isOn : undefined}
       aria-disabled={isOff ? 'true' : undefined}
       aria-describedby={[isOff ? reasonId(chip.id) : undefined, chip.describedBy].filter(Boolean).join(' ') || undefined}
-      tabindex={isMultiple ? undefined : position === stop ? 0 : -1}
+      tabindex={isButtons ? undefined : position === stop ? 0 : -1}
       data-chip={chip.id}
       bind:this={elements[position]}
       onclick={() => {
-        focused = isMultiple ? null : position;
+        focused = isButtons ? null : position;
         press(chip);
       }}
     >

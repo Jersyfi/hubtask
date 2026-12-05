@@ -264,7 +264,8 @@ acts at once (sets a parent, writes a field) is a list of buttons, not a pick li
 
 `FilterChips` narrows what a page shows by chips: one of them (`radiogroup`, one stop, the arrows
 move and choose, as `SegmentedControl`) or several (`isMultiple`: toggle buttons, each its own stop,
-`aria-pressed`). A chip is a pill of the scale's control height for its size, its own border the
+`aria-pressed`). One of them whose press acts at once - a post's template, which writes - is
+toggle buttons as well (`isAction`): an arrow that chose would act on every step. A chip is a pill of the scale's control height for its size, its own border the
 edge focus turns into the focus colour; chosen, it carries a tick before its label as well as the
 accent's subtle surface (rule 3); a count stands after the label; unavailable, it is dashed and
 says why in a bubble. **Two to five short answers are a `SegmentedControl`; more, a row that wraps

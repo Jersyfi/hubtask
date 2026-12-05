@@ -23,6 +23,13 @@ export const multiple: Story = {
   args: { mode: 'multiple' },
 };
 
+export const action: Story = {
+  name: 'One of them, acting at once',
+  about:
+    'Where a press acts at once - starts a post from a template - one of them is toggle buttons, each its own stop and `aria-pressed`, as several are. The arrows choose nothing: a keyboard reader walks with Tab and acts with Enter or Space, so walking past a template writes nothing.',
+  args: { mode: 'action' },
+};
+
 export const states: Story = {
   name: 'Every state, both sizes',
   about:
