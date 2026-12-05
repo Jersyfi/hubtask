@@ -2613,7 +2613,8 @@
   .tick:hover rect { stroke: var(--accent-primary); }
   .tick.done rect { fill: var(--accent-primary); stroke: var(--accent-primary); }
   .tick path { fill: none; stroke: var(--text-inverse); stroke-width: var(--bw-ring); stroke-linecap: round; stroke-linejoin: round; }
-  .chosen path { stroke: var(--accent-primary); stroke-width: 3; }
+  /* The outline alone: a card's tick is a path inside it and keeps its own colour. */
+  .chosen > path { stroke: var(--accent-primary); stroke-width: 3; }
   .drafting { fill: none; stroke: var(--accent-primary); stroke-dasharray: 4 4; stroke-width: 2; }
   .guide { stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
   .handle { fill: var(--accent-primary); cursor: nwse-resize; }

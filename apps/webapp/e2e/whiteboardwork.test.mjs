@@ -130,6 +130,25 @@ test('chromium: a chosen note carries the bar above it in its order, and the car
   assert.deepEqual(failures, []);
 });
 
+// A chosen card's outline is drawn in the accent; the rule reached the tick's path too, so a
+// chosen, done card drew its tick in the accent on the accent fill - the state Space leaves.
+test('chromium: a chosen, done card keeps its tick in the box\'s own colour', async (t) => {
+  const browser = await sharedChromium(t);
+  TARGET.completed = true;
+  t.after(() => { TARGET.completed = false; });
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  const card = canvas.locator('g.card').filter({ has: page.locator('[data-card-person]') });
+  await card.locator('.tick.done path').waitFor({ timeout: 20_000 });
+  const body = await screenOf(page, 200, 560);
+  await page.mouse.click(body.x, body.y);
+  await canvas.locator('g.card.chosen').waitFor({ timeout: 5_000 });
+  const [stroke, fill] = await card.locator('.tick').evaluate((g) => [getComputedStyle(g.querySelector('path')).stroke, getComputedStyle(g.querySelector('rect')).fill]);
+  assert.notEqual(stroke, fill, 'the tick is drawn in the colour of the box it stands in');
+  assert.deepEqual(failures, []);
+});
+
 // A click on a connector inside a frame chose the frame behind it, so its route and its removal
 // were out of reach.
 test('chromium: a connector inside a frame is chosen by a click, its bar offers its routes and its removal', async (t) => {
