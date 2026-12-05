@@ -21,9 +21,9 @@
   ];
 
   const templates: FilterChip[] = [
-    { id: 'announcement', label: 'Announcement' },
-    { id: 'release', label: 'Release note' },
-    { id: 'review', label: 'Monthly review' },
+    { id: 'announcement', label: 'Announcement', mark: '📣' },
+    { id: 'release', label: 'Release note', mark: '🚀' },
+    { id: 'review', label: 'Monthly review', mark: '📅' },
   ];
 
   let kind = $state<readonly string[]>(['all']);

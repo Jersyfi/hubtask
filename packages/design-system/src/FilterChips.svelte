@@ -22,6 +22,8 @@
     readonly id: string;
     readonly label: string;
     readonly icon?: IconName;
+    /** A decorative mark before the label - the emoji a template carries. Drawn, never heard. */
+    readonly mark?: string;
     /** How many the chip would show, drawn quieter after the label and part of its name. */
     readonly count?: number;
     /** Why this chip cannot be chosen here. Present means unavailable. */
@@ -124,6 +126,7 @@
       }}
     >
       {#if isOn}<span class="tick" aria-hidden="true"><Icon name="check" size="sm" /></span>{:else if chip.icon}<Icon name={chip.icon} size="sm" />{/if}
+      {#if chip.mark}<span class="mark" aria-hidden="true">{chip.mark}</span>{/if}
       <span class="label">{chip.label}</span>
       {#if chip.count !== undefined}<span class="count">{chip.count}</span>{/if}
     </button>
