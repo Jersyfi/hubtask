@@ -754,7 +754,7 @@ export class BoardStore {
 
   /** An object as a sentence names it: its kind, and its words where it has any. */
   nameOf(e: Element): string {
-    const kind = t(`app.whiteboards.kind_${e.kind.toLowerCase()}`);
+    const kind = t(`app.whiteboards.kind_${isKnownKind(e.kind) ? e.kind.toLowerCase() : 'unknown'}`);
     const words = this.wordsOf(e);
     return words ? `${kind}: ${words}` : kind;
   }
