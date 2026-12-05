@@ -15,9 +15,11 @@
     /** On a phone's foot: a glyph alone on a thumb's target. */
     isFoot?: boolean;
     isOpen?: boolean;
+    /** Why it takes no size now: the board waits for its live document. */
+    disabledReason?: string;
   }
 
-  let { size, onpick, isFoot = false, isOpen = $bindable(false) }: Props = $props();
+  let { size, onpick, isFoot = false, isOpen = $bindable(false), disabledReason }: Props = $props();
   const near = $derived(nearestStep(size));
   const shown = $derived(SIZE_NAMES[near] ?? String(near));
   const NAMED = TEXT_SIZES.filter((each) => SIZE_NAMES[each]);
@@ -32,9 +34,9 @@
 <Popover label={t('app.whiteboards.size')} bind:isOpen placement={{ side: 'block-start', align: 'center' }}>
   {#snippet trigger(props)}
     {#if isFoot}
-      <IconButton size="sm" icon="a-large-small" label={`${t('app.whiteboards.size')}: ${shown}`} {...props} />
+      <IconButton size="sm" icon="a-large-small" {disabledReason} label={`${t('app.whiteboards.size')}: ${shown}`} {...props} />
     {:else}
-      <Button size="sm" tone="subtle" icon="a-large-small" aria-label={`${t('app.whiteboards.size')}: ${shown}`} {...props}>{shown}<span class="caret"><Icon name="chevron-down" size="sm" /></span></Button>
+      <Button size="sm" tone="subtle" icon="a-large-small" {disabledReason} aria-label={`${t('app.whiteboards.size')}: ${shown}`} {...props}>{shown}<span class="caret"><Icon name="chevron-down" size="sm" /></span></Button>
     {/if}
   {/snippet}
   <div class="sizes" data-board-sizes>

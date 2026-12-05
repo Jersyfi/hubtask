@@ -63,6 +63,17 @@ export function actsOf(store: BoardStore): MenuItem[] {
   return reason ? acts.map((item) => (LOOKS.has(item.id) ? item : { ...item, disabledReason: t(reason) })) : acts;
 }
 
+/**
+ * The object's menu while the live document is awaited: the reason once, as a first row that does
+ * nothing, and each waiting act disabled with an empty reason, so the sentence is not repeated.
+ */
+export function waitingOnce(acts: readonly MenuItem[], reason: string | undefined): MenuItem[] {
+  if (!reason) return [...acts];
+  const said = t(reason);
+  const waiting = acts.map((item) => (item.disabledReason === said ? { ...item, disabledReason: '' } : item));
+  return [{ id: 'waits', label: said, icon: 'info', disabledReason: '' }, ...waiting.map((item, i) => (i === 0 ? { ...item, hasSeparatorBefore: true } : item))];
+}
+
 /** The acts that change nothing on the board: they stay while the live document is awaited. */
 const LOOKS: ReadonlySet<string> = new Set(['copy', 'comment', 'add', 'open', 'file']);
 
