@@ -130,3 +130,52 @@ func TestASizeAndACountAreRefusedUnderTheirOwnCodes(t *testing.T) {
 		})
 	}
 }
+
+// plainSamples are a file's plain words and how they are stored, each read back as written by the
+// client's own reader (packages/whiteboard/test/table.test.ts holds the same pairs).
+var plainSamples = [][2]string{
+	{"a*b*c", `a\*b\*c`},
+	{"2*3*4 = 24", `2\*3\*4 = 24`},
+	{"**Budget** draft", `\*\*Budget\*\* draft`},
+	{"~~old~~ new", `\~\~old\~\~ new`},
+	{"[x](https://example.org)", `\[x\](https://example.org)`},
+	{"[](hubtask:entry/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b)", `\[\](hubtask:entry/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b)`},
+	{"![](hubtask:view/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b)", `!\[\](hubtask:view/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b)`},
+	{"- not a list", `\- not a list`},
+	{"1. first", `1\. first`},
+	{"10. tenth", `10\. tenth`},
+	{`C:\Users\me`, `C:\Users\me`},
+	{`C:\temp\*.log`, `C:\temp\\\*.log`},
+	{`ends with \`, `ends with \\`},
+	{`\\server\share`, `\\\server\share`},
+	{"snake_case_name", "snake_case_name"},
+	{"_x_", "_x_"},
+	{"`code`", "\\`code\\`"},
+	{"<b>bold</b>", "<b>bold</b>"},
+	{"# heading", "# heading"},
+	{"a\n- b\n2. c", "a\n\\- b\n2\\. c"},
+	{"price: 5 * 3 [EUR]", `price: 5 \* 3 \[EUR\]`},
+	{"x (y) z", "x (y) z"},
+}
+
+func TestPlainWordsReadBackAsWritten(t *testing.T) {
+	for _, sample := range plainSamples {
+		if got := whiteboard.PlainWords(sample[0]); got != sample[1] {
+			t.Errorf("%q is stored %q, want %q", sample[0], got, sample[1])
+		}
+	}
+}
+
+// A cut that would leave an escape's backslash alone at the end drops it, so the shortened words
+// escape nothing that follows them.
+func TestAShortenedTextKeepsNoHalfEscape(t *testing.T) {
+	words := whiteboard.PlainWords(strings.Repeat("*", whiteboard.MaxTextLength))
+	got, shortened := whiteboard.ShortenText(words)
+	if !shortened || strings.HasSuffix(got, `\`) || utf8.RuneCountInString(got) > whiteboard.MaxTextLength {
+		t.Fatalf("shortened %v to %d characters ending %q", shortened, utf8.RuneCountInString(got), got[len(got)-4:])
+	}
+	kept, _ := whiteboard.ShortenText(strings.Repeat("a", whiteboard.MaxTextLength-1) + `\\` + "b")
+	if !strings.HasSuffix(kept, "a") {
+		t.Errorf("a cut through an escaped backslash ends %q", kept[len(kept)-3:])
+	}
+}

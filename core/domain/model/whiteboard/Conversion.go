@@ -285,6 +285,60 @@ func CleanWords(words string) string {
 	return out.String()
 }
 
+// plainMarks are the characters a file's plain words escape (specification.md §2.4's escape row):
+// `_`, `(` and `)` make no mark once the brackets are escaped, so they stay as written.
+const plainMarks = "*~`[]"
+
+// escapable are the characters a backslash escapes (§2.4), and `.` after a line's digits.
+const escapable = "*_~`[]()\\-."
+
+// PlainWords writes a file's words that are not Markdown so the board reads them as written: a
+// mark's character escaped, a backslash escaped where the reader would take it for an escape or a
+// line's end, and a line that would read as a list item escaped (specification.md §2.4).
+func PlainWords(words string) string {
+	if !strings.ContainsAny(words, plainMarks+"\\-.") {
+		return words
+	}
+	lines := strings.Split(words, "\n")
+	for i, line := range lines {
+		lines[i] = plainLine(line)
+	}
+	return strings.Join(lines, "\n")
+}
+
+func plainLine(line string) string {
+	list := listMark(line)
+	var out strings.Builder
+	out.Grow(len(line) + 8)
+	for j := 0; j < len(line); j++ {
+		c := line[j]
+		switch {
+		case j == list, strings.IndexByte(plainMarks, c) >= 0:
+			out.WriteByte('\\')
+			out.WriteByte(c)
+		case c == '\\' && (j+1 == len(line) || strings.IndexByte(escapable, line[j+1]) >= 0):
+			out.WriteString(`\\`)
+		default:
+			out.WriteByte(c)
+		}
+	}
+	return out.String()
+}
+
+// listMark answers where a line that would read as a list item has its mark - the `-` of `- ` or
+// the `.` of `12. ` after any spaces - and -1 for any other line.
+func listMark(line string) int {
+	at := len(line) - len(strings.TrimLeft(line, " "))
+	if strings.HasPrefix(line[at:], "- ") {
+		return at
+	}
+	digits := len(line[at:]) - len(strings.TrimLeft(line[at:], "0123456789"))
+	if digits > 0 && strings.HasPrefix(line[at+digits:], ". ") {
+		return at + digits
+	}
+	return -1
+}
+
 // ShortenText bounds words to MaxTextLength characters: cut at the last space within the last 100
 // characters before the bound, or at the bound. It answers whether it shortened them.
 func ShortenText(words string) (string, bool) {
@@ -299,11 +353,20 @@ func ShortenText(words string) (string, bool) {
 			break
 		}
 		if last == ' ' {
-			return back[:len(back)-size], true
+			return wholeEscapes(back[:len(back)-size]), true
 		}
 		back = back[:len(back)-size]
 	}
-	return head, true
+	return wholeEscapes(head), true
+}
+
+// wholeEscapes drops a backslash a cut left alone at the end, which would escape what follows it.
+func wholeEscapes(cut string) string {
+	trailing := len(cut) - len(strings.TrimRight(cut, `\`))
+	if trailing%2 == 1 {
+		return cut[:len(cut)-1]
+	}
+	return cut
 }
 
 // FirstCharacters answers at most the first n characters of words, cut on a character's boundary
