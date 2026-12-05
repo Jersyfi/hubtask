@@ -1685,8 +1685,9 @@
                   onpointerdown={(event) => { event.stopPropagation(); void tick(e); }}
                   onkeydown={(event) => { if (event.key === ' ') void tick(e); }}
                 >
-                  <!-- CheckMark's box in the card's units: 20 square, the small radius, the accent and a tick when done. -->
-                  <rect x={e.x + 12} y={e.y + e.height - 33} width="20" height="20" />
+                  <!-- CheckMark's box in the card's units: 20 square, the small radius, the accent and a tick when done.
+                       The radius is the rect's attribute, which every engine reads; as a style property it is not. -->
+                  <rect x={e.x + 12} y={e.y + e.height - 33} width="20" height="20" rx="6" />
                   {#if target.completed}<path d={`M${e.x + 17} ${e.y + e.height - 23}l3.5 3.5 7-7`} />{/if}
                 </g>
               {/if}
@@ -2609,7 +2610,7 @@
   /* CheckMark's box (design-system.md §4, wave 1), drawn in the canvas: the default border, the
      accent when done, the tick in the inverse text colour. Space on the chosen card ticks it. */
   .tick { cursor: pointer; }
-  .tick rect { fill: var(--bg-surface); stroke: var(--border-default); stroke-width: var(--bw-thick); rx: var(--r-sm); }
+  .tick rect { fill: var(--bg-surface); stroke: var(--border-default); stroke-width: var(--bw-thick); }
   .tick:hover rect { stroke: var(--accent-primary); }
   .tick.done rect { fill: var(--accent-primary); stroke: var(--accent-primary); }
   .tick path { fill: none; stroke: var(--text-inverse); stroke-width: var(--bw-ring); stroke-linecap: round; stroke-linejoin: round; }

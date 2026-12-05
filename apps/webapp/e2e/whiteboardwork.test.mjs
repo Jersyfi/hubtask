@@ -114,6 +114,8 @@ test('chromium: a chosen note carries the bar above it in its order, and the car
   assert.equal((await card.locator('.open-key').textContent()).trim(), 'TAMA-1');
   assert.ok((await card.locator('g.state text').textContent()).includes('In progress'), 'the card does not say its status');
   assert.equal(await card.getByRole('checkbox').count(), 1, 'the card has no tick');
+  // Its box's rounded corners are the rect's own attribute, which every engine draws.
+  assert.equal(await card.locator('.tick rect').getAttribute('rx'), '6', 'the box\'s corners are a style property alone');
 
   const note = await screenOf(page, 110, 105);
   await page.mouse.click(note.x, note.y);
