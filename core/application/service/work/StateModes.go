@@ -26,7 +26,7 @@ func (s StateModes) Wired() bool { return s.Boards.Wired() }
 
 // Of answers the tasks' level and the level of every type the collection offers, inside the
 // caller's transaction. The tasks' level is the system task type's, or - where the collection
-// does not offer it - its first offered task type's.
+// does not offer it - its first offered task type's by key.
 func (s StateModes) Of(ctx context.Context, collection domain.Container) (domain.StateMode, map[string]domain.StateMode, error) {
 	board, err := s.Boards.Of(ctx, collection.ID)
 	if err != nil {
@@ -49,7 +49,6 @@ func (s StateModes) Of(ctx context.Context, collection domain.Container) (domain
 		workflows = domain.NewWorkflows(rows)
 	}
 	modes := make(map[string]domain.StateMode, len(types))
-	var task domain.StateMode
 	for _, placed := range types {
 		entryType := placed.EntryType
 		key, runs := domain.ResolveWorkflow(schemes, collection.ID, collection.ParentID, entryType.Key)
@@ -61,14 +60,34 @@ func (s StateModes) Of(ctx context.Context, collection domain.Container) (domain
 			mode = board.TypeModeOf(entryType.Level, placed.levels, runs)
 		}
 		modes[entryType.Key] = mode
-		if entryType.Level == domain.ItemTask && (task == "" || entryType.Key == domain.SystemEntryTypeKey(domain.ItemTask)) {
-			task = mode
-		}
 	}
+	task := tasksLevel(types, modes)
 	if task == "" {
 		task = domain.StateModeOf(domain.ItemTask, false, len(board.Columns))
 	}
 	return task, modes, nil
+}
+
+// tasksLevel is the system task type's level among types, else - the collection does not offer it
+// - that of its task type first by key, so it does not follow the order the types are read in;
+// empty without a task type.
+func tasksLevel(types []placedType, modes map[string]domain.StateMode) domain.StateMode {
+	chosen := ""
+	for _, placed := range types {
+		if placed.Level != domain.ItemTask {
+			continue
+		}
+		if placed.Key == domain.SystemEntryTypeKey(domain.ItemTask) {
+			return modes[placed.Key]
+		}
+		if chosen == "" || placed.Key < chosen {
+			chosen = placed.Key
+		}
+	}
+	if chosen == "" {
+		return ""
+	}
+	return modes[chosen]
 }
 
 // placedType is an offered type and the ladder levels it may stand on; nil where the build reads

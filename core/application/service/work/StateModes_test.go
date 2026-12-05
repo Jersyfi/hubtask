@@ -172,3 +172,24 @@ func TestATypeOnAnOwnLevelAnswersItsLevel(t *testing.T) {
 		})
 	}
 }
+
+// A collection that offers no system task - the RAID log's one level of log entries - answers the
+// tasks' level of its first task type by key, whatever order the types are read in.
+func TestTheTasksLevelWithoutTheSystemTaskIsTheSameInAnyOrder(t *testing.T) {
+	raid := placedType{EntryType: domain.EntryType{Key: "raid_item", Level: domain.ItemTask}}
+	risk := placedType{EntryType: domain.EntryType{Key: "risk", Level: domain.ItemTask}}
+	modes := map[string]domain.StateMode{"raid_item": domain.StateModeNone, "risk": domain.StateModeWorkflow}
+	for _, order := range [][]placedType{{raid, risk}, {risk, raid}} {
+		if got := tasksLevel(order, modes); got != domain.StateModeNone {
+			t.Errorf("read %s first, the tasks' level is %q, want the RAID item's %s", order[0].Key, got, domain.StateModeNone)
+		}
+	}
+	task := placedType{EntryType: domain.EntryType{Key: domain.SystemEntryTypeKey(domain.ItemTask), Level: domain.ItemTask}}
+	modes[task.Key] = domain.StateModeColumns
+	if got := tasksLevel([]placedType{risk, task, raid}, modes); got != domain.StateModeColumns {
+		t.Errorf("with the system task offered the tasks' level is %q, want its %s", got, domain.StateModeColumns)
+	}
+	if got := tasksLevel(nil, modes); got != "" {
+		t.Errorf("without a task type the tasks' level is %q, want none", got)
+	}
+}
