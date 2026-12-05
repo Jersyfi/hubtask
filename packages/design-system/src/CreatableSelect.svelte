@@ -240,7 +240,7 @@
         value={text}
         oninput={onInput}
         {@attach ownKeys}
-        onclick={() => (isOpen ? close() : open())}
+        onclick={open}
         onblur={(event) => {
           const to = event.relatedTarget;
           if (to instanceof Node && surface?.contains(to)) return;
@@ -250,8 +250,15 @@
       {#if created !== undefined && !isTyping}
         <span class="new" id={`${uid}-new`}><Badge size="sm">{newLabel}</Badge></span>
       {/if}
-      <!-- The chevron is the field's picture of a list, not a second stop for the keyboard. -->
-      <span class="chevron" aria-hidden="true"><Icon name="chevron-down" size="sm" /></span>
+      <!-- The chevron is the field's picture of a list, not a second stop for the keyboard; a
+           pointer opens and closes the list on it, while a click in the text only moves the caret.
+           The press keeps the focus in the field. -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <span class="chevron" aria-hidden="true" onpointerdown={(event) => {
+        event.preventDefault();
+        if (isOpen) close();
+        else open();
+      }}><Icon name="chevron-down" size="sm" /></span>
     </div>
   {/snippet}
 </Field>
@@ -344,6 +351,7 @@
   .input[aria-disabled='true'] { color: var(--text-subtle); cursor: not-allowed; }
 
   .new, .chevron { display: inline-flex; flex: none; }
+  .chevron { cursor: pointer; }
 
   /* As Select's list: raised, anchored to the field, at least as wide as it (anchor.ts ties it). */
   .surface {

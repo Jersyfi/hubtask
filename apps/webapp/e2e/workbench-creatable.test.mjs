@@ -180,3 +180,17 @@ test('CreatableSelect: Enter that ends an input method composition chooses nothi
   assert.equal(await list.isVisible(), true, 'Enter in a composition closed the list');
   assert.equal(await chosen.innerText(), 'g-design', 'Enter in a composition chose');
 }));
+
+test('CreatableSelect: a click in the text moves the caret and keeps the list; the chevron opens and closes it, in chromium', { timeout: 2 * 60_000 }, () => resting(async ({ page, field, list }) => {
+  await field.fill('Op');
+  await list.waitFor();
+  await field.click({ position: { x: 4, y: 8 } });
+  assert.equal(await list.isVisible(), true, 'a click in the text closed the list');
+  assert.equal(await field.evaluate((node) => node.selectionStart), 0, 'the click did not move the caret');
+  const chevron = page.locator('.host .chevron');
+  await chevron.click();
+  await list.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'combobox', 'the chevron took the focus');
+  await chevron.click();
+  await list.waitFor();
+}));
