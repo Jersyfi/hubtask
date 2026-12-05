@@ -3745,6 +3745,10 @@ class Client:
         """Take a whiteboard comment back"""
         return self._call("DELETE", "/whiteboard-comments/{commentId}", {"commentId": comment_id}, None, {}, None, "none", None, "void")
 
+    def list_whiteboard_media(self, whiteboard_id: str, *, query: dict[str, Any] | None = None) -> "MediaPage":
+        """A whiteboard's files with their download targets"""
+        return self._call("GET", "/whiteboards/{whiteboardId}/media", {"whiteboardId": whiteboard_id}, query, {}, None, "none", None, "json")
+
     def attach_whiteboard_media(self, whiteboard_id: str, body: "WhiteboardMediaPlacement") -> "WhiteboardMediaPlacement":
         """Place an uploaded file on a whiteboard"""
         return self._call("POST", "/whiteboards/{whiteboardId}/media", {"whiteboardId": whiteboard_id}, None, {}, body, "json", "application/json", "json")

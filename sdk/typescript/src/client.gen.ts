@@ -4721,6 +4721,11 @@ export class HubtaskClient {
     return this.call("DELETE", "/whiteboard-comments/{commentId}", { "commentId": commentId }, undefined, {  }, undefined, "none", undefined, "void", options.signal);
   }
 
+  /** A whiteboard's files with their download targets */
+  listWhiteboardMedia(whiteboardId: string, options: CallOptions & { readonly query?: NonNullable<operations["listWhiteboardMedia"]['parameters']['query']> } = {}): Promise<operations["listWhiteboardMedia"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/whiteboards/{whiteboardId}/media", { "whiteboardId": whiteboardId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
   /** Place an uploaded file on a whiteboard */
   attachWhiteboardMedia(whiteboardId: string, body: NonNullable<operations["attachWhiteboardMedia"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["attachWhiteboardMedia"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/whiteboards/{whiteboardId}/media", { "whiteboardId": whiteboardId }, undefined, {  }, body, "json", "application/json", "json", options.signal);

@@ -33149,6 +33149,12 @@ type UpdateWhiteboardParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// ListWhiteboardMediaParams defines parameters for ListWhiteboardMedia.
+type ListWhiteboardMediaParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
 // ListWhiteboardVersionsParams defines parameters for ListWhiteboardVersions.
 type ListWhiteboardVersionsParams struct {
 	Before *int `form:"before,omitempty" json:"before,omitempty"`
@@ -46777,6 +46783,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /whiteboards/{whiteboardId}/comments (the `AddWhiteboardComment` operationId).
 	AddWhiteboardComment(ctx context.Context, whiteboardId WhiteboardId, body AddWhiteboardCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListWhiteboardMedia A whiteboard's files with their download targets
+	//
+	// The board's files with a download target each, so a client draws a board's pictures without reading each record. A file not yet READY comes without a target, as `getMedia` answers it. Ordered by the file's id; continue with `page.next_cursor`. Needs read access to the board and the `media:read` scope.
+	//
+	// Corresponds with GET /whiteboards/{whiteboardId}/media (the `ListWhiteboardMedia` operationId).
+	ListWhiteboardMedia(ctx context.Context, whiteboardId WhiteboardId, params *ListWhiteboardMediaParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AttachWhiteboardMediaWithBody Place an uploaded file on a whiteboard
 	//
@@ -71889,6 +71902,23 @@ func (c *Client) AddWhiteboardCommentWithBody(ctx context.Context, whiteboardId 
 // Corresponds with POST /whiteboards/{whiteboardId}/comments (the `AddWhiteboardComment` operationId).
 func (c *Client) AddWhiteboardComment(ctx context.Context, whiteboardId WhiteboardId, body AddWhiteboardCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddWhiteboardCommentRequest(c.Server, whiteboardId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListWhiteboardMedia A whiteboard's files with their download targets
+//
+// The board's files with a download target each, so a client draws a board's pictures without reading each record. A file not yet READY comes without a target, as `getMedia` answers it. Ordered by the file's id; continue with `page.next_cursor`. Needs read access to the board and the `media:read` scope.
+//
+// Corresponds with GET /whiteboards/{whiteboardId}/media (the `ListWhiteboardMedia` operationId).
+func (c *Client) ListWhiteboardMedia(ctx context.Context, whiteboardId WhiteboardId, params *ListWhiteboardMediaParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWhiteboardMediaRequest(c.Server, whiteboardId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -114102,6 +114132,79 @@ func NewAddWhiteboardCommentRequestWithBody(server string, whiteboardId Whiteboa
 	return req, nil
 }
 
+// NewListWhiteboardMediaRequest constructs an http.Request for the ListWhiteboardMedia method
+func NewListWhiteboardMediaRequest(server string, whiteboardId WhiteboardId, params *ListWhiteboardMediaParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "whiteboardId", whiteboardId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/whiteboards/%s/media", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Size != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "size", *params.Size, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewAttachWhiteboardMediaRequest calls the generic AttachWhiteboardMedia builder with application/json body
 func NewAttachWhiteboardMediaRequest(server string, whiteboardId WhiteboardId, body AttachWhiteboardMediaJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -128091,6 +128194,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /whiteboards/{whiteboardId}/comments (the `AddWhiteboardComment` operationId).
 	AddWhiteboardCommentWithResponse(ctx context.Context, whiteboardId WhiteboardId, body AddWhiteboardCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*AddWhiteboardCommentResult, error)
+
+	// ListWhiteboardMediaWithResponse A whiteboard's files with their download targets
+	//
+	// The board's files with a download target each, so a client draws a board's pictures without reading each record. A file not yet READY comes without a target, as `getMedia` answers it. Ordered by the file's id; continue with `page.next_cursor`. Needs read access to the board and the `media:read` scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /whiteboards/{whiteboardId}/media (the `ListWhiteboardMedia` operationId).
+	ListWhiteboardMediaWithResponse(ctx context.Context, whiteboardId WhiteboardId, params *ListWhiteboardMediaParams, reqEditors ...RequestEditorFn) (*ListWhiteboardMediaResult, error)
 
 	// AttachWhiteboardMediaWithBodyWithResponse Place an uploaded file on a whiteboard
 	//
@@ -171739,6 +171851,54 @@ func (r AddWhiteboardCommentResult) ContentType() string {
 	return ""
 }
 
+type ListWhiteboardMediaResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MediaPage
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWhiteboardMediaResult) GetJSON200() *MediaPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ListWhiteboardMediaResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWhiteboardMediaResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWhiteboardMediaResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWhiteboardMediaResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWhiteboardMediaResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type AttachWhiteboardMediaResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -193428,6 +193588,21 @@ func (c *ClientWithResponses) AddWhiteboardCommentWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseAddWhiteboardCommentResult(rsp)
+}
+
+// ListWhiteboardMediaWithResponse A whiteboard's files with their download targets
+//
+// The board's files with a download target each, so a client draws a board's pictures without reading each record. A file not yet READY comes without a target, as `getMedia` answers it. Ordered by the file's id; continue with `page.next_cursor`. Needs read access to the board and the `media:read` scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /whiteboards/{whiteboardId}/media (the `ListWhiteboardMedia` operationId).
+func (c *ClientWithResponses) ListWhiteboardMediaWithResponse(ctx context.Context, whiteboardId WhiteboardId, params *ListWhiteboardMediaParams, reqEditors ...RequestEditorFn) (*ListWhiteboardMediaResult, error) {
+	rsp, err := c.ListWhiteboardMedia(ctx, whiteboardId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWhiteboardMediaResult(rsp)
 }
 
 // AttachWhiteboardMediaWithBodyWithResponse Place an uploaded file on a whiteboard
@@ -224618,6 +224793,39 @@ func ParseAddWhiteboardCommentResult(rsp *http.Response) (*AddWhiteboardCommentR
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListWhiteboardMediaResult parses an HTTP response from a ListWhiteboardMediaWithResponse call
+func ParseListWhiteboardMediaResult(rsp *http.Response) (*ListWhiteboardMediaResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWhiteboardMediaResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MediaPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
 		var dest Problem

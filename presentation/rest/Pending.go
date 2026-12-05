@@ -2150,6 +2150,10 @@ func (pending) AttachWhiteboardMedia(w http.ResponseWriter, r *http.Request, _ o
 	notAvailable(w, r)
 }
 
+func (pending) ListWhiteboardMedia(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardId, _ openapi.ListWhiteboardMediaParams) {
+	notAvailable(w, r)
+}
+
 func (pending) ListWhiteboardBacklinks(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardId) {
 	notAvailable(w, r)
 }

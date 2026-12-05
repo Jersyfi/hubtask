@@ -465,6 +465,7 @@ var restDoors = map[string]restDoor{
 	"listWebhookSubscriptions":          {UseCase: "ListWebhookSubscriptions", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listWhiteboardBacklinks":           {UseCase: "ListWhiteboardBacklinks", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"listWhiteboardComments":            {UseCase: "ListWhiteboardComments", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"listWhiteboardMedia":               {UseCase: "ListWhiteboardMedia", Status: 200, Query: []string{"cursor", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}},
 	"listWhiteboardVersions":            {UseCase: "ListWhiteboardVersions", Status: 200, Query: []string{"before", "limit"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"before", "limit"}},
 	"listWhiteboards":                   {UseCase: "ListWhiteboards", Status: 200, Query: []string{"cursor", "limit", "order", "trashed"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"limit"}},
 	"listWorkItems":                     {UseCase: "ListWorkItems", Status: 200, Query: []string{"collection_id", "cursor", "expand", "include_archived", "parent_id", "size"}, IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string{"size"}, Expand: map[string]string{"labels": "expand_labels"}},
@@ -3859,6 +3860,11 @@ func (c *RestController) ListWhiteboardBacklinks(w http.ResponseWriter, r *http.
 func (c *RestController) ListWhiteboardComments(w http.ResponseWriter, r *http.Request, whiteboardId openapi.WhiteboardId) {
 	var answer openapi.WhiteboardCommentList
 	c.door(w, r, restDoors["listWhiteboardComments"], usecase.Input{"whiteboard_id": whiteboardId.String()}, nil, nil, &answer)
+}
+
+// ListWhiteboardMedia answers GET /whiteboards/{whiteboardId}/media by the generated mapping.
+func (c *RestController) ListWhiteboardMedia(w http.ResponseWriter, r *http.Request, whiteboardId openapi.WhiteboardId, params openapi.ListWhiteboardMediaParams) {
+	c.door(w, r, restDoors["listWhiteboardMedia"], usecase.Input{"whiteboard_id": whiteboardId.String()}, params, nil, answerPage(mediaResponse))
 }
 
 // ListWhiteboardVersions answers GET /whiteboards/{whiteboardId}/versions by the generated mapping.

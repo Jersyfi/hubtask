@@ -33143,6 +33143,12 @@ type UpdateWhiteboardParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// ListWhiteboardMediaParams defines parameters for ListWhiteboardMedia.
+type ListWhiteboardMediaParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
 // ListWhiteboardVersionsParams defines parameters for ListWhiteboardVersions.
 type ListWhiteboardVersionsParams struct {
 	Before *int `form:"before,omitempty" json:"before,omitempty"`
@@ -37542,6 +37548,9 @@ type ServerInterface interface {
 	// AddWhiteboardComment Comment on a whiteboard
 	// (POST /whiteboards/{whiteboardId}/comments)
 	AddWhiteboardComment(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId)
+	// ListWhiteboardMedia A whiteboard's files with their download targets
+	// (GET /whiteboards/{whiteboardId}/media)
+	ListWhiteboardMedia(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId, params ListWhiteboardMediaParams)
 	// AttachWhiteboardMedia Place an uploaded file on a whiteboard
 	// (POST /whiteboards/{whiteboardId}/media)
 	AttachWhiteboardMedia(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId)
@@ -67036,6 +67045,61 @@ func (siw *ServerInterfaceWrapper) AddWhiteboardComment(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ListWhiteboardMedia operation middleware
+func (siw *ServerInterfaceWrapper) ListWhiteboardMedia(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardId" -------------
+	var whiteboardId WhiteboardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardId", r.PathValue("whiteboardId"), &whiteboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWhiteboardMediaParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWhiteboardMedia(w, r, whiteboardId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AttachWhiteboardMedia operation middleware
 func (siw *ServerInterfaceWrapper) AttachWhiteboardMedia(w http.ResponseWriter, r *http.Request) {
 
@@ -68756,6 +68820,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}/comments", wrapper.AddWhiteboardComment)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/whiteboard-comments/{commentId}", wrapper.DeleteWhiteboardComment)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/whiteboard-comments/{commentId}", wrapper.ChangeWhiteboardComment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}/media", wrapper.ListWhiteboardMedia)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}/media", wrapper.AttachWhiteboardMedia)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}/versions", wrapper.ListWhiteboardVersions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}/versions/{seq}", wrapper.ReadWhiteboardVersion)

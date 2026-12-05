@@ -3412,6 +3412,15 @@ var generatedCommands = []door{
 			{Name: "frame", Kind: "string", Help: "The identifier of one frame, to export the objects inside it alone", Required: false},
 		},
 		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"title", "version"}},
+	{Group: "whiteboard", Verb: "files", OperationID: "listWhiteboardMedia", Method: "GET", Path: "/whiteboards/{whiteboardId}/media", Summary: "A whiteboard's files with their download targets",
+		PathParams: []doorParam{
+			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "status"}},
 	{Group: "whiteboard", Verb: "get", OperationID: "readWhiteboard", Method: "GET", Path: "/whiteboards/{whiteboardId}", Summary: "Read a whiteboard",
 		PathParams: []doorParam{
 			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},

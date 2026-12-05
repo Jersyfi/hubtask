@@ -26113,6 +26113,30 @@ paths:
   /whiteboards/{whiteboardId}/media:
     parameters:
       - $ref: "#/components/parameters/WhiteboardId"
+    get:
+      tags: [whiteboards]
+      operationId: listWhiteboardMedia
+      x-hubtask-rest: generated
+      x-hubtask-rest-answer: mediaResponse
+      x-hubtask-cli: "whiteboard files"
+      summary: A whiteboard's files with their download targets
+      description: >
+        The board's files with a download target each, so a client draws a board's pictures without
+        reading each record. A file not yet READY comes without a target, as `getMedia` answers it.
+        Ordered by the file's id; continue with `page.next_cursor`. Needs read access to the board
+        and the `media:read` scope.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: The board's files
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaPage"
+        "4XX":
+          $ref: "#/components/responses/Problem"
     post:
       tags: [whiteboards]
       operationId: attachWhiteboardMedia
