@@ -607,20 +607,6 @@
     expanded = isOpen ? rows.filter((row) => row.takesChildren).map((row) => row.item.id) : [];
   }
 
-  // What `LIST_EXPANDED` means, one row at a time: a row that takes children is opened, and
-  // opening it is what reads its level — so the rows that arrive are opened in turn rather than a
-  // whole subtree being fetched at once.
-  // A tree a filter narrows opens its ancestors, so the matches they were answered for are seen.
-  $effect(() => {
-    if (!isExpanded && !isTree) return;
-    const opened = rows
-      .filter((row) => row.takesChildren && !expanded.includes(row.item.id))
-      .map((row) => row.item.id);
-    if (opened.length > 0) expanded = [...expanded, ...opened];
-  });
-
-
-
   // The collection's labels, read once for the whole list: every row picks from the same set,
   // because a label belongs to a collection (I-W3).
   $effect(() => {
@@ -711,6 +697,15 @@
 
   /** A tree a filter narrows arrived whole, with the matches' ancestors: it is nested from that one answer. */
   const isTree = $derived(!root && query?.withAncestors === true);
+  // What `LIST_EXPANDED` means, one row at a time: a row that takes children is open, and
+  // opening it is what reads its level — so the rows that arrive are opened in turn rather than a
+  // whole subtree being fetched at once. A tree a filter narrows opens its ancestors, so the matches
+  // they were answered for are seen. Derived, not written by an effect: the rows' keyed blocks
+  // follow it (known-traps.md, "Clients").
+  const opensAll = $derived(isExpanded || isTree);
+  const isRowOpen = (row: { readonly item: WorkItem; readonly takesChildren: boolean }): boolean =>
+    expanded.includes(row.item.id) || (opensAll && row.takesChildren);
+
   const childrenHeld = (itemId: string): readonly WorkItem[] => (isTree ? items.treeChildrenOf(collectionId, itemId) : items.childrenOf(itemId));
   /** How many entries of the tree the filter keeps; the rest are their ancestors (UC-WRK-49 check 3). */
   const treeMatches = $derived(isTree ? items.inCollection(collectionId).filter((item) => item.matched !== false).length : 0);
@@ -738,7 +733,7 @@
       // the row cannot keep (concept round 3). Where neither is known yet, the type decides.
       const known = item.counts ? item.counts.parts > 0 : undefined;
       const held = isTree ? childrenHeld(item.id).length > 0 : items.hasChildrenOf(item.id) ? items.childrenOf(item.id).length > 0 : undefined;
-      rows.push({
+      const row = {
         item,
         depth,
         takesChildren: childTypesOf(item).length > 0 && (held ?? known ?? true),
@@ -747,8 +742,9 @@
         parentId,
         archival,
         outlineNumber,
-      });
-      if (expanded.includes(item.id)) {
+      };
+      rows.push(row);
+      if (isRowOpen(row)) {
         // Only an archived collection reaches the rows under an entry - `isReadOnly` here. An
         // archived entry freezes itself, not its children (lifecycle.ts, `isBelowArchived`).
         rows.push(
@@ -936,7 +932,9 @@
 
   // In the collection's list only an open row's level is read; a subtree arrived whole, so a
   // closed row there already knows what it hides and nothing more is read.
-  const readIds = $derived(root || isTree ? [] : expanded);
+  const readIds = $derived(
+    root || isTree ? [] : opensAll ? [...expanded, ...rows.filter((row) => row.takesChildren && !expanded.includes(row.item.id)).map((row) => row.item.id)] : expanded,
+  );
   // Keyed by the ids as one string: reading a level writes the store, the store rebuilds the rows,
   // and a fresh array of the same ids would re-run this effect and re-read the level - forever.
   const readKey = $derived(readIds.join(' '));
@@ -2329,7 +2327,7 @@
         isCompleted={row.item.completion?.is_completed ?? false}
         expansion={!row.takesChildren
           ? 'leaf'
-          : expanded.includes(row.item.id)
+          : isRowOpen(row)
             ? 'expanded'
             : 'collapsed'}
         completeLabel={t(
@@ -2338,7 +2336,7 @@
         )}
         completeDisabledReason={frozenReason(row)}
         expandLabel={t(
-          expanded.includes(row.item.id) ? 'app.entries.collapse' : 'app.entries.expand',
+          isRowOpen(row) ? 'app.entries.collapse' : 'app.entries.expand',
           { title: row.item.title },
         )}
         onToggleComplete={() => toggleComplete(row.item)}
