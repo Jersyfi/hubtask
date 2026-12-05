@@ -385,14 +385,16 @@ export class Board {
   }
 
   /**
-   * Names `by` as the maker of those objects that have none: put before this device knew its
-   * person, so a cover counts for the others only and the save names its maker (§10.2).
+   * Names `by` as the maker of those objects that have none, or whose maker is still `guessed`: put
+   * before this device knew its person, so a cover counts for the others only and the save names
+   * its maker (§10.2).
    */
-  claim(ids: readonly string[], by: string): void {
+  claim(ids: readonly string[], by: string, guessed?: string): void {
     this.doc.transact(() => {
       for (const id of ids) {
         const stored = this.#map.get(id);
-        if (stored && !stored.has(MAKER)) stored.set(MAKER, by);
+        const maker = stored?.get(MAKER);
+        if (stored && (maker === undefined || (guessed !== undefined && maker === guessed && maker !== by))) stored.set(MAKER, by);
       }
     }, CLAIMED);
   }

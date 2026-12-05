@@ -266,6 +266,17 @@ test('UC-CNV-05 check 6: a note put covered before the person was known gets the
   assert.equal(board.get('early'), undefined, 'the undo took back the maker, not the putting');
 });
 
+test('UC-CNV-05 check 6: a note put covered under the last account of a shared device is named the person\'s once their account is known; another\'s is not', () => {
+  const doc = new Y.Doc();
+  const board = new Board(doc);
+  new Facilitation(doc).startPrivate(board, 'ana', 1);
+  board.add({ id: 'early', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'mine' }, 'last', true);
+  board.add({ id: 'theirs', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'theirs' }, 'cy', true);
+  board.claim(['early', 'theirs'], 'bo', 'last');
+  assert.deepEqual([board.makerOf('early'), board.makerOf('theirs')], ['bo', 'cy']);
+  assert.equal(board.scene().find((e) => e.id === 'early')?.covered_by, 'bo');
+});
+
 test('a copy of a covered object put with its maker stays covered for the same people', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);

@@ -460,20 +460,23 @@ export class BoardStore {
   }
 
   /**
-   * Objects put covered before this person's account was known, on a device that knows no last
-   * account either: named theirs once it is (§10.2). Where it knows one, that one is their maker at once.
+   * Objects put covered before this person's account was known, with the maker they were put with:
+   * the account last signed in on this device, or none. Named theirs once it is known (§10.2) - on
+   * a shared device the last account can be another person's.
    */
-  readonly #makerless = new Set<string>();
+  readonly #unclaimed = new Map<string, string | undefined>();
 
   #unmade(put: readonly Element[]): void {
-    if (handing() !== undefined || !this.isPrivate) return;
-    for (const e of put) this.#makerless.add(e.id);
+    if (actor.account?.id !== undefined || !this.isPrivate) return;
+    const guessed = handing();
+    for (const e of put) this.#unclaimed.set(e.id, guessed);
   }
 
   #claim(account: string): void {
-    if (this.#makerless.size === 0) return;
-    this.model.claim([...this.#makerless], account);
-    this.#makerless.clear();
+    const byGuess = new Map<string | undefined, string[]>();
+    for (const [id, guessed] of this.#unclaimed) byGuess.set(guessed, [...(byGuess.get(guessed) ?? []), id]);
+    for (const [guessed, ids] of byGuess) this.model.claim(ids, account, guessed);
+    this.#unclaimed.clear();
   }
 
   /**
