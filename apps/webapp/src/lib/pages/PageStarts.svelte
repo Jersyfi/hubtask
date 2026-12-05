@@ -2,7 +2,7 @@
 <!-- Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
   // A new page's starts (S-6, scene pnew 2): the templates as chips under the empty title, the
-  // space's other templates under *All templates*, a whole space's pages on the line below. A chip
+  // space's other templates under *All templates*, a whole space's pages as chips below. A chip
   // chooses what is previewed beside the page; the preview's button uses it.
   import { Button, FilterChips, Menu } from '@hubtask/design-system/components';
   import { SHIPPED_SPACES, type ShippedSpace } from '../data/pages.svelte.ts';
@@ -61,28 +61,21 @@
       {/snippet}
     </Menu>
   </div>
-  <p class="spaces">
-    {t('app.pages.whole_space')}
-    {#each SHIPPED_SPACES as key, index (key)}{#if index > 0}<span aria-hidden="true">{' · '}</span>{/if}<button type="button" class="link" aria-pressed={chosenKey === `space:${key}`} data-page-start={`space:${key}`} onclick={() => onchoose({ kind: 'space', key })}>{t(`app.pages.space.${key}.title`)}</button>{/each}
-  </p>
+  <div class="spaces">
+    <span aria-hidden="true">{t('app.pages.whole_space')}</span>
+    <FilterChips
+      label={t('app.pages.whole_space')}
+      size="sm"
+      chips={SHIPPED_SPACES.map((key) => ({ id: `space:${key}`, label: t(`app.pages.space.${key}.title`) }))}
+      selected={[chosenKey]}
+      onchange={([id]) => { const key = SHIPPED_SPACES.find((each) => `space:${each}` === id); if (key) onchoose({ kind: 'space', key }); }}
+    />
+  </div>
 </section>
 
 <style>
   .starts { display: grid; gap: var(--sp-100); margin-block: var(--sp-200); }
   .label { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
   .chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
-  .link:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--bw-hairline); }
-  .spaces { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
-  .link { padding: 0; border: 0; background: none; color: var(--text-brand); font: inherit; cursor: pointer; }
-  .link[aria-pressed='true'] { text-decoration: underline; }
-
-  /* A thumb's target (§7): where the pointer is coarse or the window a phone's, the control's press
-     reaches layout.target, by its own height or beyond its drawn box. */
-  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (pointer: coarse), (width < 600px) {
-    /* Tall as a thumb's target: a press area drawn past the box is clipped or covered (N20). */
-    button.link { display: inline-flex; align-items: center; min-block-size: var(--layout-target); }
-    button.link { position: relative; }
-    button.link::after { content: ''; position: absolute; inset-block: min(0%, calc((100% - var(--layout-target)) / 2)); inset-inline: min(0%, calc((100% - var(--layout-target)) / 2)); }
-  }
+  .spaces { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); color: var(--text-secondary); font-size: var(--fs-075); }
 </style>

@@ -359,7 +359,6 @@ test('the controls the press walk still found short reach a thumb\'s target on a
   overhangs('views/PortalView.svelte', '.all');
   overhangs('views/PortalView.svelte', '.card-head a');
   overhangs('views/AgentsView.svelte', '.agent-card a.name');
-  overhangs('lib/pages/PageStarts.svelte', 'button.link');
   overhangs('views/SprintView.svelte', '.card-title');
   overhangs('lib/files/EntryFiles.svelte', '.what a');
   overhangs('lib/assets/Care.svelte', '.act');

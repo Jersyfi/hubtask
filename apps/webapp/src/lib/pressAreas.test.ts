@@ -14,7 +14,6 @@ const PHONE = '@media (pointer: coarse), (width < ';
 const TALL = 'min-block-size: var(--layout-target);';
 
 const CASES: readonly [string, string][] = [
-  ['./pages/PageStarts.svelte', 'button.link {'],
   ['../../../../packages/design-system/src/TrustLine.svelte', '.verify {'],
   ['./workspace/PlacePeople.svelte', '.members {'],
   ['../views/PlanView.svelte', '.what a {'],

@@ -329,7 +329,7 @@ test('a new page offers its templates as chips with a preview beside, under the 
     await starts.waitFor({ timeout: 10_000 });
     const chips = await starts.getByRole('radiogroup', { name: 'Start with' }).getByRole('radio').allInnerTexts();
     assert.deepEqual(chips, ['🗓️ Meeting notes', '⚖️ Decision record', '🔄 Retrospective', '📘 How-to guide', '🎯 Project brief', 'Our template']);
-    assert.match(await starts.innerText(), /Whole space: Team space · Project space · Knowledge base/);
+    assert.deepEqual(await starts.getByRole('radiogroup', { name: 'Whole space:' }).getByRole('radio').allInnerTexts(), ['Team space', 'Project space', 'Knowledge base']);
     const empty = page.locator('.page-empty');
     await empty.waitFor({ timeout: 10_000 });
     assert.match(await empty.getAttribute('data-placeholder') ?? '', /type \/ for blocks, @ for people, pages and entries/);
