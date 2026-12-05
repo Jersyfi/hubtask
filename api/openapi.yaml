@@ -37134,6 +37134,12 @@ components:
           type: string
           format: uuid
           description: Who locked it, where the level that locked it records a person.
+        storable:
+          type: array
+          items: { $ref: "#/components/schemas/ModuleOptionValue" }
+          description: >
+            The values the place may store under what the levels above leave: none where one of
+            them locked it, OFF alone where one switched it off. Absent for a flag.
     ModuleOptionList:
       type: object
       required: [data]

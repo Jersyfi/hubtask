@@ -6,6 +6,7 @@ package setting_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	settingrepo "github.com/Jersyfi/hubtask/core/application/repository/setting"
@@ -540,5 +541,39 @@ func TestAnOptionEachHubDecidesAloneSaysSo(t *testing.T) {
 	}
 	if out := settingservice.OptionOutput(settingservice.OptionRow{Option: sprints}); out["hub_alone"] != false {
 		t.Errorf("sprints answered hub_alone %v", out["hub_alone"])
+	}
+}
+
+// Contract §7.1, ModuleOption.storable: each option's row says what the place may store under the
+// levels above, so a configuration plan refuses what the option's write would - a hub under the
+// workspace's OFF only OFF, a hub under its lock nothing, the workspace all three.
+func TestAnOptionsRowSaysWhatThePlaceMayStore(t *testing.T) {
+	ctx := context.Background()
+	modules, store, _ := fixture()
+	workflowsOn(store)
+	store.rows[workspaceAt][ownLevelsKey] = domain.Entry{Value: module.ValueOff, Hold: domain.HoldSet}
+	store.rows[workspaceAt][domain.Key("module.workflows.approvals")] = domain.Entry{Value: module.ValueOn, Hold: domain.HoldLock}
+	read := settingservice.ListModuleOptions{Modules: modules}
+
+	rows, err := read.Execute(ctx, actor(), module.Workflows, hub, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := settingservice.OptionsOutput(rows)["data"].([]usecase.Output)
+	storable := map[string]any{}
+	for _, row := range out {
+		storable[row["option"].(string)] = row["storable"]
+	}
+	if got := storable["own_levels"]; !slices.Equal(got.([]string), []string{module.ValueOff}) {
+		t.Errorf("under the workspace's OFF a hub may store %v, want OFF alone", got)
+	}
+	if got := storable["approvals"]; len(got.([]string)) != 0 {
+		t.Errorf("under the workspace's lock a hub may store %v, want nothing", got)
+	}
+	if rows, err = read.Execute(ctx, actor(), module.Workflows, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := optionRow(t, rows, module.OwnLevels).Storable; !slices.Equal(got, []string{module.ValueOn, module.ValueAvailable, module.ValueOff}) {
+		t.Errorf("the workspace may store %v, want ON, AVAILABLE and OFF", got)
 	}
 }

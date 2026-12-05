@@ -42,6 +42,8 @@ type OptionRow struct {
 	Option     module.Option
 	Resolution domain.Resolution
 	InUse      bool
+	// Storable is what the place may store under the levels above (module.Storable); nil for a flag.
+	Storable []string
 }
 
 // optionPlaceOf finds the workspace, a hub or a collection and the places an option resolves
@@ -82,10 +84,13 @@ func optionRows(key module.Key, layers []domain.Layer) []OptionRow {
 	on := module.SetOf(module.Resolve(layers...)).Has(key)
 	options := key.Options()
 	rows := make([]OptionRow, 0, len(options))
+	level, above := layers[len(layers)-1].Level, layers[:len(layers)-1]
 	for _, option := range options {
+		inUseAbove := module.ResolveOption(option, on, above...).InUse
 		rows = append(rows, OptionRow{
 			Option: option, Resolution: optionResolution(option, layers),
-			InUse: module.ResolveOption(option, on, layers...).InUse,
+			InUse:    module.ResolveOption(option, on, layers...).InUse,
+			Storable: module.Storable(option, level, optionResolution(option, above), inUseAbove),
 		})
 	}
 	return rows
@@ -599,6 +604,9 @@ func OptionOutput(row OptionRow) usecase.Output {
 		"module": string(row.Option.Module), "option": row.Option.Key, "setting": string(row.Option.SettingKey()),
 		"kind": kind, "collection": row.Option.Collection, "hub_alone": row.Option.HubAlone, "standard": row.Option.Standard, "needs": needs,
 		"value": row.Resolution.Effective, "on": row.InUse, "source": string(row.Resolution.Source),
+	}
+	if row.Storable != nil {
+		out["storable"] = row.Storable
 	}
 	if row.Resolution.Locked() {
 		out["locked_by"] = string(row.Resolution.LockedBy)

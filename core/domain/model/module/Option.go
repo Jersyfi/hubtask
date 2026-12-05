@@ -329,6 +329,25 @@ func CheckOptionWrite(option Option, level setting.Level, value string, inUseAtH
 	return nil
 }
 
+// Storable answers the values a place may store for a choice option under what the levels above
+// resolve to: the questions CheckOptionWrite and setting.Check put to a write, so a plan refuses
+// what its apply would. A flag answers nil - it never travels as a choice (contract §13).
+func Storable(option Option, level setting.Level, above setting.Resolution, inUseAtHub bool) []string {
+	if option.IsFlag() {
+		return nil
+	}
+	out := []string{}
+	for _, value := range []string{ValueOn, ValueAvailable, ValueOff} {
+		if CheckOptionWrite(option, level, value, inUseAtHub) != nil {
+			continue
+		}
+		if setting.Check(option.Definition(), level, above, setting.Entry{Value: value, Hold: setting.HoldSet}) == nil {
+			out = append(out, value)
+		}
+	}
+	return out
+}
+
 // UnmetOption answers the first option of the catalogue in use whose need is not - an option it
 // needs out of use, or a product it needs off -, then the first product on whose needed option is
 // out of use, named by a reference without an option. A switch may not leave that behind

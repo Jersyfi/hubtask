@@ -5,6 +5,7 @@ package module_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
@@ -110,5 +111,40 @@ func TestAnOptionOffIsRefusedWithItsName(t *testing.T) {
 	if !errors.As(err, &refusal) || !errors.Is(err, shared.ErrForbidden) ||
 		refusal.Params["module"] != "WORKFLOWS" || refusal.Params["option"] != "own_levels" {
 		t.Fatalf("%v", err)
+	}
+}
+
+// Contract §7.2: what a place may store for an option is what a write there would take - a lock
+// above leaves nothing, OFF above leaves only OFF below, a hub never stores AVAILABLE, and a flag
+// is no choice at all.
+func TestAPlaceMayStoreWhatTheLevelsAboveLeave(t *testing.T) {
+	definition, _ := module.LookupOption(module.OwnLevels)
+	for _, each := range []struct {
+		name  string
+		level setting.Level
+		above []setting.Layer
+		want  []string
+	}{
+		{"the workspace under nothing", setting.LevelWorkspace, nil, []string{"ON", "AVAILABLE", "OFF"}},
+		{"a hub under an allowed option", setting.LevelHub, []setting.Layer{layer(setting.LevelWorkspace, "AVAILABLE", setting.HoldSet)}, []string{"ON", "OFF"}},
+		{"a hub under an option switched off", setting.LevelHub, []setting.Layer{layer(setting.LevelWorkspace, "OFF", setting.HoldSet)}, []string{"OFF"}},
+		{"a hub under a lock", setting.LevelHub, []setting.Layer{layer(setting.LevelWorkspace, "ON", setting.HoldLock)}, []string{}},
+		{"the workspace under the plan's lock", setting.LevelWorkspace, []setting.Layer{layer(setting.LevelPlan, "OFF", setting.HoldLock)}, []string{}},
+	} {
+		above := setting.Resolve(definition.Definition(), each.above...)
+		got := module.Storable(definition, each.level, above, true)
+		if !slices.Equal(got, each.want) {
+			t.Errorf("%s: may store %v, want %v", each.name, got, each.want)
+		}
+	}
+	flag := module.Option{}
+	for _, option := range module.Options() {
+		if option.IsFlag() {
+			flag = option
+			break
+		}
+	}
+	if got := module.Storable(flag, setting.LevelHub, setting.Resolution{}, true); got != nil {
+		t.Errorf("a flag may store %v, want nothing as a choice", got)
 	}
 }

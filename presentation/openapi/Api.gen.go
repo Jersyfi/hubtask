@@ -22432,6 +22432,9 @@ type ModuleOption struct {
 	// Standard Hubtask's own default - in the standard set where nothing is stored.
 	Standard bool `json:"standard"`
 
+	// Storable The values the place may store under what the levels above leave: none where one of them locked it, OFF alone where one switched it off. Absent for a flag.
+	Storable *[]ModuleOptionValue `json:"storable,omitempty"`
+
 	// Value The value in force at the place.
 	Value ModuleOption_Value `json:"value"`
 }

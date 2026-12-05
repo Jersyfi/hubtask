@@ -3400,6 +3400,7 @@ class ModuleOption(TypedDict, total=False):
     source: Required["SettingSource"]
     locked_by: "SettingSource"
     locked_by_person: str
+    storable: list["ModuleOptionValue"]
 
 class ModuleOptionList(TypedDict, total=False):
     data: Required[list["ModuleOption"]]
