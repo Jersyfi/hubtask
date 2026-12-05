@@ -130,9 +130,13 @@ export interface FoundReference {
 const KINDS: readonly ReferenceKind[] = ['ENTRY', 'HUB', 'COLLECTION', 'VIEW', 'PAGE', 'WHITEBOARD', 'DASHBOARD', 'GOAL', 'SPRINT', 'CI'];
 const VIEWABLE: ReadonlySet<ReferenceKind> = new Set(['VIEW', 'DASHBOARD', 'WHITEBOARD']);
 
-/** The server's grammar (`reference.Extract`): a Markdown link to an address, an image of one for a card. */
+/**
+ * The server's grammar (`reference.Extract`): a Markdown link to an address, an image of one for a
+ * card. An escape pair is a match of its own without a kind, so an escaped bracket neither starts
+ * nor ends a reference.
+ */
 const ADDRESS =
-  /(!?)\[[^\]]*\]\(hubtask:([a-z]+)\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)/g;
+  /\\[*_~`[\]()\\-]|(!?)\[((?:[^\]\\]|\\.)*)\]\(hubtask:([a-z]+)\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)/g;
 
 const RANK: Record<ReferenceStrength, number> = { MENTION: 0, CARD: 1, EMBED: 2 };
 
@@ -146,10 +150,10 @@ export function referencesIn(markdown: string): FoundReference[] {
   const found: FoundReference[] = [];
   const index = new Map<string, number>();
   for (const match of markdown.matchAll(ADDRESS)) {
-    const kind = (match[2] ?? '').toUpperCase() as ReferenceKind;
+    const kind = (match[3] ?? '').toUpperCase() as ReferenceKind;
     if (!KINDS.includes(kind)) continue;
-    const id = (match[3] ?? '').toLowerCase();
-    const anchor = match[4];
+    const id = (match[4] ?? '').toLowerCase();
+    const anchor = match[5];
     const strength: ReferenceStrength = match[1] !== '!' ? 'MENTION' : VIEWABLE.has(kind) ? 'EMBED' : 'CARD';
     const key = `${kind}/${id}#${anchor ?? ''}`;
     const at = index.get(key);

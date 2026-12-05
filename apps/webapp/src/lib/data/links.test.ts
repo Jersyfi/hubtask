@@ -110,6 +110,21 @@ test('a reference out of sight reads as nothing - never a title (check 4)', () =
   assert.equal(targetLabel(undefined), undefined);
 });
 
+test('an escaped bracket neither starts nor ends a reference, as the server reads it (specification.md §2.4)', () => {
+  const id = '00000000-0000-0000-0000-0000000000b1';
+  const other = '00000000-0000-0000-0000-0000000000b2';
+  const found = (text: string) => referencesIn(text).map(({ reference, strength }) => `${reference.kind}/${reference.id}#${reference.anchor ?? ''}/${strength}`);
+  assert.deepEqual(found(`[](hubtask:entry/${id})`), [`ENTRY/${id}#/MENTION`]);
+  assert.deepEqual(found(`![](hubtask:view/${id})`), [`VIEW/${id}#/EMBED`]);
+  assert.deepEqual(found(`[\\](hubtask:entry/${id})`), []);
+  assert.deepEqual(found(`\\[](hubtask:entry/${id})`), []);
+  assert.deepEqual(found(`\\[\\](hubtask:entry/${id})`), []);
+  assert.deepEqual(found(`\\\\[](hubtask:entry/${id})`), [`ENTRY/${id}#/MENTION`]);
+  assert.deepEqual(found(`[](hubtask:entry/${id})[](hubtask:view/${other})`), [`ENTRY/${id}#/MENTION`, `VIEW/${other}#/MENTION`]);
+  assert.deepEqual(found(`[a\\]b](hubtask:page/${id}#intro)`), [`PAGE/${id}#intro/MENTION`]);
+  assert.deepEqual(found(`[x\\](hubtask:entry/${id})`), []);
+});
+
 test('a whiteboard drawn in place is a live view, as the server reads it (reference.Kind.Viewable)', () => {
   const id = '00000000-0000-0000-0000-0000000000b1';
   assert.deepEqual(referencesIn(`![](hubtask:whiteboard/${id})`), [{ reference: { kind: 'WHITEBOARD', id }, strength: 'EMBED' }]);
