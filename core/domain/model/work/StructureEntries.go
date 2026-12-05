@@ -22,6 +22,8 @@ type Offered struct {
 	fields map[ItemType][]Capability
 	// entryTypes are the type keys each level offers; a level absent offers every type.
 	entryTypes map[ItemType][]string
+	// ladder is the levels in force, top first.
+	ladder []Level
 }
 
 // NewOffered reads the levels and fields out of a collection's structure in force.
@@ -38,7 +40,35 @@ func NewOffered(bound StructureBound, effective EffectiveStructure) Offered {
 		offered.fields[itemType] = slices.Clone(level.Capabilities)
 	}
 	offered.entryTypes = cloneEntryTypes(effective.Values.EntryTypes)
+	offered.ladder = slices.Clone(effective.Values.Levels)
 	return offered
+}
+
+// LevelsOfType answers the keys of the ladder's levels of shape an entry of the type may stand on,
+// top first: a level naming the type, or one naming none where no other level of the shape names
+// it. A shape without a level on the ladder stands on its system level.
+func (o Offered) LevelsOfType(shape ItemType, key string) []string {
+	var rungs []Level
+	named := false
+	for _, rung := range o.ladder {
+		if rung.Type != shape {
+			continue
+		}
+		rungs = append(rungs, rung)
+		named = named || slices.Contains(o.entryTypes[rung.SettingKey()], key)
+	}
+	if len(rungs) == 0 {
+		rungs = []Level{{Type: shape}}
+		named = slices.Contains(o.entryTypes[shape], key)
+	}
+	var levels []string
+	for _, rung := range rungs {
+		keys, held := o.entryTypes[rung.SettingKey()]
+		if held && slices.Contains(keys, key) || !held && !named {
+			levels = append(levels, rung.LevelKey())
+		}
+	}
+	return levels
 }
 
 // EntryTypesOn answers the type keys an entry of shape on level is offered, in order, or nil where

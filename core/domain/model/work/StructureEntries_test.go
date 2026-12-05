@@ -252,3 +252,40 @@ func TestAnEntrysFieldsAndTypesAreReadByItsLevel(t *testing.T) {
 		}
 	}
 }
+
+// A type stands on every level of its shape that offers it, not only on the shape's system level:
+// a level that names no types offers each one no other level of its shape names (§3.5a).
+func TestATypeStandsOnTheLevelsOfItsShapeThatOfferIt(t *testing.T) {
+	values := StructureValues{
+		Levels: []Level{{Type: ItemTask, Key: "task", Board: true}, {Type: ItemTask, Key: "log_entry"}, {Type: ItemWorkPackage}},
+		EntryTypes: map[ItemType][]string{
+			ItemTask: {"task", "deliverable"}, "log_entry": {"raid_item", "risk"},
+		},
+	}
+	offered := NewOffered(testBound(), EffectiveStructure{Values: values})
+	for _, tc := range []struct {
+		shape  ItemType
+		key    string
+		levels []string
+	}{
+		{ItemTask, "deliverable", []string{"task"}},
+		{ItemTask, "risk", []string{"log_entry"}},
+		{ItemTask, "issue", nil},
+		{ItemWorkPackage, "work_package", []string{"work_package"}},
+		{ItemActivity, "activity", []string{"activity"}},
+	} {
+		if got := offered.LevelsOfType(tc.shape, tc.key); !slices.Equal(got, tc.levels) {
+			t.Errorf("%s stands on %v, want %v", tc.key, got, tc.levels)
+		}
+	}
+	open := NewOffered(testBound(), EffectiveStructure{Values: StructureValues{
+		Levels:     []Level{{Type: ItemTask, Key: "task"}, {Type: ItemTask, Key: "log_entry"}},
+		EntryTypes: map[ItemType][]string{"log_entry": {"risk"}},
+	}})
+	if got := open.LevelsOfType(ItemTask, "risk"); !slices.Equal(got, []string{"log_entry"}) {
+		t.Errorf("a type another level names stands on %v", got)
+	}
+	if got := open.LevelsOfType(ItemTask, "chore"); !slices.Equal(got, []string{"task"}) {
+		t.Errorf("a type no level names stands on %v", got)
+	}
+}

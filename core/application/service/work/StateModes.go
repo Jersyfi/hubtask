@@ -5,7 +5,6 @@ package work
 
 import (
 	"context"
-	"slices"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -68,8 +67,9 @@ func (s StateModes) Of(ctx context.Context, collection domain.Container) (domain
 	return task, modes, nil
 }
 
-// offered is the live types usable in the collection's hub that its structure offers on their
-// level; a level the structure leaves open offers every one.
+// offered is the live types usable in the collection's hub that its structure offers on any level
+// of their shape - a level of the workspace's own as much as the system level; a level the
+// structure leaves open offers every one.
 func (s StateModes) offered(ctx context.Context, collection domain.Container) ([]domain.EntryType, error) {
 	var rows []domain.EntryType
 	if s.EntryTypes != nil {
@@ -79,20 +79,20 @@ func (s StateModes) offered(ctx context.Context, collection domain.Container) ([
 		}
 	}
 	all := domain.NewEntryTypes(rows).Within(collection.ParentID)
-	offer := entryOffer{}
+	var offered *domain.Offered
 	if s.Entries.Wired() {
-		offered, err := s.Entries.offeredIn(ctx, collection)
+		read, err := s.Entries.offeredIn(ctx, collection)
 		if err != nil {
 			return nil, err
 		}
-		offer = entryOffer{offered: offered, wired: true}
+		offered = &read
 	}
 	var types []domain.EntryType
 	for _, entryType := range all {
 		if entryType.IsArchived() {
 			continue
 		}
-		if keys := offer.entryTypesOn(entryType.Level, ""); keys != nil && !slices.Contains(keys, entryType.Key) {
+		if offered != nil && len(offered.LevelsOfType(entryType.Level, entryType.Key)) == 0 {
 			continue
 		}
 		types = append(types, entryType)
