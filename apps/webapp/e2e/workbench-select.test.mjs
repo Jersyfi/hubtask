@@ -179,6 +179,16 @@ test('Select: letters typed in a run on a closed field find one label, and Enter
     assert.equal((await country.textContent()).trim(), 'Malta');
     await page.locator('.host').getByRole('textbox', { name: 'Note' }).press('Enter');
     assert.equal(await page.locator('.host [data-saved]').innerText(), 'malta', 'the form did not save the chosen value');
+
+    // Enter that ends an input method's composition in the filter chooses nothing.
+    await country.click();
+    const filter = page.getByRole('combobox', { name: 'Filter Country' });
+    await filter.waitFor();
+    await page.keyboard.type('swe');
+    await filter.evaluate((node) => node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, isComposing: true, bubbles: true, cancelable: true })));
+    assert.equal(await page.getByRole('listbox', { name: 'Country' }).isVisible(), true, 'Enter in a composition closed the list');
+    assert.equal((await country.textContent()).trim(), 'Malta', 'Enter in a composition chose');
+    await page.keyboard.press('Escape');
   } finally {
     await browser.close();
     await server.close();

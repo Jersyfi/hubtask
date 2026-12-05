@@ -146,7 +146,9 @@
   }
 
   function onKeydown(event: KeyboardEvent): void {
-    if (unavailable) return;
+    // An input method's keys - Enter ends its composition - are its own (keyCode 229 where a
+    // browser has ended it already).
+    if (unavailable || event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Enter') {
       if (!isOpen) return;
       // The choice lands, and the form around the field is not asked to submit.

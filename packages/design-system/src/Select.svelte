@@ -219,6 +219,8 @@
 
   /** The keys of the open list, from the field, the filter or the sheet's list alike. */
   function onListKeydown(event: KeyboardEvent): void {
+    // An input method's keys in the filter - Enter ends its composition - are its own.
+    if (event.isComposing || event.keyCode === 229) return;
     const isFilter = event.currentTarget === filterBox;
     if (event.key === 'Tab') {
       // Focus goes on from the field, as from a native one; the list closes without choosing.

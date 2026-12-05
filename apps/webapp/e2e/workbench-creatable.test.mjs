@@ -172,3 +172,11 @@ test('CreatableSelect keeps a name typed and left, and shows "none" as a placeho
   await page.keyboard.press('Escape');
   assert.equal(await open.inputValue(), '');
 }));
+
+test('CreatableSelect: Enter that ends an input method composition chooses nothing, in chromium', { timeout: 2 * 60_000 }, () => resting(async ({ field, chosen, list }) => {
+  await field.fill('Op');
+  await list.waitFor();
+  await field.evaluate((node) => node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, isComposing: true, bubbles: true, cancelable: true })));
+  assert.equal(await list.isVisible(), true, 'Enter in a composition closed the list');
+  assert.equal(await chosen.innerText(), 'g-design', 'Enter in a composition chose');
+}));
