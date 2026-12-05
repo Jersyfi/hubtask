@@ -668,6 +668,12 @@ ModuleOption:
     source: { $ref: "#/components/schemas/SettingSource" }
     locked_by: { $ref: "#/components/schemas/SettingSource" }
     locked_by_person: { type: string, format: uuid }
+    storable:
+      type: array
+      items: { $ref: "#/components/schemas/ModuleOptionValue" }
+      description: >
+        The values the place may store under what the levels above leave: none where one of them
+        locked it, OFF alone where one switched it off. Absent for a flag.
 ModuleOptionList:
   type: object
   required: [data]
