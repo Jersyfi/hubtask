@@ -42,7 +42,8 @@ const CARD_TARGET = {
 
 /**
  * The board opened and live, as a person sees it: drawn, and its title says it is saved (or read only).
- * `held`: the socket answers only once it settles, and the walk goes on while the board says it is connecting.
+ * `held`: the socket answers only once it settles, and the walk goes on while the board says it is connecting;
+ * `'down'`: the socket is closed at once, as a lost network.
  */
 async function open(browser, { writable = true, elements = ELEMENTS, held = undefined } = {}) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
@@ -50,7 +51,8 @@ async function open(browser, { writable = true, elements = ELEMENTS, held = unde
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.onMessage(() => {});
     const answer = () => { ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0])); };
-    if (held) void held.then(answer);
+    if (held === 'down') ws.close();
+    else if (held) void held.then(answer);
     else answer();
   });
   await context.unroute('**/api/v1/**');
@@ -571,6 +573,25 @@ test('chromium: before the live document arrives a writer\'s board stays the sav
   assert.deepEqual(kept.map((e) => e.id).sort(), ['s1', 't1'], 'the save holds an object put before the live document arrived');
   assert.equal(kept.find((e) => e.id === 's1')?.locked, true);
   assert.equal(kept.find((e) => e.id === 's1')?.x, 0, 'the save holds the arrow\'s move from before');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a writer\'s board that cannot connect says why a change waits in the title\'s words: not connected (§3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved } = await open(browser, { held: 'down' });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Not connected'), null, { timeout: 10_000 });
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  await canvas.locator('g.object.chosen[data-id=s1]').waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Shift+F10');
+  const menu = page.getByRole('menu');
+  await menu.getByRole('menuitem', { name: /Lock in place/u }).waitFor({ timeout: 5_000 });
+  assert.equal((await menu.getByRole('menuitem').first().textContent()).trim(), 'Not connected – trying again.', 'the menu does not give the title\'s reason');
+  assert.equal(await menu.getByText('Connecting…').count(), 0, 'the menu says it connects while the title says it is not connected');
+  await page.keyboard.press('Escape');
+  assert.equal(saved.length, 0);
   assert.deepEqual(failures, []);
 });
 

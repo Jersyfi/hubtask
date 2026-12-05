@@ -144,10 +144,15 @@ export class BoardStore {
     return this.writable && !this.isLive;
   }
 
-  /** Why a change waits while connecting, a message code: the words the title island says then. */
+  /**
+   * Why a change waits while connecting, a message code: the title island's sentence for the
+   * connection's state. Where the title counts unsent changes instead, it is the connection's state.
+   */
   get connectingReason(): string | undefined {
     if (!this.isConnecting) return undefined;
-    return isLiveUnreachable(this.status, this.failedAttempts, stream.state) ? 'app.whiteboards.status_unreachable' : 'app.whiteboards.status_connecting';
+    if (this.status === 'refused') return 'app.whiteboards.status_refused';
+    if (isLiveUnreachable(this.status, this.failedAttempts, stream.state)) return 'app.whiteboards.status_unreachable';
+    return this.status === 'offline' ? 'app.whiteboards.status_offline' : 'app.whiteboards.status_connecting';
   }
 
   canUndo = $state(false);
