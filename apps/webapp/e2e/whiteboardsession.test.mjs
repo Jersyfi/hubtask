@@ -422,6 +422,9 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   assert.deepEqual(offered.filter((id) => /^text\.(bold|italic|list|align)$/u.test(id)), [], `a covered note's bar offers marks on its words: ${offered.join(', ')}`);
   await moderator.keyboard.press('ControlOrMeta+c');
   await moderator.getByText('Covered notes of others were left out.', { exact: false }).first().waitFor({ timeout: 5_000 });
+  // An information, not a success: the toast's neutral tone, said once.
+  assert.equal(await moderator.locator('.toast[data-tone=info]', { hasText: 'Copy again after Reveal to include them.' }).count(), 1, 'the copy\'s note is not one information');
+  assert.equal(await moderator.locator('.toast', { hasText: 'Covered notes of others were left out.' }).count(), 1, 'the copy\'s note stands twice');
   // Nothing was copied, so no count is said: the note that covered ones were left out speaks alone.
   assert.equal(await moderator.getByRole('status').filter({ hasText: 'copied. Paste' }).count(), 0, 'a copy of nothing announced a count');
   await moderator.waitForFunction(async () => (await navigator.clipboard.readText()).includes('hubtask.whiteboard'), null, { timeout: 5_000 });

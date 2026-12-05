@@ -2119,7 +2119,7 @@ export class BoardStore {
   copied(ids: readonly string[]): Copied {
     const elements = this.#cloneable();
     const copied = copy(elements, ids, this.covered);
-    if (copy(elements, ids).elements.length > copied.elements.length) toast.show({ text: t('app.whiteboards.covered_left_out') });
+    if (copy(elements, ids).elements.length > copied.elements.length) toast.show({ text: t('app.whiteboards.covered_left_out'), tone: 'info' });
     return copied;
   }
 
