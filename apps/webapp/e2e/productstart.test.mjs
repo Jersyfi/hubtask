@@ -23,6 +23,15 @@ const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
 test.after(() => served.close());
 
+/**
+ * The hub's plan, once the workspace has taken its part: the bundle sheet folds the workflow it adds
+ * under *Everything it adds*, opened to read it.
+ */
+async function seesTheWorkflow(dialog) {
+  await dialog.getByRole('button', { name: /^Everything it adds \(/u }).click({ timeout: 10_000 });
+  await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 5_000 });
+}
+
 const NEW_HUB = '01a0e2e0-0000-7000-8000-0000000004d1';
 const template = (key, modules) => ({
   key, version: 1, name: key, origin: 'HUBTASK', provenance: `${key}@1`, created_at: '2026-09-01T00:00:00Z',
@@ -404,7 +413,7 @@ test('chromium: a template the workspace has not taken is planned for the worksp
   await dialog.locator('[data-template-workspace-first]').waitFor({ timeout: 15_000 });
   await dialog.getByRole('button', { name: 'Take template' }).click();
   await dialog.locator('[data-template-workspace-first]').waitFor({ state: 'detached', timeout: 10_000 });
-  await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+  await seesTheWorkflow(dialog);
   assert.deepEqual(applied, [''], 'the workspace part was not applied first, alone');
   assert.deepEqual(plans, [NEW_HUB, '', NEW_HUB], 'the plans were not hub, workspace, hub');
   assert.deepEqual(failures, []);
@@ -466,7 +475,7 @@ test('chromium: a template the workspace has not taken is planned for the worksp
   await dialog.locator('[data-template-workspace-first]').waitFor({ timeout: 15_000 });
   await dialog.getByRole('button', { name: 'Take template' }).click();
   await dialog.locator('[data-template-workspace-first]').waitFor({ state: 'detached', timeout: 10_000 });
-  await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+  await seesTheWorkflow(dialog);
   assert.deepEqual(applied, [''], 'the workspace part was not applied first, alone');
   assert.deepEqual(plans, ['', NEW_HUB], 'the plans were not workspace, then hub');
   assert.deepEqual(failures, []);
