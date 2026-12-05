@@ -4691,7 +4691,8 @@ func run() error {
 								Bucket: rest.CredentialBucket(
 									cfg.RateLimit.AnonymousPerMinute,
 									cfg.RateLimit.TokenPerMinute,
-									cfg.RateLimit.Burst),
+									cfg.RateLimit.Burst,
+									cfg.RateLimit.TokenDepth()),
 								// The auth bucket (T-02): stricter than the anonymous budget, on the
 								// three routes where a credential is guessed rather than presented.
 								// In front of the ledger and the Argon2id work, so a fast guesser is
@@ -4740,7 +4741,7 @@ func run() error {
 															// engaging only where one is configured.
 															Limiter: limiter, Signals: metrics,
 															Level:  "token",
-															Bucket: rest.OverrideBucket(cfg.RateLimit.Burst),
+															Bucket: rest.OverrideBucket(cfg.RateLimit.TokenDepth()),
 															Next: rest.Limited{
 																Limiter: limiter, Signals: metrics,
 																Level: "tenant",

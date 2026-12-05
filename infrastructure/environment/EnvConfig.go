@@ -124,11 +124,9 @@ func (e *EnvConfig) Load() (env.Config, error) {
 			// Zero is no workspace wall, single mode's default.
 			TenantPerMinute: getInt("HUBTASK_RATE_LIMIT_TENANT_PER_MINUTE", tenantRate),
 			AuthPerMinute:   getInt("HUBTASK_RATE_LIMIT_AUTH_PER_MINUTE", 10),
-			// Sixty, because a browser opening a page *is* a burst: it does not pace itself, and
-			// the product's own first paint of a cold entry page is 24 requests (F9 brought it
-			// down from 38). At 20 two of them were answered 429 and retried, which works and is
-			// slower for no gain — the minute's budget above is what bounds a caller, and the
-			// burst only decides whether an honest client's first screen stutters.
+			// The depth of an address's, a sign-in's, a public form's and a feed's bucket. A
+			// signed-in page load (74 to 104 requests at 13 hubs) spends the token's own depth,
+			// RateLimitConfig.TokenDepth, so this stays the sign-in's guessing bound.
 			Burst: getInt("HUBTASK_RATE_LIMIT_BURST", 60),
 			// Zero takes the default, RateLimitConfig.TenantDepth.
 			TenantBurst: getInt("HUBTASK_RATE_LIMIT_TENANT_BURST", 0),

@@ -481,7 +481,8 @@ type RateLimitConfig struct {
 	// AuthPerMinute covers login, password reset, and invitation - the endpoints where guessing
 	// pays off.
 	AuthPerMinute int
-	// Burst is how much of the budget may be spent at once.
+	// Burst is how much of the budget may be spent at once by an address, a sign-in, a public form
+	// or a feed. A signed-in token's depth is TokenDepth.
 	Burst int
 	// TenantBurst is how much of the workspace's budget may be spent at once. Zero takes
 	// TenantDepth's default: the workspace's bucket is shared by everyone in it, so the depth of
@@ -490,14 +491,22 @@ type RateLimitConfig struct {
 }
 
 // TenantDepth is the depth of the workspace's bucket: TenantBurst where set, otherwise half the
-// minute's budget, and never less than one person's Burst. Half: fifty people opening a cold page
-// at the same moment (24 requests each) fit in the default 3000, and the minute's budget still
-// bounds what one workspace takes from the others.
+// minute's budget, and never less than one person's Burst. Half: about fifteen people opening a
+// page at the same moment (about 95 requests each at 13 hubs) fit in the default 1,500, and the
+// minute's budget still bounds what one workspace takes from the others.
 func (r RateLimitConfig) TenantDepth() int {
 	if r.TenantBurst > 0 {
 		return r.TenantBurst
 	}
 	return max(r.TenantPerMinute/2, r.Burst)
+}
+
+// TokenDepth is the depth of a signed-in token's bucket: a third of its minute, never less than
+// Burst. A page load is 74 to 104 requests at 13 hubs, more than Burst; the token's minute still
+// bounds a misused token. Burst stays the sign-in's depth, where a deeper bucket would let one
+// address try more passwords at once.
+func (r RateLimitConfig) TokenDepth() int {
+	return max(r.TokenPerMinute/3, r.Burst)
 }
 
 // LoadShedConfig is the admission threshold of observability-reliability.md §6: above so many

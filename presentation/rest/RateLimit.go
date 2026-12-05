@@ -213,12 +213,15 @@ func writeRateLimitHeaders(w http.ResponseWriter, decision Decision) {
 // The two carry different budgets: an anonymous caller is a stranger, a token is somebody the
 // installation knows (multi-tenancy.md §4).
 //
+// A token's bucket is tokenDepth deep, so a page load passes at once; an address's stays burst
+// deep (RateLimitConfig.TokenDepth).
+//
 // The credential is fingerprinted rather than used as the key. The map ends up in a heap dump,
 // and a heap dump with live tokens in it is a second incident on top of the first (rule 10).
-func CredentialBucket(anonymousPerMinute, tokenPerMinute, burst int) func(*http.Request) Bucket {
+func CredentialBucket(anonymousPerMinute, tokenPerMinute, burst, tokenDepth int) func(*http.Request) Bucket {
 	return func(r *http.Request) Bucket {
 		if credential, err := bearerCredential(r); err == nil && credential != "" {
-			return Bucket{Key: "t" + fingerprint(credential), Limit: tokenPerMinute, Burst: burst}
+			return Bucket{Key: "t" + fingerprint(credential), Limit: tokenPerMinute, Burst: tokenDepth}
 		}
 		return Bucket{Key: "a" + ClientAddress(r), Limit: anonymousPerMinute, Burst: burst}
 	}
