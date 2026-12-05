@@ -61,6 +61,16 @@ test('a type takes its own level and its own workflow, not the collection\'s', (
   assert.equal(typeLevelIn(list, 'col', 'hub', undefined, undefined, 'risk'), undefined, 'the levels unread');
 });
 
+// UC-WRK-05 check 11: the server leaves an archived type out of `state_modes`, and a type no level
+// offers any more; an entry of it on the board level still stands in a column, as its head says.
+test('a type the server does not list keeps the collection\'s level on the board level', () => {
+  const list = { data: [{ key: 'risks', published: shape }], scheme: [{ container_id: 'hub', entry_type: 'issue', workflow: 'risks' }] } as unknown as WorkflowList;
+  const modes = { task: 'COLUMNS' } as const;
+  assert.equal(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'deliverable', true), undefined, 'the collection\'s columns');
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'deliverable', false), { mode: 'NONE', workflow: undefined }, 'off the board level a list');
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'WORKFLOW', 'issue', true), { mode: 'WORKFLOW', workflow: shape }, 'under the collection\'s workflow its own');
+});
+
 test('places an entry and knows which status completes (D-02)', () => {
   assert.equal(standing(shape, null, false), 'todo');
   assert.equal(standing(shape, null, true), 'done');

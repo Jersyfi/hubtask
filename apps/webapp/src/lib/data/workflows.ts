@@ -40,9 +40,11 @@ export function workflowFor(
 
 /**
  * An entry type's own level and workflow in a collection (UC-WRK-05 check 11): the server's answer
- * per type, else - a type it does not list - its own workflow where one runs, else a list. Under a
- * workflow the type's own shape comes along, never another type's. Undefined while the levels are
- * unread, and where the type takes the collection's own level without a workflow.
+ * per type, else - a type it does not list, an archived one or one no level offers any more - the
+ * collection's on the board level, as the entry's head reads it, and elsewhere its own workflow
+ * where one runs, else a list. Under a workflow the type's own shape comes along, never another
+ * type's. Undefined while the levels are unread, and where the type takes the collection's own
+ * level without a workflow.
  */
 export function typeLevelIn(
   list: WorkflowList | undefined,
@@ -51,10 +53,11 @@ export function typeLevelIn(
   modes: Readonly<Record<string, StateMode>> | undefined,
   collectionMode: StateMode | undefined,
   entryType: string,
+  isOnBoardLevel = false,
 ): { readonly mode: StateMode; readonly workflow: WorkflowShape | undefined } | undefined {
   if (!modes) return undefined;
   const own = workflowFor(list, collectionId, hubId, entryType)?.published ?? undefined;
-  const mode = modes[entryType] ?? (own ? 'WORKFLOW' : 'NONE');
+  const mode = modes[entryType] ?? (isOnBoardLevel && collectionMode ? collectionMode : own ? 'WORKFLOW' : 'NONE');
   if (mode === collectionMode && mode !== 'WORKFLOW') return undefined;
   return { mode, workflow: mode === 'WORKFLOW' ? own : undefined };
 }

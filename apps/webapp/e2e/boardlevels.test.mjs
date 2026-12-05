@@ -394,14 +394,18 @@ const RISKS = {
   },
 };
 
-for (const { level, modes, types, statuses } of [
-  { level: 'COLUMNS', modes: { task: 'COLUMNS', risk: 'WORKFLOW', raid_item: 'NONE' }, types: { [ITEMS[1].id]: 'risk', [ITEMS[2].id]: 'issue', [ITEMS[3].id]: 'raid_item' }, statuses: {} },
+// An entry whose type the server leaves out of `state_modes` - archived, or no level offers it any
+// more - and that stands on the board level keeps the collection's columns, as its head reads it,
+// although a workflow is mapped to its type (`archived`).
+for (const { level, modes, types, statuses, archived = [] } of [
+  { level: 'COLUMNS', modes: { task: 'COLUMNS', risk: 'WORKFLOW', raid_item: 'NONE' }, types: { [ITEMS[1].id]: 'risk', [ITEMS[2].id]: 'issue', [ITEMS[3].id]: 'raid_item' }, statuses: {}, archived: ['issue'] },
   { level: 'WORKFLOW', modes: { task: 'WORKFLOW', deliverable: 'WORKFLOW', risk: 'WORKFLOW' }, types: { [ITEMS[0].id]: 'deliverable', [ITEMS[1].id]: 'risk' }, statuses: { [ITEMS[0].id]: 'planned' } },
 ]) {
   test(`chromium: ${level === 'COLUMNS' ? 'L1' : 'L2'} with entries of another level - each list chip reads the entry's head and offers its type's steps`, async (t) => {
     const browser = await sharedChromium(t);
     const flows = { deliverable: PHASES, risk: RISKS, issue: RISKS };
-    const statusOf = (id) => statuses[id] ?? (flows[types[id]] ? 'identified' : null);
+    const flowOf = (id) => (archived.includes(types[id]) ? undefined : flows[types[id] ?? 'task']);
+    const statusOf = (id) => statuses[id] ?? (flowOf(id) ? 'identified' : null);
     const answer = (request, path) => {
       if (request.method() !== 'GET') return undefined;
       if (path === `/containers/${COLLECTION.id}`) return { json: { ...COLLECTION, state_mode: level, state_modes: modes } };
@@ -410,7 +414,7 @@ for (const { level, modes, types, statuses } of [
       }
       const steps = path.match(/^\/items\/([^/]+)\/steps$/);
       if (!steps) return undefined;
-      const flow = flows[types[steps[1]] ?? 'task'];
+      const flow = flowOf(steps[1]);
       if (flow) {
         const from = statusOf(steps[1]);
         const out = flow.published.steps.filter((step) => step.from.length === 0 || step.from.includes(from));
@@ -419,9 +423,9 @@ for (const { level, modes, types, statuses } of [
       if (types[steps[1]] === 'raid_item') return { json: { state_mode: 'NONE', workflow: null, status: null, steps: [], blocked: [], done_route: [], by_default: true, may_design: false } };
       return { json: { state_mode: 'COLUMNS', columns: BUCKETS.map((each) => ({ id: each.id, name: each.name, completes: each.is_done_bucket })), column_id: BUCKETS[0].id, workflow: null, status: null, steps: [], blocked: [], done_route: [], by_default: true, may_design: false } };
     };
-    const offLevel = Object.keys(types).filter((id) => types[id] !== 'deliverable');
+    const offLevel = Object.keys(types).filter((id) => types[id] !== 'deliverable' && !archived.includes(types[id]));
     const placedStatuses = Object.fromEntries(Object.keys(types).map((id) => [id, statusOf(id)]));
-    const { page, context } = await at(browser, level, { workflowsOn: true, answer, types, statuses: placedStatuses, columnless: offLevel });
+    const { page, context, entries } = await at(browser, level, { workflowsOn: true, answer, types, statuses: placedStatuses, columnless: offLevel });
     t.after(() => context.close());
     for (const item of level === 'COLUMNS' ? ITEMS.slice(0, 4) : ITEMS.filter((each) => types[each.id])) {
       const chip = page.locator(`[data-row="${item.id}"] [data-state-chip]`);
@@ -432,7 +436,8 @@ for (const { level, modes, types, statuses } of [
       }
       await chip.waitFor({ timeout: 15_000 });
       const listed = (await chip.textContent())?.trim();
-      const flow = flows[types[item.id] ?? 'task'];
+      const flow = flowOf(item.id);
+      if (archived.includes(types[item.id])) assert.equal(listed, BUCKETS.find((each) => each.id === entries.find((entry) => entry.id === item.id)?.bucket_id)?.name, `${types[item.id]}: an archived type on the board level reads ${listed}, not its column`);
       if (flow) {
         assert.equal(listed, flow.published.statuses.find((each) => each.key === statusOf(item.id))?.name, `${types[item.id]}: the chip reads ${listed}`);
         await chip.click();

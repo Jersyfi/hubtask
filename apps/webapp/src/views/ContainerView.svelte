@@ -314,9 +314,12 @@
     container?.type === 'COLLECTION' ? boardShapeIn(workflows.list, container.id, container.parent_id ?? undefined) : undefined,
   );
   /** An entry type's own level and workflow (build-plan §5): the server answers it per type. */
-  function levelOfType(entryType: string) {
+  /** The ladder's board level, whose entries stand in the collection's columns. */
+  const boardRung = $derived((container?.structure?.settings.ladder ?? []).find((rung) => rung.board)?.key);
+  function levelOfType(entryType: string, entryLevel?: string | null) {
     if (!container) return undefined;
-    return typeLevelIn(workflows.list, container.id, container.parent_id ?? undefined, stateModes, stateMode, entryType);
+    const isOnBoardLevel = entryLevel === undefined || entryLevel === null || boardRung === undefined || entryLevel === boardRung;
+    return typeLevelIn(workflows.list, container.id, container.parent_id ?? undefined, stateModes, stateMode, entryType, isOnBoardLevel);
   }
 
   /** What this collection offers: the installation's answers, narrowed to its structure in force. */
@@ -1271,7 +1274,7 @@
     container?.type === 'COLLECTION' && boardTypes && boardTypes.length > 0 ? (boardShapeIn(workflows.list, container.id, container.parent_id ?? undefined, boardTypes) ?? boardShape) : boardShape,
   );
   /** The level the collection's columns carry, named for the board that has none of its own. */
-  const columnsCarry = $derived(boardColumns.ownsColumns ? undefined : looks.get((container?.structure?.settings.ladder ?? []).find((rung) => rung.board)?.key ?? '')?.plural);
+  const columnsCarry = $derived(boardColumns.ownsColumns ? undefined : looks.get(boardRung ?? '')?.plural);
   /** A grouping's words: the client's own, the parent by its level, a level further up by its name. */
   /** Lanes by the parent or a level further up (UC-WRK-49 check 2), and that level where the shown one has it above. */
   const isLaneByLevel = $derived(lanesBy === 'parent' || lanesBy.startsWith('ancestor.'));

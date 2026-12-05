@@ -112,7 +112,7 @@ test('the board’s start is the ladder’s dialog, not a panel of its own (D-4)
 test('a row’s and a card’s state chip follow its entry type’s own level, as the server answers it per type (L-5)', () => {
   const view = sources.find(({ path }) => path === 'views/ContainerView.svelte')?.text ?? '';
   // From the collection's own read: the replica's record carries no level (it drew Keine Spalte).
-  assert.match(view, /typeLevelIn\(workflows\.list, container\.id, container\.parent_id \?\? undefined, stateModes, stateMode, entryType\)/u);
+  assert.match(view, /typeLevelIn\(workflows\.list, container\.id, container\.parent_id \?\? undefined, stateModes, stateMode, entryType, isOnBoardLevel\)/u);
   assert.match(view, /containers\.levelOf\(wanted, \(level, byType\) => \{/u);
   assert.equal((view.match(/\{levelOfType\}/gu) ?? []).length, 2, 'the list and the board both receive it');
   const list = sources.find(({ path }) => path === 'lib/entries/EntryList.svelte')?.text ?? '';
