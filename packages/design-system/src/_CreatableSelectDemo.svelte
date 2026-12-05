@@ -5,7 +5,7 @@
   import CreatableSelect from './CreatableSelect.svelte';
   import Stack from './Stack.svelte';
 
-  const { mode = 'resting' }: { mode?: 'resting' | 'refused' | 'form' } = $props();
+  const { mode = 'resting' }: { mode?: 'resting' | 'refused' | 'form' | 'open' } = $props();
 
   const groups = [
     { value: 'g-design', label: 'Design' },
@@ -13,7 +13,10 @@
     { value: 'g-support', label: 'Support desk' },
   ];
 
-  let value = $state('g-design');
+  // An option with an empty value is the answer "none": the field shows it as its placeholder.
+  const options = mode === 'open' ? [{ value: '', label: 'Not now' }, ...groups] : groups;
+
+  let value = $state(mode === 'open' ? '' : 'g-design');
   let created = $state<string | undefined>();
   let submitted = $state('');
 
@@ -48,7 +51,7 @@
   <Stack gap="300" class="form">
     <CreatableSelect
       label="Group"
-      options={groups}
+      {options}
       bind:value
       bind:created
       {createLabel}

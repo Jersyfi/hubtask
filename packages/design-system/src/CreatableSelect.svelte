@@ -8,9 +8,11 @@
   // is, so Enter never creates by accident.
   //
   // A new name is not made here. The field holds it, marked new, and the caller makes it with the
-  // form it belongs to, so a cancelled form leaves nothing behind. `Escape` closes the list first,
-  // then puts back what the field held before typing, and only then reaches the dialog (layers.ts).
-  // Enter in the open list chooses and never submits the form around it.
+  // form it belongs to, so a cancelled form leaves nothing behind. A name typed and left - Tab, a
+  // press elsewhere, the form's own button - is kept as if chosen (`keptOf`). `Escape` closes the
+  // list first, then puts back what the field held before typing, and only then reaches the dialog
+  // (layers.ts). Enter in the open list chooses and never submits the form around it. An option
+  // with an empty value is the answer "none": the empty field shows its label as the placeholder.
 
   import Badge from './Badge.svelte';
   import Field from './_Field.svelte';
@@ -18,7 +20,7 @@
   import type { ControlSize, Disableable } from './control.ts';
   import { openOverlay } from './overlay.ts';
   import { scrollEdges } from './scrollEdges.ts';
-  import { creatableRowsOf, isRowChoosable, moveInEditable, type CreatableChoice, type EditableRow, type Option } from './select.ts';
+  import { creatableRowsOf, isRowChoosable, keptOf, moveInEditable, type CreatableChoice, type EditableRow, type Option } from './select.ts';
 
   interface Props extends Disableable {
     label: string;
@@ -71,8 +73,10 @@
   const listId = `${uid}-list`;
   const unavailable = $derived(disabledReason !== undefined);
 
+  /** The answer "none", shown as the empty field's placeholder rather than as text one types after. */
+  const noneLabel = $derived(options.find((option) => option.value === '')?.label);
   /** What the field says while nobody types: the new name, or the chosen option's label. */
-  const committed = $derived(created ?? options.find((option) => option.value === value)?.label ?? '');
+  const committed = $derived(created ?? (value === '' ? '' : (options.find((option) => option.value === value)?.label ?? '')));
 
   /** What the field shows: what it holds, until the person types. */
   let text = $derived(committed);
@@ -108,6 +112,15 @@
   function restore(): void {
     isTyping = false;
     text = committed;
+  }
+
+  /** Focus leaves with typed text: the name is kept, unless the caller's rule refuses it - then it stays typed, its reason beside it. */
+  function leave(): void {
+    close();
+    if (!isTyping) return;
+    const kept = keptOf(options, text, locale, refusalOf);
+    if (kept && isRowChoosable(kept)) choose(kept);
+    else if (kept === undefined) restore();
   }
 
   function choose(row: EditableRow | undefined): void {
@@ -151,8 +164,7 @@
       return;
     }
     if (event.key === 'Tab') {
-      close();
-      restore();
+      leave();
       return;
     }
     if (!isOpen) {
@@ -197,10 +209,7 @@
       trigger: shell,
       surface,
       placement: { side: 'block-end', align: 'start' },
-      onDismiss: () => {
-        close();
-        restore();
-      },
+      onDismiss: leave,
     });
   });
 </script>
@@ -224,7 +233,7 @@
         autocomplete="off"
         spellcheck="false"
         readonly={unavailable}
-        {placeholder}
+        placeholder={noneLabel ?? placeholder}
         {...data}
         value={text}
         oninput={onInput}
@@ -233,8 +242,7 @@
         onblur={(event) => {
           const to = event.relatedTarget;
           if (to instanceof Node && surface?.contains(to)) return;
-          close();
-          restore();
+          leave();
         }}
       />
       {#if created !== undefined && !isTyping}

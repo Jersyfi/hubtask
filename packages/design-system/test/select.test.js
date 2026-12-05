@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { FILTER_FROM, createOffered, creatableRowsOf, hasFilter, isChoosable, isRowChoosable, moveIn, moveInEditable, opensOn, rowsOf, startOf, typeAhead } from '../src/select.ts';
+import { FILTER_FROM, createOffered, creatableRowsOf, hasFilter, isChoosable, isRowChoosable, keptOf, moveIn, moveInEditable, opensOn, rowsOf, startOf, typeAhead } from '../src/select.ts';
 
 const option = (value, extra = {}) => ({ value, label: value[0].toUpperCase() + value.slice(1), ...extra });
 
@@ -130,6 +130,18 @@ test('the create row stands last, after the matches, and carries the reason it c
   assert.equal(refused.at(-1).disabledReason, 'Too short');
   assert.equal(isRowChoosable(refused.at(-1)), false);
   assert.equal(isRowChoosable(undefined), false);
+});
+
+test('a name typed and left is kept: the option it names, else the new name, never dropped', () => {
+  const options = [{ value: '', label: 'Not now' }, option('design'), option('delivery')];
+  assert.equal(keptOf(options, ''), undefined, 'blank text keeps nothing');
+  assert.equal(keptOf(options, '   '), undefined);
+  assert.equal(keptOf(options, ' DELIVERY ').option.value, 'delivery', 'a case-only match is the option');
+  assert.equal(keptOf(options, 'not now').option.value, '', 'the answer "none" by its label');
+  assert.deepEqual(keptOf(options, '  Ops '), { kind: 'create', text: 'Ops' });
+  const refused = keptOf(options, 'x', undefined, () => 'Too short');
+  assert.equal(refused.disabledReason, 'Too short', 'a refused name is kept with its reason');
+  assert.equal(isRowChoosable(refused), false);
 });
 
 test('in an editable field Home and End move the caret, not the list', () => {

@@ -107,3 +107,68 @@ test('CreatableSelect chooses, or names a new option, by keyboard, in chromium',
     await server.close();
   }
 });
+
+/** The resting story, served and open, for one walk. */
+async function resting(run) {
+  assert.ok(existsSync(join(WORKBENCH, 'index.html')), 'no built workbench: run `make workbench-build` first');
+  const server = await serve(WORKBENCH);
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.goto(`${server.origin}/?story=${STORY}--resting`);
+    const field = page.locator('.host').getByRole('combobox', { name: 'Group' });
+    await field.waitFor();
+    await run({ page, origin: server.origin, field, chosen: page.locator('.host [data-chosen]'), list: page.getByRole('listbox', { name: 'Group' }) });
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+}
+
+test('CreatableSelect keeps a name typed and left, and shows "none" as a placeholder, in chromium', { timeout: 2 * 60_000 }, () => resting(async ({ page, origin, field, chosen, list }) => {
+  // A name typed and left by Tab is kept as the new name, not dropped.
+  await field.fill('Ops');
+  await list.waitFor();
+  await page.keyboard.press('Tab');
+  await list.waitFor({ state: 'detached' });
+  assert.equal(await chosen.innerText(), 'new: Ops', 'Tab dropped the typed name');
+  assert.equal(await field.inputValue(), 'Ops');
+
+  // Typed in another case, left by a press elsewhere: the option it names.
+  await field.fill('delivery');
+  await list.waitFor();
+  await page.mouse.click(1200, 760);
+  await list.waitFor({ state: 'detached' });
+  assert.equal(await chosen.innerText(), 'g-delivery', 'a press elsewhere dropped the typed name');
+  assert.equal(await field.inputValue(), 'Delivery');
+
+  // A name the rule refuses stays typed with its reason; nothing is chosen.
+  await page.goto(`${origin}/?story=${STORY}--refused`);
+  const refused = page.locator('.host').getByRole('combobox', { name: 'Group' });
+  await refused.fill('A name far too long for any group');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator('.host [data-chosen]').innerText(), 'g-design', 'a refused name was taken');
+  assert.equal(await refused.inputValue(), 'A name far too long for any group', 'the refused name was dropped unsaid');
+  assert.equal(await page.locator('.host').getByText('A group name has at most twenty characters.').isVisible(), true, 'the reason left with the focus');
+
+  // The form's button takes the name typed in the open list.
+  await page.goto(`${origin}/?story=${STORY}--in-form`);
+  const inForm = page.locator('.host').getByRole('combobox', { name: 'Group' }).first();
+  await inForm.fill('Ops');
+  await page.locator('.host').getByRole('button', { name: 'Save' }).first().click();
+  assert.equal(await page.locator('.host [data-submitted]').innerText(), 'made “Ops”', 'the button dropped the typed name');
+
+  // "None" is the placeholder, not text: typing starts the name.
+  await page.goto(`${origin}/?story=${STORY}--open`);
+  const open = page.locator('.host').getByRole('combobox', { name: 'Group' });
+  await open.waitFor();
+  assert.equal(await open.inputValue(), '', 'the answer "none" stands as text');
+  assert.equal(await open.getAttribute('placeholder'), 'Not now');
+  await open.click();
+  await page.keyboard.type('Ops');
+  assert.equal(await open.inputValue(), 'Ops');
+  assert.deepEqual(await page.getByRole('listbox', { name: 'Group' }).getByRole('option').allInnerTexts(), ['Create “Ops”']);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  assert.equal(await open.inputValue(), '');
+}));
