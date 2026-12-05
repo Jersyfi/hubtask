@@ -355,14 +355,17 @@
       choosable: string[];
     };
     untrack(() => {
-      drawLayout(openingLayout({
+      const opening = openingLayout({
         store: deviceStore(),
         accountId: account,
         collectionId: wanted,
         offered: read.views?.offered ?? [],
         preferred: read.views?.default,
         drawable: read.choosable,
-      }));
+      });
+      // An open saved view keeps its own layout drawn: the opening one is what its end returns to.
+      if (currentView && currentView.layout !== 'TIMELINE') chosenLayout = opening;
+      else drawLayout(opening);
     });
   });
 

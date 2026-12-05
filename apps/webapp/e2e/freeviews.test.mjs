@@ -16,7 +16,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
-import { ACCOUNT, GROCERIES, GROCERY_ITEMS, MANIFEST, PAGE, resetGroceries } from './fixture.mjs';
+import { ACCOUNT, COLLECTION, GROCERIES, GROCERY_ITEMS, MANIFEST, PAGE, resetGroceries } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
 import { chosenLabel } from './choose.mjs';
 
@@ -171,6 +171,28 @@ test('chromium: an entry opened beside a saved view keeps the view, and closing 
   await page.getByRole('complementary', { name: 'apples' }).waitFor({ state: 'hidden', timeout: 5_000 });
   assert.equal(new URL(page.url()).search, `?view=${view.id}`, 'closing the pane left the view');
   assert.equal(await tab.getAttribute('aria-current'), 'page');
+  assert.deepEqual(errors(), []);
+});
+
+// A board's saved view is drawn as a board however the address reaches it: by a link opened
+// fresh, and by a move inside the app from another collection - never as the device's list.
+test('chromium: a saved board opened by a deep link or a move from another collection draws as a board', async (t) => {
+  const view = { ...heldView(5, 'Round by done', 'COLLECTION', GROCERIES.id), grouping: { field: 'is_completed' } };
+  const { page, bar, errors } = await plainList(t, { held: [view], columns: columnsServer('NONE') });
+  const isBoard = async (how) => {
+    await bar.getByRole('link', { name: 'Round by done' }).waitFor({ timeout: 10_000 });
+    for (const name of ['Open', 'Done']) await page.getByRole('region', { name, exact: true }).waitFor({ timeout: 5_000 }).catch(() => assert.fail(`${how}: the board's ${name} is not drawn`));
+    assert.equal(await page.getByRole('link', { name: 'apples' }).first().isVisible(), true, `${how}: the board holds no entries`);
+  };
+  await page.goto(`${served.origin}/collections/${GROCERIES.id}?view=${view.id}`);
+  await isBoard('a deep link');
+  await page.goto(`${served.origin}/collections/${COLLECTION.id}`);
+  await page.getByRole('main').waitFor();
+  await page.evaluate((path) => {
+    history.pushState(null, '', path);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, `/collections/${GROCERIES.id}?view=${view.id}`);
+  await isBoard('a move inside the app');
   assert.deepEqual(errors(), []);
 });
 
