@@ -425,7 +425,6 @@
     /* design-system-lint-ignore: tracking in em follows the type step it spaces */
     letter-spacing: var(--ls-caps);
     text-transform: uppercase;
-    white-space: nowrap;
   }
 
   .row[aria-current='page'],
