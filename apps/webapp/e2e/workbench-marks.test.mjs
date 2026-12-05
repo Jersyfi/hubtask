@@ -119,6 +119,9 @@ test('chromium: a menu\'s choices are radio and checkbox items, checked, and a c
     await order.waitFor();
     assert.equal(await order.getByRole('menuitemradio').count(), 4);
     assert.equal(await order.getByRole('menuitemradio', { name: 'Your order', checked: true }).count(), 1);
+    // Among a plain item the radio items are a group of their own.
+    assert.equal(await order.getByRole('group').getByRole('menuitemradio').count(), 4);
+    assert.equal(await order.getByRole('group').getByRole('menuitem').count(), 0);
     await order.getByRole('menuitemradio', { name: 'By name' }).click();
     await order.waitFor({ state: 'detached' });
 

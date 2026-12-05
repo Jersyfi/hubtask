@@ -84,6 +84,18 @@
   let opener: Element | null = null;
 
   const labels = $derived(items.map((item) => item.label));
+  /** The items in runs: consecutive radio items form a group where the menu holds other items too. */
+  const runs = $derived.by(() => {
+    const out: { items: { item: MenuItem; index: number }[]; isGroup: boolean }[] = [];
+    items.forEach((item, index) => {
+      const isRadio = item.kind === 'radio';
+      const last = out.at(-1);
+      if (last && last.isGroup === isRadio && !(isRadio && item.hasSeparatorBefore)) last.items.push({ item, index });
+      else out.push({ items: [{ item, index }], isGroup: isRadio });
+    });
+    if (out.length === 1) out[0]!.isGroup = false;
+    return out;
+  });
 
   const triggerProps = $derived({
     'aria-expanded': isOpen,
@@ -175,6 +187,38 @@
   });
 </script>
 
+{#snippet row(item: MenuItem, index: number)}
+  {#if item.hasSeparatorBefore && index > 0}
+    <hr class="separator" />
+  {/if}
+  {@const locked = item.disabledReason !== undefined}
+  <button
+    type="button"
+    class="item"
+    role={menuItemRole(item)}
+    aria-checked={item.kind ? item.checked === true : undefined}
+    data-checkable={item.kind ? '' : undefined}
+    data-destructive={item.isDestructive ? 'true' : undefined}
+    tabindex={index === active ? 0 : -1}
+    aria-disabled={locked ? 'true' : undefined}
+    aria-describedby={[locked ? `${id}-${item.id}-reason` : undefined, item.description ? `${id}-${item.id}-description` : undefined].filter(Boolean).join(' ') || undefined}
+    onclick={() => select(item)}
+    bind:this={rows[item.id]}
+  >
+    {#if item.icon}<Icon name={item.icon} size="sm" />{/if}
+    <span class="label">{item.label}</span>
+    {#if locked}
+      <span class="mark" data-reason-mark="" aria-hidden="true"><Icon name="info" size="sm" /></span>
+    {/if}
+    {#if item.kind === 'checkbox'}
+      <span class="check" aria-hidden="true"><CheckMark density="sm" checked={item.checked === true} isUnavailable={locked} /></span>
+    {:else if item.kind === 'radio'}
+      <span class="check" aria-hidden="true">{#if item.checked}<Icon name="check" size="sm" />{/if}</span>
+    {/if}
+    {#if item.description}<span id={`${id}-${item.id}-description`} class="description">{item.description}</span>{/if}
+  </button>
+{/snippet}
+
 <span class="anchor" bind:this={anchor}>
   {@render trigger(triggerProps)}
 </span>
@@ -205,36 +249,16 @@
     onkeydown={onKeydown}
     {@attach scrollEdges}
   >
-    {#each items as item, index (item.id)}
-      {#if item.hasSeparatorBefore && index > 0}
-        <hr class="separator" />
+    {#each runs as run (run.items[0]?.item.id)}
+      {#if run.isGroup}
+        <!-- A set of radio items among plain ones is a group of its own (APG menu): one is chosen
+             within it, not within the whole menu. -->
+        <div role="group" class="run">
+          {#each run.items as { item, index } (item.id)}{@render row(item, index)}{/each}
+        </div>
+      {:else}
+        {#each run.items as { item, index } (item.id)}{@render row(item, index)}{/each}
       {/if}
-      {@const locked = item.disabledReason !== undefined}
-      <button
-        type="button"
-        class="item"
-        role={menuItemRole(item)}
-        aria-checked={item.kind ? item.checked === true : undefined}
-        data-checkable={item.kind ? '' : undefined}
-        data-destructive={item.isDestructive ? 'true' : undefined}
-        tabindex={index === active ? 0 : -1}
-        aria-disabled={locked ? 'true' : undefined}
-        aria-describedby={[locked ? `${id}-${item.id}-reason` : undefined, item.description ? `${id}-${item.id}-description` : undefined].filter(Boolean).join(' ') || undefined}
-        onclick={() => select(item)}
-        bind:this={rows[item.id]}
-      >
-        {#if item.icon}<Icon name={item.icon} size="sm" />{/if}
-        <span class="label">{item.label}</span>
-        {#if locked}
-          <span class="mark" data-reason-mark="" aria-hidden="true"><Icon name="info" size="sm" /></span>
-        {/if}
-        {#if item.kind === 'checkbox'}
-          <span class="check" aria-hidden="true"><CheckMark density="sm" checked={item.checked === true} isUnavailable={locked} /></span>
-        {:else if item.kind === 'radio'}
-          <span class="check" aria-hidden="true">{#if item.checked}<Icon name="check" size="sm" />{/if}</span>
-        {/if}
-        {#if item.description}<span id={`${id}-${item.id}-description`} class="description">{item.description}</span>{/if}
-      </button>
     {/each}
     </div>
     </div>
@@ -319,6 +343,8 @@
     scrollbar-gutter: var(--scrollbar-gutter);
     overscroll-behavior: contain;
   }
+
+  .run { display: flex; flex-direction: column; }
 
   /* Above the items and not among them: a hairline under it, and it takes no focus. */
   /* A heading longer than the menu is wide wraps inside it, between words where it can and inside

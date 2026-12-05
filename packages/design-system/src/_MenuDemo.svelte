@@ -73,7 +73,11 @@
     { id: 'later', label: 'Later' },
     { id: 'locked', label: 'Security', disabledReason: 'Your workspace shows this label to everybody.' },
   ];
-  const orderItems: MenuItem[] = $derived(orders.map((item) => ({ ...item, kind: 'radio' as const, checked: order === item.id })));
+  // The orders are a group of their own beside the act below them.
+  const orderItems: MenuItem[] = $derived([
+    ...orders.map((item) => ({ ...item, kind: 'radio' as const, checked: order === item.id })),
+    { id: 'reverse', label: 'Reverse the order', icon: 'arrow-up-down', hasSeparatorBefore: true },
+  ]);
   const labelItems: MenuItem[] = $derived(labelChoices.map((item) => ({ ...item, kind: 'checkbox' as const, checked: shownLabels.includes(item.id) || item.id === 'locked' })));
   function toggleLabel(id: string) {
     shownLabels = shownLabels.includes(id) ? shownLabels.filter((each) => each !== id) : [...shownLabels, id];
@@ -110,7 +114,7 @@
 {#if mode === 'checkable'}
   <Stack gap="200">
     <Inline gap="150" align="center">
-      <Menu label="Order" items={orderItems} onselect={(id) => (order = id)}>
+      <Menu label="Order" items={orderItems} onselect={(id) => { if (id !== 'reverse') order = id; }}>
         {#snippet trigger(props)}
           <Button iconEnd="chevron-down" {...props}>Order</Button>
         {/snippet}
