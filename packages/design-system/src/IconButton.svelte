@@ -25,6 +25,11 @@
     label: string;
     tone?: ButtonTone;
     size?: ControlSize;
+    /**
+     * Where it leads: drawn as a link with the same face - a product's settings behind a gear. A
+     * place to go is a link, so it opens in a new tab and says so to a screen reader.
+     */
+    href?: string;
   }
 
   const {
@@ -35,6 +40,7 @@
     isBusy = false,
     disabledReason,
     type = 'button',
+    href,
     class: extra, ...rest
   }: Props = $props();
 
@@ -47,15 +53,20 @@
   const shared = sharedReason();
   const groupReasonId = $derived(shared(disabledReason));
   const reasonId = $derived(unavailable ? (groupReasonId ?? `reason-${instanceId}`) : undefined);
-  let button = $state<HTMLButtonElement | null>(null);
+  let button = $state<HTMLElement | null>(null);
   $effect(() => {
     if (!unavailable || !groupReasonId) return;
     return guard([button], () => {});
   });
 </script>
 
-<button
-  {type}
+<!-- A button, or a link where it leads somewhere: both are interactive, the linter only cannot
+     tell from the tag. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<svelte:element
+  this={href ? 'a' : 'button'}
+  type={href ? undefined : type}
+  {href}
   class={['icon-button', extra]}
   data-tone={tone}
   data-size={size}
@@ -72,13 +83,15 @@
     <Icon name={icon} size={size === 'sm' ? 'sm' : 'md'} />
   {/if}
   <VisuallyHidden>{label}</VisuallyHidden>
-</button>
+</svelte:element>
 {#if unavailable && reasonId && !groupReasonId}
   <Reason id={reasonId} text={disabledReason ?? ''} control={button} />
 {/if}
 
 <style>
   .icon-button {
+    /* A button's own sizing, which a link does not have: the square includes its edge. */
+    box-sizing: border-box;
     display: inline-flex;
     /* Never squeezed by a crowded row: its size is its target (§7). */
     flex: none;
@@ -89,6 +102,7 @@
     background: transparent;
     color: var(--text-secondary);
     font: inherit;
+    text-decoration: none;
     cursor: pointer;
     transition:
       transform var(--motion-state-duration) var(--motion-state-easing),

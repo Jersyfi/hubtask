@@ -36,6 +36,7 @@
     <IconButton icon="plus" tone="primary" label="Add a task" />
     <IconButton icon="trash" tone="danger" label="Delete this task" />
     <IconButton icon="check" label="Saving" isBusy />
+    <IconButton icon="settings" label="Time settings" href="#time-settings" />
   </Inline>
 {/if}
 {/if}

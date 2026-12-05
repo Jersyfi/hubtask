@@ -38,8 +38,11 @@ const option = (key, value, extra = {}) => ({
   standard: false, needs: [], value, on: value !== 'OFF', source: 'WORKSPACE', ...extra,
 });
 
-/** The workspace's products and Planning's options, kept in memory as the server keeps them. */
-function productsBackend() {
+/**
+ * The workspace's products and Planning's options, kept in memory as the server keeps them; Time
+ * with `timeOptions` of its own where a walk needs a product with both settings and options.
+ */
+function productsBackend(timeOptions = []) {
   const options = [
     option('estimates', 'ON', { collection: true }),
     option('sprints', 'AVAILABLE', { collection: true, needs: ['planning.estimates'] }),
@@ -50,7 +53,7 @@ function productsBackend() {
     { module: 'WORKFLOWS', on: true, source: 'WORKSPACE', hubs_using: 6, options: [] },
     { module: 'PLANNING', on: true, source: 'WORKSPACE', hubs_using: 3, options },
     { module: 'WHITEBOARD', on: false, source: 'PLAN', locked_by: 'PLAN', hubs_using: 0, options: [] },
-    { module: 'TIME', on: true, source: 'WORKSPACE', hubs_using: 1, options: [] },
+    { module: 'TIME', on: true, source: 'WORKSPACE', hubs_using: 1, options: timeOptions },
   ];
   return (method, path, _query, body) => {
     if (path === '/tenant/modules' && method === 'GET') return { json: { modules: states } };
@@ -72,8 +75,8 @@ function productsBackend() {
 const regionOf = (page, name) => page.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) }).first()
   .evaluate((card) => { const region = card.closest('[data-content]'); const style = region ? getComputedStyle(region) : undefined; return { border: style?.borderTopWidth, background: style?.backgroundColor }; });
 
-async function products(browser) {
-  const walk = await productWalk(browser, { modules: ['WORKFLOWS', 'PLANNING', 'TIME'], answer: productsBackend() });
+async function products(browser, backend = productsBackend()) {
+  const walk = await productWalk(browser, { modules: ['WORKFLOWS', 'PLANNING', 'TIME'], answer: backend });
   await walk.page.goto(`${served.origin}/administration/modules`);
   assert.equal(await isShown(walk.page.locator('[data-module="PLANNING"]').getByRole('switch'), 10_000), true, 'the switch is not shown');
   return walk;
@@ -107,6 +110,44 @@ test('chromium: Administration → Products draws the cards of a row equally tal
   const rows = await rowsOfCards(walk.page);
   assert.ok(rows.some((row) => row.length > 1), `no row holds two cards: ${JSON.stringify(rows)}`);
   for (const row of rows) assert.equal(new Set(row).size, 1, `a row's cards differ in height: ${JSON.stringify(rows)}`);
+  assert.deepEqual(walk.errors(), []);
+});
+
+// The area under a card's hairline is one height on every card, with Options or without, and a
+// product's settings are a gear named by the product, left of Options (the owner's word, feedback
+// round 2).
+test('chromium: Administration → Products gives every card\'s foot one height, and the settings a gear left of Options', async (t) => {
+  const timesheets = option('timesheets', 'AVAILABLE', { module: 'TIME', setting: 'module.time.timesheets' });
+  const walk = await products(await sharedChromium(t), productsBackend([timesheets]));
+  t.after(walk.close);
+  const cards = await walk.page.locator('#main article').evaluateAll((all) => all.map((card) => {
+    const foot = card.querySelector('footer');
+    const settings = card.querySelector('[data-module-settings]');
+    const options = [...card.querySelectorAll('footer button')].find((each) => each.textContent.trim() === 'Options');
+    return {
+      name: card.querySelector('h3')?.textContent,
+      foot: foot ? Math.round(foot.getBoundingClientRect().height * 10) / 10 : null,
+      hasOptions: options !== undefined,
+      settings: settings ? {
+        inFoot: foot?.contains(settings) ?? false,
+        icon: settings.querySelector('svg') !== null,
+        drawnWords: [...settings.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== ''),
+        end: settings.getBoundingClientRect().right,
+        optionsStart: options?.getBoundingClientRect().left,
+      } : null,
+    };
+  }));
+  const feet = cards.filter((card) => card.foot !== null);
+  assert.ok(feet.some((card) => card.hasOptions) && feet.some((card) => !card.hasOptions), `the walk needs cards with and without Options: ${JSON.stringify(cards)}`);
+  assert.equal(new Set(feet.map((card) => card.foot)).size, 1, `the feet differ in height: ${JSON.stringify(feet.map(({ name, foot, hasOptions }) => ({ name, foot, hasOptions })))}`);
+  const geared = cards.filter((card) => card.settings);
+  assert.ok(geared.length > 0, 'no product offers its settings');
+  for (const card of geared) {
+    assert.ok(card.settings.inFoot && card.settings.icon && !card.settings.drawnWords, `${card.name}'s settings are not a gear in the foot: ${JSON.stringify(card.settings)}`);
+    if (card.settings.optionsStart !== undefined) assert.ok(card.settings.end <= card.settings.optionsStart, `${card.name}'s gear does not stand left of Options`);
+  }
+  assert.ok(geared.some((card) => card.settings.optionsStart !== undefined), 'no card holds both a gear and Options');
+  assert.equal(await walk.page.locator('[data-module="TIME"]').getByRole('link', { name: 'Time settings', exact: true }).getAttribute('href'), '/time/settings');
   assert.deepEqual(walk.errors(), []);
 });
 

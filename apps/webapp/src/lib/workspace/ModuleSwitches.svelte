@@ -585,15 +585,14 @@
               <span class="quiet">{t(state.on ? 'app.products.allowed_hint' : 'app.products.not_allowed_hint')}</span>
             </p>
           {/if}
-          <span class="acts">
-            {#if settings}<a class="act" href={settings} data-module-settings={state.module}>{t('app.modules.settings_of', { module: t(moduleCodes(state).name) })}</a>{/if}
-          </span>
         </div>
         {@render afterSwitch(state)}
         {#if isOpen}<div id={`options-${state.module}`}><ProductOptionsAdmin moduleState={state} {product} /></div>{/if}
       {/snippet}
       {#snippet footAct()}
         {#if resets(state)}{@render reset(state)}{/if}
+        {#if settings}<IconButton icon="settings" size="sm" href={settings} data-module-settings={state.module}
+          label={t('app.modules.settings_of', { module: t(moduleCodes(state).name) })} />{/if}
         {#if hasOptions}
           <Button tone="secondary" size="sm" iconEnd={isOpen ? 'chevron-up' : 'chevron-down'} aria-expanded={isOpen} aria-controls={`options-${state.module}`}
             onclick={() => (unfolded = isOpen ? undefined : state.module)}>{t('app.products.options')}</Button>
@@ -679,7 +678,6 @@
      own rule between sibling rows does not see them. */
   .module + .module { border-block-start: var(--bw-hairline) solid var(--border-subtle); }
 
-  .acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-150); }
 
   /* Administration → Products (#s10h): the base two abreast, the products in a grid that unfolds
      one card across its whole width. */

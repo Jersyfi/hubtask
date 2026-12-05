@@ -32,7 +32,7 @@
     isFocal?: boolean;
     /** The foot's words: *In use in 6 hubs*, *In every hub*. */
     footNote?: string;
-    /** The foot's act, the caller's: *Options* that unfolds the card, *Back to the standard set*. */
+    /** The foot's act, the caller's: *Options* that unfolds the card, the product's settings behind a gear, *Back to the standard set*. */
     footAct?: Snippet;
     /**
      * Why the product cannot be allowed here, a sentence under the body: *Your provider's plan does
@@ -137,9 +137,11 @@
     color: var(--text-secondary);
     font-size: var(--fs-075);
   }
-  /* A long note wraps inside itself, so the act keeps the foot's end beside it. */
-  .note { flex: 1 1 0; min-inline-size: 0; }
-  .act { display: inline-flex; margin-inline-start: auto; }
+  /* A long note wraps inside itself, so the act keeps the foot's end beside it. Each stands a
+     small control tall, so a foot with a note alone is as tall as one with *Options*: the area under
+     the hairline is one height on every card of a page. */
+  .note { flex: 1 1 0; min-inline-size: 0; display: flex; align-items: center; min-block-size: var(--density-control-sm-min); }
+  .act { display: inline-flex; align-items: center; gap: var(--sp-100); min-block-size: var(--density-control-sm-min); margin-inline-start: auto; }
   /* The act alone stands at the foot's start, as #s10f's *Back to the standard set*. */
   .act:first-child { margin-inline-start: 0; }
 

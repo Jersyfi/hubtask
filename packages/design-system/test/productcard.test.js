@@ -13,11 +13,16 @@ const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.
 const style = source.slice(source.indexOf('<style>'));
 
 test('the act keeps the foot\'s end beside a note, and stands at its start alone, as #s10f draws it', () => {
-  assert.match(style, /\.act \{ display: inline-flex; margin-inline-start: auto; \}/);
+  assert.match(style, /\.act \{ display: inline-flex;[^}]*margin-inline-start: auto; \}/);
   assert.match(style, /\.act:first-child \{ margin-inline-start: 0; \}/);
   assert.match(source, /<span class="act">\{@render footAct\(\)\}<\/span>/);
 });
 
 test('a long note wraps inside itself and the act keeps its place beside it', () => {
-  assert.match(style, /\.note \{ flex: 1 1 0; min-inline-size: 0; \}/);
+  assert.match(style, /\.note \{ flex: 1 1 0; min-inline-size: 0;[^}]*\}/);
+});
+
+test('a foot with a note alone stands as tall as one with an act: the area under the hairline is one height', () => {
+  assert.match(style, /\.note \{[^}]*min-block-size: var\(--density-control-sm-min\); \}/);
+  assert.match(style, /\.act \{[^}]*min-block-size: var\(--density-control-sm-min\);[^}]*\}/);
 });
