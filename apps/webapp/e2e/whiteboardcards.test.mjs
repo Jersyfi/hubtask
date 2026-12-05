@@ -731,6 +731,25 @@ test('chromium: a comment rewritten in place shows a person it names as @Name an
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a person chosen into a rewrite is sent as their address beside those it named (UC-CNV-09 check 2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const comments = [comment(THREAD, { body: 'Can you list them?' })];
+  const { page, context, failures } = await open(browser, { elements: [note], comments, path: `/whiteboards/${BOARD_ID}?comment=${THREAD}` });
+  t.after(() => context.close());
+  const thread = page.locator(`[data-board-side] [data-board-thread="${THREAD}"]`);
+  await thread.getByRole('button', { name: 'Edit' }).click();
+  const field = thread.getByRole('textbox', { name: 'Edit' });
+  await thread.getByRole('button', { name: /Name someone/u }).click();
+  await page.getByRole('option', { name: /Mara Lind/u }).click();
+  assert.equal(await field.inputValue(), 'Can you list them? @Mara Lind ', 'the rewrite shows the person by name');
+  const sent = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/whiteboard-comments/${THREAD}`));
+  await thread.getByRole('button', { name: 'Save' }).click();
+  assert.deepEqual((await sent).postDataJSON(), { body: `Can you list them? ${mention(OTHER.id, 'Mara Lind')}` });
+  await thread.getByText('@Mara Lind', { exact: true }).waitFor({ timeout: 10_000 });
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a thread at a note private mode covers names no words of it to someone else', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'A secret idea', color_token: 'red', covered_by: OTHER.id };

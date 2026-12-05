@@ -57,6 +57,7 @@
   /** The comment its author rewrites in place, its words with each person as @Name, and who it names (UC-CNV-09 check 7). */
   let rewriting = $state<{ id: string; named: { person: string; name: string }[] } | undefined>(undefined);
   let rewriteDraft = $state('');
+  let namingRewrite = $state('');
 
   $effect(() => {
     const ids = comments.map((each) => each.author_id);
@@ -72,6 +73,18 @@
       replyDraft = `${replyDraft}${replyDraft && !replyDraft.endsWith(' ') ? ' ' : ''}@${name} `;
       replyNamed = [...replyNamed.filter((each) => each.person !== person), { person, name }];
       namingReply = '';
+    });
+  });
+
+  // A person chosen into a rewrite joins those it names; the server tells only the people it adds.
+  $effect(() => {
+    const person = namingRewrite;
+    if (!person) return;
+    untrack(() => {
+      const name = accounts.nameOf(person) || t('app.people.unnamed');
+      rewriteDraft = `${rewriteDraft}${rewriteDraft && !rewriteDraft.endsWith(' ') ? ' ' : ''}@${name} `;
+      if (rewriting) rewriting = { ...rewriting, named: [...rewriting.named.filter((each) => each.person !== person), { person, name }] };
+      namingRewrite = '';
     });
   });
 
@@ -157,6 +170,7 @@
                 <!-- The author's field takes the comment's place, *Cancel* and *Save* under it (scene comments). -->
                 <Stack gap="050">
                   <Textarea label={t('app.whiteboards.comment_rewrite')} isLabelHidden rows={3} bind:value={rewriteDraft} data-board-rewrite />
+                  <PersonPicker label={t('app.whiteboards.comment_name')} noneLabel={t('app.person_picker.choose')} bind:value={namingRewrite} />
                   <Inline gap="050" justify="end">
                     <Button size="sm" tone="subtle" onclick={() => void stopRewrite(comment.id)}>{t('app.links.cancel')}</Button>
                     <Button size="sm" tone="primary" disabledReason={rewriteDraft.trim() === '' ? t('app.whiteboards.comment_needs_words') : undefined} onclick={() => void rewrite(comment)}>{t('app.whiteboards.comment_save')}</Button>
