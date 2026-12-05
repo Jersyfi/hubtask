@@ -99,9 +99,14 @@
     .swatch:has(.native:focus-visible) { outline-color: Highlight; }
   }
 
-  /* Under a thumb the round swatch grows; a square grows with the density by itself. */
+  /* On a narrow screen the round swatch grows; under a thumb every swatch is a whole target (§7). */
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
     .swatch[data-shape='round'] { inline-size: calc(var(--sp-400) + var(--sp-050)); block-size: calc(var(--sp-400) + var(--sp-050)); }
+  }
+
+  @media (pointer: coarse) {
+    .swatch[data-shape='round'],
+    .swatch[data-shape='square'] { inline-size: var(--layout-target); block-size: var(--layout-target); }
   }
 </style>

@@ -213,3 +213,10 @@ test('chromium: a chosen chip under focus shows a ring of the surface inside its
   });
 });
 
+test('chromium: under a thumb a swatch is a whole target', { timeout: 2 * 60_000 }, async () => {
+  await withStory('wave-1-forms-swatch--pickers', async (page) => {
+    assert.ok(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'the pointer is not coarse');
+    const sizes = await page.locator('.host .swatch').evaluateAll((all) => all.map((each) => each.getBoundingClientRect().height));
+    assert.ok(sizes.length > 4 && sizes.every((size) => size >= 44), `swatches under 44px: ${sizes}`);
+  }, { hasTouch: true, isMobile: true });
+});
