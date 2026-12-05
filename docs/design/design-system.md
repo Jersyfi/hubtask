@@ -925,7 +925,9 @@ takes the field's size (`apps/webapp/src/lib/coherence.test.ts` fails a row that
 5. **Focus is always visible.** 2 px ring, 2 px offset, `--focus-ring`; a control with a border of
    its own — a text field, a select, a search field, a checkbox, a radio and a segment of a segmented
    control — instead turns that border into the 2 px focus colour, the edge the person sees, with no
-   ring a gap outside it (the owner's word, feedback round 1).
+   ring a gap outside it (the owner's word, feedback round 1). A ticked box or a chosen radio, whose
+   border is already the accent, shows a 2 px ring of the surface inside its fill as well. Each of
+   them also carries a transparent outline, which draws nothing until forced colours paint it.
    The app is fully operable by keyboard. A box sized in percent is `border-box`, and a scroll container keeps a gutter no
    narrower than the focus ring, or the container cuts the ring.
 6. **Motion only in `opacity` and `transform`.** Layout is never animated. A component animates
@@ -1205,7 +1207,7 @@ below names its proof: a rule above, or a walk filed in `docs/evidence/`.
 | 2.1.1 / 2.1.2 Keyboard | Everything operable by keyboard, no trap; `Dialog` traps focus and returns it | Rule 5; `layers.ts` (§6); every route by `Tab` ([A11Y-keyboard-2026-09-16.md](../archive/evidence/A11Y-keyboard-2026-09-16.md)) |
 | 2.4.1 Bypass blocks | The frame's first stop is a skip link to `<main>`; every route renders exactly one `<main>` and one `h1` | The residue test; the keyboard walk |
 | 2.4.3 Focus order | DOM order is the sensible order; focus never falls to `body` after a write, an inline edit or a card changing column | Every route walked; `SyncEngine` keeps a `ready` state through a reload, and `focusFirst()` |
-| 2.4.7 / 2.4.11 Focus visible, not obscured | 2 px ring, 2 px offset, `--focus-ring`, never hidden by a sticky region | Rule 5; the layering scale (§6); every stop walked |
+| 2.4.7 / 2.4.11 Focus visible, not obscured | 2 px ring, 2 px offset, `--focus-ring`; a bordered control's own border in the focus colour instead, with a transparent outline for forced colours (rule 5); never hidden by a sticky region - a board's sticky heads keep their height free above a focused card | Rule 5; the layering scale (§6); every stop walked |
 | 2.5.7 Dragging movements | Every drag has a keyboard or button alternative | The row's menu, the card's menu, the collection's toolbar — announced, focus kept (§11.9) |
 | 2.5.8 Target size | 24 × 24 CSS px minimum in every density | `density` (§5) and its token test. **One exception**: a `Timeline` bar's end handles are one column wide — 24, 8, 4, 2 or 1 px at the day, week, month, quarter and year scales. This rests on SC 2.5.8's **Equivalent** clause: the row's title opens the entry, where `DueDateControl` sets both dates at full size |
 | 2.3.3 Animation from interactions | Reduced motion from the media query and from the product's own switch on *On this device* | Rule 6; `[data-motion="reduced"]`; `lib/motion.ts` |

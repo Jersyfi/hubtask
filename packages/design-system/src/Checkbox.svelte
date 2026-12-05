@@ -237,9 +237,11 @@
     box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
   }
 
+  /* A ticked box's border is already the accent, which the focus colour hardly changes: a ring of
+     the surface inside the fill is the signal. */
   .native:focus-visible:checked + .box,
   .native:focus-visible:indeterminate + .box {
-    box-shadow: inset 0 0 0 var(--bw-hairline) var(--bg-surface);
+    box-shadow: inset 0 0 0 var(--bw-thick) var(--bg-surface);
   }
 
   .native:hover:not([aria-disabled='true']) + .box { border-color: var(--accent-primary); }

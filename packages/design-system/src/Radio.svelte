@@ -182,7 +182,7 @@
   }
 
   .native:focus-visible:checked + .dot {
-    box-shadow: inset 0 0 0 var(--bw-hairline) var(--bg-surface), inset 0 0 0 var(--sp-050) var(--accent-primary);
+    box-shadow: inset 0 0 0 var(--bw-thick) var(--bg-surface), inset 0 0 0 var(--sp-050) var(--accent-primary);
   }
 
   .native:hover:not(:disabled) + .dot { border-color: var(--accent-primary); }
