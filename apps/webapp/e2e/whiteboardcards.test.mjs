@@ -303,7 +303,7 @@ test('chromium: *Put entries* says truly where the entries land (UC-CNV-02 check
   await page.getByRole('button', { name: 'Insert' }).click();
   await page.getByRole('menuitem', { name: /^Entry/u }).click();
   const dialog = page.getByRole('dialog', { name: 'Put entries' });
-  await dialog.getByText('Choose several; they land in a grid where you last pointed on the board, else in the view's middle.').waitFor({ timeout: 5_000 });
+  await dialog.getByText('Choose several; they land in a grid where you last pointed on the board, else in the view\'s middle.').waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 
