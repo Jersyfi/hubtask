@@ -2050,6 +2050,24 @@ at once for 15 MiB, about 5.6 times; at the largest upload, 64 MiB, that is abou
 §6.5's 384. `TestAFileOfFiveThousandObjectsConvertsInFiveSeconds` reads an Excalidraw drawing of
 2,500 shapes with their labels and 2,500 arrows between them.
 
+**As J1 built it** (`decisions.md` D-02 to D-06, D-17). `convert_too_large`'s `maximum` is always
+bytes; a count past its bound - XML elements, attributes or parts, ZIP or package entries, a
+`TLDRAW` file's records - is `convert_too_many_parts` with the count (`ConvertTooManyParts`). The
+caller's own upload is answered by its state: held by the scanner `409 convert_file_held`,
+infected `media.infected`, too large to scan `media.too_large_to_scan`, any other but READY
+`convert_file_not_found`; another person's upload stays not found in any state
+(`TestTheCallersOwnUploadIsAnsweredByItsState`). A JSON document that stops reading is judged by
+the top-level members read before it stopped, so a cut drawing is refused `convert_file_malformed`
+with its format and an honest text stays text (`TestADamagedDrawingIsRefusedAsItsFormat`, the
+files of `testdata/damaged/`). An SVG whose root's first child is the `metadata` carrying a board
+is decoded to that child's end, the XML bounds held to that part, and the rest only scanned for
+`<image data-hubtask-id>` tags of the board's IMAGE ids, comments and sections skipped
+(`boardFirst`, `pictureTags` in `Svg.go`; `TestAFullBoardsSvgComesBack`,
+`TestAFullBoardsSvgStaysWithinItsMemory`); `DOCTYPE` and `ENTITY` stay refused anywhere in the
+file. A LINK's address writes each control, format or separator character outside the host as
+`%XX` and is refused with one in its host (`NormalWebAddress`). A colour is a grey only below the
+muted label colour's paper chroma (§6.4.0 step 2, `labelOf`).
+
 ---
 
 ## 7. Templates and administration

@@ -139,6 +139,8 @@ The link already names its workspace: the token is checked by an HMAC over purpo
 - How `formatFileSize` (`apps/webapp/src/lib/i18n/bytes.ts`) writes 134217728 in German and English (MB or MiB, decimals) was read, not run.
 - Whether `hubctl`'s own text output names a parameter's unit was not checked.
 
+**As J1 built it.** As planned. `formatFileSize` writes 134217728 as "134.2 MB" and "134,2 MB" (decimal megabytes), not "128 MB": the client tests assert that. The released sentences of `specification.md` §4.3 and §6.5 and of `specification-client.md` §9.1 are not rewritten in place; `build-plan.md` §10 names each, and `specification.md` §6.8 has the note "As J1 built it".
+
 ## D-03 A file still being virus-checked is answered as "not found"
 
 **Decision.** When someone converts their own upload that the installation's scanner has not cleared yet, the server answers `409 whiteboards.convert_file_held` ("still being checked, try again"), not `404 convert_file_not_found`. The caller's own infected upload answers the existing `422 media.infected`, and an unscannable one the existing `422 media.too_large_to_scan`. Another person's upload, in any state, still answers "not found".
@@ -172,6 +174,8 @@ The link already names its workspace: the token is checked by an HMAC over purpo
 
 - `hubctl` against a running server with a scanner that holds files was not run.
 - Whether an agent through MCP converts by `media_id` in practice (it can send `content` instead) is not known; the descriptor accepts both.
+
+**As J1 built it.** As planned. `hubctl` prints the code's sentence from the catalogue, not the code itself, so `TestImportingAHeldFileSaysItIsHeld` asserts the sentence. `uploadStatusOf`, `FlowHost.statusOf` and the export of `mediaPath` left in a commit of their own.
 
 ## D-04 A damaged drawing file is imported as a note of raw code
 
@@ -214,6 +218,8 @@ The link already names its workspace: the token is checked by an HMAC over purpo
 
 - The whole package and the fuzz runs with the change have not run; only the one detection test ran.
 - A `DRAWIO`, `OPML` or `FREEMIND` file cut inside its very first tag (under about 20 bytes) still reads as text. Such a file holds nothing to import, so the rule is not extended to it.
+
+**As J1 built it.** As planned; fourteen of the probe's files are in `infrastructure/boardfile/testdata/damaged/`. No fuzz seed expected a cut drawing to be text.
 
 ## D-05 A picture (SVG) exported from a full board cannot be imported again
 
@@ -263,6 +269,8 @@ The 22.7 MiB is the board's own text and its decoding; it does not grow with the
 - Whether SVGs saved again by other drawing programs keep the board as the first child was not checked. If they do not, they take today's path and are read as today.
 - The memory test and the round trip above have not run.
 - A sentence naming the package in the size refusal of a file past the upload limit was offered and not decided; it is not built.
+
+**As J1 built it.** The prefix is found by a byte scan that allocates nothing (`boardFirst`), not by a decoder's `InputOffset`, so a hostile `metadata` past the bounds costs nothing before the bounds refuse it. The memory case is its own test, `TestAFullBoardsSvgStaysWithinItsMemory` (5,000 notes of 800 characters, then a drawing to 30 MiB: peak 43–45 MiB, 65 MiB in all, the drawing adding nothing), because `TestEveryXMLReaderStaysWithinItsMemory` expects every shape past the bounds to be refused. That test now holds a board-first SVG's board alone to the bounds, so its shape "a carried board and many images" is converted past the bounds, on purpose; `xmlShapes()` gained "a drawing past the bounds, the board last". The round trip on `make dev` did not run.
 
 ## D-06 Imported text is read as Markdown, and a link can hide where it leads
 
@@ -318,6 +326,8 @@ The 22.7 MiB is the board's own text and its decoding; it does not grow with the
 - Whether the client should show the address of a Markdown link inside words percent-encoded is a separate client question, not studied.
 - A `\` in an address is read by browsers as `/` for http and https, while Go keeps it; it is left as it is.
 - OPML 2.0's own definition of `text` could not be read.
+
+**As J1 built it, in part.** The address part is built: `NormalWebAddress` encodes the characters of Cc, Cf, Zs, Zl and Zp outside the host, so a space in a path is now written `%20` instead of refused, as a browser writes it. `PlainWords` and the cut that keeps no half escape are built in the domain with the 22 samples. Not built: the readers' use of `PlainWords`, `Html.go` and `RichText.go`'s leaf words, the client test in `packages/whiteboard`, the reference pattern (migration, `addressPattern`, the integration tests) and the documents of §2.4 and §6.4.
 
 ## D-07 A card of something in the trash says "not available to you", even to its owner
 
@@ -1101,6 +1111,8 @@ Run on the repository's own 88 colours (`commonColours` in `infrastructure/board
 
 - The truth is the reading of each palette's own colour name; no survey of people was run.
 - The boundary values 12° and 116° were chosen on this data set; the repository's 88 colours served as a second set, where the ranges move only the five intended rows. No third, untouched palette was run.
+
+**As J1 built it.** The grey bound as planned. A premise was off: of the three pale default fills, blue (`#dae8fc`) arrived as slate, green and purple as grey. With the bound, the added rows answer blue, green, violet; the default green stroke `#82b366` stays lime and the orange fill amber, which only the hue ranges of the follow-up can change.
 
 ## D-18 Two different acts are both called "Zurücknehmen" / "Take back"
 
@@ -2741,3 +2753,5 @@ A misused token stays held: ten reads in flight in a loop for 70 s were served 7
 - Why a reload opens in 0.4 s with the retry alone but 0.9 s with the retry and the depth was not looked into.
 - With the depth, D-01's list read should find room in the bearer's bucket; that follows from the arithmetic and was not run with D-01's change.
 - The follow-up's exact reads and contract additions are sketched, not designed.
+
+**As J1 built it, in part.** The token's depth (plan step 4), `make dev`, the webview walk and `docs/evidence/README.md` on production limits (step 5) and the documents and comments of step 7 that are J1's are built; `known-traps.md` holds the trap. The `TenantDepth` test of fifty cold pages of 24 requests became fifteen page loads of 95. Not built: the walk `pageload` (step 6).
