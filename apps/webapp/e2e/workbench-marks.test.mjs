@@ -195,3 +195,21 @@ test('chromium: in forced colours a chosen radio and a chosen swatch stay marked
   });
 });
 
+test('chromium: a chosen chip under focus shows a ring of the surface inside its edge', { timeout: 2 * 60_000 }, async () => {
+  await withStory('wave-1-forms-filter-chips--single', async (page) => {
+    const surface = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--bg-surface)';
+      document.querySelector('.host')?.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    });
+    const chip = page.getByRole('radiogroup', { name: 'Kind' }).getByRole('radio', { checked: true });
+    await chip.focus();
+    await settled(page);
+    const rings = insets(await chip.evaluate((node) => getComputedStyle(node).boxShadow));
+    assert.ok(rings.some((ring) => ring.colour === surface), `no surface ring: ${JSON.stringify(rings)}`);
+  });
+});
+

@@ -183,6 +183,13 @@
     box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
   }
 
+  /* A chosen chip's edge is already the accent and its tint near the focus colour: a ring of the
+     surface inside the edge is the signal, as a ticked box's (CheckMark). */
+  .chip[aria-checked='true']:focus-visible,
+  .chip[aria-pressed='true']:focus-visible {
+    box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring), inset 0 0 0 calc(var(--bw-hairline) + var(--bw-thick)) var(--bg-surface);
+  }
+
   .chip[aria-disabled='true'] { color: var(--text-subtle); border-style: dashed; cursor: not-allowed; }
 
   /* A thumb's target (§7). */
