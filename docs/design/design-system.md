@@ -221,7 +221,7 @@ attributes selected by a stylesheet, never as an inline `style`:
 `style="gap: …"` is refused — silently, in production only. Every component inherits that.
 
 ### Wave 1 — nothing works without these (≈ 25)
-Icon · Button · IconButton · Input · CodeField · Textarea · Select · Checkbox · CheckboxGroup · MultiSelect · Radio · ChoiceCards · Switch ·
+Icon · Button · IconButton · Input · CodeField · Textarea · Select · CreatableSelect · Checkbox · CheckboxGroup · MultiSelect · Radio · ChoiceCards · Switch ·
 Tooltip · HelpTip · Menu · Popover · Dialog · Toast · Banner · Avatar · AvatarGroup · Badge · Spinner ·
 ProgressBar · Kbd
 
@@ -253,6 +253,17 @@ the application's, given once (`setListWords`). Groups are named by their headin
 `disabledReason` stays in the list and cannot be chosen. A choice reaches the caller as the `change`
 and `input` events a native select fires, from a hidden input that carries the value and the `name`.
 The open list is rows, so that a row of another kind can join it.
+
+`CreatableSelect` is one of many or a new one named in place: the WAI-ARIA editable combobox with
+list autocomplete, in place of a select beside an input and a button. The field is `Input`'s shell
+with a chevron; typing narrows the list. When the trimmed text names no option, case folded, a last
+row with a plus offers `Create "…"`, its words the caller's; a case-only match offers the existing
+option and no create row. With no match the create row is the only row, so typing and Enter
+creates; with matches the first is where the keyboard is. Enter in the open list chooses and never
+submits the form; `Escape` closes the list, a second puts back what the field held, a third reaches
+the dialog. A new name shows a *New* badge and is made by the caller with its form, so a cancelled
+form leaves nothing. The caller's rule for a name stands under the field as the person types, and
+the create row then cannot be chosen.
 
 `MultiSelect` is several of many, one option list in two presentations
 ([ADR-0110](../adr/ADR-0110-one-multi-select-two-presentations.md)). `inline` is visible ticks that

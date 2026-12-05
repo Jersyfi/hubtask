@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { FILTER_FROM, hasFilter, isChoosable, moveIn, opensOn, rowsOf, startOf, typeAhead } from '../src/select.ts';
+import { FILTER_FROM, createOffered, creatableRowsOf, hasFilter, isChoosable, isRowChoosable, moveIn, moveInEditable, opensOn, rowsOf, startOf, typeAhead } from '../src/select.ts';
 
 const option = (value, extra = {}) => ({ value, label: value[0].toUpperCase() + value.slice(1), ...extra });
 
@@ -103,4 +103,38 @@ test('Escape belongs to the layer register, so it closes the list before the dia
   assert.match(source, /openOverlay\(\{\s*layer: 'popover'/);
   assert.match(markup, /<Sheet[^>]*layer="popover"/);
   assert.doesNotMatch(source, /key === 'Escape'/, 'no Escape of its own');
+});
+
+test('a creatable field offers to create what was typed only when no option is named so', () => {
+  const options = [option('design'), option('delivery')];
+  assert.equal(createOffered('', options), undefined, 'nothing typed, nothing to create');
+  assert.equal(createOffered('   ', options), undefined, 'blanks are nothing typed');
+  assert.equal(createOffered('DESIGN', options), undefined, 'a case-only match is the existing option');
+  assert.equal(createOffered(' design ', options), undefined, 'the typed text is trimmed before it is compared');
+  assert.equal(createOffered('des', options), 'des', 'a prefix of an option is a new name');
+  assert.equal(createOffered('  Support  ', options), 'Support', 'the new name is the trimmed text');
+});
+
+test('the create row stands last, after the matches, and carries the reason it cannot be created', () => {
+  const options = [option('design'), option('delivery'), option('support')];
+  const rows = creatableRowsOf(options, 'de');
+  assert.deepEqual(rows.map((row) => (row.kind === 'create' ? `+${row.text}` : row.option.value)), ['design', 'delivery', '+de']);
+  assert.equal(isRowChoosable(rows[0]), true);
+  assert.equal(isRowChoosable(rows.at(-1)), true);
+  // With no match the create row is the only row, so the keyboard is on it at once and Enter creates.
+  assert.deepEqual(creatableRowsOf(options, 'Ops').map((row) => row.kind), ['create']);
+  // A case-only match offers the existing option and no create row: no near-duplicates.
+  assert.deepEqual(creatableRowsOf(options, 'SUPPORT').map((row) => row.kind), ['option']);
+  // The caller's rule refuses the name: the row stays, unavailable, and says why.
+  const refused = creatableRowsOf(options, 'x', undefined, (text) => (text.length < 2 ? 'Too short' : undefined));
+  assert.equal(refused.at(-1).disabledReason, 'Too short');
+  assert.equal(isRowChoosable(refused.at(-1)), false);
+  assert.equal(isRowChoosable(undefined), false);
+});
+
+test('in an editable field Home and End move the caret, not the list', () => {
+  assert.equal(moveInEditable('Home', 2, 5), null);
+  assert.equal(moveInEditable('End', 2, 5), null);
+  assert.equal(moveInEditable('ArrowDown', 2, 5), 3);
+  assert.equal(moveInEditable('ArrowUp', 0, 5), 0);
 });

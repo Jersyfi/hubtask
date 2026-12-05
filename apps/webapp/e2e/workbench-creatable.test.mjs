@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// No use case check: the design system's CreatableSelect (design-system.md §4, wave 1), walked in
+// the built workbench. It holds the editable combobox's keyboard (WAI-ARIA APG, list
+// autocomplete): typing narrows the list with focus kept in the field, the create row stands last
+// and only for a name no option has, case folded; Enter with no match creates and marks the name
+// new, Enter in the open list never submits the form, Escape closes the list and then puts back
+// what the field held, and the caller's rule for a name stands under the field.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+import { chromium } from 'playwright';
+
+import { serve } from './serve.mjs';
+
+const WORKBENCH = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'design-system', 'dist', 'workbench');
+const STORY = 'wave-1-forms-creatable-select';
+
+const activeText = (field) =>
+  field.evaluate((node) => {
+    const id = node.getAttribute('aria-activedescendant');
+    return id ? document.getElementById(id)?.textContent?.trim() : undefined;
+  });
+
+test('CreatableSelect chooses, or names a new option, by keyboard, in chromium', { timeout: 2 * 60_000 }, async () => {
+  assert.ok(existsSync(join(WORKBENCH, 'index.html')), 'no built workbench: run `make workbench-build` first');
+  const server = await serve(WORKBENCH);
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.goto(`${server.origin}/?story=${STORY}--resting`);
+    const field = page.locator('.host').getByRole('combobox', { name: 'Group' });
+    const chosen = page.locator('.host [data-chosen]');
+    await field.waitFor();
+    assert.equal(await field.inputValue(), 'Design');
+
+    // Typing narrows the list; the matches come first and the keyboard is on the first of them.
+    await field.fill('');
+    await field.pressSequentially('de');
+    const list = page.getByRole('listbox', { name: 'Group' });
+    await list.waitFor();
+    assert.deepEqual(await list.getByRole('option').allInnerTexts(), ['Design', 'Delivery', 'Support desk', 'Create “de”']);
+    assert.equal(await activeText(field), 'Design', 'with matches, Enter would not create');
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'combobox', 'focus stays in the field');
+
+    // A case-only match is the existing option, with no create row.
+    await field.fill('SUPPORT DESK');
+    assert.deepEqual(await list.getByRole('option').allInnerTexts(), ['Support desk']);
+
+    // No match: the create row is the only one, and Enter makes the name new.
+    await field.fill('Operations');
+    assert.deepEqual(await list.getByRole('option').allInnerTexts(), ['Create “Operations”']);
+    assert.equal(await activeText(field), 'Create “Operations”');
+    await page.keyboard.press('Enter');
+    await list.waitFor({ state: 'detached' });
+    assert.equal(await chosen.innerText(), 'new: Operations');
+    assert.equal(await field.inputValue(), 'Operations');
+    assert.equal(await page.locator('.host').getByText('New', { exact: true }).isVisible(), true, 'the new name is not marked New');
+
+    // Escape closes the list first, then puts back what the field held.
+    await field.fill('Desi');
+    await list.waitFor();
+    await page.keyboard.press('Escape');
+    await list.waitFor({ state: 'detached' });
+    assert.equal(await field.inputValue(), 'Desi', 'the first Escape only closes the list');
+    await page.keyboard.press('Escape');
+    assert.equal(await field.inputValue(), 'Operations', 'the second Escape puts back what the field held');
+
+    // An option chosen by the arrows and Enter: emptied, the field lists every option, on the first.
+    await field.fill('');
+    await list.waitFor();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    assert.equal(await chosen.innerText(), 'g-delivery');
+
+    // The caller's rule stands under the field as the person types; the create row cannot be chosen.
+    await page.goto(`${server.origin}/?story=${STORY}--refused`);
+    const refused = page.locator('.host').getByRole('combobox', { name: 'Group' });
+    await refused.fill('A name far too long for any group');
+    await page.locator('.host').getByText('A group name has at most twenty characters.').waitFor();
+    assert.equal(await refused.getAttribute('aria-invalid'), 'true');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('.host [data-chosen]').innerText(), 'g-design', 'a refused name was created');
+
+    // Enter in the open list chooses and does not submit the form; on the closed field it does.
+    await page.goto(`${server.origin}/?story=${STORY}--in-form`);
+    const inForm = page.locator('.host').getByRole('combobox', { name: 'Group' }).first();
+    await inForm.fill('Ops');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('.host [data-submitted]').innerText(), '', 'Enter in the open list submitted the form');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('.host [data-submitted]').innerText(), 'made “Ops”');
+
+    // The field is as high as the button beside it, at both sizes.
+    const heights = await page.locator('.host .row').evaluateAll((rows) => rows.map((row) => [
+      Math.round(row.querySelector('[role="combobox"]').parentElement.getBoundingClientRect().height),
+      Math.round(row.querySelector('button').getBoundingClientRect().height),
+    ]));
+    for (const [fieldHeight, buttonHeight] of heights) assert.equal(fieldHeight, buttonHeight, `field ${fieldHeight} beside button ${buttonHeight}`);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});

@@ -7,8 +7,8 @@
 // stands above the list (design-system.md §4, wave 1).
 //
 // The open list is rows, not options: an option is one kind of row. A row of another kind - the
-// "Create …" a creatable field puts last when nothing matches - joins `rowsOf` and the keyboard
-// walks it like the rest, without a second list beside the first.
+// "Create …" `CreatableSelect` puts last when no option is named as typed - joins the rows and the
+// keyboard walks it like the rest, without a second list beside the first.
 
 import { filterSections, sectionsOf, type Section } from './multiselect.ts';
 
@@ -107,4 +107,61 @@ export function moveIn(key: string, current: number, count: number, page = 10): 
   if (key === 'PageDown') return Math.min(count - 1, current + page);
   if (key === 'PageUp') return Math.max(0, current - page);
   return null;
+}
+
+/** The last row of a creatable field's list: what was typed, offered as a new option. */
+export interface CreateRow {
+  readonly kind: 'create';
+  /** The trimmed text the new option is named by. */
+  readonly text: string;
+  /** Why the name cannot be created, from the caller's own rule; the row stays and says it. */
+  readonly disabledReason?: string;
+}
+
+export type EditableRow = OptionRow | CreateRow;
+
+/** What a creatable field hands its caller: an option's value, or the name of a new one. */
+export interface CreatableChoice {
+  readonly value: string;
+  readonly created?: string;
+}
+
+/**
+ * What a creatable field offers to create for the typed text: the trimmed text when it is not
+ * empty and names no option, case folded; otherwise nothing. A case-only match is the existing
+ * option, so no near-duplicate is made beside it.
+ */
+export function createOffered(term: string, options: readonly Option[], locale?: string): string | undefined {
+  const text = term.trim();
+  if (text === '') return undefined;
+  const folded = text.toLocaleLowerCase(locale);
+  const isNamed = options.some((option) => option.label.trim().toLocaleLowerCase(locale) === folded || option.value.toLocaleLowerCase(locale) === folded);
+  return isNamed ? undefined : text;
+}
+
+/** The rows of a creatable field for what was typed: the matches first, the create row last. */
+export function creatableRowsOf(
+  options: readonly Option[],
+  term: string,
+  locale?: string,
+  reasonOf?: (text: string) => string | undefined,
+): readonly EditableRow[] {
+  const rows: EditableRow[] = [...rowsOf(options, [], term.trim(), locale)];
+  const text = createOffered(term, options, locale);
+  if (text !== undefined) {
+    const reason = reasonOf?.(text);
+    rows.push(reason === undefined ? { kind: 'create', text } : { kind: 'create', text, disabledReason: reason });
+  }
+  return rows;
+}
+
+/** Whether a row of either kind can be chosen. */
+export function isRowChoosable(row: EditableRow | undefined): boolean {
+  if (row === undefined) return false;
+  return (row.kind === 'create' ? row.disabledReason : row.option.disabledReason) === undefined;
+}
+
+/** `moveIn` for a field one types into: Home and End stay with the caret (WAI-ARIA APG, editable combobox). */
+export function moveInEditable(key: string, current: number, count: number): number | null {
+  return key === 'Home' || key === 'End' ? null : moveIn(key, current, count);
 }
