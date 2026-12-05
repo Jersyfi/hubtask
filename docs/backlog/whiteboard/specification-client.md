@@ -760,6 +760,11 @@ A state stays under 2 KiB, inside the server's enforced bound of 16 KiB per awar
 (`core/domain/model/realtime/Document.go:59`, §1.3); the client trims `name` and drops `trail`
 before it sends one larger.
 
+**As G built it.** The server keeps no awareness, so each device answers a client it sees for the
+first time with its own state, once and unchanged (`LiveDocument` in `packages/editor`): a device
+that opens hears from everyone present within a round trip, and the others ignore the answer,
+whose clock they already hold.
+
 ---
 
 ## 4. Text
@@ -1957,8 +1962,8 @@ bar's *Reveal* or by switching the pane's switch off - is told by their act; the
 that person's awareness, `reveal: { seq }` raised on the act, as *Bring everyone to me* is called
 (§10.4): a device says it once it sees a writer's count rise, a device that opens the board later
 notes the count it first sees and says nothing, and a count seen again after a gap says nothing
-either (`peers.ts`, `revealer`); a device that has not heard from the revealer since it opened is
-not told (build-plan §11). Before the live document arrives
+either (`peers.ts`, `revealer`); a device that opens the board hears from everyone present within
+a round trip (§3.7), so a *Reveal* made right after its opening reaches it too. Before the live document arrives
 the bar and the pane show private mode as the saved scene says - a cover in it means private mode
 is on: the bar's part without *Reveal*, the pane's switch on and unavailable with *Connecting…*
 written under it. A vote and a timer are in the live document alone, so neither shows before it. The trail goes out with the cursor,
