@@ -236,7 +236,10 @@ async function walkMoveDialog(page, record, isPhone) {
   // Check 6: a hub without STRUCTURE is greyed with the reason.
   const finance = dialog.getByRole('radio', { name: /^Finance/ });
   assert.equal(await finance.getAttribute('aria-disabled'), 'true');
-  assert.ok((await finance.innerText()).includes('No permission to order there'));
+  // The row says why beside the hub's name, and the radio is described by it.
+  assert.ok((await finance.locator('xpath=ancestor::li[1]').innerText()).includes('No permission to order there'));
+  const why = await finance.evaluate((radio) => (radio.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' '));
+  assert.ok(why.includes('No permission to order there'), why);
   // Check 7: obstacles with their ways out, warnings in words, never a code.
   await dialog.getByRole('radio', { name: /^IT operations/ }).click();
   const checks = dialog.getByRole('list', { name: 'Before moving' });

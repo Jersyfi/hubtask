@@ -6,7 +6,7 @@
   // pre-check as `MoveCheck` - each obstacle and each consequence in words. *Move* is enabled once
   // no obstacle remains. The same ladder as a collection's move (`CollectionMoveDialog`), without
   // its rename: a note's or a board's title is never taken.
-  import { Button, Dialog, Icon, MoveCheck, type MoveCheckItem } from '@hubtask/design-system/components';
+  import { Button, Dialog, Icon, MoveCheck, RadioItem, type MoveCheckItem } from '@hubtask/design-system/components';
   import type { ContainerMovePreview, MoveFinding } from '@hubtask/sync-engine';
 
   import { announcer } from '../announce.svelte.ts';
@@ -47,6 +47,8 @@
 
   let target = $state<string | undefined>(undefined);
   let isPicking = $state(true);
+  /** Whether the press that chose came from a pointer: only a press folds the list, never the arrows. */
+  let isPointerChoice = false;
   let preview = $state<ContainerMovePreview | undefined>(undefined);
   let isMoving = $state(false);
   let failure = $state<string | undefined>(undefined);
@@ -104,29 +106,35 @@
 </script>
 
 {#snippet hubList()}
-  <ul class="hubs" id="hub-move-hubs" role="radiogroup" aria-label={t('app.move.hub')}>
-    {#each hubs as row (row.hub.id)}
-      <li>
-        <button
-          type="button"
-          class="hub"
-          role="radio"
-          aria-checked={target === row.hub.id}
-          aria-disabled={row.reason ? 'true' : undefined}
-          onclick={() => {
-            if (row.reason) return;
-            target = row.hub.id;
-            failure = undefined;
-            isPicking = false;
-          }}
-        >
-          <ContainerMark look={row.hub} size="xs" hasDefaultTile />
-          <span class="name">{row.hub.name}</span>
-          {#if row.reason}<small class="why">{row.reason}</small>{/if}
-        </button>
-      </li>
-    {/each}
-  </ul>
+  <!-- A press closes the list into its field; the arrows only choose, so the list stays while they walk. -->
+  <div role="radiogroup" aria-label={t('app.move.hub')}>
+    <ul class="hubs" id="hub-move-hubs">
+      {#each hubs as row (row.hub.id)}
+        <li onpointerdown={() => (isPointerChoice = true)}>
+          <RadioItem
+            name="hub-move-target"
+            value={row.hub.id}
+            group={target ?? ''}
+            label={row.hub.name}
+            layout="row"
+            disabledReason={row.reason}
+            onchange={() => {
+              target = row.hub.id;
+              failure = undefined;
+              if (isPointerChoice) isPicking = false;
+              isPointerChoice = false;
+            }}
+          >
+            <span class="hub">
+              <ContainerMark look={row.hub} size="xs" hasDefaultTile />
+              <span class="name">{row.hub.name}</span>
+              {#if row.reason}<small class="why">{row.reason}</small>{/if}
+            </span>
+          </RadioItem>
+        </li>
+      {/each}
+    </ul>
+  </div>
 {/snippet}
 
 <Dialog
@@ -182,25 +190,7 @@
   .to-name { font-weight: var(--fw-semibold); }
   .quiet { color: var(--text-subtle); }
   .hubs { display: flex; flex-direction: column; gap: var(--sp-025); margin: 0 0 var(--sp-150); padding: 0; list-style: none; }
-  .hub {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-100);
-    inline-size: 100%;
-    min-block-size: var(--layout-nav-row);
-    padding: var(--sp-050) var(--sp-100);
-    border: var(--bw-hairline) solid transparent;
-    border-radius: var(--layout-nav-radius);
-    background: none;
-    color: var(--text-primary);
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-  }
-  .hub:hover:not([aria-disabled]) { background: var(--bg-surface-hover); }
-  .hub[aria-checked='true'] { border-color: var(--focus-ring); background: var(--accent-primary-subtle); font-weight: var(--fw-semibold); }
-  .hub:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
-  .hub[aria-disabled] { color: var(--text-subtle); cursor: not-allowed; }
+  .hub { display: flex; align-items: center; gap: var(--sp-100); }
   .name { flex: 1; min-width: 0; }
   .why { color: var(--text-subtle); }
   .failure { color: var(--text-danger); }

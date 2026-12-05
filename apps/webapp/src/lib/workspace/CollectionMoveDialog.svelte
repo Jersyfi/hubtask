@@ -7,7 +7,7 @@
   // consequences as warnings, in words. *Move* is enabled once no obstacle remains; on a phone it
   // names the destination. A name taken is resolved in the dialog: the rename is written first.
   // On a desktop the hub is one field, *To: …*, that opens the list; on a phone the list stands.
-  import { Dialog, Icon, Input, MoveCheck, type MoveCheckItem } from '@hubtask/design-system/components';
+  import { Dialog, Icon, Input, MoveCheck, RadioItem, type MoveCheckItem } from '@hubtask/design-system/components';
   import type { Container, ContainerMovePreview, MoveFinding } from '@hubtask/sync-engine';
 
   import { announcer } from '../announce.svelte.ts';
@@ -43,6 +43,8 @@
   let target = $state<string | undefined>(undefined);
   /** The list is open until a hub is chosen, and again from the field. */
   let isPicking = $state(true);
+  /** Whether the press that chose came from a pointer: only a press folds the list, never the arrows. */
+  let isPointerChoice = false;
   let newName = $state('');
   let preview = $state<ContainerMovePreview | undefined>(undefined);
   let isMoving = $state(false);
@@ -126,29 +128,35 @@
 </script>
 
 {#snippet hubList()}
-  <ul class="hubs" id="move-hubs" role="radiogroup" aria-label={t('app.move.hub')} data-touch={viewport.isCompact ? '' : undefined}>
-    {#each hubs as row (row.hub.id)}
-      <li>
-        <button
-          type="button"
-          class="hub"
-          role="radio"
-          aria-checked={target === row.hub.id}
-          aria-disabled={row.reason ? 'true' : undefined}
-          onclick={() => {
-            if (row.reason) return;
-            target = row.hub.id;
-            failure = undefined;
-            isPicking = false;
-          }}
-        >
-          <ContainerMark look={row.hub} size="xs" hasDefaultTile />
-          <span class="name">{row.hub.name}</span>
-          {#if row.reason}<small class="why">{row.reason}</small>{/if}
-        </button>
-      </li>
-    {/each}
-  </ul>
+  <!-- A press closes the list into its field; the arrows only choose, so the list stays while they walk. -->
+  <div role="radiogroup" aria-label={t('app.move.hub')}>
+    <ul class="hubs" id="move-hubs" data-touch={viewport.isCompact ? '' : undefined}>
+      {#each hubs as row (row.hub.id)}
+        <li onpointerdown={() => (isPointerChoice = true)}>
+          <RadioItem
+            name="collection-move-target"
+            value={row.hub.id}
+            group={target ?? ''}
+            label={row.hub.name}
+            layout="row"
+            disabledReason={row.reason}
+            onchange={() => {
+              target = row.hub.id;
+              failure = undefined;
+              if (isPointerChoice) isPicking = false;
+              isPointerChoice = false;
+            }}
+          >
+            <span class="hub">
+              <ContainerMark look={row.hub} size="xs" hasDefaultTile />
+              <span class="name">{row.hub.name}</span>
+              {#if row.reason}<small class="why">{row.reason}</small>{/if}
+            </span>
+          </RadioItem>
+        </li>
+      {/each}
+    </ul>
+  </div>
 {/snippet}
 
 {#snippet body()}
@@ -215,21 +223,7 @@
   .quiet { color: var(--text-subtle); }
   .hubs { display: flex; flex-direction: column; gap: var(--sp-025); margin: 0 0 var(--sp-150); padding: 0; list-style: none; }
 
-  .hub {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-100);
-    inline-size: 100%;
-    min-block-size: var(--layout-nav-row);
-    padding: var(--sp-050) var(--sp-100);
-    border: var(--bw-hairline) solid transparent;
-    border-radius: var(--layout-nav-radius);
-    background: none;
-    color: var(--text-primary);
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-  }
+  .hub { display: flex; align-items: center; gap: var(--sp-100); }
 
   /* On a phone the hubs are one card of thumb rows, as the Browse stack's (§9: 44 px). */
   .hubs[data-touch] {
@@ -240,12 +234,6 @@
     background: var(--bg-surface);
   }
   .hubs[data-touch] li + li { border-block-start: var(--bw-hairline) solid var(--border-subtle); }
-  .hubs[data-touch] .hub { min-block-size: var(--layout-nav-touchrow); padding-inline: var(--sp-150); border-radius: 0; }
-  .hubs[data-touch] .hub[aria-checked='true'] { border-color: transparent; }
-  .hub:hover:not([aria-disabled]) { background: var(--bg-surface-hover); }
-  .hub[aria-checked='true'] { border-color: var(--focus-ring); background: var(--accent-primary-subtle); font-weight: var(--fw-semibold); }
-  .hub:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
-  .hub[aria-disabled] { color: var(--text-subtle); cursor: not-allowed; }
   .name { flex: 1; min-width: 0; }
   .why { color: var(--text-subtle); }
   .failure { color: var(--text-danger); }
