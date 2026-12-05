@@ -12502,6 +12502,7 @@
   "app.whiteboards.put_entries_hint": "Choose several; they land in a grid, none on another, where you last pointed on the board, else in the middle of the view.",
   "app.whiteboards.put_entries_confirm": "{count, plural, one {Put # entry} other {Put # entries}}",
   "app.whiteboards.put_entries_count": "{count} chosen",
+  "app.whiteboards.put_entries_on_board": "On the board",
   "app.whiteboards.entries_put": "{count, plural, one {# card put on the board.} other {# cards put on the board.}}",
   "app.whiteboards.put_card": "Page or whiteboard",
   "app.whiteboards.put_card_kind": "Kind",

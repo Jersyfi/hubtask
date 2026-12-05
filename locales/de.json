@@ -12502,6 +12502,7 @@
   "app.whiteboards.put_entries_hint": "Mehrere wählen; sie kommen als Raster, keine übereinander, dorthin, wo du zuletzt aufs Board gezeigt hast, sonst in die Mitte der Ansicht.",
   "app.whiteboards.put_entries_confirm": "{count, plural, one {# Eintrag platzieren} other {# Einträge platzieren}}",
   "app.whiteboards.put_entries_count": "{count} gewählt",
+  "app.whiteboards.put_entries_on_board": "Auf dem Board",
   "app.whiteboards.entries_put": "{count, plural, one {# Karte aufs Whiteboard gelegt.} other {# Karten aufs Whiteboard gelegt.}}",
   "app.whiteboards.put_card": "Seite oder Whiteboard",
   "app.whiteboards.put_card_kind": "Art",

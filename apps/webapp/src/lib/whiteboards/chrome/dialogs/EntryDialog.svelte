@@ -3,8 +3,12 @@
 <script lang="ts">
   // *Put entries* (UC-CNV-02 checks 2 and 12, scene cards panel 3): several entries searched and
   // ticked, kept while the words change, put at once as cards in a grid where things land. What it
-  // offers is what search answers, so an entry out of the reader's sight is never offered.
-  import { Button, Checkbox, Dialog, Input, Spinner } from '@hubtask/design-system/components';
+  // offers is what search answers, so an entry out of the reader's sight is never offered. A row
+  // draws what the answer holds: the entry's tile and key, its status as search names it, and
+  // whether a card of it already stands on the board.
+  import { untrack } from 'svelte';
+  import { Button, Checkbox, Dialog, Input, ProductTile, Spinner, StateLozenge } from '@hubtask/design-system/components';
+  import type { IconName } from '@hubtask/design-system/icons';
   import type { WorkItem } from '@hubtask/sync-engine';
 
   import EntryKey from '../../../entries/EntryKey.svelte';
@@ -12,8 +16,10 @@
   import { renderProblem, type RenderedProblem } from '../../../problem.ts';
   import { containers } from '../../../data/containers.svelte.ts';
   import { search } from '../../../data/search.svelte.ts';
+  import { workflows } from '../../../data/workflows.svelte.ts';
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
   import { formatCount } from '../../../i18n/number.ts';
+  import { statusOfHit, tileOf } from '../../../search/everything.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
 
   const { store }: { store: BoardStore } = $props();
@@ -31,6 +37,13 @@
   // The ticked entries stand first, then the hits not ticked.
   const rows = $derived([...picked, ...hits.filter((hit) => !picked.some((each) => each.id === hit.id))]);
   const count = $derived(String(picked.length));
+  /** The entries a card on the board already names. */
+  const onBoard = $derived(new Set(store.elements.flatMap((e) => (e.kind === 'CARD' && e.target?.kind !== 'PAGE' && e.target?.kind !== 'WHITEBOARD' && e.target ? [e.target.id.toLowerCase()] : []))));
+  // A status is named as its board names it, from the workflows search reads too.
+  $effect(() => untrack(() => workflows.open()));
+  const statusOf = (item: WorkItem) =>
+    statusOfHit({ status: item.status ?? null, collection_id: item.collection_id, hub_id: containers.find(item.collection_id)?.parent_id ?? null }, workflows.list, t)
+    ?? (item.completion?.is_completed ? { label: t('app.whiteboards.card_state_done'), tone: 'success' as const } : undefined);
 
   async function ask(value: string) {
     term = value;
@@ -76,9 +89,16 @@
       <ul class="rows" aria-label={t('app.whiteboards.put_entries')}>
         {#each rows as item (item.id)}
           {@const on = picked.some((each) => each.id === item.id)}
+          {@const tile = tileOf({ kind: 'ENTRY', state: item.completion?.is_completed ? 'DONE' : undefined })}
+          {@const status = statusOf(item)}
           <li class="row" class:on data-entry-row={item.id}>
-            <Checkbox label={item.title} checked={on} onchange={(event) => toggle(item, (event.currentTarget as HTMLInputElement).checked)} />
-            <EntryKey collection={containers.find(item.collection_id)} number={item.number} />
+            <span class="lead"><Checkbox label={item.title} checked={on} onchange={(event) => toggle(item, (event.currentTarget as HTMLInputElement).checked)} /></span>
+            <span class="marks">
+              <ProductTile icon={tile.icon as IconName} color={tile.color} size="sm" />
+              <EntryKey collection={containers.find(item.collection_id)} number={item.number} />
+              {#if onBoard.has(item.id.toLowerCase())}<StateLozenge label={t('app.whiteboards.put_entries_on_board')} tone="neutral" />{/if}
+              {#if status}<StateLozenge label={status.label} tone={status.tone} />{/if}
+            </span>
           </li>
         {/each}
       </ul>
@@ -96,5 +116,7 @@
   .count { margin-inline-end: auto; font-size: var(--fs-075); }
   .rows { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-025); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-100); padding: var(--sp-100); border-radius: var(--r-md); }
+  .lead { flex: 1 1 auto; min-inline-size: 0; }
+  .marks { display: flex; flex: none; align-items: center; gap: var(--sp-100); }
   .row.on { background: var(--accent-primary-subtle); }
 </style>

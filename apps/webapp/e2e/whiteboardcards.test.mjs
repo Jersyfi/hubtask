@@ -256,6 +256,31 @@ test('chromium: *Put entries* says truly where the entries land (UC-CNV-02 check
   assert.deepEqual(failures, []);
 });
 
+test('chromium: each row of *Put entries* draws its tile, key and status, and an entry already on the board says so (UC-CNV-02 check 12, scene cards)', async (t) => {
+  const browser = await sharedChromium(t);
+  const placed = { id: 'c1', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: ITEMS[0].id } };
+  const { page, context, failures } = await open(browser, { elements: [placed], targets: [entryTarget(ITEMS[0].id, 'TAMA-31', ITEMS[0].title)] });
+  t.after(() => context.close());
+  await page.route('**/api/v1/search', (route) => route.fulfill({ json: { data: [{ ...ITEMS[0], status: 'in_progress' }, ITEMS[4]], page: { next_cursor: null, has_more: false } } }));
+  await page.getByRole('button', { name: 'Insert' }).click();
+  await page.getByRole('menuitem', { name: /^Entry/u }).click();
+  const dialog = page.getByRole('dialog', { name: 'Put entries' });
+  await dialog.getByRole('textbox', { name: 'Find an entry' }).fill('tiles');
+  const first = dialog.locator(`[data-entry-row="${ITEMS[0].id}"]`);
+  const done = dialog.locator(`[data-entry-row="${ITEMS[4].id}"]`);
+  await first.waitFor();
+  assert.equal(await first.locator('[data-entry-key]').count(), 1, 'the row draws no key');
+  assert.equal(await first.locator('[data-product], [data-token]').count(), 1, 'the row draws no tile');
+  assert.match(await first.textContent(), /On the board/u, 'an entry already on the board is not marked');
+  assert.match(await first.textContent(), /In progress/u, 'the row draws no status');
+  assert.doesNotMatch(await done.textContent(), /On the board/u);
+  assert.match(await done.textContent(), /Done/u);
+  // Marked, it may still be put: a card is the entry, never a copy (P-19).
+  await dialog.getByRole('checkbox', { name: ITEMS[0].title }).check();
+  await dialog.getByRole('button', { name: 'Put 1 entry' }).waitFor();
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a board of more cards than one resolve takes names every card it may show, asked a hundred at a time (UC-CNV-02 check 3)', async (t) => {
   const browser = await sharedChromium(t);
   const many = Array.from({ length: 112 }, (_, at) => `01a0e2e0-0000-7000-8000-0000000d${String(at).padStart(4, '0')}`);
