@@ -644,15 +644,21 @@ first word written in it.
 
 **As G built it.** Until the live document has arrived - the title says *Connecting…*, or that
 live editing cannot connect - a writer's board is read from the saved scene and takes no change
-(`BoardStore.isConnecting`). Choosing, Tab, the view, find, the list, an export of what is shown
-and the panes stay; every act that would change the board does nothing: the store's changing
-acts, the changing keys (`keymap.ts`), a press with any tool but select and the hand, paste, drop
-and the text field. Where an act already says why it is not offered - undo and redo, the object's
-menu, the session pane's starts - it says the title's words (`connectingReason`); nothing else
-is drawn, so the usual wait of a few milliseconds shows nothing. The board draws the saved scene
+(`BoardStore.isConnecting`). Choosing, Tab, the view, the list, an export of what is shown and
+the panes stay; every act that would change the board does nothing: the store's changing acts,
+the changing keys (`keymap.ts`), a press with any tool but select and the hand, paste, drop and
+the text field. Where an act already says why it is not offered - undo and redo, the object's
+menu, the chosen object's bar, the session pane's starts - it says the title's sentence for the
+connection's state: *Connecting…*, *Not connected – trying again.*, that live editing cannot
+connect, or that the board can no longer be changed (`connectingReason`); where the title counts
+unsent changes instead, it says the connection's state. Nothing else is drawn, so the usual wait
+of a few milliseconds shows nothing. The board draws the saved scene
 with the live document's own entries on top - unsent changes kept on the device from an earlier
-visit - so none of them hides it (`LiveScene.refresh`); once the document has arrived it draws the
-document alone. A board that was live and lost its connection is not connecting: it is drawn on
+visit - so none of them hides it (`LiveScene.refresh`). What the server hands out - its snapshot
+and each logged change, one message each - is not drawn until it has all arrived, then read once,
+whole (`LiveScene.handingOut`): a log of 500 changes is not 500 readings of the board, and an
+object covered since the last save shows none of its words meanwhile. From then on the board draws
+the document alone. A board that was live and lost its connection is not connecting: it is drawn on
 and merges when the connection is back (UC-CNV-01).
 
 ### 3.4 Reading and writing what the client does not know
