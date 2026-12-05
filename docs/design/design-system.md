@@ -329,6 +329,14 @@ attribute; it has an indeterminate case for a job that answers `progress: null`.
 
 `Icon` takes a name from one merged set (§12).
 
+**`Switch` sits with `Checkbox` and `Select`.** Its track is `layout.switch.width` by
+`layout.switch.height` — as tall as a checkbox's box, 1.8 times as long — and its knob
+`layout.switch.knob`, standing as far from the track's outer edge on every side, off and on; the
+knob alone travels, by `translate` (rule 6), not at all under reduced motion. Measured against the
+switches of three current design systems — 26 × 14 with the checkbox's own height, 32 × 16 and
+40 × 20 with a knob 4 px short of the track, 52 × 32 — it takes the checkbox's height and a
+proportion between theirs. Under a thumb its target is `layout.target` tall and wide.
+
 Three modules sit under the overlays: `anchor.ts` positions them (§6), `focus.ts` is the keyboard
 arithmetic, and `overlay.ts` is what opening a layer means, written once so `Menu` and `Popover`
 cannot disagree about what dismisses them. Focus is trapped in a `Dialog` and returned to the
@@ -931,10 +939,11 @@ takes the field's size (`apps/webapp/src/lib/coherence.test.ts` fails a row that
 4. **Everything grows by 40 %.** German, Finnish and Russian break any layout measured against
    English. No fixed widths outside genuine exceptions.
 5. **Focus is always visible.** 2 px ring, 2 px offset, `--focus-ring`; a control with a border of
-   its own — a text field, a select, a search field, a checkbox, a radio and a segment of a segmented
-   control — instead turns that border into the 2 px focus colour, the edge the person sees, with no
-   ring a gap outside it (the owner's word, feedback round 1). A ticked box or a chosen radio, whose
-   border is already the accent, shows a 2 px ring of the surface inside its fill as well. Each of
+   its own — a text field, a select, a search field, a checkbox, a radio, a switch's track and a
+   segment of a segmented control — instead turns that border into the 2 px focus colour, the edge
+   the person sees, with no ring a gap outside it (the owner's word, feedback round 1; the switch,
+   feedback round 2). A ticked box, a chosen radio or a switch that is on, whose border is already
+   the accent, shows a ring of the surface inside its fill as well. Each of
    them also carries a transparent outline, which draws nothing until forced colours paint it.
    The app is fully operable by keyboard. A box sized in percent is `border-box`, and a scroll container keeps a gutter no
    narrower than the focus ring, or the container cuts the ring.

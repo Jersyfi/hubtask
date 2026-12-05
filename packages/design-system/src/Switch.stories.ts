@@ -54,3 +54,10 @@ export const saving: Story = {
     'A switch applies at once: while it saves, the progress is inside the switch and nothing appears beside it; afterwards a short confirmation offers *Undo* (UC-WRK-32 check 6). The confirmation is the caller’s `Toast`.',
   args: { mode: 'saving' },
 };
+
+export const states: Story = {
+  name: 'Every state, beside a box and a field',
+  about:
+    'Off, on, unavailable either way, busy either way, and at the end of its row; then beside a Checkbox and a Select. The track is as tall as the box, the knob stands the same distance from the track’s edge on every side, off and on. Focus turns the track’s own edge into the focus colour (§6 rule 5). Under a thumb the target is 44 px tall.',
+  args: { mode: 'states' },
+};

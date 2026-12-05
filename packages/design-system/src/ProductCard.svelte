@@ -150,7 +150,7 @@
   .product-card[data-unavailable] .name { color: var(--text-subtle); }
   .reason {
     margin-block-start: calc(var(--sp-050) - var(--sp-100));
-    margin-inline-start: calc(var(--sp-500) + var(--sp-150));
+    margin-inline-start: calc(var(--layout-switch-width) + var(--sp-150));
     color: var(--text-secondary);
     font-size: var(--fs-075);
     line-height: var(--lh-snug);
