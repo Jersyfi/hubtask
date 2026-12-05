@@ -236,6 +236,14 @@ pictures and HTML are drawn as their literal characters. A list pasted with deep
 one level, every item in its order; only the indentation is lost, so nothing is reported. An emoji
 is text.
 
+**As J1 built it** (`decisions.md` D-06). A file's words that are not Markdown - every format but
+a Markdown list, the native file and a `JSON_CANVAS` text node - are escaped by the escape row, so
+they read as written (`PlainWords`, `core/domain/model/whiteboard/Conversion.go`); the marks a
+reader writes from a file's structure (HTML, rich text) are kept, their words escaped. A reference
+is found by the reference trigger with an escaped bracket neither starting nor ending one
+(`db/migrations/0454_reference_escapes.sql`, the same grammar as `reference.Extract` and the web
+app's `referencesIn`); a label may hold an escaped `]`.
+
 ### 2.5 Cards
 
 | `target.kind` | `target.id` | `target.anchor` | Resolved by |
@@ -1573,6 +1581,14 @@ absolute after each format's own nesting is resolved; the result is moved so its
 unique, else `cv` and a counter. Group ids alike. Drawing order: the source's (array order; a
 fractional `index` where Excalidraw writes one), frames as the client orders them
 (`specification-client.md` §3.3).
+
+**As J1 built it** (`decisions.md` D-06). Every reader below stores a file's words through §2.4's
+escape row (`reading.plainWords`): Excalidraw's texts, labels and frame names; draw.io's labels
+without `html=1` and its page names; tldraw's plain texts and frame names; JSON Canvas's group and
+edge labels; OPML's, FreeMind's and XMind's node words and XMind's sheet titles; values and plain
+text. The HTML of draw.io, OPML and FreeMind and tldraw's rich text escape each run of words before
+writing their marks around it. Markdown lists, the native file and JSON Canvas text nodes keep
+their marks. The escapes count toward a text's 2,000 characters.
 
 #### 6.4.0 Colours to the ten label colours
 
