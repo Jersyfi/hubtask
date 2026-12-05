@@ -121,6 +121,7 @@
   let isPlanning = $state(false);
   let mustAcknowledge = $state(false);
   let planFailure = $state<string | undefined>(undefined);
+  let takeFields = $state<ReturnType<typeof TemplateTakeFields>>();
   let isSaving = $state(false);
   let isMade = $state(false);
   let isNameMissing = $state(false);
@@ -324,11 +325,22 @@
         }
       }
       // A group a question named new is made now, with the press, so leaving the page made none.
+      const makesGroups = Object.keys(newGroups).length > 0;
       await makeNewGroups(newGroups, (groupName) => workspaceGroups.create(groupName), (key, id) => {
         answers = { ...answers, [key]: id };
         const { [key]: _made, ...rest } = newGroups;
         newGroups = rest;
       });
+      // The plan asked again with the groups is the one the hub takes: refused, or asking an
+      // acknowledgement the one shown did not, it is shown first and nothing more is made.
+      if (template && makesGroups) {
+        await takeFields?.settled();
+        if (planFailure) return;
+        if (mustAcknowledge && !acknowledged) {
+          focusAcknowledge();
+          return;
+        }
+      }
       const request = hubRequest({
         start,
         name,
@@ -517,7 +529,8 @@
         <p class="summary-line">{start === EMPTY_HUB ? t('app.workspace.hub_empty_long') : chosenStart?.summary}</p>
         {#if chosenTemplate}
           <TemplateTakeFields template={chosenTemplate} plansWorkspace={chosenTemplate.taken_version == null && isRested && !offline} samplesOffered={carriesSamples(chosenTemplate)}
-            bind:answers bind:newGroups bind:withSamples bind:acknowledged bind:isPlanning bind:mustAcknowledge bind:failure={planFailure} {creates} />
+            bind:answers bind:newGroups bind:withSamples bind:acknowledged bind:isPlanning bind:mustAcknowledge bind:failure={planFailure} {creates}
+            bind:this={takeFields} />
         {/if}
       </div>
     </section>

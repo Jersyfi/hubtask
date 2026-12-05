@@ -42,7 +42,7 @@ const PLAN = {
   from_version: null, upgrade: [], document: DESK.document, mode: 'MERGE',
 };
 
-async function as(browser, offered, { failFirstApply = false, skipped = false } = {}) {
+async function as(browser, offered, { failFirstApply = false, skipped = false, groupChangesPermissions = false } = {}) {
   const { page, failures, context } = await signedIn(browser, 1280, 900);
   const sent = [];
   let closed = false;
@@ -73,7 +73,8 @@ async function as(browser, offered, { failFirstApply = false, skipped = false } 
       return route.fulfill({ json: { data: [DESK] } });
     }
     if (path === '/config/templates/itil_service_desk:plan' && request.method() === 'POST') {
-      return route.fulfill({ json: PLAN });
+      const answered = request.postDataJSON().answers?.first_group !== undefined;
+      return route.fulfill({ json: groupChangesPermissions && answered ? { ...PLAN, plan_hash: 'p2', flags: { ...PLAN.flags, changes_permissions: true } } : PLAN });
     }
     if (path === '/groups' && request.method() === 'POST') {
       sent.push({ path, body: request.postDataJSON() });
@@ -220,6 +221,36 @@ test('chromium: the first start on a template - its family, its plan in words, t
   assert.equal(sent[0].body.samples, true);
   assert.equal(sent[0].body.hub_preset, undefined, 'a template set chose a preset of its own');
   assert.ok(sent[0].body.hub_name.length > 0);
+  assert.deepEqual(failures, []);
+});
+
+// The acknowledgement is given for the plan shown: when the plan asked again with the new group
+// changes permissions where the one shown did not, the start waits for it (user-experience.md §3.2).
+test('chromium: a plan that asks a new acknowledgement after the group is made asks it before the start', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, context, sent } = await as(browser, true, { groupChangesPermissions: true });
+  t.after(() => context.close());
+
+  const dialog = await choose(page);
+  await dialog.locator('[data-starter-family="service"] button').click({ timeout: 10_000 });
+  await dialog.locator('[data-starter-template="itil_service_desk"] button').last().click();
+  await dialog.locator('[data-plan-changes] li').first().waitFor({ timeout: 10_000 });
+  await dialog.getByRole('combobox', { name: 'Which group answers a P1 incident first?' }).fill('First line');
+  await page.getByRole('option', { name: 'Create “First line”' }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Enter');
+  const start = page.getByRole('dialog').getByRole('button', { name: 'Set up', exact: true }).last();
+  await start.click();
+  const box = dialog.getByRole('checkbox', { name: 'I have seen that this hides data or changes what people may do' });
+  await box.waitFor({ timeout: 10_000 });
+  assert.deepEqual(sent.filter((write) => write.path === '/tenant/starter:apply'), [], 'the start went ahead without the acknowledgement');
+  assert.deepEqual(sent.filter((write) => write.path === '/groups').map((write) => write.body), [{ name: 'First line' }]);
+  await box.check();
+  await start.click();
+  await page.waitForURL(new RegExp(STARTED_HUB), { timeout: 10_000 });
+  const applied = sent.find((write) => write.path === '/tenant/starter:apply');
+  assert.equal(applied.body.acknowledge, true, `the body was ${JSON.stringify(applied.body)}`);
+  assert.equal(applied.body.answers?.first_group, FIRST_LINE);
+  assert.equal(sent.filter((write) => write.path === '/groups').length, 1, 'the group was made twice');
   assert.deepEqual(failures, []);
 });
 

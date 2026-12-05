@@ -211,6 +211,30 @@ test('chromium: a plan refused after the new group is made applies nothing and s
   assert.deepEqual(failures, []);
 });
 
+// An acknowledgement is given for the plan shown: when the plan asked again with the new group
+// changes permissions where the one shown did not, nothing is applied until it is acknowledged.
+test('chromium: a plan that asks a new acknowledgement after the group is made asks it before applying', async (t) => {
+  const browser = await sharedChromium(t);
+  const { context, dialog, name, groups, applied, failures } = await groupTemplate(browser, {
+    planOf: (answers) => ({ json: { ...planned, template: 'itil_service_desk', ...(answers.first_group ? { plan_hash: 'p2', flags: { ...flags, changes_permissions: true } } : {}) } }),
+  });
+  t.after(() => context.close());
+  await name();
+  await take(dialog).click();
+  const box = dialog.getByRole('checkbox', { name: 'I have seen that this hides data or changes what people may do' });
+  await box.waitFor({ timeout: 10_000 });
+  assert.deepEqual(applied, [], 'a plan nobody acknowledged was applied');
+  assert.equal(await box.isChecked(), false);
+  await box.check();
+  await take(dialog).click();
+  await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
+  assert.equal(applied.length, 1);
+  assert.equal(applied[0].plan_hash, 'p2', 'the plan from before the group was applied');
+  assert.equal(applied[0].acknowledge, true);
+  assert.deepEqual(groups.map((group) => group.name), ['First line'], 'the group was made twice');
+  assert.deepEqual(failures, []);
+});
+
 const PROJECT = { ...SCRUM, key: 'classic_project', name: 'Classic project', provenance: 'classic_project@1' };
 const GARDEN = { ...HUB, id: '01a0e2e0-0000-7000-8000-00000014b0a1', name: 'Garden', order_key: 'a1' };
 

@@ -120,6 +120,7 @@
 
   let isPlanning = $state(false);
   let mustAcknowledge = $state(false);
+  let takeFields = $state<ReturnType<typeof TemplateTakeFields>>();
   let newGroups = $state<Record<string, string>>({});
 
   function pickTemplate(template: ConfigTemplate) {
@@ -187,6 +188,7 @@
   async function startTemplate() {
     if (!chosen || isBusy) return;
     // A group a question named new is made now, with the press, so a skipped start made none.
+    const makesGroups = Object.keys(newGroups).length > 0;
     try {
       await makeNewGroups(newGroups, (groupName) => workspaceGroups.create(groupName), (key, id) => {
         answers = { ...answers, [key]: id };
@@ -196,6 +198,12 @@
     } catch (error) {
       failure = renderProblem(error as TransportError, messages).message;
       return;
+    }
+    // The plan asked again with the groups is the one started: refused, or asking an
+    // acknowledgement the one shown did not, it is shown first.
+    if (makesGroups) {
+      await takeFields?.settled();
+      if (failure || (mustAcknowledge && !acknowledged)) return;
     }
     const name = hubName.trim() || nameOf(chosen);
     // The key covers the answers: another answer is another set, a retry of the same one replays.
@@ -280,7 +288,7 @@
         <Input label={t('app.starter.hub_name')} value={hubName} data-starter-hub-name
           oninput={(event: Event) => (hubName = (event.currentTarget as HTMLInputElement).value)} />
         <TemplateTakeFields template={chosen} plansWorkspace {samplesOffered} bind:answers bind:newGroups bind:withSamples bind:acknowledged
-          bind:isPlanning bind:mustAcknowledge bind:failure />
+          bind:isPlanning bind:mustAcknowledge bind:failure bind:this={takeFields} />
       {/if}
       <p class="hint">{t('app.starter.changeable')}</p>
       {#if failure}<FailureNote problem={failure} />{/if}

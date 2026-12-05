@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SECTIONS, addsOnly, answersOf, asksWorkspaceFirst, startsWithWorkspace, byOrigin, changeWords, galleryScope, modulesToSwitchOn, offerOf, offersSamples, refusalWords, takenFirst, waitsForUpdate } from './configtemplates.ts';
+import { SECTIONS, addsOnly, answersOf, asksMoreAcknowledgement, asksWorkspaceFirst, startsWithWorkspace, byOrigin, changeWords, galleryScope, modulesToSwitchOn, offerOf, offersSamples, refusalWords, takenFirst, waitsForUpdate } from './configtemplates.ts';
 
 test('the gallery draws the four origins in order and leaves an empty one out', () => {
   const groups = byOrigin([
@@ -138,4 +138,16 @@ test('a template whose new version waits for the next update says so', () => {
   assert.equal(waitsForUpdate({ update_waiting: true }), true);
   assert.equal(waitsForUpdate({ update_waiting: false }), false);
   assert.equal(waitsForUpdate({}), false);
+});
+
+test('a plan asked again asks the acknowledgement anew only for a flag the plan before did not raise', () => {
+  const none = { hides_data: false, changes_permissions: false };
+  const permissions = { hides_data: false, changes_permissions: true };
+  const both = { hides_data: true, changes_permissions: true };
+  assert.equal(asksMoreAcknowledgement(none, permissions), true);
+  assert.equal(asksMoreAcknowledgement(undefined, permissions), true, 'no plan before acknowledged nothing');
+  assert.equal(asksMoreAcknowledgement(permissions, permissions), false);
+  assert.equal(asksMoreAcknowledgement(permissions, both), true, 'hiding data is a new flag');
+  assert.equal(asksMoreAcknowledgement(both, permissions), false, 'a flag gone asks nothing');
+  assert.equal(asksMoreAcknowledgement(undefined, none), false);
 });

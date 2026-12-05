@@ -38,6 +38,7 @@ const served = await serve(DIST);
 test.after(() => served.close());
 
 const NEW_HUB = '01a0e2e0-0000-7000-8000-0000000018c1';
+const NEW_GROUP = '01a0e2e0-0000-7000-8000-0000000018c2';
 const template = (key, modules, hub = {}) => ({
   key, version: 1, name: key, origin: 'HUBTASK', provenance: `${key}@1`, created_at: '2026-09-01T00:00:00Z',
   update_available: false, taken_version: null, hub_document: hub,
@@ -93,7 +94,11 @@ async function as(browser, { permissions = PERMISSIONS.OWNER, offered = true, al
       // A plan the walk answers when it says so: what a slow server does, without a timer.
       if (planHeld) await planHeld(plan[1]);
       events.push(`plan:${plan[1]}`);
-      return route.fulfill({ json: planOf(plan[1]) });
+      return route.fulfill({ json: planOf(plan[1], request.postDataJSON()) });
+    }
+    if (path === '/groups' && method === 'POST') {
+      events.push('made:/groups');
+      return route.fulfill({ status: 201, json: { id: NEW_GROUP, name: request.postDataJSON().name, description: null, member_count: 0, created_at: '2026-01-01T00:00:00Z' } });
     }
     if ((path === '/containers' || path === '/containers:from-template') && method === 'POST') {
       const body = request.postDataJSON();
@@ -417,6 +422,40 @@ test('chromium: Enter in the name while the plan is read waits for it, then asks
   await page.waitForURL((url) => !url.pathname.endsWith('/hubs/new'), { timeout: 10_000 });
   assert.deepEqual(events, ['plan:kanban_team', 'made:/containers:from-template'], 'the hub was asked for before its plan was read');
   assert.equal(made[0].body.acknowledge, true, `the body was ${JSON.stringify(made[0].body)}`);
+  assert.deepEqual(failures, []);
+});
+
+// The acknowledgement is given for the plan shown: when the plan asked again with the group a
+// question named new changes permissions where the one shown did not, the hub waits for it.
+test('chromium: a plan that asks a new acknowledgement after the group is made asks it before the hub', async (t) => {
+  const browser = await sharedChromium(t);
+  const catalogue = CATALOGUE.map((each) => (each.key === 'kanban_team' ? { ...each, questions: [{ key: 'first_group', kind: 'GROUP', options: [], required: false }] } : each));
+  const { page, failures, context, made, events } = await as(browser, {
+    catalogue,
+    planOf: (key, body) => ({ ...planned(key), ...(body?.answers?.first_group ? { plan_hash: 'p2', flags: { hides_data: false, changes_permissions: true } } : {}) }),
+  });
+  t.after(() => context.close());
+
+  await page.goto(`${served.origin}/hubs/new`);
+  const kanban = main(page).getByRole('radio', { name: /^Kanban team/u });
+  await kanban.waitFor({ timeout: 10_000 });
+  await kanban.check();
+  const group = main(page).getByRole('combobox', { name: 'Which group answers a P1 incident first?' });
+  await group.fill('First line');
+  await page.getByRole('option', { name: 'Create “First line”' }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Enter');
+  await main(page).locator('[data-plan-changes]').waitFor({ timeout: 5_000 });
+  await primary(page).click();
+  const box = main(page).getByRole('checkbox', { name: /^I have seen that this hides data/u });
+  await box.waitFor({ timeout: 5_000 });
+  assert.deepEqual(made, [], 'the hub was made without the acknowledgement');
+  assert.equal(events.filter((each) => each === 'made:/groups').length, 1);
+  await box.check();
+  await primary(page).click();
+  await page.waitForURL((url) => !url.pathname.endsWith('/hubs/new'), { timeout: 10_000 });
+  assert.equal(made[0].body.acknowledge, true, `the body was ${JSON.stringify(made[0].body)}`);
+  assert.equal(made[0].body.answers?.first_group, NEW_GROUP);
+  assert.equal(events.filter((each) => each === 'made:/groups').length, 1, 'the group was made twice');
   assert.deepEqual(failures, []);
 });
 

@@ -25,7 +25,7 @@
   import { holds, holdsHere, roleOrder } from '../data/capability.svelte.ts';
   import { containers } from '../data/containers.svelte.ts';
   import { people } from '../data/people.svelte.ts';
-  import { addsOnly, answersOf, asksWorkspaceFirst, changeWords, modulesToSwitchOn, offerOf, offersSamples, refusalWords, startsWithWorkspace, takenFirst } from '../data/configtemplates.ts';
+  import { addsOnly, answersOf, asksMoreAcknowledgement, asksWorkspaceFirst, changeWords, modulesToSwitchOn, offerOf, offersSamples, refusalWords, startsWithWorkspace, takenFirst } from '../data/configtemplates.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
   import { modules, switchOnFor } from '../data/modules.svelte.ts';
   import { groups as workspaceGroups } from '../data/groups.svelte.ts';
@@ -182,6 +182,8 @@
     try {
       const next = await config.planTemplate(chosen.key, take, isWorkspaceFirst ? undefined : hubId, answersOf(chosen.questions, answers), !isWorkspaceFirst && withSamples, isWorkspaceFirst ? undefined : collectionId, adding(chosen));
       if (mine !== asked) return false;
+      // The person acknowledged the plan they saw: one that asks more is acknowledged anew.
+      if (asksMoreAcknowledgement(plan?.flags, next.flags)) acknowledged = false;
       plan = next;
       isPlanStale = false;
       return true;
@@ -230,8 +232,10 @@
           const { [key]: _made, ...rest } = newGroups;
           newGroups = rest;
         });
-        // The plan applied is the one asked with the groups; refused, its refusal stands.
+        // The plan applied is the one asked with the groups; refused, its refusal stands, and one
+        // that asks a new acknowledgement is shown for it first.
         if (!(await replan()) || !current?.plan_hash) return;
+        if (needsAcknowledge(current.flags) && !acknowledged) return;
       }
       if (!current) return;
       // The workspace's part switches its products on for the workspace and in no existing hub

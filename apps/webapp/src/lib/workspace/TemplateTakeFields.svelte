@@ -7,13 +7,13 @@
   // workspace has not taken it, since the hub part can only be planned once the hub exists. The
   // starter and *Create hub* ask the same, so they share this.
 
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
 
   import { Checkbox, Input, Select, Spinner, type CreatableChoice } from '@hubtask/design-system/components';
   import type { ConfigTemplate, ConfigTemplatePlan, TransportError } from '@hubtask/sync-engine';
 
   import { config, needsAcknowledge } from '../data/config.svelte.ts';
-  import { answersOf, changeWords } from '../data/configtemplates.ts';
+  import { answersOf, asksMoreAcknowledgement, changeWords } from '../data/configtemplates.ts';
   import { groups as workspaceGroups } from '../data/groups.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
@@ -57,10 +57,12 @@
 
   // Planned anew for each template and each answer, by value: the catalogue read again hands a new
   // object for the same template, which is no reason to plan again. An answer that lands after a
-  // newer one is dropped.
+  // newer one is dropped. A plan that asks an acknowledgement the one before did not unticks it:
+  // the person acknowledged the plan they saw.
   const templateKey = $derived(template.key);
   const givenText = $derived(JSON.stringify(answersOf(template.questions, answers)));
   let asked = 0;
+  let reading: Promise<unknown> = Promise.resolve();
   $effect(() => {
     const key = templateKey;
     const given = JSON.parse(givenText) as Record<string, string>;
@@ -73,8 +75,12 @@
       isPlanning = true;
       failure = undefined;
     });
-    config.planTemplate(key, undefined, undefined, given, false).then(
-      (next) => { if (mine === asked) plan = next; },
+    reading = config.planTemplate(key, undefined, undefined, given, false).then(
+      (next) => {
+        if (mine !== asked) return;
+        if (asksMoreAcknowledgement(plan?.flags, next.flags)) acknowledged = false;
+        plan = next;
+      },
       (error: unknown) => {
         if (mine !== asked) return;
         plan = undefined;
@@ -85,6 +91,17 @@
   $effect(() => {
     mustAcknowledge = plan?.flags ? needsAcknowledge(plan.flags) : false;
   });
+
+  /** Resolves once the plan of the answers given so far is read, its outs - failure, acknowledgement - set. */
+  export async function settled(): Promise<void> {
+    await tick();
+    let last: Promise<unknown>;
+    do {
+      last = reading;
+      await last;
+    } while (last !== reading);
+    await tick();
+  }
 
   const sampleCount = $derived(createsOf(template).find((each) => each.part === 'samples')?.names.length ?? 0);
   const asksGroup = $derived(template.questions?.some((question) => question.kind === 'GROUP') ?? false);

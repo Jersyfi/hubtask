@@ -198,3 +198,17 @@ export function planLines(
   });
   return [...refused, ...changed];
 }
+
+interface Flags {
+  readonly hides_data: boolean;
+  readonly changes_permissions: boolean;
+}
+
+/**
+ * Whether a plan asks an acknowledgement the plan before it did not: the person acknowledged the
+ * plan they were shown, so a plan asked again - with a new group, another answer - that hides data
+ * or changes permissions where the one shown did not is acknowledged anew. No plan before asks none.
+ */
+export function asksMoreAcknowledgement(before: Flags | undefined, after: Flags): boolean {
+  return (after.hides_data && !before?.hides_data) || (after.changes_permissions && !before?.changes_permissions);
+}
