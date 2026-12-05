@@ -25,6 +25,8 @@
     readonly count?: number;
     /** Why this chip cannot be chosen here. Present means unavailable. */
     readonly unavailableReason?: string;
+    /** The id of a text beside the row that says more about this chip: what a chosen preset brings. */
+    readonly describedBy?: string;
   }
 
   interface Props {
@@ -103,7 +105,7 @@
       aria-checked={isMultiple ? undefined : isOn}
       aria-pressed={isMultiple ? isOn : undefined}
       aria-disabled={isOff ? 'true' : undefined}
-      aria-describedby={isOff ? reasonId(chip.id) : undefined}
+      aria-describedby={[isOff ? reasonId(chip.id) : undefined, chip.describedBy].filter(Boolean).join(' ') || undefined}
       tabindex={isMultiple ? undefined : position === stop ? 0 : -1}
       data-chip={chip.id}
       bind:this={elements[position]}
