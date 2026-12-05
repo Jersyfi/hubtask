@@ -142,8 +142,9 @@ test('a label past its bound makes no reference, a shorter one inside it does, a
 });
 
 // The unbounded grammar took 1.4 s for 40,000 `[` here, as every bracket read to the text's end,
-// so twice the brackets took four times as long; bounded, twice takes about twice. Each size is
-// judged by its best of five runs, taken in turn, so that a loaded machine slows both alike.
+// so four times the brackets took sixteen times as long; bounded, four times takes about four. Each
+// size is judged by its best of seven runs, taken in turn, so that a loaded machine slows both alike,
+// and the bar of eight leaves twice the room either way.
 test('a text of brackets is read in linear time', () => {
   const took = (brackets: number) => {
     const started = performance.now();
@@ -152,11 +153,11 @@ test('a text of brackets is read in linear time', () => {
   };
   let small = Number.POSITIVE_INFINITY;
   let large = Number.POSITIVE_INFINITY;
-  for (let run = 0; run < 5; run += 1) {
-    small = Math.min(small, took(40_000));
+  for (let run = 0; run < 7; run += 1) {
+    small = Math.min(small, took(20_000));
     large = Math.min(large, took(80_000));
   }
-  assert.ok(large < 3 * small, `80,000 brackets took ${large} ms, 40,000 took ${small} ms`);
+  assert.ok(large < 8 * small, `80,000 brackets took ${large} ms, 20,000 took ${small} ms`);
 });
 
 test('a whiteboard drawn in place is a live view, as the server reads it (reference.Kind.Viewable)', () => {
