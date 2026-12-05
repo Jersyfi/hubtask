@@ -1625,8 +1625,9 @@ test('chromium: after C and a click the composer\'s field holds what is typed - 
     await pinAt();
     await page.waitForFunction(() => document.activeElement?.closest('[data-board-composer]') !== null, null, { timeout: 5_000 });
     const written = [];
-    // A read that is a POST (`accounts:resolve`, `references:resolve`) writes nothing.
-    const writes = (request) => { if (request.method() !== 'GET' && !request.url().endsWith(':resolve')) written.push(`${request.method()} ${new URL(request.url()).pathname}`); };
+    // A read that is a POST (`accounts:resolve`, `references:resolve`, the engine's catch-up
+    // `sync:snapshot` and `sync:pull`, which may land while the keys are typed) writes nothing.
+    const writes = (request) => { if (request.method() !== 'GET' && !/(?::resolve|\/sync:(?:snapshot|pull))$/u.test(request.url())) written.push(`${request.method()} ${new URL(request.url()).pathname}`); };
     page.on('request', writes);
     // L, F, S and N are the board's and the page's keys: the connector, the frame, the star, a note.
     await page.keyboard.type('Looks fine, sign it now');
