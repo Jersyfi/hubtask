@@ -72,9 +72,7 @@ function drawingOf(elements, covered = []) {
  */
 async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held, heard = false } = {}) {
   const sockets = [];
-  // The last awareness each page told, handed at once to a page that comes later. The server keeps
-  // none: each client renews its own within half of `AWARENESS_TIMEOUT_MS`, which a walk does not wait out.
-  const told = [];
+  // No awareness is kept for a page that comes later: the server keeps none either.
   const handedOut = [];
   const opened = [];
   for (const [index, person] of people.entries()) {
@@ -94,7 +92,6 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
     await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
       sockets[index] = ws;
       ws.onMessage((message) => {
-        if (message[0] === 1) told[index] = message;
         // As the server does, a page hears the others only after the drawing's hand-out.
         for (const [other, socket] of sockets.entries()) if (other !== index) void handedOut[other]?.then(() => socket?.send(message));
       });
@@ -106,7 +103,6 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
       const handOut = typeof drawing === 'function' ? drawing() : drawing;
       handedOut[index] = (gate ?? Promise.resolve()).then(() => {
         for (const message of handOut) ws.send(message);
-        for (const [other, message] of told.entries()) if (other !== index && message) ws.send(message);
       });
     });
     await context.unroute('**/api/v1/**');
