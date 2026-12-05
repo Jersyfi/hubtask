@@ -613,6 +613,24 @@ test('chromium: an SVG exported while a version is looked at carries that versio
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a writer whose save fails learns it while a version is looked at (UC-CNV-06 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
+  t.after(() => context.close());
+  await page.route(`**/api/v1/whiteboards/${BOARD_ID}`, (route) => (route.request().method() === 'PATCH'
+    ? route.fulfill({ status: 503, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'unavailable', status: 503, code: 'unavailable' } })
+    : route.fallback()));
+  await canvas.focus();
+  await page.keyboard.press('n');
+  const status = page.locator('[data-board-status]').first();
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Not saved'), null, { timeout: 20_000 });
+  await page.locator('[data-board-sheet=history]').click();
+  await page.locator('[data-board-side]').getByRole('radio', { name: /Before the retro/ }).check();
+  await looked(page).waitFor({ timeout: 10_000 });
+  assert.match(await status.textContent(), /Not saved/u, 'a failed save is not said while a version is looked at');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a version whose answer arrives after *Now* was chosen is not drawn (UC-CNV-06 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });

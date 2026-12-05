@@ -38,10 +38,12 @@
    */
   const state = $derived.by<{ word: string; detail?: string; tone?: 'warning' | 'danger'; glyph?: IconName }>(() => {
     if (store.status === 'refused') return { word: t('app.whiteboards.status_refused') };
-    if (store.looking) return { word: t('app.whiteboards.looking_when', { when: formatDay(store.looking.version.created_at, messages.locale) }), detail: t('app.whiteboards.looking_note'), glyph: 'rotate-ccw-clock' };
-    if (writable && store.unsent > 0) return { word: t('app.whiteboards.status_unsent_short', { count: String(store.unsent) }), detail: t('app.whiteboards.status_unsent', { count: String(store.unsent) }), tone: 'warning', glyph: 'cloud-off' };
+    if (store.mayWrite && store.unsent > 0) return { word: t('app.whiteboards.status_unsent_short', { count: String(store.unsent) }), detail: t('app.whiteboards.status_unsent', { count: String(store.unsent) }), tone: 'warning', glyph: 'cloud-off' };
     if (isLiveUnreachable(store.status, store.failedAttempts, live.state)) return { word: t('app.whiteboards.status_unreachable') };
     if (store.status === 'offline') return { word: t('app.whiteboards.status_offline') };
+    // A version looked at is said after what concerns the board now: unsent changes, the connection, a failed save.
+    if (store.looking && !(store.mayWrite && store.saveFailed)) return { word: t('app.whiteboards.looking_when', { when: formatDay(store.looking.version.created_at, messages.locale) }), detail: t('app.whiteboards.looking_note'), glyph: 'rotate-ccw-clock' };
+    if (store.looking) return { word: t('app.whiteboards.status_failed'), detail: t('app.whiteboards.save_failed_detail'), tone: 'danger', glyph: 'circle-alert' };
     if (!store.isLive) return { word: t('app.whiteboards.status_connecting') };
     if (!writable) return { word: t('app.whiteboards.status_read_only'), detail: t('app.whiteboards.status_reading'), glyph: 'eye' };
     if (store.saveFailed) return { word: t('app.whiteboards.status_failed'), detail: t('app.whiteboards.save_failed_detail'), tone: 'danger', glyph: 'circle-alert' };
