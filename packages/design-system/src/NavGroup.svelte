@@ -629,7 +629,14 @@
     cursor: pointer;
   }
 
-  .act:hover { background: var(--bg-surface-hover); }
+  /* As a row's actions (NavItem): a step above the head under it, outlined under forced colours. */
+  .act:hover,
+  .act[aria-expanded='true'] { background: var(--bg-action-hover); color: var(--text-primary); }
+  .act:active { background: var(--bg-action-pressed); }
+  .act:is(:hover, [aria-expanded='true']):not(:focus-visible) {
+    outline: var(--bw-hairline) solid transparent;
+    outline-offset: calc(-1 * var(--bw-hairline));
+  }
 
   .act :global(.icon) {
     inline-size: var(--layout-nav-actionglyph);

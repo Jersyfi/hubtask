@@ -1426,6 +1426,23 @@ settings' *General* section. Each is the page menu's own act: choosing it opens 
 which runs it with its own handler. The figure and the *⋯* share one cell
 at the end of the row, so a row with a menu wraps where one without does.
 
+**A row's actions stand out from their row.** The row is hovered whenever its *⋯* or *＋* is, so an
+action whose hover were the row's own would vanish into it. The action's background is a
+translucent step laid over whatever the row shows, the side navigation's pattern of a nested
+button on a neutral overlay, and on the selected row the accent's own overlay on the selection
+surface. Each stands at least 1.2:1 above its row, its press at least 1.08:1 above its hover
+(`ACTION_STEP` and `VISIBLE_STEP` in `test/contrast.test.js`; the walk `workbench-rowactions`):
+
+| The row | The action at rest | Under the pointer, or its menu open | Pressed |
+|---|---|---|---|
+| At rest | hidden (shown on touch, transparent) | — the row is hovered then | — |
+| Hovered, or focused from the keyboard | transparent: the row's colour | `bg.action-hover` over the row | `bg.action-pressed` |
+| Selected, hovered or not | transparent: the selection surface | `bg.action-selected-hover` over it | `bg.action-selected-pressed` |
+| Under forced colours | the system's | a hairline outline in the system's colour | as hovered |
+
+The action takes the primary ink while it is hovered; its own keyboard focus is rule 5's ring. A
+section head's *⋯* and *＋* (`NavGroup`) take the same steps.
+
 **The account group is not in the column.** It is the bar's account menu behind the avatar on
 every width, a menu from `medium` up and a sheet on `compact`. It holds only what is about the
 person (user-experience.md §2.3), in `navigation.ts`'s order: the display name and e-mail as the

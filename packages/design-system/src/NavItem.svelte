@@ -603,7 +603,21 @@
     cursor: pointer;
   }
 
-  .act:hover { background: var(--border-subtle); }
+  /* Under the pointer, pressed, or with its menu open, the action stands a step above its row in
+     every state the row has - at rest, hovered, focused, selected (design-system.md §11.3, the
+     row's actions): a translucent step, so it darkens or lightens whatever the row shows, and on
+     the selected row the accent's own. The transparent outline draws nothing until forced colours
+     paint it, where no background is drawn. */
+  .act:hover,
+  .act[aria-expanded='true'] { background: var(--bg-action-hover); color: var(--text-primary); }
+  .act:active { background: var(--bg-action-pressed); }
+  .row:is([aria-current='page'], [data-current]) .act:hover,
+  .row:is([aria-current='page'], [data-current]) .act[aria-expanded='true'] { background: var(--bg-action-selected-hover); }
+  .row:is([aria-current='page'], [data-current]) .act:active { background: var(--bg-action-selected-pressed); }
+  .act:is(:hover, [aria-expanded='true']):not(:focus-visible) {
+    outline: var(--bw-hairline) solid transparent;
+    outline-offset: calc(-1 * var(--bw-hairline));
+  }
 
   .act :global(.icon) {
     inline-size: var(--layout-nav-actionglyph);
