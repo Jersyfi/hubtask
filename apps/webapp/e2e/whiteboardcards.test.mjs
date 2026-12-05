@@ -181,6 +181,21 @@ test('chromium: a long title stands in the lines its card holds, the last ended 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: the list view names each card by its kind: an entry\'s, a page\'s or a whiteboard\'s', async (t) => {
+  const browser = await sharedChromium(t);
+  const elements = [...CARDS, { id: 'e1', kind: 'CARD', x: 0, y: 120, width: 260, height: 112, target: { kind: 'ENTRY', id: START } }];
+  const { page, context, failures, canvas } = await open(browser, { elements });
+  t.after(() => context.close());
+  await canvas.locator('g.card[data-id=b1] text.count').waitFor({ timeout: 10_000 });
+  await page.locator('[data-board-menu]').click();
+  await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'Show as a list' }).click();
+  const list = page.locator('[data-board-list]');
+  await list.waitFor({ timeout: 5_000 });
+  const kinds = await list.locator('.kind').allTextContents();
+  assert.deepEqual(kinds.map((each) => each.trim()).sort(), ['Entry card', 'Page card', 'Whiteboard card']);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: *Page or whiteboard* in *Insert* puts a page\'s card; a Hubtask address pasted alone becomes its card (UC-CNV-02 checks 10 and 11)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
