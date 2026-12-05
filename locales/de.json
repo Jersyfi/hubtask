@@ -12510,7 +12510,7 @@
   "app.whiteboards.card_which_page": "Welche Seite",
   "app.whiteboards.card_no_pages": "Dieser Hub hat noch keine Seite.",
   "app.whiteboards.card_more": "Weitere",
-  "app.whiteboards.card_more_arrived": "{count} sind aufgeführt.",
+  "app.whiteboards.card_more_arrived": "{count, plural, one {# ist aufgeführt.} other {# sind aufgeführt.}}",
   "app.whiteboards.card_untitled": "Ohne Titel",
   "app.whiteboards.card_put": "Karte aufs Whiteboard gelegt.",
   "app.whiteboards.dependency_make": "Zur Abhängigkeit machen",

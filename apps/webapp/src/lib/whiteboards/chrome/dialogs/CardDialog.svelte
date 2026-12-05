@@ -14,7 +14,6 @@
   import { resourceWhen } from '../../../data/resource.svelte.ts';
   import { boardPath, boardsPath } from '../../../data/whiteboards.svelte.ts';
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
-  import { formatCount } from '../../../i18n/number.ts';
   import { renderProblem } from '../../../problem.ts';
   import { frameOrder } from '../../list.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
@@ -53,7 +52,7 @@
     moreFailed = undefined;
     try {
       await boards.loadMore();
-      arrived = t('app.whiteboards.card_more_arrived', { count: formatCount(rows?.length ?? 0, messages.locale) });
+      arrived = t('app.whiteboards.card_more_arrived', { count: rows?.length ?? 0 });
     } catch (error) {
       moreFailed = renderProblem(error as never, messages).message;
     }

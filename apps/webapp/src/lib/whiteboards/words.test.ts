@@ -49,3 +49,10 @@ test('a vote\'s counts join their two numbers with no-break spaces, so the bar n
   }
 });
 
+test('*More boards* says how many are listed, one in the singular, in English and German', () => {
+  const inGerman = createMessages({ locale: 'de', catalogues: [withoutMetadata(german), SOURCE], onProblem: () => {} });
+  assert.equal(messages.t('app.whiteboards.card_more_arrived', { count: 1 }), '1 is listed.');
+  assert.equal(messages.t('app.whiteboards.card_more_arrived', { count: 30 }), '30 are listed.');
+  assert.equal(inGerman.t('app.whiteboards.card_more_arrived', { count: 1 }), '1 ist aufgeführt.');
+  assert.equal(inGerman.t('app.whiteboards.card_more_arrived', { count: 30 }), '30 sind aufgeführt.');
+});
