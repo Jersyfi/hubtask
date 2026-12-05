@@ -38,7 +38,8 @@
     color: var(--text-primary);
   }
   .mark { display: inline-flex; background: var(--status-info-surface); color: var(--status-info-text); }
-  .words { flex: 1 1 0; min-inline-size: 0; margin: 0; font-size: var(--fs-090); }
+  /* A band runs across the board: its sentence takes the width the acts leave, not a paragraph's measure. */
+  .words { flex: 1 1 0; min-inline-size: 0; max-inline-size: none; margin: 0; font-size: var(--fs-090); }
   .acts { display: flex; flex-wrap: wrap; gap: var(--sp-100); }
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
