@@ -90,6 +90,9 @@ const FILE_HINT = 'hubtask.board.file-hint';
 /** How many characters of a chosen cell's words the live region says. */
 const SAID_RUNES = 120;
 
+/** How many characters of an object's words a thread's head in the comments pane shows (scene comments). */
+const THREAD_WORDS = 28;
+
 /** An upload's placeholder's least size in screen pixels, which an act's boxes are laid apart by (§8.1). */
 const placeholderLeast = () => ({ width: tokenLength('--layout-upload-least'), height: tokenLength('--layout-upload-least-block') });
 
@@ -1268,6 +1271,17 @@ export class BoardStore {
     }
     const at = this.commentAt ?? this.landing();
     return { x: Math.round(at.x), y: Math.round(at.y) };
+  }
+
+  /**
+   * What a thread is pinned to, as its head in the pane names it: the object's kind and the start of
+   * its words - none where private mode covers them for this person (§10.2) -, or nothing for a place.
+   */
+  threadAt(comment: Pick<WhiteboardComment, 'element_id'>): { kind: ElementKind; words: string } | undefined {
+    const e = comment.element_id ? this.byId.get(comment.element_id) : undefined;
+    if (!e) return undefined;
+    const line = this.covered.has(e.id) ? '' : (this.wordsOf(e).split('\n').find((each) => each.trim() !== '') ?? '').trim();
+    return { kind: e.kind, words: line.length > THREAD_WORDS ? `${line.slice(0, THREAD_WORDS).trimEnd()} …` : line };
   }
 
   /** Brings a thread's place into the middle of the view, its object chosen; `stopFollowing` ends a follow. */

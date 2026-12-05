@@ -149,8 +149,9 @@ test('chromium: a board comment written and resolved on one client appears on th
   let reloads = 0;
   reader.page.on('load', () => (reloads += 1));
 
-  await writer.page.locator('[data-board-part=comments]').getByPlaceholder('New comment').fill('Move this to the left');
-  await writer.page.locator('[data-board-part=comments]').getByRole('button', { name: 'Send', exact: true }).click();
+  // The composer stands at the pane's foot (scene comments).
+  await writer.page.locator('[data-board-side]').getByRole('textbox', { name: 'New comment' }).fill('Move this to the left');
+  await writer.page.locator('[data-board-side]').getByRole('button', { name: 'Send', exact: true }).click();
   await threads(writer.page).first().waitFor({ timeout: 10_000 });
 
   // The other client was told by the record alone: nothing there asked for the thread.
@@ -158,6 +159,8 @@ test('chromium: a board comment written and resolved on one client appears on th
   await arrived.waitFor({ timeout: 15_000 });
   assert.match((await arrived.textContent()) ?? '', /Move this to the left/);
 
+  // A thread's verbs stand on the thread open in the pane: its head opens it.
+  await threads(writer.page).first().getByRole('button', { name: 'at a place on the whiteboard' }).click();
   await threads(writer.page).first().getByRole('button', { name: 'Resolve', exact: true }).click();
   await reader.page.waitForFunction(() => document.querySelectorAll('[data-board-part=comments] [data-board-thread]:not(.resolved)').length === 0, null, { timeout: 15_000 });
   assert.equal(reloads, 0, 'the other client reloaded');

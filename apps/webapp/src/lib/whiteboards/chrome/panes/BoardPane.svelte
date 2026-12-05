@@ -11,6 +11,7 @@
   import { viewport } from '../../../frame/viewport.svelte.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
   import BoardComments from '../../BoardComments.svelte';
+  import CommentComposer from '../../CommentComposer.svelte';
   import { Exporting } from '../../export/choice.svelte.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
   import type { Presence } from '../../store/presence.svelte.ts';
@@ -49,13 +50,21 @@
   <Button size="sm" tone="primary" icon="presentation" onclick={() => onpresent(presentFrom)}>{t('app.whiteboards.present_from_here')}</Button>
 {/snippet}
 
+{#snippet commentsFoot()}
+  <CommentComposer
+    boardId={store.board.id}
+    pin={() => store.pinHere()}
+    pinLabel={chosen ? t('app.whiteboards.comment_at_object', { kind: t(`app.whiteboards.kind_${chosen.kind.toLowerCase()}`) }) : t('app.whiteboards.comment_at_view')}
+  />
+{/snippet}
+
 {#snippet importFoot()}
   <Button size="sm" icon="undo-2" disabledReason={importLeft === 0 ? t('app.whiteboards.import_none_left') : undefined} onclick={() => store.takeBackImport()}>{t('app.whiteboards.import_take_back')}</Button>
   <Button size="sm" onclick={() => store.closePane()}>{t('app.whiteboards.sheet_close')}</Button>
 {/snippet}
 
 <CanvasPane
-  foot={exporting ? exportFoot : store.pane === 'import' && store.imported ? importFoot : store.pane === 'frames' && store.frames.length > 0 && !viewport.isCompact ? framesFoot : undefined}
+  foot={exporting ? exportFoot : store.pane === 'comments' && store.writable ? commentsFoot : store.pane === 'import' && store.imported ? importFoot : store.pane === 'frames' && store.frames.length > 0 && !viewport.isCompact ? framesFoot : undefined}
   title={store.pane === 'frames' ? t('app.whiteboards.frames_count', { count: String(store.frames.length) })
     : store.pane === 'import' ? t('app.whiteboards.sheet_import', { name: store.imported?.name ?? '' })
     : store.pane ? t(`app.whiteboards.sheet_${store.pane}`) : ''}
@@ -74,8 +83,7 @@
         boardId={store.board.id}
         writable={store.writable}
         comments={store.comments}
-        pin={() => store.pinHere()}
-        pinLabel={chosen ? t('app.whiteboards.comment_at_object', { kind: t(`app.whiteboards.kind_${chosen.kind.toLowerCase()}`) }) : t('app.whiteboards.comment_at_view')}
+        at={(comment) => store.threadAt(comment)}
         bind:open={store.openThread}
         bind:withResolved={store.withResolved}
         onshow={(comment) => store.showThread(comment, () => (presence.following = undefined))}

@@ -6,8 +6,9 @@
 // leading where it names; *Page or whiteboard* from *Insert*; a Hubtask address pasted alone made its
 // card; several entries put at once side by side; *Make it a dependency* between two entry cards,
 // made and undone, offered to no reader; the entry card's key opening it. A comment rewritten in
-// place by its author (UC-CNV-09 check 7), and a thread asked for by the address shown above a
-// phone's sheet.
+// place by its author, a person it names kept (UC-CNV-09 check 7); a thread asked for by the address
+// shown above a phone's sheet. The comments pane as scene comments draws
+// it: open or resolved, only to me, each thread headed by its object's words unless covered.
 //
 // The realtime socket is played by the test: an empty drawing and its state vector, so a writer
 // turns live and seeds the saved objects. Chromium only: what this asserts is the rendered board.
@@ -295,5 +296,89 @@ test('chromium: at 390 a thread asked for by the address opens with its note abo
   const [shown, sheetTop] = [await note.boundingBox(), (await sheet.boundingBox()).y];
   assert.ok(shown.x >= 0 && shown.x + shown.width <= 390, `the note stands off the screen: x ${Math.round(shown.x)}`);
   assert.ok(shown.y >= 0 && shown.y + shown.height <= sheetTop, `the note stands under the sheet: ${Math.round(shown.y)}-${Math.round(shown.y + shown.height)} against ${Math.round(sheetTop)}`);
+  assert.deepEqual(failures, []);
+});
+
+const mention = (id, name) => `[@${name}](hubtask:person/${id})`;
+const DONE = '01a0e2e0-0000-7000-8000-00000000c0c3';
+const TO_ME = '01a0e2e0-0000-7000-8000-00000000c0c4';
+
+test('chromium: the comments pane shows open or resolved threads, those naming the reader alone if asked, each headed by its object, its replies folded until opened', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const comments = [
+    comment(THREAD, { author_id: OTHER.id }),
+    comment(REPLY, { parent_id: THREAD, body: 'Which ones?', element_id: null, created_at: '2026-12-05T10:12:00Z' }),
+    comment(TO_ME, { author_id: OTHER.id, element_id: null, x: 400, y: 0, body: `${mention(ACCOUNT.id, 'Jérôme Winkel')} the roadmap goes here` }),
+    comment(DONE, { author_id: OTHER.id, element_id: null, x: 600, y: 0, body: 'Booked the room.', resolved: true, resolved_at: '2026-12-05T11:00:00Z', resolved_by: OTHER.id }),
+  ];
+  const { page, context, failures } = await open(browser, { elements: [note], comments });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=comments]').click();
+  const pane = page.locator('[data-board-side]');
+  const threads = pane.locator('[data-board-thread]');
+  await threads.first().waitFor({ timeout: 10_000 });
+
+  const shown = pane.getByRole('radiogroup', { name: 'Which comments' });
+  assert.equal(await shown.getByRole('radio', { name: 'Open · 2' }).getAttribute('aria-checked'), 'true');
+  assert.equal(await shown.getByRole('radio', { name: 'Resolved · 1' }).count(), 1);
+  assert.deepEqual(await threads.evaluateAll((all) => all.map((each) => each.dataset.boardThread)), [THREAD, TO_ME]);
+
+  // Headed by what it is pinned to: the note's words, or a place.
+  const first = pane.locator(`[data-board-thread="${THREAD}"]`);
+  await first.getByRole('button', { name: 'on “Flaky tests”' }).waitFor({ timeout: 5_000 });
+  await pane.locator(`[data-board-thread="${TO_ME}"]`).getByRole('button', { name: 'at a place on the whiteboard' }).waitFor({ timeout: 5_000 });
+  // The reply folded under its count; opened, it shows and the thread's verbs with it.
+  assert.equal(await first.getByText('Which ones?').count(), 0, 'a closed thread shows its replies');
+  assert.equal(await first.getByRole('button', { name: 'Resolve' }).count(), 0, 'a closed thread shows its verbs');
+  await first.getByRole('button', { name: '1 reply' }).click();
+  await first.getByText('Which ones?').waitFor({ timeout: 5_000 });
+  await first.getByRole('button', { name: 'Resolve' }).waitFor({ timeout: 5_000 });
+  assert.match(await first.textContent(), /You · /, 'the reader\'s own comment is not named "You"');
+
+  // Only the threads that name the reader.
+  const toMe = pane.getByRole('button', { name: 'Only to me' });
+  await toMe.click();
+  assert.equal(await toMe.getAttribute('aria-pressed'), 'true');
+  await page.waitForFunction(() => document.querySelectorAll('[data-board-side] [data-board-thread]').length === 1, null, { timeout: 5_000 });
+  assert.equal(await threads.first().getAttribute('data-board-thread'), TO_ME);
+  await toMe.click();
+
+  // The resolved ones, alone.
+  await shown.getByRole('radio', { name: 'Resolved · 1' }).click();
+  await page.waitForFunction((id) => [...document.querySelectorAll('[data-board-side] [data-board-thread]')].map((each) => each.dataset.boardThread).join() === id, DONE, { timeout: 5_000 });
+  // The composer at the pane's foot says how a comment is pinned at a place.
+  await pane.getByPlaceholder('Pin a comment to a place with C …').waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a comment rewritten in place shows a person it names as @Name and sends their address back (UC-CNV-09 check 7)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const comments = [comment(THREAD, { body: `${mention(OTHER.id, 'Mara Lind')} can you list them?` })];
+  const { page, context, failures } = await open(browser, { elements: [note], comments, path: `/whiteboards/${BOARD_ID}?comment=${THREAD}` });
+  t.after(() => context.close());
+  const thread = page.locator(`[data-board-side] [data-board-thread="${THREAD}"]`);
+  await thread.getByText('@Mara Lind').waitFor({ timeout: 10_000 });
+  await thread.getByRole('button', { name: 'Edit' }).click();
+  const field = thread.getByRole('textbox', { name: 'Edit' });
+  assert.equal(await field.inputValue(), '@Mara Lind can you list them?');
+  await field.fill('@Mara Lind can you list all twelve by Friday?');
+  const sent = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/whiteboard-comments/${THREAD}`));
+  await thread.getByRole('button', { name: 'Save' }).click();
+  assert.deepEqual((await sent).postDataJSON(), { body: `${mention(OTHER.id, 'Mara Lind')} can you list all twelve by Friday?` });
+  await thread.getByText('can you list all twelve by Friday?').waitFor({ timeout: 10_000 });
+  assert.equal(await thread.getByText('hubtask:person').count(), 0, 'the address shows as words');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a thread at a note private mode covers names no words of it to someone else', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'A secret idea', color_token: 'red', covered_by: OTHER.id };
+  const { page, context, failures } = await open(browser, { elements: [note], comments: [comment(THREAD, { author_id: OTHER.id })], writable: false, path: `/whiteboards/${BOARD_ID}?comment=${THREAD}` });
+  t.after(() => context.close());
+  const thread = page.locator(`[data-board-side] [data-board-thread="${THREAD}"]`);
+  await thread.getByRole('button', { name: 'Sticky note' }).waitFor({ timeout: 10_000 });
+  assert.equal(await page.locator('[data-board-side]').getByText('A secret idea').count(), 0, 'the pane shows the covered words');
   assert.deepEqual(failures, []);
 });
