@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import type { WhiteboardConversion } from '@hubtask/sync-engine';
 import type { Element } from '@hubtask/whiteboard';
 
-import { ImportFlow, bringIn, isTableTooLarge, overflowOf, placedAt, placesItself, reportOf, titleOf, tooManyOf, uploadStatusOf, type FlowHost, type Target, type ValuesAs } from './flow.ts';
+import { ImportFlow, bringIn, isTableTooLarge, overflowOf, placedAt, placesItself, reportOf, titleOf, tooManyOf, type FlowHost, type Target, type ValuesAs } from './flow.ts';
 
 const conversion = (elements: number, extra: Partial<WhiteboardConversion> = {}): WhiteboardConversion => ({
   format: 'EXCALIDRAW', title: null, width: 400, height: 200, files: [],
@@ -24,7 +24,6 @@ function hostOf(over: Partial<FlowHost> = {}) {
     fileLimit: () => 1000,
     room: (target: Target) => (target === 'this' ? { objects: 10, files: 1 } : { objects: 5000, files: 500 }),
     upload: async (file) => { asked.push(`upload ${file.name}`); return { id: 'm1', status: 'READY' }; },
-    statusOf: async () => { asked.push('status'); return 'READY'; },
     convert: async (id, valuesAs?: ValuesAs) => { asked.push(`convert ${id}${valuesAs ? ` ${valuesAs}` : ''}`); return conversion(3); },
     place: (files) => placed.push(...files.map((f) => f.name)),
     put: async (_c, target) => { asked.push(`put ${target}`); return true; },
@@ -195,12 +194,6 @@ test('Back from the file step shows the sources again', () => {
   assert.equal(flow.state.step, 'file');
   flow.toSource();
   assert.equal(flow.state.step, 'source');
-});
-
-test('an upload\'s state read again answers its status, or the read\'s own failure, never "still checked"', () => {
-  assert.equal(uploadStatusOf({ status: 'ready', data: { status: 'READY' } }), 'READY');
-  const offline = new Error('offline');
-  assert.throws(() => uploadStatusOf({ status: 'failed', error: offline }), (error) => error === offline);
 });
 
 test('Cancel stops the upload or the reading, and an answer that arrives later is let fall', async () => {

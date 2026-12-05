@@ -39,7 +39,7 @@ export const attachmentsPath = (itemId: string) => `/items/${itemId}/attachments
 export const ciFilesPath = (ciId: string) => `/cis/${ciId}/attachments`;
 
 /** One media record. Where a usable transfer target comes from, and the only place one does. */
-export const mediaPath = (mediaId: string) => `/media/${mediaId}`;
+const mediaPath = (mediaId: string) => `/media/${mediaId}`;
 
 /** What an upload needs to know from its caller, beyond the file itself. */
 export interface UploadOptions {

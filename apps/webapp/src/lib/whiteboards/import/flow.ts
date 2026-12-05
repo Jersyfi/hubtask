@@ -52,13 +52,6 @@ export interface Failure { text: string; canRetry: boolean; tooMany?: { found: n
 /** Whether a refusal is of values past a table's bounds, which one note per row reads (`specification.md` §6.4.8). */
 export const isTableTooLarge = (error: unknown) => (error as { detailCode?: string } | undefined)?.detailCode === 'whiteboards.convert_table_too_large';
 
-/** An upload's state as read again: its status, or the read's own failure, never a guess. */
-export function uploadStatusOf(read: { status: 'ready'; data: { status: string } } | { status: 'failed'; error: unknown } | { status: 'idle' | 'loading' }): string {
-  if (read.status === 'ready') return read.data.status;
-  if (read.status === 'failed') throw read.error;
-  return 'PENDING_SCAN';
-}
-
 /** Whether a refusal is of the caller's own upload the installation's scanner still holds. */
 const isHeld = (error: unknown) => (error as { detailCode?: string } | undefined)?.detailCode === 'whiteboards.convert_file_held';
 
@@ -146,8 +139,6 @@ export interface FlowHost {
   /** What the target can still take. */
   room(target: Target): Room;
   upload(file: File, signal: AbortSignal, progress: (sent: number, total: number) => void): Promise<Uploaded>;
-  /** An upload's state read again: a file the scanner held may be cleared since. */
-  statusOf(mediaId: string): Promise<string>;
   convert(mediaId: string, valuesAs: ValuesAs | undefined, signal: AbortSignal): Promise<WhiteboardConversion>;
   /** Pictures and a PDF handed to the board's placing. */
   place(files: File[]): void;

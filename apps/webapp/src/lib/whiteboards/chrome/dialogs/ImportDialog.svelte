@@ -12,8 +12,7 @@
   import { announcer } from '../../../announce.svelte.ts';
   import { manifest } from '../../../data/capabilities.svelte.ts';
   import { containers } from '../../../data/containers.svelte.ts';
-  import { engine } from '../../../data/engine.ts';
-  import { mediaPath, media } from '../../../data/media.svelte.ts';
+  import { media } from '../../../data/media.svelte.ts';
   import { uploadLimitOf } from '../../../data/media.ts';
   import { whiteboards } from '../../../data/whiteboards.svelte.ts';
   import { formatFileSize } from '../../../i18n/bytes.ts';
@@ -21,7 +20,7 @@
   import FailureNote from '../../../frame/FailureNote.svelte';
   import { viewport } from '../../../frame/viewport.svelte.ts';
   import { renderProblem } from '../../../problem.ts';
-  import { FORMAT_TILES, ImportFlow, TOOL_TILES, isTableTooLarge, isValues, reportOf, titleOf, tooManyOf, uploadStatusOf, type FlowState, type Tile, type ValuesAs } from '../../import/flow.ts';
+  import { FORMAT_TILES, ImportFlow, TOOL_TILES, isTableTooLarge, isValues, reportOf, titleOf, tooManyOf, type FlowState, type Tile, type ValuesAs } from '../../import/flow.ts';
   import { kindIcon, kindWords } from '../../import/kinds.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
   import { limitsOf } from '../../store/size.ts';
@@ -47,7 +46,6 @@
       // gives an ending such as .xmind is refused as not the bytes'. Only an SVG claims its type:
       // passed through as a picture, it is stored as what it claims, and its bytes sniff as text.
       upload: (file, signal, progress) => media.upload(file.type === 'image/svg+xml' ? file : new File([file], file.name), 'IMPORT', { idempotencyKey: crypto.randomUUID(), signal, invalidates: [], onProgress: progress }),
-      statusOf: async (id) => uploadStatusOf(await engine.refresh<{ status: string }>({ path: mediaPath(id) })),
       convert: (id, valuesAs, signal) => whiteboards.convert(store.board.hub_id, { media_id: id, ...(valuesAs ? { values_as: valuesAs } : {}) }, signal),
       place: (files) => store.putFiles(files),
       put: (conversion, target, name, placed) => store.putImport(conversion, target, name, placed),
