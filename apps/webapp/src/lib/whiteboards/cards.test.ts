@@ -8,7 +8,7 @@ import type { Element } from '@hubtask/whiteboard';
 
 import { inChunks } from '../data/links.ts';
 
-import { AskedReferences, cardOfPaste, cardPath, cardReferences, entryPath, joinedEntries, titleLines, visibleFirst } from './cards.ts';
+import { AskedReferences, cardOfPaste, cardPath, cardReferences, cardState, entryPath, joinedEntries, titleLines, visibleFirst } from './cards.ts';
 
 const ORIGIN = 'https://acme.example.org';
 const ID = '01a0e2e0-0000-7000-8000-00000000AB01';
@@ -96,6 +96,12 @@ test("a card's title stands in the lines its kind holds, cut between words, the 
   assert.deepEqual(titleLines('Quarantänelauf heute', 100, 2, font, measure), ['Quarantän…']);
   for (const row of titleLines('ein sehr langer Titel einer Karte auf dem Board', 100, 2, font, measure)) assert.ok(measure.width(row) <= 100, row);
   assert.deepEqual(titleLines('', 100, 1, font, measure), []);
+});
+
+test('a card is pending until its target is resolved, then available or out of reach: a read under way never says "not available"', () => {
+  assert.equal(cardState(undefined), 'pending');
+  assert.equal(cardState({ available: false }), 'unavailable');
+  assert.equal(cardState({ available: true }), 'available');
 });
 
 test('a change of the board\'s references asks only for those not asked yet, a request of a hundred each', () => {

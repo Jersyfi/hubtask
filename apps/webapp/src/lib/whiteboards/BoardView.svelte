@@ -196,7 +196,9 @@
     if (isCovered(e)) return t('app.whiteboards.covered');
     if (e.kind === 'CARD') {
       const target = e.target ? cards.get(e.target.id.toLowerCase()) : undefined;
-      return (target?.available ? target.title : undefined) ?? t('app.whiteboards.card_unavailable');
+      // Not resolved yet: no words, never "not available".
+      if (!target) return '—';
+      return (target.available ? target.title : undefined) ?? t('app.whiteboards.card_unavailable');
     }
     if (e.kind === 'LINK') return linkHost(e.url ?? '');
     if (e.kind === 'TABLE') return tableText(e, chipName);

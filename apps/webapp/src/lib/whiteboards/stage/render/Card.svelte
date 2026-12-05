@@ -9,7 +9,7 @@
 
   import { initialsOf } from '../../../data/grants.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
-  import { cardKind, cardPath, titleLines } from '../../cards.ts';
+  import { cardKind, cardPath, cardState, titleLines } from '../../cards.ts';
   import { measurer } from '../measure.ts';
 
   import type { RenderContext } from './context.ts';
@@ -17,13 +17,14 @@
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
   const target = $derived(ctx.card(e));
   const kind = $derived(cardKind(e));
+  const reach = $derived(cardState(target));
   const tile = tokenLength('--sp-300');
   const glyph = tokenLength('--fs-100');
   /** A page's icon is its own character where it has one; else the pages' glyph. */
   const pageIcon = $derived(kind === 'PAGE' && target?.icon ? target.icon : undefined);
 </script>
 
-<g class="card" class:chosen={ctx.chosen.has(e.id)} class:done={target?.completed} data-card-kind={kind.toLowerCase()} data-id={e.id}>
+<g class="card" class:chosen={ctx.chosen.has(e.id)} class:done={target?.completed} data-card-kind={kind.toLowerCase()} data-card-reach={reach} data-id={e.id}>
   {#if target?.available && target.title}<title>{target.title}</title>{/if}
   <path d={outlinePath(e)} />
   {#if target?.available && kind !== 'ENTRY'}
@@ -87,6 +88,13 @@
         <rect x={e.x + 12} y={e.y + e.height - 34} width="22" height="22" rx="4" />
         {#if target.completed}<text x={e.x + 23} y={e.y + e.height - 17} text-anchor="middle">✓</text>{/if}
       </g>
+    {/if}
+  {:else if reach === 'pending'}
+    <!-- Not resolved yet, or its read failed: the card's kind without words, never "not available". -->
+    <rect class={`card-top ${kind === 'PAGE' ? 'pages' : kind === 'WHITEBOARD' ? 'boards' : ''}`} x={e.x} y={e.y} width={e.width} height="3" />
+    {#if kind !== 'ENTRY'}
+      <rect class={`card-tile ${kind === 'PAGE' ? 'pages' : 'boards'}`} x={e.x + 12} y={e.y + 14} width={tile} height={tile} rx="4" />
+      <g transform={`translate(${e.x + 12 + tile / 2} ${e.y + 14 + tile / 2})`} class={`card-glyph ${kind === 'PAGE' ? 'pages' : 'boards'}`}><DrawnIcon name={kind === 'PAGE' ? 'book-open' : 'frame'} side="--fs-100" /></g>
     {/if}
   {:else}
     <text x={e.x + 12} y={e.y + 30} class="words quiet">{t('app.whiteboards.card_unavailable')}</text>

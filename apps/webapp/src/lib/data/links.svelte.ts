@@ -14,7 +14,7 @@
 import { untrack } from 'svelte';
 
 import type {
-  EntryLink, EntryLinkList, LinkType, LinkTypeChange, LinkTypeCreate, LinkTypeList, Reference, ReferenceTarget, ResourceState,
+  EntryLink, EntryLinkList, LinkType, LinkTypeChange, LinkTypeCreate, LinkTypeList, Reference, ReferenceTarget, ResourceState, TransportError,
 } from '@hubtask/sync-engine';
 
 import { engine } from './engine.ts';
@@ -51,11 +51,13 @@ export async function resolveAll(
   references: readonly Reference[],
   onTargets: (targets: readonly ReferenceTarget[]) => void,
   isStale: () => boolean = () => false,
+  onFailed?: (chunk: readonly Reference[], error: TransportError) => void,
 ): Promise<void> {
   for (const chunk of inChunks(references)) {
     const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(chunk));
     if (isStale()) return;
     if (state.status === 'ready') onTargets(state.data.data);
+    else if (state.status === 'failed') onFailed?.(chunk, state.error);
   }
 }
 

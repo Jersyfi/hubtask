@@ -12295,6 +12295,7 @@
   "app.whiteboards.several": "Several chosen · {count}",
   "app.whiteboards.several_count": "{count} chosen",
   "app.whiteboards.card_failed": "The entry could not be changed: {reason}",
+  "app.whiteboards.cards_failed": "The cards could not be read: {reason}",
   "app.whiteboards.frame_name": "Frame {n}",
   "app.whiteboards.chosen": "{kind} chosen: {text}",
   "app.whiteboards.chosen_bare": "{kind} chosen.",

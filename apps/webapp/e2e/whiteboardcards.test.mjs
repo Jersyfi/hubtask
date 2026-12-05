@@ -58,7 +58,7 @@ const TARGETS = [
 // vector, which a writer answers and so turns live, seeding the saved scene.
 const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
 
-async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false, connecting = false }) {
+async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false, connecting = false, resolving }) {
   const { page, context, failures } = await signedIn(browser, width, height);
   // Connecting: the socket opens and the server hands nothing out, so the board stays read from its saved scene.
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { if (!connecting) for (const message of EMPTY_DRAWING) ws.send(message); });
@@ -89,8 +89,11 @@ async function open(browser, { elements, writable = true, width = 1280, height =
     }
     if (at.endsWith('/references:resolve')) {
       const refs = request.postDataJSON().references;
+      // A walk may hold or fail a request of its own.
+      if (resolving?.(route, refs)) return undefined;
       asked.push(refs);
-      return route.fulfill({ json: { data: targets.filter((target) => refs.some((ref) => ref.id === target.id && ref.kind === target.kind)) } });
+      // Every reference answered, in the order asked; one the reader may not see as out of reach.
+      return route.fulfill({ json: { data: refs.map((ref) => targets.find((target) => ref.id === target.id && ref.kind === target.kind) ?? { kind: ref.kind, id: ref.id, anchor: null, available: false }) } });
     }
     if (at.endsWith('/api/v1/search')) return route.fulfill({ json: { data: ITEMS.slice(0, 3), page: { next_cursor: null, has_more: false } } });
     if (at.endsWith(`/items/${START}/links`) && request.method() === 'POST') return route.fulfill({ status: 201, json: { id: LINK_ID, type: 'blocks', source_id: START, target_id: END, created_at: '2026-12-05T09:00:00Z' } });
@@ -341,6 +344,33 @@ test('chromium: a board of more cards than one resolve takes names every card it
   assert.equal(await canvas.getByText('Not available to you').count(), 0, 'a card the reader may see says it is not available');
   assert.ok(asked.every((refs) => refs.length <= 100), `a resolve asked for more than a hundred: ${asked.map((refs) => refs.length)}`);
   assert.equal(new Set(asked.flat().map((ref) => ref.id)).size, 112);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: cards past the first hundred read nothing until resolved, a failed read is said once and leaves them so, and *Try again* names them (UC-CNV-02 check 3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const many = Array.from({ length: 112 }, (_, at) => `01a0e2e0-0000-7000-8000-0000000d${String(at).padStart(4, '0')}`);
+  const elements = many.map((id, at) => ({ id: `c${at}`, kind: 'CARD', x: (at % 14) * 300, y: Math.floor(at / 14) * 150, width: 260, height: 112, target: { kind: 'ENTRY', id } }));
+  // The second request, of the twelve past the first hundred, is held.
+  const held = [];
+  const resolving = (route, refs) => refs.length < 100 && held.length === 0 && held.push(route) > 0;
+  const { page, context, failures, canvas } = await open(browser, { elements, writable: false, targets: many.map((id, at) => entryTarget(id, `TAMA-${at + 100}`, `Entry ${at}`)), resolving });
+  t.after(() => context.close());
+  await page.waitForFunction(() => document.querySelectorAll('[role="application"] g.card .open-key').length === 100, null, { timeout: 15_000 });
+  const waiting = canvas.locator('g.card[data-card-reach=pending]');
+  assert.equal(await waiting.count(), 12, 'the cards past the first hundred do not wait without words');
+  assert.equal(await canvas.getByText('Not available to you').count(), 0, 'a card not resolved yet says it is not available');
+  // Refused (a network failure is answered from the device's copy instead): said once, the cards still without words.
+  await held[0].fulfill({ status: 429, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'rate_limited', status: 429, code: 'rate_limited' } });
+  const said = page.locator('.toast').filter({ hasText: 'The cards could not be read' });
+  await said.waitFor({ timeout: 10_000 });
+  assert.equal(await said.count(), 1);
+  assert.equal(await waiting.count(), 12, 'a failed read changed the cards');
+  assert.equal(await canvas.getByText('Not available to you').count(), 0, 'a failed read says the cards are not available');
+  // *Try again*: their titles.
+  await said.getByRole('button', { name: 'Try again' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('[role="application"] g.card .open-key').length === 112, null, { timeout: 15_000 });
+  assert.equal(await waiting.count(), 0);
   assert.deepEqual(failures, []);
 });
 

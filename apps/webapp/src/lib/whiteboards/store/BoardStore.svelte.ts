@@ -355,6 +355,8 @@ export class BoardStore {
   /** The entries the cards name, resolved for the reader (P-19), by lower-case identifier. */
   cards = $state<Map<string, ReferenceTarget>>(new Map());
   readonly #asked = new AskedReferences();
+  /** The toast that says the cards' read failed: said once, however many requests failed. */
+  #resolveFailed: ToastHandle | undefined;
   /** Rises with each choice of a version or of *Now*: a version's late answer is dropped. */
   #looks = 0;
 
@@ -1148,7 +1150,8 @@ export class BoardStore {
    */
   wordsOf(e: Element, unavailable = t('app.whiteboards.card_unavailable')): string {
     if (this.covered.has(e.id)) return t('app.whiteboards.covered');
-    if (e.kind === 'CARD') return this.cardOf(e)?.title ?? unavailable;
+    // A card not resolved yet has no words: neither a title nor "not available".
+    if (e.kind === 'CARD') { const target = this.cardOf(e); return target ? (target.available ? target.title ?? unavailable : unavailable) : ''; }
     if (e.kind === 'LINK') return e.url ?? '';
     if (e.kind === 'IMAGE' || e.kind === 'FILE') return e.text || media.fileNameOf(e.media_id) || '';
     if (e.kind === 'TABLE') return tableText(e, (ref) => this.chipName(ref, unavailable));
@@ -1177,7 +1180,8 @@ export class BoardStore {
   /**
    * Resolves the cards not asked for yet, those in the view first, a request of a hundred after the
    * other. What was resolved stays until its new answer arrives: a card that is still named never
-   * reads as out of reach in between - after *Back to now* above all.
+   * reads as out of reach in between - after *Back to now* above all. A failed request is said once,
+   * with *Try again*; its cards stay without words, never "not available".
    */
   async resolveCards(refs: readonly { kind: CardTarget['kind']; id: string }[]): Promise<void> {
     const fresh = this.#asked.take(refs);
@@ -1189,7 +1193,16 @@ export class BoardStore {
       for (const target of targets) next.set(target.id.toLowerCase(), target);
       this.cards = next;
       this.namesEpoch += 1;
+      this.#resolveFailed = undefined;
       accounts.resolve(targets.map((target) => target.assignee_id));
+    }, undefined, (chunk, error) => {
+      this.#asked.forget(chunk.map((each) => each.id));
+      if (this.#resolveFailed) return;
+      this.#resolveFailed = toast.show({
+        text: t('app.whiteboards.cards_failed', { reason: renderProblem(error as never, messages).message }),
+        tone: 'danger',
+        action: { label: t('app.retry'), run: () => { this.#resolveFailed = undefined; void this.resolveCards(this.references()); } },
+      });
     });
   }
 

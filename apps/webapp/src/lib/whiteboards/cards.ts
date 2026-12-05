@@ -116,6 +116,15 @@ export function cardReferences(elements: readonly Element[], chipEntries: (e: El
 }
 
 /**
+ * What a card can say of its target: its title once resolved and the reader may see it, that it is
+ * out of reach once resolved and not, and nothing in words while it is not resolved yet - a read
+ * still under way or failed says nothing about the reader's reach.
+ */
+export type CardState = 'pending' | 'unavailable' | 'available';
+
+export const cardState = (target: { available: boolean } | undefined): CardState => (!target ? 'pending' : target.available ? 'available' : 'unavailable');
+
+/**
  * Which references a board has asked for: a change of the set asks only for those not asked yet,
  * and forgets those no longer named, so one coming back is asked again.
  */
