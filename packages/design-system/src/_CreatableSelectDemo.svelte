@@ -19,10 +19,21 @@
 
   const createLabel = (name: string) => `Create “${name}”`;
   const refusalOf = (name: string) => (name.length > 20 ? 'A group name has at most twenty characters.' : undefined);
+
+  /** As an application's form whose save is elsewhere: Enter in a text field asks it to submit. */
+  function enterSubmits(form: HTMLFormElement): () => void {
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+      event.preventDefault();
+      form.requestSubmit();
+    };
+    form.addEventListener('keydown', onKeydown);
+    return () => form.removeEventListener('keydown', onKeydown);
+  }
 </script>
 
 {#if mode === 'form'}
-  <form class="form" onsubmit={(event) => { event.preventDefault(); submitted = created ? `made “${created}”` : value; }}>
+  <form class="form" {@attach enterSubmits} onsubmit={(event) => { event.preventDefault(); submitted = created ? `made “${created}”` : value; }}>
     <div class="row">
       <CreatableSelect label="Group" options={groups} bind:value bind:created {createLabel} newLabel="New" />
       <Button tone="primary" type="submit">Save</Button>

@@ -174,6 +174,15 @@
     }
   }
 
+  /**
+   * The field's keys on its own element, not delegated to the document as Svelte's `onkeydown` is:
+   * a form's own keydown listener (Enter submits) sits between the two and would answer first.
+   */
+  function ownKeys(node: HTMLElement): () => void {
+    node.addEventListener('keydown', onKeydown);
+    return () => node.removeEventListener('keydown', onKeydown);
+  }
+
   // The row the keyboard is on stays in sight as it moves.
   $effect(() => {
     const id = activeId;
@@ -219,7 +228,7 @@
         {...data}
         value={text}
         oninput={onInput}
-        onkeydown={onKeydown}
+        {@attach ownKeys}
         onclick={() => (isOpen ? close() : open())}
         onblur={(event) => {
           const to = event.relatedTarget;

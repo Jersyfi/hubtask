@@ -233,6 +233,8 @@
     }
     if (event.key === 'Enter' || (event.key === ' ' && !isFilter && typed === '')) {
       event.preventDefault();
+      // The choice is the press's whole answer: a form around the field does not submit on it.
+      event.stopPropagation();
       choose(rows[active]);
       return;
     }
@@ -248,6 +250,15 @@
       event.preventDefault();
       find(event.key, event.timeStamp);
     }
+  }
+
+  /**
+   * The filter's keys on its own element, not delegated to the document as Svelte's `onkeydown` is:
+   * a form's own keydown listener (Enter submits) sits between the two and would answer first.
+   */
+  function ownKeys(node: HTMLElement): () => void {
+    node.addEventListener('keydown', onListKeydown);
+    return () => node.removeEventListener('keydown', onListKeydown);
   }
 
   // The option the keyboard is on stays in sight as it moves.
@@ -295,7 +306,7 @@
           bind:value={term}
           bind:this={filterBox}
           oninput={() => (active = 0)}
-          onkeydown={onListKeydown}
+          {@attach ownKeys}
         />
       </div>
       <!-- Stands while the list is open, so that the sentence is heard when a filter empties it. -->

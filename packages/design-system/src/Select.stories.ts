@@ -77,3 +77,10 @@ export const option: Story = {
     'An unavailable option says why in the open list, worded by the caller (`describeUnavailable`). The closed control is sized by the labels alone, so the reason does not widen it: the row with it and the row without it have the same shape.',
   args: { mode: 'option' },
 };
+
+export const inForm: Story = {
+  name: 'In a form that saves on Enter',
+  about:
+    'The form asks to submit when Enter is pressed in a text field. Enter in the open list - in its filter too - chooses and does not submit; the form saves the chosen value on a later Enter in its own field.',
+  args: { mode: 'form' },
+};

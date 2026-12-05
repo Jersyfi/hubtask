@@ -151,3 +151,25 @@ for (const engine of (process.env.ENGINES ?? 'chromium').split(',')) {
     }
   });
 }
+
+test('Select: Enter in the open list never submits the form, in chromium', { timeout: 2 * 60_000 }, async () => {
+  const server = await serve(WORKBENCH);
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    // The form saves on Enter in a text field; the filter's Enter chooses and saves nothing.
+    await story(page, server.origin, 'in-form');
+    const country = page.getByRole('combobox', { name: 'Country' }).first();
+    await country.click();
+    await page.keyboard.type('malt');
+    await page.keyboard.press('Enter');
+    await page.getByRole('listbox', { name: 'Country' }).waitFor({ state: 'detached' });
+    assert.equal(await page.locator('.host [data-saved]').innerText(), '', 'Enter in the filter submitted the form');
+    assert.equal((await country.textContent()).trim(), 'Malta');
+    await page.locator('.host').getByRole('textbox', { name: 'Note' }).press('Enter');
+    assert.equal(await page.locator('.host [data-saved]').innerText(), 'malta', 'the form did not save the chosen value');
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});

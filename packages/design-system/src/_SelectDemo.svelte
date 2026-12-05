@@ -9,7 +9,7 @@
   import Stack from './Stack.svelte';
   import { setCloseLabel, setListWords } from './media.ts';
 
-  const { mode = 'resting' }: { mode?: 'resting' | 'states' | 'sizes' | 'long' | 'dialog' | 'gated' | 'grouped' | 'row' | 'table' | 'option' } = $props();
+  const { mode = 'resting' }: { mode?: 'resting' | 'states' | 'sizes' | 'long' | 'dialog' | 'gated' | 'grouped' | 'row' | 'table' | 'option' | 'form' } = $props();
 
   // What the application gives once in its language; the workbench stands in for it.
   $effect(() => {
@@ -64,6 +64,18 @@
     },
     { label: 'Comments', options: [{ value: 'comment.created', label: 'A comment is written' }] },
   ];
+  let saved = $state('');
+
+  /** As an application's form whose save is elsewhere: Enter in a text field asks it to submit. */
+  function enterSubmits(form: HTMLFormElement): () => void {
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+      event.preventDefault();
+      form.requestSubmit();
+    };
+    form.addEventListener('keydown', onKeydown);
+    return () => form.removeEventListener('keydown', onKeydown);
+  }
 </script>
 
 {#if mode === 'row' || mode === 'table'}
@@ -104,6 +116,14 @@
       <Button tone="primary" size="sm">Add</Button>
     </div>
   </Stack>
+{:else if mode === 'form'}
+  <form class="form" {@attach enterSubmits} onsubmit={(event) => { event.preventDefault(); saved = country; }}>
+    <Stack gap="200">
+      <Select label="Country" options={countries} bind:value={country} placeholder="Choose a country" />
+      <Input label="Note" value="" />
+      <output data-saved>{saved}</output>
+    </Stack>
+  </form>
 {:else if mode === 'dialog'}
   <Button tone="primary" onclick={() => (isDialogOpen = true)}>Move entry…</Button>
   <Dialog title="Move entry" bind:isOpen={isDialogOpen} dismissLabel="Close" size="m">
