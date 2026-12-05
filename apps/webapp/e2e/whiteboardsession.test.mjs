@@ -70,7 +70,7 @@ function drawingOf(elements, covered = []) {
  * The people of one session, each in a context of their own, joined by the relay. A person is
  * `{ account, writable, width, height }`; the first is the moderator.
  */
-async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held, heard = false } = {}) {
+async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held, heard = false, hereWithin = 10_000 } = {}) {
   const sockets = [];
   // No awareness is kept for a page that comes later: the server keeps none either.
   const handedOut = [];
@@ -123,7 +123,7 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
     opened.push({ page, context, failures });
   }
   // Everyone knows the others: each page shows who else is here once their awareness arrived.
-  if (people.length > 1 && !held) for (const { page } of opened) await page.locator('[data-board-here]').waitFor({ timeout: 10_000 });
+  if (people.length > 1 && !held) for (const { page } of opened) await page.locator('[data-board-here]').waitFor({ timeout: hereWithin });
   // A writer not among the pages: its update reaches every page, as the server relays it.
   opened.relay = (update) => { for (const socket of sockets) socket?.send(Buffer.from([0, 2, ...varUint(update.length), ...update])); };
   /** Closes a person's socket, as the network drops it. */
@@ -625,6 +625,30 @@ test('chromium: a board opened after a Reveal neither shows nor says it, to a wr
     else assert.equal(await sessionBar(fresh).count(), 0, 'private mode stands after the Reveal');
     await saysNoReveal(fresh);
   }
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+test('chromium: a person who opens the board while the others rest sees them at once, and a Reveal made right after, with no pointer over the board, tells her once (UC-CNV-05 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan' };
+  // The reader opens last. Nobody moves a pointer over the board, and the walk ends long before an
+  // awareness renewal: only the others' answer to a newcomer can tell her who is here.
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }, { account: READER, writable: false }], {
+    saved: [...ELEMENTS, { ...secret, covered_by: OTHER.id }], drawing: drawingOf(ELEMENTS, [{ element: secret, by: OTHER.id }]), heard: true, hereWithin: 2_000,
+  });
+  t.after(() => close(people));
+  const [moderator, , reader] = people.map(({ page }) => page);
+  const revealed = 'Revealed. Every note shows its words.';
+
+  await reader.waitForFunction((names) => names.every((name) => (document.querySelector('[data-board-here]')?.textContent ?? '').includes(name)), [ACCOUNT.display_name, OTHER.display_name], { timeout: 2_000 });
+  await sessionBar(reader).getByText('New notes are covered until someone reveals them.').waitFor({ timeout: 5_000 });
+
+  // Playwright's click jumps to the button: the moderator's pointer never crosses the board.
+  await sessionBar(moderator).getByRole('button', { name: 'Reveal' }).click();
+  await reader.getByRole('application').getByText('Secret plan').waitFor({ timeout: 5_000 });
+  await reader.locator('.toast', { hasText: revealed }).waitFor({ timeout: 5_000 });
+  await reader.waitForFunction((text) => window.heard.some((each) => each.includes(text)), revealed, { timeout: 5_000 });
+  assert.equal(await reader.locator('.toast', { hasText: revealed }).count(), 1, 'a Reveal is shown twice');
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
