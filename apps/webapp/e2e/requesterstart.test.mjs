@@ -64,6 +64,6 @@ test('chromium: a requester with several portals starts in the first and chooses
   assert.equal(await page.getByText('still has to give you access').count(), 0);
   assert.equal(await page.locator('aside.sidenav').count(), 0, 'an outsider has no sidebar');
   await page.locator('[data-portal-switch]').click();
-  await page.getByRole('menuitem', { name: FACILITIES.name }).click();
+  await page.getByRole('menuitemradio', { name: FACILITIES.name }).click();
   await page.waitForURL(`**/portal/${FACILITIES.collection_id}`, { timeout: 5_000 });
 });

@@ -614,7 +614,7 @@ test('chromium: the roadmap by initiative draws each initiative\'s parts below i
   const bars = page.getByRole('button', { name: 'Bars: Initiatives', exact: true });
   assert.equal(await bars.count(), 1, 'no Bars control names the level drawn');
   await bars.click();
-  assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Everything as a tree', 'Initiatives']);
+  assert.deepEqual(await page.getByRole('menuitemradio').allInnerTexts(), ['Everything as a tree', 'Initiatives']);
   await page.keyboard.press('Escape');
   const quiet = chart.locator(`[data-row="${QUIET.id}"]`);
   assert.match(await quiet.innerText(), /from its parts/, 'an initiative without dates spans its parts, and says so');
