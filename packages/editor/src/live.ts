@@ -382,7 +382,12 @@ export class LiveDocument {
   };
 
   #onAwareness = ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }, origin: unknown) => {
-    if (origin === this) return;
+    if (origin === this) {
+      // The server keeps no awareness, so a device seen for the first time knows nothing of this
+      // one until its next renewal. Told once, unchanged: the others ignore a clock they hold.
+      if (added.length > 0 && this.awareness.getLocalState() !== null) this.#send(awarenessMessage(this.awareness, [this.doc.clientID]));
+      return;
+    }
     this.#send(awarenessMessage(this.awareness, [...added, ...updated, ...removed]));
   };
 

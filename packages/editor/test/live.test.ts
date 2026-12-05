@@ -351,3 +351,74 @@ test('leaving cleanly tells the others at once that this device is gone, then cl
   assert.ok(isGone, 'the others still see this device');
   assert.equal(socket.readyState, 3);
 });
+
+/** The awareness updates among what a socket sent, each as the server relays it. */
+function awarenessIn(sent: readonly Uint8Array[]): Uint8Array[] {
+  const out: Uint8Array[] = [];
+  for (const message of sent) {
+    const decoder = decoding.createDecoder(message);
+    if (decoding.readVarUint(decoder) === 1) out.push(decoding.readVarUint8Array(decoder));
+  }
+  return out;
+}
+
+/** An awareness message of another device, framed as the server relays it. */
+function framed(awareness: awarenessProtocol.Awareness): Uint8Array {
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, 1);
+  encoding.writeVarUint8Array(encoder, awarenessProtocol.encodeAwarenessUpdate(awareness, [awareness.clientID]));
+  return encoding.toUint8Array(encoder);
+}
+
+test('a device seen for the first time is told this device\'s state once, unchanged; a known one\'s further messages are not answered', async (t) => {
+  const socket = new FakeSocket();
+  const doc = new Y.Doc();
+  const live = new LiveDocument(doc, { open: () => socket, writable: false });
+  const newcomer = new awarenessProtocol.Awareness(new Y.Doc());
+  t.after(() => { live.destroy(); newcomer.destroy(); });
+  await flush();
+  socket.open();
+  live.awareness.setLocalState({ name: 'Clara' });
+  const clock = live.awareness.meta.get(doc.clientID)?.clock;
+  socket.sent.length = 0;
+  newcomer.setLocalState({ name: 'Ada' });
+  socket.push(framed(newcomer));
+  const answers = awarenessIn(socket.sent);
+  assert.equal(answers.length, 1, 'a newcomer is not answered once');
+  // The newcomer learns this device's state; nothing in it changed, its clock included.
+  awarenessProtocol.applyAwarenessUpdate(newcomer, answers[0]!, 'server');
+  assert.deepEqual(newcomer.getStates().get(doc.clientID), { name: 'Clara' });
+  assert.equal(live.awareness.meta.get(doc.clientID)?.clock, clock, 'the answer raised this device\'s clock');
+  // The newcomer moves on, and leaves: neither is answered.
+  socket.sent.length = 0;
+  newcomer.setLocalStateField('cursor', { x: 1, y: 2 });
+  socket.push(framed(newcomer));
+  newcomer.setLocalState(null);
+  socket.push(framed(newcomer));
+  assert.deepEqual(awarenessIn(socket.sent), [], 'a known device\'s message is answered');
+});
+
+test('two devices that come at once each tell the other once, and then nothing more passes', async (t) => {
+  const sockets = [new FakeSocket(), new FakeSocket()];
+  const docs = [new Y.Doc(), new Y.Doc()];
+  const live = docs.map((doc, at) => new LiveDocument(doc, { open: () => sockets[at]!, writable: at === 0 }));
+  t.after(() => live.forEach((each) => each.destroy()));
+  await flush();
+  live.forEach((each, at) => each.awareness.setLocalState({ name: at === 0 ? 'Ada' : 'Clara' }));
+  sockets.forEach((socket) => socket.open());
+  // The server relays each device's awareness to the other, until neither sends any more.
+  const told = [0, 0];
+  for (let round = 0; round < 10; round += 1) {
+    const out = sockets.map((socket) => awarenessIn(socket.sent.splice(0)));
+    if (out.every((each) => each.length === 0)) break;
+    out.forEach((each, from) => {
+      told[from] = (told[from] ?? 0) + each.length;
+      for (const update of each) sockets[1 - from]!.push(Uint8Array.from([1, ...encoding.encode((encoder) => encoding.writeVarUint8Array(encoder, update))]));
+    });
+  }
+  assert.deepEqual(sockets.map((socket) => socket.sent.length), [0, 0], 'the devices still send');
+  // Each: its state at opening, and one answer to the other.
+  assert.deepEqual(told, [2, 2]);
+  assert.deepEqual(live[0]!.awareness.getStates().get(docs[1]!.clientID), { name: 'Clara' });
+  assert.deepEqual(live[1]!.awareness.getStates().get(docs[0]!.clientID), { name: 'Ada' });
+});
