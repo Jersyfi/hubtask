@@ -119,6 +119,7 @@
     messages.has(`app.starter.family_about.${each}`) ? t(`app.starter.family_about.${each}`) : undefined;
 
   let isPlanning = $state(false);
+  let isPlanShown = $state(false);
   let mustAcknowledge = $state(false);
   let takeFields = $state<ReturnType<typeof TemplateTakeFields>>();
   let newGroups = $state<Record<string, string>>({});
@@ -187,6 +188,9 @@
 
   async function startTemplate() {
     if (!chosen || isBusy) return;
+    // A press that left a field changed an answer: the plan read again for it is the one started.
+    await takeFields?.settled();
+    if (mustAcknowledge && !acknowledged) return;
     // A group a question named new is made now, with the press, so a skipped start made none.
     const makesGroups = Object.keys(newGroups).length > 0;
     try {
@@ -222,7 +226,7 @@
     label: t('app.starter.start'),
     isBusy,
     busyLabel: t('app.starter.starting'),
-    disabledReason: isPlanning ? t('app.starter.plan_reading') : mustAcknowledge && !acknowledged ? t('app.changes.acknowledge_first') : undefined,
+    disabledReason: isPlanning && !isPlanShown ? t('app.starter.plan_reading') : mustAcknowledge && !acknowledged ? t('app.changes.acknowledge_first') : undefined,
     onclick: () => void startTemplate(),
   } : undefined}>
   <div data-starter data-starter-step={chosen ? 'template' : family ? 'gallery' : 'families'}>
@@ -288,7 +292,7 @@
         <Input label={t('app.starter.hub_name')} value={hubName} data-starter-hub-name
           oninput={(event: Event) => (hubName = (event.currentTarget as HTMLInputElement).value)} />
         <TemplateTakeFields template={chosen} plansWorkspace {samplesOffered} bind:answers bind:newGroups bind:withSamples bind:acknowledged
-          bind:isPlanning bind:mustAcknowledge bind:failure bind:this={takeFields} />
+          bind:isPlanning bind:isPlanShown bind:mustAcknowledge bind:failure bind:this={takeFields} />
       {/if}
       <p class="hint">{t('app.starter.changeable')}</p>
       {#if failure}<FailureNote problem={failure} />{/if}

@@ -42,7 +42,7 @@ const PLAN = {
   from_version: null, upgrade: [], document: DESK.document, mode: 'MERGE',
 };
 
-async function as(browser, offered, { failFirstApply = false, skipped = false, groupChangesPermissions = false } = {}) {
+async function as(browser, offered, { failFirstApply = false, skipped = false, groupChangesPermissions = false, groups = [] } = {}) {
   const { page, failures, context } = await signedIn(browser, 1280, 900);
   const sent = [];
   let closed = false;
@@ -76,6 +76,7 @@ async function as(browser, offered, { failFirstApply = false, skipped = false, g
       const answered = request.postDataJSON().answers?.first_group !== undefined;
       return route.fulfill({ json: groupChangesPermissions && answered ? { ...PLAN, plan_hash: 'p2', flags: { ...PLAN.flags, changes_permissions: true } } : PLAN });
     }
+    if (path === '/groups' && request.method() === 'GET' && groups.length > 0) return route.fulfill({ json: { data: groups, page: { next_cursor: null, has_more: false } } });
     if (path === '/groups' && request.method() === 'POST') {
       sent.push({ path, body: request.postDataJSON() });
       return route.fulfill({ status: 201, json: { id: FIRST_LINE, name: request.postDataJSON().name, description: null, member_count: 0, created_at: '2026-01-01T00:00:00Z' } });
@@ -251,6 +252,33 @@ test('chromium: a plan that asks a new acknowledgement after the group is made a
   assert.equal(applied.body.acknowledge, true, `the body was ${JSON.stringify(applied.body)}`);
   assert.equal(applied.body.answers?.first_group, FIRST_LINE);
   assert.equal(sent.filter((write) => write.path === '/groups').length, 1, 'the group was made twice');
+  assert.deepEqual(failures, []);
+});
+
+// A new name typed over a chosen group and left by the press on *Set up* changes the answer, so the
+// plan is read again under the press: the press still starts, with the new group.
+test('chromium: a new group typed over a chosen one and left by the press on Set up starts', async (t) => {
+  const browser = await sharedChromium(t);
+  const OPERATIONS = { id: '01a0e2e0-0000-7000-8000-0000000018c3', name: 'Operations', description: null, version: 1, member_count: 0 };
+  const { page, failures, context, sent } = await as(browser, true, { groups: [OPERATIONS] });
+  t.after(() => context.close());
+
+  const dialog = await choose(page);
+  await dialog.locator('[data-starter-family="service"] button').click({ timeout: 10_000 });
+  await dialog.locator('[data-starter-template="itil_service_desk"] button').last().click();
+  await dialog.locator('[data-plan-changes] li').first().waitFor({ timeout: 10_000 });
+  const group = dialog.getByRole('combobox', { name: 'Which group answers a P1 incident first?' });
+  await group.fill('Operations');
+  await page.getByRole('option', { name: 'Operations' }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Enter');
+  const start = page.getByRole('dialog').getByRole('button', { name: 'Set up', exact: true }).last();
+  await page.waitForFunction((element) => element.getAttribute('aria-disabled') !== 'true', await start.elementHandle(), { timeout: 5_000 });
+  await group.fill('First line');
+  await page.getByRole('option', { name: 'Create “First line”' }).waitFor({ timeout: 5_000 });
+  await start.click();
+  await page.waitForURL(new RegExp(STARTED_HUB), { timeout: 10_000 });
+  assert.deepEqual(sent.filter((write) => write.path === '/groups').map((write) => write.body), [{ name: 'First line' }]);
+  assert.equal(sent.find((write) => write.path === '/tenant/starter:apply').body.answers?.first_group, FIRST_LINE);
   assert.deepEqual(failures, []);
 });
 

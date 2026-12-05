@@ -67,9 +67,9 @@ const planned = (key) => ({
  * it. Records what is made and every plan asked; `taken` refuses a name as the server does.
  * `catalogue` and `planOf` replace the catalogue and the plan answered; `planHeld` is awaited
  * before a plan is answered, so a walk decides when the plan arrives. `refused` is a problem every
- * create is answered with.
+ * create is answered with; `groups` are the workspace's groups.
  */
-async function as(browser, { permissions = PERMISSIONS.OWNER, offered = true, allowed = true, width = 1280, height = 800, locale = 'en', taken, hasTouch, catalogue = CATALOGUE, planOf = planned, planHeld, refused } = {}) {
+async function as(browser, { permissions = PERMISSIONS.OWNER, offered = true, allowed = true, width = 1280, height = 800, locale = 'en', taken, hasTouch, catalogue = CATALOGUE, planOf = planned, planHeld, refused, groups = [] } = {}) {
   const { page, failures, context } = await signedIn(browser, width, height, { hasTouch });
   const made = [];
   const plans = [];
@@ -96,6 +96,7 @@ async function as(browser, { permissions = PERMISSIONS.OWNER, offered = true, al
       events.push(`plan:${plan[1]}`);
       return route.fulfill({ json: planOf(plan[1], request.postDataJSON()) });
     }
+    if (path === '/groups' && method === 'GET' && groups.length > 0) return route.fulfill({ json: { ...PAGE, data: groups } });
     if (path === '/groups' && method === 'POST') {
       events.push('made:/groups');
       return route.fulfill({ status: 201, json: { id: NEW_GROUP, name: request.postDataJSON().name, description: null, member_count: 0, created_at: '2026-01-01T00:00:00Z' } });
@@ -456,6 +457,47 @@ test('chromium: a plan that asks a new acknowledgement after the group is made a
   assert.equal(made[0].body.acknowledge, true, `the body was ${JSON.stringify(made[0].body)}`);
   assert.equal(made[0].body.answers?.first_group, NEW_GROUP);
   assert.equal(events.filter((each) => each === 'made:/groups').length, 1, 'the group was made twice');
+  assert.deepEqual(failures, []);
+});
+
+// A new name typed over a chosen group and left by the press on *Create hub* changes the answer,
+// so the plan is read again between the press's start and its end: the press still makes the hub,
+// with the new group, rather than being refused by a wait that began under it.
+test('chromium: a new group typed over a chosen one and left by the press on Create hub makes the hub', async (t) => {
+  const browser = await sharedChromium(t);
+  const catalogue = CATALOGUE.map((each) => (each.key === 'kanban_team' ? { ...each, questions: [{ key: 'first_group', kind: 'GROUP', options: [], required: false }] } : each));
+  const OPERATIONS = { id: '01a0e2e0-0000-7000-8000-0000000018c3', name: 'Operations', description: null, version: 1, member_count: 0 };
+  /** Once the walk holds them, the plans asked wait until it lets them go. */
+  let held;
+  let release = () => {};
+  const { page, failures, context, made, events } = await as(browser, {
+    catalogue,
+    groups: [OPERATIONS],
+    planHeld: () => held,
+  });
+  t.after(() => context.close());
+
+  await page.goto(`${served.origin}/hubs/new`);
+  const kanban = main(page).getByRole('radio', { name: /^Kanban team/u });
+  await kanban.waitFor({ timeout: 10_000 });
+  await kanban.check();
+  await nameField(page).fill('Support');
+  const group = main(page).getByRole('combobox', { name: 'Which group answers a P1 incident first?' });
+  await group.fill('Operations');
+  await page.getByRole('option', { name: 'Operations' }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Enter');
+  await main(page).locator('[data-plan-changes]').waitFor({ timeout: 5_000 });
+  await page.waitForFunction((element) => element.getAttribute('aria-disabled') !== 'true', await primary(page).elementHandle(), { timeout: 5_000 });
+  held = new Promise((resume) => { release = resume; });
+  await group.fill('First line');
+  await page.getByRole('option', { name: 'Create “First line”' }).waitFor({ timeout: 5_000 });
+  // The press's start leaves the field, and the plan it asks is still out when the press ends.
+  await primary(page).click();
+  held = undefined;
+  release();
+  await page.waitForURL((url) => !url.pathname.endsWith('/hubs/new'), { timeout: 10_000 });
+  assert.equal(events.filter((each) => each === 'made:/groups').length, 1, 'the group was not made with the press');
+  assert.equal(made[0].body.answers?.first_group, NEW_GROUP, `the body was ${JSON.stringify(made[0].body)}`);
   assert.deepEqual(failures, []);
 });
 

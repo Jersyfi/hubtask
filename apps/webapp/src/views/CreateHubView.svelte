@@ -119,6 +119,7 @@
   let withSamples = $state(true);
   let acknowledged = $state(false);
   let isPlanning = $state(false);
+  let isPlanShown = $state(false);
   let mustAcknowledge = $state(false);
   let planFailure = $state<string | undefined>(undefined);
   let takeFields = $state<ReturnType<typeof TemplateTakeFields>>();
@@ -377,7 +378,7 @@
   }
 
   const primaryReason = $derived(
-    offline ?? (chosenTemplate && isRested && isPlanning ? t('app.starter.plan_reading')
+    offline ?? (chosenTemplate && isRested && isPlanning && !isPlanShown ? t('app.starter.plan_reading')
       : chosenTemplate && isRested && mustAcknowledge && !acknowledged ? t('app.changes.acknowledge_first')
         : undefined),
   );
@@ -529,7 +530,7 @@
         <p class="summary-line">{start === EMPTY_HUB ? t('app.workspace.hub_empty_long') : chosenStart?.summary}</p>
         {#if chosenTemplate}
           <TemplateTakeFields template={chosenTemplate} plansWorkspace={chosenTemplate.taken_version == null && isRested && !offline} samplesOffered={carriesSamples(chosenTemplate)}
-            bind:answers bind:newGroups bind:withSamples bind:acknowledged bind:isPlanning bind:mustAcknowledge bind:failure={planFailure} {creates}
+            bind:answers bind:newGroups bind:withSamples bind:acknowledged bind:isPlanning bind:isPlanShown bind:mustAcknowledge bind:failure={planFailure} {creates}
             bind:this={takeFields} />
         {/if}
       </div>

@@ -31,6 +31,11 @@
     acknowledged: boolean;
     /** Out: the plan is being read, so the press waits. */
     isPlanning?: boolean;
+    /**
+     * Out: a plan of this template is shown. Read again for a changed answer - which a field left
+     * by the press itself changes - the press is not refused; it waits for the read (`settled`).
+     */
+    isPlanShown?: boolean;
     /** Out: the plan hides data or changes permissions, so the press waits for `acknowledged`. */
     mustAcknowledge?: boolean;
     /** Out: a refusal of the plan, in words. */
@@ -50,10 +55,12 @@
   let {
     template, plansWorkspace, samplesOffered,
     answers = $bindable(), withSamples = $bindable(), acknowledged = $bindable(),
-    isPlanning = $bindable(false), mustAcknowledge = $bindable(false), failure = $bindable(), newGroups = $bindable({}), creates,
+    isPlanning = $bindable(false), isPlanShown = $bindable(false), mustAcknowledge = $bindable(false), failure = $bindable(), newGroups = $bindable({}), creates,
   }: Props = $props();
 
   let plan = $state<ConfigTemplatePlan>();
+  /** The template whose plan `plan` is. */
+  let plannedKey = $state<string>();
 
   // Planned anew for each template and each answer, by value: the catalogue read again hands a new
   // object for the same template, which is no reason to plan again. An answer that lands after a
@@ -80,6 +87,7 @@
         if (mine !== asked) return;
         if (asksMoreAcknowledgement(plan?.flags, next.flags)) acknowledged = false;
         plan = next;
+        plannedKey = key;
       },
       (error: unknown) => {
         if (mine !== asked) return;
@@ -90,6 +98,9 @@
   });
   $effect(() => {
     mustAcknowledge = plan?.flags ? needsAcknowledge(plan.flags) : false;
+  });
+  $effect(() => {
+    isPlanShown = plan !== undefined && plannedKey === templateKey;
   });
 
   /** Resolves once the plan of the answers given so far is read, its outs - failure, acknowledgement - set. */
