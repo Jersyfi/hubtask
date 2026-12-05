@@ -48,6 +48,7 @@
       {filter}
       offers={(hit) => hit.id !== entryId && hit.collection_id !== collectionId}
       showsPlace
+      isAction
       onchoose={(hit) => { if (hit) onset(hit); }}
     />
   {:else}

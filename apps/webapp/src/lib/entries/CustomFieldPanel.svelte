@@ -329,6 +329,7 @@
               {#if searchingKey === definition.key}
                 <EntryPicker
                   excluded={new Set([item.id])}
+                  isAction
                   onchoose={(found) => {
                     if (!found) return;
                     searchingKey = undefined;

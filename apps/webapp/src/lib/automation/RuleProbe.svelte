@@ -14,7 +14,7 @@
   // the event the rule starts on. Nothing here refuses the run - a probe of a rule with something
   // missing is exactly how one finds out what it does.
 
-  import { Button, Callout, RunStatusBadge, SearchField, Select, Stack, Textarea } from '@hubtask/design-system/components';
+  import { Button, Callout, RadioItem, RunStatusBadge, SearchField, Select, Stack, Textarea } from '@hubtask/design-system/components';
 
   import type { Outcome } from './probe.ts';
   import { search } from '../data/search.svelte.ts';
@@ -112,7 +112,7 @@
         <ul class="hits">
           {#each search.hits.slice(0, 8) as hit (hit.id)}
             <li>
-              <button class="hit" type="button" aria-pressed={chosen?.id === hit.id} onclick={() => (chosen = { id: hit.id, title: hit.title })}>{hit.title}</button>
+              <RadioItem name="probe-subject" value={hit.id} group={chosen?.id ?? ''} label={hit.title} layout="row" density="sm" onchange={() => (chosen = { id: hit.id, title: hit.title })} />
             </li>
           {/each}
         </ul>
@@ -164,14 +164,6 @@
   .chosen { font-size: var(--fs-075); font-weight: var(--fw-medium); color: var(--text-primary); }
 
   .hits { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-025); }
-
-  .hit { width: 100%; text-align: start; padding: var(--sp-050) var(--sp-100); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-sm); background: var(--bg-surface); color: var(--text-primary); font-size: var(--fs-075); }
-
-  .hit:hover { background: var(--bg-surface-hover); }
-
-  .hit[aria-pressed='true'] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
-
-  .hit:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
 
   .notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-050); }
 

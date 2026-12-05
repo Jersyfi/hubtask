@@ -124,9 +124,9 @@ test('chromium: the owner holds one entry found by its title, and the list names
 
     const form = await placeHold(page);
     await choose(form.getByLabel('What it covers'), 'ITEM');
-    assert.equal(await form.locator('input:not([type="search"]):not([type="hidden"])').count(), 0, 'no box to type an identifier into');
+    assert.equal(await form.locator('input:not([type="search"]):not([type="hidden"]):not([type="radio"])').count(), 0, 'no box to type an identifier into');
     await form.getByLabel('Which entry').fill('tiles');
-    await form.getByRole('button', { name: ITEMS[0].title }).click();
+    await form.getByRole('radio', { name: ITEMS[0].title }).click();
     await form.getByText(`Chosen: ${ITEMS[0].title}`).waitFor();
     await form.getByLabel('Why').fill('Pending litigation');
     await form.getByRole('button', { name: 'Place it' }).click();

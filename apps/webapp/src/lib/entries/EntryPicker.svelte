@@ -11,7 +11,7 @@
 
   import { untrack } from 'svelte';
 
-  import { Input, Spinner } from '@hubtask/design-system/components';
+  import { Input, RadioItem, Spinner } from '@hubtask/design-system/components';
   import type { WorkItem } from '@hubtask/sync-engine';
 
   import { containers } from '../data/containers.svelte.ts';
@@ -35,10 +35,16 @@
     chosen?: WorkItem;
     /** Each candidate names its *Hub › Collection*: where same titles stand in several places. */
     showsPlace?: boolean;
+    /**
+     * Whether a press acts at once - sets the parent, writes the field - rather than choosing for a
+     * button beside the picker. Acting, the hits are buttons; choosing, they are one radio group,
+     * so a reader hears which is chosen and the arrows walk them.
+     */
+    isAction?: boolean;
     onchoose: (item: WorkItem | undefined) => void;
   }
 
-  const { excluded = new Set(), filter, offers = () => true, label, hint, chosen, showsPlace = false, onchoose }: Props = $props();
+  const { excluded = new Set(), filter, offers = () => true, label, hint, chosen, showsPlace = false, isAction = false, onchoose }: Props = $props();
   const uid = $props.id();
 
   const LIMIT = 8;
@@ -115,18 +121,24 @@
       {#each hits as hit (hit.id)}
         {@const place = showsPlace ? placeOf(hit) : undefined}
         <li>
-          <button
-            type="button"
-            class="hit"
-            data-hit={hit.id}
-            aria-pressed={chosen?.id === hit.id}
-            aria-label={t('app.links.choose', { name: hit.title })}
-            aria-describedby={place ? `${uid}-${hit.id}` : undefined}
-            onclick={() => onchoose(hit)}
-          >
-            <span class="title">{hit.title}</span>
-            {#if place}<span class="place" id={`${uid}-${hit.id}`}>{place}</span>{/if}
-          </button>
+          {#if isAction}
+            <button
+              type="button"
+              class="hit"
+              data-hit={hit.id}
+              aria-label={t('app.links.choose', { name: hit.title })}
+              aria-describedby={place ? `${uid}-${hit.id}` : undefined}
+              onclick={() => onchoose(hit)}
+            >
+              <span class="title">{hit.title}</span>
+              {#if place}<span class="place" id={`${uid}-${hit.id}`}>{place}</span>{/if}
+            </button>
+          {:else}
+            <RadioItem name={`${uid}-hits`} value={hit.id} group={chosen?.id ?? ''} label={hit.title} layout="row" data-hit={hit.id}
+              aria-describedby={place ? `${uid}-${hit.id}` : undefined} onchange={() => onchoose(hit)}>
+              <span class="pick"><span class="title">{hit.title}</span>{#if place}<span class="place" id={`${uid}-${hit.id}`}>{place}</span>{/if}</span>
+            </RadioItem>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -157,10 +169,10 @@
   }
 
   .hit:hover { background: var(--bg-surface-hover); }
-  .hit[aria-pressed='true'] { border-color: var(--accent-primary); background: var(--bg-surface-pressed); }
   .hit:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
 
   .title { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hit:has(.place) { flex-direction: column; gap: 0; }
-  .place { color: var(--text-subtle); font-size: var(--fs-075); }
+  .pick { display: grid; min-inline-size: 0; }
+  .place { color: var(--text-subtle); font-size: var(--fs-075); font-weight: var(--fw-regular); }
 </style>
