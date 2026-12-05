@@ -2670,6 +2670,7 @@
   "app.help_more_about": "Mehr zu {label}",
   "app.choose_several.empty": "Nichts gewählt",
   "app.choose_several.filter": "Liste filtern",
+  "app.choose_several.filter_of": "{field} filtern",
   "app.choose_several.clear": "Filter leeren",
   "app.choose_several.no_match": "Nichts in der Liste passt zu diesem Filter.",
   "app.choose_several.all": "Alle",

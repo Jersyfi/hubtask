@@ -14,7 +14,7 @@
   // What the application gives once in its language; the workbench stands in for it.
   $effect(() => {
     setCloseLabel('Close');
-    setListWords({ filter: 'Filter the list', noMatch: 'Nothing in the list matches this filter.' });
+    setListWords({ filter: 'Filter the list', noMatch: 'Nothing in the list matches this filter.', filterOf: (field) => `Filter ${field}` });
     return () => {
       setCloseLabel(undefined);
       setListWords(undefined);

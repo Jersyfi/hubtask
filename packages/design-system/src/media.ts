@@ -70,12 +70,14 @@ export function helpName(subject: string): string | undefined {
 export interface ListWords {
   readonly filter: string;
   readonly noMatch: string;
+  /** The filter's name with its field's, so focus moving into it says which list: "Filter Time zone". */
+  readonly filterOf?: (field: string) => string;
 }
 
 let listWordsNow: ListWords | undefined;
 
 export function setListWords(words: ListWords | undefined): void {
-  if (words?.filter === listWordsNow?.filter && words?.noMatch === listWordsNow?.noMatch) return;
+  if (words?.filter === listWordsNow?.filter && words?.noMatch === listWordsNow?.noMatch && words?.filterOf?.('') === listWordsNow?.filterOf?.('')) return;
   listWordsNow = words;
   notify?.();
 }

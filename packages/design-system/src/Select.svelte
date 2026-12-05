@@ -295,7 +295,7 @@
           class="filter"
           type="text"
           role="combobox"
-          aria-label={words.filter}
+          aria-label={words.filterOf?.(label) ?? words.filter}
           placeholder={words.filter}
           aria-expanded="true"
           aria-controls={listId}
@@ -623,9 +623,9 @@
     color: var(--accent-primary);
   }
 
-  /* A thumb's target where the list is the bottom sheet (design-system.md §9). */
+  /* A thumb's target on a coarse pointer, and where the list is the bottom sheet (design-system.md §9). */
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (width < 600px) {
+  @media (pointer: coarse), (width < 600px) {
     .option { min-block-size: var(--layout-target); }
   }
 

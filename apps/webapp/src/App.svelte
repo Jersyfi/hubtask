@@ -164,7 +164,7 @@
   // are read where the name is, so they follow a change of language there.
   setHelpName((subject) => t('app.help_more_about', { label: subject }));
   // A long select's filter is named once too, with the words the multi-select's filter uses.
-  $effect(() => setListWords({ filter: t('app.choose_several.filter'), noMatch: t('app.choose_several.no_match') }));
+  $effect(() => setListWords({ filter: t('app.choose_several.filter'), noMatch: t('app.choose_several.no_match'), filterOf: (field) => t('app.choose_several.filter_of', { field }) }));
   let route = $state<Resolution>(router.current);
 
   /**

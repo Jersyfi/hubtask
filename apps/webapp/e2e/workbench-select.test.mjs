@@ -90,7 +90,7 @@ for (const engine of (process.env.ENGINES ?? 'chromium').split(',')) {
       const country = page.getByRole('combobox', { name: 'Country' }).first();
       await country.focus();
       await page.keyboard.press('s');
-      const filter = page.getByRole('combobox', { name: 'Filter the list' });
+      const filter = page.getByRole('combobox', { name: 'Filter Country' });
       await filter.waitFor();
       assert.equal(await filter.inputValue(), 's');
       await page.keyboard.type('w');
