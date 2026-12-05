@@ -14,7 +14,7 @@
 // * UC-DOC-19 check 1 - with nothing switched on the one button offers *Note* beside *Entry*.
 //
 // What capture does with the line is UC-WRK-26's, walked in `capture.test.mjs`. Chromium only: a
-// menu of buttons and a native select have no engine-specific part.
+// menu of buttons and the design system's select have no engine-specific part.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -171,7 +171,7 @@ test('chromium: the kinds the place allows, the kinds made last, and none whose 
 
 test('chromium: the place is preset from where one stands, a chip one changes, and the kinds follow it (check 3)', async (t) => {
   const browser = await sharedChromium(t);
-  const { context, page, failures } = await as(browser);
+  const { context, page, failures, writes } = await as(browser);
   t.after(() => context.close());
 
   // Standing in Kitchen: the chip names it.
@@ -180,6 +180,18 @@ test('chromium: the place is preset from where one stands, a chip one changes, a
   const place = createOf(page).getByRole('combobox', { name: 'Where it is made' });
   assert.equal(await chosenValue(place), `c:${COLLECTION.id}`);
   assert.match(await place.innerText(), /Kitchen/u);
+  // A letter typed in the chip finds a place and makes no kind: K is Kitchen's first letter and an
+  // inventory item's, D a dashboard's.
+  await place.focus();
+  await page.keyboard.press('k');
+  await page.getByRole('listbox', { name: 'Where it is made' }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('d');
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.equal(await page.getByRole('listbox', { name: 'Where it is made' }).isVisible(), true, 'a letter in the chip closed its list');
+  assert.equal(new URL(page.url()).pathname, `/collections/${COLLECTION.id}`, 'a letter in the chip made a kind');
+  assert.equal(await lineOf(page).isVisible(), true, 'a letter in the chip closed the menu');
+  assert.deepEqual(writes, [], 'a letter in the chip made a kind');
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 
   // Standing nowhere and having made nothing: no hub, so only what needs none.

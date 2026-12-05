@@ -185,9 +185,13 @@
     capture.open({ ...door, mode });
   }
 
-  /** A kind's letter jumps to it while the line is not being typed in (C-5). */
+  /**
+   * A kind's letter jumps to it while the line is not being typed in (C-5). A letter the place
+   * chip took - its type-ahead, its filter - is the chip's, not a kind's.
+   */
   function keydown(event: KeyboardEvent) {
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+    if (event.target instanceof Element && event.target.closest('[role="combobox"], [role="listbox"]')) return;
     if (event.target instanceof HTMLInputElement && event.target.value !== '') return;
     const kind = event.key.length === 1 ? kindOfLetter(event.key, kinds) : undefined;
     if (!kind) return;
