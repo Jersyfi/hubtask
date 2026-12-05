@@ -9,7 +9,7 @@
   import Stack from './Stack.svelte';
   import { setCloseLabel, setListWords } from './media.ts';
 
-  const { mode = 'resting' }: { mode?: 'resting' | 'states' | 'sizes' | 'long' | 'dialog' | 'gated' | 'grouped' | 'row' | 'table' | 'option' | 'form' } = $props();
+  const { mode = 'resting' }: { mode?: 'resting' | 'states' | 'sizes' | 'long' | 'dialog' | 'gated' | 'grouped' | 'row' | 'table' | 'option' | 'form' | 'events' } = $props();
 
   // What the application gives once in its language; the workbench stands in for it.
   $effect(() => {
@@ -65,6 +65,8 @@
     { label: 'Comments', options: [{ value: 'comment.created', label: 'A comment is written' }] },
   ];
   let saved = $state('');
+  let changes = $state(0);
+  let inputs = $state(0);
 
   /** As an application's form whose save is elsewhere: Enter in a text field asks it to submit. */
   function enterSubmits(form: HTMLFormElement): () => void {
@@ -116,6 +118,15 @@
       <Button tone="primary" size="sm">Add</Button>
     </div>
   </Stack>
+{:else if mode === 'events'}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="form" onchange={() => (changes += 1)} oninput={() => (inputs += 1)}>
+    <Stack gap="200">
+      <Select label="Type" options={plain} bind:value={kind} />
+      <Button onclick={() => (kind = 'activity')}>Set Activity from outside</Button>
+      <output data-events>{changes} change, {inputs} input</output>
+    </Stack>
+  </div>
 {:else if mode === 'form'}
   <form class="form" {@attach enterSubmits} onsubmit={(event) => { event.preventDefault(); saved = country; }}>
     <Stack gap="200">

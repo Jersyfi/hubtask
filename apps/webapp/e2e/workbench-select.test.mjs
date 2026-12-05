@@ -6,7 +6,8 @@
 // list, the arrows, Home, End and type-ahead with focus kept on the field, Enter choosing and the
 // change it fires, Tab closing without choosing; the filter past ten options; the list at least as
 // wide as its field and inside the window; `Escape` closing the list before the dialog around it;
-// an unavailable field that opens nothing; and the bottom sheet at a phone's width.
+// an unavailable field that opens nothing; the bottom sheet at a phone's width; Enter in a form
+// that saves on Enter; and the events a choice fires, counted in the page.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -178,6 +179,31 @@ test('Select: letters typed in a run on a closed field find one label, and Enter
     assert.equal((await country.textContent()).trim(), 'Malta');
     await page.locator('.host').getByRole('textbox', { name: 'Note' }).press('Enter');
     assert.equal(await page.locator('.host [data-saved]').innerText(), 'malta', 'the form did not save the chosen value');
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test('Select: one change and one input per choice, none on mount, on the same choice or from outside, in chromium', async () => {
+  const server = await serve(WORKBENCH);
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await story(page, server.origin, 'events');
+    const said = page.locator('.host [data-events]');
+    const field = page.getByRole('combobox', { name: 'Type' }).first();
+    await field.waitFor();
+    assert.equal(await said.innerText(), '0 change, 0 input', 'a select fired on mount');
+    await field.click();
+    await page.getByRole('option', { name: 'Work package' }).click();
+    assert.equal(await said.innerText(), '1 change, 1 input');
+    await field.click();
+    await page.getByRole('option', { name: 'Work package' }).click();
+    assert.equal(await said.innerText(), '1 change, 1 input', 'choosing the chosen option again fired');
+    await page.locator('.host').getByRole('button', { name: 'Set Activity from outside' }).click();
+    assert.equal((await field.textContent()).trim(), 'Activity');
+    assert.equal(await said.innerText(), '1 change, 1 input', 'a value set from outside fired');
   } finally {
     await browser.close();
     await server.close();

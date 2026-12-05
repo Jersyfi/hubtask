@@ -84,3 +84,10 @@ export const inForm: Story = {
     'The form asks to submit when Enter is pressed in a text field. Enter in the open list - in its filter too - chooses and does not submit; the form saves the chosen value on a later Enter in its own field.',
   args: { mode: 'form' },
 };
+
+export const events: Story = {
+  name: 'What a choice tells the caller',
+  about:
+    'One change and one input per choice, as a native select fires them, from the hidden input that carries the value; none when the page opens, none when the chosen option is chosen again, and none when the value is set from outside.',
+  args: { mode: 'events' },
+};
