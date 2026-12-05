@@ -150,6 +150,7 @@
             {#if search.hits.length === 0}
               <span class="quiet">{t('app.retention.hold_entry_none')}</span>
             {:else}
+              <div role="radiogroup" aria-label={t('app.retention.hold_entry')}>
               <ul class="hits">
                 {#each search.hits.slice(0, HITS) as hit (hit.id)}
                   <li>
@@ -161,6 +162,7 @@
                   </li>
                 {/each}
               </ul>
+              </div>
             {/if}
           {/if}
         </Stack>

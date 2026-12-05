@@ -65,6 +65,7 @@
   <div class="grid">
     <section class="versions" aria-labelledby="history-versions">
       <h2 id="history-versions" class="head">{t('app.pages.history_versions', { count: String(versions.length) })}</h2>
+      <div role="radiogroup" aria-labelledby="history-versions">
       <ol>
         <li class="version now" aria-current="true">
           <span class="mark" aria-hidden="true"></span>
@@ -86,6 +87,7 @@
           <li class="quiet">{t('app.pages.no_versions')}</li>
         {/each}
       </ol>
+      </div>
       <p class="note">{t('app.pages.history_note')}</p>
     </section>
     <div class="compare">

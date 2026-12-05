@@ -110,7 +110,7 @@ test('the history lists the versions with person, time and name, and compares on
   await sides.locator('[data-page-version] .page-body > p[data-change="removed"]', { hasText: OLDER }).waitFor({ timeout: 5_000 });
   await sides.locator('[data-page-version] .page-body > p[data-change="added"]', { hasText: 'Welcome to the team.' }).waitFor();
   assert.equal(await sides.getByRole('textbox').count(), 0, 'a version is read, not written');
-  assert.equal(await history.getByRole('radio', { name: /Sent to legal/ }).isChecked(), true);
+  assert.equal(await history.getByRole('radiogroup', { name: /^Versions/ }).getByRole('radio', { name: /Sent to legal/ }).isChecked(), true, 'the versions are not a named radio group');
   assert.match(await history.innerText(), /1 place/);
   await history.getByRole('radio', { name: 'Changes only' }).click();
   const changes = history.locator('[data-history-changes]');

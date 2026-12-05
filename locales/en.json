@@ -10956,6 +10956,7 @@
   "app.filestores.disconnect_body": "The access is forgotten and a Nextcloud's app password given back. Files linked through it stay linked and open in the store as before.",
   "app.filestores.loading": "Reading the folder…",
   "app.filestores.empty_folder": "This folder is empty.",
+  "app.filestores.files": "The file to link",
   "app.filestores.picker_none": "Pick files from your own Nextcloud, OneDrive or SharePoint instead of pasting an address:",
   "app.filestores.picker_connect": "connect a file store",
   "app.filestores.picker_store": "Store",

@@ -117,7 +117,9 @@
     <p class="quiet" role="status">{t('app.links.no_hits')}</p>
   {/if}
   {#if hits.length > 0}
-    <ul class="hits" aria-label={label ?? t('app.links.search')}>
+    <!-- Radio rows answer one question, so their group carries the name; buttons are a named list. -->
+    <div role={isAction ? undefined : 'radiogroup'} aria-label={isAction ? undefined : label ?? t('app.links.search')}>
+    <ul class="hits" aria-label={isAction ? label ?? t('app.links.search') : undefined}>
       {#each hits as hit (hit.id)}
         {@const place = showsPlace ? placeOf(hit) : undefined}
         <li>
@@ -142,6 +144,7 @@
         </li>
       {/each}
     </ul>
+    </div>
   {/if}
 </div>
 

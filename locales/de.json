@@ -10956,6 +10956,7 @@
   "app.filestores.disconnect_body": "Der Zugriff wird vergessen und das App-Passwort einer Nextcloud zurückgegeben. Darüber verlinkte Dateien bleiben verlinkt und öffnen sich im Speicher wie zuvor.",
   "app.filestores.loading": "Ordner wird gelesen…",
   "app.filestores.empty_folder": "Dieser Ordner ist leer.",
+  "app.filestores.files": "Die Datei zum Verknüpfen",
   "app.filestores.picker_none": "Wähle Dateien aus deiner eigenen Nextcloud, OneDrive oder SharePoint, statt eine Adresse einzufügen:",
   "app.filestores.picker_connect": "Dateispeicher verbinden",
   "app.filestores.picker_store": "Speicher",

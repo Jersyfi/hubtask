@@ -429,3 +429,11 @@ test('a drawn rect rounds its corners by a radius token, never a number of its o
     [...text.matchAll(/<rect\b[^>]*?\b(?:rx|ry)=(?:"[\d.]+"|\{[\d.]+\})/gu)].map((match) => `${path}: ${match[0].slice(0, 60)}`));
   assert.deepEqual(offenders, []);
 });
+
+test('a pick list\'s RadioItem rows stand in a named radio group, so a reader hears the question (design-system.md §4)', () => {
+  const offenders = sources
+    .filter(({ text }) => tagsOf(text, 'RadioItem').some((tag) => /\blayout="row"/u.test(tag)))
+    .filter(({ text }) => !/role=(?:"radiogroup"|\{[^}]*'radiogroup'[^}]*\})[^>]*\baria-(?:label|labelledby)=/u.test(text) && !/\baria-(?:label|labelledby)=[^>]*role=(?:"radiogroup"|\{[^}]*'radiogroup')/u.test(text))
+    .map(({ path }) => path);
+  assert.deepEqual(offenders, []);
+});

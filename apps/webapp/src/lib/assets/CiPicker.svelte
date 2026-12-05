@@ -70,7 +70,8 @@
   {:else if hits.length === 0}
     <p class="quiet" role="status">{t('app.mentions.ci_none')}</p>
   {:else}
-    <ul class="hits" aria-label={t('app.mentions.ci_search')}>
+    <div role="radiogroup" aria-label={t('app.mentions.ci_search')}>
+    <ul class="hits">
       {#each hits as hit (hit.id)}
         <li>
           <RadioItem name={`${uid}-cis`} value={hit.id} group={chosen?.id ?? ''} label={hit.name} layout="row" data-ci-hit={hit.id} onchange={() => onchoose(hit)}>
@@ -79,6 +80,7 @@
         </li>
       {/each}
     </ul>
+    </div>
   {/if}
 </div>
 

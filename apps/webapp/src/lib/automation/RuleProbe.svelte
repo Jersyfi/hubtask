@@ -109,6 +109,7 @@
       {#if search.hits.length === 0}
         <span class="hint">{t('app.flow.probe_subject_none')}</span>
       {:else}
+        <div role="radiogroup" aria-label={t('app.flow.probe_subject')}>
         <ul class="hits">
           {#each search.hits.slice(0, 8) as hit (hit.id)}
             <li>
@@ -116,6 +117,7 @@
             </li>
           {/each}
         </ul>
+        </div>
       {/if}
     {/if}
   </Stack>

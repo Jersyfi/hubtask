@@ -38,6 +38,7 @@
   {:else if items.length === 0}
     <p class="quiet">{t('app.filestores.empty_folder')}</p>
   {:else}
+    <div role="radiogroup" aria-label={t('app.filestores.files')}>
     <ul class="items">
       {#each items as item (item.ref)}
         <li>
@@ -53,6 +54,7 @@
         </li>
       {/each}
     </ul>
+    </div>
   {/if}
 </div>
 
