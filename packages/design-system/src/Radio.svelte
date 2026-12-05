@@ -208,6 +208,14 @@
     cursor: pointer;
   }
 
+  /* A thumb's target (§7), as Checkbox's: the option's first line a target tall, the transparent
+     input spanning it and reaching past the ring sideways only, never over the row above or below. */
+  @media (pointer: coarse) {
+    .row { align-items: center; }
+    .control { min-block-size: var(--layout-target); align-items: center; margin-block-start: 0; }
+    .native { inset: 0 calc((var(--ring) - var(--layout-target)) / 2); width: auto; height: auto; }
+  }
+
   .native:disabled { cursor: not-allowed; }
   .group[aria-busy='true'] .native { cursor: progress; }
 

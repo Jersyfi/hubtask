@@ -229,3 +229,10 @@ test('chromium: under a thumb a box at the end of its row reaches no further tha
   }, { hasTouch: true, isMobile: true });
 });
 
+test('chromium: under a thumb every radio is a whole target', { timeout: 2 * 60_000 }, async () => {
+  await withStory('wave-1-forms-radio--states', async (page) => {
+    const sizes = await page.getByRole('group', { name: 'Repeat (sm)' }).getByRole('radio').evaluateAll((all) =>
+      all.map((each) => { const box = each.getBoundingClientRect(); return Math.min(box.width, box.height); }));
+    assert.ok(sizes.length > 1 && sizes.every((size) => size >= 44), `radio targets under 44px: ${sizes}`);
+  }, { hasTouch: true, isMobile: true });
+});
