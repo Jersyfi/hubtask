@@ -82,6 +82,8 @@ async function stub(route) {
   if (url.pathname.endsWith('/api/v1/views')) return route.fulfill({ json: [] });
   // A product's options are a list without a page (`ModuleOptionList`): none here.
   if (/\/api\/v1\/tenant\/modules\/[^/]+\/options$/u.test(url.pathname)) return route.fulfill({ json: { data: [] } });
+  // The products at a place (`ModulesOn`): none here.
+  if (/\/api\/v1\/containers\/[^/]+\/modules$/u.test(url.pathname)) return route.fulfill({ json: { modules_on: [], options_on: [] } });
   // The reads the contract answers as a bare array: an envelope there is no list to the client.
   if (ARRAYS.has(url.pathname.replace(/^.*\/api\/v1/, ''))) return route.fulfill({ json: [] });
   return route.fulfill({ json: EMPTY_PAGE });
