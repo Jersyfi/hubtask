@@ -27,7 +27,10 @@ class FakeTextArea extends FakeHTMLElement {}
 class FakeSelect extends FakeHTMLElement {}
 Object.assign(globalThis, { Element: FakeElement, HTMLElement: FakeHTMLElement, HTMLInputElement: FakeInput, HTMLTextAreaElement: FakeTextArea, HTMLSelectElement: FakeSelect });
 
-const { isInWidget, isTextField } = await import('./keytarget.ts');
+const classify = await import('./keytarget.ts');
+// The fakes stand in for the DOM's elements; the type checker cannot know that.
+const isInWidget = (node: unknown) => classify.isInWidget(node as EventTarget | null);
+const isTextField = (node: unknown) => classify.isTextField(node as EventTarget | null);
 
 test('a closed select is no widget, so ⌘K reaches the palette from it; open, its list owns the keys', () => {
   const closed = new FakeHTMLElement({ role: 'combobox', 'aria-expanded': 'false' });
