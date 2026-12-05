@@ -114,7 +114,12 @@ const handing = () => actor.account?.id ?? platform.lastAccount();
 
 export class BoardStore {
   readonly board: WhiteboardRead;
-  readonly writable: boolean;
+  /** Whether this person may write the board: what its live document, its saver and its seed go by. */
+  readonly mayWrite: boolean;
+  /** Whether the screen offers what changes the board. */
+  get writable(): boolean {
+    return this.mayWrite;
+  }
   readonly scene: LiveScene;
   readonly #navigate: (path: string) => void;
 
@@ -147,7 +152,7 @@ export class BoardStore {
    * §3). A board that was live and lost its connection is not: it is drawn on and merges later.
    */
   get isConnecting(): boolean {
-    return this.writable && !this.isLive;
+    return this.mayWrite && !this.isLive;
   }
 
   /**
@@ -417,10 +422,10 @@ export class BoardStore {
     this.board = board;
     this.#measure = measure;
     this.#navigate = navigate;
-    this.writable = board.writable;
+    this.mayWrite = board.writable;
     this.#saved = (board.elements ?? []) as Element[];
     this.#savedCovers = savedCovers(this.#saved);
-    this.scene = new LiveScene(this.#saved, !this.writable);
+    this.scene = new LiveScene(this.#saved, !this.mayWrite);
     this.elements = this.scene.elements;
     this.sceneBytes = typeof board.scene_bytes === 'number' ? board.scene_bytes : this.#size.bytes;
     this.fileCount = typeof board.file_count === 'number' ? board.file_count : 0;
@@ -553,7 +558,7 @@ export class BoardStore {
    * has first arrived.
    */
   connect(options: { awareness: Record<string, unknown>; onSynced: () => void; onPeers: () => void }): () => void {
-    const { board, writable, model, history } = this;
+    const { board, mayWrite: writable, model, history } = this;
     const stop = model.observe((ids, _structural, own) => {
       if (own) this.#ownAt = Date.now();
       this.#changed(ids);
@@ -717,14 +722,14 @@ export class BoardStore {
       const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
       return by ? [[e.id, by] as const] : [];
     }));
-    this.#wasSaver = this.writable && this.isLive && this.#isSaver();
+    this.#wasSaver = this.mayWrite && this.isLive && this.#isSaver();
     if (this.#wasSaver && this.model.seeder === undefined) this.#schedule();
   }
 
   /** The peers changed or the connection came back: a writer that is the saver only now saves what is unsaved (§3.5). */
   #recheck(reconnected: boolean): void {
     const was = this.#wasSaver;
-    const now = this.writable && this.isLive && this.#isSaver();
+    const now = this.mayWrite && this.isLive && this.#isSaver();
     this.#wasSaver = now;
     // Only a saver compares: the held scene's key is not taken for a reader.
     if (now && owesSave({ was, now, reconnected, seeding: this.model.seeder !== undefined }, () => sceneKey(this.model.scene()), this.#held)) this.#schedule();
@@ -734,7 +739,7 @@ export class BoardStore {
   /** A seed in parts whose seeder left before its last part: the saver seeds the saved scene again (§3.5). */
   #seedCheck(): void {
     const seeder = this.model.seeder;
-    if (!this.writable || !this.isLive || seeder === undefined) return;
+    if (!this.mayWrite || !this.isLive || seeder === undefined) return;
     const states = this.connection?.awareness.getStates() ?? new Map();
     if (states.has(seeder)) this.#seederSeen = true;
     if (!seedLeft(seeder, states, this.#seederSeen || Date.now() - this.#syncedAt >= AWARENESS_TIMEOUT_MS) || !this.#isSaver()) return;
@@ -758,7 +763,7 @@ export class BoardStore {
   /** Whether this device saves now. */
   #isSaver(): boolean {
     const live = this.connection;
-    if (!live || !this.writable || !this.#connected()) return false;
+    if (!live || !this.mayWrite || !this.#connected()) return false;
     return isSaver(live.awareness.getStates(), this.doc.clientID, this.#failures >= FAILURES_BEFORE_SILENCE);
   }
 

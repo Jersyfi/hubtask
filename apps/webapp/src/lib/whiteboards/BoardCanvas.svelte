@@ -101,7 +101,7 @@
   if (untrack(() => thread)) store.pane = 'comments';
   store.openThread = untrack(() => thread);
   store.threadAsked = untrack(() => thread);
-  const { writable, model, doc, session } = store;
+  const { model, doc, session } = store;
   // The palette lists the board's commands that apply now and, with something chosen, the
   // selection's acts (§11.4); *Insert* and the board's menu add theirs where they are drawn.
   $effect(() => palette.provide('whiteboard', {
@@ -129,7 +129,7 @@
   /** Where the selection's room starts: below the session bar and the follow note where they stand lower than the islands (§11.2). */
   const roomStart = $derived(Math.max(sessionEnd, followEnd));
   /** The new board's sheet (scene wnew): open on a board just made and still empty. */
-  store.isBeginning = untrack(() => isNew) && writable && saved.length === 0;
+  store.isBeginning = untrack(() => isNew) && store.writable && saved.length === 0;
 
   // --- The live document ---------------------------------------------------------------------------
 
@@ -283,7 +283,7 @@
     <FirstUse {store} {onbegin} />
 
     {#if store.mode === 'list'}
-      <BoardList {elements} frames={store.frames} cardOf={(e) => store.cardOf(e)} votes={sessionState.shown.counts} isOwnVotes={sessionState.shown.isOwn} pins={store.pins} {writable} wordsOf={(e) => store.wordsOf(e)} chipName={(ref) => store.chipName(ref)}
+      <BoardList {elements} frames={store.frames} cardOf={(e) => store.cardOf(e)} votes={sessionState.shown.counts} isOwnVotes={sessionState.shown.isOwn} pins={store.pins} writable={store.writable} wordsOf={(e) => store.wordsOf(e)} chipName={(ref) => store.chipName(ref)}
         onshow={showListed} ontick={(e) => void store.tick(e)} />
     {/if}
 
@@ -303,7 +303,7 @@
     <SessionStrip {store} {sessionState} {presence} isBeside={isSessionBeside} isLevel={isSessionLevel} room={sessionRoom} bind:width={store.islands.sessionWidth} bind:end={sessionEnd} />
 
     <FileHint {store} />
-    {#if writable}<StepsIsland {store} />{/if}
+    {#if store.writable}<StepsIsland {store} />{/if}
 
     {#if store.mode === 'surface'}<BoardDock {store} />{/if}
 
