@@ -4756,7 +4756,7 @@ func run() error {
 																	// engaging only where one is configured.
 																	Limiter: limiter, Signals: metrics,
 																	Level:  "token",
-																	Bucket: rest.OverrideBucket(cfg.RateLimit.TokenDepth()),
+																	Bucket: rest.OverrideBucket(cfg.RateLimit.OverrideDepth),
 																	Next: rest.Limited{
 																		Limiter: limiter, Signals: metrics,
 																		Level: "tenant",

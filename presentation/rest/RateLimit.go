@@ -473,8 +473,9 @@ func ClientAddress(r *http.Request) string {
 // level of its own after authentication: it engages where an operator's exception, the workspace's
 // plan or the installation's default sets one, keyed per credential like the credential level - a
 // workspace's ceiling is "per token", not a shared pool. Where none is set it answers the empty
-// bucket and only the credential level applies.
-func OverrideBucket(burst int) func(*http.Request) Bucket {
+// bucket and only the credential level applies. depth answers a ceiling's depth
+// (RateLimitConfig.OverrideDepth), so that a lower ceiling is not as deep as the default.
+func OverrideBucket(depth func(perMinute int) int) func(*http.Request) Bucket {
 	return func(r *http.Request) Bucket {
 		actor, ok := appshared.ActorFrom(r.Context())
 		if !ok || !actor.IsAuthenticated() || actor.RateLimitPerMinute <= 0 {
@@ -483,7 +484,7 @@ func OverrideBucket(burst int) func(*http.Request) Bucket {
 		return Bucket{
 			Key:   actor.TenantID.String() + ":" + actor.TokenID.String(),
 			Limit: int(actor.RateLimitPerMinute),
-			Burst: burst,
+			Burst: depth(int(actor.RateLimitPerMinute)),
 		}
 	}
 }

@@ -309,7 +309,7 @@ func TestTheCredentialIsNotItsOwnBucketKey(t *testing.T) {
 // The workspace's own per-token ceiling: it engages only where one is configured, keys
 // per credential, and a workspace without one leaves the level inert.
 func TestTheOverrideBucketEngagesOnlyWhereConfigured(t *testing.T) {
-	bucket := OverrideBucket(5)
+	bucket := OverrideBucket(func(int) int { return 5 })
 
 	r := request(t, "/containers")
 	if b := bucket(r); b.Key != "" {
@@ -348,6 +348,33 @@ func TestTheOverrideBucketEngagesOnlyWhereConfigured(t *testing.T) {
 	}
 	if d := limiter.Allow("token:"+b.Key, b.Limit, b.Burst, moment.Add(time.Minute)); !d.Allowed {
 		t.Error("the configured rate did not refill the budget")
+	}
+}
+
+// A workspace's lower ceiling is as deep as its own rule makes it, not as the default token: 60 a
+// minute passes 60 at once and refuses the 61st; a ceiling above the default is no deeper than the
+// default token's bucket.
+func TestALowerCeilingIsShallowerToo(t *testing.T) {
+	limits := environment.RateLimitConfig{AnonymousPerMinute: 60, TokenPerMinute: 600, TenantPerMinute: 3000, Burst: 60}
+	bucket := OverrideBucket(limits.OverrideDepth)
+	actor := authenticatedActor()
+	actor.TokenID = shared.ID("018f2a1b-0000-7000-8000-0000000000ef")
+	actor.RateLimitPerMinute = 60
+	r := request(t, "/containers")
+	b := bucket(r.WithContext(appshared.ContextWithActor(r.Context(), actor)))
+	limiter := NewRateLimiter()
+	moment := time.Now()
+	for i := range 60 {
+		if d := limiter.Allow("token:"+b.Key, b.Limit, b.Burst, moment); !d.Allowed {
+			t.Fatalf("request %d of a ceiling of 60 refused", i)
+		}
+	}
+	if d := limiter.Allow("token:"+b.Key, b.Limit, b.Burst, moment); d.Allowed {
+		t.Errorf("the 61st request at once passed a ceiling of 60 (depth %d)", b.Burst)
+	}
+	actor.RateLimitPerMinute = 6000
+	if b := bucket(r.WithContext(appshared.ContextWithActor(r.Context(), actor))); b.Burst != limits.TokenDepth() {
+		t.Errorf("a ceiling of 6,000 is %d deep, want the default token's %d", b.Burst, limits.TokenDepth())
 	}
 }
 

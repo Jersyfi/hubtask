@@ -509,6 +509,13 @@ func (r RateLimitConfig) TokenDepth() int {
 	return max(r.TokenPerMinute/3, r.Burst)
 }
 
+// OverrideDepth is the depth of a workspace's own per-token ceiling of perMinute (multi-tenancy.md
+// §4) by TokenDepth's rule, a third of its minute and never less than Burst, and never deeper than
+// TokenDepth: a lower ceiling is shallower too, and a higher one is held by the token's own bucket.
+func (r RateLimitConfig) OverrideDepth(perMinute int) int {
+	return min(r.TokenDepth(), max(perMinute/3, r.Burst))
+}
+
 // LoadShedConfig is the admission threshold of observability-reliability.md §6: above so many
 // requests in flight, deferrable work - bulk, export, search, the query shapes - is refused with
 // `503` and a `Retry-After` instead of queueing behind the interactive path.
