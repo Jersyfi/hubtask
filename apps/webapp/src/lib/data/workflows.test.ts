@@ -9,7 +9,7 @@ import type { WorkflowList, WorkflowShape } from '@hubtask/sync-engine';
 import {
   addApprovalLevel, addStatus, addStep, changeApproval, changeStatus, changesBetween, moveStatusTo, changeApprovalLevel, checkMessage, completes, layout, moveStatus, removeApprovalLevel,
   chooseWho, notOffered, removeStatus, shippedCopy, standing, startingDraft, stepsFrom, toggleApproval, workflowChoices, workflowCopyKey, workflowFor, workflowsAtHub, boardShapeIn, workflowsIn, whoWhenEmpty,
-  shapesFor, statusNamed, stepNamed,
+  shapesFor, statusNamed, stepNamed, typeLevelIn,
 } from './workflows.ts';
 
 const shape: WorkflowShape = {
@@ -36,6 +36,29 @@ test('resolves the workflow a collection runs, its own row before its hub’s (U
   assert.equal(workflowFor(list, 'col', 'hub', 'bug')?.key, 'b');
   assert.equal(workflowFor(list, 'col', 'hub', 'task')?.key, 'a');
   assert.equal(workflowFor(list, 'other', undefined, 'task'), undefined);
+});
+
+// UC-WRK-05 check 11: a type takes its own level and workflow - the server's answer, else, for a
+// type it does not list, its own workflow where one runs, else a list -, never the collection's
+// tasks' columns nor another type's workflow.
+test('a type takes its own level and its own workflow, not the collection\'s', () => {
+  const risks = { ...shape, steps: [{ key: 'mitigate', from: [], to: 'in_progress' }] };
+  const list = {
+    data: [{ key: 'phases', published: shape }, { key: 'risks', published: risks }],
+    scheme: [
+      { container_id: 'hub', entry_type: 'deliverable', workflow: 'phases' },
+      { container_id: 'hub', entry_type: 'risk', workflow: 'risks' },
+      { container_id: 'hub', entry_type: 'issue', workflow: 'risks' },
+    ],
+  } as unknown as WorkflowList;
+  const modes = { task: 'COLUMNS', deliverable: 'WORKFLOW', risk: 'WORKFLOW', raid_item: 'NONE' } as const;
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'risk'), { mode: 'WORKFLOW', workflow: risks });
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'raid_item'), { mode: 'NONE', workflow: undefined });
+  assert.equal(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'task'), undefined, 'the collection\'s own level');
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'issue'), { mode: 'WORKFLOW', workflow: risks }, 'a type the server does not list runs its own workflow');
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'change_request'), { mode: 'NONE', workflow: undefined }, 'and is a list without one');
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'WORKFLOW', 'risk'), { mode: 'WORKFLOW', workflow: risks }, 'in a collection of workflows the type keeps its own');
+  assert.equal(typeLevelIn(list, 'col', 'hub', undefined, undefined, 'risk'), undefined, 'the levels unread');
 });
 
 test('places an entry and knows which status completes (D-02)', () => {

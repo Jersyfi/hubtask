@@ -3,7 +3,7 @@
 
 // The list, board and workflow model (build-plan §5) on screen: the state control by level on the
 // list row, the card and the phone's row and sheet - L0 the mark, L1 the mark and a column chip, L2
-// the mark and a status chip (UC-WRK-05 check 11, UC-WRK-04 check 1), a board moving its cards with Workflows off (UC-FLW-06 check 5) -; at L2 the columns
+// the mark and a status chip (UC-WRK-05 check 11, UC-WRK-04 check 1, UC-FLW-03 check 1), a board moving its cards with Workflows off (UC-FLW-06 check 5) -; at L2 the columns
 // name the statuses they show, the statuses no column shows stand folded in *Ohne Spalte*; a drop
 // several steps reach asks which (`CHOOSE`); a column a carried card may not enter dims with its
 // reason; the done column stands folded. Columns a collection keeps without offering a board are
@@ -46,13 +46,13 @@ const WORKFLOW = {
 };
 
 /** The fixture's collection at a level, with every write recorded and `:drop` answered by `drop`. */
-async function at(browser, level, { width = 1280, view = 'List', drop, workflowsOn = level === 'WORKFLOW', answer, types = {}, columnless = [], structure } = {}) {
+async function at(browser, level, { width = 1280, view = 'List', drop, workflowsOn = level === 'WORKFLOW', answer, types = {}, statuses = {}, columnless = [], structure } = {}) {
   const written = [];
   const tab = await signedIn(browser, width, 900);
   const columns = level === 'WORKFLOW'
     ? [{ ...BUCKETS[0], statuses: ['open'] }, { ...BUCKETS[1], statuses: ['doing', 'review'] }, { ...BUCKETS[2], statuses: ['done'] }]
     : BUCKETS.map((bucket) => ({ ...bucket, statuses: [] }));
-  const entries = ITEMS.map((item, n) => ({ ...item, bucket_id: (n === 3 && level === 'WORKFLOW') || columnless.includes(item.id) ? null : BUCKETS[n % 2].id, ...(level === 'WORKFLOW' ? { status: n === 3 ? 'parked' : 'open' } : {}), ...(types[item.id] ? { entry_type: types[item.id], status: 'open' } : {}) }));
+  const entries = ITEMS.map((item, n) => ({ ...item, bucket_id: (n === 3 && level === 'WORKFLOW') || columnless.includes(item.id) ? null : BUCKETS[n % 2].id, ...(level === 'WORKFLOW' ? { status: n === 3 ? 'parked' : 'open' } : {}), ...(types[item.id] ? { entry_type: types[item.id], status: statuses[item.id] ?? 'open' } : {}) }));
   await tab.context.unroute('**/api/v1/**');
   await tab.context.route('**/api/v1/**', async (route) => {
     const request = route.request();
@@ -361,6 +361,94 @@ for (const width of [1280, 820]) {
     assert.ok(zone.width >= column.width - 0.5, `the zone (${zone.width}) is narrower than its folded column (${column.width})`);
     assert.ok(before.x + before.width <= column.x + 0.5, `the column before ends at ${before.x + before.width}, Ohne Spalte starts at ${column.x}`);
     assert.equal(await unmapped.getByRole('button', { name: /Entry in/ }).count(), 0, 'a folded column shows its add button');
+  });
+}
+
+// UC-WRK-05 check 11, UC-FLW-03 check 1: a collection mixing the board level's entries with entries
+// of another level (a project's phases beside its RAID log). Each list chip reads what the entry's
+// head reads, and its menu offers that type's own steps: a risk runs the risks' workflow, an issue
+// the server's levels do not list runs its own, and a RAID item without one is a list - never the
+// tasks' columns, nor the steps of the first workflow the collection runs.
+const PHASES = {
+  key: 'phases', name: 'Phases', system: false, hub_id: null, version: 1,
+  published: {
+    initial: 'planned',
+    statuses: [
+      { key: 'planned', name: 'Planned', category: 'TODO' },
+      { key: 'working', name: 'Working', category: 'IN_PROGRESS' },
+      { key: 'accepted', name: 'Accepted', category: 'DONE' },
+    ],
+    steps: [{ key: 'begin', name: 'Begin', from: ['planned'], to: 'working' }, { key: 'accept', name: 'Accept', from: ['working'], to: 'accepted' }],
+  },
+};
+const RISKS = {
+  key: 'risks', name: 'Risks', system: false, hub_id: null, version: 1,
+  published: {
+    initial: 'identified',
+    statuses: [
+      { key: 'identified', name: 'Identified', category: 'TODO' },
+      { key: 'mitigating', name: 'Mitigating', category: 'IN_PROGRESS' },
+      { key: 'closed', name: 'Closed', category: 'DONE' },
+    ],
+    steps: [{ key: 'mitigate', name: 'Mitigate', from: ['identified'], to: 'mitigating' }, { key: 'close', name: 'Close', from: [], to: 'closed' }],
+  },
+};
+
+for (const { level, modes, types, statuses } of [
+  { level: 'COLUMNS', modes: { task: 'COLUMNS', risk: 'WORKFLOW', raid_item: 'NONE' }, types: { [ITEMS[1].id]: 'risk', [ITEMS[2].id]: 'issue', [ITEMS[3].id]: 'raid_item' }, statuses: {} },
+  { level: 'WORKFLOW', modes: { task: 'WORKFLOW', deliverable: 'WORKFLOW', risk: 'WORKFLOW' }, types: { [ITEMS[0].id]: 'deliverable', [ITEMS[1].id]: 'risk' }, statuses: { [ITEMS[0].id]: 'planned' } },
+]) {
+  test(`chromium: ${level === 'COLUMNS' ? 'L1' : 'L2'} with entries of another level - each list chip reads the entry's head and offers its type's steps`, async (t) => {
+    const browser = await sharedChromium(t);
+    const flows = { deliverable: PHASES, risk: RISKS, issue: RISKS };
+    const statusOf = (id) => statuses[id] ?? (flows[types[id]] ? 'identified' : null);
+    const answer = (request, path) => {
+      if (request.method() !== 'GET') return undefined;
+      if (path === `/containers/${COLLECTION.id}`) return { json: { ...COLLECTION, state_mode: level, state_modes: modes } };
+      if (path === '/workflows') {
+        return { json: { data: [PHASES, RISKS], scheme: Object.entries(flows).map(([type, flow]) => ({ container_id: COLLECTION.id, entry_type: type, workflow: flow.key })) } };
+      }
+      const steps = path.match(/^\/items\/([^/]+)\/steps$/);
+      if (!steps) return undefined;
+      const flow = flows[types[steps[1]] ?? 'task'];
+      if (flow) {
+        const from = statusOf(steps[1]);
+        const out = flow.published.steps.filter((step) => step.from.length === 0 || step.from.includes(from));
+        return { json: { state_mode: 'WORKFLOW', workflow: flow.key, status: from, steps: out.map((step) => ({ ...step, asks: [], allowed: true })), blocked: [], done_route: [], picture: flow.published, by_default: false, may_design: false } };
+      }
+      if (types[steps[1]] === 'raid_item') return { json: { state_mode: 'NONE', workflow: null, status: null, steps: [], blocked: [], done_route: [], by_default: true, may_design: false } };
+      return { json: { state_mode: 'COLUMNS', columns: BUCKETS.map((each) => ({ id: each.id, name: each.name, completes: each.is_done_bucket })), column_id: BUCKETS[0].id, workflow: null, status: null, steps: [], blocked: [], done_route: [], by_default: true, may_design: false } };
+    };
+    const offLevel = Object.keys(types).filter((id) => types[id] !== 'deliverable');
+    const placedStatuses = Object.fromEntries(Object.keys(types).map((id) => [id, statusOf(id)]));
+    const { page, context } = await at(browser, level, { workflowsOn: true, answer, types, statuses: placedStatuses, columnless: offLevel });
+    t.after(() => context.close());
+    for (const item of level === 'COLUMNS' ? ITEMS.slice(0, 4) : ITEMS.filter((each) => types[each.id])) {
+      const chip = page.locator(`[data-row="${item.id}"] [data-state-chip]`);
+      await page.locator(`[data-row="${item.id}"]`).waitFor({ timeout: 15_000 });
+      if (types[item.id] === 'raid_item') {
+        assert.equal(await chip.count(), 0, 'a RAID item without a workflow draws a chip');
+        continue;
+      }
+      await chip.waitFor({ timeout: 15_000 });
+      const listed = (await chip.textContent())?.trim();
+      const flow = flows[types[item.id] ?? 'task'];
+      if (flow) {
+        assert.equal(listed, flow.published.statuses.find((each) => each.key === statusOf(item.id))?.name, `${types[item.id]}: the chip reads ${listed}`);
+        await chip.click();
+        const offered = (await page.getByRole('menuitem').allTextContents()).map((each) => each.trim());
+        const own = flow.published.steps.filter((step) => step.from.length === 0 || step.from.includes(statusOf(item.id))).map((step) => step.name);
+        assert.deepEqual(offered, own, `${types[item.id]}: the chip offers another type's steps`);
+        await page.keyboard.press('Escape');
+      }
+      const head = await context.newPage();
+      await head.goto(`${served.origin}/items/${item.id}`);
+      const status = head.locator('[data-tour="entry"] [data-steps]');
+      await status.waitFor({ timeout: 15_000 });
+      const name = await status.getByRole('button', { name: /^Status: / }).first().getAttribute('aria-label') ?? (await status.getByRole('button', { name: /^Status: / }).first().textContent());
+      assert.ok(name?.includes(`Status: ${listed}.`), `${types[item.id] ?? 'task'}: the list reads ${listed}, the head ${name}`);
+      await head.close();
+    }
   });
 }
 

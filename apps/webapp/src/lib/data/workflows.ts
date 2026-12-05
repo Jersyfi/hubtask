@@ -6,7 +6,7 @@
  * category, a board's columns, and the designer's draft edits. Pure functions, tested beside.
  */
 
-import type { Workflow, WorkflowList, WorkflowShape, WorkflowStatus, WorkflowStep } from '@hubtask/sync-engine';
+import type { StateMode, Workflow, WorkflowList, WorkflowShape, WorkflowStatus, WorkflowStep } from '@hubtask/sync-engine';
 
 import { humanise } from '../i18n/messages.ts';
 
@@ -36,6 +36,27 @@ export function workflowFor(
     }
   }
   return undefined;
+}
+
+/**
+ * An entry type's own level and workflow in a collection (UC-WRK-05 check 11): the server's answer
+ * per type, else - a type it does not list - its own workflow where one runs, else a list. Under a
+ * workflow the type's own shape comes along, never another type's. Undefined while the levels are
+ * unread, and where the type takes the collection's own level without a workflow.
+ */
+export function typeLevelIn(
+  list: WorkflowList | undefined,
+  collectionId: string,
+  hubId: string | undefined,
+  modes: Readonly<Record<string, StateMode>> | undefined,
+  collectionMode: StateMode | undefined,
+  entryType: string,
+): { readonly mode: StateMode; readonly workflow: WorkflowShape | undefined } | undefined {
+  if (!modes) return undefined;
+  const own = workflowFor(list, collectionId, hubId, entryType)?.published ?? undefined;
+  const mode = modes[entryType] ?? (own ? 'WORKFLOW' : 'NONE');
+  if (mode === collectionMode && mode !== 'WORKFLOW') return undefined;
+  return { mode, workflow: mode === 'WORKFLOW' ? own : undefined };
 }
 
 /**

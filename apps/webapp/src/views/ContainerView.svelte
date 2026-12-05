@@ -117,7 +117,7 @@
   import HubActivity from '../lib/workspace/HubActivity.svelte';
   import { ownsHub, privacyAction, shutOut } from '../lib/workspace/privacy.ts';
   import { workspace } from '../lib/data/workspace.svelte.ts';
-  import { boardShapeIn, workflowFor, workflows, workflowsIn } from '../lib/data/workflows.svelte.ts';
+  import { boardShapeIn, typeLevelIn, workflows, workflowsIn } from '../lib/data/workflows.svelte.ts';
   import ItemView from './ItemView.svelte';
 
   import { announcer } from '../lib/announce.svelte.ts';
@@ -315,10 +315,8 @@
   );
   /** An entry type's own level and workflow (build-plan §5): the server answers it per type. */
   function levelOfType(entryType: string) {
-    const mode = stateModes?.[entryType];
-    if (!container || !mode || mode === stateMode) return undefined;
-    const runs = mode === 'WORKFLOW' ? workflowFor(workflows.list, container.id, container.parent_id ?? undefined, entryType)?.published ?? undefined : undefined;
-    return { mode, workflow: runs };
+    if (!container) return undefined;
+    return typeLevelIn(workflows.list, container.id, container.parent_id ?? undefined, stateModes, stateMode, entryType);
   }
 
   /** What this collection offers: the installation's answers, narrowed to its structure in force. */

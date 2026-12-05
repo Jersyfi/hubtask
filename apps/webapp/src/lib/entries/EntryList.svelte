@@ -316,11 +316,10 @@
     const wanted = collectionId;
     return untrack(() => buckets.open(wanted));
   });
-  /** A task's level and the workflow it runs: its type's own where that differs. */
+  /** A task's level and the workflow it runs: its type's own where it has one, never another type's. */
   function levelFor(entry: WorkItem) {
     const own = entry.entry_type ? levelOfType?.(entry.entry_type) : undefined;
-    const mode = own?.mode ?? stateMode;
-    return { mode, shape: own?.workflow ?? workflow };
+    return own ? { mode: own.mode, shape: own.workflow } : { mode: stateMode, shape: workflow };
   }
   function stepNameIn(shape: WorkflowShape | undefined) {
     return (_key: string, name: string | null | undefined, to: string) => {
