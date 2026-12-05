@@ -42,6 +42,7 @@
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import LevelChip from './LevelChip.svelte';
+  import RadioItem from './RadioItem.svelte';
   import Switch from './Switch.svelte';
   import { canAddRung, isBoardShape, labelTokenOr } from './levels.ts';
   import { provideReasonGroup } from './reason.ts';
@@ -93,6 +94,8 @@
   const isLast = $derived(disabledReason === undefined && rungs.length <= 1 && lastReason !== undefined);
   const removeReason = $derived(disabledReason ?? (isLast ? lastReason : undefined));
   provideReasonGroup(() => ({ id: fullId, reason: refusedFor }));
+  /** The rung whose entries stand in the columns: one radio group across the rows. */
+  const boardKey = $derived(rungs.find((rung) => rung.isBoard)?.key ?? '');
 </script>
 
 <div class="ladder-editor">
@@ -128,10 +131,10 @@
         <span class="cell" data-column="board">
           <span class="cell-head" aria-hidden="true">{heads.board}</span>
           {#if isBoardShape(rung.shape)}
-            <label class="choice">
-              <input class="board" type="radio" name={`${uid}-board`} aria-label={heads.board} aria-disabled={disabledReason === undefined ? undefined : 'true'} aria-describedby={disabledReason === undefined ? undefined : fullId} checked={rung.isBoard} onclick={(event) => { if (disabledReason !== undefined) event.preventDefault(); }} onchange={() => onBoard?.(rung.key)} />
+            <span class="choice">
+              <RadioItem name={`${uid}-board`} value={rung.key} label={heads.board} isLabelHidden density="sm" {disabledReason} group={boardKey} onchange={() => onBoard?.(rung.key)} />
               {#if rung.isBoard}<b aria-hidden="true">{boardLevelLabel}</b>{/if}
-            </label>
+            </span>
           {:else}
             <span class="choice quiet"><span class="no-board" aria-hidden="true"></span>{boardOnlyLabel}</span>
           {/if}
@@ -243,29 +246,6 @@
     block-size: var(--sp-200);
     border: var(--bw-hairline) solid var(--border-subtle);
     border-radius: var(--r-full);
-  }
-
-  /* The scenes' radio, drawn from the theme's tokens: a ring, filled with the accent round a dot
-     of the surface once chosen - the word beside it says so too (rule 3). */
-  .board {
-    appearance: none;
-    flex: none;
-    inline-size: var(--sp-200);
-    block-size: var(--sp-200);
-    margin: 0;
-    border: var(--bw-hairline) solid var(--border-default);
-    border-radius: var(--r-full);
-    background: var(--bg-surface);
-    cursor: pointer;
-  }
-  .board:checked {
-    border-color: var(--accent-primary);
-    background: var(--accent-primary);
-    box-shadow: inset 0 0 0 var(--sp-050) var(--bg-surface);
-  }
-  .board:focus-visible {
-    outline: var(--bw-ring) solid var(--focus-ring);
-    outline-offset: var(--sp-025);
   }
 
   .remove { display: inline-flex; justify-content: flex-end; }
