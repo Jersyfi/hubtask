@@ -10,7 +10,6 @@ import (
 	"encoding/xml"
 	"errors"
 	"strconv"
-	"strings"
 	"unicode/utf8"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
@@ -259,12 +258,16 @@ func opensImage(markup []byte) bool {
 }
 
 // pictureAttributes answers a start tag's `data-hubtask-id` and `href`, each by its local name and
-// as written, from its bytes: ok is false for a tag without the id or not well formed, which is
-// passed over as a drawing's damage is.
+// as written, from its bytes: ok is false for a tag without the id or not well formed as the strict
+// decoder reads it — a name XML refuses, a value with a reference it does not know or a character it
+// does not allow — which is passed over as a drawing's damage is.
 func pictureAttributes(tag []byte) (id, href []byte, ok bool) {
 	at := 1
 	for at < len(tag) && !space(tag[at]) && tag[at] != '/' && tag[at] != '>' {
 		at++
+	}
+	if local, named := localPart(tag[1:at]); !named || string(local) != "image" {
+		return nil, nil, false
 	}
 	for {
 		for at < len(tag) && space(tag[at]) {
@@ -297,11 +300,9 @@ func pictureAttributes(tag []byte) (id, href []byte, ok bool) {
 		}
 		value := tag[at+1 : at+1+closing]
 		at += closing + 2
-		if bytes.IndexByte(value, '<') >= 0 {
+		name, named := localPart(name)
+		if !named || !wellFormedValue(value) {
 			return nil, nil, false
-		}
-		if colon := bytes.LastIndexByte(name, ':'); colon >= 0 {
-			name = name[colon+1:]
 		}
 		switch {
 		case string(name) == "data-hubtask-id" && id == nil:
@@ -334,48 +335,130 @@ func unescaped(value []byte) (string, bool) {
 		if semi < 0 {
 			return "", false
 		}
-		name := string(value[amp+1 : amp+semi])
+		name := value[amp+1 : amp+semi]
 		value = value[amp+semi+1:]
-		switch name {
-		case "lt":
-			out = append(out, '<')
-		case "gt":
-			out = append(out, '>')
-		case "amp":
-			out = append(out, '&')
-		case "apos":
-			out = append(out, '\'')
-		case "quot":
-			out = append(out, '"')
-		default:
-			r, ok := characterReference(name)
-			if !ok {
-				return "", false
-			}
+		if r, ok := entity(name); ok {
 			out = utf8.AppendRune(out, r)
+			continue
 		}
+		r, ok := characterReference(name)
+		if !ok {
+			return "", false
+		}
+		out = utf8.AppendRune(out, r)
 	}
 	return string(out), true
 }
 
+// entity answers the character one of XML's five entities names.
+func entity(name []byte) (rune, bool) {
+	switch string(name) {
+	case "lt":
+		return '<', true
+	case "gt":
+		return '>', true
+	case "amp":
+		return '&', true
+	case "apos":
+		return '\'', true
+	case "quot":
+		return '"', true
+	}
+	return 0, false
+}
+
 // characterReference answers the character `#n` or `#xh` names, ok false for anything else or a
-// character XML does not allow.
-func characterReference(name string) (rune, bool) {
-	base, digits := 10, ""
+// character XML does not allow. It reads the bytes itself, so that checking a value allocates nothing.
+func characterReference(name []byte) (rune, bool) {
+	base, digits := rune(10), name
 	switch {
-	case strings.HasPrefix(name, "#x"):
+	case bytes.HasPrefix(name, []byte("#x")):
 		base, digits = 16, name[2:]
-	case strings.HasPrefix(name, "#"):
+	case bytes.HasPrefix(name, []byte("#")):
 		digits = name[1:]
 	default:
 		return 0, false
 	}
-	n, err := strconv.ParseUint(digits, base, 21)
-	r := rune(n)
-	if err != nil || digits == "" || digits[0] == '+' || !isXMLChar(r) {
+	if len(digits) == 0 {
 		return 0, false
 	}
-	return r, true
+	var r rune
+	for _, c := range digits {
+		var d rune
+		switch {
+		case c >= '0' && c <= '9':
+			d = rune(c - '0')
+		case base == 16 && c >= 'a' && c <= 'f':
+			d = rune(c-'a') + 10
+		case base == 16 && c >= 'A' && c <= 'F':
+			d = rune(c-'A') + 10
+		default:
+			return 0, false
+		}
+		if r = r*base + d; r > utf8.MaxRune {
+			return 0, false
+		}
+	}
+	return r, isXMLChar(r)
+}
+
+// wellFormedValue reports whether an attribute's value, as written, is one the strict decoder reads:
+// no `<`, every reference one it knows, every character one XML allows.
+func wellFormedValue(value []byte) bool {
+	for at := 0; at < len(value); {
+		c := value[at]
+		switch {
+		case c == '<':
+			return false
+		case c == '&':
+			semi := bytes.IndexByte(value[at:], ';')
+			if semi < 0 {
+				return false
+			}
+			name := value[at+1 : at+semi]
+			if _, ok := entity(name); !ok {
+				if _, ok := characterReference(name); !ok {
+					return false
+				}
+			}
+			at += semi + 1
+		case c < utf8.RuneSelf:
+			if !isXMLChar(rune(c)) {
+				return false
+			}
+			at++
+		default:
+			r, size := utf8.DecodeRune(value[at:])
+			if r == utf8.RuneError && size == 1 || !isXMLChar(r) {
+				return false
+			}
+			at += size
+		}
+	}
+	return true
+}
+
+// localPart answers a name's local part as the strict decoder reads it, ok false for a name XML
+// refuses: one that starts with a digit, `.` or `-`, holds a byte no name holds, or two colons. A
+// colon at either end leaves the name whole, as the decoder leaves it.
+func localPart(name []byte) ([]byte, bool) {
+	if len(name) == 0 || name[0] < utf8.RuneSelf && (name[0] >= '0' && name[0] <= '9' || name[0] == '.' || name[0] == '-') {
+		return nil, false
+	}
+	colon := -1
+	for i, c := range name {
+		if c >= utf8.RuneSelf || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '-' {
+			continue
+		}
+		if c != ':' || colon >= 0 {
+			return nil, false
+		}
+		colon = i
+	}
+	if colon <= 0 || colon == len(name)-1 {
+		return name, true
+	}
+	return name[colon+1:], true
 }
 
 // isXMLChar reports whether XML allows a character in a document, as encoding/xml judges it.
