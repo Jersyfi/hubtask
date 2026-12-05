@@ -595,7 +595,7 @@ test('chromium: laned by epic, every lane folds to one line of counts under its 
   await page.getByRole('button', { name: 'Show every lane' }).waitFor({ timeout: 5_000 });
   assert.equal(await page.locator('[data-lane] [data-card]').count(), 0, 'no card stands in a folded lane');
   const epic = page.locator('[data-lane]').filter({ hasText: 'Epic number 1' });
-  assert.deepEqual(await epic.locator('.lane-counts > *').evaluateAll((counts) => counts.map((count) => [count.getAttribute('aria-label'), count.textContent.trim()])), BUCKETS.map((bucket) => [`${bucket.name} · 1`, '1']), 'each count under its column');
+  assert.deepEqual(await epic.locator('.lane-counts > *').evaluateAll((counts) => counts.map((count) => [count.querySelector('.spoken').textContent, count.querySelector('[aria-hidden="true"]').textContent])), BUCKETS.map((bucket) => [`${bucket.name} · 1`, '1']), 'each count under its column, named in words a reader reads out');
   const [count, column] = [await epic.locator('.lane-counts > *').nth(1).boundingBox(), await page.locator('.heads > *').nth(1).boundingBox()];
   assert.ok(count.x >= column.x - 1 && count.x + count.width <= column.x + column.width + 1, `a count stands under its column: ${JSON.stringify({ count, column })}`);
   assert.deepEqual(JSON.parse(await page.evaluate(() => Object.entries(localStorage).find(([key]) => key.startsWith('hubtask.lanes.'))?.[1] ?? '[]')).length, (await laneTitles(page)).length, 'the folded lanes are kept on this device');

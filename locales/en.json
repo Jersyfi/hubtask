@@ -3660,6 +3660,7 @@
   "app.board.done_successor": "Which column means done from now on?",
   "app.board.columns": "Which column is shown",
   "app.board.column_with_count": "{name} · {count}",
+  "app.board.lane_count_partial": "{name} · {count} read so far, more to load",
   "app.board.over_limit": "More entries than this column is meant to hold.",
   "app.board.done_bucket": "Entries moved here are marked as done.",
   "app.board.column_actions": "Actions for {name}",

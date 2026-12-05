@@ -3643,6 +3643,7 @@
   "app.board.done_successor": "Welche Spalte bedeutet ab jetzt erledigt?",
   "app.board.columns": "Welche Spalte gezeigt wird",
   "app.board.column_with_count": "{name} · {count}",
+  "app.board.lane_count_partial": "{name} · bisher {count} geladen, weitere folgen",
   "app.board.over_limit": "Mehr Einträge, als diese Spalte aufnehmen soll.",
   "app.board.done_bucket": "Einträge, die hierher wandern, gelten als erledigt.",
   "app.board.column_actions": "Aktionen für {name}",
