@@ -88,7 +88,7 @@ func pad(i int) string {
 
 // escapedTexts are texts as a person or a file writes them, escaped by the board's writer, and the
 // references the board's reader draws in each (specification.md §2.4); entry_references_of holds
-// the same nine (test/integration/whiteboard_words_test.go).
+// the same twelve (test/integration/whiteboard_words_test.go).
 var escapedTexts = []struct {
 	text string
 	want []string
@@ -103,6 +103,10 @@ var escapedTexts = []struct {
 		[]string{"ENTRY/" + entry.String() + "#/MENTION", "VIEW/" + view.String() + "#/MENTION"}},
 	{`[a\]b](hubtask:page/` + entry.String() + `#intro)`, []string{"PAGE/" + entry.String() + "#intro/MENTION"}},
 	{`[x\](hubtask:entry/` + entry.String() + `)`, nil},
+	// A backslash escapes any one character, a line end too.
+	{"[a\\\nb](hubtask:entry/" + entry.String() + ")", []string{"ENTRY/" + entry.String() + "#/MENTION"}},
+	{"[a\\\rb](hubtask:entry/" + entry.String() + ")", []string{"ENTRY/" + entry.String() + "#/MENTION"}},
+	{"[a\\\u2028b](hubtask:entry/" + entry.String() + ")", []string{"ENTRY/" + entry.String() + "#/MENTION"}},
 }
 
 func TestAnEscapedBracketMakesNoReference(t *testing.T) {

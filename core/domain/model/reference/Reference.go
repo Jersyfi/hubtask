@@ -125,12 +125,14 @@ type Found struct {
 	Strength  Strength
 }
 
-// addressPattern is the grammar of a reference, the same as entry_references_of (migration 0454).
+// addressPattern is the grammar of a reference, the same as entry_references_of (migration 0455).
 // An escape pair - a backslash before a character of specification.md §2.4's escape row - is a
-// match of its own without a kind, so an escaped bracket neither starts nor ends a reference.
+// match of its own without a kind, so an escaped bracket neither starts nor ends a reference. In a
+// label a backslash escapes any one character, a line end too: `(?s:.)`, as the trigger's `(?s)`
+// and the web app's `[^]`.
 var addressPattern = regexp.MustCompile(
 	"\\\\[*_~`\\[\\]()\\\\-]|" +
-		`(!?)\[((?:[^\]\\]|\\.)*)\]\(hubtask:([a-z]+)/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)`)
+		`(!?)\[((?:[^\]\\]|\\(?s:.))*)\]\(hubtask:([a-z]+)/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)`)
 
 // MaxPerText bounds the references one text holds, so that a pasted list cannot turn one write
 // into thousands of rows.

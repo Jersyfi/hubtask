@@ -242,7 +242,9 @@ they read as written (`PlainWords`, `core/domain/model/whiteboard/Conversion.go`
 reader writes from a file's structure (HTML, rich text) are kept, their words escaped. A reference
 is found by the reference trigger with an escaped bracket neither starting nor ending one
 (`db/migrations/0454_reference_escapes.sql`, the same grammar as `reference.Extract` and the web
-app's `referencesIn`); a label may hold an escaped `]`.
+app's `referencesIn`); a label may hold an escaped `]`. In a label a backslash escapes any one
+character, a line end included, written for each dialect (`0455_reference_any_escape.sql`'s
+`(?s)`, Go's `(?s:.)`, JavaScript's `[^]`).
 
 ### 2.5 Cards
 

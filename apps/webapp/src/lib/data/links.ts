@@ -133,10 +133,10 @@ const VIEWABLE: ReadonlySet<ReferenceKind> = new Set(['VIEW', 'DASHBOARD', 'WHIT
 /**
  * The server's grammar (`reference.Extract`): a Markdown link to an address, an image of one for a
  * card. An escape pair is a match of its own without a kind, so an escaped bracket neither starts
- * nor ends a reference.
+ * nor ends a reference. In a label a backslash escapes any one character, a line end too (`[^]`).
  */
 const ADDRESS =
-  /\\[*_~`[\]()\\-]|(!?)\[((?:[^\]\\]|\\.)*)\]\(hubtask:([a-z]+)\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)/g;
+  /\\[*_~`[\]()\\-]|(!?)\[((?:[^\]\\]|\\[^])*)\]\(hubtask:([a-z]+)\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)/g;
 
 const RANK: Record<ReferenceStrength, number> = { MENTION: 0, CARD: 1, EMBED: 2 };
 

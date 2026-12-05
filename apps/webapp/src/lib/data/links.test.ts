@@ -123,6 +123,7 @@ test('an escaped bracket neither starts nor ends a reference, as the server read
   assert.deepEqual(found(`[](hubtask:entry/${id})[](hubtask:view/${other})`), [`ENTRY/${id}#/MENTION`, `VIEW/${other}#/MENTION`]);
   assert.deepEqual(found(`[a\\]b](hubtask:page/${id}#intro)`), [`PAGE/${id}#intro/MENTION`]);
   assert.deepEqual(found(`[x\\](hubtask:entry/${id})`), []);
+  for (const end of ['\n', '\r', '\u2028', '\u2029']) assert.deepEqual(found(`[a\\${end}b](hubtask:entry/${id})`), [`ENTRY/${id}#/MENTION`]);
 });
 
 test('a whiteboard drawn in place is a live view, as the server reads it (reference.Kind.Viewable)', () => {
