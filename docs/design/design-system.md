@@ -2000,7 +2000,8 @@ answers with `expand: ["counts"]` - at its start and the people at its end.
 
 **The board's card is the thing you move.** No grip. A press that travels past the threshold drags;
 one that does not opens the entry - anywhere on the card, not only on its title (a touch screen's
-press held still is the card's menu, ADR-0088). The board leaves room round its columns. The card's slot stays, unseen, and a copy fixed to the window
+press held still is the card's menu, ADR-0088). The board scrolls sideways within the page's own
+width, so a column past an edge ends under that edge's fade. The card's slot stays, unseen, and a copy fixed to the window
 follows the pointer on both axes, above every column and tilted a little, so no column can paint
 over it or cut it; the column it would land in draws the accent ring inside its edge and grows by
 the gap, and a column it may not enter draws no ring, dimmed and saying why. Columns are

@@ -575,6 +575,29 @@ test('chromium: 1920 × 1080, the board in lanes stands as wide as the plain boa
   assert.deepEqual(errors(), []);
 });
 
+// A board wider than the page scrolls within the page's own width: what scrolls past an edge ends
+// under that edge's fade, the plain board and the board in lanes alike.
+for (const laned of [false, true]) {
+  test(`chromium: 1024 × 768, the ${laned ? 'board in lanes' : 'plain board'} scrolled sideways ends at the page's edge, under its fade`, async (t) => {
+    const { page, errors } = await board(t, { width: 1024, height: 768, epics: 3, ...(laned ? {} : { atAddress: true, show: null, lanes: false }) });
+    await page.keyboard.press('Escape');
+    const scroller = page.locator('.board');
+    // Scrolled once its columns stand: past the start, with more past the end, both fades shown.
+    await page.waitForFunction(() => { const element = document.querySelector('.board'); return element && element.scrollWidth > element.clientWidth + 100; }, null, { timeout: 10_000 });
+    await scroller.evaluate((element) => { element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2; });
+    await page.locator('.frame[data-more-start][data-more-end]').waitFor({ timeout: 5_000 });
+    const boxes = await scroller.evaluate((element) => {
+      const inline = (box) => ({ start: Math.round(box.left), end: Math.round(box.right) });
+      const style = getComputedStyle(element);
+      return { scroller: inline(element.getBoundingClientRect()), page: inline(element.closest('.frame').getBoundingClientRect()), wider: element.scrollWidth > element.clientWidth, padding: [style.paddingInlineStart, style.paddingInlineEnd] };
+    });
+    assert.ok(boxes.wider, 'the board is wider than the page');
+    assert.deepEqual(boxes.scroller, boxes.page, 'the scroller clips at the page\'s edges, where the fades stand');
+    assert.deepEqual(boxes.padding, ['0px', '0px'], 'nothing scrolls beyond them');
+    assert.deepEqual(errors(), []);
+  });
+}
+
 /** The board's own box and where its sticky parts stand, as the reader sees them. */
 const placed = (page) => page.evaluate(() => {
   const box = (element) => { const rect = element.getBoundingClientRect(); return { x: Math.round(rect.x), y: Math.round(rect.y), bottom: Math.round(rect.bottom) }; };

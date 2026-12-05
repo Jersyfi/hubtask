@@ -1899,14 +1899,11 @@
     gap: var(--sp-200);
     align-items: start;
     overflow-x: auto;
-    /* Room between the columns and the scrollbar under them, and round the columns for the dashed
-       outline the column under a carried card draws outside itself - a scroller clips at its
-       padding edge, so without it the outline was cut at the board's sides and top. The margin
-       gives the room back, so the columns stay where the page's edge is. */
+    /* Room between the columns and the scrollbar under them, and above them for the heads that
+       stick; the margin gives the top back. Sideways the scroller is the page's own width, so a
+       column scrolled past the edge ends under the edge's shadow, never beyond it. */
     padding-block: var(--sp-100) var(--sp-200);
-    padding-inline: var(--sp-100);
     margin-block-start: calc(var(--sp-100) * -1);
-    margin-inline: calc(var(--sp-100) * -1);
   }
 
   .frame { position: relative; }
