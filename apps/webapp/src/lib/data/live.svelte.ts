@@ -100,17 +100,22 @@ class Live {
     let stopListening: (() => void) | undefined;
 
     // What the device says about its own network, followed while the stream is open. The engine
-    // keeps trying either way - a tab whose network comes back reconnects without being told.
+    // keeps trying either way, but between tries it may be waiting out an hour the server asked
+    // for; the network coming back ends that wait, and what was changed offline is sent at once.
     const notice = () => {
       this.#isDeviceOffline = typeof navigator === 'undefined' ? false : navigator.onLine === false;
     };
+    const returned = () => {
+      notice();
+      engine.reconnect();
+    };
     notice();
-    globalThis.addEventListener?.('online', notice);
+    globalThis.addEventListener?.('online', returned);
     globalThis.addEventListener?.('offline', notice);
 
     this.#stop = () => {
       stopped = true;
-      globalThis.removeEventListener?.('online', notice);
+      globalThis.removeEventListener?.('online', returned);
       globalThis.removeEventListener?.('offline', notice);
       stopListening?.();
     };
