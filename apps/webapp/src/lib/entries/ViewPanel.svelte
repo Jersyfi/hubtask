@@ -12,7 +12,7 @@
   // back to where the pane was opened from.
   //
   // It holds no query of its own: `setup` is the caller's, and the caller turns it into the read.
-  import { Button, Drawer, Icon, Input, MultiSelect, QueryLine, Radio, SegmentedControl, Select, Sheet, Switch, lineText, type QueryToken } from '@hubtask/design-system/components';
+  import { Button, Drawer, FilterChips, Icon, Input, MultiSelect, QueryLine, Radio, SegmentedControl, Select, Sheet, Switch, lineText, type QueryToken } from '@hubtask/design-system/components';
   import { createCatalogue, type CountedValue, type QueryKey } from '@hubtask/query';
   import type { IconName } from '@hubtask/design-system/icons';
 
@@ -357,12 +357,12 @@
         </div>
         <Input label={t('app.views.name')} bind:value={name} error={isNameMissing ? t('views.name_empty') : undefined} />
         <p class="label">{t('app.viewcfg.lives')}</p>
-        <SegmentedControl
+        <!-- Chips rather than segments: up to four places, which wrap in the panel's width. -->
+        <FilterChips
           label={t('app.viewcfg.lives')}
-          segments={scopes.map((each) => ({ id: each.value, label: each.label }))}
-          selected={scope}
-          idAttribute="scope"
-          onselect={(each) => (scope = each)}
+          chips={scopes.map((each) => ({ id: each.value, label: each.label }))}
+          selected={[scope]}
+          onchange={([each]) => each && (scope = each)}
         />
         {#if mayShare && scope !== 'ACCOUNT'}
           <p class="label">{t('app.viewcfg.who_sees')}</p>

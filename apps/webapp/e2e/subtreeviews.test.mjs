@@ -57,7 +57,7 @@ test('chromium: a view saved at hub scope names the hub', async (t) => {
   const panel = page.locator('[data-view-panel]');
   await panel.waitFor({ timeout: 5_000 });
   await panel.getByLabel('Name').fill('Everything in the house');
-  await panel.locator('[data-scope="HUB"]').click();
+  await panel.locator('[data-chip="HUB"]').click();
   await panel.locator('[data-view-save]').click();
   for (let waited = 0; saved.length === 0 && waited < 50; waited++) await page.waitForTimeout(100);
 

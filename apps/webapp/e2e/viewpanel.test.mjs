@@ -142,7 +142,7 @@ test('chromium 1280: one panel holds layout, the query line, order, fields, boar
 
   // Saving: name, where it lives, who sees it.
   await panel.getByLabel('Name').fill('Rooms by board');
-  await panel.locator('[data-scope="HUB"]').click();
+  await panel.locator('[data-chip="HUB"]').click();
   await panel.getByRole('radiogroup', { name: 'Who sees it' }).getByRole('radio', { name: 'Everyone who reads the place' }).click();
   await panel.locator('[data-view-save]').click();
   await until(page, () => saved.length > 0);
