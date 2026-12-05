@@ -127,6 +127,17 @@ test('a comment rewritten in its plain field shows each person as @Name and keep
   assert.equal(mentionsBack(words, named), body, 'words left as they were come back as they were');
   assert.equal(mentionsBack('@Ann Lee, by Friday', named), `${mentionOf(annLee, 'Ann Lee')}, by Friday`, 'the longer name is not taken for the shorter');
   assert.equal(mentionsBack('mail @Bo or ann@x', named), 'mail @Bo or ann@x', 'a name nobody was named by stays words');
+  assert.equal(mentionsBack('@An and @Annette', named), '@An and @Annette', 'a name edited by hand, or one only begun, stays words');
+});
+
+test('a name counts only whole, a nameless person is never found in words, and people of one name keep the order they were chosen in (UC-CNV-09)', () => {
+  const a = '0190a000-0000-7000-8000-0000000000d1';
+  const b = '0190a000-0000-7000-8000-0000000000d2';
+  assert.equal(mentionsBack('@Ann Leeds and @Ann Lee_x', [{ person: a, name: 'Ann Lee' }]), '@Ann Leeds and @Ann Lee_x');
+  assert.equal(mentionsBack('@Ann Lee. @Ann Lee', [{ person: a, name: 'Ann Lee' }]), `${mentionOf(a, 'Ann Lee')}. ${mentionOf(a, 'Ann Lee')}`);
+  assert.equal(mentionsBack('@ write to x@y.de', [{ person: a, name: '' }]), '@ write to x@y.de');
+  assert.equal(mentionsBack('@Ann Lee and @Ann Lee', [{ person: a, name: 'Ann Lee' }, { person: b, name: 'Ann Lee' }]), `${mentionOf(a, 'Ann Lee')} and ${mentionOf(b, 'Ann Lee')}`);
+  assert.equal(mentionsBack('@Ann [x] hi', [{ person: a, name: 'Ann [x]' }]), `${mentionOf(a, 'Ann [x]')} hi`, 'brackets in a name');
 });
 
 test('"only to me" keeps the threads that name the reader in a comment not taken back', () => {

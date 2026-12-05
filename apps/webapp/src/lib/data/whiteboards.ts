@@ -281,15 +281,27 @@ export function rewritable(body: string): { words: string; named: { person: stri
   return { words, named };
 }
 
-/** The rewritten words with every `@Name` of a person the comment named as that person's address again. */
+const WORD_CHARACTER = /[\p{L}\p{N}_]/u;
+
+/**
+ * The rewritten words with every `@Name` of a person the comment named as that person's address
+ * again. A name counts only whole - "@Ann Leeds" is not Ann Lee - and a person without a name is
+ * never found in words. People of one name are found in the order they were chosen.
+ */
 export function mentionsBack(words: string, named: readonly { person: string; name: string }[]): string {
-  // The longest name first, so "@Ann Lee" is not taken for "@Ann".
-  const byLength = [...named].sort((a, b) => b.name.length - a.name.length);
+  // The longest name first, so "@Ann Lee" is not taken for "@Ann"; the sort keeps the order of choice.
+  const byLength = named.filter((each) => each.name !== '').sort((a, b) => b.name.length - a.name.length);
+  const used = new Map<string, number>();
+  const whole = (name: string, at: number) => words.startsWith(`@${name}`, at) && !WORD_CHARACTER.test(words[at + name.length + 1] ?? '');
   let out = '';
   let at = 0;
   while (at < words.length) {
-    const found = words[at] === '@' ? byLength.find((each) => words.startsWith(`@${each.name}`, at)) : undefined;
-    if (found) {
+    const first = words[at] === '@' ? byLength.find((each) => whole(each.name, at)) : undefined;
+    if (first) {
+      const same = byLength.filter((each) => each.name === first.name);
+      const nth = used.get(first.name) ?? 0;
+      used.set(first.name, nth + 1);
+      const found = same[Math.min(nth, same.length - 1)] ?? first;
       out += mentionOf(found.person, found.name);
       at += found.name.length + 1;
     } else {

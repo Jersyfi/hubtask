@@ -67,7 +67,8 @@
     const person = namingReply;
     if (!person) return;
     untrack(() => {
-      const name = accounts.nameOf(person) ?? '';
+      // A person without a name is named as the app names one elsewhere, never as a bare "@".
+      const name = accounts.nameOf(person) || t('app.people.unnamed');
       replyDraft = `${replyDraft}${replyDraft && !replyDraft.endsWith(' ') ? ' ' : ''}@${name} `;
       replyNamed = [...replyNamed.filter((each) => each.person !== person), { person, name }];
       namingReply = '';

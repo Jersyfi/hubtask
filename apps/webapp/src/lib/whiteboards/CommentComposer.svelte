@@ -36,7 +36,8 @@
     const person = naming;
     if (!person) return;
     untrack(() => {
-      const name = accounts.nameOf(person) ?? '';
+      // A person without a name is named as the app names one elsewhere, never as a bare "@".
+      const name = accounts.nameOf(person) || t('app.people.unnamed');
       draft = `${draft}${draft && !draft.endsWith(' ') ? ' ' : ''}@${name} `;
       named = [...named.filter((each) => each.person !== person), { person, name }];
       naming = '';
