@@ -978,6 +978,12 @@ test('chromium: a task list in the description draws the product\'s box, and Spa
   assert.equal(open.appearance, '0', 'the browser\'s own box shows');
   assert.notEqual(done.fill, open.fill, 'a ticked box is not filled');
   assert.equal(done.tick, '""', 'a ticked box has no tick');
+  // Printed - a page's PDF is the browser's print - the fill and the tick are the mark, and a
+  // browser leaves backgrounds out of a print unless the box asks for its colours exactly.
+  await page.emulateMedia({ media: 'print' });
+  const printed = await inputs.nth(1).evaluate((node) => [getComputedStyle(node.parentElement, '::before').printColorAdjust, getComputedStyle(node.parentElement, '::after').printColorAdjust]);
+  assert.deepEqual(printed, ['exact', 'exact'], 'a printed ticked box loses its fill or its tick');
+  await page.emulateMedia({ media: 'screen' });
   await inputs.nth(0).focus();
   await page.keyboard.press('Space');
   assert.equal(await inputs.nth(0).isChecked(), true, 'Space did not tick the box');

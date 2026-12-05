@@ -71,6 +71,13 @@
 
 .page-body ul[data-type='taskList'] > li > label > input:disabled { cursor: default; }
 
+/* Printed - a page's PDF is the browser's print - the fill and the tick are the mark; a browser
+   leaves backgrounds out of a print unless the box asks for its colours exactly. */
+@media print {
+  .page-body ul[data-type='taskList'] > li > label::before,
+  .page-body ul[data-type='taskList'] > li > label::after { print-color-adjust: exact; }
+}
+
 @media (forced-colors: active) {
   .page-body ul[data-type='taskList'] > li > label::before { border-color: CanvasText; }
   .page-body ul[data-type='taskList'] > li > label:has(> input:checked)::before { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
