@@ -313,9 +313,9 @@
   const boardShape = $derived(
     container?.type === 'COLLECTION' ? boardShapeIn(workflows.list, container.id, container.parent_id ?? undefined) : undefined,
   );
-  /** An entry type's own level and workflow (build-plan §5): the server answers it per type. */
   /** The ladder's board level, whose entries stand in the collection's columns. */
   const boardRung = $derived((container?.structure?.settings.ladder ?? []).find((rung) => rung.board)?.key);
+  /** An entry type's own level and workflow (build-plan §5): the server answers it per type. */
   function levelOfType(entryType: string, entryLevel?: string | null) {
     if (!container) return undefined;
     const isOnBoardLevel = entryLevel === undefined || entryLevel === null || boardRung === undefined || entryLevel === boardRung;
