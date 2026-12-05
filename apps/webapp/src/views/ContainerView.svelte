@@ -591,17 +591,18 @@
       rollupKeys,
     };
   });
-  /** What the device kept for this collection, else the template's. */
-  let deviceArrangement = $state<ListArrangement | undefined>(undefined);
-  const hasDeviceArrangement = $derived(deviceArrangement !== undefined);
-  $effect(() => {
+  /**
+   * What the device kept for this collection, else the template's. Derived, never written by an
+   * effect: the list's keyed columns follow it, and an effect's write breaks their update when a
+   * collection is opened again (known-traps.md, "Clients").
+   */
+  let deviceArrangement = $derived.by((): ListArrangement | undefined => {
     const wanted = id;
     const account = actor.account?.id;
     const offered = listOffer;
-    untrack(() => {
-      deviceArrangement = offered ? openingArrangement({ store: deviceStore(), accountId: account, collectionId: wanted, offer: offered }) : undefined;
-    });
+    return untrack(() => (offered ? openingArrangement({ store: deviceStore(), accountId: account, collectionId: wanted, offer: offered }) : undefined));
   });
+  const hasDeviceArrangement = $derived(deviceArrangement !== undefined);
   /**
    * The arrangement in force: a saved view's while the address opens one, else the device's. A
    * view's is its own, never written to the device, so its end gives the device's back.
