@@ -1241,8 +1241,8 @@ func (d Desk) schemePlan(ctx context.Context, change SchemeChange) (schemeOutcom
 }
 
 // boardsReached plans each board that shows another union of workflows after the change - the
-// workflows of every entry type on it (domain.BoardShape), so a change for one type reaches the
-// boards its type stands on; a row of the mapping chosen that names no column of these boards is
+// workflows of every entry type on its board level (domain.BoardShape), so a change for one type
+// reaches the boards its type stands on; a row of the mapping chosen that names no column of these boards is
 // refused as buckets.not_found.
 func (d Desk) boardsReached(
 	ctx context.Context, collections []domain.Container, before, after []domain.WorkflowScheme,
@@ -1255,15 +1255,15 @@ func (d Desk) boardsReached(
 	if err != nil {
 		return nil, err
 	}
-	shapeOf := func(schemes []domain.WorkflowScheme, collection domain.Container) (string, *domain.WorkflowShape) {
-		shape, key := set.OnBoard(schemes, collection.ID, collection.ParentID, types)
-		return key, shape
-	}
 	used := map[shared.ID]bool{}
 	var out []boardOutcome
 	for _, collection := range collections {
-		wasKey, was := shapeOf(before, collection)
-		willKey, will := shapeOf(after, collection)
+		onBoard, err := d.Boards.TypesOn(ctx, collection, types)
+		if err != nil {
+			return nil, err
+		}
+		was, wasKey := set.OnBoard(before, collection.ID, collection.ParentID, onBoard)
+		will, willKey := set.OnBoard(after, collection.ID, collection.ParentID, onBoard)
 		if wasKey == willKey {
 			continue
 		}

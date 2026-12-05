@@ -44,6 +44,25 @@ func NewOffered(bound StructureBound, effective EffectiveStructure) Offered {
 	return offered
 }
 
+// OnBoardLevel answers the task-shaped types among types that stand on the ladder's board level -
+// its first board rung, else the system task's -, in their order.
+func (o Offered) OnBoardLevel(types []string) []string {
+	board := SystemLevelKey(ItemTask)
+	for _, rung := range o.ladder {
+		if rung.Board {
+			board = rung.LevelKey()
+			break
+		}
+	}
+	var on []string
+	for _, key := range types {
+		if slices.Contains(o.LevelsOfType(ItemTask, key), board) {
+			on = append(on, key)
+		}
+	}
+	return on
+}
+
 // LevelsOfType answers the keys of the ladder's levels of shape an entry of the type may stand on,
 // top first: a level naming the type, or one naming none where no other level of the shape names
 // it. A shape without a level on the ladder stands on its system level.

@@ -289,3 +289,21 @@ func TestATypeStandsOnTheLevelsOfItsShapeThatOfferIt(t *testing.T) {
 		t.Errorf("a type no level names stands on %v", got)
 	}
 }
+
+// A board's workflows are those of its level's types alone: a type on another level of the shape
+// stands in no column (§3.5a).
+func TestTheBoardLevelKeepsItsOwnTypes(t *testing.T) {
+	offered := NewOffered(testBound(), EffectiveStructure{Values: StructureValues{
+		Levels:     []Level{{Type: ItemTask, Key: "phase", Board: true}, {Type: ItemTask, Key: "log_entry"}},
+		EntryTypes: map[ItemType][]string{"phase": {"task", "deliverable"}, "log_entry": {"risk", "issue"}},
+	}})
+	if got := offered.OnBoardLevel([]string{"task", "deliverable", "risk", "issue", "epic"}); !slices.Equal(got, []string{"task", "deliverable"}) {
+		t.Errorf("the board level's types are %v", got)
+	}
+	open := NewOffered(testBound(), EffectiveStructure{Values: StructureValues{
+		Levels: []Level{{Type: ItemTask}}, EntryTypes: map[ItemType][]string{},
+	}})
+	if got := open.OnBoardLevel([]string{"task", "story"}); !slices.Equal(got, []string{"task", "story"}) {
+		t.Errorf("a ladder without a board level keeps %v", got)
+	}
+}

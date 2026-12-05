@@ -28,6 +28,25 @@ func (s SchemeBoards) Wired() bool {
 	return s.Columns.Boards.Wired() && s.Columns.Boards.Statuses != nil
 }
 
+// TypesOn answers the types among types whose entries stand on the collection's board: its board
+// level's alone where the build reads the collection's ladder (§3.5a), else every one.
+func (s SchemeBoards) TypesOn(ctx context.Context, collection domain.Container, types []string) ([]string, error) {
+	structure := s.Columns.Boards.Ladders.Structure
+	if !structure.Wired() {
+		return types, nil
+	}
+	reading := structure.within(repository.LayerRead)
+	bound, err := reading.Bound(ctx)
+	if err != nil {
+		return nil, err
+	}
+	effective, err := reading.Of(ctx, collection)
+	if err != nil {
+		return nil, err
+	}
+	return domain.NewOffered(bound, effective).OnBoardLevel(types), nil
+}
+
 // Plan answers what moving a collection's tasks from the workflow was to will - nil for none -
 // does to its board. Given is the mapping the person chose, across boards - a row without a status
 // names a column that shows none -: a board one of whose columns it names takes exactly its rows;
