@@ -16629,7 +16629,7 @@
   "app.whiteboards.voting_per_person": "{count, plural, one {# Stimme} other {# Stimmen}} pro Person",
   "app.whiteboards.voting_shown_at_end": "Stimmen erst am Ende zeigen",
   "app.whiteboards.voting_shown_at_end_hint": "Jede Person sieht bis dahin nur die eigenen.",
-  "app.whiteboards.vote_fixed": "Wird beim Start der Abstimmung festgelegt.",
+  "app.whiteboards.vote_fixed": "Für diese Abstimmung festgelegt.",
   "app.whiteboards.voted_of": "{voters}\u00a0von\u00a0{count} {voters, plural, one {hat} other {haben}} abgestimmt",
   "app.whiteboards.votes_where": "Die Stimmen stehen im Dokument des Boards, das alle hier geöffnet haben.",
   "app.whiteboards.vote_give": "Stimme",

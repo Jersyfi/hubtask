@@ -16629,7 +16629,7 @@
   "app.whiteboards.voting_per_person": "{count, plural, one {# vote} other {# votes}} for each person",
   "app.whiteboards.voting_shown_at_end": "Show the votes only at the end",
   "app.whiteboards.voting_shown_at_end_hint": "Until then each person sees only their own.",
-  "app.whiteboards.vote_fixed": "Set when the vote starts.",
+  "app.whiteboards.vote_fixed": "Fixed for this vote.",
   "app.whiteboards.voted_of": "{voters}\u00a0of\u00a0{count} voted",
   "app.whiteboards.votes_where": "The votes are in the board's document, which everyone here has open.",
   "app.whiteboards.vote_give": "Vote",

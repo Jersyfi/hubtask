@@ -192,7 +192,7 @@ test('chromium: a vote shown at the end shows each person their own votes and ho
   for (const page of [participant, reader]) await sessionBar(page).getByText('Vote · shown at the end').waitFor({ timeout: 10_000 });
   assert.ok((await pane.textContent()).includes("The votes are in the board's document, which everyone here has open."), 'the pane does not say where the votes are');
   // The switches fixed while the vote runs say why, in words that stand.
-  await pane.getByRole('paragraph').filter({ hasText: 'Set when the vote starts.' }).waitFor({ timeout: 5_000 });
+  await pane.getByRole('paragraph').filter({ hasText: 'Fixed for this vote.' }).waitFor({ timeout: 5_000 });
 
   // The participant votes by the bar's Vote: their own mark, nobody else's count.
   await chooseNote(participant, 's1');
