@@ -2514,6 +2514,12 @@
      few. It is on the grip alone, so the page still scrolls everywhere else. */
   .pick { display: flex; align-items: center; }
 
+  /* A thumb's checkbox reaches a target's width past its box (Checkbox): the pick keeps that room
+     itself, so the reach never lies over the title beside it (SC 2.5.8). */
+  @media (pointer: coarse) {
+    .pick { min-inline-size: var(--layout-target); justify-content: center; }
+  }
+
   .bulk-note { margin: 0 0 0 var(--sp-300); color: var(--text-danger); font-size: var(--fs-075); }
 
   /* The row's tools - Open, the labels, ＋ and ⋯ - where a pointer that hovers is pointing, or

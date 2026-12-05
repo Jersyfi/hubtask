@@ -281,9 +281,13 @@
 
   .native[aria-invalid='true'] + .box { border-color: var(--status-danger-border); background: var(--status-danger-surface); }
 
-  /* A thumb's target (§7): the transparent input reaches past the painted box, centred on it. */
+  /* A thumb's target (§7): the row is a target tall and the transparent input spans it, reaching
+     past the painted box sideways only. It never reaches over a row above or below - a tap there
+     would tick the neighbour (SC 2.5.8); a caller with no room beside the box gives it some. */
   @media (pointer: coarse) {
-    .native { inset: calc((var(--box) - var(--layout-target)) / 2); width: auto; height: auto; }
+    .row { min-block-size: var(--layout-target); align-items: center; }
+    .control { align-self: stretch; align-items: center; margin-block-start: 0; }
+    .native { inset: 0 calc((var(--box) - var(--layout-target)) / 2); width: auto; height: auto; }
   }
 
   @media (prefers-reduced-motion: reduce) {
