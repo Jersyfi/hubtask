@@ -9,7 +9,8 @@
   // between is the tiles themselves - a colour's round swatch, a symbol's square (the create-hub
   // draft). Every option has a name in words (rule 3): a colour is never told by its colour alone,
   // a symbol never by its shape alone. The chosen colour is ringed, the chosen symbol takes the
-  // chosen surface and edge, as a chosen tile does; "none" is dashed, as the start from nothing is.
+  // chosen surface, as a chosen tile does, and both carry one ring, the hairline edge in the accent;
+  // "none" is dashed, as the start from nothing is.
   // The tiles do not preview the pair: the caller does, with the place's mark - beside the name on
   // the create-hub page and in a place's *General*, at the closed row's end in *Create collection*.
   //
@@ -113,13 +114,10 @@
     border-radius: var(--r-full);
   }
 
-  /* The ring lies on the swatch's own edge, inside its box: no gap to the colour, and nothing drawn
-     over the next swatch or the row below. */
-  .swatch:has(input:checked) {
-    border-color: var(--accent-primary);
-    box-shadow: inset 0 0 0 calc(var(--bw-ring) - var(--bw-hairline)) var(--accent-primary);
-  }
-  .swatch[data-none]:has(input:checked) { border-style: solid; color: var(--text-brand); }
+  /* One ring for both choices, the option's own hairline edge in the accent: on the swatch's edge,
+     inside its box, nothing drawn over the next swatch or the row below. */
+  .option:has(input:checked) { border-style: solid; border-color: var(--accent-primary); }
+  .swatch[data-none]:has(input:checked) { color: var(--text-brand); }
 
   .symbol {
     inline-size: var(--density-control-sm-min);
@@ -130,11 +128,11 @@
 
   .symbol :global(svg) { inline-size: var(--fs-200); block-size: var(--fs-200); }
   .symbol:hover { background: var(--bg-surface-hover); }
-  .symbol:has(input:checked) { border-color: var(--accent-primary); background: var(--accent-primary-subtle); color: var(--text-brand); }
+  .symbol:has(input:checked) { background: var(--accent-primary-subtle); color: var(--text-brand); }
 
   /* "None" is dashed, as the start from nothing is: a choice that sets nothing reads as one. */
   .option[data-none] { border: var(--bw-hairline) dashed var(--border-default); color: var(--text-subtle); }
-  .symbol[data-none]:has(input:checked) { border-style: solid; color: var(--text-brand); }
+  .symbol[data-none]:has(input:checked) { color: var(--text-brand); }
 
   .option:has(input:focus-visible) { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
 

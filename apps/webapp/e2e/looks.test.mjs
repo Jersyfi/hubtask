@@ -198,6 +198,50 @@ test('chromium: 1280 px — the chosen colour is ringed inside its swatch, and t
   assert.deepEqual(failures, []);
 });
 
+/**
+ * How thick the chosen option's ring is and in which colour: its edge, and any inset shadow in the
+ * edge's colour laid inside it.
+ */
+function ringsOf(scope) {
+  return scope.evaluate((root) => {
+    const ring = (group) => {
+      const chosen = [...root.querySelectorAll('fieldset')].find((each) => each.querySelector('legend')?.textContent === group)?.querySelector('label:has(input:checked)');
+      const style = getComputedStyle(chosen);
+      const inset = style.boxShadow === 'none' ? 0 : style.boxShadow.split(/,(?![^(]*\))/)
+        .filter((each) => each.includes('inset') && each.includes(style.borderTopColor))
+        .reduce((sum, each) => sum + parseFloat(each.replace(/rgba?\([^)]*\)/, '').trim().split(/\s+/).filter((part) => part !== 'inset')[3] ?? '0'), 0);
+      return { width: parseFloat(style.borderTopWidth) + inset, colour: style.borderTopColor, style: style.borderTopStyle };
+    };
+    const hairline = getComputedStyle(document.documentElement).getPropertyValue('--bw-hairline').trim();
+    return { colour: ring('Colour'), symbol: ring('Symbol'), hairline: parseFloat(hairline) };
+  });
+}
+
+// The chosen colour and the chosen symbol carry one ring: the symbol's hairline in the accent, on
+// the page that creates a hub and in a hub's settings (the owner's word, feedback round 2).
+test('chromium: 1280 px — the chosen colour and the chosen symbol are ringed alike, a hairline in the accent', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await at(browser, 1280, '/hubs/new');
+  t.after(() => context.close());
+  const create = page.locator('#main [data-create-hub]');
+  await create.waitFor({ timeout: 10_000 });
+  await choose(create, 'Teal');
+  await choose(create, 'Leaf');
+  const general = await signedIn(browser, 1280, 900);
+  t.after(() => general.context.close());
+  await general.page.goto(`${served.origin}/hubs/${LOOK_HUB.id}/settings/general`);
+  const settings = general.page.locator('[data-place-general]');
+  await settings.getByRole('textbox', { name: 'Hub name' }).waitFor({ timeout: 10_000 });
+  for (const [where, scope] of [['creating a hub', create], ['a hub\'s settings', settings]]) {
+    const rings = await ringsOf(scope);
+    assert.equal(rings.colour.style, 'solid', `${where}: the chosen colour's ring is ${rings.colour.style}`);
+    assert.equal(rings.colour.colour, rings.symbol.colour, `${where}: the two rings differ in colour`);
+    assert.equal(rings.colour.width, rings.symbol.width, `${where}: the colour's ring is ${rings.colour.width}px, the symbol's ${rings.symbol.width}px`);
+    assert.equal(rings.symbol.width, rings.hairline, `${where}: the ring is ${rings.symbol.width}px, not the hairline's ${rings.hairline}px`);
+  }
+  assert.deepEqual([...failures, ...general.failures], []);
+});
+
 // A swatch's focus ring, drawn outside its edge, keeps clear of the next swatch: the swatches stand
 // further apart than the ring reaches.
 test('chromium: 1280 px — a focused swatch\'s ring touches no neighbour', async (t) => {
