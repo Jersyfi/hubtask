@@ -327,13 +327,13 @@ test('a new page offers its templates as chips with a preview beside, under the 
     assert.match(await band.innerText(), /^Draft\. Only you see this page until you publish it/);
     const starts = page.locator('[data-page-starts]');
     await starts.waitFor({ timeout: 10_000 });
-    const chips = await starts.locator('.chips > [data-page-start]').allInnerTexts();
+    const chips = await starts.getByRole('radiogroup', { name: 'Start with' }).getByRole('radio').allInnerTexts();
     assert.deepEqual(chips, ['🗓️ Meeting notes', '⚖️ Decision record', '🔄 Retrospective', '📘 How-to guide', '🎯 Project brief', 'Our template']);
     assert.match(await starts.innerText(), /Whole space: Team space · Project space · Knowledge base/);
     const empty = page.locator('.page-empty');
     await empty.waitFor({ timeout: 10_000 });
     assert.match(await empty.getAttribute('data-placeholder') ?? '', /type \/ for blocks, @ for people, pages and entries/);
-    await starts.locator('[data-page-start="shipped:decision"]').click();
+    await starts.getByRole('radio', { name: '⚖️ Decision record' }).click();
     const preview = page.locator('[data-page-start-preview]');
     await preview.waitFor({ timeout: 10_000 });
     assert.match(await preview.innerText(), /Decision record[\s\S]*Context[\s\S]*Consequences/);

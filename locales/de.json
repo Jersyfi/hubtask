@@ -12534,6 +12534,7 @@
   "app.pages.emoji_loading": "Emoji werden geladen …",
   "app.pages.emoji_failed": "Die Emoji ließen sich nicht laden. Versuch es wieder, sobald du online bist.",
   "app.pages.emoji_none": "Kein Emoji passt zu diesen Wörtern.",
+  "app.pages.emoji_groups": "Emoji-Gruppen",
   "app.pages.emoji_group_smileys_emotion": "Smileys",
   "app.pages.emoji_group_people_body": "Menschen",
   "app.pages.emoji_group_animals_nature": "Natur",

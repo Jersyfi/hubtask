@@ -4,7 +4,7 @@
   // A new page's starts (S-6, scene pnew 2): the templates as chips under the empty title, the
   // space's other templates under *All templates*, a whole space's pages on the line below. A chip
   // chooses what is previewed beside the page; the preview's button uses it.
-  import { Menu } from '@hubtask/design-system/components';
+  import { Button, FilterChips, Menu } from '@hubtask/design-system/components';
   import { SHIPPED_SPACES, type ShippedSpace } from '../data/pages.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
   import { START_ICONS, startChips, startKey, type PageStart } from './starts.ts';
@@ -49,12 +49,15 @@
 <section class="starts" aria-labelledby="page-starts" data-page-starts>
   <p class="label" id="page-starts">{t('app.pages.start_with')}</p>
   <div class="chips">
-    {#each chips as chip (startKey(chip))}
-      <button type="button" class="chip" aria-pressed={chosenKey === startKey(chip)} data-page-start={startKey(chip)} onclick={() => onchoose(chip)}>{labelOf(chip)}</button>
-    {/each}
+    <FilterChips
+      label={t('app.pages.start_with')}
+      chips={chips.map((chip) => ({ id: startKey(chip), label: labelOf(chip) }))}
+      selected={[chosenKey]}
+      onchange={([id]) => { const chip = chips.find((each) => startKey(each) === id); if (chip) onchoose(chip); }}
+    />
     <Menu label={t('app.pages.all_templates')} items={all} onselect={chooseId}>
       {#snippet trigger(props)}
-        <button type="button" class="chip" data-page-start-all {...props}>⋯ {t('app.pages.all_templates')}</button>
+        <Button tone="subtle" icon="ellipsis" data-page-start-all {...props}>{t('app.pages.all_templates')}</Button>
       {/snippet}
     </Menu>
   </div>
@@ -67,15 +70,8 @@
 <style>
   .starts { display: grid; gap: var(--sp-100); margin-block: var(--sp-200); }
   .label { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
-  .chips { display: flex; flex-wrap: wrap; gap: var(--sp-100); }
-  .chip {
-    display: inline-flex; align-items: center; gap: var(--sp-050); min-block-size: var(--layout-target); padding-inline: var(--sp-150);
-    border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-md); background: var(--bg-raised);
-    color: var(--text-primary); font: inherit; font-size: var(--fs-090); cursor: pointer;
-  }
-  .chip:hover { border-color: var(--border-strong); }
-  .chip[aria-pressed='true'] { border-color: var(--accent-primary); box-shadow: 0 0 0 var(--bw-hairline) var(--accent-primary); }
-  .chip:focus-visible, .link:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--bw-hairline); }
+  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
+  .link:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--bw-hairline); }
   .spaces { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
   .link { padding: 0; border: 0; background: none; color: var(--text-brand); font: inherit; cursor: pointer; }
   .link[aria-pressed='true'] { text-decoration: underline; }
@@ -88,7 +84,5 @@
     button.link { display: inline-flex; align-items: center; min-block-size: var(--layout-target); }
     button.link { position: relative; }
     button.link::after { content: ''; position: absolute; inset-block: min(0%, calc((100% - var(--layout-target)) / 2)); inset-inline: min(0%, calc((100% - var(--layout-target)) / 2)); }
-    .start-all { position: relative; }
-    .start-all::after { content: ''; position: absolute; inset-block: min(0%, calc((100% - var(--layout-target)) / 2)); inset-inline: min(0%, calc((100% - var(--layout-target)) / 2)); }
   }
 </style>

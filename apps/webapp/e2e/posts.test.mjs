@@ -253,9 +253,10 @@ test('a writer writes a post from a template and schedules it, or publishes one 
     // The post's own four templates, as chips over its empty words.
     const chips = page.locator('[data-post-templates]');
     await chips.waitFor({ timeout: 15_000 });
-    assert.deepEqual(await chips.locator('[data-post-template]').evaluateAll((each) => each.map((chip) => chip.dataset.postTemplate)),
+    const templates = chips.getByRole('radiogroup', { name: 'With a template:' });
+    assert.deepEqual(await templates.getByRole('radio').evaluateAll((each) => each.map((chip) => chip.dataset.chip)),
       ['ANNOUNCEMENT', 'RELEASE_NOTE', 'MONTHLY_REVIEW', 'WELCOME']);
-    await chips.locator('[data-post-template="RELEASE_NOTE"]').click();
+    await templates.getByRole('radio', { name: 'Release note' }).click();
     const [words] = await sent(page, written, 'PATCH', `/pages/${id(50)}`);
     assert.match(words.body.body, /^## New\n/u, 'the release note starts the words');
     const [kind] = await sent(page, written, 'PUT', `/posts/${id(50)}`);
