@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 
 import {
   Board, MAX_COLS, MAX_ROWS, READ_COLS, READ_ROWS, cellAt, filled, gridOfRows, isPastReading, htmlTableOf, insertCol, insertRow, leastRowHeight, newTable, nextCell, readTsv, tableInBox, removeCol, removeRow, stepCell,
-  tableLayout, tsvOf, valuesAs, valuesCount, withWidth, wordsOfValue, cellLayout, owesSave, type Element, type Measurer,
+  docOfText, tableLayout, tsvOf, valuesAs, valuesCount, withWidth, wordsOfValue, cellLayout, owesSave, type Element, type Measurer,
 } from '../src/index.ts';
 
 /** Every character half a size wide: wrapping by count. */
@@ -142,6 +142,47 @@ test('a value is written as the words it is: a mark\'s character escaped, a list
   assert.equal(wordsOfValue('a*b*c'), 'a\\*b\\*c');
   assert.equal(wordsOfValue('- not a list'), '\\- not a list');
   assert.equal(wordsOfValue('snake_case'), 'snake_case');
+});
+
+/** A file's plain words and how the server stores them (`plainSamples`, `core/domain/model/whiteboard/Conversion_test.go`). */
+const plainSamples: [string, string][] = [
+  ['a*b*c', 'a\\*b\\*c'],
+  ['2*3*4 = 24', '2\\*3\\*4 = 24'],
+  ['**Budget** draft', '\\*\\*Budget\\*\\* draft'],
+  ['~~old~~ new', '\\~\\~old\\~\\~ new'],
+  ['[x](https://example.org)', '\\[x\\](https://example.org)'],
+  ['[](hubtask:entry/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b)', '\\[\\](hubtask:entry/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b)'],
+  ['![](hubtask:view/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b)', '!\\[\\](hubtask:view/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b)'],
+  ['- not a list', '\\- not a list'],
+  ['1. first', '1\\. first'],
+  ['10. tenth', '10\\. tenth'],
+  ['C:\\Users\\me', 'C:\\Users\\me'],
+  ['C:\\temp\\*.log', 'C:\\temp\\\\\\*.log'],
+  ['ends with \\', 'ends with \\\\'],
+  ['\\\\server\\share', '\\\\\\server\\share'],
+  ['snake_case_name', 'snake_case_name'],
+  ['_x_', '_x_'],
+  ['`code`', '\\`code\\`'],
+  ['<b>bold</b>', '<b>bold</b>'],
+  ['# heading', '# heading'],
+  ['a\n- b\n2. c', 'a\n\\- b\n2\\. c'],
+  ['price: 5 * 3 [EUR]', 'price: 5 \\* 3 \\[EUR\\]'],
+  ['x (y) z', 'x (y) z'],
+];
+
+test('a file\'s plain words as the server stores them read back as written, with no mark, link, chip or list', () => {
+  for (const [raw, stored] of plainSamples) {
+    const doc = docOfText(stored);
+    const lines = (doc.content ?? []).map((block) => {
+      assert.equal(block.type, 'paragraph', `${stored}: a ${block.type}`);
+      return (block.content ?? []).map((node) => {
+        assert.equal(node.type, 'text', `${stored}: a ${node.type}`);
+        assert.equal(node.marks?.length ?? 0, 0, `${stored}: a mark`);
+        return node.text ?? '';
+      }).join('');
+    });
+    assert.equal(lines.join('\n'), raw, stored);
+  }
 });
 
 test('values pasted into a cell fill from there and grow the table, never past its bounds', () => {
