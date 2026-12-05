@@ -1097,6 +1097,37 @@ test('chromium: a version looked at is drawn read-only with a band across the bo
   assert.deepEqual(failures, []);
 });
 
+test('chromium: at 390 choosing a version closes the history sheet, so the version is seen under the band; reopened, the sheet has it chosen, and *Now* keeps the sheet (UC-CNV-06 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })), width: 390, height: 844 });
+  t.after(() => context.close());
+  const sheet = page.locator('[data-board-side]');
+  // On a phone the history is under the title bar's ⋯.
+  const openHistory = async () => {
+    await page.locator('[data-opener="board-menu"]').click();
+    await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'History' }).click();
+  };
+  await openHistory();
+  // A click, not a check: the radio leaves with the sheet.
+  await sheet.getByRole('radio', { name: /Before the retro/ }).click();
+  const band = page.getByRole('status').filter({ hasText: 'read only. Nothing here changes the whiteboard.' });
+  await band.waitFor({ timeout: 10_000 });
+  await sheet.getByRole('radio', { name: 'Now' }).waitFor({ state: 'detached', timeout: 5_000 });
+  // The version's objects stand in the room between the band and the dock, none under the sheet.
+  await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n3"]'), null, { timeout: 5_000 });
+  const room = { top: (await band.boundingBox()).y, bottom: (await page.locator('[data-board-tools]').boundingBox()).y };
+  for (const id of ['n1', 'n3']) {
+    const at = await page.locator(`[role="application"] g.object[data-id="${id}"]`).boundingBox();
+    assert.ok(at.y + at.height > room.top && at.y < room.bottom && at.width > 0, `${id} of the version is not seen: ${JSON.stringify(at)} in ${JSON.stringify(room)}`);
+  }
+  await openHistory();
+  assert.equal(await sheet.getByRole('radio', { name: /Before the retro/ }).isChecked(), true, 'the sheet reopened does not have the version chosen');
+  await sheet.getByRole('radio', { name: 'Now' }).check();
+  await band.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await sheet.getByRole('radio', { name: 'Now' }).isChecked(), true, 'choosing *Now* closed the sheet');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: Ctrl+Z while a version is looked at takes back nothing on the live board, and the board\'s *Undo* toast closes as looking starts (UC-CNV-06 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });

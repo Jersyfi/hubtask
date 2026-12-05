@@ -8,6 +8,7 @@
   import { Button, IconButton, Input, Menu, StateLozenge } from '@hubtask/design-system/components';
 
   import { accounts } from '../../../data/accounts.svelte.ts';
+  import { viewport } from '../../../frame/viewport.svelte.ts';
   import { formatDateTime } from '../../../i18n/datetime.ts';
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
   import { firstName } from '../../peers.ts';
@@ -27,7 +28,12 @@
 
   async function choose(seq: number | undefined, input: HTMLInputElement) {
     if (seq === undefined) store.backToNow();
-    else if (seq !== chosen) await store.lookAt(seq);
+    else if (seq !== chosen) {
+      await store.lookAt(seq);
+      // On a phone the sheet would cover the version: it closes once the version is drawn, and the
+      // band holds the way back. Choosing *Now* keeps it: the person is still choosing.
+      if (viewport.isCompact && store.looking?.version.seq === seq && store.pane === 'history') store.closePane();
+    }
     // A version that could not be read - offline -, or a later choice that came first, leaves the
     // radios on what the board shows: the input's own state is not the store's.
     const shown = String(store.looking?.version.seq ?? 'now');
