@@ -92,8 +92,10 @@ test("a card's title stands in the lines its kind holds, cut between words, the 
   assert.deepEqual(titleLines('Anmeldefluss mit Passkey', 100, 1, font, measure), ['Anmeldefl…']);
   assert.deepEqual(titleLines('UI-Tests in Quarantäne', 100, 2, font, measure), ['UI-Tests', 'in…']);
   assert.deepEqual(titleLines('Lokale Tests', 100, 2, font, measure), ['Lokale', 'Tests']);
-  // A word wider than a line is cut where it stands, and nothing after it is drawn.
-  assert.deepEqual(titleLines('Quarantänelauf heute', 100, 2, font, measure), ['Quarantän…']);
+  // A word wider than a line is broken between graphemes and goes on on the next line, as a note's.
+  assert.deepEqual(titleLines('Quarantänelauf heute', 100, 2, font, measure), ['Quarantäne', 'lauf heute']);
+  assert.deepEqual(titleLines('Supercalifragilisticexpialidocious and more', 100, 2, font, measure), ['Supercalif', 'ragilisti…']);
+  assert.deepEqual(titleLines('Supercalifragilisticexpialidocious', 100, 1, font, measure), ['Supercali…']);
   for (const row of titleLines('ein sehr langer Titel einer Karte auf dem Board', 100, 2, font, measure)) assert.ok(measure.width(row) <= 100, row);
   assert.deepEqual(titleLines('', 100, 1, font, measure), []);
 });

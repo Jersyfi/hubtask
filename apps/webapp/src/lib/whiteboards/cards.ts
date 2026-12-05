@@ -67,8 +67,9 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /**
  * A card's title in the lines its kind holds, measured as the board measures words: broken between
- * words, the last line ended with an ellipsis where the title goes on. The whole title is the
- * card's `<title>`; nothing is drawn outside the card.
+ * words, a word wider than a line between graphemes as a note's is, the last line ended with an
+ * ellipsis where the title goes on. The whole title is the card's `<title>`; nothing is drawn
+ * outside the card.
  */
 export function titleLines(title: string, width: number, most: number, font: FontKey, measure: Measurer): string[] {
   const fits = (text: string) => measure.width(text, font) <= width;
@@ -77,10 +78,17 @@ export function titleLines(title: string, width: number, most: number, font: Fon
   for (const word of title.split(/\s+/u)) {
     if (!word) continue;
     const longer = line ? `${line} ${word}` : word;
-    if (!line || fits(longer)) line = longer;
-    else {
-      rows.push(line);
-      line = word;
+    if (fits(longer)) {
+      line = longer;
+      continue;
+    }
+    if (line) rows.push(line);
+    line = '';
+    for (const { segment } of graphemes.segment(word)) {
+      if (line && !fits(line + segment)) {
+        rows.push(line);
+        line = segment;
+      } else line += segment;
     }
   }
   if (line) rows.push(line);
