@@ -405,7 +405,7 @@
   /** Which list layout was drawn last, so the bar's *List* returns to it. */
   let lastList = $state<string | undefined>(undefined);
 
-  /** A layout the person chose: drawn, and kept for them on this device. */
+  /** A layout the person chose: drawn, and kept for them on this device; a view opening keeps none. */
   function chooseLayout(chosen: string, isOpening = false) {
     // The timeline is its own address, and the list and the board are the collection's (§6.3).
     // A saved view opening in the other one replaces the address, so *Back* does not bounce.
@@ -416,7 +416,8 @@
     }
     drawLayout(chosen);
     if (isListLayout(chosen)) lastList = chosen;
-    rememberLayout(deviceStore(), actor.account?.id, id, chosen);
+    // A view opened draws its layout and, as with its arrangement, writes none to the device.
+    if (!isOpening) rememberLayout(deviceStore(), actor.account?.id, id, chosen);
   }
 
   /**
@@ -1123,8 +1124,8 @@
 
   /**
    * Opens a view from the menu or the views dialog, where the address names none: its query and
-   * its layout together - the half only a client knows what to do with is the layout. Its
-   * arrangement stays on the screen, never on the device.
+   * its layout together - the half only a client knows what to do with is the layout. Its layout
+   * and its arrangement stay on the screen, never on the device.
    */
   function applyView(asked: ItemsQuery, appliedLayout: string, name: string, visible?: readonly string[], grouping?: Record<string, unknown>) {
     const state = stateOfView(asked, grouping);
