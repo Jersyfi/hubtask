@@ -559,6 +559,15 @@
     if (byParent) return parentLaneName(lane);
     return lane === '' ? t('app.board.lane_none') : (laneName?.(lane) ?? lane);
   }
+  /**
+   * Whether a lane may hold entries not read yet: its group says how many it holds - its count, or
+   * its whole page where no more follows - and a lane with all of them read holds no more.
+   */
+  function laneMayHaveMore(lane: string): boolean {
+    const served = laneGroups.find((each) => (each.key ?? '') === lane);
+    const total = served?.count ?? (served?.page?.has_more === false ? served.data.length : undefined);
+    return total === undefined || entriesOfLane(lane) < total;
+  }
   function entriesOfLane(lane: string): number {
     if (!lanesBy) return 0;
     return [null, ...columns].flatMap((bucket) => cardsOf(bucket?.id ?? null)).filter((card) => laneOfCard(card) === lane).length;
@@ -1328,8 +1337,9 @@
       <div class="lane-counts">
         {#each shownBuckets as bucket (bucket?.id ?? 'none')}
           {@const count = zoneCards(zoneOf(bucket?.id ?? 'none', lane)).length}
-          <!-- Counted from the cards read so far: a column with more to read says so, with a plus. -->
-          {@const isPartial = items.columnHasMore(collectionId, bucket?.id ?? null)}
+          <!-- Counted from the cards read so far: a plus where the column has more to read and the
+               lane may hold some of it - not where every entry of the lane is read already. -->
+          {@const isPartial = laneMayHaveMore(lane) && items.columnHasMore(collectionId, bucket?.id ?? null)}
           <span data-empty={count === 0 ? '' : undefined}><span aria-hidden="true">{count}{isPartial ? '+' : ''}</span><VisuallyHidden>{t(isPartial ? 'app.board.lane_count_partial' : 'app.board.column_with_count', { name: bucket?.name ?? noColumnName, count: String(count) })}</VisuallyHidden></span>
         {/each}
       </div>
