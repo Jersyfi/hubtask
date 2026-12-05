@@ -770,7 +770,7 @@
 
   /* A thumb's target (design-system.md §9) where the list is the bottom sheet. */
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (width < 600px) {
+  @media (pointer: coarse), (width < 600px) {
     .option { min-block-size: var(--layout-target); align-items: center; }
   }
 
