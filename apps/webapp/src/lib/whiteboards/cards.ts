@@ -101,6 +101,20 @@ export function visibleFirst<T extends { id: string }>(
 }
 
 /**
+ * The path along which a person's role on an entry is read: its hub, from its collection where the
+ * resolve answer names none (it names an entry's collection alone). Without its hub no role is
+ * known: a private hub's own membership must count, the workspace's not (UC-ID-16).
+ */
+export function entryPath(
+  target: { hub_id?: string | null; collection_id?: string | null }, hubOf: (collectionId: string) => string | undefined,
+): { hubId: string; collectionId?: string } | undefined {
+  const collectionId = target.collection_id ?? undefined;
+  const hubId = target.hub_id ?? (collectionId ? hubOf(collectionId) : undefined);
+  if (!hubId) return undefined;
+  return collectionId ? { hubId, collectionId } : { hubId };
+}
+
+/**
  * The two entries a connector joins, start and end, where both its ends are entry cards; *Make it
  * a dependency* is offered on no other connector (UC-CNV-02 check 13).
  */

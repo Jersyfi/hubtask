@@ -38,6 +38,7 @@ import { isLiveUnreachable } from '../../data/liveunreachable.ts';
 import { links, resolveAll } from '../../data/links.svelte.ts';
 import { holds, roleOrder } from '../../data/capability.svelte.ts';
 import { people } from '../../data/people.svelte.ts';
+import { containers } from '../../data/containers.svelte.ts';
 import { media } from '../../data/media.svelte.ts';
 import { unsentDocuments } from '../../data/unsentdocs.ts';
 import { liveKeeper } from '../../data/unsentkeeper.ts';
@@ -60,7 +61,7 @@ import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
-import { CARD_SIZES, cardKind, cardPath, cardReferences, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
+import { CARD_SIZES, cardKind, cardPath, cardReferences, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
@@ -2454,16 +2455,20 @@ export class BoardStore {
    * along its collection, and see the end's. Unknown while the role is out, and then not offered.
    */
   mayMakeDependency(c: Element | undefined): boolean {
-    const joined = this.dependencyOf(c);
-    if (!joined || !this.writable) return false;
-    const role = people.roleOf({ hubId: joined.start.hub_id ?? undefined, collectionId: joined.start.collection_id ?? undefined }, actor.account?.id, roleOrder());
+    const path = this.writable ? this.#startPath(c) : undefined;
+    if (!path) return false;
+    const role = people.roleOf(path, actor.account?.id, roleOrder());
     return role !== undefined && holds(role ?? undefined, 'WRITE_ITEMS').status === 'permitted';
   }
 
   /** The path along which the start's role is read, while such a connector is chosen. */
-  get dependencyPath(): { hubId?: string; collectionId?: string } | undefined {
-    const start = this.dependencyOf(this.chosen)?.start;
-    return start ? { hubId: start.hub_id ?? undefined, collectionId: start.collection_id ?? undefined } : undefined;
+  get dependencyPath(): { hubId: string; collectionId?: string } | undefined {
+    return this.#startPath(this.chosen);
+  }
+
+  #startPath(c: Element | undefined): { hubId: string; collectionId?: string } | undefined {
+    const start = this.dependencyOf(c)?.start;
+    return start ? entryPath(start, (id) => containers.find(id)?.parent_id ?? undefined) : undefined;
   }
 
   /** Links the two entries, the end waiting for the start, and says so with *Undo*; the connector stays a line. */

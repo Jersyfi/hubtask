@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { cardOfPaste, cardPath, cardReferences, joinedEntries, visibleFirst } from './cards.ts';
+import { cardOfPaste, cardPath, cardReferences, entryPath, joinedEntries, visibleFirst } from './cards.ts';
 
 const ORIGIN = 'https://acme.example.org';
 const ID = '01a0e2e0-0000-7000-8000-00000000AB01';
@@ -70,4 +70,13 @@ test('only a connector between two entry cards joins two entries, start to end (
   assert.equal(joinedEntries(line('a', 'n'), byId), undefined, 'a note is no entry');
   assert.equal(joinedEntries(line('a', undefined), byId), undefined, 'a free end joins nothing');
   assert.equal(joinedEntries(line('a', 's'), byId), undefined, 'an entry does not wait for itself');
+});
+
+test('an entry\'s role is read along its hub, found from its collection where the answer names none, else not at all', () => {
+  const hubOf = (id: string) => (id === 'private-col' ? 'private-hub' : undefined);
+  // The resolve answer names an entry's collection alone: without the hub a private hub's workspace roles would count.
+  assert.deepEqual(entryPath({ collection_id: 'private-col' }, hubOf), { hubId: 'private-hub', collectionId: 'private-col' });
+  assert.deepEqual(entryPath({ hub_id: 'h', collection_id: 'c' }, hubOf), { hubId: 'h', collectionId: 'c' });
+  assert.equal(entryPath({ collection_id: 'unknown' }, hubOf), undefined);
+  assert.equal(entryPath({}, hubOf), undefined);
 });

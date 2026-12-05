@@ -5,7 +5,9 @@
 // icon and title, a board's with its title and how many objects it holds and no frame's name, each
 // leading where it names; *Page or whiteboard* from *Insert*; a Hubtask address pasted alone made its
 // card; several entries put at once side by side; *Make it a dependency* between two entry cards,
-// made and undone, offered to no reader; the entry card's key opening it. A comment rewritten in
+// made and undone, offered to nobody who may not change the start entry, a refusal said in words;
+// the entry card's key opening it, by a press or by Enter on its focused link; a board of more cards
+// than one resolve takes; an address naming a frame. A comment rewritten in
 // place by its author, a person it names kept (UC-CNV-09 check 7); a thread asked for by the address
 // shown above a phone's sheet, or said not to be found. The comments pane as scene comments draws
 // it: open or resolved, only to me, each thread headed by its object's words unless covered. A
@@ -40,9 +42,10 @@ const board = (elements, writable = true) => ({
   scene_version: 2, scene_bytes: JSON.stringify(elements).length, file_count: 0,
   created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
 });
+// As the server answers an entry: its collection, no hub (`ReferenceTarget.hub_id` is a page's, a board's, ...).
 const entryTarget = (id, key, title) => ({
   kind: 'ENTRY', id, anchor: null, available: true, title, key, number: 1, level: 'TASK', entry_type: 'task', completed: false,
-  archived: false, collection_id: COLLECTION.id, hub_id: HUB.id, assignee_id: null, status_name: 'To do', status_category: 'TODO', start_at: null, due_at: null,
+  archived: false, collection_id: COLLECTION.id, assignee_id: null, status_name: 'To do', status_category: 'TODO', start_at: null, due_at: null,
 });
 const TARGETS = [
   { kind: 'PAGE', id: PAGE_ID, anchor: null, available: true, title: 'Team rituals', icon: null, hub_id: HUB.id },
@@ -55,7 +58,7 @@ const TARGETS = [
 // vector, which a writer answers and so turns live, seeding the saved scene.
 const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
 
-async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS }) {
+async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false }) {
   const { page, context, failures } = await signedIn(browser, width, height);
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { for (const message of EMPTY_DRAWING) ws.send(message); });
   const asked = [];
@@ -89,6 +92,11 @@ async function open(browser, { elements, writable = true, width = 1280, height =
     if (at.endsWith('/api/v1/search')) return route.fulfill({ json: { data: ITEMS.slice(0, 3), page: { next_cursor: null, has_more: false } } });
     if (at.endsWith(`/items/${START}/links`) && request.method() === 'POST') return route.fulfill({ status: 201, json: { id: LINK_ID, type: 'blocks', source_id: START, target_id: END, created_at: '2026-12-05T09:00:00Z' } });
     if (at.endsWith(`/links/${LINK_ID}`) && request.method() === 'DELETE') return route.fulfill({ status: 204 });
+    // A private hub the reader holds only a viewer's role on, whatever the workspace grants them.
+    if (privateHub && at.endsWith('/containers') && new URL(request.url()).searchParams.get('type') === 'HUB') return route.fulfill({ json: { data: [{ ...HUB, private: true }], page: { next_cursor: null, has_more: false } } });
+    if (privateHub && at.endsWith('/memberships') && new URL(request.url()).searchParams.get('scope_type') === 'HUB') {
+      return route.fulfill({ json: { data: [{ id: '01a0e2e0-0000-7000-8000-00000000c0b2', scope_type: 'HUB', scope_id: HUB.id, account_id: ACCOUNT.id, role: 'VIEWER' }], page: { next_cursor: null, has_more: false }, grantable_roles: [] } });
+    }
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     return stub(route);
@@ -245,14 +253,31 @@ test('chromium: a connector between two entry cards makes a dependency and undoe
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a reader is offered no dependency (UC-CNV-02 check 13)', async (t) => {
+test('chromium: a board writer who may not change the start entry - a viewer of its private hub, whatever the workspace grants - is offered no dependency (UC-CNV-02 check 13)', async (t) => {
   const browser = await sharedChromium(t);
-  const { page, context, failures, canvas } = await open(browser, { elements: JOINED, writable: false });
+  const { page, context, failures, canvas } = await open(browser, { elements: JOINED, privateHub: true });
   t.after(() => context.close());
   await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
   const between = await screenOf(page, 380, 56);
   await page.mouse.click(between.x, between.y, { button: 'right' });
-  assert.equal(await page.getByRole('menuitem', { name: /Make it a dependency/u }).count(), 0, 'a reader is offered a dependency');
+  await page.getByRole('menuitem', { name: /Swap ends/u }).waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByRole('menuitem', { name: /Make it a dependency/u }).count(), 0, 'a viewer of the start entry\'s private hub is offered a dependency');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a dependency the server refuses is said in words (UC-CNV-02 check 13)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: JOINED });
+  t.after(() => context.close());
+  await page.route(`**/api/v1/items/${START}/links`, (route) => route.fulfill({
+    status: 409, contentType: 'application/problem+json',
+    json: { type: 'about:blank', title: 'conflict', status: 409, code: 'conflict', detail_code: 'links.exists' },
+  }));
+  await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
+  const between = await screenOf(page, 380, 56);
+  await page.mouse.click(between.x, between.y, { button: 'right' });
+  await page.getByRole('menuitem', { name: /Make it a dependency/u }).click();
+  await page.getByText(/^The dependency was not made: That link is already there\./u).first().waitFor({ timeout: 10_000 });
   assert.deepEqual(failures, []);
 });
 
