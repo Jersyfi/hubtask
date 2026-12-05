@@ -91,7 +91,7 @@ func pad(i int) string {
 
 // escapedTexts are texts as a person or a file writes them, escaped by the board's writer, and the
 // references the board's reader draws in each (specification.md §2.4); entry_references_of holds
-// the same twelve (test/integration/whiteboard_words_test.go).
+// these twelve and four of a label's bound (test/integration/whiteboard_words_test.go).
 var escapedTexts = []struct {
 	text string
 	want []string

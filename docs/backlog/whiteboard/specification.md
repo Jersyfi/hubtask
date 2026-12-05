@@ -241,10 +241,10 @@ a Markdown list, the native file and a `JSON_CANVAS` text node - are escaped by 
 they read as written (`PlainWords`, `core/domain/model/whiteboard/Conversion.go`); the marks a
 reader writes from a file's structure (HTML, rich text) are kept, their words escaped. A reference
 is found by the reference trigger with an escaped bracket neither starting nor ending one
-(`db/migrations/0454_reference_escapes.sql`, the same grammar as `reference.Extract` and the web
-app's `referencesIn`); a label may hold an escaped `]`. In a label a backslash escapes any one
-character, a line end included, written for each dialect (`0455_reference_any_escape.sql`'s
-`(?s)`, Go's `(?s:.)`, JavaScript's `[^]`). A label holds at most 500 units, a character or a
+(`db/migrations/0455_reference_any_escape.sql`, which rewrites 0454's; the same grammar as
+`reference.Extract` and the web app's `referencesIn`); a label may hold an escaped `]`. In a label
+a backslash escapes any one character, a line end included, written for each dialect (the
+trigger's `(?s)`, Go's `(?s:.)`, JavaScript's `[^]`). A label holds at most 500 units, a character or a
 backslash and the character after it: `reference.MaxLabelLength`, the web app's
 `MAX_LABEL_LENGTH`, the trigger's `{0,250}` twice. No title is longer (an item's is at most 500);
 a label past it makes no reference, and a shorter label inside it does. The bound keeps the web

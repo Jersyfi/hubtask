@@ -258,7 +258,7 @@ func escapedReferenceTexts(a, b shared.ID) []struct {
 	}
 }
 
-// PostgreSQL's regular expressions are not Go's: the trigger's grammar (migration 0454) finds in
+// PostgreSQL's regular expressions are not Go's: the trigger's grammar (migration 0455) finds in
 // each of the sixteen texts what reference.Extract finds, and a board and a page holding them keep
 // exactly those references.
 func TestTheTriggerSkipsAnEscapedReference(t *testing.T) {
