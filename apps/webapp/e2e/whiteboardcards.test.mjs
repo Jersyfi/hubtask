@@ -220,6 +220,27 @@ test('chromium: *Page or whiteboard* in *Insert* puts a page\'s card; a Hubtask 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: *Page or whiteboard* offers each page with its icon and the page it stands under, narrowed by its words (UC-CNV-02 check 10)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
+  const { page, context, failures } = await open(browser, { elements: [note] });
+  t.after(() => context.close());
+  const CHILD = '01a0e2e0-0000-7000-8000-00000000c0a4';
+  await page.route(`**/api/v1/hubs/${HUB.id}/pages`, (route) => route.fulfill({ json: { data: [pageRow(PAGE_ID, 'Team rituals', { icon: '📘' }), pageRow(CHILD, 'Retro notes', { parent_id: PAGE_ID, position: 'a1' })] } }));
+  await page.getByRole('button', { name: 'Insert' }).click();
+  await page.getByRole('menuitem', { name: 'Page or whiteboard' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Page or whiteboard' });
+  await dialog.getByRole('radio', { name: '📘 Team rituals' }).waitFor({ timeout: 5_000 });
+  const child = dialog.getByRole('radio', { name: 'Retro notes' });
+  assert.equal(await child.getAttribute('aria-describedby').then((id) => dialog.locator(`[id="${id}"]`).textContent()), 'Under “Team rituals”');
+  await dialog.getByRole('searchbox', { name: 'Find a page' }).fill('retro');
+  await dialog.getByRole('radio', { name: '📘 Team rituals' }).waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await child.count(), 1, 'the page the words name is not offered');
+  await dialog.getByRole('searchbox', { name: 'Find a page' }).fill('nothing like it');
+  await dialog.getByText('No page\'s title holds these words.').waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: *Page or whiteboard* offers no card of the board on itself (UC-CNV-02 check 10)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };

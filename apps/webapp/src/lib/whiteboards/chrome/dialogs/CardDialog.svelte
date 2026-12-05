@@ -5,8 +5,9 @@
   // hub - a frame of it, *Whole board* first - put as its card where things land. The lists are the
   // hub's, a page at a time (no page numbers); a board's frames are read from its saved objects, as
   // the page's "/" › *Whiteboard* reads them (`specification-client.md` §8.7, As E.1 built it).
-  // The board itself is not offered: a card of a board on itself leads nowhere new.
-  import { Button, Dialog, LoadMore, Radio, Stack } from '@hubtask/design-system/components';
+  // The board itself is not offered: a card of a board on itself leads nowhere new. A page says its
+  // own icon and the page it stands under, and the pages are narrowed by their titles' words.
+  import { Button, Dialog, Input, LoadMore, Radio, Stack } from '@hubtask/design-system/components';
   import type { PageList, WhiteboardList, WhiteboardRead } from '@hubtask/sync-engine';
   import type { Element as BoardElement } from '@hubtask/whiteboard';
 
@@ -15,6 +16,7 @@
   import { resourceWhen } from '../../../data/resource.svelte.ts';
   import { boardPath, boardsPath } from '../../../data/whiteboards.svelte.ts';
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
+  import { matchesSearch } from '../../../page/list.ts';
   import { renderProblem } from '../../../problem.ts';
   import { frameOrder } from '../../list.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
@@ -29,6 +31,7 @@
   let frame = $state(WHOLE);
   let arrived = $state<string | undefined>(undefined);
   let moreFailed = $state<string | undefined>(undefined);
+  let words = $state('');
 
   const pages = resourceWhen<PageList>(() => (kind === 'PAGE' ? pagesPath(store.board.hub_id) : undefined));
   const boards = resourceWhen<WhiteboardList>(() => (kind === 'WHITEBOARD' ? boardsPath(store.board.hub_id) : undefined));
@@ -37,9 +40,15 @@
     const state = list.state;
     if (state.status === 'failed') return [];
     if (state.status !== 'ready') return undefined;
-    return (state.data.data as readonly { id: string; title: string }[])
-      .filter((each) => each.id !== store.board.id)
-      .map((each) => ({ value: each.id, label: each.title || t('app.whiteboards.card_untitled') }));
+    const all = state.data.data as readonly { id: string; title: string; icon?: string | null; parent_id?: string | null }[];
+    const titles = new Map(all.map((each) => [each.id, each.title || t('app.whiteboards.card_untitled')]));
+    return all
+      .filter((each) => each.id !== store.board.id && (kind !== 'PAGE' || matchesSearch(words, [each.title])))
+      .map((each) => {
+        const title = titles.get(each.id) ?? '';
+        const parent = each.parent_id ? titles.get(each.parent_id) : undefined;
+        return { value: each.id, label: each.icon ? `${each.icon} ${title}` : title, hint: parent ? t('app.whiteboards.card_page_under', { title: parent }) : undefined };
+      });
   });
   // A hub's pages come whole; its boards a page at a time.
   const hasMore = $derived(kind === 'WHITEBOARD' && boards.state.status === 'ready' && (boards.state.data.page?.has_more ?? false));
@@ -47,6 +56,7 @@
   $effect(() => {
     void kind;
     chosen = '';
+    words = '';
     arrived = undefined;
     moreFailed = undefined;
   });
@@ -85,10 +95,13 @@
   primary={{ label: t('app.whiteboards.put_entry_confirm'), disabledReason: chosen ? undefined : t('app.links.choose_first'), onclick: put }}>
   <Stack gap="200">
     <Radio label={t('app.whiteboards.put_card_kind')} options={[{ value: 'PAGE', label: t('app.whiteboards.card_kind_page') }, { value: 'WHITEBOARD', label: t('app.whiteboards.card_kind_board') }]} bind:value={kind} />
+    {#if kind === 'PAGE'}
+      <Input label={t('app.whiteboards.card_find_page')} type="search" bind:value={words} />
+    {/if}
     {#if rows === undefined}
       <p class="quiet" aria-live="polite">{t('app.pages.reference_loading')}</p>
     {:else if rows.length === 0}
-      <p class="quiet">{kind === 'PAGE' ? t('app.whiteboards.card_no_pages') : t('app.pages.no_boards')}</p>
+      <p class="quiet" role="status">{kind === 'PAGE' ? t(words.trim() ? 'app.whiteboards.card_no_page_found' : 'app.whiteboards.card_no_pages') : t('app.pages.no_boards')}</p>
     {:else}
       <Radio label={kind === 'PAGE' ? t('app.whiteboards.card_which_page') : t('app.pages.board_embed_which')} options={rows} bind:value={chosen} />
       {#if hasMore || arrived}
