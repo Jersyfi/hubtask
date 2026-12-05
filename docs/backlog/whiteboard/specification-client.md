@@ -1927,13 +1927,13 @@ in `store/present.ts`, *Bring everyone to me* and the trail `store/presence.svel
 `peers.ts`. "12 people voted" counts against the writers here, this person among them, never
 fewer than have voted (`eligibleVoters`). While a vote runs its *show at the end* and *anonymous*
 stand in the pane as switches that cannot change, with the reason. A covered object's words open
-in no field but its maker's; the list view, the embed's words and the CSV say "Covered" in their
-place; the picture exports draw them as one block per character without the maker's name
+in no field but its maker's; the list view and the embed's words say "Covered" in their place; the picture exports draw them as one block per character without the maker's name
 (`store/cover.ts`). On the board a duplicate or an Alt-drag copy by someone else keeps the words,
 covered for the same people and made by the same person; the clipboard, the package, an SVG's carried
-board and the CSV leave another person's covered objects out and say so once, and *Task from it*
-leaves a covered note out and says so too; the maker's own covered objects go along with their
-words. A covered note's bar offers no bold, italic, list or alignment to whom it is covered. The
+board and the CSV leave another person's covered objects out and say so once, in a toast of the
+information tone, a copy's sentence asking to copy again after *Reveal*, an export's to export
+again; *Task from it* leaves a covered note out and its dialog says how many in a line; the maker's
+own covered objects go along with their words. A covered note's bar offers no bold, italic, list or alignment to whom it is covered. The
 saved scene carries each covered object's maker (`covered_by`), so whatever draws it before the
 live document covers it too, and a board seeded from it keeps its covers and private mode. Whether
 a writer seeds is decided by the server's hand-out, not by what this device holds: where the
@@ -1951,7 +1951,12 @@ put without a maker and named the person's own once the account answers, in a ch
 undo tracks (`Board.claim`). A page that is left - reloaded, closed, navigated away - removes its
 awareness state as a clean leave does (§3.5), at `pagehide`, so the others neither list it nor count
 it among the writers until the awareness timeout; a page back from the browser's cache sets it again. *Reveal* keeps no name, so the
-toast says "Revealed. Every note shows its words." without one. The trail goes out with the cursor,
+toast says "Revealed. Every note shows its words." without one. It is raised only by a change that
+reaches a writer's live document after the server's hand-out: the log handed out at opening replays
+every earlier *Reveal*, and none is news (`SessionState.changed`). Before the live document arrives
+the bar and the pane show private mode as the saved scene says - a cover in it means private mode
+is on: the bar's part without *Reveal*, the pane's switch on and unavailable with *Connecting…*
+written under it. A vote and a timer are in the live document alone, so neither shows before it. The trail goes out with the cursor,
 in one awareness message with the view, starts again at each frame and goes once more, emptied,
 when the pointer has rested 600 ms, so no trail stays behind; another
 client's trail is read only as at most 48 numbers in pairs. The sound's `AudioContext` is made or
@@ -1959,16 +1964,23 @@ resumed at any press or key inside the board's frame, its islands and pane inclu
 session bar's one row is wider than the room it stands in - beside an open pane at a tablet's
 width, or on a phone - its parts stand one under another; whether it stands level with the islands
 is judged by the one row. On a phone it stands across the width under the frames pager and the
-island of who is here, as it clears neither, and *You follow …* stands under it. A vote mark is drawn over every object, so a neighbour does not cover it. *Present*
+island of who is here, as it clears neither, and *You follow …* stands under it. The frames pager ends before that
+island; where its room would cut the frame's name below `sp-600`, about the width the scene's
+"Retro" takes, the pager draws the glyph and "1 of 4" alone and keeps the name as its accessible
+name and title. A vote mark is drawn over every object, so a neighbour does not cover it; while its object is
+chosen it stands above the top side and past the corner's grip, beyond the reach of a small box's
+grip, where no grip, the turn or a quick handle stands. A reader whose board has no writer present
+reads "0 voted" rather than "0 of 0". *Present*
 stands in the top-right island for everyone, as an icon at the tablet's widths and not on a phone
 (scene present: a phone follows, it does not present), in the palette, and as *Present from here*
 in a frame's ⋯ and at the frames pane's foot; on a board without frames it is unavailable with
 its reason. Presenting fits each frame with a margin of `sp-1000` and veils the rest of the board
-in the canvas's colour (scene present). It starts with the focus on ›, and a pointer's click on ‹ or › leaves it there, so the space bar
-steps forward; a focus moved by Tab stays where the person put it; while it runs no other key of
+in the canvas's colour (scene present). It starts with the focus on › wearing the keyboard's ring, whatever started it, and a pointer's
+click on ‹ or › leaves it there, so the space bar steps forward; a focus moved by Tab stays where the person put it; while it runs no other key of
 the board or the app acts; a frame added, removed or moved elsewhere leaves the frame shown in
 view, the shown frame removed shows the next one in its place, and presenting ends with the last; at its end the board stands where it stood before. *You follow …* names the first name, and a
-call leaves a field, a dialog or a menu its focus. The results are cleared in the pane; the bar names
+call leaves a field, a dialog or a menu its focus; *Stop* gives the focus back where it stood, else
+to the board. The results are cleared in the pane; the bar names
 a tie as the number of notes that share the most votes.
 
 ---
