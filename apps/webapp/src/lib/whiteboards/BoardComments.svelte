@@ -15,7 +15,7 @@
   import PersonPicker from '../people/PersonPicker.svelte';
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
-  import { commentParts, mentionOf, mentionsBack, namesMe, rewritable, threadsOf, whiteboards } from '../data/whiteboards.svelte.ts';
+  import { commentParts, mentionsBack, namesMe, rewritable, threadsOf, whiteboards } from '../data/whiteboards.svelte.ts';
   import { toast } from '../frame/toasts.svelte.ts';
   import { formatDateTime, formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
@@ -51,6 +51,8 @@
   let replyTo = $state<string | undefined>(undefined);
   let replyDraft = $state('');
   let namingReply = $state('');
+  /** The people chosen into the reply, shown as @Name and sent as their address, as a rewrite is. */
+  let replyNamed = $state<{ person: string; name: string }[]>([]);
   /** The comment its author rewrites in place, its words with each person as @Name, and who it names (UC-CNV-09 check 7). */
   let rewriting = $state<{ id: string; named: { person: string; name: string }[] } | undefined>(undefined);
   let rewriteDraft = $state('');
@@ -64,7 +66,9 @@
     const person = namingReply;
     if (!person) return;
     untrack(() => {
-      replyDraft = `${replyDraft}${replyDraft && !replyDraft.endsWith(' ') ? ' ' : ''}${mentionOf(person, accounts.nameOf(person) ?? '')} `;
+      const name = accounts.nameOf(person) ?? '';
+      replyDraft = `${replyDraft}${replyDraft && !replyDraft.endsWith(' ') ? ' ' : ''}@${name} `;
+      replyNamed = [...replyNamed.filter((each) => each.person !== person), { person, name }];
       namingReply = '';
     });
   });
@@ -81,7 +85,8 @@
 
   async function reply(thread: WhiteboardComment) {
     if (replyDraft.trim() === '') return;
-    if (await act(() => whiteboards.addComment(boardId, { body: replyDraft.trim(), parent_id: thread.id }))) {
+    if (await act(() => whiteboards.addComment(boardId, { body: mentionsBack(replyDraft.trim(), replyNamed), parent_id: thread.id }))) {
+      replyNamed = [];
       replyTo = undefined;
       replyDraft = '';
     }
@@ -175,7 +180,7 @@
         {/if}
         {#if isOpen && writable && !thread.deleted}
           <div class="verbs">
-            <Button size="sm" tone="subtle" onclick={() => { replyTo = thread.id; replyDraft = ''; }}>{t('app.whiteboards.comment_reply')}</Button>
+            <Button size="sm" tone="subtle" onclick={() => { replyTo = thread.id; replyDraft = ''; replyNamed = []; }}>{t('app.whiteboards.comment_reply')}</Button>
             <Button size="sm" tone="subtle" icon={thread.resolved ? 'rotate-ccw' : 'check'} onclick={() => act(() => whiteboards.changeComment(thread, { resolved: !thread.resolved }))}>
               {thread.resolved ? t('app.whiteboards.comment_reopen') : t('app.whiteboards.comment_resolve')}
             </Button>

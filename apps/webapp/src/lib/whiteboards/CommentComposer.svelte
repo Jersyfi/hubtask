@@ -10,7 +10,7 @@
 
   import PersonPicker from '../people/PersonPicker.svelte';
   import { accounts } from '../data/accounts.svelte.ts';
-  import { mentionOf, whiteboards } from '../data/whiteboards.svelte.ts';
+  import { mentionsBack, whiteboards } from '../data/whiteboards.svelte.ts';
   import { toast } from '../frame/toasts.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
@@ -27,12 +27,16 @@
 
   let draft = $state('');
   let naming = $state('');
+  /** The people chosen into the draft, each shown as @Name and sent as their address (as a rewrite is). */
+  let named = $state<{ person: string; name: string }[]>([]);
 
   $effect(() => {
     const person = naming;
     if (!person) return;
     untrack(() => {
-      draft = `${draft}${draft && !draft.endsWith(' ') ? ' ' : ''}${mentionOf(person, accounts.nameOf(person) ?? '')} `;
+      const name = accounts.nameOf(person) ?? '';
+      draft = `${draft}${draft && !draft.endsWith(' ') ? ' ' : ''}@${name} `;
+      named = [...named.filter((each) => each.person !== person), { person, name }];
       naming = '';
     });
   });
@@ -40,8 +44,9 @@
   async function add() {
     if (draft.trim() === '') return;
     try {
-      await whiteboards.addComment(boardId, { body: draft.trim(), ...pin() });
+      await whiteboards.addComment(boardId, { body: mentionsBack(draft.trim(), named), ...pin() });
       draft = '';
+      named = [];
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
     }

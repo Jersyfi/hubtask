@@ -817,3 +817,39 @@ test('chromium: a comment pinned with C stands where the board was clicked, and 
   await pane.locator('[data-board-thread]').getByText('The roadmap goes here').waitFor({ timeout: 10_000 });
   assert.deepEqual(failures, []);
 });
+
+test('chromium: a person chosen into a new comment or a reply shows as @Name and is sent as their address (UC-CNV-09)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note], comments: [comment(THREAD)] });
+  t.after(() => context.close());
+  await canvas.focus();
+  await page.keyboard.press('c');
+  const place = await screenOf(page, 400, 300);
+  await page.mouse.click(place.x, place.y);
+  const pane = page.locator('[data-board-side]');
+  const field = pane.getByRole('textbox', { name: 'New comment' });
+  await field.fill('Ask');
+  const composer = pane.locator('[data-board-composer]');
+  await composer.getByRole('button', { name: /Name someone/u }).click();
+  await page.getByRole('option', { name: /Mara Lind/u }).click();
+  assert.equal(await field.inputValue(), 'Ask @Mara Lind ', 'the new comment shows the address, not the name');
+  await field.fill(`${await field.inputValue()}about the lane`);
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/whiteboards/${BOARD_ID}/comments`));
+  await pane.getByRole('button', { name: 'Send', exact: true }).click();
+  assert.equal((await sent).postDataJSON().body, `Ask ${mention(OTHER.id, 'Mara Lind')} about the lane`);
+
+  // A reply, the same way.
+  const thread = pane.locator(`[data-board-thread="${THREAD}"]`);
+  await thread.getByRole('button', { name: 'on “Flaky tests”' }).click();
+  await thread.getByRole('button', { name: 'Reply' }).click();
+  const reply = thread.getByRole('textbox', { name: 'Reply' });
+  await reply.fill('Thanks');
+  await thread.getByRole('button', { name: /Name someone/u }).click();
+  await page.getByRole('option', { name: /Mara Lind/u }).click();
+  assert.equal(await reply.inputValue(), 'Thanks @Mara Lind ', 'the reply shows the address, not the name');
+  const replied = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/whiteboards/${BOARD_ID}/comments`));
+  await thread.getByRole('button', { name: 'Send', exact: true }).click();
+  assert.equal((await replied).postDataJSON().body, `Thanks ${mention(OTHER.id, 'Mara Lind')}`);
+  assert.deepEqual(failures, []);
+});
