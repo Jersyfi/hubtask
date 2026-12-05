@@ -363,7 +363,7 @@
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        aria-controls={listId}
+        aria-controls={isOpen ? listId : undefined}
         aria-activedescendant={isFilterable ? undefined : activeId}
         aria-labelledby={labelledBy}
         aria-disabled={unavailable ? 'true' : undefined}

@@ -86,7 +86,7 @@ test('the field is a select-only combobox that controls a listbox', () => {
   assert.match(field, /role="combobox"/);
   assert.match(field, /aria-haspopup="listbox"/);
   assert.match(field, /aria-expanded=\{isOpen\}/);
-  assert.match(field, /aria-controls=\{listId\}/);
+  assert.match(field, /aria-controls=\{isOpen \? listId : undefined\}/, 'only while the list is drawn: an id nothing holds is a dangling reference');
   assert.match(field, /aria-activedescendant=/);
   assert.match(markup, /role="listbox"[^>]*\n?[^>]*id=\{listId\}|id=\{listId\}/);
   assert.match(markup, /role="option"/);
