@@ -91,7 +91,8 @@
   const mediaIds = $derived(elements.filter((e) => e.kind === 'FILE' || e.kind === 'IMAGE').map((e) => e.media_id).join(','));
   $effect(() => {
     const ids = mediaIds;
-    if (ids) untrack(() => media.resolve(ids.split(',')));
+    // The board's list brings the records with their addresses; what it does not hold is read alone.
+    if (ids) untrack(() => { media.listBoard(boardId); media.resolve(ids.split(',')); });
   });
   let firstPages = $state<Record<string, FirstPage>>({});
   $effect(() => {

@@ -18,13 +18,15 @@
  *
  * **The record cache mints no target per row.** `GET /items/{id}/attachments` lists media records
  * and no download URLs; a URL comes from `GET /media/{id}` and expires. A download therefore asks
- * when it is clicked, and a cover asks once and asks again when what it holds has expired.
+ * when it is clicked, and a cover asks once and asks again when what it holds has expired. A board
+ * is the exception: its list, `GET /whiteboards/{id}/media`, carries each file's target, so its
+ * pictures read no record of their own (`BoardLists`).
  */
 
 import { TransportError, type CiAttachments, type CoverInput, type ItemAttachments, type MediaObject, type MediaPage, type WorkItem } from '@hubtask/sync-engine';
 
 import { fewAtATime } from '../whiteboards/media/natural.ts';
-import { LONGEST_REST_MS, PictureQueue, ReadPace, boardHolders, isPictureType, type Probe } from '../whiteboards/media/pictures.ts';
+import { BoardLists, LONGEST_REST_MS, PictureQueue, ReadPace, boardHolders, isPictureType, type ListAnswer, type Probe } from '../whiteboards/media/pictures.ts';
 
 import { engine } from './engine.ts';
 import { etagFor } from './etag.ts';
@@ -38,8 +40,12 @@ export const attachmentsPath = (itemId: string) => `/items/${itemId}/attachments
 /** An inventory object's files (UC-AST-01 check 12): a page of media records, written online only. */
 export const ciFilesPath = (ciId: string) => `/cis/${ciId}/attachments`;
 
-/** One media record. Where a usable transfer target comes from, and the only place one does. */
+/** One media record. Where a usable transfer target comes from, besides a board's list. */
 const mediaPath = (mediaId: string) => `/media/${mediaId}`;
+
+/** A page of a board's files with their targets, the most a page holds. */
+const boardFilesPath = (boardId: string, cursor: string | undefined) =>
+  `/whiteboards/${boardId}/media?size=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
 
 /** What an upload needs to know from its caller, beyond the file itself. */
 export interface UploadOptions {
@@ -118,6 +124,15 @@ class Media {
     read: (id) => this.#readForPicture(id),
     changed: () => { this.#turn += 1; },
     forget: (url) => URL.revokeObjectURL(url),
+  });
+  /** Asked for while a board's list was read: the queue each goes to if the list does not bring it. */
+  #afterList = new Map<string, Set<string>>();
+  #lists = new BoardLists<MediaObject>({
+    now: () => Date.now(),
+    wait: (ms) => new Promise((done) => { setTimeout(done, ms); }),
+    readPage: (boardId, cursor) => this.#readList(boardId, cursor),
+    keep: (record) => this.#listed(record),
+    missed: (ids) => this.#missed(ids),
   });
 
   /** The record, when it has been read. `undefined` means "not yet" or "not for this reader". */
@@ -219,12 +234,22 @@ class Media {
     return this.#holders();
   }
 
+  /**
+   * Reads a drawn board's files with their addresses, a page at a time, so its pictures and file
+   * objects read no record of their own; call it after `openBoard`.
+   */
+  listBoard(boardId: string): void {
+    void this.#lists.read(boardId);
+  }
+
   /** The last board drawn was left: the reads it queued or started and its pictures' places are given up. */
   #left(): void {
     this.#board += 1;
-    for (const id of [...this.#soon, ...this.#later]) this.#asking.delete(id);
+    for (const id of [...this.#soon, ...this.#later, ...this.#afterList.keys()]) this.#asking.delete(id);
     this.#soon.clear();
     this.#later.clear();
+    this.#afterList.clear();
+    this.#lists.clear();
     this.#pictures.clear();
     this.#pace.reset();
   }
@@ -378,11 +403,42 @@ class Media {
   #readForPicture(mediaId: string): void {
     if (!this.#asking.has(mediaId)) this.#ask(mediaId, this.#soon);
     else if (this.#later.delete(mediaId)) this.#soon.add(mediaId);
+    else if (this.#afterList.has(mediaId)) this.#afterList.set(mediaId, this.#soon);
   }
 
   #ask(mediaId: string, queue: Set<string>): void {
     this.#asking.add(mediaId);
+    if (this.#lists.wants(mediaId)) {
+      // A board's list brings it, or says it did not.
+      this.#afterList.set(mediaId, queue);
+      return;
+    }
     queue.add(mediaId);
+    if (!this.#reading) void this.#readQueued();
+  }
+
+  async #readList(boardId: string, cursor: string | undefined): Promise<ListAnswer<MediaObject>> {
+    const state = await engine.refresh<MediaPage>({ path: boardFilesPath(boardId, cursor) });
+    if (state.status === 'ready') return { kind: 'page', records: state.data.data, next: state.data.page?.next_cursor };
+    if (state.status === 'failed' && state.error.status === 429) return { kind: 'refused', retryAfterMs: state.error.retryAfterMs };
+    return { kind: 'failed' };
+  }
+
+  /** A file of a board's list: kept, and a picture waiting for its address loads from it. */
+  #listed(record: MediaObject): void {
+    this.#keep(record.id, record);
+    if (this.#afterList.delete(record.id)) this.#asking.delete(record.id);
+    this.#pictures.arrived(record.id, downloadUrlOf(record, Date.now()));
+  }
+
+  /** What waited for a board's list and was not on it reads its own record. */
+  #missed(ids: readonly string[]): void {
+    for (const id of ids) {
+      const queue = this.#afterList.get(id);
+      if (!queue) continue;
+      this.#afterList.delete(id);
+      queue.add(id);
+    }
     if (!this.#reading) void this.#readQueued();
   }
 

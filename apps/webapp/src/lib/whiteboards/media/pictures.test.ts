@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FAILURES_BEFORE_BROKEN, LOADS_AT_ONCE, LONGEST_REST_MS, PACED_BEFORE_TRIAL, PictureQueue, READ_PACE_MS, ReadPace, boardHolders, isPictureType, restAfter, type Probe } from './pictures.ts';
+import { BoardLists, FAILURES_BEFORE_BROKEN, LIST_FRESH_MS, LIST_TRIES, LOADS_AT_ONCE, LONGEST_REST_MS, PACED_BEFORE_TRIAL, PictureQueue, READ_PACE_MS, ReadPace, boardHolders, isPictureType, restAfter, type ListAnswer, type Probe } from './pictures.ts';
 
 function queueWith(answers: (id: string) => Probe | Promise<Probe>) {
   const clock = { now: 0 };
@@ -378,4 +378,82 @@ test('reads started for a board end when it is left: a record on its way is read
 test('only the types a board\'s picture is stored as are drawn from bytes read', () => {
   for (const type of ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/svg+xml; charset=utf-8', 'IMAGE/PNG']) assert.equal(isPictureType(type), true, type);
   for (const type of ['text/html', 'application/octet-stream', '', 'image/heic', 'image/png-ish']) assert.equal(isPictureType(type), false, type);
+});
+
+interface File { readonly id: string; readonly url: string }
+
+/** Board lists over pages the test answers; the waits are recorded, not spent. */
+function listsWith(answer: (board: string, cursor: string | undefined, read: number) => ListAnswer<File>) {
+  const clock = { now: 0 };
+  const pages: string[] = [];
+  const waits: number[] = [];
+  const kept: string[] = [];
+  const missed: string[][] = [];
+  const lists = new BoardLists<File>({
+    now: () => clock.now,
+    wait: async (ms) => { waits.push(ms); clock.now += ms; },
+    readPage: async (board, cursor) => { pages.push(`${board}:${cursor ?? ''}`); return answer(board, cursor, pages.length); },
+    keep: (record) => { kept.push(record.id); },
+    missed: (ids) => { missed.push([...ids]); },
+  });
+  return { clock, pages, waits, kept, missed, lists };
+}
+
+test('a picture whose address came with the board\'s list reads no record; one the list does not hold reads its own', async () => {
+  const { pages, kept, missed, lists } = listsWith((_, cursor) => cursor === undefined
+    ? { kind: 'page', records: [{ id: 'a', url: 'u/a' }], next: 'c1' }
+    : { kind: 'page', records: [{ id: 'b', url: 'u/b' }], next: null });
+  const reading = lists.read('board');
+  assert.equal(lists.wants('a'), true, 'a record asked for while the list is read waits for it');
+  assert.equal(lists.wants('elsewhere'), true);
+  await reading;
+  assert.deepEqual(pages, ['board:', 'board:c1'], 'the list is read page by page');
+  assert.deepEqual(kept, ['a', 'b']);
+  assert.deepEqual(missed, [['elsewhere']], 'only what the list did not bring reads its own record');
+  assert.equal(lists.wants('a'), false, 'a fresh list is not read again for one picture');
+});
+
+test('the list refused 429 is asked again after its Retry-After, a few times', async () => {
+  const { pages, waits, kept, lists } = listsWith((_, __, read) => read < 3 ? { kind: 'refused', retryAfterMs: 2000 } : { kind: 'page', records: [{ id: 'a', url: 'u/a' }] });
+  await lists.read('board');
+  assert.deepEqual(waits, [2000, 2000], 'each ask waits the time the refusal named');
+  assert.equal(pages.length, 3);
+  assert.deepEqual(kept, ['a']);
+
+  const refused = listsWith(() => ({ kind: 'refused' }));
+  await refused.lists.read('board');
+  assert.equal(refused.pages.length, LIST_TRIES, 'it gives up after LIST_TRIES asks');
+  assert.deepEqual(refused.waits, [1000, 2000, 4000, 8000, 16_000], 'without a time named, the rest doubles');
+});
+
+test('an expired address of a listed file reads the list again, not the record, once the list is no longer fresh', async () => {
+  const { clock, pages, kept, missed, lists } = listsWith(() => ({ kind: 'page', records: [{ id: 'a', url: 'u/a' }] }));
+  await lists.read('board');
+  clock.now += LIST_FRESH_MS;
+  assert.equal(lists.wants('a'), true, 'the list brings a new address');
+  assert.equal(lists.isReading, true);
+  await lists.read('board');
+  assert.deepEqual(pages, ['board:', 'board:']);
+  assert.deepEqual(kept, ['a', 'a']);
+  assert.deepEqual(missed, []);
+  assert.equal(lists.wants('unlisted'), false, 'a file no list brought reads its own record');
+});
+
+test('a list read for boards that were left keeps nothing and calls nobody', async () => {
+  let release: (answer: ListAnswer<File>) => void = () => {};
+  const kept: string[] = [];
+  const missed: string[][] = [];
+  const late = new BoardLists<File>({
+    now: () => 0, wait: async () => {},
+    readPage: () => new Promise((done) => { release = done; }),
+    keep: (record) => { kept.push(record.id); }, missed: (ids) => { missed.push([...ids]); },
+  });
+  const reading = late.read('board');
+  late.wants('a');
+  late.clear();
+  release({ kind: 'page', records: [{ id: 'a', url: 'u/a' }] });
+  await reading;
+  assert.deepEqual(kept, []);
+  assert.deepEqual(missed, []);
+  assert.equal(late.isReading, false);
 });

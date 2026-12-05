@@ -10,7 +10,8 @@
 // plain text pasted as one note per line, and past the board's room said; the emoji from Insert at
 // size 48; a second page seeing a dropped picture only once the board holds its file; a reader
 // dropping nothing; a board of pictures, pages and cards left alone writing nothing; a board of
-// forty pictures read a few at a time, a picture refused 429 asked again; a picture the scanner
+// forty pictures read a few at a time with their addresses from the board's list, one page read, no
+// record read per picture, the list and a picture refused 429 asked again; a picture the scanner
 // holds read again after a pause that grows and drawn once it is ready; pictures refused by the
 // address's budget for longer than a minute all drawn in the end, four at a time. Mouse and
 // keyboard; Chromium.
@@ -44,7 +45,8 @@ const boardOf = (elements, writable = true) => ({
 
 /**
  * The media of this walk's workspace: staging, the bytes, the confirmation that judges the type,
- * the record and its download, and the board's placing. `hold` keeps a file's bytes until the walk
+ * the record and its download, the board's list of its files with their downloads, a page of
+ * `size` at a time, and the board's placing. `hold` keeps a file's bytes until the walk
  * lets them go; `refuse` answers a file's confirmation as the server does for a type it does not
  * see in the bytes, once; `refusePlacing` answers the nth placing from now with a problem. A placing
  * counts once per upload, as the server keeps it (`placedCount`, the board's `file_count`).
@@ -62,7 +64,7 @@ function mediaStore({ pictureWhenUnseen = false } = {}) {
   const later = new Date(Date.now() + 10 * 60_000).toISOString();
   const recordOf = (id) => {
     const o = objects.get(id);
-    return { id, usage: 'ATTACHMENT', status: o.ready ? 'READY' : 'PENDING', file_name: o.name, content_type: o.type, size: o.size, ref_count: o.placed ? 1 : 0, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z' };
+    return { id, usage: 'ATTACHMENT', status: o.status ?? (o.ready ? 'READY' : 'PENDING'), file_name: o.name, content_type: o.type, size: o.size, ref_count: o.placed ? 1 : 0, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z' };
   };
   return {
     sent, objects, placing,
@@ -115,6 +117,18 @@ function mediaStore({ pictureWhenUnseen = false } = {}) {
         return route.fulfill({ json: { ...recordOf(one[1]), download: { url: `${served.origin}/api/v1/media/${one[1]}:content?token=down`, method: 'GET', expires_at: later } } });
       }
       const place = new RegExp(`/whiteboards/${BOARD_ID}/media$`).exec(path);
+      if (place && method === 'GET') {
+        const url = new URL(request.url());
+        const size = Number(url.searchParams.get('size') ?? 50);
+        const from = Number(url.searchParams.get('cursor') ?? 0);
+        const placed = [...objects.keys()].filter((id) => objects.get(id).placed).sort();
+        const data = placed.slice(from, from + size).map((id) => {
+          const record = recordOf(id);
+          return record.status === 'READY' ? { ...record, download: { url: `${served.origin}/api/v1/media/${id}:content?token=down`, method: 'GET', expires_at: later } } : record;
+        });
+        const more = from + size < placed.length;
+        return route.fulfill({ json: { data, page: { next_cursor: more ? String(from + size) : null, has_more: more } } });
+      }
       if (place && method === 'POST') {
         const { media_id: id } = request.postDataJSON();
         if (placing.gate) await placing.gate;
@@ -869,13 +883,13 @@ test('chromium: a board of pictures, a PDF\'s pages and file cards opened and le
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a board of many pictures reads them a few at a time, and a picture refused 429 is asked again and drawn', async (t) => {
+test('chromium: a board of many pictures reads their addresses in one list and them a few at a time, and the list and a picture refused 429 are asked again', async (t) => {
   const store = mediaStore();
   const ids = Array.from({ length: 40 }, (_, i) => `01a0e2e0-0000-7000-8000-0000000c${String(i).padStart(4, '0')}`);
   for (const [i, id] of ids.entries()) store.objects.set(id, { name: `p${i}.png`, type: 'image/png', size: PNG.length, bytes: PNG, ready: true, placed: true });
   const elements = ids.map((id, i) => ({ id: `p${i}`, kind: 'IMAGE', x: (i % 8) * 120, y: Math.floor(i / 8) * 100, width: 100, height: 80, media_id: id }));
-  const [recordRefused, bytesRefused] = [ids[3], ids[17]];
-  const asked = { records: new Map(), bytes: new Map() };
+  const bytesRefused = ids[17];
+  const asked = { records: new Map(), bytes: new Map(), lists: [] };
   // Every read of a picture's record or bytes is held until the reads that left with it have
   // arrived - the browser's next frames - and then answered together, so that the most held at
   // once is how many the board had in flight.
@@ -884,13 +898,23 @@ test('chromium: a board of many pictures reads them a few at a time, and a pictu
   const media = {
     ...store,
     async answer(route, path, method) {
+      if (method === 'GET' && path === `/whiteboards/${BOARD_ID}/media`) {
+        asked.lists.push(new URL(route.request().url()).search);
+        if (asked.lists.length === 1) {
+          return route.fulfill({
+            status: 429, headers: { 'Retry-After': '1' }, contentType: 'application/problem+json',
+            body: JSON.stringify({ status: 429, code: 'rate_limited', detail_code: 'access.rate_limit_exceeded', params: { level: 'token' } }),
+          });
+        }
+        return store.answer(route, path, method);
+      }
       const record = /^\/media\/([^/:]+)$/.exec(path);
       const bytes = /^\/media\/([^/:]+):content$/.exec(path);
       const id = (record ?? bytes)?.[1];
       if (method !== 'GET' || !ids.includes(id)) return store.answer(route, path, method);
       const counts = record ? asked.records : asked.bytes;
       counts.set(id, (counts.get(id) ?? 0) + 1);
-      if (counts.get(id) === 1 && id === (record ? recordRefused : bytesRefused)) {
+      if (counts.get(id) === 1 && id === bytesRefused && bytes) {
         return route.fulfill({
           status: 429, headers: { 'Retry-After': '1' }, contentType: 'application/problem+json',
           body: JSON.stringify({ status: 429, code: 'rate_limited', detail_code: 'access.rate_limit_exceeded', params: { level: 'token' } }),
@@ -915,8 +939,10 @@ test('chromium: a board of many pictures reads them a few at a time, and a pictu
   const { page, context, failures } = await open(await sharedChromium(t), { elements, media });
   t.after(() => context.close());
   await page.waitForFunction((n) => document.querySelectorAll('svg image').length === n && !document.querySelector('svg g.card path.pending'), ids.length, { timeout: 30_000 });
-  assert.ok(most <= 8, `${most} picture requests were in flight at once; four records and four pictures at most`);
-  assert.deepEqual([asked.records.get(recordRefused), asked.bytes.get(bytesRefused)], [2, 2], 'a picture refused 429 is asked again once');
+  assert.ok(most <= 4, `${most} pictures were in flight at once; four at most`);
+  assert.deepEqual(asked.lists, ['?size=200', '?size=200'], 'the list is one page, asked again once after its refusal');
+  assert.equal(asked.records.size, 0, `${asked.records.size} pictures read their own record; the list brings every address`);
+  assert.equal(asked.bytes.get(bytesRefused), 2, 'a picture refused 429 is asked again once');
   assert.deepEqual(failures, []);
 });
 
@@ -995,6 +1021,7 @@ test('chromium: a picture whose file the scanner still holds is read again after
   const media = {
     ...store,
     async answer(route, path, method) {
+      store.objects.get(id).status = isHeld ? 'PENDING_SCAN' : undefined;
       if (method === 'GET' && path === `/media/${id}`) {
         reads.push(Date.now());
         if (reads.length === 5) fifth();

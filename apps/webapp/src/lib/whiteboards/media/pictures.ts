@@ -375,3 +375,125 @@ export class ReadPace {
     this.#isPaced = false;
   }
 }
+
+/** How often a board's list refused 429 is asked in a row, each after the answer's time. */
+export const LIST_TRIES = 6;
+
+/**
+ * How long a board's list counts as fresh: a picture of it without an address that opens is read
+ * by its own record within that time, and makes the list read again after it. Its addresses last
+ * five minutes (`DownloadWindow`), so a list read again sooner would bring the same ones.
+ */
+export const LIST_FRESH_MS = 60_000;
+
+/** What one read of a page of a board's files answered. */
+export type ListAnswer<R> =
+  | { readonly kind: 'page'; readonly records: readonly R[]; readonly next?: string | null }
+  | { readonly kind: 'refused'; readonly retryAfterMs?: number }
+  | { readonly kind: 'failed' };
+
+export interface BoardListsDeps<R> {
+  now(): number;
+  wait(ms: number): Promise<void>;
+  /** Reads one page of the board's files, after `cursor`. */
+  readPage(boardId: string, cursor: string | undefined): Promise<ListAnswer<R>>;
+  /** A file's record arrived with the list, its address with it. */
+  keep(record: R): void;
+  /** The lists were read: these waited for one and it did not bring them, so each reads its own record. */
+  missed(ids: readonly string[]): void;
+}
+
+/**
+ * A board's files read with their addresses in a few pages, so no picture of it reads its own
+ * record (`GET /whiteboards/{id}/media`). While a list is read, a record asked for waits for it;
+ * one the list does not bring is read by itself after it. A list refused 429 is asked again after
+ * the answer's time, a few times: a page's own reads spend the bearer's budget as it loads, and the
+ * list lands among them. An address of a listed file that no longer opens reads the list again,
+ * not its record, unless the list was read a moment ago.
+ */
+export class BoardLists<R extends { readonly id: string }> {
+  readonly #deps: BoardListsDeps<R>;
+  /** Which board's list brought a file. */
+  readonly #listedBy = new Map<string, string>();
+  readonly #reading = new Map<string, Promise<void>>();
+  readonly #readAt = new Map<string, number>();
+  /** Asked for while a list was read. */
+  readonly #waiting = new Set<string>();
+  /** Bumped when the boards are left: a read started before goes on for nobody. */
+  #generation = 0;
+
+  constructor(deps: BoardListsDeps<R>) {
+    this.#deps = deps;
+  }
+
+  /** Whether a list is being read. */
+  get isReading(): boolean {
+    return this.#reading.size > 0;
+  }
+
+  /** Reads the board's list, or joins the read under way; a list read a moment ago is not read again. */
+  read(boardId: string): Promise<void> {
+    const under = this.#reading.get(boardId);
+    if (under) return under;
+    if (this.#deps.now() - (this.#readAt.get(boardId) ?? Number.NEGATIVE_INFINITY) < LIST_FRESH_MS) return Promise.resolve();
+    const reading = this.#run(boardId, this.#generation);
+    this.#reading.set(boardId, reading);
+    return reading;
+  }
+
+  /**
+   * A file's record is wanted: true when a list brings it, and the caller waits for `keep` or
+   * `missed`; false when the caller reads the record itself.
+   */
+  wants(id: string): boolean {
+    if (this.isReading) {
+      this.#waiting.add(id);
+      return true;
+    }
+    const board = this.#listedBy.get(id);
+    if (board === undefined || this.#deps.now() - (this.#readAt.get(board) ?? Number.NEGATIVE_INFINITY) < LIST_FRESH_MS) return false;
+    this.#waiting.add(id);
+    void this.read(board);
+    return true;
+  }
+
+  /** The boards were left: nothing read for them is kept, and nothing waits. */
+  clear(): void {
+    this.#generation += 1;
+    this.#listedBy.clear();
+    this.#reading.clear();
+    this.#readAt.clear();
+    this.#waiting.clear();
+  }
+
+  async #run(boardId: string, generation: number): Promise<void> {
+    let cursor: string | undefined;
+    try {
+      do {
+        let answer = await this.#deps.readPage(boardId, cursor);
+        for (let tries = 1; answer.kind === 'refused' && tries < LIST_TRIES; tries += 1) {
+          await this.#deps.wait(restAfter(tries, answer.retryAfterMs));
+          if (generation !== this.#generation) return;
+          answer = await this.#deps.readPage(boardId, cursor);
+        }
+        if (generation !== this.#generation || answer.kind !== 'page') return;
+        for (const record of answer.records) {
+          this.#listedBy.set(record.id, boardId);
+          this.#waiting.delete(record.id);
+          this.#deps.keep(record);
+        }
+        cursor = answer.next ?? undefined;
+      } while (cursor);
+    } finally {
+      if (generation === this.#generation) {
+        this.#reading.delete(boardId);
+        this.#readAt.set(boardId, this.#deps.now());
+        if (this.#reading.size === 0 && this.#waiting.size > 0) {
+          const missed = [...this.#waiting];
+          this.#waiting.clear();
+          this.#deps.missed(missed);
+        }
+      }
+    }
+  }
+}
