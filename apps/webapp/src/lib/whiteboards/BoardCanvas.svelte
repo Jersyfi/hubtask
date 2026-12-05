@@ -20,7 +20,7 @@
   // announced.
 
   import { tick as settled, untrack, type Snippet } from 'svelte';
-  import { tokens } from '@hubtask/design-system';
+  import { primitive, tokens } from '@hubtask/design-system';
   import {
     Avatar, AvatarGroup, Button, Checkbox, Dialog, FilterChips, FloatingBar, Icon, IconButton, Inline, Input, Kbd, Menu, Popover, ProductTile, SegmentedControl, Select, Stack, VisuallyHidden, type MenuItem,
   } from '@hubtask/design-system/components';
@@ -1291,6 +1291,14 @@
       ? tokens.label[e.color_token as (typeof BOARD_COLOURS)[number]].fg
       : tokens.text.primary;
 
+  /** The radius tokens in the card's units, read once. A rect's rx attribute takes no var(), and its
+      rx style property is not read by every engine (rule 15). */
+  const radius = (() => {
+    const root = getComputedStyle(document.documentElement);
+    const read = (reference: string) => Number.parseFloat(root.getPropertyValue(reference.slice(4, -1))) || 0;
+    return { xs: read(primitive.radius.xs), sm: read(primitive.radius.sm) };
+  })();
+
   // --- The side sheet and the menus (user-experience.md §7.2) --------------------------------------
 
   /** One sheet open at a time beside the canvas, closed until its control in the head opens it. */
@@ -1632,7 +1640,7 @@
               <image href={page.url} x={e.x + e.width * 0.3} y={e.y + 12} width={e.width * 0.4} height={Math.max(e.height - foot - 18, 0)} preserveAspectRatio="xMidYMin meet" />
             {/if}
             {#if mark}
-              <rect x={e.x + 10} y={e.y + 10} width={mark.length * 8 + 12} height={18} rx={3} class="file-mark" />
+              <rect x={e.x + 10} y={e.y + 10} width={mark.length * 8 + 12} height={18} rx={radius.xs} class="file-mark" />
               <text x={e.x + 16} y={e.y + 23} class="file-mark-text">{mark}</text>
             {/if}
             <text x={e.x + 12} y={e.y + e.height - foot + 24} class="words">{lines(media.fileNameOf(e.media_id) ?? t('app.whiteboards.card_unavailable'), e.width - 48, 14)[0] ?? ''}</text>
@@ -1671,7 +1679,7 @@
                 </g>
               {/if}
               <g class={`state ${(target.status_category ?? (target.completed ? 'DONE' : 'TODO')).toLowerCase()}`}>
-                <rect x={e.x + 42} y={e.y + e.height - 33} width={Math.min(e.width - 54, 16 + state.length * 7.5)} height="20" rx="4" />
+                <rect x={e.x + 42} y={e.y + e.height - 33} width={Math.min(e.width - 54, 16 + state.length * 7.5)} height="20" rx={radius.xs} />
                 <text x={e.x + 50} y={e.y + e.height - 19}>{state}</text>
               </g>
               {#if writable}
@@ -1687,7 +1695,7 @@
                 >
                   <!-- CheckMark's box in the card's units: 20 square, the small radius, the accent and a tick when done.
                        The radius is the rect's attribute, which every engine reads; as a style property it is not. -->
-                  <rect x={e.x + 12} y={e.y + e.height - 33} width="20" height="20" rx="6" />
+                  <rect x={e.x + 12} y={e.y + e.height - 33} width="20" height="20" rx={radius.sm} />
                   {#if target.completed}<path d={`M${e.x + 17} ${e.y + e.height - 23}l3.5 3.5 7-7`} />{/if}
                 </g>
               {/if}

@@ -423,3 +423,9 @@ test('a button beside a field takes the field\'s size: one control height in a r
   }
   assert.deepEqual([...new Set(offenders)], []);
 });
+
+test('a drawn rect rounds its corners by a radius token, never a number of its own (rule 15)', () => {
+  const offenders = sources.flatMap(({ path, text }) =>
+    [...text.matchAll(/<rect\b[^>]*?\b(?:rx|ry)=(?:"[\d.]+"|\{[\d.]+\})/gu)].map((match) => `${path}: ${match[0].slice(0, 60)}`));
+  assert.deepEqual(offenders, []);
+});
