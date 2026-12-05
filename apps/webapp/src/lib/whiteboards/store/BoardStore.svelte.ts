@@ -1144,10 +1144,14 @@ export class BoardStore {
     announcer.say(t(this.history.redo() ? 'app.whiteboards.redone' : 'app.whiteboards.nothing_to_redo'));
   }
 
-  /** Whether a version is looked at, said with the reason the board's changing acts give then. */
+  /**
+   * Whether a version is looked at, said with the reason the board's changing acts give then: a
+   * message seen and heard once, none added while it stands.
+   */
   #refuseLooking(): boolean {
     if (!this.looking) return false;
-    announcer.say(t('app.whiteboards.looking_menu_reason'));
+    const text = t('app.whiteboards.looking_menu_reason');
+    if (!toast.entries.some((each) => each.text === text)) toast.show({ text, tone: 'info' });
     return true;
   }
 

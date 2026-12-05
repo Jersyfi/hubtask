@@ -40,6 +40,8 @@ export interface KeyContext {
   isVoting: boolean;
   /** A writer's board whose live document has not arrived: the keys that change it do nothing yet. */
   isConnecting?: boolean;
+  /** A writer looks at a version: undo and redo are still the board's, to say why they do nothing. */
+  isLooking?: boolean;
 }
 
 /**
@@ -128,6 +130,8 @@ function actOf(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: boolean } 
   if (key.key === 'Enter' && s.chosen === 'CARD') return does({ id: 'card.open' });
   if (key.key === 'Enter' && s.chosen === 'FILE') return does({ id: 'file.open' });
   if (!s.isWritable) {
+    if (s.isLooking && command('z')) return does({ id: 'history.undo' });
+    if (s.isLooking && (command('z', true) || command('y'))) return does({ id: 'history.redo' });
     // A reader keeps the tools that only look (§11.6): select and hand.
     const tool = mod ? undefined : toolOfKey(key.key, key.alt || key.shift);
     return tool === 'select' || tool === 'HAND' ? does({ id: 'tool.pick', tool }) : undefined;

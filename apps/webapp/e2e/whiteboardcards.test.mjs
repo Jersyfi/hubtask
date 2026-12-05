@@ -889,6 +889,26 @@ test('chromium: Ctrl+Z while a version is looked at takes back nothing on the li
   assert.deepEqual(failures, []);
 });
 
+test('chromium: Ctrl+Z and redo on the board while a version is looked at say why once, seen and heard (UC-CNV-06 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=history]').click();
+  await page.locator('[data-board-side]').getByRole('radio', { name: /Before the retro/ }).check();
+  await looked(page).waitFor({ timeout: 10_000 });
+  const reason = page.locator('.toast').filter({ hasText: 'Back to now to change the whiteboard.' });
+  await canvas.focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await reason.waitFor({ timeout: 5_000 });
+  await page.locator('#announcer, [aria-live]').filter({ hasText: 'Back to now to change the whiteboard.' }).first().waitFor({ state: 'attached', timeout: 5_000 });
+  // Pressed again while it stands, and as redo: still the one message.
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await page.keyboard.press('ControlOrMeta+y');
+  assert.equal(await reason.count(), 1, 'a second message was added while the first stood');
+  assert.deepEqual(failures, []);
+});
+
 const FRAMED = [...NOW, { id: 'f1', kind: 'FRAME', x: -40, y: -60, width: 500, height: 260, text: 'Sprint' }];
 const looked = (page) => page.getByRole('status').filter({ hasText: 'read only. Nothing here changes the whiteboard.' });
 

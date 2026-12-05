@@ -60,6 +60,15 @@ test('a reader chooses all, opens a card or a file, and changes nothing', () => 
   }
 });
 
+test('a writer looking at a version keeps undo and redo, which say why they do nothing; a reader has neither', () => {
+  const looking = board({ isWritable: false, isLooking: true });
+  assert.deepEqual(act(key('z', { ctrl: true }), looking), { id: 'history.undo' });
+  assert.deepEqual(act(key('Z', { meta: true, shift: true }), looking), { id: 'history.redo' });
+  assert.deepEqual(act(key('y', { ctrl: true }), looking), { id: 'history.redo' });
+  assert.equal(act(key('d', { ctrl: true }), looking), undefined, 'a key that changes the board acts while looking');
+  assert.equal(act(key('z', { ctrl: true }), board({ isWritable: false })), undefined, 'a reader undoes');
+});
+
 test('a reader keeps the select and hand tools and no other (§11.6)', () => {
   const reader = board({ isWritable: false });
   assert.deepEqual(act(key('v'), reader), { id: 'tool.pick', tool: 'select' });

@@ -348,7 +348,7 @@
     const order = elements.filter((e) => e.kind !== 'CONNECTOR');
     const asked = keyAct(
       { key: event.key, code: event.code, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey },
-      { isWritable: store.writable, isConnecting: store.isConnecting, isEditing: !!store.editing, order: order.map((e) => e.id), selected: store.selected, chosen: chosen?.kind, tool: store.tool, isVoting: !!sessionState.voting?.open },
+      { isWritable: store.writable, isLooking: store.looking !== undefined && store.mayWrite, isConnecting: store.isConnecting, isEditing: !!store.editing, order: order.map((e) => e.id), selected: store.selected, chosen: chosen?.kind, tool: store.tool, isVoting: !!sessionState.voting?.open },
     );
     if (!asked) return;
     if (asked.prevents) event.preventDefault();
