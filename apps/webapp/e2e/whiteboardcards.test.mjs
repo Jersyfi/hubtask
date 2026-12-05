@@ -688,6 +688,22 @@ for (const writable of [true, false]) {
   });
 }
 
+test('chromium: at 390 an address naming the second frame opens on it, and the frame pager names it: its name and 2 of 2', async (t) => {
+  const browser = await sharedChromium(t);
+  const elements = [
+    { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 800, height: 600, text: 'Goals' },
+    { id: 'f2', kind: 'FRAME', x: 1200, y: 900, width: 800, height: 600, text: 'Risks' },
+    { id: 'n2', kind: 'STICKY', x: 1300, y: 1000, width: 180, height: 150, text: 'In the second frame', color_token: 'green' },
+  ];
+  const { page, context, failures } = await open(browser, { elements, writable: false, width: 390, height: 844, path: `/whiteboards/${BOARD_ID}#f2` });
+  t.after(() => context.close());
+  const pager = page.locator('[data-board-pager]');
+  await pager.waitFor({ timeout: 10_000 });
+  assert.match(await pager.locator('.pager-name').textContent(), /Risks.*2 of 2/su, 'the pager names another frame than the one shown');
+  assert.equal(await pager.getByRole('button', { name: 'Next frame' }).getAttribute('aria-disabled'), 'true', 'the last frame offers a next one');
+  assert.deepEqual(failures, []);
+});
+
 const comment = (id, extra = {}) => ({
   id, whiteboard_id: BOARD_ID, parent_id: null, author_id: ACCOUNT.id, body: 'The flaky tests run at night now.', element_id: 'n1', x: 0, y: 0,
   resolved: false, resolved_at: null, resolved_by: null, created_at: '2026-12-05T10:05:00Z', edited_at: null, deleted: false, version: 1, ...extra,

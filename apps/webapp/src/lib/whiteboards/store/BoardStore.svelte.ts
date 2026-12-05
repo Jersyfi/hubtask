@@ -1445,6 +1445,8 @@ export class BoardStore {
     const frame = named ? this.byId.get(named) : undefined;
     if (frame?.kind !== 'FRAME') return false;
     this.view = fitShown(this.view, box(frame), this.room());
+    // The phone's pager names the frame shown, not the first.
+    this.framePage = Math.max(0, this.frames.findIndex((e) => e.id === frame.id));
     return true;
   }
 
