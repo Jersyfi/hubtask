@@ -46,6 +46,8 @@
   import ContainerMark from '../lib/workspace/ContainerMark.svelte';
   import LookFields from '../lib/workspace/LookFields.svelte';
   import TemplateTakeFields from '../lib/workspace/TemplateTakeFields.svelte';
+  import { makeNewGroups } from '../lib/workspace/newGroups.ts';
+  import { groups as workspaceGroups } from '../lib/data/groups.svelte.ts';
   import {
     EMPTY_HUB,
     familyCounts,
@@ -113,6 +115,7 @@
   let family = $state<'all' | StartFamily>('all');
   let query = $state('');
   let answers = $state<Record<string, string>>({});
+  let newGroups = $state<Record<string, string>>({});
   let withSamples = $state(true);
   let acknowledged = $state(false);
   let isPlanning = $state(false);
@@ -211,6 +214,7 @@
     if (next === start) return;
     start = next;
     answers = {};
+    newGroups = {};
     withSamples = true;
     acknowledged = false;
     planFailure = undefined;
@@ -319,6 +323,12 @@
           return;
         }
       }
+      // A group a question named new is made now, with the press, so leaving the page made none.
+      await makeNewGroups(newGroups, (groupName) => workspaceGroups.create(groupName), (key, id) => {
+        answers = { ...answers, [key]: id };
+        const { [key]: _made, ...rest } = newGroups;
+        newGroups = rest;
+      });
       const request = hubRequest({
         start,
         name,
@@ -507,7 +517,7 @@
         <p class="summary-line">{start === EMPTY_HUB ? t('app.workspace.hub_empty_long') : chosenStart?.summary}</p>
         {#if chosenTemplate}
           <TemplateTakeFields template={chosenTemplate} plansWorkspace={chosenTemplate.taken_version == null && isRested && !offline} samplesOffered={carriesSamples(chosenTemplate)}
-            bind:answers bind:withSamples bind:acknowledged bind:isPlanning bind:mustAcknowledge bind:failure={planFailure} {creates} />
+            bind:answers bind:newGroups bind:withSamples bind:acknowledged bind:isPlanning bind:mustAcknowledge bind:failure={planFailure} {creates} />
         {/if}
       </div>
     </section>

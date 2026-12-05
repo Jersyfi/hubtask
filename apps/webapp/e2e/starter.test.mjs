@@ -202,11 +202,13 @@ test('chromium: the first start on a template - its family, its plan in words, t
   assert.equal(await dialog.locator('[data-starter-plan] [data-template-preview]').isVisible(), true, 'what the template creates is folded away');
   assert.match(await dialog.locator('[data-starter-plan] [data-template-preview]').innerText(), /Entry types/);
   assert.equal(await dialog.locator('input[data-template-samples]').isChecked(), true, 'sample entries are not on by default');
-  // A GROUP question makes its group in place, and the new group is the answer (§3.2).
-  const makeGroup = dialog.locator('[data-create-group="first_group"]');
-  await makeGroup.locator('input').fill('First line');
-  await makeGroup.locator('button').click();
-  await page.waitForFunction(() => document.querySelector('[data-create-group="first_group"] input')?.value === '', undefined, { timeout: 10_000 });
+  // A GROUP question names its group in place; it is made with the press that starts, and the new
+  // group is the answer (§3.2).
+  const group = dialog.getByRole('combobox', { name: 'Which group answers a P1 incident first?' });
+  await group.fill('First line');
+  await page.getByRole('option', { name: 'Create “First line”' }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Enter');
+  assert.equal(sent.some((write) => write.path === '/groups'), false, 'the group was made before the start');
   await page.getByRole('dialog').getByRole('button', { name: 'Set up', exact: true }).last().click();
   await page.waitForURL(new RegExp(STARTED_HUB), { timeout: 10_000 });
 

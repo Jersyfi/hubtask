@@ -334,7 +334,8 @@ portfolio*. Today's four purposes are the first two families and the plain team 
   its **sample entries on by default**, marked and removable in one press (`RemoveSampleEntries`).
   The plan is shown in words (§5.4) before *Start*; an add-only plan needs no acknowledgement.
 * The template's questions are asked in the same dialog with their defaults filled; a `GROUP`
-  question offers *Create a group* inline.
+  question takes an existing group or a new name typed in the same field (`CreatableSelect`);
+  the new group is made with the press that starts, so a cancelled dialog makes none.
 * Afterwards the app opens **the home of the template's main product** (the desk's queue for a
   service template, the space's first page for a docs template), with its first-visit mark.
 * *Knowledge and docs* and *Assets and registers* each have a template the product is mainly for:

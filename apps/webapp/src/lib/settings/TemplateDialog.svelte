@@ -10,7 +10,7 @@
   // what the hub lacks (`add_only`) and lists that before *Add*.
 
   import { untrack } from 'svelte';
-  import { Banner, Button, Checkbox, Dialog, Input, Select, Spinner, Stack, type DialogAction } from '@hubtask/design-system/components';
+  import { Banner, Button, Checkbox, Dialog, Input, Select, Spinner, Stack, type CreatableChoice, type DialogAction } from '@hubtask/design-system/components';
   import type { ConfigTemplate, ConfigTemplatePlan, TransportError } from '@hubtask/sync-engine';
 
   import FailureNote from '../frame/FailureNote.svelte';
@@ -34,6 +34,8 @@
   import { renderProblem } from '../problem.ts';
   import { afterTaking } from '../product/templates.ts';
   import { createsOf } from '../workspace/hubGallery.ts';
+  import GroupQuestion from '../workspace/GroupQuestion.svelte';
+  import { makeNewGroups } from '../workspace/newGroups.ts';
 
   interface Props {
     /** The template opened; none is closed. */
@@ -124,6 +126,7 @@
   async function start(next: ConfigTemplate) {
     chosen = next;
     answers = {};
+    newGroups = {};
     withSamples = false;
     acknowledged = false;
     dialogFailure = undefined;
@@ -191,23 +194,13 @@
     void replan();
   }
 
-  // A GROUP question offers to make the group in place (§3.2): where it is created it is the answer.
-  const mayCreateGroup = $derived(holdsHere('MANAGE_MEMBERS') === true);
-  let groupDraft = $state<Record<string, string>>({});
-  async function createGroup(key: string) {
-    const name = (groupDraft[key] ?? '').trim();
-    if (name === '') return;
-    busy = `group:${key}`;
-    dialogFailure = undefined;
-    try {
-      const group = await workspaceGroups.create(name);
-      groupDraft = { ...groupDraft, [key]: '' };
-      await answer(key, group.id);
-    } catch (error) {
-      dialogFailure = renderProblem(error as never, messages).message;
-    } finally {
-      busy = undefined;
-    }
+  // A GROUP question names a new group in place (§3.2); it is made with the press of Add, and the
+  // plan is asked again with it, so a cancelled dialog made none.
+  let newGroups = $state<Record<string, string>>({});
+  async function chooseGroup(key: string, choice: CreatableChoice) {
+    const { [key]: _was, ...rest } = newGroups;
+    newGroups = choice.created === undefined ? rest : { ...rest, [key]: choice.created };
+    await answer(key, choice.value);
   }
 
   async function apply() {
@@ -215,6 +208,15 @@
     busy = 'apply';
     dialogFailure = undefined;
     try {
+      if (Object.keys(newGroups).length > 0) {
+        await makeNewGroups(newGroups, (groupName) => workspaceGroups.create(groupName), (key, id) => {
+          answers = { ...answers, [key]: id };
+          const { [key]: _made, ...rest } = newGroups;
+          newGroups = rest;
+        });
+        await replan();
+        if (!plan?.plan_hash) return;
+      }
       // The workspace's part switches its products on for the workspace and in no existing hub
       // but those named (ADR-0109): the hub it is taken for - or the collection's hub - is named,
       // or the place's own part is refused.
@@ -340,25 +342,18 @@
                     {#if question.kind === 'TEXT'}
                       <Input {label} value={answers[question.key] ?? question.default ?? ''} data-question={question.key}
                         onchange={(event: Event) => answer(question.key, (event.currentTarget as HTMLInputElement).value)} />
+                    {:else if question.kind === 'GROUP'}
+                      <GroupQuestion {label} value={answers[question.key] ?? question.default ?? ''} created={newGroups[question.key]} data-question={question.key}
+                        hint={question.required ? undefined : t('app.templates.question_optional')}
+                        onchange={(choice) => void chooseGroup(question.key, choice)} />
                     {:else}
                       <Select {label} value={answers[question.key] ?? question.default ?? ''} data-question={question.key}
                         hint={question.required ? undefined : t('app.templates.question_optional')}
                         options={[
                           { value: '', label: t('app.templates.question_open') },
-                          ...(question.kind === 'GROUP'
-                            ? workspaceGroups.all.map((group) => ({ value: group.id, label: group.name }))
-                            : question.options.map((option) => ({ value: option, label: option }))),
+                          ...question.options.map((option) => ({ value: option, label: option })),
                         ]}
                         onchange={(event: Event) => answer(question.key, (event.currentTarget as HTMLSelectElement).value)} />
-                      {#if question.kind === 'GROUP' && mayCreateGroup}
-                        <div class="create-group" data-create-group={question.key}>
-                          <Input label={t('app.templates.create_group_name')} value={groupDraft[question.key] ?? ''}
-                            oninput={(event: Event) => (groupDraft = { ...groupDraft, [question.key]: (event.currentTarget as HTMLInputElement).value })} />
-                          <Button tone="secondary" isBusy={busy === `group:${question.key}`}
-                            disabledReason={(groupDraft[question.key] ?? '').trim() === '' ? t('app.templates.create_group_name_first') : undefined}
-                            onclick={() => createGroup(question.key)}>{t('app.templates.create_group')}</Button>
-                        </div>
-                      {/if}
                     {/if}
                   {/each}
                 </div>
@@ -450,7 +445,6 @@
   .quiet { margin: 0; color: var(--text-secondary); max-width: 64ch; }
   .busy { display: flex; gap: var(--sp-100); align-items: center; }
   .questions { display: grid; gap: var(--sp-100); }
-  .create-group { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-100); }
   .changes { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-050); }
   /* A long plan reads in columns, so the dialog seldom scrolls (page-system §5.1). */
   .changes[data-plan-changes] { display: block; columns: 28ch auto; column-gap: var(--sp-300); }

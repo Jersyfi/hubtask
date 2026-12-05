@@ -41,6 +41,8 @@
   import TemplatePreview from '../settings/TemplatePreview.svelte';
   import { familyMark, markOf, switchedOn, type Family } from './hubGallery.ts';
   import TemplateTakeFields from './TemplateTakeFields.svelte';
+  import { makeNewGroups } from './newGroups.ts';
+  import { groups as workspaceGroups } from '../data/groups.svelte.ts';
   import { modules } from '../data/modules.svelte.ts';
   import { pages } from '../data/pages.svelte.ts';
   import { afterStarter, PURPOSES, purposeNote, purposeStarterBody, STARTER_SETS, starterFamilies, templateStarterBody, type Purpose } from './starterSet.ts';
@@ -118,10 +120,12 @@
 
   let isPlanning = $state(false);
   let mustAcknowledge = $state(false);
+  let newGroups = $state<Record<string, string>>({});
 
   function pickTemplate(template: ConfigTemplate) {
     chosen = template;
     answers = {};
+    newGroups = {};
     withSamples = true;
     acknowledged = false;
     hubName = nameOf(template);
@@ -180,8 +184,19 @@
     });
   }
 
-  function startTemplate() {
-    if (!chosen) return;
+  async function startTemplate() {
+    if (!chosen || isBusy) return;
+    // A group a question named new is made now, with the press, so a skipped start made none.
+    try {
+      await makeNewGroups(newGroups, (groupName) => workspaceGroups.create(groupName), (key, id) => {
+        answers = { ...answers, [key]: id };
+        const { [key]: _made, ...rest } = newGroups;
+        newGroups = rest;
+      });
+    } catch (error) {
+      failure = renderProblem(error as TransportError, messages).message;
+      return;
+    }
     const name = hubName.trim() || nameOf(chosen);
     // The key covers the answers: another answer is another set, a retry of the same one replays.
     const given = answersOf(chosen.questions, answers);
@@ -200,7 +215,7 @@
     isBusy,
     busyLabel: t('app.starter.starting'),
     disabledReason: isPlanning ? t('app.starter.plan_reading') : mustAcknowledge && !acknowledged ? t('app.changes.acknowledge_first') : undefined,
-    onclick: startTemplate,
+    onclick: () => void startTemplate(),
   } : undefined}>
   <div data-starter data-starter-step={chosen ? 'template' : family ? 'gallery' : 'families'}>
     <Stack gap="150">
@@ -264,7 +279,7 @@
         {#if summaryOf(chosen)}<p class="hint">{summaryOf(chosen)}</p>{/if}
         <Input label={t('app.starter.hub_name')} value={hubName} data-starter-hub-name
           oninput={(event: Event) => (hubName = (event.currentTarget as HTMLInputElement).value)} />
-        <TemplateTakeFields template={chosen} plansWorkspace {samplesOffered} bind:answers bind:withSamples bind:acknowledged
+        <TemplateTakeFields template={chosen} plansWorkspace {samplesOffered} bind:answers bind:newGroups bind:withSamples bind:acknowledged
           bind:isPlanning bind:mustAcknowledge bind:failure />
       {/if}
       <p class="hint">{t('app.starter.changeable')}</p>
