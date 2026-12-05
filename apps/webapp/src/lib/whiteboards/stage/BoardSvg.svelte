@@ -221,11 +221,12 @@
     .framing { fill: var(--accent-primary-subtle); fill-opacity: 0.3; vector-effect: non-scaling-stroke; pointer-events: none; }
 
     .card-top { fill: var(--accent-primary); }
-    .state rect { fill: var(--bg-surface-sunken); stroke: var(--border-default); }
-    .state text { fill: var(--text-primary); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
-    .state.in_progress rect { fill: var(--accent-primary-subtle); stroke: var(--accent-primary); }
-    .state.in_progress text { fill: var(--text-brand); }
-    .state.done rect { fill: var(--bg-surface); }
+    .state rect { fill: var(--status-neutral-surface); stroke: var(--status-neutral-border); }
+    .state text { fill: var(--status-neutral-text); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
+    .state[data-tone='info'] rect { fill: var(--status-info-surface); stroke: var(--status-info-border); }
+    .state[data-tone='info'] text { fill: var(--status-info-text); }
+    .state[data-tone='success'] rect { fill: var(--status-success-surface); stroke: var(--status-success-border); }
+    .state[data-tone='success'] text { fill: var(--status-success-text); }
     .spotlight { fill: var(--bg-canvas); opacity: 0.94; pointer-events: none; }
     .most-voted { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
     .pin { cursor: pointer; }

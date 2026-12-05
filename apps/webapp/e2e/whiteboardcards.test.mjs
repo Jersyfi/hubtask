@@ -338,7 +338,7 @@ test('chromium: each row of *Put entries* draws its tile, key and status, and an
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a row of *Put entries* names and tones the status the card it puts shows: one with no status as to do, work under way in the board\'s tone (scene cards)', async (t) => {
+test('chromium: a row of *Put entries* names and tones the status the card it puts shows: one with no status as to do, work under way in the info tone on both (scene cards)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
   // As `references:resolve` answers them: no workflow runs for the first, the second is under way.
@@ -359,7 +359,7 @@ test('chromium: a row of *Put entries* names and tones the status the card it pu
     return { word: (await status.textContent()).trim(), tone: await status.locator('[data-tone]').getAttribute('data-tone') };
   };
   const rows = [await rowOf(ITEMS[0]), await rowOf(ITEMS[1])];
-  assert.deepEqual(rows, [{ word: 'To do', tone: 'neutral' }, { word: 'In progress', tone: 'brand' }]);
+  assert.deepEqual(rows, [{ word: 'To do', tone: 'neutral' }, { word: 'In progress', tone: 'info' }]);
   await dialog.getByRole('checkbox', { name: ITEMS[0].title }).check();
   await dialog.getByRole('checkbox', { name: ITEMS[1].title }).check();
   const put = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'CARD').length === 2);

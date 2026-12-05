@@ -4,7 +4,7 @@
   // A card, never a copy (P-19), resolved for the reader: an entry's key, title, person, status and
   // tick; a page's icon and title; a board's glyph, title and how many objects it holds - what
   // `references:resolve` answers, and nothing more (`specification-client.md` §8.7).
-  import { DrawnIcon, tokenLength } from '@hubtask/design-system/components';
+  import { DrawnIcon, lozengeLook, tokenLength } from '@hubtask/design-system/components';
   import { outlinePath, type Element } from '@hubtask/whiteboard';
 
   import { initialsOf } from '../../../data/grants.ts';
@@ -79,7 +79,7 @@
         <text x={e.x + e.width - 22} y={e.y + 22.5} text-anchor="middle">{initialsOf(person)}</text>
       </g>
     {/if}
-    <g class={`state ${status.category}`} data-tone={status.tone}>
+    <g class={`state ${status.category}`} data-tone={lozengeLook('category', status.state).tone}>
       <rect x={e.x + 42} y={e.y + e.height - 33} width={Math.min(e.width - 54, 16 + state.length * 7.5)} height="20" rx="4" />
       <text x={e.x + 50} y={e.y + e.height - 19}>{state}</text>
     </g>

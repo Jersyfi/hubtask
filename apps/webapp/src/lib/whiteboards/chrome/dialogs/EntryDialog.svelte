@@ -103,7 +103,7 @@
               <ProductTile icon={tile.icon as IconName} color={tile.color} size="sm" />
               <EntryKey collection={containers.find(item.collection_id)} number={item.number} />
               {#if onBoard.has(item.id.toLowerCase())}<StateLozenge label={t('app.whiteboards.put_entries_on_board')} tone="neutral" />{/if}
-              <span data-entry-status={status.category}><StateLozenge label={status.label} tone={status.tone} /></span>
+              <span data-entry-status={status.category}><StateLozenge label={status.label} vocabulary="category" state={status.state} /></span>
             </span>
           </li>
         {/each}

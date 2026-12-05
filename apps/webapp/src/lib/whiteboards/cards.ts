@@ -132,17 +132,18 @@ export type CardState = 'pending' | 'unavailable' | 'available';
 
 export const cardState = (target: { available: boolean } | undefined): CardState => (!target ? 'pending' : target.available ? 'available' : 'unavailable');
 
-/** An entry's status as its card shows it: the word, the category the card draws it by, and its tone. */
+/** An entry's status as its card shows it: the word, its category, and its state in the design system's `category` vocabulary, which tones it. */
 export interface CardStatus {
   readonly label: string;
   readonly category: 'backlog' | 'todo' | 'in_progress' | 'done';
-  readonly tone: 'neutral' | 'brand';
+  readonly state: 'todo' | 'progress' | 'done';
 }
 
 /**
  * An entry's status for its card and for every place that offers the card (*Put entries*), so the
- * two never word or tone one status two ways: the workflow's name, else the category's word; no
- * category - no workflow runs - says done or to do by the tick. Only work under way is toned.
+ * two never word or tone one status two ways (scene `cards`: "In Arbeit" info, "Zu erledigen"
+ * neutral on both): the workflow's name, else the category's word; no category - no workflow
+ * runs - says done or to do by the tick.
  */
 export function cardStatus(
   status: { readonly status_name?: string | null; readonly status_category?: string | null; readonly completed?: boolean },
@@ -150,7 +151,8 @@ export function cardStatus(
 ): CardStatus {
   const known = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'DONE'];
   const category = (status.status_category && known.includes(status.status_category) ? status.status_category : status.completed ? 'DONE' : 'TODO').toLowerCase() as CardStatus['category'];
-  return { label: status.status_name || t(`app.whiteboards.card_state_${category}`), category, tone: category === 'in_progress' ? 'brand' : 'neutral' };
+  const state = category === 'in_progress' ? 'progress' : category === 'done' ? 'done' : 'todo';
+  return { label: status.status_name || t(`app.whiteboards.card_state_${category}`), category, state };
 }
 
 /**
