@@ -238,12 +238,36 @@ func CredentialBucket(anonymousPerMinute, tokenPerMinute, burst, tokenDepth int,
 // ok is false for any other request.
 type Capability func(*http.Request) (tenant shared.ID, token string, ok bool)
 
-// Of is the capability of the request; a nil Capability verifies none.
+// Of is the capability of the request; a nil Capability verifies none. A request that passed
+// VerifiedOnce answers its verdict without verifying again.
 func (c Capability) Of(r *http.Request) (shared.ID, string, bool) {
 	if c == nil {
 		return "", "", false
 	}
+	if v, ok := r.Context().Value(capabilityKey{}).(capabilityVerdict); ok {
+		return v.tenant, v.token, v.ok
+	}
 	return c(r)
+}
+
+type capabilityKey struct{}
+
+type capabilityVerdict struct {
+	tenant shared.ID
+	token  string
+	ok     bool
+}
+
+// VerifiedOnce verifies a request's capability once, in front of the levels that ask for it - the
+// credential, the capability and the media level - which then read the verdict from the request.
+type VerifiedOnce struct {
+	Capability Capability
+	Next       http.Handler
+}
+
+func (v VerifiedOnce) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	tenant, token, ok := v.Capability.Of(r)
+	v.Next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), capabilityKey{}, capabilityVerdict{tenant, token, ok})))
 }
 
 // MediaCapability verifies a GET of a media object's content by its link's signature and expiry

@@ -4688,7 +4688,9 @@ func run() error {
 							// route reads one whole.
 							MaxMailBytes: cfg.Request.MaxMailBytes,
 							Timeout:      cfg.Request.Timeout,
-							Next: rest.Limited{
+							// A download's signed link is verified once for the three levels
+							// that ask for it.
+							Next: rest.VerifiedOnce{Capability: mediaCapability, Next: rest.Limited{
 								Limiter: limiter, Signals: metrics,
 								Level: "credential",
 								Bucket: rest.CredentialBucket(
@@ -4780,7 +4782,7 @@ func run() error {
 										},
 									},
 								},
-							},
+							}},
 						}}}},
 				},
 				Metrics: metrics,

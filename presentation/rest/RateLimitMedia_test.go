@@ -38,6 +38,17 @@ func (links) ValidateDownload(token string, _ shared.ID, _ time.Time) (shared.ID
 	return shared.ID(workspace), nil
 }
 
+// countedLinks are links that count how often a link is verified.
+type countedLinks struct {
+	links
+	verified *int
+}
+
+func (c countedLinks) ValidateDownload(token string, media shared.ID, now time.Time) (shared.ID, error) {
+	*c.verified++
+	return c.links.ValidateDownload(token, media, now)
+}
+
 // download is a picture's download by its signed link from one address, without a bearer.
 func download(t *testing.T, token string) *http.Request {
 	t.Helper()
@@ -58,20 +69,21 @@ func anonymousCall(t *testing.T) *http.Request {
 // downloadChain is the limiter's chain in front of authentication as main.go wires it: the
 // credential level, then the capability and media levels; reached says the request got through.
 type downloadChain struct {
-	limits  environment.RateLimitConfig
-	limiter *RateLimiter
+	limits   environment.RateLimitConfig
+	limiter  *RateLimiter
+	verified *int
 }
 
 func newDownloadChain(limits environment.RateLimitConfig) downloadChain {
-	return downloadChain{limits: limits, limiter: NewRateLimiter()}
+	return downloadChain{limits: limits, limiter: NewRateLimiter(), verified: new(int)}
 }
 
 func (c downloadChain) serve(t *testing.T, r *http.Request) (*httptest.ResponseRecorder, bool) {
 	t.Helper()
-	capability := MediaCapability(links{}, func() time.Time { return start })
+	capability := MediaCapability(countedLinks{verified: c.verified}, func() time.Time { return start })
 	clock := func() time.Time { return start }
 	reached := false
-	chain := Limited{
+	chain := VerifiedOnce{Capability: capability, Next: Limited{
 		Limiter: c.limiter, Level: "credential", Clock: clock,
 		Bucket: CredentialBucket(c.limits.AnonymousPerMinute, c.limits.TokenPerMinute, c.limits.Burst, c.limits.TokenDepth(), capability),
 		Next: Limited{
@@ -83,7 +95,7 @@ func (c downloadChain) serve(t *testing.T, r *http.Request) (*httptest.ResponseR
 				Next:   http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }),
 			},
 		},
-	}
+	}}
 	response := httptest.NewRecorder()
 	chain.ServeHTTP(response, r)
 	return response, reached
@@ -102,6 +114,18 @@ func TestAValidDownloadDoesNotSpendTheAddressBudget(t *testing.T) {
 	}
 	if response, reached := chain.serve(t, download(t, pictureWorkspace.String()+"/one")); !reached {
 		t.Fatalf("a valid download from a spent address was answered %d", response.Code)
+	}
+}
+
+// A download's link is verified once for the three levels that ask for it, valid or not.
+func TestADownloadsLinkIsVerifiedOnce(t *testing.T) {
+	chain := newDownloadChain(multiLimits)
+	for _, token := range []string{pictureWorkspace.String() + "/one", "forged"} {
+		*chain.verified = 0
+		chain.serve(t, download(t, token))
+		if *chain.verified != 1 {
+			t.Errorf("the link %q was verified %d times", token, *chain.verified)
+		}
 	}
 }
 
