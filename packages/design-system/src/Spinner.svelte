@@ -45,6 +45,12 @@
   .spinner {
     display: inline-flex;
     align-items: center;
+    /* Its own size in a grid or a flex column too: stretched to the track, the turning box would be
+       as wide as the column and sweep across it. A size of its own is not stretched. */
+    flex: none;
+    justify-self: start;
+    inline-size: max-content;
+    block-size: max-content;
     /* No colour of its own: it takes the one it sits in, the way the icon inside it does. A muted
        grey looked right standing on a surface and was unreadable inside a primary button, which is
        where this component spends most of its life. */
