@@ -145,7 +145,8 @@
         </span>
         {#if option.icon}<span class="mark" aria-hidden="true"><Icon name={option.icon} /></span>{/if}
         <span class="words">
-          <span class="title">{option.label}</span>
+          <!-- A tile clamps the name at two lines; the whole name stays the radio's and the pointer's. -->
+          <span class="title" title={layout === 'grid' ? option.label : undefined}>{option.label}</span>
           {#if option.description}<span id={`${optionId}-line`} class="line">{option.description}</span>{/if}
           {#if option.summary}<span id={`${optionId}-summary`} class="summary">{option.summary}</span>{/if}
           {#if hasLadder}
