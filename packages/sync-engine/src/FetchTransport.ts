@@ -648,6 +648,7 @@ async function* readEvents(
   let idle = setTimeout(() => controller.abort(), idleTimeoutMs);
   let buffered = '';
   let pending: { id?: string; event?: string; data: string[]; retryMs?: number } = { data: [] };
+  let isRetried = false;
 
   try {
     for (;;) {
@@ -671,10 +672,13 @@ async function* readEvents(
         newline = buffered.indexOf('\n');
 
         if (line === '') {
-          if (pending.data.length > 0) {
+          // A block of `retry:` alone is the server's word on when to come back, and the engine
+          // needs it even when the stream ends before any record does.
+          if (pending.data.length > 0 || isRetried) {
             yield { id: pending.id, event: pending.event, data: pending.data.join('\n'), retryMs: pending.retryMs };
           }
           pending = { data: [], retryMs: pending.retryMs };
+          isRetried = false;
           continue;
         }
         if (line.startsWith(':')) continue;
@@ -689,7 +693,10 @@ async function* readEvents(
           case 'data': pending.data.push(value); break;
           case 'retry': {
             const ms = Number(value);
-            if (Number.isInteger(ms) && ms >= 0) pending.retryMs = ms;
+            if (Number.isInteger(ms) && ms >= 0) {
+              pending.retryMs = ms;
+              isRetried = true;
+            }
             break;
           }
           default: break;

@@ -263,9 +263,27 @@ test('a stream carries the bearer and the cursor, and reads events as they arriv
   for await (const event of connection.events) events.push(event);
 
   assert.deepEqual(events, [
+    { id: undefined, event: undefined, data: '', retryMs: 250 },
     { id: 'c-42', event: 'work_item', data: '{"op":"UPSERT",\n"entity":"work_item"}', retryMs: 250 },
     { id: 'c-43', event: 'container', data: '{"op":"DELETE"}', retryMs: 250 },
   ]);
+});
+
+test('a retry hint the server sends alone reaches the engine, though no record follows it', async () => {
+  // The server's first frame is its `retry:` alone (StreamController); a stream that ends before
+  // any record must still say when to come back, or the engine reconnects at its own base wait.
+  const { body, write, close } = feed();
+  const { fetch } = recordingFetch(() => new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
+  const transport = new FetchTransport({ baseUrl: '/api/v1', fetch });
+
+  const connection = await transport.stream('/stream', { ...STREAM, token: 'tok' });
+  write('retry: 3600000\n\n: heartbeat\n\n');
+  close();
+
+  const events = [];
+  for await (const event of connection.events) events.push(event);
+
+  assert.deepEqual(events, [{ id: undefined, event: undefined, data: '', retryMs: 3_600_000 }]);
 });
 
 test('a refused stream is a TransportError carrying the status, the code and Retry-After', async () => {
