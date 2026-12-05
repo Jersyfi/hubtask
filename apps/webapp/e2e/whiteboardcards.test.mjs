@@ -267,6 +267,23 @@ test('chromium: a writer\'s press on an entry card\'s key opens the entry', asyn
   assert.deepEqual(failures, []);
 });
 
+for (const writable of [true, false]) {
+  test(`chromium: Enter on a card's link that holds the focus opens that card's entry, not the one chosen (${writable ? 'a writer' : 'a reader'})`, async (t) => {
+    const browser = await sharedChromium(t);
+    const { page, context, failures, canvas } = await open(browser, { elements: JOINED, writable });
+    t.after(() => context.close());
+    await canvas.locator('g.card[data-id=b] .open-key').waitFor({ timeout: 10_000 });
+    // Tab chooses the objects in turn - the second card last -, then leaves them for the cards' links: the first card's.
+    await canvas.focus();
+    const label = 'Open “Move the UI tests to quarantine”';
+    for (let at = 0; at < 12 && (await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) !== label; at += 1) await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), label, 'Tab did not reach the first card\'s link');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction((path) => location.pathname === path, `/items/${START}`, { timeout: 10_000 });
+    assert.deepEqual(failures, []);
+  });
+}
+
 const comment = (id, extra = {}) => ({
   id, whiteboard_id: BOARD_ID, parent_id: null, author_id: ACCOUNT.id, body: 'The flaky tests run at night now.', element_id: 'n1', x: 0, y: 0,
   resolved: false, resolved_at: null, resolved_by: null, created_at: '2026-12-05T10:05:00Z', edited_at: null, deleted: false, version: 1, ...extra,

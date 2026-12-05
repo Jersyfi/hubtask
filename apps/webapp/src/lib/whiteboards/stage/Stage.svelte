@@ -339,6 +339,8 @@
 
   function key(event: KeyboardEvent) {
     if (presenting.isOn) return;
+    // A link holding the focus - a card's key or open mark - follows itself on Enter, not the board's choice.
+    if (event.key === 'Enter' && event.target instanceof Element && event.target.closest('a[href]')) return;
     const cells = store.editing ? undefined : store.chosenCells;
     const asCell = cells ? cellKeyAct({ key: event.key, code: event.code, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey }, store.writable && !store.isConnecting) : undefined;
     if (cells && asCell) {
