@@ -25,7 +25,7 @@
   const { item, chip, disabledReason, onfailure }: Props = $props();
 
   const menuItems = $derived<MenuItem[]>(
-    chip.choices.map((choice) => ({ id: choice.id, label: choice.label, icon: choice.isCurrent ? ('check' as const) : undefined })),
+    chip.choices.map((choice) => ({ id: choice.id, label: choice.label, kind: 'radio' as const, checked: choice.isCurrent })),
   );
 
   let menu = $state<{ open: (index?: number) => void } | undefined>(undefined);

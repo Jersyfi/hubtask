@@ -969,7 +969,7 @@
       title={t('app.palette.filter')}
       closeLabel={t('app.palette.close')}
       bind:isOpen={isFilterOpen}
-      items={scopes.map((each) => ({ id: each.id, label: each.count !== undefined ? t('app.palette.scope_counted', { scope: scopeName(each), count: `${each.count}${each.more ? '+' : ''}` }) : scopeName(each), icon: scope === each.id ? 'check' : undefined }))}
+      items={scopes.map((each) => ({ id: each.id, label: each.count !== undefined ? t('app.palette.scope_counted', { scope: scopeName(each), count: `${each.count}${each.more ? '+' : ''}` }) : scopeName(each), kind: 'radio' as const, checked: scope === each.id }))}
       onselect={(id) => (scope = id as Scope['id'])}
     />
   </Dialog>

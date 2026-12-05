@@ -810,7 +810,7 @@
   const hiddenHubNodes = $derived(hubSets.more.map((each) => ({ ...hubNode(each), figure: undefined, figureLabel: undefined })));
   const hubsMenu = $derived<RowAction>({
     label: t('app.nav.order_hubs'),
-    items: (['MANUAL', 'RECENT', 'NAME'] as const).map((mode) => ({ id: mode, label: t(`app.nav.hubs_${mode.toLowerCase()}`), ...(mode === hubsOrder ? { icon: 'check' as const } : {}) })),
+    items: (['MANUAL', 'RECENT', 'NAME'] as const).map((mode) => ({ id: mode, label: t(`app.nav.hubs_${mode.toLowerCase()}`), kind: 'radio' as const, checked: mode === hubsOrder })),
     onselect: (mode) => mode && void writePreference({ nav_hubs_order: mode === 'MANUAL' ? null : mode }),
   });
   /**
@@ -1108,7 +1108,7 @@
   const contentsMenu = $derived<RowAction>({
     label: t('app.nav.contents_menu'),
     items: [
-      ...(['TREE', 'RECENT', 'NAME'] as const).map((mode) => ({ id: mode, label: t(`app.nav.mode_${mode.toLowerCase()}`), ...(mode === contentsMode ? { icon: 'check' as const } : {}) })),
+      ...(['TREE', 'RECENT', 'NAME'] as const).map((mode) => ({ id: mode, label: t(`app.nav.mode_${mode.toLowerCase()}`), kind: 'radio' as const, checked: mode === contentsMode })),
       { id: 'all', label: t('app.nav.all_contents') },
     ],
     onselect: (choice) => {
@@ -1521,7 +1521,7 @@
         <span class="pill"><Icon name="search" size="sm" />{t('app.nav.filter')}</span>
       </button>
       {#if isOn('WHITEBOARD')}
-        <Menu isAnchored label={t('app.nav.kind_label')} items={(['all', 'page', 'whiteboard'] as const).map((id) => ({ id, label: t(id === 'all' ? 'app.nav.kind_all' : id === 'page' ? pagesWord : 'app.nav.kind_whiteboards'), ...(id === stepKind ? { icon: 'check' as const } : {}) }))}
+        <Menu isAnchored label={t('app.nav.kind_label')} items={(['all', 'page', 'whiteboard'] as const).map((id) => ({ id, label: t(id === 'all' ? 'app.nav.kind_all' : id === 'page' ? pagesWord : 'app.nav.kind_whiteboards'), kind: 'radio' as const, checked: id === stepKind }))}
           onselect={(id) => (stepKind = id as typeof stepKind)}>
           {#snippet trigger(props)}
             <button type="button" class="chip" {...props}><span class="pill">{t(stepKind === 'all' ? 'app.nav.kind_all' : stepKind === 'page' ? pagesWord : 'app.nav.kind_whiteboards')}<Icon name="chevron-down" size="sm" /></span></button>

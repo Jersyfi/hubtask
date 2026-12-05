@@ -196,7 +196,7 @@ test('UC-WRK-36 check 5: the contents mode is the person\'s, written to their pr
   const contents = side(page).getByRole('tree', { name: 'Contents of IT operations' });
   await contents.waitFor({ timeout: 10_000 });
   await side(page).getByRole('button', { name: 'Contents', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'A–Z' }).click();
+  await page.getByRole('menuitemradio', { name: 'A–Z' }).click();
   await page.waitForFunction(() => true);
   await contents.getByRole('treeitem', { name: 'Set up the VPN' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(written.preferences.at(-1), { nav_contents_mode: 'NAME' });

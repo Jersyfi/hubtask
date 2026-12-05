@@ -429,7 +429,7 @@
   const barChoices = $derived(place?.type === 'COLLECTION' && ladder.length > 0 ? showChoices(ladder, levelRows.inUse, messages.locale, t) : []);
   // A place of one rung draws that rung, whatever the line says of levels.
   const barLevel = $derived(shownLevel(setup.line) ?? (ladder.length === 1 ? ladder[0]?.key : undefined));
-  const barItems = $derived([{ key: '', label: t('app.view.show_tree') }, ...barChoices].map((each) => ({ id: each.key, label: each.label, icon: (each.key || undefined) === barLevel ? ('check' as const) : undefined })));
+  const barItems = $derived([{ key: '', label: t('app.view.show_tree') }, ...barChoices].map((each) => ({ id: each.key, label: each.label, kind: 'radio' as const, checked: (each.key || undefined) === barLevel })));
   const toneOf = (row: (typeof rows)[number]) =>
     setup.colourBy === 'collection' ? tones.get(row.entry.collection_id) : setup.colourBy === 'assignee' ? tones.get(assigneeOf.get(row.id) ?? '') : undefined;
   const shortDay = (day: string | undefined, month: 'numeric' | 'short' = 'numeric') =>

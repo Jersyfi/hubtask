@@ -452,7 +452,7 @@
 
 {#snippet stageMenu()}
   <Menu label={t('app.object.change_stage')} placement={{ side: 'block-end', align: 'end' }} onselect={(id) => void changeStage(id)}
-    items={STAGE_PATH.map((stage) => ({ id: stage, label: t(`app.assets.stage.${stage}`), icon: stage === ci.stage ? 'check' : undefined, disabledReason: stage === ci.stage ? t('app.object.stage_current') : undefined }))}>
+    items={STAGE_PATH.map((stage) => ({ id: stage, label: t(`app.assets.stage.${stage}`), kind: 'radio' as const, checked: stage === ci.stage, disabledReason: stage === ci.stage ? t('app.object.stage_current') : undefined }))}>
     {#snippet trigger(props)}
       <Button size="sm" tone="secondary" icon="chevron-down" isBusy={isStaging} data-change-stage {...props}>{t('app.object.change_stage')}</Button>
     {/snippet}

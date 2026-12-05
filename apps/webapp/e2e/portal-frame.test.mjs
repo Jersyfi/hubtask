@@ -132,7 +132,7 @@ test('chromium 1280 px: an outsider gets the portal frame alone, approvals on to
 
   // Several portals are chosen at the top.
   await page.locator('[data-portal-switch]').click();
-  await page.getByRole('menuitem', { name: 'People' }).click();
+  await page.getByRole('menuitemradio', { name: 'People' }).click();
   await page.waitForURL(`**/portal/${HR}/knowledge`);
 
   // Any other address of the app leads back to the portal.

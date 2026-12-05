@@ -331,7 +331,7 @@ test('chromium: the table\'s columns - type, stage, owner, location, protection 
   assert.ok((await table.innerText()).indexOf('Application service') < (await table.innerText()).indexOf('Kundenportal'));
   // Columns: a column hidden stays hidden on this device.
   await page.locator('[data-inventory-columns]').click();
-  await page.getByRole('menuitem', { name: 'Protection' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Protection' }).click();
   await page.reload();
   await page.getByRole('table', { name: 'Objects' }).waitFor({ timeout: 20_000 });
   assert.ok(!(await page.getByRole('table', { name: 'Objects' }).locator('thead').innerText()).includes('Protection'), 'the hidden column came back');

@@ -224,7 +224,7 @@ test('chromium: the head says the stage as a step bar, and a writer changes it t
 
   await page.getByRole('button', { name: 'Change stage' }).click();
   const menu = page.getByRole('menu', { name: 'Change stage' });
-  await menu.getByRole('menuitem', { name: 'In maintenance' }).click();
+  await menu.getByRole('menuitemradio', { name: 'In maintenance' }).click();
   const put = await waitFor(page, written, `PUT /cis/${PORTAL_ID}/compliance`);
   assert.deepEqual(put.body, { stage: 'MAINTENANCE' });
   assert.deepEqual(failures, []);

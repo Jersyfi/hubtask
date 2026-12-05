@@ -117,9 +117,9 @@ test('UC-WRK-38 check 7: a hub dragged while the hubs read A-Z turns them to the
   // order, Legal right after Household.
   await side(page).getByRole('button', { name: 'Order hubs' }).click();
   answered = preferencesAnswered(page);
-  await page.getByRole('menuitem', { name: 'A–Z' }).click();
+  await page.getByRole('menuitemradio', { name: 'A–Z' }).click();
   await answered;
-  await page.getByRole('menuitem', { name: 'A–Z' }).waitFor({ state: 'hidden' });
+  await page.getByRole('menuitemradio', { name: 'A–Z' }).waitFor({ state: 'hidden' });
   await page.waitForFunction(() => document.querySelector('aside.sidenav [role="tree"][aria-label="Hubs"] [role="treeitem"]')?.textContent?.includes('Data'));
   const from = await hub('Legal').boundingBox();
   const to = await hub('IT operations').boundingBox();

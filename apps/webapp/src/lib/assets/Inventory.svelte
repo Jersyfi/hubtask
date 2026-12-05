@@ -315,7 +315,7 @@
     { id: 'open', label: t('app.inventory.col.open'), priority: 3, isHideable: true, align: 'end' },
   ]);
   const columnItems = $derived(
-    columns.filter((each) => each.isHideable).map((each) => ({ id: each.id, label: each.label, ...(shownHidden.includes(each.id) ? {} : { icon: 'check' as const }) })),
+    columns.filter((each) => each.isHideable).map((each) => ({ id: each.id, label: each.label, kind: 'checkbox' as const, checked: !shownHidden.includes(each.id) })),
   );
 
   const STAGE_TONE: Record<ConfigurationItem['stage'], 'neutral' | 'info' | 'success' | 'warning' | 'danger'> = {
