@@ -1579,11 +1579,18 @@ frame (`core/application/service/work/Links.go:974-980`). No contract change is 
 anchor kept for a board only), each kind's size (an entry 260 × 112, a page 260 × 52, a board
 260 × 76), where a card leads, which connector joins two entry cards, the path a start entry's role
 is read along and a card's title in its lines (`titleLines`). The board resolves every card by its
-own kind, a hundred references a request (`links.ts`, `inChunks`), those in the view first
-(`visibleFirst`); what was resolved stays known across the requests and across *Back to now*, so a
-card never reads as unavailable while it is asked again. A card's title is measured with the
-board's one measurer and cut with an ellipsis at the lines its kind holds - an entry's two, a
-page's and a board's one -, and the whole title is the card's `<title>`. A page's card draws its
+own kind, a hundred references a request (`links.ts`, `inChunks`), those in the opening view first
+(`visibleFirst`, once the stage took its opening view); a change of the cards asks only for those
+not asked yet (`AskedReferences`), and one that left and comes back is asked again. What was
+resolved stays known across the requests and across *Back to now*, so a card never reads as
+unavailable while it is asked again. A card has three states (`cardState`): resolved and visible
+to the reader (its title), resolved and out of reach ("Not available to you"), not resolved yet
+(its frame and kind without words; "—" in the list and the words view). A refused request is said
+once with *Try again*, and its cards stay without words. A read that fails on the network is
+answered from the device's copy, which names what it does not hold as out of reach. A card's title
+is measured with the board's one measurer, again once when the fonts arrive, broken between words
+and a word wider than a line between graphemes, and cut with an ellipsis at the lines its kind
+holds - an entry's two, a page's and a board's one -; the whole title is the card's `<title>`. A page's card draws its
 icon (the page's own character where it has one) and title, a board's its glyph, title and count,
 each with an open mark at its top end that leads to the page or to the board on its frame; neither
 has a tick. A press on a card's key or open mark starts no gesture: the board's pointer capture
@@ -2241,7 +2248,10 @@ The screen draws a control only where the person may use it (P-05). The three ro
 **As H built it.** The start entry's hub is not in its resolve answer (`ReferenceTarget.hub_id` is
 a page's, a board's, an object's); the client takes it from the entry's collection
 (`cards.entryPath`) and reads the role with `people.roleOf` along hub and collection, so the
-viewer of a private hub is not offered the act whatever the workspace grants. While a version is
+viewer of a private hub is not offered the act whatever the workspace grants. Where the app's
+lists do not hold that collection (its hub's level not read yet, a hub of more than 200
+collections, an entry shared alone), the board reads the collection itself while such a connector
+is chosen, once, and the act appears when the role is known. While a version is
 looked at no act of this table that changes the board is offered (build-plan, row H). A refusal
 of the link is said in words.
 
