@@ -144,8 +144,8 @@ export interface CommandArgs {
   'connector.end': { id: string; end: 'from' | 'to'; to: string | null; side: BoardSide | null; at: Point };
   'strokes.add': { points: readonly Point[] };
   'strokes.erase': { ids: readonly string[] };
-  /** The comments open with a new thread at a board point, or at the chosen object. */
-  'comment.place': { at: Point | undefined };
+  /** The comments open with a new thread at a board point, or at the object pressed (`on`). */
+  'comment.place': { at: Point | undefined; on: string | undefined };
   'link.ask': { at: Point };
   'table.put': { at: Point; box?: { x: number; y: number; width: number; height: number } };
   'history.undo': Record<string, never>;

@@ -23,9 +23,17 @@
     pinLabel: string;
     /** The thread was written: its own pin stands now. */
     onsent?: () => void;
+    /** Escape in the field: true where it gave a pending pin up, so the pane stays open. */
+    onescape?: () => boolean;
   }
 
-  const { boardId, pin, pinLabel, onsent }: Props = $props();
+  const { boardId, pin, pinLabel, onsent, onescape }: Props = $props();
+
+  function onkeydown(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || !onescape?.()) return;
+    event.stopPropagation();
+    event.preventDefault();
+  }
 
   let draft = $state('');
   let naming = $state('');
@@ -57,7 +65,8 @@
   }
 </script>
 
-<div class="composer" data-board-composer>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="composer" data-board-composer {onkeydown}>
   <Textarea label={t('app.whiteboards.comment_new')} isLabelHidden placeholder={t('app.whiteboards.comment_new_hint')} rows={draft === '' ? 1 : 3} bind:value={draft} />
   {#if draft !== ''}
     <PersonPicker label={t('app.whiteboards.comment_name')} noneLabel={t('app.person_picker.choose')} bind:value={naming} />

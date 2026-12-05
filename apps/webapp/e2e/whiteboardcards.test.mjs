@@ -1155,6 +1155,82 @@ test('chromium: the new thread\'s pin stands with the writer\'s initials where t
   assert.deepEqual(failures, []);
 });
 
+test('chromium: after C and a click the composer\'s field holds what is typed - no board key runs - and Escape there gives the pin up (scene comments)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note] });
+  t.after(() => context.close());
+  const pane = page.locator('[data-board-side]');
+  const field = pane.getByRole('textbox', { name: 'New comment' });
+  const pending = canvas.locator('[data-board-pending-pin]');
+  const pinAt = async () => {
+    await canvas.focus();
+    await page.keyboard.press('c');
+    const place = await screenOf(page, 400, 300);
+    await page.mouse.click(place.x, place.y);
+    await pending.waitFor({ timeout: 5_000 });
+  };
+  // The pane opens with the pin; once it stands open, a second pin goes into the field too.
+  for (const round of ['pane closed', 'pane open']) {
+    await pinAt();
+    await page.waitForFunction(() => document.activeElement?.closest('[data-board-composer]') !== null, null, { timeout: 5_000 });
+    const written = [];
+    // A read that is a POST (`accounts:resolve`, `references:resolve`) writes nothing.
+    const writes = (request) => { if (request.method() !== 'GET' && !request.url().endsWith(':resolve')) written.push(`${request.method()} ${new URL(request.url()).pathname}`); };
+    page.on('request', writes);
+    // L, F, S and N are the board's and the page's keys: the connector, the frame, the star, a note.
+    await page.keyboard.type('Looks fine, sign it now');
+    page.off('request', writes);
+    assert.equal(await field.inputValue(), 'Looks fine, sign it now', `the field does not hold what was typed (${round})`);
+    assert.equal(await canvas.locator('[data-id]').count(), 1, `a board key made an object (${round})`);
+    assert.equal(await page.getByRole('toolbar', { name: 'Drawing tools' }).locator('[data-tool=select]').getAttribute('aria-pressed'), 'true', `a board key chose a tool (${round})`);
+    assert.deepEqual(written, [], `a key wrote somewhere (${round})`);
+    assert.equal(await pending.count(), 1, `the pin was given up while typing (${round})`);
+    if (round === 'pane closed') {
+      // Escape in the field gives the pin up, keeps the pane, and the board takes the keys again.
+      await page.keyboard.press('Escape');
+      await pending.waitFor({ state: 'detached', timeout: 5_000 });
+      assert.equal(await pane.count(), 1, 'Escape in the field closed the pane');
+      assert.equal(await canvas.evaluate((el) => el === document.activeElement || el.contains(document.activeElement)), true, 'the focus is not on the board after Escape');
+      await field.fill('');
+    }
+  }
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/whiteboards/${BOARD_ID}/comments`));
+  await pane.getByRole('button', { name: 'Send', exact: true }).click();
+  const body = (await sent).postDataJSON();
+  assert.equal(body.body, 'Looks fine, sign it now');
+  assert.ok(Math.abs(body.x - 400) <= 2 && Math.abs(body.y - 300) <= 2, `the comment is pinned at ${JSON.stringify(body)}`);
+  await canvas.getByRole('button', { name: 'Comment, 1 in the thread' }).waitFor({ timeout: 10_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: C and a click on an object draw the pending pin where the thread\'s pin will stand, with its line, and the field takes the words (scene comments)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note] });
+  t.after(() => context.close());
+  const pane = page.locator('[data-board-side]');
+  const pending = canvas.locator('[data-board-pending-pin]');
+  await canvas.focus();
+  await page.keyboard.press('c');
+  const on = await screenOf(page, 90, 75);
+  await page.mouse.click(on.x, on.y);
+  await pending.waitFor({ timeout: 5_000 });
+  assert.equal((await pending.textContent()).replace('JW', '').trim(), 'Pinned to the chosen object (Sticky note).');
+  const drawn = await pending.locator('path').boundingBox();
+  await page.waitForFunction(() => document.activeElement?.closest('[data-board-composer]') !== null, null, { timeout: 5_000 });
+  await page.keyboard.type('Needs an owner');
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/whiteboards/${BOARD_ID}/comments`));
+  await pane.getByRole('button', { name: 'Send', exact: true }).click();
+  const body = (await sent).postDataJSON();
+  assert.equal(body.element_id, 'n1', `the comment is pinned at ${JSON.stringify(body)}`);
+  assert.equal(body.body, 'Needs an owner');
+  await pending.waitFor({ state: 'detached', timeout: 10_000 });
+  const own = await canvas.getByRole('button', { name: 'Comment, 1 in the thread' }).locator('path').boundingBox();
+  assert.ok(Math.abs(own.x - drawn.x) <= 2 && Math.abs(own.y - drawn.y) <= 2, `the pending pin stood at ${JSON.stringify(drawn)}, the thread's at ${JSON.stringify(own)}`);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: while the board connects, C and a click still pin a new comment there: a comment is no change of the drawing (scene comments)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };

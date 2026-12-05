@@ -204,11 +204,7 @@
         break;
       }
       case 'strokes.erase': store.model.remove(effect.args.ids); break;
-      case 'comment.place':
-        store.commentAt = effect.args.at;
-        store.openThread = undefined;
-        void store.openPane('comments');
-        break;
+      case 'comment.place': void store.placeComment(effect.args.at, effect.args.on); break;
       case 'link.ask': store.askLink(effect.args.at); break;
       case 'table.put': store.putTable(effect.args.at, effect.args.box); break;
       case 'history.undo': store.undo(); break;
@@ -372,7 +368,7 @@
         // Escape leaves a version looked at before it leaves the board.
         if (act.leavesBoard && store.looking) { store.backToNow(); break; }
         if (act.leavesBoard) (store.parts.tools ?? store.parts.zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
-        store.selected = []; store.tool = 'select'; store.held = false; presence.following = undefined; store.commentAt = undefined;
+        store.selected = []; store.tool = 'select'; store.held = false; presence.following = undefined; store.dropPendingPin();
         break;
       case 'hand.hold': store.spaceHeld = true; break;
       case 'choose.all':
@@ -650,7 +646,7 @@
     isWritable={store.writable}
     onhandle={handleStart}
     {pins}
-    pending={store.pendingPin && { at: store.pendingPin, initials: initialsOf(actor.account?.display_name ?? ''), label: t('app.whiteboards.comment_at_click') }}
+    pending={store.pendingPin && { ...store.pendingPin, initials: initialsOf(actor.account?.display_name ?? '') }}
     openThread={store.openThread}
     onpin={(id) => { store.openThread = id; store.pane = 'comments'; }}
     peers={presence.peers}

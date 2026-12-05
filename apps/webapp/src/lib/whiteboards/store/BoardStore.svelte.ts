@@ -376,11 +376,23 @@ export class BoardStore {
   withResolved = $state(false);
   /** Where the comment tool was pressed: the next thread stands there. */
   commentAt = $state<Point | undefined>(undefined);
+  /** The object the comment tool was pressed on: the next thread is pinned to it while it stays chosen. */
+  commentOn = $state<string | undefined>(undefined);
   /**
    * The new thread's pin, drawn where the comment tool was pressed while its comment is written:
-   * until it is sent, Escape, or the pane closes. No object is chosen then; one chosen takes the pin.
+   * until it is sent, Escape, or the pane closes. At a place no object is chosen; one chosen then
+   * takes the pin. On an object it stands where that thread's pin will, while the object is chosen.
    */
-  pendingPin = $derived(this.pane === 'comments' && this.writable && !this.chosen ? this.commentAt : undefined);
+  pendingPin = $derived.by((): { at: Point; label: string } | undefined => {
+    if (this.pane !== 'comments' || !this.writable) return undefined;
+    const { chosen } = this;
+    if (this.commentOn !== undefined) {
+      return chosen?.id === this.commentOn
+        ? { at: this.pinHere(), label: t('app.whiteboards.comment_at_object', { kind: t(`app.whiteboards.kind_${chosen.kind.toLowerCase()}`) }) }
+        : undefined;
+    }
+    return !chosen && this.commentAt ? { at: this.commentAt, label: t('app.whiteboards.comment_at_click') } : undefined;
+  });
   openThreads = $derived(threadsOf(this.comments, false).length);
 
   /** The board's versions, newest first, once asked for; the one being named and its name. */
@@ -1330,7 +1342,7 @@ export class BoardStore {
    * gives way to it again when it closes, so the report is never lost unseen.
    */
   #paneClosed(was: Pane | undefined): void {
-    this.commentAt = undefined;
+    this.dropPendingPin();
     if (was === 'import') {
       this.imported = undefined;
       forgetHanded(handing(), this.board.id);
@@ -1344,9 +1356,36 @@ export class BoardStore {
     await engine.refresh({ path: boardCommentsPath(this.board.id) });
   }
 
+  /**
+   * The comment tool was pressed at a place or on an object: the comments open with a new thread
+   * there, and what is typed next is its comment, not the board's keys.
+   */
+  async placeComment(at: Point | undefined, on: string | undefined): Promise<void> {
+    this.commentAt = at;
+    this.commentOn = on;
+    this.openThread = undefined;
+    await this.openPane('comments');
+    await tick();
+    document.querySelector<HTMLElement>('[data-board-composer] textarea')?.focus();
+  }
+
+  /** The new thread's pending pin is given up: sent, Escape, another tool, or the pane closed. */
+  dropPendingPin(): void {
+    this.commentAt = undefined;
+    this.commentOn = undefined;
+  }
+
+  /** Escape in the new comment's field: the pending pin is given up and the board takes the keys again. */
+  giveUpPin(): boolean {
+    if (this.commentAt === undefined && this.commentOn === undefined) return false;
+    this.dropPendingPin();
+    this.parts.surface?.focus();
+    return true;
+  }
+
   /** Opens the comments for a new thread, at the chosen object or the view. */
   commentHere(): void {
-    this.commentAt = undefined;
+    this.dropPendingPin();
     this.openThread = undefined;
     void this.openPane('comments');
   }
@@ -2012,14 +2051,14 @@ export class BoardStore {
    */
   pickTool(next: Tool, byKeyboard: boolean, hold = false): void {
     // Another tool gives a pending pin up: it would point at nothing the person is doing.
-    if (next !== 'COMMENT') this.commentAt = undefined;
+    if (next !== 'COMMENT') this.dropPendingPin();
     this.held = hold;
     this.tool = next;
     if (next === 'select') this.held = false;
     if (!byKeyboard) return;
     if (next === 'COMMENT') {
       this.tool = 'select';
-      this.commentAt = undefined;
+      this.dropPendingPin();
       void this.openPane('comments');
       return;
     }

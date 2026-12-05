@@ -138,10 +138,11 @@ test('a placing tool puts its object at the press and keeps the focus; a reader\
 test('the comment tool opens a thread on the object pressed or at the press, for a reader too', () => {
   const reader = world('COMMENT', { isWritable: false });
   assert.deepEqual(pointerDown(IDLE, pointer({ x: 50, y: 50 }), reader).effects.slice(1), [
-    { kind: 'command', id: 'select.choose', args: { ids: ['n1'] } }, { kind: 'command', id: 'comment.place', args: { at: undefined } }, { kind: 'command', id: 'tool.used', args: {} },
+    { kind: 'keep-focus' },
+    { kind: 'command', id: 'select.choose', args: { ids: ['n1'] } }, { kind: 'command', id: 'comment.place', args: { at: undefined, on: 'n1' } }, { kind: 'command', id: 'tool.used', args: {} },
   ]);
-  assert.deepEqual(pointerDown(IDLE, pointer({ x: 2000, y: 9 }), reader).effects.slice(1, 3), [
-    { kind: 'command', id: 'select.set', args: { ids: [] } }, { kind: 'command', id: 'comment.place', args: { at: { x: 2000, y: 9 } } },
+  assert.deepEqual(pointerDown(IDLE, pointer({ x: 2000, y: 9 }), reader).effects.slice(2, 4), [
+    { kind: 'command', id: 'select.set', args: { ids: [] } }, { kind: 'command', id: 'comment.place', args: { at: { x: 2000, y: 9 }, on: undefined } },
   ]);
 });
 

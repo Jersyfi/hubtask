@@ -11,9 +11,11 @@ export function down(pointer: PointerInfo, world: World, target: Element | undef
   if (world.tool !== 'COMMENT') return undefined;
   return {
     state: undefined,
+    // The press keeps the focus where it is: the comments' field takes it, not the board.
     effects: [
+      { kind: 'keep-focus' },
       target ? command('select.choose', { ids: [target.id] }) : command('select.set', { ids: [] }),
-      command('comment.place', { at: target ? undefined : pointer.at }),
+      command('comment.place', { at: target ? undefined : pointer.at, on: target?.id }),
       command('tool.used', {}),
     ],
   };
