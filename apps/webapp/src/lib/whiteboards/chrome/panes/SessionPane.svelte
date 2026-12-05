@@ -86,8 +86,10 @@
   </section>
 
   <section class="section" data-session-section="private">
-    {@render head('eye-off', t('app.whiteboards.private'), sessionState.privacy ? t('app.whiteboards.session_running') : undefined)}
-    <Switch label={t('app.whiteboards.private_switch')} hint={t('app.whiteboards.private_switch_hint')} checked={!!sessionState.privacy} disabledReason={waits} onchange={(event) => sessionState.setPrivate(event.currentTarget.checked, store.model)} />
+    {@render head('eye-off', t('app.whiteboards.private'), sessionState.isPrivate ? t('app.whiteboards.session_running') : undefined)}
+    <Switch label={t('app.whiteboards.private_switch')} hint={t('app.whiteboards.private_switch_hint')} checked={sessionState.isPrivate} disabledReason={waits} onchange={(event) => sessionState.setPrivate(event.currentTarget.checked, store.model)} />
+    <!-- Why it waits, in words too, as the vote's fixed switches say why they do not change. -->
+    {#if waits}<p class="quiet small" data-session-waits>{waits}</p>{/if}
     <p class="quiet small">{t('app.whiteboards.private_honest')}</p>
   </section>
 

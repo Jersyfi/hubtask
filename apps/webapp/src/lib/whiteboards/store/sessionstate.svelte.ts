@@ -21,9 +21,10 @@ import { TimerSound, isSoundOn, keepSound, soundStorage } from './sound.ts';
 /** How often a running timer is read again, in milliseconds. */
 const TICK = 250;
 
-/** What the session reads of its board: whether the live document is in. */
+/** What the session reads of its board: whether the live document is in, and the saved scene's private mode. */
 export interface SessionBoard {
   isLive(): boolean;
+  isSavedPrivate(): boolean;
 }
 
 export class SessionState {
@@ -93,6 +94,14 @@ export class SessionState {
     // earlier Reveal, and none of them is news.
     if (was && !this.privacy && this.#board.isLive()) toast.show({ text: t('app.whiteboards.private_revealed') });
   };
+
+  /**
+   * Private mode as the bar and the pane show it: the live document's; before it arrives, the saved
+   * scene's, where a cover means it was on (§10.2). The board takes no change then, so no *Reveal*.
+   */
+  get isPrivate(): boolean {
+    return this.#board.isLive() ? this.privacy !== undefined : this.#board.isSavedPrivate();
+  }
 
   get myVotes(): string[] {
     return this.voting ? (void this.results, this.session.votesOf(this.myKey())) : [];

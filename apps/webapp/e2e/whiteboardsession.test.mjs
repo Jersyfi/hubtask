@@ -614,10 +614,25 @@ test('chromium: before the live document arrives, a covered note shows its words
   assert.ok(!clipped.includes('Secret plan') && !clipped.includes('█'), `the clipboard carries a covered note: ${clipped}`);
   assert.equal((await writer.content()).includes('Secret plan'), false, 'a covered word stands in the page before the live document');
 
+  // The saved scene's cover says private mode is on: the bar says so before the live document,
+  // without *Reveal*, since the board takes no change yet; the pane's switch is on, and says why it waits.
+  for (const page of [writer, reader]) await sessionBar(page).getByText(page === writer ? 'New notes are covered for others until someone reveals them.' : 'New notes are covered until someone reveals them.').waitFor({ timeout: 10_000 });
+  assert.equal(await sessionBar(writer).getByRole('button', { name: 'Reveal' }).count(), 0, 'Reveal is offered before the live document');
+  await writer.keyboard.press('Escape');
+  await writer.locator('[data-board-sheet=session]').click();
+  const privateSwitch = writer.locator('[data-board-part=session]').getByRole('switch', { name: 'Cover new notes for others' });
+  await privateSwitch.waitFor({ timeout: 5_000 });
+  assert.equal(await privateSwitch.isChecked(), true, 'the pane says private mode is off before the live document');
+  assert.equal(await privateSwitch.isDisabled(), true, 'the switch takes a change before the live document');
+  assert.ok(await writer.locator('[data-board-part=session] [data-session-section=private]').getByRole('paragraph').filter({ hasText: 'Connecting…' }).isVisible(), 'the switch does not say why it waits');
+
   // The live document arrives, holding the note covered while private mode is on.
   release();
-  // Private mode's part of the session bar stands once the live document is in.
-  for (const page of [writer, reader]) await sessionBar(page).waitFor({ timeout: 10_000 });
+  // Private mode's part of the session bar stands on once the live document is in, now with *Reveal*.
+  await sessionBar(writer).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 10_000 });
+  await privateSwitch.and(writer.locator(':enabled')).waitFor({ timeout: 10_000 });
+  assert.equal(await privateSwitch.isChecked(), true, 'the switch turned off when the live document arrived');
+  await writer.keyboard.press('Escape');
   for (const page of [writer, reader]) {
     await coveredOn(page).waitFor({ timeout: 10_000 });
     assert.equal((await page.content()).includes('Secret plan'), false, 'a covered word stands in the page after the live document');

@@ -191,7 +191,7 @@
 
   // --- Voting and the timer (research §4.2) --------------------------------------------------------
 
-  const sessionState = new SessionState(session, { isLive: () => store.isLive });
+  const sessionState = new SessionState(session, { isLive: () => store.isLive, isSavedPrivate: () => store.isSavedPrivate });
 
   // --- Comments pinned to objects and places (UC-CNV-09) -----------------------------------------
 
@@ -259,7 +259,7 @@
 
     <PeopleIsland {store} {presence} {sessionState} onpresent={() => void presenting.start(boardElement)} />
 
-    <FollowNote {presence} bind:end={followEnd} isAfterSession={!isSessionLevel && (!!sessionState.remaining || !!sessionState.voting || !!sessionState.privacy)} />
+    <FollowNote {presence} bind:end={followEnd} isAfterSession={!isSessionLevel && (!!sessionState.remaining || !!sessionState.voting || sessionState.isPrivate)} />
 
     <BoardNotes {store} />
 

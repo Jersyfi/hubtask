@@ -49,7 +49,7 @@
   const remaining = $derived(sessionState.remaining);
   const results = $derived(sessionState.results);
   const votesLeft = $derived(sessionState.votesLeft);
-  const privacy = $derived(sessionState.privacy);
+  const isPrivate = $derived(sessionState.isPrivate);
   const isPhone = $derived(viewport.isCompact);
   const eligible = $derived(eligibleVoters(results.voters, presence.peers.filter((peer) => peer.writes).length + (writable ? 1 : 0)));
   const top = $derived(voting && !voting.open ? topResults(results.counts, store.byId)[0] : undefined);
@@ -107,14 +107,15 @@
   <Icon name="eye-off" size="sm" />
   <!-- Any writer reveals, the one who switched it on too: one sentence for every writer. -->
   <span class="small"><strong>{t('app.whiteboards.private')}</strong> · {t(writable ? 'app.whiteboards.private_bar_mine' : 'app.whiteboards.private_bar_reader')}</span>
-  {#if writable}<Button size="sm" onclick={() => sessionState.setPrivate(false, store.model)}>{t('app.whiteboards.private_reveal')}</Button>{/if}
+  <!-- Before the live document the board takes no change: the saved scene's private mode has no *Reveal*. -->
+  {#if writable && store.isLive}<Button size="sm" onclick={() => sessionState.setPrivate(false, store.model)}>{t('app.whiteboards.private_reveal')}</Button>{/if}
 {/snippet}
 
 <SessionBar
   label={t('app.whiteboards.session')}
   timer={remaining ? timer : undefined}
   vote={voting ? vote : undefined}
-  mode={privacy ? mode : undefined}
+  mode={isPrivate ? mode : undefined}
   isBelow={!isLevel}
   class={['island', !isLevel && isBeside && 'beside']}
   {room}

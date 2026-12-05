@@ -498,6 +498,11 @@ export class BoardStore {
     return this.scene.session;
   }
 
+  /** Before the live document arrives, whether the saved scene says private mode is on: it holds a cover (§10.2). */
+  get isSavedPrivate(): boolean {
+    return this.#savedCovers.mayCover;
+  }
+
   get doc() {
     return this.scene.doc;
   }
