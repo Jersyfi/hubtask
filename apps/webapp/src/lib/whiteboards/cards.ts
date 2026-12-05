@@ -125,8 +125,8 @@ export function cardReferences(elements: readonly Element[], chipEntries: (e: El
 
 /**
  * What a card can say of its target: its title once resolved and the reader may see it, that it is
- * out of reach once resolved and not, and nothing in words while it is not resolved yet - a read
- * still under way or failed says nothing about the reader's reach.
+ * out of reach once resolved and not - offline, the device's copy answers so for what it does not
+ * hold - and nothing in words while no answer arrived: a read under way or failed.
  */
 export type CardState = 'pending' | 'unavailable' | 'available';
 

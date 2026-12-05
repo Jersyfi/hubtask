@@ -99,8 +99,9 @@
       </g>
     {/if}
   {:else if reach === 'pending'}
-    <!-- Not resolved yet, or its read failed: the card's kind without words, never "not available" -
-         its glyph, and quiet bars where its words will stand, as a covered note's words are drawn. -->
+    <!-- No answer yet, or its read failed (offline the device's copy answers instead): the card's
+         kind without words - its glyph, and quiet bars where its words will stand, as a covered
+         note's words are drawn. -->
     <rect class={`card-top ${kind === 'PAGE' ? 'pages' : kind === 'WHITEBOARD' ? 'boards' : ''}`} x={e.x} y={e.y} width={e.width} height="3" />
     {#if kind !== 'ENTRY'}
       <rect class={`card-tile ${kind === 'PAGE' ? 'pages' : 'boards'}`} x={e.x + 12} y={e.y + 14} width={tile} height={tile} rx="4" />
