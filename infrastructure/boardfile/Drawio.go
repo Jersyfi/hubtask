@@ -481,7 +481,7 @@ func parentIsEdge(cells []drawioCell, at map[string]int, parent string) bool {
 // drawioWords are a cell's value as a board's words: HTML where its style says so.
 func (r *reading) drawioWords(value string, style drawioStyle, id string) string {
 	if style.html != "1" || !strings.ContainsAny(value, "<&") {
-		return r.words(value, id)
+		return r.plainWords(value, id)
 	}
 	words, rich, cut := htmlWords(strings.NewReader(value))
 	if rich {

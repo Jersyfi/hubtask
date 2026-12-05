@@ -171,7 +171,7 @@ func (r *reading) sideBySide(pages []page) []domain.Element {
 			}
 			width, height = right-l+2*sheetMargin, bottom-t+2*sheetMargin
 		}
-		frame := domain.Element{ID: r.ids.mint(), Kind: domain.KindFrame, X: left, Y: 0, Width: width, Height: height, Text: r.words(p.name, "")}
+		frame := domain.Element{ID: r.ids.mint(), Kind: domain.KindFrame, X: left, Y: 0, Width: width, Height: height, Text: r.plainWords(p.name, "")}
 		out = append(out, frame)
 		out = append(out, elements...)
 		left += width + pageGap

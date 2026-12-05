@@ -170,7 +170,7 @@ func (r *reading) jsonCanvas(data []byte) error {
 		case domain.KindSticky:
 			e.Text = r.words(node.Text, e.ID)
 		case domain.KindFrame:
-			e.Text = r.words(node.Label, e.ID)
+			e.Text = r.plainWords(node.Label, e.ID)
 			if node.Background != "" {
 				r.report.Add(domain.ReportRemotePictureLeftOut, e.ID)
 			}
@@ -193,7 +193,7 @@ func (r *reading) jsonCanvas(data []byte) error {
 			From: idOf[edge.FromNode], To: idOf[edge.ToNode], FromSide: canvasSides[edge.FromSide], ToSide: canvasSides[edge.ToSide],
 		}
 		e.Start, e.End = r.canvasEnd(edge.FromEnd, domain.HeadNone), r.canvasEnd(edge.ToEnd, domain.HeadArrow)
-		e.Text = r.words(edge.Label, e.ID)
+		e.Text = r.plainWords(edge.Label, e.ID)
 		e.Colour = r.named(canvasColours, edge.Color, false, e.ID).token
 		out = append(out, e)
 	}

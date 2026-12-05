@@ -212,7 +212,7 @@ func (r *reading) table(data []byte) error {
 			if col == 0 {
 				kept = append(kept, nil)
 			}
-			kept[row] = append(kept[row], r.words(string(value), id))
+			kept[row] = append(kept[row], r.plainWords(string(value), id))
 		}
 	})
 	if err != nil {
@@ -313,7 +313,7 @@ func (r *reading) notesInAGrid(notes []string) error {
 func (r *reading) sticky(words string, x, y float64) {
 	id := r.ids.mint()
 	r.elements = append(r.elements, domain.Element{
-		ID: id, Kind: domain.KindSticky, X: x, Y: y, Width: noteSize, Height: noteSize, Text: r.words(words, id),
+		ID: id, Kind: domain.KindSticky, X: x, Y: y, Width: noteSize, Height: noteSize, Text: r.plainWords(words, id),
 	})
 }
 

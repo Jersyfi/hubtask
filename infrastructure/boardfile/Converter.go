@@ -117,6 +117,17 @@ func (r *reading) words(raw, elementID string) string {
 	return cleaned
 }
 
+// plainWords brings a file's words that are not Markdown to a board's, escaped so they read as
+// written (specification.md §2.4).
+func (r *reading) plainWords(raw, elementID string) string {
+	return r.words(escapedText(raw), elementID)
+}
+
+// escapedText escapes a file's words that are not Markdown, cleaned first so each line is its own.
+func escapedText(raw string) string {
+	return domain.PlainWords(domain.CleanWords(raw))
+}
+
 // tooMany refuses a file that makes more objects than a board holds.
 func tooMany(found int) error {
 	return domain.ConvertTooManyElements(found, domain.MaxElements)

@@ -24,7 +24,7 @@ func (r *reading) freemind(data []byte) error {
 	var arrows []arrow
 	var tree func(node *xmlNode) domain.Tree
 	tree = func(node *xmlNode) domain.Tree {
-		words, cut := node.attr("TEXT"), false
+		words, cut := escapedText(node.attr("TEXT")), false
 		for _, rich := range node.elements("richcontent") {
 			switch strings.ToUpper(rich.attr("TYPE")) {
 			case "NODE":

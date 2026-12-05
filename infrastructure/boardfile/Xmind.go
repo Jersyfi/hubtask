@@ -168,7 +168,7 @@ func (r *reading) xmind(data []byte) error {
 		sources := map[string]string{}
 		var tree func(topic xmindTopic) domain.Tree
 		tree = func(topic xmindTopic) domain.Tree {
-			out := r.node(topic.ID, topic.Title, sources)
+			out := r.node(topic.ID, escapedText(topic.Title), sources)
 			if topic.Noted {
 				r.report.Add(domain.ReportNodeNoteLeftOut, out.ID)
 			}
@@ -191,7 +191,7 @@ func (r *reading) xmind(data []byte) error {
 			return err
 		}
 		if len(sheets) > 1 {
-			elements = r.inFrame(elements, r.words(sheet.Title, ""), top)
+			elements = r.inFrame(elements, r.plainWords(sheet.Title, ""), top)
 			if i == 0 {
 				r.report.AddMany(domain.ReportPageAsFrame, len(sheets))
 			}

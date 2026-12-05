@@ -550,7 +550,7 @@ func (r *reading) tldrawShape(t *tldrawBoard, s tldrawRecord, at spot) ([]domain
 		// tldraw keeps no text's height; an estimate the client corrects, as it measures words.
 		height = math.Ceil(float64(lines) * float64(max(out.TextSize, domain.DefaultTextSize)) * 1.4)
 	case "frame":
-		out.Kind, out.Text = domain.KindFrame, r.words(props.Name, id)
+		out.Kind, out.Text = domain.KindFrame, r.plainWords(props.Name, id)
 		out.Colour = r.named(tldrawColours, props.Color, true, id).token
 	case "draw", "highlight", "line":
 		return r.tldrawStroke(s, out, at, size.line, sized), nil
@@ -604,6 +604,9 @@ func (r *reading) tldrawText(out *domain.Element, props tldrawProps, size int, s
 		}
 	}
 	before := r.report.Count(domain.ReportTextShortened)
+	if props.rich == (richText{}) {
+		words = escapedText(words)
+	}
 	out.Text = r.words(words, out.ID)
 	if props.rich.cut && r.report.Count(domain.ReportTextShortened) == before {
 		r.report.Add(domain.ReportTextShortened, out.ID)

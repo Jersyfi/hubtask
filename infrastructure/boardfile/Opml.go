@@ -26,9 +26,10 @@ func (r *reading) opml(data []byte) error {
 	sources := map[string]string{}
 	var tree func(node *xmlNode) domain.Tree
 	tree = func(node *xmlNode) domain.Tree {
-		words, cut := node.attr("text"), false
-		if strings.Contains(words, "<") {
-			plain, rich, shortened := htmlWords(strings.NewReader(words))
+		raw := node.attr("text")
+		words, cut := escapedText(raw), false
+		if strings.Contains(raw, "<") {
+			plain, rich, shortened := htmlWords(strings.NewReader(raw))
 			words, cut = plain, shortened
 			if rich {
 				r.report.Add(domain.ReportRichTextPlain)

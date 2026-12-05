@@ -13,10 +13,11 @@ import (
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 )
 
-// htmlWords writes an HTML label as a board's words (specification.md §2.4): bold, italic and
-// struck through as their marks, a link to an http or https address as a link, a list item as a
-// bulleted line, a paragraph or a break as a new line, every other tag left out. rich is whether a tag beyond those was left out, which the report
-// names (rich_text_plain). Nothing the HTML names is fetched: the tokenizer only reads. A label is
+// htmlWords writes an HTML label as a board's words (specification.md §2.4): its words escaped as
+// plain words, bold, italic and struck through as their marks, a link to an http or https address
+// as a link, a list item as a bulleted line, a paragraph or a break as a new line, every other tag
+// left out. rich is whether a tag beyond those was left out, which the report names
+// (rich_text_plain). Nothing the HTML names is fetched: the tokenizer only reads. A label is
 // read to its first maxLabelHTML bytes; cut is whether it went on, and its words are then shortened
 // (text_shortened), as the board keeps far fewer, and keep no piece of a tag or escape cut there.
 func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
@@ -32,9 +33,10 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 	// The link being written: where its label starts in out, its address, and how many links
 	// inside it are open; -1 for none. A link inside a link is its words: its end closes nothing.
 	link, address, inner := -1, "", 0
-	// The last token's text as written, where it starts in out, and whether it is a link's label;
-	// -1 when the last was no text.
-	lastText, lastRaw, lastLabel := -1, "", false
+	// The last token's text as written and where it starts in out; -1 when the last was no text.
+	// Its words are escaped as plain words, a link's brackets among them, so a label cannot end its
+	// link.
+	lastText, lastRaw := -1, ""
 	for {
 		kind := tokenizer.Next()
 		if kind == html.ErrorToken {
@@ -42,13 +44,13 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 		}
 		lastText = -1
 		if kind == html.TextToken && skip == 0 {
-			lastText, lastRaw, lastLabel = out.Len(), string(tokenizer.Raw()), link >= 0
+			lastText, lastRaw = out.Len(), string(tokenizer.Raw())
 		}
 		token := tokenizer.Token()
 		switch kind {
 		case html.TextToken:
 			if skip == 0 {
-				out.WriteString(labelled(spaces.ReplaceAllString(token.Data, " "), link >= 0))
+				out.WriteString(domain.PlainWords(spaces.ReplaceAllString(token.Data, " ")))
 			}
 		case html.StartTagToken, html.EndTagToken, html.SelfClosingTagToken:
 			start := kind != html.EndTagToken
@@ -107,7 +109,7 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 			written := out.String()
 			if lastText >= 0 {
 				kept := html.UnescapeString(cutMarkup.ReplaceAllString(lastRaw, ""))
-				written = written[:lastText] + labelled(spaces.ReplaceAllString(kept, " "), lastLabel)
+				written = written[:lastText] + domain.PlainWords(spaces.ReplaceAllString(kept, " "))
 			}
 			return strings.ToValidUTF8(plainWords(written), ""), rich, true
 		}
@@ -119,16 +121,12 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 // as its label where it has none.
 func closeLink(out *strings.Builder, link int, address string) {
 	if strings.TrimSpace(out.String()[link+1:]) == "" {
-		out.WriteString(linkLabel.Replace(address))
+		out.WriteString(domain.PlainWords(address))
 	}
 	out.WriteString("](")
 	out.WriteString(linkAddress(address))
 	out.WriteByte(')')
 }
-
-// linkLabel escapes a link's label as the board's Markdown writes it (specification.md §2.4): `\`,
-// `[` and `]`, so that its words cannot end it and start a link of their own.
-var linkLabel = strings.NewReplacer(`\`, `\\`, `[`, `\[`, `]`, `\]`)
 
 // linkAddress writes a link's address as the board's writer does (specification.md §2.4): `(` and
 // `)` as `%28` and `%29`. A backslash before neither is read as itself, so it stays, but a last one
@@ -139,14 +137,6 @@ func linkAddress(address string) string {
 		written = written[:len(written)-1] + "%5C"
 	}
 	return written
-}
-
-// labelled answers words escaped as a link's label where they are one.
-func labelled(words string, label bool) string {
-	if label {
-		return linkLabel.Replace(words)
-	}
-	return words
 }
 
 // attribute answers a tag's attribute by its name.

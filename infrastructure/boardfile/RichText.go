@@ -13,8 +13,9 @@ import (
 
 // richText is a rich text document as tldraw writes it (a tree of nodes, each a type, its text or
 // its content, and its marks) read into a board's words (§2.4): bold, italic, struck through and a
-// link kept as marks, paragraphs as lines, list items as bulleted or numbered lines of one level;
-// anything else is its words, and rich says so (rich_text_plain). Words longer than a board keeps
+// link kept as marks, their words escaped as plain words, paragraphs as lines, list items as
+// bulleted or numbered lines of one level; anything else is its words, and rich says so
+// (rich_text_plain). Words longer than a board keeps
 // are cut while they are read, and cut says so (text_shortened).
 type richText struct {
 	words     string
@@ -125,7 +126,7 @@ func (r *richReader) finish(n *richNode) {
 		r.rich = true
 		if n.Text != "" {
 			r.text = r.text[:n.start]
-			r.write(n.Text)
+			r.write(domain.PlainWords(n.Text))
 			return
 		}
 	}
@@ -152,8 +153,8 @@ func (r *richReader) beforeChild(n *richNode, i int) []byte {
 	return into
 }
 
-// marked writes a text node's words: a link's label and address escaped and its address its label
-// where it has none (Html.go), its marks around it.
+// marked writes a text node's words escaped as plain words: a link's address escaped and its
+// address its label where it has none (Html.go), its marks around it.
 func (r *richReader) marked(n *richNode) {
 	if n.other {
 		r.rich = true
@@ -181,12 +182,12 @@ func (r *richReader) marked(n *richNode) {
 			words += n.href
 		}
 		r.write("[")
-		r.write(linkLabel.Replace(words))
+		r.write(domain.PlainWords(words))
 		r.write("](")
 		r.write(linkAddress(n.href))
 		r.write(")")
 	} else {
-		r.write(words)
+		r.write(domain.PlainWords(words))
 	}
 	for i := len(marks) - 1; i >= 0; i-- {
 		if marks[i].on {

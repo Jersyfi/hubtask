@@ -449,7 +449,7 @@ func (r *reading) excalidrawObject(e excalidrawElement, id string, label *excali
 			r.report.Add(domain.ReportCropDropped, id)
 		}
 	case "frame", "magicframe":
-		out.Kind, out.Text = domain.KindFrame, r.words(e.Name, id)
+		out.Kind, out.Text = domain.KindFrame, r.plainWords(e.Name, id)
 	case "embeddable", "iframe":
 		if !domain.WebAddress(e.Link) {
 			r.report.AddSource(domain.ReportEmbedLeftOut, e.Type)
@@ -478,7 +478,7 @@ func (r *reading) excalidrawLabel(out *domain.Element, text *excalidrawElement) 
 	if words == "" {
 		words = text.Text
 	}
-	out.Text = r.words(words, out.ID)
+	out.Text = r.plainWords(words, out.ID)
 	out.TextSize = r.textSize(text.FontSize, out.ID)
 	out.TextAlign = aligns[text.TextAlign]
 	if text.font {
@@ -533,7 +533,7 @@ func (r *reading) excalidrawConnector(out *domain.Element, e excalidrawElement, 
 		if words == "" {
 			words = label.Text
 		}
-		out.Text, out.TextSize = r.words(words, out.ID), r.textSize(label.FontSize, out.ID)
+		out.Text, out.TextSize = r.plainWords(words, out.ID), r.textSize(label.FontSize, out.ID)
 		if label.font {
 			r.report.Add(domain.ReportFontDropped, out.ID)
 		}
