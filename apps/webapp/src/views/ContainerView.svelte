@@ -600,24 +600,33 @@
     const offered = listOffer;
     return untrack(() => (offered ? openingArrangement({ store: deviceStore(), accountId: account, collectionId: wanted, offer: offered }) : undefined));
   });
-  const hasDeviceArrangement = $derived(deviceArrangement !== undefined);
+  /** What the person arranged in the open view: no new offer replaces it, and opening a view starts without it. */
+  let viewArranged = $derived.by((): ListArrangement | undefined => {
+    void viewKey;
+    return undefined;
+  });
   /**
    * The arrangement in force: a saved view's while the address opens one, else the device's. A
    * view's is its own, never written to the device, so its end gives the device's back.
    */
   let arrangement = $derived.by(() => {
     if (viewKey === '') return deviceArrangement;
-    // An open view's arrangement is taken once the device's is there, and a later re-read of the
-    // device's offer keeps what the person changed in the view.
-    void hasDeviceArrangement;
-    return untrack(() => (currentView ? arrangementOfView(deviceArrangement, currentView.layout, currentView.visible_fields ?? undefined, currentView.grouping as Record<string, unknown>) : deviceArrangement));
+    // What the person changed in the open view stands; else the view's own over the device's,
+    // taken again while the offer completes (a desk's types arrive after its first answer), and
+    // never on a fresh read of the same view.
+    if (viewArranged) return viewArranged;
+    const held = deviceArrangement;
+    return untrack(() => (currentView ? arrangementOfView(held, currentView.layout, currentView.visible_fields ?? undefined, currentView.grouping as Record<string, unknown>) : held));
   });
   $effect(() => {
     if (container?.type === 'COLLECTION') return untrack(() => buckets.open(container.id));
   });
   function arrange(next: ListArrangement) {
     arrangement = next;
-    if (currentView) return;
+    if (currentView) {
+      viewArranged = next;
+      return;
+    }
     deviceArrangement = next;
     rememberArrangement(deviceStore(), actor.account?.id, id, next);
   }
