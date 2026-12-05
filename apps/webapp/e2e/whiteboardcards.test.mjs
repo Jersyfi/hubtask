@@ -1624,6 +1624,49 @@ test('chromium: a person chosen into a new comment or a reply shows as @Name and
   assert.deepEqual(failures, []);
 });
 
+test('chromium: Escape in the person picker closes the picker only - the pending pin, the words and the pane stay; Escape again gives the pin up (UC-CNV-09)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note], comments: [comment(THREAD)] });
+  t.after(() => context.close());
+  await canvas.focus();
+  await page.keyboard.press('c');
+  const place = await screenOf(page, 400, 300);
+  await page.mouse.click(place.x, place.y);
+  const pending = canvas.locator('[data-board-pending-pin]');
+  await pending.waitFor({ timeout: 5_000 });
+  const pane = page.locator('[data-board-side]');
+  const field = pane.getByRole('textbox', { name: 'New comment' });
+  await field.fill('Ask');
+  const composer = pane.locator('[data-board-composer]');
+  await composer.getByRole('button', { name: /Name someone/u }).click();
+  const list = page.getByRole('option', { name: /Mara Lind/u });
+  await list.waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await list.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await pending.count(), 1, 'Escape in the picker gave the pending pin up');
+  assert.equal(await field.inputValue(), 'Ask', 'Escape in the picker lost the words');
+  assert.equal(await pane.count(), 1, 'Escape in the picker closed the pane');
+  // The picker is closed: Escape now gives the pin up, and the board takes the keys again.
+  await page.keyboard.press('Escape');
+  await pending.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await canvas.evaluate((el) => el === document.activeElement || el.contains(document.activeElement)), true, 'the focus is not on the board after the second Escape');
+
+  // In a reply, the picker's Escape keeps the pane and the words too.
+  const thread = pane.locator(`[data-board-thread="${THREAD}"]`);
+  await thread.getByRole('button', { name: 'on “Flaky tests”' }).click();
+  await thread.getByRole('button', { name: 'Reply' }).click();
+  const reply = thread.getByRole('textbox', { name: 'Reply' });
+  await reply.fill('Thanks');
+  await thread.getByRole('button', { name: /Name someone/u }).click();
+  await list.waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await list.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await pane.count(), 1, 'Escape in the reply\'s picker closed the pane');
+  assert.equal(await reply.inputValue(), 'Thanks', 'Escape in the reply\'s picker lost the words');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a picture exported for others names a card out of the exporter\'s reach without "to you"', async (t) => {
   const browser = await sharedChromium(t);
   const hidden = { id: 'h1', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: '01a0e2e0-0000-7000-8000-00000000c0f9' } };

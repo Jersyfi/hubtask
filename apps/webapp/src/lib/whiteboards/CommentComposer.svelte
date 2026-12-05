@@ -30,7 +30,7 @@
   const { boardId, pin, pinLabel, onsent, onescape }: Props = $props();
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || !onescape?.()) return;
+    if (event.key !== 'Escape' || event.defaultPrevented || !onescape?.()) return;
     event.stopPropagation();
     event.preventDefault();
   }
