@@ -169,13 +169,13 @@ test('chromium: a collection starts its ladder from a preset, and names the task
   assert.deepEqual(await rungNames(ladderBox), ['Story'], 'task reads Story in this collection');
   await ladderBox.getByText('This collection chose its own ladder. Another collection\'s ladder does not change.').waitFor({ timeout: 5_000 });
 
-  await ladderBox.getByRole('button', { name: 'Project' }).click();
+  await ladderBox.getByRole('radiogroup', { name: 'A preset' }).getByRole('radio', { name: 'Project' }).click();
   await page.waitForFunction(() => document.querySelector('[data-ladder]')?.textContent?.includes('3 of 8'), null, { timeout: 5_000 });
   assert.deepEqual(await rungNames(ladderBox), ['Task', 'Work package', 'Activity'], 'the preset\'s ladder, its levels by the workspace\'s words');
   assert.equal(await ladderBox.getByRole('radio', { name: 'A preset' }).isChecked(), true);
   const brings = ladderBox.getByText('Project brings Task, Work package, and Activity.');
   assert.equal(await brings.count(), 1, 'the card names the preset\'s levels in the workspace\'s words');
-  assert.equal(await ladderBox.getByRole('button', { name: 'Project, chosen' }).getAttribute('aria-describedby'), await brings.getAttribute('id'), 'the chosen preset is described by its levels');
+  assert.equal(await ladderBox.getByRole('radio', { name: 'Project', checked: true }).getAttribute('aria-describedby'), await brings.getAttribute('id'), 'the chosen preset is described by its levels');
 
   await saved(page, () => page.getByRole('button', { name: 'Save', exact: true }).click());
   const sent = patches(written, COLLECTION.id);
@@ -358,7 +358,7 @@ test('chromium: the workspace\'s lock holds the ladder, every control held and t
     ladderBox.getByRole('radio', { name: 'In the columns' }).first(),
     ladderBox.getByRole('button', { name: 'Take Story out of this ladder' }),
     ladderBox.getByRole('button', { name: 'Add a level from the workspace' }),
-    ladderBox.getByRole('button', { name: 'Project' }),
+    ladderBox.getByRole('radio', { name: 'Project' }),
   ];
   for (const control of held) assert.equal(await control.getAttribute('aria-disabled'), 'true', `${await control.getAttribute('aria-label') ?? await control.textContent()} is held`);
   assert.equal(await ladderBox.getByText(reason, { exact: true }).filter({ visible: true }).count(), 1, 'the lock\'s reason is said as text');

@@ -10011,7 +10011,6 @@
   "app.structure.ladder.chosen_collection": "Diese Sammlung hat ihre eigene Leiter gewählt. Die Leiter einer anderen Sammlung ändert sich nicht.",
   "app.structure.ladder.from_template_hub": "Die Leiter dieses Hubs stammt aus der Vorlage {template}. Die Leiter eines anderen Hubs ändert sich nicht.",
   "app.structure.ladder.from_preset": "Eine Voreinstellung",
-  "app.structure.ladder.preset_chosen": "{preset}, gewählt",
   "app.structure.ladder.preset_brings": "{preset} bringt {levels}.",
   "app.structure.ladder.from_template": "Aus einer Vorlage",
   "app.structure.ladder.template_choose": "Vorlage wählen",

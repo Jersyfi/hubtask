@@ -9,7 +9,7 @@
 
   import { tick, untrack, type Snippet } from 'svelte';
 
-  import { Icon, IconButton, Input, LadderEditor, Menu, Select, SourceChip, Button, type IconName, type MenuItem, type Rung, type RungColumn } from '@hubtask/design-system/components';
+  import { FilterChips, Icon, IconButton, Input, LadderEditor, Menu, RadioItem, Select, SourceChip, Button, type IconName, type MenuItem, type Rung, type RungColumn } from '@hubtask/design-system/components';
   import { labelTokens } from '@hubtask/design-system';
   import type { ConfigTemplate, ConfigTemplateList, Container, EffectiveStructure, LadderLevel, Level, Preset } from '@hubtask/sync-engine';
 
@@ -174,6 +174,11 @@
       : undefined,
   );
 
+  function chooseStart(value: string) {
+    if (isLocked) return;
+    hasChosenStart = true;
+    start = value as Start;
+  }
   function startFrom(preset: Preset) {
     if (isLocked) return;
     hasChosenStart = true;
@@ -324,23 +329,29 @@
     <legend class="label">{t('app.structure.ladder.title')}</legend>
     <div class="cards">
       <div class="card" data-on={start === 'preset' ? '' : undefined}>
-        <label class="head">
-          <input class="dot" type="radio" name={`${startName}-start`} value="preset" checked={start === 'preset'} aria-disabled={isLocked ? 'true' : undefined} onchange={() => { hasChosenStart = true; start = 'preset'; }} />
-          <b>{t('app.structure.ladder.from_preset')}</b>
-        </label>
+        <span class="head">
+          <RadioItem name={`${startName}-start`} value="preset" label={t('app.structure.ladder.from_preset')} group={start} onchange={() => chooseStart('preset')} disabledReason={lockReason} />
+        </span>
         <span class="chips">
-          {#each builtIn as preset (presetValue(preset))}
-            {@const isChosen = start === 'preset' && startedFrom === presetValue(preset)}
-            <button type="button" class="chip" aria-pressed={isChosen} aria-label={isChosen ? t('app.structure.ladder.preset_chosen', { preset: presetName(preset) }) : undefined} aria-describedby={isChosen && presetBrings ? `${startName}-brings` : undefined} aria-disabled={isLocked ? 'true' : undefined} onclick={() => startFrom(preset)}>{presetName(preset)}</button>
-          {/each}
+          <FilterChips
+            label={t('app.structure.ladder.from_preset')}
+            size="sm"
+            chips={builtIn.map((preset) => ({
+              id: presetValue(preset),
+              label: presetName(preset),
+              ...(lockReason !== undefined ? { unavailableReason: lockReason } : {}),
+              ...(start === 'preset' && startedFrom === presetValue(preset) && presetBrings ? { describedBy: `${startName}-brings` } : {}),
+            }))}
+            selected={start === 'preset' && startedFrom ? [startedFrom] : []}
+            onchange={([chosen]) => { const preset = builtIn.find((each) => presetValue(each) === chosen); if (preset) startFrom(preset); }}
+          />
         </span>
         {#if presetBrings}<small id={`${startName}-brings`}>{presetBrings}</small>{/if}
       </div>
       <div class="card" data-on={start === 'template' ? '' : undefined}>
-        <label class="head">
-          <input class="dot" type="radio" name={`${startName}-start`} value="template" checked={start === 'template'} aria-disabled={isLocked ? 'true' : undefined} onchange={() => { hasChosenStart = true; start = 'template'; }} />
-          <b>{t('app.structure.ladder.from_template')}</b>
-        </label>
+        <span class="head">
+          <RadioItem name={`${startName}-start`} value="template" label={t('app.structure.ladder.from_template')} group={start} onchange={() => chooseStart('template')} disabledReason={lockReason} />
+        </span>
         <span class="pick">
           <Select
             label={t('app.structure.ladder.from_template')}
@@ -354,10 +365,9 @@
         </span>
       </div>
       <div class="card" data-on={start === 'levels' ? '' : undefined}>
-        <label class="head">
-          <input class="dot" type="radio" name={`${startName}-start`} value="levels" checked={start === 'levels'} aria-disabled={isLocked ? 'true' : undefined} onchange={() => { hasChosenStart = true; start = 'levels'; }} />
-          <b>{t('app.structure.ladder.from_levels')}</b>
-        </label>
+        <span class="head">
+          <RadioItem name={`${startName}-start`} value="levels" label={t('app.structure.ladder.from_levels')} group={start} onchange={() => chooseStart('levels')} disabledReason={lockReason} />
+        </span>
         <small>{t('app.structure.ladder.from_levels_about')}</small>
       </div>
     </div>
@@ -463,35 +473,10 @@
   }
   .card[data-on] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
   .card small { color: var(--text-secondary); font-size: var(--fs-075); padding-inline-start: var(--sp-300); }
-  .head { display: inline-flex; align-items: center; gap: var(--sp-150); cursor: pointer; }
+  .head { display: inline-flex; }
+  /* The card's name: the start it offers, read before what it holds. */
+  .head :global(label) { font-weight: var(--fw-semibold); }
   .chips, .pick { display: flex; flex-wrap: wrap; gap: var(--sp-050); padding-inline-start: var(--sp-300); }
-  .dot {
-    appearance: none;
-    flex: none;
-    inline-size: var(--sp-200);
-    block-size: var(--sp-200);
-    margin: 0;
-    border: var(--bw-thick) solid var(--border-default);
-    border-radius: var(--r-full);
-    background: var(--bg-surface);
-  }
-  .dot:checked { border-color: var(--accent-primary); border-width: var(--sp-050); }
-  .dot:focus-visible, .chip:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 0 var(--sp-100);
-    border: var(--bw-hairline) solid var(--border-subtle);
-    border-radius: var(--r-full);
-    background: var(--bg-surface);
-    color: var(--text-secondary);
-    font: inherit;
-    font-size: var(--fs-065);
-    line-height: var(--lh-tight);
-    min-block-size: var(--sp-250);
-    cursor: pointer;
-  }
-  .chip[aria-pressed='true'] { border-color: var(--accent-primary); color: var(--text-brand); font-weight: var(--fw-semibold); }
 
   .naming { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-150); max-inline-size: 48ch; }
 
