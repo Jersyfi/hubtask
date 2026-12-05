@@ -402,11 +402,11 @@ async function csvOf(store: BoardStore, what: What): Promise<Blob> {
 }
 
 /**
- * Saves the part in the format chosen; answers what it could not carry, which it also says. The
- * choice is kept on the device unless `isKept` is false: a PNG saved for a refused copy keeps none.
+ * Saves the part in the format chosen; answers what it could not carry, which it also says. `kept`
+ * is the choice kept on the device for next time; a PNG saved for a refused copy keeps none.
  */
-export async function exportBoard(store: BoardStore, choice: Choice, { isKept = true } = {}): Promise<Left | undefined> {
-  if (isKept) keepChoice(choice);
+export async function exportBoard(store: BoardStore, choice: Choice, { kept }: { kept?: Choice } = {}): Promise<Left | undefined> {
+  if (kept) keepChoice(kept);
   const title = store.board.title;
   try {
     if (choice.format === 'package') {

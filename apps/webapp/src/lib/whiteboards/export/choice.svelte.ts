@@ -10,6 +10,7 @@
 
 import type { BoardStore } from '../store/BoardStore.svelte.ts';
 import { copyPicture, exportBoard, formatsUnavailable, keptChoice, unavailable, whatOf, type Background, type Choice, type Format, type Left, type Scale, type What } from './exports.ts';
+import { sureChoice } from './sure.ts';
 
 /** What is chosen on the board, so a part picked in the pane holds until the board's choice changes. */
 const boardChoice = (store: BoardStore) => `${store.chosen?.id ?? ''}|${store.selected.join(',')}`;
@@ -80,13 +81,13 @@ export class Exporting {
    * let go); the format as chosen, or a picture where it cannot be made now (a version looked at).
    */
   get sure(): Choice {
-    const choice = this.choice;
-    const part = unavailable(this.#store)[choice.what] ? { ...choice, what: 'board' as const } : choice;
-    return formatsUnavailable(this.#store)[part.format] ? { ...part, format: 'png' } : part;
+    return sureChoice(this.choice, unavailable(this.#store), formatsUnavailable(this.#store)).made;
   }
 
+  /** Exports as sure, and keeps the person's own choice, not the fallback (`sureChoice`). */
   save(): Promise<void> {
-    return this.#run(this.sure, true);
+    const { made, kept } = sureChoice(this.choice, unavailable(this.#store), formatsUnavailable(this.#store));
+    return this.#run(made, kept);
   }
 
   /** Copies the part as a PNG; where the clipboard refuses, its toast saves the same PNG as an export, keeping no choice (§9.6). */
@@ -95,16 +96,16 @@ export class Exporting {
     const choice: Choice = { ...this.sure, format: 'png' };
     const exports = this.#exports;
     const run = ++exports.runs;
-    copyPicture(this.#store, choice, (left) => (exports.said = { run, left }), () => void this.#run(choice, false));
+    copyPicture(this.#store, choice, (left) => (exports.said = { run, left }), () => void this.#run(choice, undefined));
   }
 
-  async #run(choice: Choice, isKept: boolean): Promise<void> {
+  async #run(choice: Choice, kept: Choice | undefined): Promise<void> {
     const exports = this.#exports;
     if (exports.isBusy) return;
     exports.isBusy = true;
     const run = ++exports.runs;
     try {
-      exports.said = { run, left: await exportBoard(this.#store, choice, { isKept }) };
+      exports.said = { run, left: await exportBoard(this.#store, choice, { kept }) };
     } finally {
       exports.isBusy = false;
     }
