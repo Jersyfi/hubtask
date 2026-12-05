@@ -45,6 +45,7 @@
   import { HANDLE_SIDE, boardSide, draftOf } from '../tools/ends.ts';
   import type { CommandEffect, PointerInfo, Step, World } from '../tools/types.ts';
   import BoardSvg from './BoardSvg.svelte';
+  import { cardOfPaste } from '../cards.ts';
   import { Layouts, measurer } from './measure.ts';
   import { drawnTable, type RenderContext } from './render/context.ts';
 
@@ -451,6 +452,13 @@
       return;
     }
     const plain = event.clipboardData?.getData('text/plain') ?? '';
+    // One Hubtask address alone becomes its card (§8.7, P-19).
+    const card = cardOfPaste(plain, location.origin);
+    if (card) {
+      event.preventDefault();
+      store.putCard(card);
+      return;
+    }
     const what = readCopied(plain);
     if (!what) {
       const values = clipboardValues(event.clipboardData?.getData('text/html') ?? '', plain);
@@ -590,7 +598,7 @@
     fileName: (id) => media.fileNameOf(id),
     firstPage: (id) => store.firstPages[id],
     fileLine: (id) => store.fileLineOf(id),
-    openEntry: (id) => store.openEntry(id),
+    openCard: (e) => store.openCard(e),
     tick: (e) => void store.tick(e),
     openFile: (id) => store.openFile(id),
   };

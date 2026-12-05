@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import {
   BOARD_COLOURS,
   SWATCH_COLOURS,
-  backlinkHref, chipLabel, linkAddress, placeCarried, boardFileName, boardInWords, cardEntries, clockOf, lengthOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
+  backlinkHref, chipLabel, linkAddress, placeCarried, boardFileName, boardInWords, chipEntries, clockOf, lengthOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
   openToYou, sceneChange, threadsOf, voterKey,
 } from './whiteboards.ts';
 
@@ -48,9 +48,10 @@ test('an export is saved under the board title, and a native document is read ba
   assert.equal(readNative('not json'), undefined);
 });
 
-test('the entries a board draws are asked for once each', () => {
-  const card = (id: string, entry: string) => ({ id, kind: 'CARD' as const, x: 0, y: 0, width: 1, height: 1, target: { kind: 'ENTRY' as const, id: entry } });
-  assert.deepEqual(cardEntries([card('a', 'e1'), card('b', 'e1'), card('c', 'e2')]), ['e1', 'e2']);
+test('the entries a note names as chips are read from their addresses', () => {
+  const words = (text: string) => ({ id: 'w', kind: 'STICKY' as const, x: 0, y: 0, width: 1, height: 1, text });
+  assert.deepEqual(chipEntries(words('[TAMA-1](hubtask:entry/01A0E2E0-0000-7000-8000-00000000E0F1) and [x](hubtask:page/01a0e2e0-0000-7000-8000-00000000e0f2)')), ['01a0e2e0-0000-7000-8000-00000000e0f1']);
+  assert.deepEqual(chipEntries(words('no chip')), []);
 });
 
 test('a frame made entries turns the sticky notes with words inside it (UC-CNV-02 check 7)', () => {

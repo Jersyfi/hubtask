@@ -26,6 +26,7 @@
   import TextSize from './TextSize.svelte';
   import { ALIGN_GLYPHS } from './textbar.ts';
   import { hasMark } from '../store/marks.ts';
+  import { cardKind } from '../cards.ts';
 
   interface Props {
     store: BoardStore;
@@ -173,6 +174,8 @@
     if (out.length > 0 && acts[0]) acts[0] = { ...acts[0], hasSeparatorBefore: true };
     return [...out, ...acts];
   }
+  /** A card's open act names what it opens: the entry, or the page or board by its title. */
+  const cardOpenLabel = $derived(chosen?.kind === 'CARD' && cardKind(chosen) !== 'ENTRY' ? t('app.whiteboards.card_open', { title: store.cardOf(chosen)?.title ?? '' }) : t('app.whiteboards.card_open_entry'));
   const LABELS: Record<string, string> = {
     colour: 'app.whiteboards.colour', 'shape.fill': 'app.whiteboards.colour', 'text.size': 'app.whiteboards.size',
     'text.bold': 'app.whiteboards.text_bold', 'text.italic': 'app.whiteboards.text_italic', 'text.list': 'app.whiteboards.text_list', 'shape.outline': 'app.whiteboards.shape',
@@ -349,10 +352,10 @@
     {:else if id === 'task.make'}
       <Button size="sm" disabledReason={waits} tone="subtle" icon="square-check" onclick={() => (store.isMakingTask = true)}>{taskWordsNow}</Button>
     {:else if (id === 'file.open' || id === 'card.open') && isFoot}
-      <IconButton size="sm" icon="external-link" label={t(id === 'file.open' ? 'app.whiteboards.file_open_button' : 'app.whiteboards.card_open_entry')} onclick={() => run(id)} />
+      <IconButton size="sm" icon="external-link" label={(id === 'file.open' ? t('app.whiteboards.file_open_button') : cardOpenLabel)} onclick={() => run(id)} />
     {:else if id === 'file.open' || id === 'card.open'}
       <!-- The scene's word alone; the name keeps the object it opens, beginning with that word. -->
-      <Button size="sm" tone="subtle" icon="external-link" aria-label={t(id === 'file.open' ? 'app.whiteboards.file_open_button' : 'app.whiteboards.card_open_entry')} onclick={() => run(id)}>{t('app.whiteboards.open')}</Button>
+      <Button size="sm" tone="subtle" icon="external-link" aria-label={(id === 'file.open' ? t('app.whiteboards.file_open_button') : cardOpenLabel)} onclick={() => run(id)}>{t('app.whiteboards.open')}</Button>
     {:else if id === 'link.address' && isFoot}
       <IconButton size="sm" disabledReason={waits} icon="link" label={t('app.whiteboards.link_address')} onclick={() => run(id)} />
     {:else if id === 'link.address'}

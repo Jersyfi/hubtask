@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import type { Element } from '@hubtask/whiteboard';
+
+import { cardOfPaste, cardPath, cardReferences, joinedEntries } from './cards.ts';
+
+const ORIGIN = 'https://acme.example.org';
+const ID = '01a0e2e0-0000-7000-8000-00000000AB01';
+const id = ID.toLowerCase();
+
+test('a pasted address alone becomes the card of its entry, page or board; a frame is kept for a board only (UC-CNV-02 check 11)', () => {
+  const cases: [string, ReturnType<typeof cardOfPaste>][] = [
+    [`hubtask:entry/${ID}`, { kind: 'ENTRY', id }],
+    [`hubtask:page/${ID}`, { kind: 'PAGE', id }],
+    [`hubtask:whiteboard/${ID}#q1`, { kind: 'WHITEBOARD', id, anchor: 'q1' }],
+    [`  hubtask:whiteboard/${ID}\n`, { kind: 'WHITEBOARD', id }],
+    [`${ORIGIN}/items/${ID}`, { kind: 'ENTRY', id }],
+    [`${ORIGIN}/pages/${ID}#heading`, { kind: 'PAGE', id }],
+    [`${ORIGIN}/whiteboards/${ID}#frame_2`, { kind: 'WHITEBOARD', id, anchor: 'frame_2' }],
+    [`${ORIGIN}/whiteboards/${ID}/`, { kind: 'WHITEBOARD', id }],
+    // Not one address of this installation: no card.
+    [`see hubtask:entry/${ID}`, undefined],
+    [`hubtask:hub/${ID}`, undefined],
+    [`hubtask:entry/not-an-id`, undefined],
+    [`https://elsewhere.example.org/items/${ID}`, undefined],
+    [`${ORIGIN}/items/${ID}/links`, undefined],
+    [`${ORIGIN}/collections/${ID}`, undefined],
+    ['', undefined],
+  ];
+  for (const [text, want] of cases) assert.deepEqual(cardOfPaste(text, ORIGIN), want, text);
+});
+
+const card = (eid: string, kind: string, target: string, anchor?: string): Element =>
+  ({ id: eid, kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind, id: target, ...(anchor ? { anchor } : {}) } });
+
+test('a card leads to its entry, its page, or its board on the frame it names', () => {
+  assert.equal(cardPath(card('a', 'ENTRY', 'e1')), '/items/e1');
+  assert.equal(cardPath(card('b', 'PAGE', 'p1')), '/pages/p1');
+  assert.equal(cardPath(card('c', 'WHITEBOARD', 'b1', 'f2')), '/whiteboards/b1#f2');
+  assert.equal(cardPath(card('d', 'WHITEBOARD', 'b1')), '/whiteboards/b1');
+});
+
+test('the cards and the words name what is resolved, once each and of its kind', () => {
+  const words = { id: 'w', kind: 'STICKY', x: 0, y: 0, width: 1, height: 1, text: 'x' } as Element;
+  const refs = cardReferences([card('a', 'ENTRY', 'E1'), card('b', 'PAGE', 'p1'), card('c', 'WHITEBOARD', 'b1'), card('d', 'ENTRY', 'e1'), words],
+    (e) => (e.id === 'w' ? ['e2', 'p1'] : []));
+  assert.deepEqual(refs, [{ kind: 'ENTRY', id: 'e1' }, { kind: 'PAGE', id: 'p1' }, { kind: 'WHITEBOARD', id: 'b1' }, { kind: 'ENTRY', id: 'e2' }]);
+});
+
+test('only a connector between two entry cards joins two entries, start to end (UC-CNV-02 check 13)', () => {
+  const byId = new Map<string, Element>([
+    ['a', card('a', 'ENTRY', 'E1')], ['b', card('b', 'ENTRY', 'e2')], ['p', card('p', 'PAGE', 'p1')],
+    ['n', { id: 'n', kind: 'STICKY', x: 0, y: 0, width: 1, height: 1 }], ['s', card('s', 'ENTRY', 'e1')],
+  ]);
+  const line = (from: string | undefined, to: string | undefined) => ({ id: 'l', kind: 'CONNECTOR', x: 0, y: 0, width: 1, height: 1, from, to }) as Element;
+  assert.deepEqual(joinedEntries(line('a', 'b'), byId), { start: 'e1', end: 'e2' });
+  assert.deepEqual(joinedEntries(line('b', 'a'), byId), { start: 'e2', end: 'e1' });
+  assert.equal(joinedEntries(line('a', 'p'), byId), undefined, 'a page is no entry');
+  assert.equal(joinedEntries(line('a', 'n'), byId), undefined, 'a note is no entry');
+  assert.equal(joinedEntries(line('a', undefined), byId), undefined, 'a free end joins nothing');
+  assert.equal(joinedEntries(line('a', 's'), byId), undefined, 'an entry does not wait for itself');
+});

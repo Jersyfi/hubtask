@@ -36,12 +36,14 @@ import { engine } from '../../data/engine.ts';
 import { items } from '../../data/items.svelte.ts';
 import { live as stream } from '../../data/live.svelte.ts';
 import { isLiveUnreachable } from '../../data/liveunreachable.ts';
-import { resolveRequest } from '../../data/links.svelte.ts';
+import { links, resolveRequest } from '../../data/links.svelte.ts';
+import { holds, roleOrder } from '../../data/capability.svelte.ts';
+import { people } from '../../data/people.svelte.ts';
 import { media } from '../../data/media.svelte.ts';
 import { unsentDocuments } from '../../data/unsentdocs.ts';
 import { liveKeeper } from '../../data/unsentkeeper.ts';
 import { manifest } from '../../data/capabilities.svelte.ts';
-import { BOARD_COLOURS, cardEntries, chipLabel, entryOfNote, linkAddress, pinOf, placeCarried, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
+import { BOARD_COLOURS, chipEntries, chipLabel, entryOfNote, linkAddress, pinOf, placeCarried, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
 import type { WhiteboardConversion } from '@hubtask/sync-engine';
 import { toast, type ToastHandle } from '../../frame/toasts.svelte.ts';
 import { hasMark, withMark } from './marks.ts';
@@ -59,6 +61,7 @@ import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
+import { CARD_SIZES, cardKind, cardPath, cardReferences, joinedEntries, type CardTarget } from '../cards.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
@@ -214,6 +217,8 @@ export class BoardStore {
   /** The template dialog, open; the entry picker; the web link's dialog with its address and its place. */
   isTemplating = $state(false);
   isPickingEntry = $state(false);
+  /** *Page or whiteboard*: its dialog open (§8.7). */
+  isPickingCard = $state(false);
   /** *Insert* › *Emoji*'s picker, open. */
   isPickingEmoji = $state(false);
   /** *Insert* › *Import …*'s dialog, open (§9.1). */
@@ -1102,9 +1107,14 @@ export class BoardStore {
     return e.target ? this.cards.get(e.target.id.toLowerCase()) : undefined;
   }
 
-  async resolveCards(ids: string[]): Promise<void> {
+  /** What the board's cards and chips name, to be resolved: entries, pages and boards (§8.7). */
+  references(): { kind: CardTarget['kind']; id: string }[] {
+    return cardReferences(this.elements, chipEntries);
+  }
+
+  async resolveCards(refs: readonly { kind: CardTarget['kind']; id: string }[]): Promise<void> {
     const mine = (this.#resolving += 1);
-    const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(ids.map((id) => ({ kind: 'ENTRY' as const, id }))));
+    const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(refs));
     if (mine !== this.#resolving || state.status !== 'ready') return;
     this.cards = new Map(state.data.data.map((target) => [target.id.toLowerCase(), target]));
     this.namesEpoch += 1;
@@ -1119,10 +1129,11 @@ export class BoardStore {
   /** Ticks a card's entry, or opens it again. */
   async tick(e: Element): Promise<void> {
     const target = this.cardOf(e);
-    if (!target?.available || !e.target) return;
+    // Only an entry is done or not; a page's or a board's card has no tick.
+    if (!target?.available || !e.target || cardKind(e) !== 'ENTRY') return;
     try {
       await items.setCompleted(e.target.id, !target.completed, crypto.randomUUID());
-      await this.resolveCards(cardEntries(this.elements));
+      await this.resolveCards(this.references());
     } catch (error) {
       toast.show({ text: t('app.whiteboards.card_failed', { reason: renderProblem(error as never, messages).message }), tone: 'danger' });
     }
@@ -2030,14 +2041,10 @@ export class BoardStore {
 
   // --- What the bar and the keys do to the chosen objects (W-4) ------------------------------------
 
-  /** Opens a card's entry, which is what its ↗ does for a pointer. */
+  /** Opens what a card names: its entry, its page, or its board on the frame it names. */
   openCard(e: Element): void {
-    const target = this.cardOf(e);
-    if (target?.available) this.#navigate(`/items/${target.id}`);
-  }
-
-  openEntry(id: string): void {
-    this.#navigate(`/items/${id}`);
+    const path = this.cardOf(e)?.available ? cardPath(e) : undefined;
+    if (path) this.#navigate(path);
   }
 
   /** Draws a connector between two objects, as dragging from one to the other does. */
@@ -2292,9 +2299,69 @@ export class BoardStore {
     if (this.put('TEXT', this.landing(), { text: emoji, text_size: EMOJI_SIZE, width: EMOJI_BOX, height: EMOJI_BOX }, true)) announcer.say(t('app.whiteboards.emoji_put', { emoji }));
   }
 
-  /** An entry's card where things land (§8.1, UC-CNV-02). */
-  putEntry(entry: { id: string } | undefined): void {
+  /** A card of an entry, a page or a board, put where things land (§8.1, §8.7, UC-CNV-02 checks 10, 11). */
+  putCard(target: CardTarget, at: Point = this.landing()): string | undefined {
+    const { width, height } = CARD_SIZES[target.kind];
+    const id = this.put('CARD', { x: at.x, y: at.y }, { target: { ...target }, width, height }, true);
+    if (id) announcer.say(t('app.whiteboards.card_put'));
+    return id;
+  }
+
+  /**
+   * Several entries' cards at once, side by side as one act's grid where things land, never on
+   * each other (§8.1, UC-CNV-02 check 12).
+   */
+  putEntries(entries: readonly { id: string }[]): void {
     this.isPickingEntry = false;
-    if (entry) this.put('CARD', this.landing(), { target: { kind: 'ENTRY', id: entry.id } }, true);
+    if (entries.length === 0 || this.isConnecting) return;
+    const at = this.landing();
+    const { width, height } = CARD_SIZES.ENTRY;
+    const made = entries.map((entry) => ({ id: elementId(), kind: 'CARD' as const, x: 0, y: 0, width, height, target: { kind: 'ENTRY', id: entry.id } }));
+    const centres = actGrid(made, at);
+    const cards = made.map((card, i) => ({ ...card, x: Math.round(centres[i]!.x - width / 2), y: Math.round(centres[i]!.y - height / 2) }));
+    this.putAll(cards, t('app.whiteboards.entries_put', { count: String(cards.length) }), true);
+  }
+
+  // --- A dependency between two entry cards (§11.6, UC-CNV-02 check 13) ---------------------------
+
+  /** The entries a chosen connector joins, resolved and available to the reader, or nothing. */
+  dependencyOf(c: Element | undefined): { start: ReferenceTarget; end: ReferenceTarget } | undefined {
+    const joined = c ? joinedEntries(c, this.byId) : undefined;
+    const start = joined ? this.cards.get(joined.start) : undefined;
+    const end = joined ? this.cards.get(joined.end) : undefined;
+    return start?.available && end?.available ? { start, end } : undefined;
+  }
+
+  /**
+   * Whether the reader may make the connector a dependency: they write the start's entry, read
+   * along its collection, and see the end's. Unknown while the role is out, and then not offered.
+   */
+  mayMakeDependency(c: Element | undefined): boolean {
+    const joined = this.dependencyOf(c);
+    if (!joined || !this.writable) return false;
+    const role = people.roleOf({ hubId: joined.start.hub_id ?? undefined, collectionId: joined.start.collection_id ?? undefined }, actor.account?.id, roleOrder());
+    return role !== undefined && holds(role ?? undefined, 'WRITE_ITEMS').status === 'permitted';
+  }
+
+  /** The path along which the start's role is read, while such a connector is chosen. */
+  get dependencyPath(): { hubId?: string; collectionId?: string } | undefined {
+    const start = this.dependencyOf(this.chosen)?.start;
+    return start ? { hubId: start.hub_id ?? undefined, collectionId: start.collection_id ?? undefined } : undefined;
+  }
+
+  /** Links the two entries, the end waiting for the start, and says so with *Undo*; the connector stays a line. */
+  async makeDependency(c: Element): Promise<void> {
+    const joined = this.dependencyOf(c);
+    if (!joined) return;
+    const names = { start: joined.start.key ?? joined.start.title ?? '', end: joined.end.key ?? joined.end.title ?? '' };
+    try {
+      const link = await links.draw(joined.start.id, joined.end.id, 'blocks');
+      toast.show({
+        text: t('app.whiteboards.dependency_made', names), tone: 'success',
+        undo: () => void links.remove(link).catch((error: unknown) => toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' })),
+      });
+    } catch (error) {
+      toast.show({ text: t('app.whiteboards.dependency_failed', { reason: renderProblem(error as never, messages).message }), tone: 'danger' });
+    }
   }
 }

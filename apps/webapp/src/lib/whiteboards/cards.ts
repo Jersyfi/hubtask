@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+/**
+ * Cards of an entry, a page or a board (the concept's §5.9, `specification.md` §2.5): what a pasted
+ * address becomes, the size each kind is put at, where a card leads, and which connector joins two
+ * entry cards (*Make it a dependency*, `specification-client.md` §11.6). Pure: the store asks.
+ */
+
+import { parseAddress } from '@hubtask/editor';
+import type { Element } from '@hubtask/whiteboard';
+
+export type CardKind = 'ENTRY' | 'PAGE' | 'WHITEBOARD';
+
+/** What a card names; only a board's card carries an anchor, a frame of it (`specification.md` §2.5). */
+export interface CardTarget {
+  kind: CardKind;
+  id: string;
+  anchor?: string;
+}
+
+const UUID = '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})';
+const PATHS: readonly [RegExp, CardKind][] = [
+  [new RegExp(`^/items/${UUID}/?$`, 'u'), 'ENTRY'],
+  [new RegExp(`^/pages/${UUID}/?$`, 'u'), 'PAGE'],
+  [new RegExp(`^/whiteboards/${UUID}/?$`, 'u'), 'WHITEBOARD'],
+];
+const SCHEMES: Readonly<Record<string, CardKind>> = { entry: 'ENTRY', page: 'PAGE', whiteboard: 'WHITEBOARD' };
+const FRAME = /^[A-Za-z0-9_-]{1,64}$/u;
+
+const target = (kind: CardKind, id: string, anchor: string | null | undefined): CardTarget =>
+  kind === 'WHITEBOARD' && anchor ? { kind, id: id.toLowerCase(), anchor } : { kind, id: id.toLowerCase() };
+
+/**
+ * The card a pasted text becomes, where it is only one address (`specification-client.md` §8.7):
+ * `hubtask:<entry|page|whiteboard>/<id>(#frame)` or this installation's own link to an entry, a
+ * page or a board. Anything else - words around it, another origin, another kind - is no card.
+ */
+export function cardOfPaste(text: string, origin: string): CardTarget | undefined {
+  const words = text.trim();
+  if (words === '' || /\s/u.test(words)) return undefined;
+  if (words.startsWith('hubtask:')) {
+    const ref = parseAddress(words);
+    const kind = ref ? SCHEMES[ref.kind] : undefined;
+    return ref && kind ? target(kind, ref.id, ref.anchor) : undefined;
+  }
+  let url: URL;
+  try { url = new URL(words); } catch { return undefined; }
+  if (url.origin !== origin) return undefined;
+  for (const [path, kind] of PATHS) {
+    const id = path.exec(url.pathname)?.[1];
+    if (!id) continue;
+    const frame = url.hash.slice(1);
+    return target(kind, id, FRAME.test(frame) ? frame : undefined);
+  }
+  return undefined;
+}
+
+/** The size a card is put at: an entry's holds key, title, status and tick; a page's one line; a board's two. */
+export const CARD_SIZES: Readonly<Record<CardKind, { width: number; height: number }>> = {
+  ENTRY: { width: 260, height: 112 },
+  PAGE: { width: 260, height: 52 },
+  WHITEBOARD: { width: 260, height: 76 },
+};
+
+/** The kind a card names; a card saved before pages and boards could be names an entry. */
+export const cardKind = (e: Element): CardKind => (e.target?.kind === 'PAGE' || e.target?.kind === 'WHITEBOARD' ? e.target.kind : 'ENTRY');
+
+/** Where a card leads: its entry, its page, or its board on the frame it names. */
+export function cardPath(e: Element): string | undefined {
+  if (!e.target) return undefined;
+  const kind = cardKind(e);
+  if (kind === 'PAGE') return `/pages/${e.target.id}`;
+  if (kind === 'WHITEBOARD') return `/whiteboards/${e.target.id}${e.target.anchor ? `#${e.target.anchor}` : ''}`;
+  return `/items/${e.target.id}`;
+}
+
+/** What a board's cards and words name, once each, to be resolved for the reader (P-19). */
+export function cardReferences(elements: readonly Element[], chipEntries: (e: Element) => readonly string[]): { kind: CardKind; id: string }[] {
+  const seen = new Map<string, CardKind>();
+  for (const e of elements) {
+    if (e.kind === 'CARD' && e.target) seen.set(e.target.id.toLowerCase(), cardKind(e));
+    for (const id of chipEntries(e)) if (!seen.has(id)) seen.set(id, 'ENTRY');
+  }
+  return [...seen].map(([id, kind]) => ({ kind, id }));
+}
+
+/**
+ * The two entries a connector joins, start and end, where both its ends are entry cards; *Make it
+ * a dependency* is offered on no other connector (UC-CNV-02 check 13).
+ */
+export function joinedEntries(connector: Element, byId: ReadonlyMap<string, Element>): { start: string; end: string } | undefined {
+  if (connector.kind !== 'CONNECTOR' || !connector.from || !connector.to) return undefined;
+  const from = byId.get(connector.from);
+  const to = byId.get(connector.to);
+  if (from?.kind !== 'CARD' || to?.kind !== 'CARD' || !from.target || !to.target) return undefined;
+  if (cardKind(from) !== 'ENTRY' || cardKind(to) !== 'ENTRY') return undefined;
+  const start = from.target.id.toLowerCase();
+  const end = to.target.id.toLowerCase();
+  return start === end ? undefined : { start, end };
+}

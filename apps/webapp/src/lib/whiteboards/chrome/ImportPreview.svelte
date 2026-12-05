@@ -71,7 +71,7 @@
     fileName: (id) => media.fileNameOf(id),
     firstPage: () => undefined,
     fileLine: () => '',
-    openEntry: () => {},
+    openCard: () => {},
     tick: () => {},
     openFile: () => {},
   };

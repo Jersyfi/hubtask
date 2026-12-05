@@ -72,7 +72,7 @@
             </li>
           {:else}
           <li class="row">
-            {#if card?.available && writable}
+            {#if card?.available && card.kind === 'ENTRY' && writable}
               <Checkbox label={card.title ?? ''} checked={card.completed ?? false} isLabelHidden onchange={() => ontick(e)} />
             {/if}
             <span class="kind">{t(`app.whiteboards.kind_${e.kind.toLowerCase()}`)}</span>

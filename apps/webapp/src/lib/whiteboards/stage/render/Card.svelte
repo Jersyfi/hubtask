@@ -1,28 +1,60 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // An entry's card, never a copy (P-19): key, title, person, status and tick, resolved for the reader.
+  // A card, never a copy (P-19), resolved for the reader: an entry's key, title, person, status and
+  // tick; a page's icon and title; a board's glyph, title and how many objects it holds - what
+  // `references:resolve` answers, and nothing more (`specification-client.md` §8.7).
+  import { DrawnIcon, tokenLength } from '@hubtask/design-system/components';
   import { lines, outlinePath, type Element } from '@hubtask/whiteboard';
 
   import { initialsOf } from '../../../data/grants.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
+  import { cardKind, cardPath } from '../../cards.ts';
 
   import type { RenderContext } from './context.ts';
 
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
   const target = $derived(ctx.card(e));
+  const kind = $derived(cardKind(e));
+  const tile = tokenLength('--sp-300');
+  const glyph = tokenLength('--fs-100');
+  /** A page's icon is its own character where it has one; else the pages' glyph. */
+  const pageIcon = $derived(kind === 'PAGE' && target?.icon ? target.icon : undefined);
 </script>
 
-<g class="card" class:chosen={ctx.chosen.has(e.id)} class:done={target?.completed}>
+<g class="card" class:chosen={ctx.chosen.has(e.id)} class:done={target?.completed} data-card-kind={kind.toLowerCase()} data-id={e.id}>
   <path d={outlinePath(e)} />
-  {#if target?.available}
+  {#if target?.available && kind !== 'ENTRY'}
+    <!-- A page's or a board's card: its tile, its title, and for a board how many objects it holds. -->
+    <rect class={`card-top ${kind === 'PAGE' ? 'pages' : 'boards'}`} x={e.x} y={e.y} width={e.width} height="3" />
+    <rect class={`card-tile ${kind === 'PAGE' ? 'pages' : 'boards'}`} x={e.x + 12} y={e.y + 14} width={tile} height={tile} rx="4" />
+    {#if pageIcon}
+      <text x={e.x + 12 + tile / 2} y={e.y + 14 + tile / 2 + 5} text-anchor="middle" class="card-emoji">{pageIcon}</text>
+    {:else}
+      <g transform={`translate(${e.x + 12 + tile / 2} ${e.y + 14 + tile / 2})`} class={`card-glyph ${kind === 'PAGE' ? 'pages' : 'boards'}`}><DrawnIcon name={kind === 'PAGE' ? 'book-open' : 'frame'} side="--fs-100" /></g>
+    {/if}
+    {#each lines(target.title ?? '', e.width - 24 - tile - 12 - glyph - 8, 14).slice(0, 1) as row, i (i)}
+      <text x={e.x + 20 + tile} y={e.y + 31} class="words title">{row}</text>
+    {/each}
+    {#if kind === 'WHITEBOARD'}
+      <text x={e.x + 20 + tile} y={e.y + 56} class="key count">{t('app.whiteboards.objects', { count: String(target.element_count ?? 0) })}</text>
+    {/if}
+    {#if ctx.isInteractive !== false}<a
+      href={cardPath(e)}
+      onpointerdown={(event) => event.stopPropagation()}
+      onclick={(event) => { event.preventDefault(); ctx.openCard(e); }}
+      aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}
+    ><g transform={`translate(${e.x + e.width - 12 - glyph / 2} ${e.y + 14 + tile / 2})`} class="open-mark"><rect x={-glyph / 2 - 4} y={-glyph / 2 - 4} width={glyph + 8} height={glyph + 8} class="open-hit" /><DrawnIcon name="external-link" side="--fs-100" /></g></a>{/if}
+  {:else if target?.available}
     {@const state = target.status_name ?? t(`app.whiteboards.card_state_${(target.status_category ?? (target.completed ? 'DONE' : 'TODO')).toLowerCase()}`)}
     {@const person = target.assignee_id ? ctx.personName(target.assignee_id) : ''}
-    <!-- A note made a task is that task, live: key, person, status and tick (W-6). The key opens it. -->
+    <!-- A note made a task is that task, live: key, person, status and tick (W-6). The key opens it; a
+         press on it starts no gesture, whose pointer capture would take the click. -->
     <rect class="card-top" x={e.x} y={e.y} width={e.width} height="3" />
     {#if ctx.isInteractive !== false}<a
-      href={`/items/${target.id}`}
-      onclick={(event) => { event.preventDefault(); ctx.openEntry(target.id); }}
+      href={cardPath(e)}
+      onpointerdown={(event) => event.stopPropagation()}
+      onclick={(event) => { event.preventDefault(); ctx.openCard(e); }}
       aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}
     ><text x={e.x + 12} y={e.y + 24} class="key open-key">{target.key ?? '↗'}</text></a>{:else}<text x={e.x + 12} y={e.y + 24} class="key">{target.key ?? ''}</text>{/if}
     {#each lines(target.title ?? '', e.width - 36, 14).slice(0, Math.max(1, Math.floor((e.height - 76) / 18))) as row, i (i)}

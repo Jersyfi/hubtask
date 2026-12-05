@@ -19,6 +19,7 @@ import { t } from '../i18n/i18n.svelte.ts';
 import { BOARD_SHORTCUTS, keyNameCode } from '../shortcuts.ts';
 import type { BoardStore } from './store/BoardStore.svelte.ts';
 import { copiedCount } from './store/cover.ts';
+import { cardKind } from './cards.ts';
 
 /**
  * An act's keys: its first way drawn, key by key, as the palette draws a row's key; every way in
@@ -110,13 +111,15 @@ function allActsOf(store: BoardStore): MenuItem[] {
     [
       ...(chosen && chosen.kind !== 'CARD' && chosen.kind !== 'STROKE' && chosen.kind !== 'LINK' && isKnown(chosen)
         ? [{ id: 'edit', label: t(chosen.kind === 'CONNECTOR' ? 'app.whiteboards.connector_label_edit' : 'app.whiteboards.edit_words'), icon: 'pencil' as const, shortcut: keys('edit') }] : []),
-      ...(chosen?.kind === 'CARD' && store.cardOf(chosen)?.available ? [{ id: 'open', label: t('app.whiteboards.card_open_entry'), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
+      ...(chosen?.kind === 'CARD' && store.cardOf(chosen)?.available ? [{ id: 'open', label: cardKind(chosen) === 'ENTRY' ? t('app.whiteboards.card_open_entry') : t('app.whiteboards.card_open', { title: store.cardOf(chosen)?.title ?? '' }), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
       ...(chosen?.kind === 'FILE' ? [{ id: 'file', label: t('app.whiteboards.file_open_button'), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
       ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
       // The twenty outlines are pictures in the bar's popover (L-8): the menu opens it rather than listing them.
       ...(chosen?.kind === 'SHAPE' ? [{ id: 'outline', label: t('app.whiteboards.outline_pick'), icon: 'shapes' as const }] : []),
       // Each route by its own glyph, the one the line takes ticked.
       ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: ROUTE_GLYPHS[each], isChecked: each === (chosen.route ?? 'STRAIGHT') })) : []),
+      // Between two entry cards, for whoever may write the start's entry (§11.6, UC-CNV-02 check 13).
+      ...(chosen?.kind === 'CONNECTOR' && store.mayMakeDependency(chosen) ? [dependencyAct(store, chosen)] : []),
       ...(chosen?.kind === 'CONNECTOR' ? [
         { id: 'sides.auto', label: t('app.whiteboards.connector_sides_auto'), icon: 'move-up-right' as const },
         { id: 'swap', label: t('app.whiteboards.connector_swap'), icon: 'move-up-right' as const },
@@ -205,6 +208,13 @@ export const ALIGN_ICONS = {
 } as const satisfies Record<Align, string>;
 export const DISTRIBUTE_ICONS = { x: 'align-horizontal-distribute-center', y: 'align-vertical-distribute-center' } as const;
 
+/** *Make it a dependency*, its description naming which entry blocks which. */
+function dependencyAct(store: BoardStore, connector: Element): MenuItem {
+  const joined = store.dependencyOf(connector);
+  const names = { start: joined?.start.key ?? joined?.start.title ?? '', end: joined?.end.key ?? joined?.end.title ?? '' };
+  return { id: 'dependency', label: t('app.whiteboards.dependency_make'), icon: 'git-branch', description: t('app.whiteboards.dependency_says', names) };
+}
+
 /** Runs an act of the list on what is chosen. */
 export function runAct(store: BoardStore, id: string): void {
   const one = store.chosen;
@@ -221,6 +231,7 @@ export function runAct(store: BoardStore, id: string): void {
   else if (id.startsWith('route:') && one) store.restyle({ route: id.slice(6) as Element['route'] });
   else if (id === 'sides.auto') store.restyle({ from_side: null, to_side: null });
   else if (id === 'swap' && one) store.swapEnds(one);
+  else if (id === 'dependency' && one) void store.makeDependency(one);
   else if (id.startsWith('tree:')) store.tidyTree(id.slice(5) as TreeDirection);
   else if (id === 'connect' || id === 'add' || id === 'address') { store.picking = id; store.pickedId = id === 'address' ? one?.url ?? '' : ''; }
   else if (id === 'group') store.group();

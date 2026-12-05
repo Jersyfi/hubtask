@@ -125,12 +125,9 @@ export function chipLabel(ref: Chip, entry: (id: string) => { available?: boolea
 /** A reference to an entry inside a board's words, drawn as its chip (`specification.md` §2.4). */
 const ENTRY_REFERENCE = /\(hubtask:entry\/([0-9a-fA-F-]{36})(?:#[A-Za-z0-9_-]{1,64})?\)/gu;
 
-/** The entries a board draws, once each: its cards' and those its words name as chips. */
-export function cardEntries(elements: readonly Element[]): string[] {
-  return [...new Set(elements.flatMap((e) => [
-    ...(e.kind === 'CARD' && e.target ? [e.target.id] : []),
-    ...(e.text?.includes('hubtask:entry/') ? [...e.text.matchAll(ENTRY_REFERENCE)].map((match) => (match[1] ?? '').toLowerCase()) : []),
-  ]))];
+/** The entries an object's words name as chips, lower-case. */
+export function chipEntries(e: Element): string[] {
+  return e.text?.includes('hubtask:entry/') ? [...e.text.matchAll(ENTRY_REFERENCE)].map((match) => (match[1] ?? '').toLowerCase()) : [];
 }
 
 /**

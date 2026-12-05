@@ -47,11 +47,12 @@
       ? [{ id: 'redo', label: t('app.whiteboards.redo'), icon: 'redo-2' as const, disabledReason: store.canRedo ? undefined : t('app.whiteboards.nothing_to_redo') }]
       : []),
     // Scene dock's order: what is made here, then what comes from Hubtask, then the emoji and a
-    // template, the import. *Page or whiteboard* comes with the page and board cards (§8 of the build plan).
+    // template, the import.
     { id: 'table', hasSeparatorBefore: foldedTools.length > 0, label: t('app.whiteboards.put_table'), icon: 'table' },
     { id: 'file', label: t('app.whiteboards.put_file'), icon: 'image', description: t('app.whiteboards.put_file_hint') },
     { id: 'tool:LINK', label: t('app.whiteboards.tool_link'), icon: 'link' },
     { id: 'entry', label: t('app.whiteboards.put_entry_short'), icon: 'square-check', description: t('app.whiteboards.put_entry_hint'), hasSeparatorBefore: true, groupHeading: t('app.whiteboards.insert_from_hubtask') },
+    { id: 'card', label: t('app.whiteboards.put_card'), icon: 'book-open' },
     { id: 'emoji', label: t('app.whiteboards.put_emoji'), icon: 'smile', hasSeparatorBefore: true },
     // Templates wait for a larger screen (§7 Whiteboard).
     ...(viewport.isCompact ? [] : [{ id: 'template', label: t('app.whiteboards.put_template'), icon: 'layout-template' as const }]),
@@ -68,6 +69,7 @@
     else if (id === 'table') store.pickTool('TABLE', false);
     else if (id === 'file') store.chooseFile();
     else if (id === 'entry') store.isPickingEntry = true;
+    else if (id === 'card') store.isPickingCard = true;
     else if (id === 'emoji') store.isPickingEmoji = true;
     else if (id === 'template') store.isTemplating = true;
     else if (id === 'import') store.isImporting = true;

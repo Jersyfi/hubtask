@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// Cards of an entry, a page and a board (UC-CNV-02 checks 10, 11, 12 and 13): a page's card with its
+// icon and title, a board's with its title and how many objects it holds and no frame's name, each
+// leading where it names; *Page or whiteboard* from *Insert*; a Hubtask address pasted alone made its
+// card; several entries put at once side by side; *Make it a dependency* between two entry cards,
+// made and undone, offered to no reader; the entry card's key opening it.
+//
+// The realtime socket is played by the test: an empty drawing and its state vector, so a writer
+// turns live and seeds the saved objects. Chromium only: what this asserts is the rendered board.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+import { sharedChromium } from './browser.mjs';
+
+import { serve } from './serve.mjs';
+import { ACCOUNT, COLLECTION, HUB, ITEMS, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+
+const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const served = await serve(DIST);
+test.after(() => served.close());
+
+const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000c0a1';
+const PAGE_ID = '01a0e2e0-0000-7000-8000-00000000c0a2';
+const OTHER_BOARD = '01a0e2e0-0000-7000-8000-00000000c0a3';
+const START = '01a0e2e0-0000-7000-8000-00000000c0e1';
+const END = '01a0e2e0-0000-7000-8000-00000000c0e2';
+const LINK_ID = '01a0e2e0-0000-7000-8000-00000000c011';
+
+const board = (elements, writable = true) => ({
+  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: elements.length, elements, writable, trashed_at: null,
+  scene_version: 2, scene_bytes: JSON.stringify(elements).length, file_count: 0,
+  created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
+});
+const entryTarget = (id, key, title) => ({
+  kind: 'ENTRY', id, anchor: null, available: true, title, key, number: 1, level: 'TASK', entry_type: 'task', completed: false,
+  archived: false, collection_id: COLLECTION.id, hub_id: HUB.id, assignee_id: null, status_name: 'To do', status_category: 'TODO', start_at: null, due_at: null,
+});
+const TARGETS = [
+  { kind: 'PAGE', id: PAGE_ID, anchor: null, available: true, title: 'Team rituals', icon: null, hub_id: HUB.id },
+  { kind: 'WHITEBOARD', id: OTHER_BOARD, anchor: null, available: true, title: 'Roadmap 2027', element_count: 38, hub_id: HUB.id },
+  entryTarget(START, 'TAMA-31', 'Move the UI tests to quarantine'),
+  entryTarget(END, 'TAMA-10', 'Offline orders'),
+];
+
+// The server's hand-out of a document it holds nothing of: an empty update, then its empty state
+// vector, which a writer answers and so turns live, seeding the saved scene.
+const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
+
+async function open(browser, { elements, writable = true, width = 1280, height = 860 }) {
+  const { page, context, failures } = await signedIn(browser, width, height);
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { for (const message of EMPTY_DRAWING) ws.send(message); });
+  const asked = [];
+  await context.unroute('**/api/v1/**');
+  await context.route('**/api/v1/**', (route) => {
+    const request = route.request();
+    const at = new URL(request.url()).pathname;
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') return route.fulfill({ json: board(request.postDataJSON().elements ?? elements, writable) });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board(elements, writable) });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (at.endsWith('/references:resolve')) {
+      const refs = request.postDataJSON().references;
+      asked.push(refs);
+      return route.fulfill({ json: { data: TARGETS.filter((target) => refs.some((ref) => ref.id === target.id && ref.kind === target.kind)) } });
+    }
+    if (at.endsWith('/api/v1/search')) return route.fulfill({ json: { data: ITEMS.slice(0, 3), page: { next_cursor: null, has_more: false } } });
+    if (at.endsWith(`/items/${START}/links`) && request.method() === 'POST') return route.fulfill({ status: 201, json: { id: LINK_ID, type: 'blocks', source_id: START, target_id: END, created_at: '2026-12-05T09:00:00Z' } });
+    if (at.endsWith(`/links/${LINK_ID}`) && request.method() === 'DELETE') return route.fulfill({ status: 204 });
+    if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    return stub(route);
+  });
+  await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  const canvas = page.getByRole('application');
+  await canvas.locator('[data-id]').first().waitFor({ timeout: 20_000 });
+  // Before its live document arrives a writer's board takes no change: a person acts once it says it is saved.
+  if (writable) await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  return { page, context, failures, canvas, asked };
+}
+
+/** Where a board point is on the screen, read from the canvas's viewBox. */
+async function screenOf(page, x, y) {
+  const canvas = page.getByRole('application');
+  const [vx, vy, vw, vh] = (await canvas.getAttribute('viewBox')).split(/\s+/).map(Number);
+  const area = await canvas.boundingBox();
+  return { x: area.x + ((x - vx) / vw) * area.width, y: area.y + ((y - vy) / vh) * area.height };
+}
+
+function saveWhere(page, accepts) {
+  return page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID) && accepts(request.postDataJSON().elements ?? []), { timeout: 15_000 });
+}
+
+const CARDS = [
+  { id: 'p1', kind: 'CARD', x: 0, y: 0, width: 260, height: 52, target: { kind: 'PAGE', id: PAGE_ID } },
+  { id: 'b1', kind: 'CARD', x: 320, y: 0, width: 260, height: 76, target: { kind: 'WHITEBOARD', id: OTHER_BOARD, anchor: 'q1' } },
+];
+
+test('chromium: a page\'s card shows its title and a board\'s its title and how many objects it holds, no frame\'s name; each leads where it names (UC-CNV-02 check 10)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas, asked } = await open(browser, { elements: CARDS });
+  t.after(() => context.close());
+  const pageCard = canvas.locator('g.card[data-id=p1]');
+  const boardCard = canvas.locator('g.card[data-id=b1]');
+  await boardCard.locator('text.count').waitFor({ timeout: 10_000 });
+  assert.deepEqual(asked.flat().map((ref) => ref.kind).sort(), ['PAGE', 'WHITEBOARD'], 'the cards were not resolved by their kinds');
+  assert.equal((await pageCard.locator('text.title').textContent()).trim(), 'Team rituals');
+  assert.equal(await pageCard.locator('text.count').count(), 0, 'a page\'s card counts objects');
+  assert.equal((await boardCard.locator('text.title').textContent()).trim(), 'Roadmap 2027');
+  assert.equal((await boardCard.locator('text.count').textContent()).trim(), '38 objects');
+  assert.doesNotMatch(await boardCard.textContent(), /q1/u, 'the board\'s card names a frame');
+  assert.equal(await pageCard.getByRole('link', { name: 'Open “Team rituals”' }).getAttribute('href'), `/pages/${PAGE_ID}`);
+  assert.equal(await boardCard.getByRole('link', { name: 'Open “Roadmap 2027”' }).getAttribute('href'), `/whiteboards/${OTHER_BOARD}#q1`);
+  // The open mark takes a click: it leads to the board on its frame.
+  await boardCard.getByRole('link', { name: 'Open “Roadmap 2027”' }).click();
+  await page.waitForFunction((path) => location.pathname + location.hash === path, `/whiteboards/${OTHER_BOARD}#q1`, { timeout: 10_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: *Page or whiteboard* in *Insert* puts a page\'s card; a Hubtask address pasted alone becomes its card (UC-CNV-02 checks 10 and 11)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note] });
+  t.after(() => context.close());
+  await page.route(`**/api/v1/hubs/${HUB.id}/pages`, (route) => route.fulfill({ json: { data: [{ id: PAGE_ID, hub_id: HUB.id, parent_id: null, title: 'Team rituals', icon: null, position: 'a0', created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1 }] } }));
+  await page.getByRole('button', { name: 'Insert' }).click();
+  await page.getByRole('menuitem', { name: 'Page or whiteboard' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Page or whiteboard' });
+  await dialog.getByRole('radio', { name: 'Team rituals' }).check();
+  const putPage = saveWhere(page, (elements) => elements.some((e) => e.kind === 'CARD' && e.target?.kind === 'PAGE'));
+  await dialog.getByRole('button', { name: 'Put it on the board' }).click();
+  const pageCard = (await putPage).postDataJSON().elements.find((e) => e.kind === 'CARD');
+  assert.deepEqual(pageCard.target, { kind: 'PAGE', id: PAGE_ID });
+  await canvas.locator(`g.card[data-id="${pageCard.id}"] text.title`).filter({ hasText: 'Team rituals' }).waitFor({ timeout: 10_000 });
+
+  // An address on its own, pasted on the board: the board's card, its frame kept as the anchor.
+  await canvas.focus();
+  const putBoard = saveWhere(page, (elements) => elements.some((e) => e.kind === 'CARD' && e.target?.kind === 'WHITEBOARD'));
+  await page.evaluate((address) => {
+    const transfer = new DataTransfer();
+    transfer.setData('text/plain', address);
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+  }, `hubtask:whiteboard/${OTHER_BOARD}#q1`);
+  const boardCard = (await putBoard).postDataJSON().elements.find((e) => e.kind === 'CARD' && e.target?.kind === 'WHITEBOARD');
+  assert.deepEqual(boardCard.target, { kind: 'WHITEBOARD', id: OTHER_BOARD, anchor: 'q1' });
+  await canvas.locator(`g.card[data-id="${boardCard.id}"] text.count`).filter({ hasText: '38 objects' }).waitFor({ timeout: 10_000 });
+  // Words around an address make notes, as any text does: no card.
+  const putNote = saveWhere(page, (elements) => elements.some((e) => e.kind === 'STICKY' && e.text?.startsWith('See ')));
+  await page.evaluate((address) => {
+    const transfer = new DataTransfer();
+    transfer.setData('text/plain', `See ${address}`);
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+  }, `hubtask:page/${PAGE_ID}`);
+  const saved = (await putNote).postDataJSON().elements;
+  assert.equal(saved.filter((e) => e.kind === 'CARD').length, 2, 'words around an address made a card');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: *Put entries* puts several ticked entries at once as cards side by side (UC-CNV-02 check 12)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note] });
+  t.after(() => context.close());
+  await page.getByRole('button', { name: 'Insert' }).click();
+  await page.getByRole('menuitem', { name: /^Entry/u }).click();
+  const dialog = page.getByRole('dialog', { name: 'Put entries' });
+  await dialog.getByRole('textbox', { name: 'Find an entry' }).fill('tiles');
+  await dialog.getByRole('checkbox', { name: ITEMS[0].title }).check();
+  await dialog.getByRole('checkbox', { name: ITEMS[2].title }).check();
+  await dialog.getByText('2 chosen').waitFor();
+  const put = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'CARD').length === 2);
+  await dialog.getByRole('button', { name: 'Put 2 entries' }).click();
+  const cards = (await put).postDataJSON().elements.filter((e) => e.kind === 'CARD');
+  assert.deepEqual(cards.map((e) => e.target.id), [ITEMS[0].id, ITEMS[2].id]);
+  const [a, b] = cards;
+  const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+  assert.ok(apart, `the cards lie on each other: ${JSON.stringify(cards.map((e) => [e.x, e.y]))}`);
+  assert.equal(a.y, b.y, 'two cards of one act do not stand side by side');
+  for (const card of cards) await canvas.locator(`g.card[data-id="${card.id}"]`).waitFor({ timeout: 10_000 });
+  assert.deepEqual(failures, []);
+});
+
+const JOINED = [
+  { id: 'a', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: START } },
+  { id: 'b', kind: 'CARD', x: 500, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: END } },
+  { id: 'l1', kind: 'CONNECTOR', from: 'a', to: 'b', route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 },
+];
+
+test('chromium: a connector between two entry cards makes a dependency and undoes it, and stays a line (UC-CNV-02 check 13)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: JOINED });
+  t.after(() => context.close());
+  await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
+  // The line between the two entries: its menu names which blocks which. (A line to a note offers
+  // none: `cards.test.ts`, "only a connector between two entry cards joins two entries".)
+  const between = await screenOf(page, 380, 56);
+  await page.mouse.click(between.x, between.y, { button: 'right' });
+  const act = page.getByRole('menuitem', { name: /Make it a dependency/u });
+  assert.match(await act.textContent(), /TAMA-31 blocks TAMA-10/u);
+  const made = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/items/${START}/links`));
+  await act.click();
+  assert.deepEqual((await made).postDataJSON(), { target_id: END, type: 'blocks' });
+  const toast = page.getByText('TAMA-31 blocks TAMA-10 now. The connector stays a line.').first();
+  await toast.waitFor({ timeout: 10_000 });
+  const undone = page.waitForRequest((request) => request.method() === 'DELETE' && request.url().endsWith(`/links/${LINK_ID}`));
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await undone;
+  // The connector stays a line: the board holds the same objects.
+  assert.equal(await canvas.locator('g.connector[data-id=l1]').count(), 1);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a reader is offered no dependency (UC-CNV-02 check 13)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: JOINED, writable: false });
+  t.after(() => context.close());
+  await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
+  const between = await screenOf(page, 380, 56);
+  await page.mouse.click(between.x, between.y, { button: 'right' });
+  assert.equal(await page.getByRole('menuitem', { name: /Make it a dependency/u }).count(), 0, 'a reader is offered a dependency');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a writer\'s press on an entry card\'s key opens the entry', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: JOINED });
+  t.after(() => context.close());
+  const key = canvas.locator('g.card[data-id=a] .open-key');
+  await key.waitFor({ timeout: 10_000 });
+  await key.click();
+  await page.waitForFunction((path) => location.pathname === path, `/items/${START}`, { timeout: 10_000 });
+  assert.deepEqual(failures, []);
+});

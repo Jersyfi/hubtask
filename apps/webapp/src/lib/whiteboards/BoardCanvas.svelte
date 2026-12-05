@@ -46,6 +46,7 @@
   import FramePager from './chrome/FramePager.svelte';
   import AddressDialog from './chrome/dialogs/AddressDialog.svelte';
   import ConnectDialog from './chrome/dialogs/ConnectDialog.svelte';
+  import CardDialog from './chrome/dialogs/CardDialog.svelte';
   import EntryDialog from './chrome/dialogs/EntryDialog.svelte';
   import RestoreDialog from './chrome/dialogs/RestoreDialog.svelte';
   import TemplateDialog from './chrome/dialogs/TemplateDialog.svelte';
@@ -69,7 +70,8 @@
   import { accounts } from '../data/accounts.svelte.ts';
   import { engine } from '../data/engine.ts';
   import { media } from '../data/media.svelte.ts';
-  import { boardCommentsPath, cardEntries, peerColour } from '../data/whiteboards.svelte.ts';
+  import { boardCommentsPath, peerColour } from '../data/whiteboards.svelte.ts';
+  import { people } from '../data/people.svelte.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
 
   interface Props {
@@ -165,11 +167,18 @@
 
   // --- Cards, resolved for the reader --------------------------------------------------------------
 
-  const entryIds = $derived(cardEntries(elements).join(','));
+  const referenced = $derived(JSON.stringify(store.references()));
   $effect(() => {
-    const ids = entryIds;
-    if (!ids) return;
-    untrack(() => void store.resolveCards(ids.split(',')));
+    const refs = JSON.parse(referenced) as ReturnType<BoardStore['references']>;
+    if (refs.length === 0) return;
+    untrack(() => void store.resolveCards(refs));
+  });
+
+  // *Make it a dependency* asks the reader's role along the start entry's path (§11.6): read while such a connector is chosen.
+  const dependencyPath = $derived(JSON.stringify(store.dependencyPath ?? null));
+  $effect(() => {
+    const path = JSON.parse(dependencyPath) as { hubId?: string; collectionId?: string } | null;
+    if (path) return untrack(() => people.open(path));
   });
 
   const makerIds = $derived([...new Set(store.makers.values())].sort().join(','));
@@ -287,6 +296,7 @@
 </div>
 
 {#if store.isPickingEntry}<EntryDialog {store} />{/if}
+{#if store.isPickingCard}<CardDialog {store} />{/if}
 {#if store.restoring && store.isRestoreAsked}<RestoreDialog {store} asked={store.restoring} />{/if}
 {#if store.isTemplating}<TemplateDialog {store} />{/if}
 {#if store.isPickingEmoji}<EmojiDialog {store} />{/if}

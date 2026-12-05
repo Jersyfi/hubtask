@@ -22,7 +22,8 @@
   import { formatFileSize } from '../i18n/bytes.ts';
   import { resolveRequest } from '../data/links.svelte.ts';
   import { resource } from '../data/resource.svelte.ts';
-  import { BOARD_COLOURS, boardInWords, boardPath, cardEntries, chipLabel, whiteboards } from '../data/whiteboards.svelte.ts';
+  import { cardReferences } from './cards.ts';
+  import { BOARD_COLOURS, boardInWords, boardPath, chipEntries, chipLabel, whiteboards } from '../data/whiteboards.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
   import { Layouts, measurer } from './stage/measure.ts';
@@ -102,12 +103,12 @@
     }
   });
 
-  const entryIds = $derived(cardEntries(elements).join(','));
+  const referenced = $derived(JSON.stringify(cardReferences(elements, chipEntries)));
   $effect(() => {
-    const ids = entryIds;
-    if (!ids) return;
+    const refs = JSON.parse(referenced) as ReturnType<typeof cardReferences>;
+    if (refs.length === 0) return;
     untrack(async () => {
-      const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(ids.split(',').map((id) => ({ kind: 'ENTRY' as const, id }))));
+      const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(refs));
       if (state.status === 'ready') cards = new Map(state.data.data.map((target) => [target.id.toLowerCase(), target]));
     });
   });
@@ -172,7 +173,7 @@
       const pages = firstPages[record.id]?.pages;
       return pages ? `${t('app.whiteboards.file_pages', { count: String(pages) })} · ${size}` : size;
     },
-    openEntry: () => {},
+    openCard: () => {},
     tick: () => {},
     openFile: () => {},
   };

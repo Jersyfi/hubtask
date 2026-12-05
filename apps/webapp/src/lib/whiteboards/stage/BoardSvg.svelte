@@ -192,7 +192,18 @@
     /* A card's quiet line lets a press through to the board, as the board's key marks do. */
     .card .key { fill: var(--text-subtle); font-family: inherit; font-size: var(--fs-075); line-height: 1; pointer-events: none; }
     .card .open { fill: var(--text-brand); font-size: var(--fs-100); }
-    .card .open-key { cursor: pointer; }
+    /* The key and the open mark lead where the card names; the rest of the card is pressed to choose it. */
+    .card .open-key { cursor: pointer; pointer-events: auto; }
+    .card .open-mark { color: var(--text-secondary); stroke-width: var(--bw-ring); cursor: pointer; }
+    .card .open-hit { fill: transparent; }
+    .card .card-tile.pages { fill: var(--product-pages-surface); }
+    .card .card-tile.boards { fill: var(--product-whiteboards-surface); }
+    .card .card-top.pages { fill: var(--product-pages-ink); }
+    .card .card-top.boards { fill: var(--product-whiteboards-ink); }
+    .card .card-glyph.pages { color: var(--product-pages-ink); stroke-width: var(--bw-ring); }
+    .card .card-glyph.boards { color: var(--product-whiteboards-ink); stroke-width: var(--bw-ring); }
+    .card .card-emoji { font-size: var(--fs-100); }
+    .card .title { font-weight: var(--fw-semibold); }
     .card .person circle { fill: var(--accent-primary-subtle); stroke: var(--bg-raised); }
     .card .person text { fill: var(--text-brand); font-size: var(--fs-065); font-weight: var(--fw-semibold); }
     .tick rect { fill: var(--bg-surface); stroke: var(--border-strong); }

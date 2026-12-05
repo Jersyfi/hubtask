@@ -59,7 +59,8 @@ export interface RenderContext {
   firstPage(recordId: string): FirstPage | undefined;
   /** A file card's second line: its pages where known, and its size. */
   fileLine(mediaId: string | undefined): string;
-  openEntry(id: string): void;
+  /** Opens what a card names: its entry, its page or its board. */
+  openCard(e: Element): void;
   tick(e: Element): void;
   openFile(mediaId: string | undefined): void;
 }
