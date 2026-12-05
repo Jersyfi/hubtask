@@ -220,7 +220,7 @@ attributes selected by a stylesheet, never as an inline `style`:
 [ADR-0028](../adr/ADR-0028-embedded-web-ui.md)'s `style-src 'self'` has no `'unsafe-inline'`, so a
 `style="gap: …"` is refused — silently, in production only. Every component inherits that.
 
-### Wave 1 — nothing works without these (≈ 25)
+### Wave 1 — nothing works without these (27)
 Icon · Button · IconButton · Input · CodeField · Textarea · Select · CreatableSelect · Checkbox · CheckboxGroup · MultiSelect · Radio · ChoiceCards · Switch ·
 Tooltip · HelpTip · Menu · Popover · Dialog · Toast · Banner · Avatar · AvatarGroup · Badge · Spinner ·
 ProgressBar · Kbd
@@ -263,7 +263,12 @@ creates; with matches the first is where the keyboard is. Enter in the open list
 submits the form; `Escape` closes the list, a second puts back what the field held, a third reaches
 the dialog. A new name shows a *New* badge and is made by the caller with its form, so a cancelled
 form leaves nothing. The caller's rule for a name stands under the field as the person types, and
-the create row then cannot be chosen.
+the create row then cannot be chosen. Text typed and left without a choice - Tab, a press elsewhere,
+the form's own button - is kept as the option it names or as the new name; a name the rule refuses
+stays typed beside its reason. An option with an empty value is the answer "none": the empty field
+shows its label as the placeholder, so typing starts a name. A click in the text moves the caret and
+keeps the list open; the chevron opens and closes it for a pointer. In both selects, a key that ends
+an input method's composition chooses nothing.
 
 `MultiSelect` is several of many, one option list in two presentations
 ([ADR-0110](../adr/ADR-0110-one-multi-select-two-presentations.md)). `inline` is visible ticks that
