@@ -598,6 +598,21 @@ test('chromium: before the live document arrives, a covered note shows its words
   const objects = writer.getByRole('application').locator('g.object');
   const count = await objects.count();
   await chooseNote(writer, 'c1');
+  // The chosen note's bar says it waits: its changing acts are unavailable, a comment is not.
+  const waitingBar = writer.locator('[data-board-bar]');
+  await waitingBar.getByRole('button', { name: 'Lock in place' }).waitFor({ timeout: 5_000 });
+  for (const name of ['Lock in place', /^Colour/u]) assert.equal(await waitingBar.getByRole('button', { name }).getAttribute('aria-disabled'), 'true', `${name} takes a change before the live document`);
+  assert.equal(await waitingBar.getByRole('button', { name: 'Comment', exact: true }).getAttribute('aria-disabled'), null, 'a comment waits for the live document');
+  // The object's menu says why once, at its head, and its changing acts are unavailable without a line each.
+  const at0 = await objects.and(writer.locator('[data-id=c1]')).boundingBox();
+  await writer.mouse.click(at0.x + at0.width / 2, at0.y + at0.height / 2, { button: 'right' });
+  const menu = writer.getByRole('menu');
+  await menu.waitFor({ timeout: 5_000 });
+  assert.equal(await menu.getByText('Connecting…').count(), 1, 'the menu repeats why it waits');
+  assert.equal((await menu.getByRole('menuitem').first().textContent()).trim(), 'Connecting…', 'the menu does not start with why it waits');
+  assert.equal(await menu.getByRole('menuitem', { name: 'Duplicate' }).getAttribute('aria-disabled'), 'true', 'Duplicate takes a change before the live document');
+  await writer.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached', timeout: 5_000 });
   await writer.keyboard.press('ControlOrMeta+d');
   const at = await objects.and(writer.locator('[data-id=c1]')).boundingBox();
   await writer.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
@@ -642,21 +657,6 @@ test('chromium: before the live document arrives, a covered note shows its words
   assert.equal(await coveredOn(maker).count(), 0, 'the maker sees their own note covered');
   // Once it has arrived the copy is put, covered as its original is, for the same maker.
   await chooseNote(writer, 'c1');
-  // The chosen note's bar says it waits: its changing acts are unavailable, a comment is not.
-  const waitingBar = writer.locator('[data-board-bar]');
-  await waitingBar.getByRole('button', { name: 'Lock in place' }).waitFor({ timeout: 5_000 });
-  for (const name of ['Lock in place', /^Colour/u]) assert.equal(await waitingBar.getByRole('button', { name }).getAttribute('aria-disabled'), 'true', `${name} takes a change before the live document`);
-  assert.equal(await waitingBar.getByRole('button', { name: 'Comment', exact: true }).getAttribute('aria-disabled'), null, 'a comment waits for the live document');
-  // The object's menu says why once, at its head, and its changing acts are unavailable without a line each.
-  const at0 = await objects.and(writer.locator('[data-id=c1]')).boundingBox();
-  await writer.mouse.click(at0.x + at0.width / 2, at0.y + at0.height / 2, { button: 'right' });
-  const menu = writer.getByRole('menu');
-  await menu.waitFor({ timeout: 5_000 });
-  assert.equal(await menu.getByText('Connecting…').count(), 1, 'the menu repeats why it waits');
-  assert.equal((await menu.getByRole('menuitem').first().textContent()).trim(), 'Connecting…', 'the menu does not start with why it waits');
-  assert.equal(await menu.getByRole('menuitem', { name: 'Duplicate' }).getAttribute('aria-disabled'), 'true', 'Duplicate takes a change before the live document');
-  await writer.keyboard.press('Escape');
-  await menu.waitFor({ state: 'detached', timeout: 5_000 });
   await writer.keyboard.press('ControlOrMeta+d');
   await writer.getByRole('application').locator('g.object.chosen:not([data-id=c1])').waitFor({ timeout: 10_000 });
   assert.equal(await objects.count(), count + 1);
