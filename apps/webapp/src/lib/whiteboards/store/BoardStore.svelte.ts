@@ -344,6 +344,8 @@ export class BoardStore {
   /** The board's comments; the thread open in the pane; whether resolved threads are shown. */
   comments = $state<WhiteboardComment[]>([]);
   openThread = $state<string | undefined>(undefined);
+  /** A thread the board's address asked for (`?comment=`), shown once its comments arrive. */
+  threadAsked = $state<string | undefined>(undefined);
   withResolved = $state(false);
   /** Where the comment tool was pressed: the next thread stands there. */
   commentAt = $state<Point | undefined>(undefined);
@@ -1270,10 +1272,14 @@ export class BoardStore {
 
   /** Brings a thread's place into the middle of the view, its object chosen; `stopFollowing` ends a follow. */
   showThread(comment: WhiteboardComment, stopFollowing: () => void): void {
-    const at = pinOf(comment, this.byId);
+    // The object's middle where it still stands, else the pin's place.
+    const object = comment.element_id ? this.byId.get(comment.element_id) : undefined;
+    const at = object ? { x: object.x + object.width / 2, y: object.y + object.height / 2 } : pinOf(comment, this.byId);
     stopFollowing();
+    // In the middle of the room the islands and the pane leave: on a phone above the sheet, never under it.
     const { view } = this;
-    this.view = { ...view, x: at.x - view.width / view.zoom / 2, y: at.y - view.height / view.zoom / 2 };
+    const room = this.room();
+    this.view = { ...view, x: at.x - (room.left + room.right) / 2 / view.zoom, y: at.y - (room.top + room.bottom) / 2 / view.zoom };
     if (comment.element_id && this.byId.has(comment.element_id)) this.choose([comment.element_id]);
   }
 

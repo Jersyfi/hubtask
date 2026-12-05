@@ -65,7 +65,8 @@
     if (isFitted || store.view.width <= 1 || store.view.height <= 1) return;
     untrack(() => {
       isFitted = true;
-      if (location.hash.length > 1) return;
+      // A thread asked for by the address opens the board on it, once the comments arrive (BoardCanvas).
+      if (location.hash.length > 1 || store.threadAsked) return;
       const first = viewport.isCompact ? elements.find((e) => e.kind === 'FRAME') : undefined;
       if (first) { store.view = fit(store.view, box(first)); return; }
       const all = bounds(elements);

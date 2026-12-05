@@ -14,7 +14,7 @@
   // **Votes and the timer** live in the live document beside the objects (`Facilitation`), never in
   // the saved scene; an anonymous session keeps each person's votes under a key their device minted.
 
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import { tokens } from '@hubtask/design-system';
   import type { MenuItem } from '@hubtask/design-system/components';
   import type { WhiteboardCommentList, WhiteboardRead } from '@hubtask/sync-engine';
@@ -99,6 +99,7 @@
   // One pane open at a time beside the canvas, closed until its control opens it; a thread asked for opens the comments.
   if (untrack(() => thread)) store.pane = 'comments';
   store.openThread = untrack(() => thread);
+  store.threadAsked = untrack(() => thread);
   const { writable, model, doc, session } = store;
   // The palette lists the board's commands that apply now and, with something chosen, the
   // selection's acts (§11.4); *Insert* and the board's menu add theirs where they are drawn.
@@ -211,6 +212,18 @@
         if (next.status === 'ready') store.comments = next.data.data;
       }),
     );
+  });
+
+  // The thread the address asked for, shown in the room the sheet or the pane leaves, once its
+  // comments and the stage's size are known (F-3's open item: at 390 it stood under the sheet).
+  $effect(() => {
+    const asked = store.threadAsked;
+    const comment = asked ? store.comments.find((each) => each.id === asked) : undefined;
+    if (!comment || store.view.width <= 1) return;
+    untrack(() => {
+      store.threadAsked = undefined;
+      void tick().then(() => store.showThread(comment, () => (presence.following = undefined)));
+    });
   });
 
   /** A row of the list shown on the surface: chosen, and the view fitted to it with room around. */

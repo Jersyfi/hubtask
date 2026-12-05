@@ -5,7 +5,9 @@
 // icon and title, a board's with its title and how many objects it holds and no frame's name, each
 // leading where it names; *Page or whiteboard* from *Insert*; a Hubtask address pasted alone made its
 // card; several entries put at once side by side; *Make it a dependency* between two entry cards,
-// made and undone, offered to no reader; the entry card's key opening it.
+// made and undone, offered to no reader; the entry card's key opening it. A comment rewritten in
+// place by its author (UC-CNV-09 check 7), and a thread asked for by the address shown above a
+// phone's sheet.
 //
 // The realtime socket is played by the test: an empty drawing and its state vector, so a writer
 // turns live and seeds the saved objects. Chromium only: what this asserts is the rendered board.
@@ -51,7 +53,7 @@ const TARGETS = [
 // vector, which a writer answers and so turns live, seeding the saved scene.
 const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
 
-async function open(browser, { elements, writable = true, width = 1280, height = 860 }) {
+async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], path = `/whiteboards/${BOARD_ID}` }) {
   const { page, context, failures } = await signedIn(browser, width, height);
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { for (const message of EMPTY_DRAWING) ws.send(message); });
   const asked = [];
@@ -61,7 +63,13 @@ async function open(browser, { elements, writable = true, width = 1280, height =
     const at = new URL(request.url()).pathname;
     if (at.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') return route.fulfill({ json: board(request.postDataJSON().elements ?? elements, writable) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board(elements, writable) });
-    if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: comments } });
+    const rewritten = /\/whiteboard-comments\/([^/]+)$/.exec(at);
+    if (rewritten && request.method() === 'PATCH') {
+      const at0 = comments.findIndex((each) => each.id === rewritten[1]);
+      comments[at0] = { ...comments[at0], ...request.postDataJSON(), edited_at: '2026-12-05T10:12:00Z', version: comments[at0].version + 1 };
+      return route.fulfill({ json: comments[at0] });
+    }
     if (at.endsWith('/references:resolve')) {
       const refs = request.postDataJSON().references;
       asked.push(refs);
@@ -74,12 +82,12 @@ async function open(browser, { elements, writable = true, width = 1280, height =
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     return stub(route);
   });
-  await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  await page.goto(`${served.origin}${path}`);
   const canvas = page.getByRole('application');
   await canvas.locator('[data-id]').first().waitFor({ timeout: 20_000 });
   // Before its live document arrives a writer's board takes no change: a person acts once it says it is saved.
   if (writable) await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
-  return { page, context, failures, canvas, asked };
+  return { page, context, failures, canvas, asked, comments };
 }
 
 /** Where a board point is on the screen, read from the canvas's viewBox. */
@@ -232,5 +240,60 @@ test('chromium: a writer\'s press on an entry card\'s key opens the entry', asyn
   await key.waitFor({ timeout: 10_000 });
   await key.click();
   await page.waitForFunction((path) => location.pathname === path, `/items/${START}`, { timeout: 10_000 });
+  assert.deepEqual(failures, []);
+});
+
+const comment = (id, extra = {}) => ({
+  id, whiteboard_id: BOARD_ID, parent_id: null, author_id: ACCOUNT.id, body: 'The flaky tests run at night now.', element_id: 'n1', x: 0, y: 0,
+  resolved: false, resolved_at: null, resolved_by: null, created_at: '2026-12-05T10:05:00Z', edited_at: null, deleted: false, version: 1, ...extra,
+});
+const THREAD = '01a0e2e0-0000-7000-8000-00000000c0c1';
+const REPLY = '01a0e2e0-0000-7000-8000-00000000c0c2';
+
+test('chromium: the author rewrites a comment in place; it then says it was edited, and another\'s comment offers no rewrite (UC-CNV-09 check 7)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const comments = [comment(THREAD), comment(REPLY, { parent_id: THREAD, author_id: OTHER.id, body: 'Which ones?', x: 0, y: 0, element_id: null })];
+  const { page, context, failures } = await open(browser, { elements: [note], comments, path: `/whiteboards/${BOARD_ID}?comment=${THREAD}` });
+  t.after(() => context.close());
+  const pane = page.locator('[data-board-side]');
+  const thread = pane.locator(`[data-board-thread="${THREAD}"]`);
+  await thread.getByText('The flaky tests run at night now.').waitFor({ timeout: 10_000 });
+  assert.equal(await thread.getByRole('button', { name: 'Edit' }).count(), 1, 'the author\'s own comment alone offers a rewrite');
+  await thread.getByRole('button', { name: 'Edit' }).click();
+  const field = thread.getByRole('textbox', { name: 'Edit' });
+  assert.equal(await field.inputValue(), 'The flaky tests run at night now.');
+  await field.fill('The flaky tests run in a lane of their own at night.');
+  const sent = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/whiteboard-comments/${THREAD}`));
+  await thread.getByRole('button', { name: 'Save' }).click();
+  const request = await sent;
+  assert.deepEqual(request.postDataJSON(), { body: 'The flaky tests run in a lane of their own at night.' });
+  assert.equal(request.headers()['if-match'], '"1"');
+  await thread.getByText('The flaky tests run in a lane of their own at night.').waitFor({ timeout: 10_000 });
+  await thread.getByText('edited').waitFor({ timeout: 10_000 });
+  assert.equal(await thread.getByRole('textbox', { name: 'Edit' }).count(), 0, 'the field stays open after the save');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: at 390 a thread asked for by the address opens with its note above the sheet, on a board whose first frame lies elsewhere', async (t) => {
+  const browser = await sharedChromium(t);
+  // A phone opens on the first frame (an import brings frames): the commented note lies far from it.
+  const elements = [
+    { id: 'f1', kind: 'FRAME', x: -2000, y: -1200, width: 800, height: 600, text: 'Imported' },
+    { id: 'n1', kind: 'STICKY', x: 1400, y: 900, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' },
+  ];
+  const { page, context, failures, canvas } = await open(browser, { elements, comments: [comment(THREAD)], path: `/whiteboards/${BOARD_ID}?comment=${THREAD}`, width: 390, height: 800 });
+  t.after(() => context.close());
+  const sheet = page.locator('[data-board-side]');
+  await sheet.locator(`[data-board-thread="${THREAD}"]`).waitFor({ timeout: 10_000 });
+  const note = canvas.locator('g.object[data-id=n1]');
+  await page.waitForFunction(() => {
+    const at = document.querySelector('[role="application"] g.object[data-id="n1"]')?.getBoundingClientRect();
+    const top = document.querySelector('[data-board-side]')?.getBoundingClientRect().top ?? 0;
+    return !!at && at.left >= 0 && at.right <= window.innerWidth && at.top >= 0 && at.bottom <= top;
+  }, null, { timeout: 10_000 }).catch(() => {});
+  const [shown, sheetTop] = [await note.boundingBox(), (await sheet.boundingBox()).y];
+  assert.ok(shown.x >= 0 && shown.x + shown.width <= 390, `the note stands off the screen: x ${Math.round(shown.x)}`);
+  assert.ok(shown.y >= 0 && shown.y + shown.height <= sheetTop, `the note stands under the sheet: ${Math.round(shown.y)}-${Math.round(shown.y + shown.height)} against ${Math.round(sheetTop)}`);
   assert.deepEqual(failures, []);
 });

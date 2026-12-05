@@ -4,7 +4,8 @@
   // A board's comments beside the canvas (UC-CNV-09): the threads with their replies, each pinned to
   // an object or a place, a new one pinned at the chosen object or the middle of the view. A person
   // is named by choosing them; the words carry their address and draw their name. Whoever may draw
-  // resolves a thread; only its author takes a comment back. A reader reads them and writes none.
+  // resolves a thread; only its author rewrites a comment in place or takes it back. A reader reads
+  // them and writes none.
 
   import { untrack } from 'svelte';
   import { Avatar, Button, IconButton, Inline, Stack, Switch, Textarea } from '@hubtask/design-system/components';
@@ -41,6 +42,9 @@
   let replyDraft = $state('');
   let naming = $state('');
   let namingReply = $state('');
+  /** The comment its author rewrites in place, and its words while they do (UC-CNV-09 check 7). */
+  let rewriting = $state<string | undefined>(undefined);
+  let rewriteDraft = $state('');
 
   $effect(() => {
     const ids = comments.map((each) => each.author_id);
@@ -90,6 +94,15 @@
     }
   }
 
+  async function rewrite(comment: WhiteboardComment) {
+    const body = rewriteDraft.trim();
+    if (body === '') return;
+    if (body === comment.body.trim() || await act(() => whiteboards.changeComment(comment, { body }))) {
+      rewriting = undefined;
+      rewriteDraft = '';
+    }
+  }
+
   const nameOf = (id: string | null) => (id ? (accounts.nameOf(id) ?? t('app.people.unnamed')) : t('app.people.unnamed'));
 </script>
 
@@ -104,7 +117,17 @@
           <div class="comment" class:reply={comment.parent_id !== null}>
             <Avatar name={nameOf(comment.author_id)} size="sm" />
             <div class="body">
-              <p class="meta"><strong class="name">{nameOf(comment.author_id)}</strong> <span title={formatDateTime(comment.created_at, messages.locale)}>{formatRelative(comment.created_at, messages.locale)}</span></p>
+              <p class="meta"><strong class="name">{nameOf(comment.author_id)}</strong> <span title={formatDateTime(comment.created_at, messages.locale)}>{formatRelative(comment.created_at, messages.locale)}</span>{#if comment.edited_at && !comment.deleted}<span title={formatDateTime(comment.edited_at, messages.locale)}> · {t('app.whiteboards.comment_edited')}</span>{/if}</p>
+              {#if rewriting === comment.id}
+                <!-- The author's field takes the comment's place, *Cancel* and *Save* under it (scene comments). -->
+                <Stack gap="050">
+                  <Textarea label={t('app.whiteboards.comment_rewrite')} isLabelHidden rows={3} bind:value={rewriteDraft} data-board-rewrite />
+                  <Inline gap="050" justify="end">
+                    <Button size="sm" tone="subtle" onclick={() => { rewriting = undefined; rewriteDraft = ''; }}>{t('app.links.cancel')}</Button>
+                    <Button size="sm" tone="primary" disabledReason={rewriteDraft.trim() === '' ? t('app.whiteboards.comment_needs_words') : undefined} onclick={() => void rewrite(comment)}>{t('app.whiteboards.comment_save')}</Button>
+                  </Inline>
+                </Stack>
+              {:else}
               <p class="text">
                 {#if comment.deleted}
                   {t('app.whiteboards.comment_removed')}
@@ -114,9 +137,13 @@
                   {/each}
                 {/if}
               </p>
+              {/if}
             </div>
-            {#if comment.author_id === actor.account?.id && !comment.deleted && writable}
-              <IconButton size="sm" tone="subtle" icon="trash" label={t('app.whiteboards.comment_delete')} onclick={() => act(() => whiteboards.deleteComment(comment))} />
+            {#if comment.author_id === actor.account?.id && !comment.deleted && writable && rewriting !== comment.id}
+              <span class="own">
+                <IconButton size="sm" tone="subtle" icon="pencil" label={t('app.whiteboards.comment_rewrite')} onclick={() => { rewriting = comment.id; rewriteDraft = comment.body; }} />
+                <IconButton size="sm" tone="subtle" icon="trash" label={t('app.whiteboards.comment_delete')} onclick={() => act(() => whiteboards.deleteComment(comment))} />
+              </span>
             {/if}
           </div>
         {/each}
@@ -172,6 +199,7 @@
   .name { color: var(--text-primary); font-weight: var(--fw-semibold); }
   .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .person { color: var(--text-brand); font-weight: var(--fw-semibold); }
+  .own { display: flex; gap: var(--sp-025); }
   .verbs { display: flex; flex-wrap: wrap; gap: var(--sp-025); margin-inline-start: calc(-1 * var(--sp-050)); }
   .composer { display: grid; gap: var(--sp-100); padding-block-start: var(--sp-150); border-block-start: var(--bw-hairline) solid var(--border-subtle); }
 </style>
