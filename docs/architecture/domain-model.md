@@ -947,7 +947,11 @@ three levels, **derived from what the collection has and never stored** (`work.S
 one the collection's ladder marks `board` - by default the system level *task* -, and the entries
 of that level that stand under another entry of the same level. Every board statement reads that
 level (`Board.Level`, `Boards.Of`); an entry of any other level stands in no column and is shown
-by its completion or status. A structure write that moves the board to another level
+by its completion or status: its type's level is `NONE` unless a workflow runs for it
+(`Board.ModeOf`, `Board.TypeModeOf`), and a board's workflows are those of its level's types
+(`Offered.OnBoardLevel`). An entry whose own level changes (`ChangeEntryLevel`) leaves its column
+off the board level and takes the column of its status, or of its completion, onto it
+(`Board.Relevelled`). A structure write that moves the board to another level
 (`SetWorkspaceStructure`, `SetContainerStructure`) clears the column of the former level's entries
 - their completion and status stay - and places the new level's entries by completion, or by
 status under a workflow (`ClearBoardColumns`, `PlaceUnplacedBatch`, `PlaceByStatusBatch`), on

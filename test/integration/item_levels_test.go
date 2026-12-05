@@ -40,12 +40,13 @@ func ownLevelIn(ctx context.Context, t *testing.T, tenant shared.ID) string {
 // carries (data.md §4.2): B's entry is written on a level of B's own and read back on it; its
 // children's levels come back each once and its subtree's shape by its links - an activity under an
 // activity a run of one, which reaches the root where the walk starts at the first activity; SetLevel
-// back to the system level stores NULL. Tenant A, naming B's entry, writes nothing and reads no level.
+// back to the system level stores NULL and the column it stands in with it (§3.5a). Tenant A, naming B's entry, writes nothing and reads no level.
 func TestItemLevelsAnswerOnlyTheCallersEntries(t *testing.T) {
 	ctx := context.Background()
 	collectionB := collectionFor(ctx, t, tenantB, authorB)
 	own := ownLevelIn(ctx, t, tenantB)
 	repo := itemRepo()
+	column := seedBoardColumn(ctx, t, tenantB, collectionB, "a0", false)
 
 	taskID, packID, stepID, innerID := freshID(t), freshID(t), freshID(t), freshID(t)
 	task := taskIn(tenantB, authorB, collectionB, taskID, "B's", "a0")
@@ -117,7 +118,7 @@ func TestItemLevelsAnswerOnlyTheCallersEntries(t *testing.T) {
 		if want := []work.SubtreeLink{{Parent: "activity", Child: "activity", Direct: true, Run: 1, FromRoot: true}}; fromStep.Height != 2 || !sameLinks(fromStep.Links, want) {
 			t.Errorf("SubtreeShape from the activity: %+v", fromStep)
 		}
-		found.Level, found.UpdatedAt = "task", time.Now().UTC()
+		found.Level, found.BucketID, found.UpdatedAt = "task", column.ID, time.Now().UTC()
 		if err := repo.SetLevel(ctx, found, 1); err != nil {
 			return err
 		}
@@ -125,8 +126,8 @@ func TestItemLevelsAnswerOnlyTheCallersEntries(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if again.Level != "" || again.EffectiveLevel() != "task" || again.Version != 2 {
-			t.Errorf("after SetLevel: level %q version %d", again.Level, again.Version)
+		if again.Level != "" || again.EffectiveLevel() != "task" || again.Version != 2 || again.BucketID != column.ID {
+			t.Errorf("after SetLevel: level %q column %q version %d", again.Level, again.BucketID, again.Version)
 		}
 		return nil
 	}); err != nil {

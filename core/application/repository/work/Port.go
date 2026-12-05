@@ -531,7 +531,8 @@ type EntryWalk interface {
 // own interface for ItemBatch's reason: only those two need it. Like Items, it judges nothing,
 // and an entry of another tenant is not there (row level security).
 type ItemLevels interface {
-	// SetLevel writes item.Level alone, or reports a version conflict.
+	// SetLevel writes item.Level and item.BucketID, the column it stands in with it, or reports a
+	// version conflict.
 	SetLevel(ctx context.Context, item work.WorkItem, expectedVersion int) error
 	// ChildLevels answers the levels of the entry's children, trashed ones included, each once.
 	ChildLevels(ctx context.Context, parentID shared.ID) ([]string, error)

@@ -19877,7 +19877,9 @@ paths:
       x-hubtask-cli: "item level"
       summary: Move an entry to another level of the same shape
       description: >
-        Writes the entry's level and nothing else; its parent, children and type stay. The level is
+        Writes the entry's level and, where it moves onto or off the collection's board level, its
+        column: an entry off the board level stands in no column, one onto it takes the column of
+        its status, or of its completion. Its parent, children and type stay. The level is
         one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed
         under its parent and allowing every child's level (`items.level_refuses_children`). The
         same level answers the entry unchanged. A type that sits on another level is refused

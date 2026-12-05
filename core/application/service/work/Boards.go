@@ -86,6 +86,18 @@ func (b Boards) couple(ctx context.Context, before, after domain.WorkItem, by sh
 	return board.Coupled(before, after, by, at), nil
 }
 
+// relevel answers after, the entry with its level changed, in the column Board.Relevelled puts it.
+func (b Boards) relevel(ctx context.Context, before, after domain.WorkItem) (domain.WorkItem, error) {
+	if !b.Wired() || after.Type != domain.ItemTask {
+		return after, nil
+	}
+	board, err := b.Of(ctx, after.CollectionID)
+	if err != nil {
+		return domain.WorkItem{}, err
+	}
+	return board.Relevelled(before, after), nil
+}
+
 // refuseColumnUnderWorkflow refuses setting a column by hand where a workflow decides it: the
 // column follows the status, and a drop takes the step (UC-WRK-05, UC-FLW-06).
 func refuseColumnUnderWorkflow(item domain.WorkItem, wanted shared.ID) error {

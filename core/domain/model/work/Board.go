@@ -92,6 +92,24 @@ func (b Board) Carries(item WorkItem) bool {
 	return item.Type == ItemTask && item.EffectiveLevel() == b.levelKey()
 }
 
+// Relevelled answers after, whose level changed from before's, standing where §3.5a puts it: off
+// the board level in no column, onto it in the column of its status under a workflow, else of its
+// completion; an entry staying on the board level keeps its column.
+func (b Board) Relevelled(before, after WorkItem) WorkItem {
+	switch {
+	case !b.Carries(after) || len(b.Columns) == 0:
+		after.BucketID = ""
+	case b.Carries(before):
+	case after.Status != "":
+		after.BucketID, _ = b.ColumnOfStatus(after.Status)
+	default:
+		// A column left on the entry while it stood off the board level is not read.
+		after.BucketID = ""
+		after.BucketID = b.ColumnOfEntry(after)
+	}
+	return after
+}
+
 // Column answers a live column by identifier.
 func (b Board) Column(id shared.ID) (Bucket, bool) {
 	for _, column := range b.Columns {

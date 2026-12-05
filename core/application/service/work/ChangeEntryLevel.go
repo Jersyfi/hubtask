@@ -41,7 +41,10 @@ type ChangeEntryLevel struct {
 	Containers repository.Containers
 	Profiles   metarepo.CapabilityProfiles
 	// Gate carries the structure resolver the collection's ladder is read through.
-	Gate       EntryGate
+	Gate EntryGate
+	// Boards re-places the column of an entry moved onto or off the board level (§3.5a);
+	// unwired, the column stays as it is.
+	Boards     Boards
 	Authorizer Authorizer
 	Events     outbox.Events
 	Changes    changelog.ChangeLog
@@ -158,7 +161,7 @@ func (h ChangeEntryLevel) judge(
 	}
 	next := current
 	next.Level = domain.StoredLevel(level)
-	return next, nil
+	return h.Boards.relevel(ctx, current, next)
 }
 
 // typeSitsOn refuses a level the entry's type does not sit on: a type naming a level sits on that
@@ -194,8 +197,13 @@ func (h ChangeEntryLevel) write(
 	}
 	next.Version = current.Version + 1
 	from, to := current.EffectiveLevel(), next.EffectiveLevel()
-	announcement, err := event.NewItemUpdated(h.IDs.NewID(), next,
-		[]domain.FieldChange{{Field: domain.FieldLevel, From: from, To: to}},
+	changes := []domain.FieldChange{{Field: domain.FieldLevel, From: from, To: to}}
+	payload := map[string]any{domain.FieldLevel: to}
+	if next.BucketID != current.BucketID {
+		changes = append(changes, domain.FieldChange{Field: domain.FieldBucketID, From: current.BucketID.String(), To: next.BucketID.String()})
+		payload[domain.FieldBucketID] = idOrNil(next.BucketID)
+	}
+	announcement, err := event.NewItemUpdated(h.IDs.NewID(), next, changes,
 		event.Actor{Kind: actor.Kind, ID: actor.AccountID}, now, event.Cause{})
 	if err != nil {
 		return domain.WorkItem{}, err
@@ -206,7 +214,7 @@ func (h ChangeEntryLevel) write(
 	if err := h.Changes.Record(ctx, changelog.Change{
 		TenantID: actor.TenantID, Entity: "item", EntityID: next.ID, Op: changelog.Upsert,
 		ContainerID: next.CollectionID, ActorID: actor.AccountID, HLC: h.HLC.Next(),
-		Field: domain.FieldLevel, Payload: map[string]any{domain.FieldLevel: to},
+		Field: domain.FieldLevel, Payload: payload,
 	}); err != nil {
 		return domain.WorkItem{}, err
 	}
@@ -234,8 +242,9 @@ func (h ChangeEntryLevel) Descriptor() usecase.Descriptor {
 			"children and type stay. A level of another shape, one the ladder does not offer, one its " +
 			"parent does not allow or one that does not allow a child's level is refused. The same " +
 			"level answers the entry unchanged.",
-		SideEffects: "Writes the entry's level, announces " + string(event.ItemUpdated) + " with the level's " +
-			"change, writes it into the entry's history, records a change for offline clients, and writes an audit entry.",
+		SideEffects: "Writes the entry's level and, onto or off the board level, its column, announces " +
+			string(event.ItemUpdated) + " with the level's change, writes it into the entry's history, records a " +
+			"change for offline clients, and writes an audit entry.",
 		TokenScope: itemsWrite,
 		Input: []usecase.Field{
 			{Name: "item_id", Kind: usecase.KindID, Required: true, Description: "The entry."},

@@ -42438,7 +42438,7 @@ type ClientInterface interface {
 
 	// ChangeEntryLevelWithBody Move an entry to another level of the same shape
 	//
-	// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+	// Writes the entry's level and, where it moves onto or off the collection's board level, its column: an entry off the board level stands in no column, one onto it takes the column of its status, or of its completion. Its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -42447,7 +42447,7 @@ type ClientInterface interface {
 
 	// ChangeEntryLevel Move an entry to another level of the same shape
 	//
-	// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+	// Writes the entry's level and, where it moves onto or off the collection's board level, its column: an entry off the board level stands in no column, one onto it takes the column of its status, or of its completion. Its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -62546,7 +62546,7 @@ func (c *Client) AddLabel(ctx context.Context, itemId ItemId, labelId LabelId, r
 
 // ChangeEntryLevelWithBody Move an entry to another level of the same shape
 //
-// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+// Writes the entry's level and, where it moves onto or off the collection's board level, its column: an entry off the board level stands in no column, one onto it takes the column of its status, or of its completion. Its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
 //
 // Takes any type of body and a specified content type.
 //
@@ -62565,7 +62565,7 @@ func (c *Client) ChangeEntryLevelWithBody(ctx context.Context, itemId ItemId, pa
 
 // ChangeEntryLevel Move an entry to another level of the same shape
 //
-// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+// Writes the entry's level and, where it moves onto or off the collection's board level, its column: an entry off the board level stands in no column, one onto it takes the column of its status, or of its completion. Its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -126989,7 +126989,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeEntryLevelWithBodyWithResponse Move an entry to another level of the same shape
 	//
-	// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+	// Writes the entry's level and, where it moves onto or off the collection's board level, its column: an entry off the board level stands in no column, one onto it takes the column of its status, or of its completion. Its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126998,7 +126998,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeEntryLevelWithResponse Move an entry to another level of the same shape
 	//
-	// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+	// Writes the entry's level and, where it moves onto or off the collection's board level, its column: an entry off the board level stands in no column, one onto it takes the column of its status, or of its completion. Its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -191373,7 +191373,7 @@ func (c *ClientWithResponses) AddLabelWithResponse(ctx context.Context, itemId I
 
 // ChangeEntryLevelWithBodyWithResponse Move an entry to another level of the same shape
 //
-// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+// Writes the entry's level and, where it moves onto or off the collection's board level, its column: an entry off the board level stands in no column, one onto it takes the column of its status, or of its completion. Its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -191388,7 +191388,7 @@ func (c *ClientWithResponses) ChangeEntryLevelWithBodyWithResponse(ctx context.C
 
 // ChangeEntryLevelWithResponse Move an entry to another level of the same shape
 //
-// Writes the entry's level and nothing else; its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
+// Writes the entry's level and, where it moves onto or off the collection's board level, its column: an entry off the board level stands in no column, one onto it takes the column of its status, or of its completion. Its parent, children and type stay. The level is one of the collection's ladder, of the entry's shape (`items.level_shape_differs`), allowed under its parent and allowing every child's level (`items.level_refuses_children`). The same level answers the entry unchanged. A type that sits on another level is refused `entry_types.not_offered`; the type is changed first. Online only; needs WRITE_ITEMS on the entry's collection.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

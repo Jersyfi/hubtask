@@ -577,3 +577,38 @@ func TestTheColumnsAreTheStatesOfTheBoardLevelAlone(t *testing.T) {
 		t.Errorf("a type also on the system board level answers %s", got)
 	}
 }
+
+// §3.5a: a change of level moves an entry out of the columns or into the one it reads as - by its
+// status under a workflow, else by its completion.
+func TestAChangeOfLevelPlacesTheEntry(t *testing.T) {
+	board := threeColumns()
+	board.Level = "phase"
+	board.Mapping = []ColumnStatus{{BucketID: colDoing, Status: "doing"}}
+	on := WorkItem{Type: ItemTask, Level: "phase", BucketID: colDoing}
+	off := WorkItem{Type: ItemTask, Level: "log_entry"}
+	if got := board.Relevelled(on, off); !got.BucketID.IsZero() {
+		t.Errorf("off the board level it stands in %s", got.BucketID)
+	}
+	cases := []struct {
+		name string
+		item WorkItem
+		want shared.ID
+	}{
+		{"open", WorkItem{Type: ItemTask, Level: "log_entry"}, colTodo},
+		{"done", WorkItem{Type: ItemTask, Level: "log_entry"}.Completed(boardBy, boardAt), colDone},
+		{"under a workflow", WorkItem{Type: ItemTask, Level: "log_entry", Status: "doing"}, colDoing},
+		{"a status no column shows", WorkItem{Type: ItemTask, Level: "log_entry", Status: "parked"}, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			after := c.item
+			after.Level = "phase"
+			if got := board.Relevelled(c.item, after); got.BucketID != c.want {
+				t.Errorf("onto the board level it stands in %q, want %q", got.BucketID, c.want)
+			}
+		})
+	}
+	if got := board.Relevelled(on, on); got.BucketID != colDoing {
+		t.Errorf("staying on the board level it moved to %s", got.BucketID)
+	}
+}

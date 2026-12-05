@@ -3879,22 +3879,26 @@ func (q *Queries) SetWorkItemDueDate(ctx context.Context, arg SetWorkItemDueDate
 const setWorkItemLevel = `-- name: SetWorkItemLevel :execrows
 UPDATE work_item SET
   level      = $1::text,
-  updated_at = $2,
+  bucket_id  = $2::uuid,
+  updated_at = $3,
   version    = version + 1
-WHERE id = $3::uuid AND version = $4
+WHERE id = $4::uuid AND version = $5
 `
 
 type SetWorkItemLevelParams struct {
 	Level           *string
+	BucketID        pgtype.UUID
 	UpdatedAt       pgtype.Timestamptz
 	ID              pgtype.UUID
 	ExpectedVersion int32
 }
 
-// An entry's level and nothing else (changeEntryLevel); null is its shape's system level.
+// An entry's level and the column it stands in with it (changeEntryLevel, §3.5a); a null level
+// is its shape's system level.
 func (q *Queries) SetWorkItemLevel(ctx context.Context, arg SetWorkItemLevelParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setWorkItemLevel,
 		arg.Level,
+		arg.BucketID,
 		arg.UpdatedAt,
 		arg.ID,
 		arg.ExpectedVersion,

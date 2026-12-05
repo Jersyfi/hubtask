@@ -3113,7 +3113,7 @@ func run() error {
 			Statuses: work.StatusMover{Workflows: workflows, Activity: journal, Changes: changes, HLC: hybrid, Boards: boards},
 		}.Descriptor(),
 		work.ChangeEntryLevel{
-			Gate: entryGate, Items: items, Levels: items, Containers: containers, Profiles: profiles,
+			Gate: entryGate, Items: items, Levels: items, Containers: containers, Profiles: profiles, Boards: boards,
 			Authorizer: authorizer, Events: outbox, Changes: changes, Audit: auditSink, Activity: journal,
 			UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, HLC: hybrid,
 		}.Descriptor(),

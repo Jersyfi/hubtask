@@ -314,3 +314,40 @@ func TestAChangeOfLevelKeepsOnlyATypeThatSitsOnTheTarget(t *testing.T) {
 		})
 	}
 }
+
+// §3.5a: an entry off the board level stands in no column. Moved off the board level it leaves
+// its column, moved onto it it takes the column it reads as; the bucket's change rides the
+// level's records.
+func TestAChangeOfLevelRePlacesTheColumn(t *testing.T) {
+	h := newLevelHarness()
+	board := &buckets{stored: map[shared.ID]domain.Bucket{}}
+	threeColumnBoard(board)
+	h.handler.Boards = Boards{
+		Buckets: board, Containers: h.containers,
+		Ladders: Ladders{Profiles: h.handler.Profiles, Structure: h.handler.Gate.Structure},
+	}
+	task := h.items.stored[targetTaskID]
+	task.BucketID = doingColumn
+	h.items.stored[targetTaskID] = task
+
+	off, err := h.change(targetTaskID, "epic")
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	if !off.BucketID.IsZero() || !h.items.stored[targetTaskID].BucketID.IsZero() {
+		t.Errorf("off the board level it stands in %q", off.BucketID)
+	}
+	if got := h.changes.recorded[0].Payload[domain.FieldBucketID]; got != nil {
+		t.Errorf("the change for offline clients carries the column %v", got)
+	}
+	if _, held := h.changes.recorded[0].Payload[domain.FieldBucketID]; !held {
+		t.Errorf("the change for offline clients does not carry the column: %v", h.changes.recorded[0].Payload)
+	}
+	on, err := h.change(targetTaskID, "task")
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	if on.BucketID != todoColumn || h.items.stored[targetTaskID].BucketID != todoColumn {
+		t.Errorf("back on the board level it stands in %q", on.BucketID)
+	}
+}

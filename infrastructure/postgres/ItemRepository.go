@@ -617,8 +617,13 @@ func (r ItemRepository) SetLevel(ctx context.Context, item work.WorkItem, expect
 	if err != nil {
 		return err
 	}
+	bucket, err := optionalUUID(item.BucketID)
+	if err != nil {
+		return err
+	}
 	affected, err := queries.SetWorkItemLevel(ctx, sqlc.SetWorkItemLevelParams{
 		Level:     optionalText(work.StoredLevel(item.Level)),
+		BucketID:  bucket,
 		UpdatedAt: timestampOf(item.UpdatedAt),
 		ID:        id,
 		//nolint:gosec // G115: a version is a row counter, bounded by the number of updates a row has had

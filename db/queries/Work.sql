@@ -952,9 +952,11 @@ UPDATE work_item SET
 WHERE id = sqlc.arg('id')::uuid AND version = sqlc.arg('expected_version');
 
 -- name: SetWorkItemLevel :execrows
--- An entry's level and nothing else (changeEntryLevel); null is its shape's system level.
+-- An entry's level and the column it stands in with it (changeEntryLevel, §3.5a); a null level
+-- is its shape's system level.
 UPDATE work_item SET
   level      = sqlc.narg('level')::text,
+  bucket_id  = sqlc.narg('bucket_id')::uuid,
   updated_at = sqlc.arg('updated_at'),
   version    = version + 1
 WHERE id = sqlc.arg('id')::uuid AND version = sqlc.arg('expected_version');
