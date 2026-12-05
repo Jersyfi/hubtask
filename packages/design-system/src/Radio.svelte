@@ -172,8 +172,11 @@
   }
 
   /* Rule 5, as a field's: the dot's own border takes the focus colour, no ring a gap outside it;
-     chosen, a hairline of the surface parts the border from the fill. */
+     chosen, a ring of the surface parts the border from the fill, since the focus colour hardly
+     changes an accent border. The transparent outline draws nothing - until forced colours paint
+     it, where border and shadow no longer tell focus apart. */
   .native:focus-visible + .dot {
+    outline: var(--bw-ring) solid transparent;
     border-color: var(--focus-ring);
     box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
   }

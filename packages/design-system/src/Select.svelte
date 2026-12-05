@@ -457,15 +457,18 @@
   .trigger:hover { border-color: var(--border-strong); }
 
   /* Focused, or open, the field's own border takes the focus colour and doubles inward
-     (design-system.md §10): the edge the person sees is the field's, not a ring a gap outside it. */
+     (design-system.md §10): the edge the person sees is the field's, not a ring a gap outside it.
+     The transparent outline draws nothing - until forced colours paint it, where border and
+     shadow no longer tell focus apart. */
   .trigger:focus-visible,
   .trigger[aria-expanded='true'] {
-    outline: none;
+    outline: var(--bw-ring) solid transparent;
+    outline-offset: calc(-1 * var(--bw-ring));
     border-color: var(--focus-ring);
     box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
   }
 
-  .trigger:focus { outline: none; }
+  .trigger:focus:not(:focus-visible, [aria-expanded='true']) { outline: none; }
 
   .shell[data-invalid] .trigger {
     border-color: var(--status-danger-border);
@@ -554,7 +557,8 @@
 
   .filter:focus-visible,
   .filter:focus {
-    outline: none;
+    outline: var(--bw-ring) solid transparent;
+    outline-offset: calc(-1 * var(--bw-ring));
     border-color: var(--focus-ring);
     box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
   }

@@ -298,8 +298,11 @@
 
   .shell:hover { border-color: var(--border-strong); }
 
+  /* The transparent outline draws nothing - until forced colours paint it (Input). */
   .shell:has(.input:focus-visible),
   .shell:has(.input[aria-expanded='true']) {
+    outline: var(--bw-ring) solid transparent;
+    outline-offset: calc(-1 * var(--bw-ring));
     border-color: var(--focus-ring);
     box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
   }

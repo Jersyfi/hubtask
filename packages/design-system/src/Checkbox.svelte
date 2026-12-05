@@ -228,8 +228,11 @@
   }
 
   /* Rule 5, as a field's: the box's own border takes the focus colour and doubles inward - no
-     ring a gap outside it. On the painted box, because the input it belongs to is invisible. */
+     ring a gap outside it. On the painted box, because the input it belongs to is invisible. The
+     transparent outline draws nothing - until forced colours paint it, where border and shadow
+     no longer tell focus apart. */
   .native:focus-visible + .box {
+    outline: var(--bw-ring) solid transparent;
     border-color: var(--focus-ring);
     box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
   }
