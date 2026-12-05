@@ -11,7 +11,7 @@
   // No sentence is written in this file. `Hubtask` is a name rather than a message, and everything
   // else is a code rendered from `locales/en.json` (ADR-0011).
   import { tick, untrack } from 'svelte';
-  import { Spinner, setCloseLabel, setHelpName } from '@hubtask/design-system/components';
+  import { Spinner, setCloseLabel, setHelpName, setListWords } from '@hubtask/design-system/components';
   import type { ConnectorLocated } from '@hubtask/sync-engine';
 
   import LazyFrame from './lib/frame/LazyFrame.svelte';
@@ -163,6 +163,8 @@
   // Every ⓘ that holds more about a label is named the same way, in the reader's language; the words
   // are read where the name is, so they follow a change of language there.
   setHelpName((subject) => t('app.help_more_about', { label: subject }));
+  // A long select's filter is named once too, with the words the multi-select's filter uses.
+  $effect(() => setListWords({ filter: t('app.choose_several.filter'), noMatch: t('app.choose_several.no_match') }));
   let route = $state<Resolution>(router.current);
 
   /**

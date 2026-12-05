@@ -23,7 +23,7 @@ function isTextField(target: EventTarget | null): boolean {
 }
 
 function isInWidget(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('[role="menu"], [role="listbox"], [role="grid"]') !== null;
+  return target instanceof Element && target.closest('[role="menu"], [role="listbox"], [role="grid"], [role="combobox"]') !== null;
 }
 
 /**
