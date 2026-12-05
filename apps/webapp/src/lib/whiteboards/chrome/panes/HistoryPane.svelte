@@ -25,9 +25,13 @@
     untrack(() => accounts.resolve(ids));
   });
 
-  function choose(seq: number | undefined) {
+  async function choose(seq: number | undefined, input: HTMLInputElement) {
     if (seq === undefined) store.backToNow();
-    else if (seq !== chosen) void store.lookAt(seq);
+    else if (seq !== chosen) await store.lookAt(seq);
+    // A version that could not be read - offline -, or a later choice that came first, leaves the
+    // radios on what the board shows: the input's own state is not the store's.
+    const shown = String(store.looking?.version.seq ?? 'now');
+    for (const each of input.closest('[role=radiogroup]')?.querySelectorAll<HTMLInputElement>('input[type=radio]') ?? []) each.checked = each.dataset.boardVersion === shown;
   }
 </script>
 
@@ -37,7 +41,7 @@
   <p class="quiet small">{t('app.whiteboards.history_about')}</p>
   <div class="rows" role="radiogroup" aria-label={t('app.whiteboards.history')}>
     <label class="row" class:on={chosen === undefined}>
-      <input type="radio" name="board-version" checked={chosen === undefined} onchange={() => choose(undefined)} data-board-version="now" />
+      <input type="radio" name="board-version" checked={chosen === undefined} onchange={(event) => void choose(undefined, event.currentTarget)} data-board-version="now" />
       <span class="row-text">
         <span class="row-name">{t('app.whiteboards.history_now')}</span>
         {#if here}<span class="quiet small">{here}</span>{/if}
@@ -46,7 +50,7 @@
     {#each store.versions as version (version.seq)}
       <div class="row" class:on={chosen === version.seq}>
         <label class="pick">
-          <input type="radio" name="board-version" checked={chosen === version.seq} onchange={() => choose(version.seq)} data-board-version={version.seq} />
+          <input type="radio" name="board-version" checked={chosen === version.seq} onchange={(event) => void choose(version.seq, event.currentTarget)} data-board-version={version.seq} />
           <span class="row-text">
             <span class="row-name">{formatDateTime(version.created_at, messages.locale)}</span>
             <span class="quiet small">{nameOf(version.author_id)} · {t('app.whiteboards.objects', { count: String(version.element_count) })}</span>

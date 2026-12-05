@@ -574,6 +574,22 @@ test('chromium: a version whose answer arrives after *Now* was chosen is not dra
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a version that cannot be read leaves the radios on *Now* (UC-CNV-06 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=history]').click();
+  const pane = page.locator('[data-board-side]');
+  await page.route(/\/versions\/1$/u, (route) => route.abort('internetdisconnected'));
+  const older = pane.getByRole('radio', { name: /Before the retro/ });
+  await older.check();
+  await page.locator('.toast').first().waitFor({ timeout: 10_000 });
+  await page.waitForFunction(() => document.querySelector('[data-board-version="now"]')?.checked === true, null, { timeout: 5_000 }).catch(() => {});
+  assert.equal(await pane.getByRole('radio', { name: 'Now' }).isChecked(), true, 'the radios do not say what the board shows');
+  assert.equal(await older.isChecked(), false);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: back to now, a card resolved before keeps its title while the board\'s cards are read again', async (t) => {
   const browser = await sharedChromium(t);
   const live = [JOINED[0], JOINED[1]];
