@@ -417,7 +417,10 @@ for (const isSaver of [true, false]) {
     const canvas = page.getByRole('application');
     await canvas.locator('g.object.sticky').first().waitFor({ timeout: 20_000 });
     const socket = await connection;
-    /** How many devices another device sees here: this one's awareness, as the relay hands it on. */
+    /**
+     * How many devices another device sees here: this one's awareness, as the relay hands it on. Its
+     * answer to the saver carries the saver's state (client 0) too, which is not this device's.
+     */
     const seen = () => {
       const heard = new Awareness(new Y.Doc());
       heard.setLocalState(null);
@@ -429,7 +432,7 @@ for (const isSaver of [true, false]) {
         for (let shift = 0; ; shift += 7) { const byte = bytes[at++]; length += (byte & 0x7f) * 2 ** shift; if (byte < 0x80) break; }
         applyAwarenessUpdate(heard, bytes.subarray(at, at + length), 'relay');
       }
-      const count = heard.getStates().size;
+      const count = [...heard.getStates().keys()].filter((id) => id !== 0).length;
       heard.destroy();
       return count;
     };
