@@ -605,7 +605,7 @@ test('chromium: *Make it a dependency* is offered once the board has read the st
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser, { elements: JOINED, unlisted: true });
   t.after(() => context.close());
-  await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
+  await canvas.getByRole('link', { name: 'Open “Move the UI tests to quarantine”' }).waitFor({ timeout: 10_000 });
   const read = page.waitForRequest((request) => request.method() === 'GET' && new URL(request.url()).pathname.endsWith(`/containers/${COLLECTION.id}`), { timeout: 10_000 });
   const between = await screenOf(page, 380, 56);
   await page.mouse.click(between.x, between.y);
@@ -619,7 +619,7 @@ test('chromium: a connector between two entry cards makes a dependency and undoe
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser, { elements: JOINED });
   t.after(() => context.close());
-  await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
+  await canvas.getByRole('link', { name: 'Open “Move the UI tests to quarantine”' }).waitFor({ timeout: 10_000 });
   // The line between the two entries: its menu names which blocks which. (A line to a note offers
   // none: `cards.test.ts`, "only a connector between two entry cards joins two entries".)
   const between = await screenOf(page, 380, 56);
@@ -645,7 +645,7 @@ test('chromium: a board writer who may not change the start entry - a viewer of 
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser, { elements: JOINED, privateHub: true });
   t.after(() => context.close());
-  await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
+  await canvas.getByRole('link', { name: 'Open “Move the UI tests to quarantine”' }).waitFor({ timeout: 10_000 });
   const between = await screenOf(page, 380, 56);
   // Chosen first, so its role is known before the menu opens: a menu opened while it is read keeps the row, refused (the walk after).
   const read = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/memberships'), { timeout: 10_000 });
@@ -662,7 +662,7 @@ for (const [menu, refused] of [['object', false], ['object', true], ['bar', true
     const browser = await sharedChromium(t);
     const { page, context, failures, canvas } = await open(browser, { elements: JOINED, privateHub: refused });
     t.after(() => context.close());
-    await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
+    await canvas.getByRole('link', { name: 'Open “Move the UI tests to quarantine”' }).waitFor({ timeout: 10_000 });
     // The role's read held until the menu stands open.
     const held = [];
     let isHeld = true;
@@ -695,7 +695,7 @@ test('chromium: where the role\'s read failed, *Make it a dependency* says it co
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser, { elements: JOINED });
   t.after(() => context.close());
-  await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
+  await canvas.getByRole('link', { name: 'Open “Move the UI tests to quarantine”' }).waitFor({ timeout: 10_000 });
   let isDown = true;
   await page.route('**/api/v1/memberships**', (route) => (isDown
     ? route.fulfill({ status: 429, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'rate_limited', status: 429, code: 'rate_limited' } })
@@ -729,7 +729,7 @@ test('chromium: a dependency the server refuses is said in words (UC-CNV-02 chec
     status: 409, contentType: 'application/problem+json',
     json: { type: 'about:blank', title: 'conflict', status: 409, code: 'conflict', detail_code: 'links.exists' },
   }));
-  await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
+  await canvas.getByRole('link', { name: 'Open “Move the UI tests to quarantine”' }).waitFor({ timeout: 10_000 });
   const between = await screenOf(page, 380, 56);
   await page.mouse.click(between.x, between.y, { button: 'right' });
   await page.getByRole('menuitem', { name: /Make it a dependency/u }).click();
@@ -741,7 +741,7 @@ test('chromium: a writer\'s press on an entry card\'s key opens the entry', asyn
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser, { elements: JOINED });
   t.after(() => context.close());
-  const key = canvas.locator('g.card[data-id=a] .open-key');
+  const key = canvas.getByRole('link', { name: 'Open “Move the UI tests to quarantine”' });
   await key.waitFor({ timeout: 10_000 });
   await key.click();
   await page.waitForFunction((path) => location.pathname === path, `/items/${START}`, { timeout: 10_000 });
@@ -753,7 +753,7 @@ for (const writable of [true, false]) {
     const browser = await sharedChromium(t);
     const { page, context, failures, canvas } = await open(browser, { elements: JOINED, writable });
     t.after(() => context.close());
-    await canvas.locator('g.card[data-id=b] .open-key').waitFor({ timeout: 10_000 });
+    await canvas.getByRole('link', { name: 'Open “Offline orders”' }).waitFor({ timeout: 10_000 });
     // Tab chooses the objects in turn - the second card last -, then leaves them for the cards' links: the first card's.
     await canvas.focus();
     const label = 'Open “Move the UI tests to quarantine”';
