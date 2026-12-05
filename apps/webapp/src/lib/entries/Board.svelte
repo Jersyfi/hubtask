@@ -555,9 +555,10 @@
     [...columns, null].filter((bucket) => (bucket !== null || cardsOf(null).length > 0 || unmapped.length > 0) && (!isOneColumn || (bucket?.id ?? NO_COLUMN) === shownKey)),
   );
   /**
-   * The columns of the rows drawn only in lanes: none where they are gone. Svelte can reconcile
-   * such a row once more after the switch to the plain board, with that board's columns, which it
-   * never drew there, and throws (known-traps.md, "Clients"); empty, the row is taken away.
+   * The columns of the rows drawn only on a split board (in lanes, or grouped by a field): none
+   * where it is gone. Svelte can reconcile such a row once more after the switch to the plain
+   * board, with columns it never drew there, and throws (known-traps.md, "Clients"); empty, the
+   * row is taken away.
    */
   const headBuckets = $derived(isSplit ? shownBuckets : []);
   /** The same for a folded lane's counts, drawn only in lanes by parent. */
