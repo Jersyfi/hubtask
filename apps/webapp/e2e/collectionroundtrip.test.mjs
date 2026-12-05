@@ -255,12 +255,14 @@ async function layoutTrip(t, { at, layout, ready, away = GROCERIES, back = 'side
   if (layout) await layout(page);
   await page.locator(ready).first().waitFor({ timeout: 10_000 });
   const before = await drawn(page);
+  // A saved view opened by its address counts no change before the person makes one.
+  const firstLabel = at.path?.includes('?view=') ? (await page.locator('[data-opener="view"]:visible').innerText()).trim() : undefined;
   await openFromSidebar(page, away.name);
   await page.locator('.entries').first().waitFor({ timeout: 10_000 });
   if (back === 'history') await page.goBack();
   else await openFromSidebar(page, at.name);
   await page.locator(ready).first().waitFor({ timeout: 10_000 });
-  return { walk, page, before, after: await drawn(page) };
+  return { walk, page, before, firstLabel, after: await drawn(page) };
 }
 
 test('chromium: a project opened as a list, a shopping list and the project again - the same rows, no error', async (t) => {
@@ -314,7 +316,8 @@ test('chromium: a project\'s timeline, a shopping list and back - the same rows,
 
 test('chromium: a desk\'s queue, the desk\'s changes and back - the queue\'s columns and rows, no error', async (t) => {
   const queue = VIEWS[0];
-  const { walk, page, before, after } = await layoutTrip(t, { at: { ...PROBLEMS, path: `/collections/${PROBLEMS.id}?view=${queue.id}` }, away: CHANGES, ready: '.entries .col-head >> text=Requester', back: 'history' });
+  const { walk, page, before, firstLabel, after } = await layoutTrip(t, { at: { ...PROBLEMS, path: `/collections/${PROBLEMS.id}?view=${queue.id}` }, away: CHANGES, ready: '.entries .col-head >> text=Requester', back: 'history' });
+  assert.equal(firstLabel, 'View', 'the queue opened by its address: nothing changed in it');
   assert.ok(new URL(page.url()).search.includes(queue.id), 'back on the queue');
   assert.equal((await page.locator('[data-opener="view"]:visible').innerText()).trim(), 'View', 'the queue as it was saved: nothing changed in it');
   assert.deepEqual(walk.errors(), []);
@@ -322,7 +325,8 @@ test('chromium: a desk\'s queue, the desk\'s changes and back - the queue\'s col
 });
 
 test('chromium: a desk\'s opened saved view, a project and back - its columns and rows, no error', async (t) => {
-  const { walk, before, after } = await layoutTrip(t, { at: { ...CHANGES, path: `/collections/${CHANGES.id}?view=${VIEWS[2].id}` }, away: COLLECTION, ready: '.entries .col-head >> text=Requester', back: 'history' });
+  const { walk, before, firstLabel, after } = await layoutTrip(t, { at: { ...CHANGES, path: `/collections/${CHANGES.id}?view=${VIEWS[2].id}` }, away: COLLECTION, ready: '.entries .col-head >> text=Requester', back: 'history' });
+  assert.equal(firstLabel, 'View', 'the saved view opened by its address: nothing changed in it');
   assert.deepEqual(walk.errors(), []);
   assert.deepEqual(after, before, 'the saved view came back drawn otherwise');
 });

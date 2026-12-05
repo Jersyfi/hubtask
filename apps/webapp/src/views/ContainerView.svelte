@@ -1157,7 +1157,7 @@
     chooseLayout(appliedLayout, true);
     arrangement = arrangementOfView(arrangement, appliedLayout, visible, grouping);
     announcer.say(t('app.views.layout_applied', { name, layout: t(`app.view.${appliedLayout}`) }));
-    baseSetup = setup;
+    baseSetup = viewTaken = setup;
   }
 
   function choseFromMenu(id: string) {
@@ -1380,12 +1380,21 @@
   // changes. A layout's own tab asks nothing and orders by hand, so a line, an order or lanes
   // carried into it from the panel stay counted as changes rather than becoming the tab's (scene
   // viewcfg 1); a saved view's is the view as it opened.
+  // A saved view's is taken again while its arrangement still follows the offer (a desk's types
+  // arrive after the view is known), so the offer completing is never counted as a change; once
+  // the person arranges, the view taken last stands.
   const isArranged = $derived(arrangement !== undefined);
+  let viewTaken: ViewSetup | undefined;
   let baseSetup = $derived.by<ViewSetup | undefined>(() => {
     void barCurrent;
     void viewKey;
     if (!isArranged) return undefined;
-    return untrack(() => (currentView ? setup : { ...setup, line: '', order: undefined, lanesBy: '' }));
+    if (currentView) void arrangement;
+    return untrack(() => {
+      if (currentView && viewArranged !== undefined && viewTaken !== undefined) return viewTaken;
+      viewTaken = currentView ? setup : undefined;
+      return currentView ? setup : { ...setup, line: '', order: undefined, lanesBy: '' };
+    });
   });
   // A line handed over in memory (a dashboard widget's *Als Liste öffnen*) is applied once the
   // tab's view is taken, so it counts as a change to save or discard, never as the view.
@@ -1508,7 +1517,7 @@
     try {
       await work();
       announcer.say(t('app.views.saved_announced'));
-      baseSetup = setup;
+      baseSetup = viewTaken = setup;
     } catch (error) {
       saveFailure = renderProblem(error as never, messages).message;
     } finally {
