@@ -106,7 +106,7 @@ test('chromium: 1280 px — a scale, dated gridlines, today marked, and a tray t
   const { page, failures, close, unstubbed } = await timeline(browser);
   t.after(close);
 
-  // The zoom is the plan's five, each a real control, the chosen one pressed.
+  // The zoom is the plan's five, each a radio of one group, the chosen one checked.
   const scales = page.locator('[data-zoom] [data-scale]');
   assert.deepEqual((await scales.allTextContents()).map((each) => each.trim()), ['Days', 'Weeks', 'Months', 'Quarters', 'Years']);
   assert.equal(await page.locator('[data-zoom] [aria-checked="true"]').count(), 1);
