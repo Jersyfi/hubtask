@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
@@ -129,10 +130,18 @@ type Found struct {
 // An escape pair - a backslash before a character of specification.md §2.4's escape row - is a
 // match of its own without a kind, so an escaped bracket neither starts nor ends a reference. In a
 // label a backslash escapes any one character, a line end too: `(?s:.)`, as the trigger's `(?s)`
-// and the web app's `[^]`.
+// and the web app's `[^]`. The label's bound, MaxLabelLength, is not written here: RE2 unrolls a
+// bound into as many states, which took 13.9 s for 1 MiB of `[`, against 68 ms unbounded. Extract
+// applies it instead (shortLabel), with the same result.
 var addressPattern = regexp.MustCompile(
 	"\\\\[*_~`\\[\\]()\\\\-]|" +
 		`(!?)\[((?:[^\]\\]|\\(?s:.))*)\]\(hubtask:([a-z]+)/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)`)
+
+// MaxLabelLength bounds a reference's label in units of the grammar: a character, or a backslash
+// and the character it escapes. No title is longer (an item's is at most 500), and the bound keeps
+// a backtracking reader, the web app's, linear: a label past it makes no reference
+// (specification.md §2.4). The trigger and the web app write the same number.
+const MaxLabelLength = 500
 
 // MaxPerText bounds the references one text holds, so that a pasted list cannot turn one write
 // into thousands of rows.
@@ -146,20 +155,31 @@ func Extract(markdown string) []Found {
 	}
 	var found []Found
 	index := map[Reference]int{}
-	for _, match := range addressPattern.FindAllStringSubmatch(markdown, -1) {
-		if match[3] == "" {
+	for _, match := range addressPattern.FindAllStringSubmatchIndex(markdown, -1) {
+		if match[6] < 0 {
 			continue
 		}
-		kind := Kind(strings.ToUpper(match[3]))
-		id, err := shared.ParseID(strings.ToLower(match[4]))
+		inPlace := match[3] > match[2]
+		if units(markdown[match[4]:match[5]]) > MaxLabelLength {
+			var short bool
+			if inPlace, short = shortLabel(markdown, match[0], match[4], match[5]); !short {
+				continue
+			}
+		}
+		anchor := ""
+		if match[10] >= 0 {
+			anchor = markdown[match[10]:match[11]]
+		}
+		kind := Kind(strings.ToUpper(markdown[match[6]:match[7]]))
+		id, err := shared.ParseID(strings.ToLower(markdown[match[8]:match[9]]))
 		if err != nil {
 			continue
 		}
-		ref, err := New(kind, id, match[5])
+		ref, err := New(kind, id, anchor)
 		if err != nil {
 			continue
 		}
-		strength := StrengthOf(kind, match[1] == "!")
+		strength := StrengthOf(kind, inPlace)
 		if at, seen := index[ref]; seen {
 			if rank(strength) > rank(found[at].Strength) {
 				found[at].Strength = strength
@@ -187,4 +207,56 @@ func rank(s Strength) int {
 
 func invalid(path, code string) error {
 	return shared.ErrValidation.WithDetail(code).WithFields(shared.FieldError{Path: path, Code: code})
+}
+
+// shortLabel answers where the bounded grammar finds a reference that the unbounded one found at
+// from with a label too long, between label and end: the bounded one searches on from from+1, and
+// every `[` it meets there reads a label that ends at the same `]` (end), so the first whose label
+// is within MaxLabelLength is the reference, with its `!` or without. Escape pairs it meets are
+// matches of their own, so a `[` right after a backslash is not met. ok is false where none is.
+func shortLabel(text string, from, label, end int) (inPlace, ok bool) {
+	remaining := units(text[label:end])
+	boundary := label
+	for at := from + 1; at < end; {
+		switch {
+		case text[at] == '\\' && at+1 < len(text) && strings.IndexByte("*_~`[]()\\-", text[at+1]) >= 0:
+			at += 2
+			continue
+		case text[at] == '[' || (text[at] == '!' && at+1 < len(text) && text[at+1] == '['):
+			start := at + 1
+			if text[at] == '!' {
+				start++
+			}
+			for boundary < start {
+				boundary += unitWidth(text, boundary)
+				remaining--
+			}
+			if boundary == start && remaining <= MaxLabelLength {
+				return text[at] == '!', true
+			}
+		}
+		_, width := utf8.DecodeRuneInString(text[at:])
+		at += width
+	}
+	return false, false
+}
+
+// units counts a label's units as the grammar does: a character, or a backslash and the character
+// after it.
+func units(label string) int {
+	n := 0
+	for at := 0; at < len(label); at += unitWidth(label, at) {
+		n++
+	}
+	return n
+}
+
+// unitWidth is the bytes of the unit at at: a character, or a backslash and the character after it.
+func unitWidth(text string, at int) int {
+	_, width := utf8.DecodeRuneInString(text[at:])
+	if text[at] == '\\' && at+1 < len(text) {
+		_, next := utf8.DecodeRuneInString(text[at+1:])
+		width += next
+	}
+	return width
 }

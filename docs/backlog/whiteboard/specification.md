@@ -244,7 +244,13 @@ is found by the reference trigger with an escaped bracket neither starting nor e
 (`db/migrations/0454_reference_escapes.sql`, the same grammar as `reference.Extract` and the web
 app's `referencesIn`); a label may hold an escaped `]`. In a label a backslash escapes any one
 character, a line end included, written for each dialect (`0455_reference_any_escape.sql`'s
-`(?s)`, Go's `(?s:.)`, JavaScript's `[^]`).
+`(?s)`, Go's `(?s:.)`, JavaScript's `[^]`). A label holds at most 500 units, a character or a
+backslash and the character after it: `reference.MaxLabelLength`, the web app's
+`MAX_LABEL_LENGTH`, the trigger's `{0,250}` twice. No title is longer (an item's is at most 500);
+a label past it makes no reference, and a shorter label inside it does. The bound keeps the web
+app's search linear: 40,000 `[` took 1.3 s unbounded, about 40 ms bounded. Go applies it after an
+unbounded match (`shortLabel`), since RE2 unrolls a bound into as many states (1 MiB of `[`:
+13.9 s, against 70 ms).
 
 ### 2.5 Cards
 

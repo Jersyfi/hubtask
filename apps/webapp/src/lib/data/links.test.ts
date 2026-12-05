@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import type { EntryLink, EntryLinks, LinkType, ReferenceTarget } from '@hubtask/sync-engine';
 
 import {
-  dependenciesAmong, drawableTypes, groupLinks, inChunks, inserted, referenceState, referenceText, referencesIn, sideName, targetLabel,
+  dependenciesAmong, drawableTypes, groupLinks, inChunks, inserted, MAX_LABEL_LENGTH, referenceState, referenceText, referencesIn, sideName, targetLabel,
 } from './links.ts';
 
 const t = (code: string) => `<${code}>`;
@@ -124,6 +124,29 @@ test('an escaped bracket neither starts nor ends a reference, as the server read
   assert.deepEqual(found(`[a\\]b](hubtask:page/${id}#intro)`), [`PAGE/${id}#intro/MENTION`]);
   assert.deepEqual(found(`[x\\](hubtask:entry/${id})`), []);
   for (const end of ['\n', '\r', '\u2028', '\u2029']) assert.deepEqual(found(`[a\\${end}b](hubtask:entry/${id})`), [`ENTRY/${id}#/MENTION`]);
+});
+
+test('a label past its bound makes no reference, a shorter one inside it does, as the server reads it', () => {
+  const id = '00000000-0000-0000-0000-0000000000b1';
+  const address = `](hubtask:entry/${id})`;
+  const at = 'a'.repeat(MAX_LABEL_LENGTH);
+  const count = (text: string) => referencesIn(text).length;
+  assert.equal(count(`[${at}${address}`), 1);
+  assert.equal(count(`[${at}b${address}`), 0);
+  assert.equal(count(`[${'\\x'.repeat(MAX_LABEL_LENGTH)}${address}`), 1);
+  assert.equal(count(`[${'😀'.repeat(MAX_LABEL_LENGTH)}${address}`), 1);
+  assert.equal(count(`[${'😀'.repeat(MAX_LABEL_LENGTH + 1)}${address}`), 0);
+  assert.equal(count(`[${at}[bbb${address}`), 1);
+  assert.equal(count(`[${at}\\[bbb${address}`), 0);
+  assert.equal(count(`${'['.repeat(3 * MAX_LABEL_LENGTH)}${address}`), 1);
+});
+
+// The unbounded grammar took 1.4 s for 40,000 `[` here, as every bracket read to the text's end;
+// bounded it took about 40 ms. The bound is generous.
+test('a text of brackets is read in linear time', () => {
+  const started = performance.now();
+  referencesIn(`${'['.repeat(40_000)}](hubtask:`);
+  assert.ok(performance.now() - started < 500, `took ${performance.now() - started} ms`);
 });
 
 test('a whiteboard drawn in place is a live view, as the server reads it (reference.Kind.Viewable)', () => {

@@ -5,8 +5,11 @@ package reference_test
 
 import (
 	"errors"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -118,5 +121,103 @@ func TestAnEscapedBracketMakesNoReference(t *testing.T) {
 		if strings.Join(got, " ") != strings.Join(tc.want, " ") {
 			t.Errorf("%s: found %q, want %q", tc.text, got, tc.want)
 		}
+	}
+}
+
+// boundedGrammar is the grammar with MaxLabelLength written into it, as the trigger and the web app
+// write it: Extract, which applies the bound after an unbounded match, finds what it finds.
+var boundedGrammar = regexp.MustCompile("\\\\[*_~`\\[\\]()\\\\-]|" +
+	`(!?)\[((?:[^\]\\]|\\(?s:.)){0,` + strconv.Itoa(reference.MaxLabelLength) + `})\]\(hubtask:([a-z]+)/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)`)
+
+func bounded(text string) []string {
+	var keys []string
+	inPlace := map[string]bool{}
+	for _, m := range boundedGrammar.FindAllStringSubmatch(text, -1) {
+		if m[3] == "" || !reference.Kind(strings.ToUpper(m[3])).Valid() {
+			continue
+		}
+		key := strings.ToUpper(m[3]) + "/" + strings.ToLower(m[4]) + "#" + m[5] + "/"
+		if _, seen := inPlace[key]; !seen {
+			keys = append(keys, key)
+		}
+		inPlace[key] = inPlace[key] || m[1] == "!"
+	}
+	for i, key := range keys {
+		if inPlace[key] {
+			keys[i] += "!"
+		}
+	}
+	return keys
+}
+
+func extracted(text string) []string {
+	var out []string
+	for _, f := range reference.Extract(text) {
+		bang := ""
+		if f.Strength != reference.Mention {
+			bang = "!"
+		}
+		out = append(out, string(f.Reference.Kind)+"/"+f.Reference.ID.String()+"#"+f.Reference.Anchor+"/"+bang)
+	}
+	return out
+}
+
+// A label longer than MaxLabelLength makes no reference, and a shorter one inside it does, as the
+// bounded grammar reads them.
+func TestALabelPastItsBoundMakesNoReference(t *testing.T) {
+	address := "](hubtask:entry/" + entry.String() + ")"
+	at := strings.Repeat("a", reference.MaxLabelLength)
+	texts := map[string]int{
+		"[" + at + address:       1,
+		"[" + at + "b" + address: 0,
+		"[" + strings.Repeat(`\x`, reference.MaxLabelLength) + address:  1,
+		"[" + strings.Repeat("ä", reference.MaxLabelLength+1) + address: 0,
+		"[" + at + "[" + strings.Repeat("b", 9) + address:               1,
+		"![" + at + "!![" + strings.Repeat("b", 9) + address:            1,
+		"[" + at + `\[` + strings.Repeat("b", 9) + address:              0,
+		"[" + at + `\![` + strings.Repeat("b", 9) + address:             1,
+		"[" + at + `\\[` + strings.Repeat("b", 9) + address:             1,
+		strings.Repeat("[", 3*reference.MaxLabelLength) + address:       1,
+		strings.Repeat(`[\`, 3*reference.MaxLabelLength) + address:      0,
+	}
+	for text, want := range texts {
+		got, oracle := extracted(text), bounded(text)
+		if len(got) != want || strings.Join(got, " ") != strings.Join(oracle, " ") {
+			t.Errorf("%.40q…: Extract %q, the bounded grammar %q, want %d", text, got, oracle, want)
+		}
+	}
+	// Texts of the characters that matter, as long as the bound and more; without `]` but in an
+	// address, labels pass the bound.
+	state := uint32(1)
+	for _, mix := range []struct {
+		alphabet []rune
+		every    uint32
+	}{{[]rune("[]\\!a\nä"), 20}, {[]rune("[\\!a\nä"), 700}} {
+		for range 200 {
+			var b strings.Builder
+			for b.Len() < 4*reference.MaxLabelLength {
+				state = state*1664525 + 1013904223
+				if (state>>8)%mix.every == 0 {
+					b.WriteString(address)
+					continue
+				}
+				b.WriteRune(mix.alphabet[int(state>>16)%len(mix.alphabet)])
+			}
+			text := b.String()
+			if got, oracle := extracted(text), bounded(text); strings.Join(got, " ") != strings.Join(oracle, " ") {
+				t.Fatalf("%q: Extract %q, the bounded grammar %q", text, got, oracle)
+			}
+		}
+	}
+}
+
+// A text of brackets is read in linear time: 1 MiB of `[` took 13.9 s with the bound written into
+// RE2's pattern. The bound is generous; it took about 70 ms here.
+func TestExtractReadsBracketsInLinearTime(t *testing.T) {
+	text := strings.Repeat("[", 1<<20) + "](hubtask:"
+	start := time.Now()
+	reference.Extract(text)
+	if took := time.Since(start); took > 500*time.Millisecond {
+		t.Errorf("1 MiB of brackets took %v", took)
 	}
 }

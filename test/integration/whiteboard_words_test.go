@@ -228,7 +228,7 @@ func wordsFilled(ctx context.Context, t *testing.T, pool *pgxpool.Pool) int {
 
 // escapedReferenceTexts are texts as a person or a file writes them, escaped by the board's
 // writer, and the references the board's reader draws in each (specification.md §2.4), as
-// reference.Extract reads them (core/domain/model/reference/Reference_test.go holds the same twelve).
+// reference.Extract reads them (core/domain/model/reference/Reference_test.go holds the first twelve).
 func escapedReferenceTexts(a, b shared.ID) []struct {
 	text string
 	want []string
@@ -250,11 +250,16 @@ func escapedReferenceTexts(a, b shared.ID) []struct {
 		{"[a\\\nb](hubtask:entry/" + a.String() + ")", []string{"ENTRY/" + a.String() + "#/MENTION"}},
 		{"[a\\\rb](hubtask:entry/" + a.String() + ")", []string{"ENTRY/" + a.String() + "#/MENTION"}},
 		{"[a\\\u2028b](hubtask:entry/" + a.String() + ")", []string{"ENTRY/" + a.String() + "#/MENTION"}},
+		// A label holds at most reference.MaxLabelLength units; a shorter one inside a longer counts.
+		{"[" + strings.Repeat("ä", reference.MaxLabelLength) + "](hubtask:entry/" + a.String() + ")", []string{"ENTRY/" + a.String() + "#/MENTION"}},
+		{"[" + strings.Repeat("ä", reference.MaxLabelLength+1) + "](hubtask:entry/" + a.String() + ")", nil},
+		{"[" + strings.Repeat(`\]`, reference.MaxLabelLength) + "](hubtask:entry/" + a.String() + ")", []string{"ENTRY/" + a.String() + "#/MENTION"}},
+		{strings.Repeat("[", 3*reference.MaxLabelLength) + "](hubtask:entry/" + a.String() + ")", []string{"ENTRY/" + a.String() + "#/MENTION"}},
 	}
 }
 
 // PostgreSQL's regular expressions are not Go's: the trigger's grammar (migration 0454) finds in
-// each of the twelve texts what reference.Extract finds, and a board and a page holding them keep
+// each of the sixteen texts what reference.Extract finds, and a board and a page holding them keep
 // exactly those references.
 func TestTheTriggerSkipsAnEscapedReference(t *testing.T) {
 	ctx := context.Background()

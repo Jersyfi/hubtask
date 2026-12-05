@@ -2,8 +2,11 @@
 -- pattern of `entry_references_of` opens with `(?s)`, so that its `.` matches every character
 -- whatever the default, as reference.Extract's `(?s:.)` and the web app's `[^]` do. Before, Go's
 -- `.` did not match `\n` and JavaScript's matched none of `\n`, `\r`, U+2028 and U+2029, so the
--- trigger kept a backlink the server and the web app did not see. Otherwise as migration 0454
--- wrote it. A new migration rather than a correction of 0454, though 0454 is not merged: databases
+-- trigger kept a backlink the server and the web app did not see. A label holds at most 500 units
+-- (a character, or a backslash and the character after it), reference.MaxLabelLength, written
+-- `{0,250}` twice since PostgreSQL bounds a repetition at 255; the web app's backtracking search
+-- needs the bound to stay linear, and the three grammars agree only if all three hold it.
+-- Otherwise as migration 0454 wrote it. A new migration rather than a correction of 0454, though 0454 is not merged: databases
 -- this branch ran on already hold 0454 and would never see a correction of it.
 --
 -- Safe for rolling updates (rule 12): the function answers the same for every text; older code
@@ -26,7 +29,7 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
                 ELSE 1 END AS rank
     FROM regexp_matches(
       coalesce(body, ''),
-      '(?s)\\[*_~`\[\]()\\-]|(!?)\[((?:[^\]\\]|\\.)*)\]\(hubtask:([a-z]+)/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)',
+      '(?s)\\[*_~`\[\]()\\-]|(!?)\[((?:(?:[^\]\\]|\\.){0,250}){0,2})\]\(hubtask:([a-z]+)/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)',
       'g') AS m
     WHERE m[3] IS NOT NULL
       AND upper(m[3]) IN ('ENTRY', 'HUB', 'COLLECTION', 'VIEW', 'PAGE', 'WHITEBOARD', 'DASHBOARD', 'GOAL', 'SPRINT', 'CI')
