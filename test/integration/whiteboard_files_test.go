@@ -13,6 +13,7 @@ import (
 	workrepo "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
+	"github.com/Jersyfi/hubtask/infrastructure/postgres/sqlc"
 )
 
 // The files a board holds are listed with their names, types and sizes, a deleted one left out;
@@ -127,7 +128,10 @@ func TestPageBoardMediaPagesByKey(t *testing.T) {
 	}
 }
 
-// The workspace next door reads none of a board's files, whatever cursor it holds.
+// The workspace next door reads none of a board's files, whatever cursor it holds. Through the
+// repository row level security hides the rows as well, so the query's own tenant filter is held
+// on its own too: run as the superuser, to whom no policy applies, it answers the board's files to
+// their workspace and none to the next.
 func TestPageBoardMediaSeesNoOtherWorkspacesFiles(t *testing.T) {
 	ctx := context.Background()
 	board, _ := placedFiles(ctx, t, 3)
@@ -139,5 +143,24 @@ func TestPageBoardMediaSeesNoOtherWorkspacesFiles(t *testing.T) {
 		return nil
 	}); err != nil {
 		t.Fatal(err)
+	}
+
+	for tenant, want := range map[shared.ID]int{tenantA: 3, tenantB: 0} {
+		tx, err := adminPool(ctx, t).Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var bypasses bool
+		if err := tx.QueryRow(ctx, `SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user`).Scan(&bypasses); err != nil || !bypasses {
+			t.Fatalf("the admin role does not pass row level security (%v), so this proves nothing", err)
+		}
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenant.String()); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := sqlc.New(tx).PageBoardMedia(ctx, sqlc.PageBoardMediaParams{WhiteboardID: uuidOf(board), PageSize: 200})
+		_ = tx.Rollback(ctx)
+		if err != nil || len(rows) != want {
+			t.Errorf("as %s without row level security the query read %d files, %v; want %d", tenant, len(rows), err, want)
+		}
 	}
 }
