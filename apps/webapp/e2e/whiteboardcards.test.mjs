@@ -747,6 +747,28 @@ test('chromium: the comments pane shows open or resolved threads, those naming t
   assert.deepEqual(failures, []);
 });
 
+/** Two frames' turn of the page: what a shown thread does on arrival has been done by then. */
+const settled = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+for (const width of [1440, 820, 390]) {
+  test(`chromium: at ${width} a thread asked for by the address opens its object shown, not chosen; so does a thread opened in the pane (scene comments)`, async (t) => {
+    const browser = await sharedChromium(t);
+    const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+    const other = { id: 'n2', kind: 'STICKY', x: 600, y: 300, width: 180, height: 150, text: 'Elsewhere', color_token: 'blue' };
+    const comments = [comment(THREAD), comment(TO_ME, { element_id: 'n2' })];
+    const { page, context, failures, canvas } = await open(browser, { elements: [note, other], comments, width, height: 860, path: `/whiteboards/${BOARD_ID}?comment=${THREAD}` });
+    t.after(() => context.close());
+    const pane = page.locator('[data-board-side]');
+    await pane.locator(`[data-board-thread="${THREAD}"]`).getByText('The flaky tests run at night now.').waitFor({ timeout: 10_000 });
+    await settled(page);
+    assert.equal(await canvas.locator('g.object.chosen').count(), 0, 'the address chose the thread\'s object');
+    await pane.locator(`[data-board-thread="${TO_ME}"]`).getByRole('button', { name: 'on “Elsewhere”' }).click();
+    await settled(page);
+    assert.equal(await canvas.locator('g.object.chosen').count(), 0, 'opening a thread in the pane chose its object');
+    assert.deepEqual(failures, []);
+  });
+}
+
 test('chromium: a comment rewritten in place shows a person it names as @Name and sends their address back (UC-CNV-09 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };

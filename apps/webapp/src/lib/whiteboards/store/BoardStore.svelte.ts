@@ -1448,11 +1448,15 @@ export class BoardStore {
     const object = comment.element_id ? this.byId.get(comment.element_id) : undefined;
     const at = object ? { x: object.x + object.width / 2, y: object.y + object.height / 2 } : pinOf(comment, this.byId);
     stopFollowing();
-    // In the middle of the room the islands and the pane leave: on a phone above the sheet, never under it.
+    // Shown, not chosen (scene comments): the thread is open and its object in the room.
+    this.showInRoom(at);
+  }
+
+  /** A board point in the middle of the room the islands and the pane leave: on a phone above the sheet, never under it. */
+  showInRoom(at: Point): void {
     const { view } = this;
     const room = this.room();
     this.view = { ...view, x: at.x - (room.left + room.right) / 2 / view.zoom, y: at.y - (room.top + room.bottom) / 2 / view.zoom };
-    if (comment.element_id && this.byId.has(comment.element_id)) this.choose([comment.element_id]);
   }
 
   // --- The history (UC-CNV-06) and what points here (UC-CNV-07) -----------------------------------
