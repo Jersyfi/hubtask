@@ -774,6 +774,8 @@ test('chromium: a writer whose copy of a covered note was kept on the device off
   // The next visit on this device, the connection held back: the saved scene stays drawn with the kept copy on top, both covered.
   network = 'held';
   const writer = await context.newPage();
+  const thrown = [];
+  writer.on('pageerror', (error) => thrown.push(String(error)));
   await first.close();
   await writer.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
   // Frames are drawn beneath, not as one of these.
@@ -783,6 +785,12 @@ test('chromium: a writer whose copy of a covered note was kept on the device off
   assert.deepEqual((await objects.evaluateAll((all) => all.map((g) => g.getAttribute('data-id')))).sort(), [...ids].sort(), 'the kept copy hid the saved scene');
   for (const id of ['c1', copyId]) assert.equal(await objects.and(writer.locator(`[data-id="${id}"]`)).locator('[data-board-covered]').count(), 1, `${id} is not covered before the live document`);
   assert.equal((await writer.content()).includes('Secret plan'), false, 'a covered word stands in the page');
+  // Ctrl+C on a saved note copies it while the kept copy stands on the saved scene.
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
+  await chooseNote(writer, 's1');
+  await writer.keyboard.press('ControlOrMeta+c');
+  await writer.waitForFunction(async () => { const text = await navigator.clipboard.readText(); return text.includes('hubtask.whiteboard') && text.includes('Pairing worked'); }, null, { timeout: 5_000 });
+  assert.deepEqual(thrown, [], 'the copy threw');
 
   const saving = writer.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID), { timeout: 20_000 });
   release();
@@ -798,6 +806,7 @@ test('chromium: a writer whose copy of a covered note was kept on the device off
   assert.deepEqual(sent.map((e) => e.id).sort(), [...ELEMENTS.map((e) => e.id), 'c1', copyId].sort(), 'the save does not hold the saved scene and the copy');
   for (const id of ['c1', copyId]) assert.equal(sent.find((e) => e.id === id)?.covered_by, OTHER.id, `${id} is saved uncovered`);
   assert.deepEqual(people[0].failures, []);
+  assert.deepEqual(thrown, []);
 });
 
 test('chromium: Present shows the frames without the chrome, stepped by its keys with a counter, the pointer\'s trail reaching the others, and Esc ends it (UC-CNV-05 check 7)', async (t) => {

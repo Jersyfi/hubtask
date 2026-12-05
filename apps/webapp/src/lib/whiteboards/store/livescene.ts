@@ -111,6 +111,11 @@ export class LiveScene {
     this.#isHandingOut = true;
   }
 
+  /** Whether what is drawn is the live document alone: neither the saved scene nor kept entries on it. */
+  get holdsLive(): boolean {
+    return this.#holds === 'live';
+  }
+
   /** The live document has arrived: the next refresh reads it whole, and a writer's board draws it alone. */
   arrived(): void {
     this.#hasArrived = true;

@@ -2126,11 +2126,12 @@ export class BoardStore {
   }
 
   /**
-   * The objects as a copy may clone them: while the saved scene is drawn they are the page's
-   * reactive ones, which a clone refuses, taken plain only then - never at the opening.
+   * The objects as a copy may clone them: while the saved scene is drawn, alone or under kept
+   * entries, they are the page's reactive ones, which a clone refuses, taken plain only then - never
+   * at the opening.
    */
   #cloneable(): readonly Element[] {
-    return this.scene.holdsSaved ? ($state.snapshot(this.elements) as Element[]) : this.elements;
+    return this.scene.holdsLive ? this.elements : ($state.snapshot(this.elements) as Element[]);
   }
 
   duplicate(): void {
