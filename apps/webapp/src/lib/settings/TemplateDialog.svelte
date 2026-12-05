@@ -82,6 +82,12 @@
   /** Whether the hub takes the template's sample entries too, offered on its first take only. */
   let withSamples = $state(false);
   let plan = $state<ConfigTemplatePlan>();
+  /**
+   * The plan asked last was refused: the one before it is not what would be applied, so it is
+   * neither shown nor taken - the refusal stands instead, the answers stay to change.
+   */
+  let isPlanStale = $state(false);
+  const current = $derived(isPlanStale ? undefined : plan);
   /** Whether the bundle shown was chosen from the bundle list, so its preview opens on its head. */
   let isChosenFromList = $state(false);
   /** The plan shown is the workspace's part, which this place's waits on; its own follows it. */
@@ -131,6 +137,7 @@
     acknowledged = false;
     dialogFailure = undefined;
     plan = undefined;
+    isPlanStale = false;
     take = [];
     isWorkspaceFirst = false;
     if (isPreviewOnly || offerOf(next) === 'IN_USE') {
@@ -166,14 +173,23 @@
     }
   }
 
-  /** The plan asked again with what the person chose so far. */
-  async function replan() {
-    if (!chosen) return;
+  /** The plan asked again with what the person chose so far; false where it was refused or overtaken. */
+  let asked = 0;
+  async function replan(): Promise<boolean> {
+    if (!chosen) return false;
+    const mine = ++asked;
     dialogFailure = undefined;
     try {
-      plan = await config.planTemplate(chosen.key, take, isWorkspaceFirst ? undefined : hubId, answersOf(chosen.questions, answers), !isWorkspaceFirst && withSamples, isWorkspaceFirst ? undefined : collectionId, adding(chosen));
+      const next = await config.planTemplate(chosen.key, take, isWorkspaceFirst ? undefined : hubId, answersOf(chosen.questions, answers), !isWorkspaceFirst && withSamples, isWorkspaceFirst ? undefined : collectionId, adding(chosen));
+      if (mine !== asked) return false;
+      plan = next;
+      isPlanStale = false;
+      return true;
     } catch (error) {
+      if (mine !== asked) return false;
+      isPlanStale = true;
       dialogFailure = renderProblem(error as never, messages).message;
+      return false;
     }
   }
 
@@ -204,7 +220,7 @@
   }
 
   async function apply() {
-    if (!plan?.plan_hash || !chosen) return;
+    if (!current?.plan_hash || !chosen) return;
     busy = 'apply';
     dialogFailure = undefined;
     try {
@@ -214,13 +230,14 @@
           const { [key]: _made, ...rest } = newGroups;
           newGroups = rest;
         });
-        await replan();
-        if (!plan?.plan_hash) return;
+        // The plan applied is the one asked with the groups; refused, its refusal stands.
+        if (!(await replan()) || !current?.plan_hash) return;
       }
+      if (!current) return;
       // The workspace's part switches its products on for the workspace and in no existing hub
       // but those named (ADR-0109): the hub it is taken for - or the collection's hub - is named,
       // or the place's own part is refused.
-      await config.applyTemplate(plan, acknowledged, isWorkspaceFirst && placeHub ? [placeHub] : []);
+      await config.applyTemplate(current, acknowledged, isWorkspaceFirst && placeHub ? [placeHub] : []);
       if (isWorkspaceFirst) {
         // The workspace's part is in force: the place's own is planned now, the answers kept.
         isWorkspaceFirst = false;
@@ -249,7 +266,7 @@
    * the workspace has it on - which whoever opened the hub's templates may, since only they see
    * them - else at the workspace naming the hub.
    */
-  const needed = $derived(plan ? modulesToSwitchOn(plan.refusals) : []);
+  const needed = $derived(current ? modulesToSwitchOn(current.refusals) : []);
   const neededNames = $derived(new Intl.ListFormat(messages.locale, { type: 'conjunction' })
     .format(needed.map((key) => t(`app.products.${key.toLowerCase()}.name`))));
   const switches = $derived(needed.map((key) => ({ key, ...switchOnFor(key, placeHub, manifest.value?.modules_on) })));
@@ -292,6 +309,7 @@
 
   // The one primary, named with what it does: switching the modules a take needs, or the take.
   const primary = $derived.by<DialogAction | undefined>(() => {
+    const plan = current;
     if (!plan || !chosen) return undefined;
     if (needed.length > 0 && maySwitch) {
       return { label: t('app.templates.switch_on_and_use', { modules: neededNames }), isBusy: busy === 'modules', onclick: () => void switchOnAndUse() };
@@ -371,14 +389,15 @@
         {#if !plan && pending === chosen.key}
           <p class="quiet busy"><Spinner label={t('app.templates.planning')} /> <span>{t('app.templates.planning')}</span></p>
         {/if}
-        {#if plan && isBundle && hubId && needed.length === 0 && plan.refusals.length === 0}
-          <BundlePlan {hubId} {plan} {chosen} {choices} levels={levelRows.inUse} types={entryTypes.all} {nameOf} opensOnHead={isChosenFromList} onchoose={(next) => { isChosenFromList = true; void start(next); }} />
-          <PlanReach reach={plan.reach} />
-          {#if needsAcknowledge(plan.flags)}
+        {#if current && isBundle && hubId && needed.length === 0 && current.refusals.length === 0}
+          <BundlePlan {hubId} plan={current} {chosen} {choices} levels={levelRows.inUse} types={entryTypes.all} {nameOf} opensOnHead={isChosenFromList} onchoose={(next) => { isChosenFromList = true; void start(next); }} />
+          <PlanReach reach={current.reach} />
+          {#if needsAcknowledge(current.flags)}
             <Checkbox label={t('app.changes.acknowledge')} checked={acknowledged}
               onchange={(event: Event) => (acknowledged = (event.currentTarget as HTMLInputElement).checked)} />
           {/if}
-        {:else if plan}
+        {:else if current}
+          {@const plan = current}
           <section class="group" aria-label={t('app.templates.changes_title')} data-template-plan>
             <h3>{t('app.templates.changes_title')}</h3>
             {#if plan.from_version}

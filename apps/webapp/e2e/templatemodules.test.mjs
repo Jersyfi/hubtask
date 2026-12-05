@@ -113,16 +113,15 @@ test('chromium: an empty workspace switches Workflows on and takes Scrum team', 
   assert.deepEqual(failures, []);
 });
 
-// §3.2: a GROUP question in an empty workspace names a new group in place; the group is made with
-// the press that takes the template, and is the answer - the plan is asked again with it - so no
-// part is left out for want of one, and a cancelled dialog makes none.
-test('chromium: a group question names its group in place, makes it with the take and answers with it', async (t) => {
-  const browser = await sharedChromium(t);
+/**
+ * The ITIL template with one GROUP question, opened in the gallery of an empty workspace. `planOf`
+ * answers each plan request from its answers; every group, plan and apply is written down.
+ */
+async function groupTemplate(browser, { required = false, planOf = () => ({ json: { ...planned, template: 'itil_service_desk' } }) } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  t.after(() => context.close());
   forgetUnstubbed();
   const ITIL = { ...SCRUM, key: 'itil_service_desk', name: 'ITIL service desk', provenance: 'itil_service_desk@1',
-    questions: [{ key: 'first_group', kind: 'GROUP', required: false, options: [] }] };
+    questions: [{ key: 'first_group', kind: 'GROUP', required, options: [] }] };
   const GROUP = { id: '01a0e2e0-0000-7000-8000-0000000007a1', name: 'First line', description: null, version: 1, member_count: 0 };
   const groups = [];
   const plans = [];
@@ -137,7 +136,7 @@ test('chromium: a group question names its group in place, makes it with the tak
     if (path === '/config/templates' && method === 'GET') return route.fulfill({ json: { data: [ITIL] } });
     if (path === `/config/templates/${ITIL.key}:plan`) {
       plans.push(request.postDataJSON());
-      return route.fulfill({ json: { ...planned, template: ITIL.key } });
+      return route.fulfill(planOf(request.postDataJSON().answers ?? {}));
     }
     if (path === '/groups' && method === 'GET') return route.fulfill({ json: { ...PAGE, data: groups } });
     if (path === '/groups' && method === 'POST') {
@@ -162,20 +161,53 @@ test('chromium: a group question names its group in place, makes it with the tak
   await card.waitFor({ timeout: 15_000 });
   await card.click();
   const dialog = page.getByRole('dialog');
-  // Typed, the name matches no group: the one row offers to create it, and Enter takes it.
   const field = dialog.getByRole('combobox', { name: 'Which group answers a P1 incident first?' });
   await field.waitFor({ timeout: 5_000 });
-  await field.fill('First line');
-  await dialog.page().getByRole('option', { name: 'Create “First line”' }).waitFor({ timeout: 5_000 });
-  await page.keyboard.press('Enter');
+  /** Names the new group in place: typed, it matches no group, and Enter takes the one row. */
+  const name = async () => {
+    await field.fill('First line');
+    await page.getByRole('option', { name: 'Create “First line”' }).waitFor({ timeout: 5_000 });
+    await page.keyboard.press('Enter');
+  };
+  return { context, page, dialog, field, name, groups, plans, applied, failures, GROUP };
+}
+
+const take = (dialog) => dialog.getByRole('button', { name: /^(Take template|Add)$/u });
+
+// §3.2: a GROUP question in an empty workspace names a new group in place; the group is made with
+// the press that takes the template, and is the answer - the plan is asked again with it - so no
+// part is left out for want of one, and a cancelled dialog makes none.
+test('chromium: a group question names its group in place, makes it with the take and answers with it', async (t) => {
+  const browser = await sharedChromium(t);
+  const { context, dialog, field, name, groups, plans, applied, failures, GROUP } = await groupTemplate(browser);
+  t.after(() => context.close());
+  await name();
   assert.equal(await field.inputValue(), 'First line');
   assert.equal(await dialog.getByText('New', { exact: true }).isVisible(), true, 'the named group is not marked new');
   assert.deepEqual(groups, [], 'the group was made before the take');
-  await dialog.getByRole('button', { name: /^(Take template|Add)$/u }).click();
+  await take(dialog).click();
   await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
   assert.deepEqual(groups.map((group) => group.name), ['First line'], 'the group was not made once with the take');
   assert.equal(plans.at(-1)?.answers?.first_group, GROUP.id, 'the plan was not asked again with the new group');
   assert.equal(applied.length, 1, 'the template was not applied');
+  assert.deepEqual(failures, []);
+});
+
+// The plan asked again with the new group is the one applied: refused, nothing is applied - not the
+// plan from before the group - and its refusal stands in the dialog.
+test('chromium: a plan refused after the new group is made applies nothing and says why', async (t) => {
+  const browser = await sharedChromium(t);
+  const unavailable = { status: 422, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'Refused', status: 422, code: 'validation.failed', detail_code: 'config.refused', field_errors: [{ path: '/answers/first_group', code: 'config.answer_unknown' }] } };
+  const { context, dialog, name, groups, applied, failures } = await groupTemplate(browser, {
+    planOf: (answers) => (answers.first_group ? unavailable : { json: { ...planned, template: 'itil_service_desk' } }),
+  });
+  t.after(() => context.close());
+  await name();
+  await take(dialog).click();
+  await dialog.getByRole('alert').first().waitFor({ timeout: 10_000 });
+  assert.deepEqual(groups.map((group) => group.name), ['First line']);
+  assert.deepEqual(applied, [], 'the plan from before the group was applied');
+  assert.equal(await dialog.isVisible(), true, 'the dialog closed over the refusal');
   assert.deepEqual(failures, []);
 });
 
