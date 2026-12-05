@@ -45,7 +45,7 @@ test('chromium: 1280 px - fields stand in columns, the panel groups by column, d
   assert.equal(await page.locator('[data-grip]').count(), 0, 'a grouped list is dragged as if it were its manual order');
 
   // What is done gathered at the end, folded.
-  await panel.getByRole('button', { name: 'Done entries at the end' }).click();
+  await panel.getByRole('radio', { name: 'Done entries at the end' }).click();
   await page.keyboard.press('Escape');
   await panel.waitFor({ state: 'hidden', timeout: 5_000 });
   const done = ITEMS.find((item) => item.completion?.is_completed);

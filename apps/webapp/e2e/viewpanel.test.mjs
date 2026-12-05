@@ -118,7 +118,7 @@ test('chromium 1280: one panel holds layout, the query line, order, fields, boar
 
   // Order, then the fields with the custom one.
   await choose(panel.getByLabel('Sort by'), 'title');
-  await panel.getByRole('group', { name: 'Direction' }).getByRole('button', { name: 'Descending' }).click();
+  await panel.getByRole('radiogroup', { name: 'Direction' }).getByRole('radio', { name: 'Descending' }).click();
   // The fields are the design system's ticks, one group named by the section's heading; a field
   // added since the panel was new says so under its name, not in it.
   const shown = panel.getByRole('group', { name: 'Fields', exact: true });
@@ -143,7 +143,7 @@ test('chromium 1280: one panel holds layout, the query line, order, fields, boar
   // Saving: name, where it lives, who sees it.
   await panel.getByLabel('Name').fill('Rooms by board');
   await panel.locator('[data-scope="HUB"]').click();
-  await panel.getByRole('group', { name: 'Who sees it' }).getByRole('button', { name: 'Everyone who reads the place' }).click();
+  await panel.getByRole('radiogroup', { name: 'Who sees it' }).getByRole('radio', { name: 'Everyone who reads the place' }).click();
   await panel.locator('[data-view-save]').click();
   await until(page, () => saved.length > 0);
   assert.equal(saved.length, 1, 'nothing was saved');

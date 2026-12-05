@@ -12,7 +12,7 @@
   // back to where the pane was opened from.
   //
   // It holds no query of its own: `setup` is the caller's, and the caller turns it into the read.
-  import { Button, Drawer, Icon, Input, MultiSelect, QueryLine, Radio, Select, Sheet, Switch, lineText, type QueryToken } from '@hubtask/design-system/components';
+  import { Button, Drawer, Icon, Input, MultiSelect, QueryLine, Radio, SegmentedControl, Select, Sheet, Switch, lineText, type QueryToken } from '@hubtask/design-system/components';
   import { createCatalogue, type CountedValue, type QueryKey } from '@hubtask/query';
   import type { IconName } from '@hubtask/design-system/icons';
 
@@ -291,20 +291,22 @@
         <div class="sort">
           <Select label={t('app.viewcfg.sort_by')} options={[{ value: '', label: t('app.query.sort_manual') }, ...sortFields]} value={setup.order?.field ?? ''} onchange={(event) => { const field = (event.currentTarget as HTMLSelectElement).value; setup = { ...setup, order: field ? { field, dir: setup.order?.dir ?? 'ASC' } : undefined }; }} />
           {#if setup.order}
-            <div class="chips" role="group" aria-label={t('app.viewcfg.direction')}>
-              {#each ['ASC', 'DESC'] as const as dir (dir)}
-                <button type="button" class="chip" aria-pressed={setup.order.dir === dir} onclick={() => setup.order && (setup = { ...setup, order: { field: setup.order.field, dir } })}>{t(`app.viewcfg.dir_${dir}`)}</button>
-              {/each}
-            </div>
+            <SegmentedControl
+              label={t('app.viewcfg.direction')}
+              segments={(['ASC', 'DESC'] as const).map((dir) => ({ id: dir, label: t(`app.viewcfg.dir_${dir}`) }))}
+              selected={setup.order.dir}
+              onselect={(dir) => setup.order && (setup = { ...setup, order: { field: setup.order.field, dir: dir as 'ASC' | 'DESC' } })}
+            />
           {/if}
         </div>
         {#if isList}
           <p class="label">{t('app.viewcfg.done')}</p>
-          <div class="chips" role="group" aria-label={t('app.viewcfg.done')}>
-            {#each ['inline', 'bottom', 'hidden'] as each (each)}
-              <button type="button" class="chip" aria-pressed={setup.done === each} onclick={() => (setup = { ...setup, done: each })}>{t(`app.list.done_${each}`)}</button>
-            {/each}
-          </div>
+          <SegmentedControl
+            label={t('app.viewcfg.done')}
+            segments={['inline', 'bottom', 'hidden'].map((each) => ({ id: each, label: t(`app.list.done_${each}`) }))}
+            selected={setup.done}
+            onselect={(each) => (setup = { ...setup, done: each })}
+          />
         {/if}
       </section>
     {/if}
@@ -355,18 +357,21 @@
         </div>
         <Input label={t('app.views.name')} bind:value={name} error={isNameMissing ? t('views.name_empty') : undefined} />
         <p class="label">{t('app.viewcfg.lives')}</p>
-        <div class="chips" role="group" aria-label={t('app.viewcfg.lives')}>
-          {#each scopes as each (each.value)}
-            <button type="button" class="chip" aria-pressed={scope === each.value} data-scope={each.value} onclick={() => (scope = each.value)}>{each.label}</button>
-          {/each}
-        </div>
+        <SegmentedControl
+          label={t('app.viewcfg.lives')}
+          segments={scopes.map((each) => ({ id: each.value, label: each.label }))}
+          selected={scope}
+          idAttribute="scope"
+          onselect={(each) => (scope = each)}
+        />
         {#if mayShare && scope !== 'ACCOUNT'}
           <p class="label">{t('app.viewcfg.who_sees')}</p>
-          <div class="chips" role="group" aria-label={t('app.viewcfg.who_sees')}>
-            {#each ['PRIVATE', 'SCOPE'] as const as each (each)}
-              <button type="button" class="chip" aria-pressed={sharing === each} onclick={() => (sharing = each)}>{t(`app.viewcfg.sharing_${each}`)}</button>
-            {/each}
-          </div>
+          <SegmentedControl
+            label={t('app.viewcfg.who_sees')}
+            segments={(['PRIVATE', 'SCOPE'] as const).map((each) => ({ id: each, label: t(`app.viewcfg.sharing_${each}`) }))}
+            selected={sharing}
+            onselect={(each) => (sharing = each as 'PRIVATE' | 'SCOPE')}
+          />
         {/if}
         {#if failure}<p class="failure" role="alert">{failure}</p>{/if}
         <div class="acts">
@@ -413,9 +418,6 @@
   .layout { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-050); padding: var(--sp-150); text-align: start; font-size: var(--fs-075); color: var(--text-secondary); background: var(--bg-surface); border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-md); cursor: pointer; min-block-size: var(--layout-target); }
   .layout b { color: var(--text-primary); }
   .layout[aria-pressed='true'] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); box-shadow: inset 0 0 0 var(--bw-hairline) var(--accent-primary); }
-  .chips { display: flex; flex-wrap: wrap; gap: var(--sp-100); }
-  .chip { min-block-size: var(--layout-target); padding-inline: var(--sp-150); font-size: var(--fs-075); color: var(--text-primary); background: var(--bg-surface); border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-md); cursor: pointer; }
-  .chip[aria-pressed='true'] { color: var(--text-brand); border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
   .sort { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-100); }
   .new { font-weight: var(--fw-semibold); font-size: var(--fs-065); color: var(--text-brand); background: var(--accent-primary-subtle); border-radius: var(--r-full); padding-inline: var(--sp-100); }
   .as-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); margin: 0; font-size: var(--fs-075); color: var(--text-secondary); }
