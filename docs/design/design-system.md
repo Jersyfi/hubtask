@@ -257,7 +257,10 @@ before its label. The chosen answer reads in semibold, not only by its dot.
 no fieldset can hold them (a ladder's *In the columns*, a board's *means done*): every item takes
 the group's `name` and binds its `group`, and the browser makes them one group with its arrows. Its
 label may be hidden where the row names the answer; unavailable, it stays focusable and says why
-in a bubble, as `Checkbox` does.
+in a bubble, as `Checkbox` does. As a `row` it is one line of a pick list - a search's hits, a folder's
+files, a page's versions, the hubs a collection may move to: the whole row is the press, tinted on
+hover and when chosen, and draws its own content while `label` stays its name. A list whose press
+acts at once (sets a parent, writes a field) is a list of buttons, not a pick list.
 
 `FilterChips` narrows what a page shows by chips: one of them (`radiogroup`, one stop, the arrows
 move and choose, as `SegmentedControl`) or several (`isMultiple`: toggle buttons, each its own stop,

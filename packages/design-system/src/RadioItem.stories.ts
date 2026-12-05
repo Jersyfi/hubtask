@@ -22,3 +22,10 @@ export const states: Story = {
   about: 'Not chosen, chosen, busy (the spinner turns in the ring and a press does nothing), unavailable with its reason, the small ring of a dense cell, and the label hidden where the row names the answer.',
   args: { mode: 'states' },
 };
+
+export const list: Story = {
+  name: 'A pick list\'s rows',
+  about:
+    'One of a search\'s hits, a folder\'s files or a page\'s versions: `layout="row"` makes the whole row the press, tinted on hover and when chosen. The row draws its own content - here a second line with the place - while `label` stays the radio\'s name; the place describes it. The arrows walk and choose, as in any radio group.',
+  args: { mode: 'list' },
+};

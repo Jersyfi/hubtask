@@ -8,7 +8,12 @@
   // browser then makes them one radio group, with its arrow keys, wherever they stand. The table
   // or the list names the question: its column heading, through `describedBy` where a reader needs
   // it. Unavailable, an item stays focusable and says why in a bubble, as `Checkbox` does.
+  //
+  // As a `row` it is one line of a pick list - a search's hits, a folder's files, a page's
+  // versions: the whole row is the press, and the row's own content (a symbol, a second line)
+  // takes the label's place while `label` stays its name.
 
+  import type { Snippet } from 'svelte';
   import type { HTMLInputAttributes } from 'svelte/elements';
 
   import Reason from './_Reason.svelte';
@@ -31,6 +36,10 @@
     density?: 'sm' | 'md';
     /** What it is doing while busy, said to a reader: the present participle (voice-and-tone.md §2.4). */
     busyLabel?: string;
+    /** `row`: a pick list's line, pressed anywhere, as wide as its list. */
+    layout?: 'inline' | 'row';
+    /** What the row draws in place of `label`, which stays the radio's name. */
+    children?: Snippet;
   }
 
   let {
@@ -43,6 +52,8 @@
     disabledReason,
     isBusy = false,
     busyLabel,
+    layout = 'inline',
+    children,
     class: extra,
     ...rest
   }: Props = $props();
@@ -74,7 +85,7 @@
   });
 </script>
 
-<span class="radio-item" data-size={density}>
+<span class="radio-item" data-size={density} data-layout={layout}>
   <span class="control">
     <input
       {...rest}
@@ -87,13 +98,14 @@
       aria-disabled={unavailable ? 'true' : undefined}
       aria-busy={isBusy ? 'true' : undefined}
       aria-describedby={describedBy}
+      aria-label={children ? label : rest['aria-label']}
       data-check-host=""
       bind:this={native}
     />
     <RadioMark checked={group === value} {density} isBusy={isBusy && group === value} isUnavailable={unavailable} />
     {#if busyId}<span id={busyId}><VisuallyHidden>{busyLabel}</VisuallyHidden></span>{/if}
   </span>
-  <label class="label" class:is-hidden={isLabelHidden} for={uid} bind:this={labelElement}>{label}</label>
+  <label class="label" class:is-hidden={isLabelHidden} for={uid} bind:this={labelElement}>{#if children}{@render children()}{:else}{label}{/if}</label>
   {#if disabledReason !== undefined && !groupReasonId}
     <Reason id={ownReasonId} text={disabledReason} control={native} forwarders={[labelElement]} />
   {/if}
@@ -156,11 +168,30 @@
     white-space: nowrap;
   }
 
+  /* A pick list's row: the transparent input covers the whole row, so a press anywhere chooses;
+     hover and the choice tint the row, as a select's options are tinted. */
+  .radio-item[data-layout='row'] {
+    position: relative;
+    display: flex;
+    box-sizing: border-box;
+    inline-size: 100%;
+    padding-block: var(--density-row-block);
+    padding-inline: var(--sp-100);
+    border-radius: var(--r-md);
+  }
+
+  .radio-item[data-layout='row'] .control { position: static; }
+  .radio-item[data-layout='row'] .label { flex: 1 1 auto; min-inline-size: 0; }
+  .radio-item[data-layout='row']:hover { background: var(--bg-surface-hover); }
+  .radio-item[data-layout='row']:has(.native:checked) { background: var(--accent-primary-subtle); }
+  .radio-item[data-layout='row']:has(.native[aria-disabled='true']):hover { background: transparent; }
+
   /* A thumb's target (§7): the transparent input reaches a target's size around the ring; the
      caller's row gives it the room. */
   @media (pointer: coarse) {
     .radio-item { align-items: center; min-block-size: var(--layout-target); }
     .control { align-self: stretch; align-items: center; margin-block-start: 0; }
     .native { inset: 0 calc((var(--ring) - var(--layout-target)) / 2); width: auto; height: auto; }
+    .radio-item[data-layout='row'] .native { inset: 0; }
   }
 </style>
