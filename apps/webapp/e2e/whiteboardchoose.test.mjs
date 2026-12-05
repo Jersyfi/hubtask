@@ -11,8 +11,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, dirname } from 'node:path';
+
+import { Board, Doc } from '@hubtask/whiteboard';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
@@ -31,7 +34,7 @@ const ELEMENTS = [
   { id: 'n3', kind: 'STICKY', x: 640, y: 0, width: 160, height: 140, text: 'Review demo', color_token: 'lime' },
   { id: 'n4', kind: 'STICKY', x: 0, y: 320, width: 160, height: 140, text: 'Flaky tests', color_token: 'red' },
 ];
-// One object of each kind the bar knows, and one from a newer Hubtask, apart from each other.
+// One object of each kind the bar knows, apart from each other.
 const KINDS = [
   { id: 'k-frame', kind: 'FRAME', x: 1000, y: 0, width: 300, height: 220, text: 'Frame' },
   { id: 'k-inframe', kind: 'STICKY', x: 1040, y: 40, width: 120, height: 100, text: 'In the frame', color_token: 'blue' },
@@ -44,9 +47,15 @@ const KINDS = [
   { id: 'k-file', kind: 'FILE', x: 480, y: 260, width: 200, height: 120, media_id: '01a0e2e0-0000-7000-8000-0000000f0002' },
   { id: 'k-card', kind: 'CARD', x: 0, y: 460, width: 240, height: 140, target: { kind: 'ENTRY', id: ITEMS[0].id } },
   { id: 'k-locked', kind: 'STICKY', x: 320, y: 460, width: 160, height: 140, text: 'Locked', color_token: 'violet', locked: true },
+];
+// Two objects of a kind this release does not know, one locked. Only a newer client puts them, into
+// the live document: this release's server answers no such kind and refuses a save that holds one.
+const NEWER = [
   { id: 'k-newer', kind: 'HOLOGRAM', x: 560, y: 460, width: 160, height: 120 },
   { id: 'k-newer-locked', kind: 'HOLOGRAM', x: 800, y: 460, width: 160, height: 120, locked: true },
 ];
+// The kinds the server's scene check takes (`Scene.go`, `kinds`).
+const SERVER_KINDS = ['STICKY', 'SHAPE', 'TEXT', 'CONNECTOR', 'FRAME', 'CARD', 'STROKE', 'LINK', 'IMAGE', 'FILE', 'TABLE'];
 const CARD_TARGET = {
   kind: 'ENTRY', id: ITEMS[0].id, anchor: null, available: true, title: ITEMS[0].title, key: 'TAMA-31', number: 31, level: 'TASK',
   entry_type: 'task', completed: false, archived: false, collection_id: ITEMS[0].collection_id, assignee_id: null,
@@ -64,20 +73,42 @@ const FILE_RECORD = {
   status: 'READY', ref_count: 1, created_by: OTHER.id, created_at: '2026-11-29T09:00:00Z', inline: false, office: false, editable: false,
 };
 
-/** `isLive: false`: the live document never answers, so the board stays drawn from the scene the server saved. */
-async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, height = 900, refuses = false, isLive = true, clock = false, writable = true } = {}) {
+function varUint(n) {
+  const out = [];
+  while (n > 0x7f) { out.push(0x80 | (n & 0x7f)); n = Math.floor(n / 128); }
+  out.push(n);
+  return out;
+}
+// The Yjs the board package draws with, as its own module: a second copy would not read its documents.
+const Y = await import(pathToFileURL(createRequire(import.meta.resolve('@hubtask/whiteboard')).resolve('yjs').replace(/\.cjs$/, '.mjs')).href);
+/** A live document that already holds these objects, as the server hands it out: its updates, then its state vector. */
+function drawingOf(elements) {
+  const doc = new Doc();
+  new Board(doc).seed(elements);
+  const update = Y.encodeStateAsUpdate(doc);
+  const vector = Y.encodeStateVector(doc);
+  return [Buffer.from([0, 1, ...varUint(update.length), ...update]), Buffer.from([0, 0, ...varUint(vector.length), ...vector])];
+}
+// An empty drawing, then an empty state vector, which a writer answers and so turns live: the board seeds its saved objects.
+const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
+
+/**
+ * `isLive: false`: the live document never answers, so the board stays drawn from the scene the server saved.
+ * `drawing`: what the live document holds when it connects.
+ */
+async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, height = 900, refuses = false, isLive = true, clock = false, writable = true, drawing = EMPTY_DRAWING } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   // The page's clock, where a walk waits out the save's pause: it runs the pause, not the wall clock.
   if (clock) await page.clock.install();
   const saved = [];
-  // An empty drawing, then an empty state vector, which a writer answers and so turns live: the board seeds its saved objects.
   // The live document's socket; `isDown` keeps it closed, as a lost network would.
   const socket = { isDown: false, close: () => {} };
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     if (socket.isDown) { ws.close(); return; }
     if (!isLive) { ws.onMessage(() => {}); return; }
     socket.close = () => ws.close();
-    ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
+    ws.onMessage(() => {});
+    for (const message of drawing) ws.send(message);
   });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
@@ -91,6 +122,14 @@ async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, h
       // As `Scene.go` does: a rotation outside [0, 360) and a slide that is not a whole number from 1 are refused.
       const turn = (body.elements ?? []).some((e) => e.rotation !== undefined && !(e.rotation >= 0 && e.rotation < 360));
       const slide = (body.elements ?? []).some((e) => e.slide !== undefined && !(Number.isInteger(e.slide) && e.slide >= 1 && e.slide <= 5000));
+      // As `Scene.go` does: an object of a kind it does not know is refused, named by its place.
+      const unknown = (body.elements ?? []).findIndex((e) => !SERVER_KINDS.includes(e.kind));
+      if (unknown >= 0) {
+        return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({
+          type: 'about:blank', title: 'validation.failed', status: 422, code: 'validation.failed', detail_code: 'whiteboards.element_kind_unknown',
+          params: {}, field_errors: [{ path: `/elements/${unknown}/kind`, code: 'whiteboards.element_kind_unknown' }],
+        }) });
+      }
       if (turn || slide) {
         const code = turn ? 'whiteboards.element_rotation_invalid' : 'whiteboards.frame_slide_invalid';
         return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({
@@ -574,17 +613,46 @@ const barOf = (page) => page.locator('[data-board-bar]').evaluate((bar) => {
   return { shown: all.filter((e) => !e.closest('[hidden]')).map((e) => e.dataset.bar), folded: all.filter((e) => e.closest('[hidden]')).map((e) => e.dataset.bar), name: bar.querySelector('[role=toolbar]')?.getAttribute('aria-label') };
 });
 
-test('chromium: the bar holds each kind\'s row in the concept\'s order, the locked bar, the newer kind\'s, and several\'s (§11.3)', async (t) => {
+/** A click on a board point that waits for the bar. */
+const clickFor = (page) => async (x, y, modifiers, what = '') => {
+  const at = await screenOf(page, x, y);
+  if (modifiers) await page.keyboard.down(modifiers);
+  await page.mouse.click(at.x, at.y);
+  if (modifiers) await page.keyboard.up(modifiers);
+  await page.locator('[data-board-bar]').waitFor({ timeout: 5_000 }).catch(() => assert.fail(`${what}: no bar after the click at ${x},${y}`));
+};
+
+/**
+ * Whether a bar's control whose menu is open takes the pressed look, the accent's tint and edge, as
+ * the scene draws the size control and the newer kind's ⋯ (scene select).
+ */
+const openLook = async (page, control) => {
+  await control.click();
+  // A menu (⋯) or a popover (the size control's, with its samples) stands open.
+  await page.waitForFunction((button) => button.getAttribute('aria-expanded') === 'true', await control.elementHandle(), { timeout: 5_000 });
+  const look = await control.evaluate((button) => {
+    const probe = document.createElement('i');
+    button.after(probe);
+    probe.style.background = 'var(--accent-primary-subtle)';
+    probe.style.borderColor = 'var(--accent-primary)';
+    const want = getComputedStyle(probe);
+    const got = getComputedStyle(button);
+    const out = { background: got.backgroundColor === want.backgroundColor, edge: got.borderTopColor === want.borderTopColor };
+    probe.remove();
+    return out;
+  });
+  await page.keyboard.press('Escape');
+  return look;
+};
+
+/** The acts of a menu, in their order. */
+const labelsOf = (menu) => menu.getByRole('menuitem').evaluateAll((all) => all.map((item) => item.querySelector('.label')?.textContent.trim()));
+
+test('chromium: the bar holds each kind\'s row in the concept\'s order, the locked bar, and several\'s (§11.3)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser, { elements: KINDS });
   t.after(() => context.close());
-  const click = async (x, y, modifiers, what = '') => {
-    const at = await screenOf(page, x, y);
-    if (modifiers) await page.keyboard.down(modifiers);
-    await page.mouse.click(at.x, at.y);
-    if (modifiers) await page.keyboard.up(modifiers);
-    await page.locator('[data-board-bar]').waitFor({ timeout: 5_000 }).catch(() => assert.fail(`${what}: no bar after the click at ${x},${y}`));
-  };
+  const click = clickFor(page);
   const rows = [
     ['a note', 80, 70, 'Sticky note', ['colour', 'text.size', 'text.bold', 'text.italic', 'text.list', 'text.align', 'comment', 'lock', 'task.make', 'more']],
     ['a shape', 320, 50, 'Shape', ['shape.outline', 'shape.fill', 'line.style', 'text.size', 'text.bold', 'text.italic', 'text.align', 'comment', 'lock', 'task.make', 'more']],
@@ -596,7 +664,6 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
     ['a file', 580, 320, 'File', ['file.open', 'comment', 'lock', 'more']],
     ['a card', 120, 530, 'Card', ['card.open', 'comment', 'lock', 'more']],
     ['a locked note', 400, 530, 'Sticky note', ['lock', 'comment', 'more']],
-    ['an object from a newer Hubtask', 640, 520, 'An object from a newer Hubtask', ['lock', 'more']],
   ];
   for (const [what, x, y, name, row] of rows) {
     await page.keyboard.press('Escape');
@@ -606,32 +673,10 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
     assert.deepEqual(bar.folded, [], `${what}: something folded at 1440 px`);
     assert.equal(bar.name, name, `${what}: the bar is not named by its object`);
   }
-  // A bar's control whose menu is open takes the pressed look, the accent's tint and edge, as the
-  // scene draws the size control and the newer kind's ⋯ (scene select).
-  const openLook = async (control) => {
-    await control.click();
-    // A menu (⋯) or a popover (the size control's, with its samples) stands open.
-    await page.waitForFunction((button) => button.getAttribute('aria-expanded') === 'true', await control.elementHandle(), { timeout: 5_000 });
-    const look = await control.evaluate((button) => {
-      const probe = document.createElement('i');
-      button.after(probe);
-      probe.style.background = 'var(--accent-primary-subtle)';
-      probe.style.borderColor = 'var(--accent-primary)';
-      const want = getComputedStyle(probe);
-      const got = getComputedStyle(button);
-      const out = { background: got.backgroundColor === want.backgroundColor, edge: got.borderTopColor === want.borderTopColor };
-      probe.remove();
-      return out;
-    });
-    await page.keyboard.press('Escape');
-    return look;
-  };
-  await page.keyboard.press('Escape');
-  await click(640, 520);
-  assert.deepEqual(await openLook(page.locator('[data-board-bar]').getByRole('button', { name: 'More' })), { background: true, edge: true }, 'the newer kind\'s ⋯ open is not pressed');
+  // A bar's control whose menu is open takes the pressed look; the newer kind's ⋯ is walked below.
   await page.keyboard.press('Escape');
   await click(80, 70);
-  assert.deepEqual(await openLook(page.locator('[data-bar="text.size"]').getByRole('button', { name: /^Size: /u })), { background: true, edge: true }, 'the size control open is not pressed');
+  assert.deepEqual(await openLook(page, page.locator('[data-bar="text.size"]').getByRole('button', { name: /^Size: /u })), { background: true, edge: true }, 'the size control open is not pressed');
   // A chosen frame: one line, the selection's, and its name in the accent (scene select).
   await page.keyboard.press('Escape');
   await click(1100, -12);
@@ -641,7 +686,7 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   await click(580, 320);
   const opens = page.locator('[data-bar="file.open"] button');
   assert.deepEqual([(await opens.textContent()).trim(), await opens.getAttribute('aria-label')], ['Open', 'Open the file']);
-  // A note's bar stands clear of its quick handles; a text has none, an object from a newer Hubtask no handle at all.
+  // A note's bar stands clear of its quick handles; a text has its own three.
   await page.keyboard.press('Escape');
   await click(80, 70);
   const bar = await page.locator('[data-board-bar]').boundingBox();
@@ -654,9 +699,6 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   // A text turns: three quick handles, its top side's middle the turn's (§5.8).
   assert.equal(await canvas.locator('[data-handle^=quick]').count(), 3, 'a text has not its three quick handles');
   assert.equal(await canvas.locator('[data-handle="quick-n"]').count(), 0, 'a text\'s top quick handle stands on its turn');
-  await page.keyboard.press('Escape');
-  await click(640, 520);
-  assert.equal(await canvas.locator('[data-handle]').count(), 0, 'an object from a newer Hubtask has handles');
   // The locked bar: its lock pressed, reading Unlock in a word; the locked note carries its mark, named Locked (scene select).
   await page.keyboard.press('Escape');
   await click(400, 530);
@@ -739,32 +781,20 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   const samples = await sizes.locator('.sample').evaluateAll((all) => all.map((each) => Number.parseFloat(getComputedStyle(each).fontSize)));
   assert.ok(samples.every((each, i) => i === 0 || each > (samples[i - 1] ?? 0)), `each sample is drawn larger than the one before: ${samples}`);
   await page.keyboard.press('Escape');
-  // The newer kind's ⋯ holds Remove alone.
+  // ⋯ opens the object's menu whole, the same list a right click opens (§11.3).
   await page.keyboard.press('Escape');
-  await click(640, 520);
-  await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
+  await click(80, 70);
   const more = page.getByRole('menu', { name: 'More' });
+  await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
   await more.waitFor({ timeout: 5_000 });
-  assert.deepEqual((await more.getByRole('menuitem').allTextContents()).map((each) => each.trim()), ['Remove']);
+  const fromBar = await labelsOf(more);
   await page.keyboard.press('Escape');
-  // ⋯ opens the object's menu whole, the same list a right click opens (§11.3); a locked object
-  // from a newer Hubtask has the locked bar's acts in both, as LOCKED replaces a kind's bar.
-  const labels = (menu) => menu.getByRole('menuitem').evaluateAll((all) => all.map((item) => item.querySelector('.label')?.textContent.trim()));
-  for (const [what, x, y, expected] of [['a note', 80, 70], ['a locked object from a newer Hubtask', 880, 520, ['Unlock', 'Copy', 'Comment']]]) {
-    await page.keyboard.press('Escape');
-    await click(x, y, undefined, what);
-    await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
-    await more.waitFor({ timeout: 5_000 });
-    const fromBar = await labels(more);
-    await page.keyboard.press('Escape');
-    const at = await screenOf(page, x, y);
-    await page.mouse.click(at.x, at.y, { button: 'right' });
-    const menu = page.locator('[role=menu]').last();
-    await menu.waitFor({ timeout: 5_000 });
-    assert.deepEqual(fromBar, await labels(menu), `${what}: ⋯ and the object's menu differ`);
-    if (expected) assert.deepEqual(fromBar, expected, `${what}: the menu's acts`);
-    await page.keyboard.press('Escape');
-  }
+  const noteAt = await screenOf(page, 80, 70);
+  await page.mouse.click(noteAt.x, noteAt.y, { button: 'right' });
+  const noteMenu = page.locator('[role=menu]').last();
+  await noteMenu.waitFor({ timeout: 5_000 });
+  assert.deepEqual(fromBar, await labelsOf(noteMenu), 'a note: ⋯ and the object\'s menu differ');
+  await page.keyboard.press('Escape');
   // Several: the note, Shift and the shape.
   await page.keyboard.press('Escape');
   await click(80, 70);
@@ -780,6 +810,60 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   // Shift and a click choose; they select none of the words drawn as the page's text.
   assert.equal(await page.evaluate(() => String(window.getSelection()).trim()), '', 'choosing selected the words as text');
   assert.equal(await canvas.locator('[data-handle-set]').count(), 1);
+  assert.deepEqual(failures, []);
+});
+
+// A newer client wrote two objects of a kind this release does not know into the live document;
+// the server's scene holds neither. The board keeps and draws them (specification-client.md §3.4),
+// and the save it owes is refused, as the server refuses an unknown kind (specification.md §2.10).
+test('chromium: an object from a newer Hubtask has its bar and its menu and no handle; the save that holds it is refused, said in the note, and the board keeps it (§11.3, §3.4, §3.5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved, canvas } = await open(browser, { elements: KINDS, drawing: drawingOf([...KINDS, ...NEWER]), clock: true });
+  t.after(() => context.close());
+  const click = clickFor(page);
+  const places = canvas.locator('g.unknown[data-unknown-kind=HOLOGRAM]');
+  assert.equal(await places.count(), 2, 'the live document\'s objects of a newer kind are not drawn');
+
+  // The live document holds what the server's scene does not: past the pause the saver saves it,
+  // carrying both objects as the newer client wrote them, and the server refuses it.
+  await page.clock.runFor(2_000);
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.trim() === 'Not saved', null, { timeout: 10_000 });
+  const sent = saved.at(-1).elements.filter((e) => e.kind === 'HOLOGRAM');
+  assert.deepEqual(sent.map((e) => [e.id, e.locked === true]), [['k-newer', false], ['k-newer-locked', true]], 'the save does not carry the newer objects as they stand');
+  assert.equal(await page.locator('[data-board-status]').getAttribute('data-tone'), 'danger');
+  // Said once, in the note below the title island, with the server's reason and the object it names.
+  const note = page.locator('[data-board-save-failed]');
+  assert.match(await note.textContent(), /Saving failed\.\s*The board holds an object of a kind it does not know\. It concerns An object from a newer Hubtask\.\s*Your changes stay on this device/u);
+  assert.equal(await page.locator('.toast[data-tone=danger]').count(), 0, 'a toast says the failed save a second time');
+  assert.equal(await places.count(), 2, 'the board dropped the objects the server refused');
+
+  // Its bar: the lock and ⋯, named by what it is; no handle; ⋯ open is pressed and holds Remove alone.
+  await click(640, 520, undefined, 'an object from a newer Hubtask');
+  const bar = await barOf(page);
+  assert.deepEqual([bar.shown, bar.folded, bar.name], [['lock', 'more'], [], 'An object from a newer Hubtask'], 'the newer kind\'s bar');
+  assert.equal(await canvas.locator('[data-handle]').count(), 0, 'an object from a newer Hubtask has handles');
+  assert.deepEqual(await openLook(page, page.locator('[data-board-bar]').getByRole('button', { name: 'More' })), { background: true, edge: true }, 'the newer kind\'s ⋯ open is not pressed');
+  await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
+  const more = page.getByRole('menu', { name: 'More' });
+  await more.waitFor({ timeout: 5_000 });
+  assert.deepEqual((await more.getByRole('menuitem').allTextContents()).map((each) => each.trim()), ['Remove']);
+  await page.keyboard.press('Escape');
+
+  // A locked one has the locked bar's acts in ⋯ and in the right click's menu alike, as LOCKED replaces a kind's bar.
+  await page.keyboard.press('Escape');
+  await click(880, 520, undefined, 'a locked object from a newer Hubtask');
+  await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
+  await more.waitFor({ timeout: 5_000 });
+  const fromBar = await labelsOf(more);
+  await page.keyboard.press('Escape');
+  const at = await screenOf(page, 880, 520);
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  const menu = page.locator('[role=menu]').last();
+  await menu.waitFor({ timeout: 5_000 });
+  assert.deepEqual(fromBar, await labelsOf(menu), 'a locked object from a newer Hubtask: ⋯ and the object\'s menu differ');
+  assert.deepEqual(fromBar, ['Unlock', 'Copy', 'Comment'], 'a locked object from a newer Hubtask: the menu\'s acts');
+  await page.keyboard.press('Escape');
+  assert.equal(saved.filter((body) => !body.elements.some((e) => e.kind === 'HOLOGRAM')).length, 0, 'a save left the newer objects out');
   assert.deepEqual(failures, []);
 });
 
