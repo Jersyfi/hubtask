@@ -8,7 +8,9 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/xml"
+	"errors"
 	"strconv"
+	"strings"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -20,18 +22,43 @@ import (
 const boardNamespace = "urn:hubtask:whiteboard"
 
 // svgBoard is what is read of an SVG: whether it carries a board, the board's text, and each
-// `<image data-hubtask-id>`'s address by the id of the object it draws, the first of an id.
+// `<image data-hubtask-id>`'s address by the id of the object it draws, the first of an id. Where the
+// board is the root's first child, drawing is the rest of the file, not decoded and scanned only for
+// the pictures the board names.
 type svgBoard struct {
 	found   bool
 	encoded []byte
 	hrefs   map[string]string
+	drawing []byte
 }
+
+// errBoardRead ends the walk of a board-first SVG at the board's end.
+var errBoardRead = errors.New("the carried board is read")
 
 // readSvg walks an SVG without keeping its drawing: it finds the first `metadata/hubtask-board` in
 // the board's namespace among the root's children, and with whole keeps the board's own text and the
 // images' addresses. The board's text is refused the moment it passes what a document's bound
-// allows.
+// allows. Where the board is the first child (the export's own shape, specification.md §2.9), only
+// the document up to the board's end is decoded and held to the XML bounds.
 func readSvg(ctx context.Context, data []byte, format domain.Format, whole bool) (svgBoard, error) {
+	if declaresTypes(data) {
+		return svgBoard{}, domain.ConvertUnsafe()
+	}
+	if end := boardFirst(data); end > 0 {
+		out, err := walkSvg(ctx, data[:end], format, whole, true)
+		if errors.Is(err, errBoardRead) && out.found {
+			out.drawing = data[end:]
+			return out, nil
+		}
+		if err != nil && !errors.Is(err, errBoardRead) {
+			return out, err
+		}
+	}
+	return walkSvg(ctx, data, format, whole, false)
+}
+
+// walkSvg is readSvg's walk; first stops it at the end of the root's first child.
+func walkSvg(ctx context.Context, data []byte, format domain.Format, whole, first bool) (svgBoard, error) {
 	out := svgBoard{hrefs: map[string]string{}}
 	var declared [2][]xml.Attr
 	rooted, inMetadata, reading := false, false, false
@@ -60,6 +87,9 @@ func readSvg(ctx context.Context, data []byte, format domain.Format, whole bool)
 			switch depth {
 			case 1:
 				inMetadata = false
+				if first {
+					return errBoardRead
+				}
 			case 2:
 				reading = false
 			}
@@ -74,6 +104,124 @@ func readSvg(ctx context.Context, data []byte, format domain.Format, whole bool)
 		return nil
 	})
 	return out, err
+}
+
+// boardFirst answers where the root's first child element ends when it is a `metadata` element,
+// and 0 otherwise. It reads the markup as xmlBudget.take does, allocating nothing, so a drawing
+// past the XML bounds costs nothing before the board is found.
+func boardFirst(data []byte) int {
+	depth, children := 0, 0
+	for at := 0; ; {
+		found := bytes.IndexByte(data[at:], '<')
+		if found < 0 {
+			return 0
+		}
+		at += found
+		rest := data[at:]
+		end := 0
+		switch {
+		case bytes.HasPrefix(rest, []byte("<!--")):
+			end = past(rest, 4, "-->")
+		case bytes.HasPrefix(rest, []byte("<![CDATA[")):
+			end = past(rest, 9, "]]>")
+		case bytes.HasPrefix(rest, []byte("<?")):
+			end = past(rest, 2, "?>")
+		case bytes.HasPrefix(rest, []byte("<!")):
+			return 0
+		case bytes.HasPrefix(rest, []byte("</")):
+			end = past(rest, 2, ">")
+			if depth--; end > 0 && depth == 1 {
+				return at + end
+			}
+		default:
+			_, end = startTag(rest)
+			if end < 0 {
+				return 0
+			}
+			closed := rest[end-2] == '/'
+			if depth == 1 {
+				if children++; children > 1 || closed || localName(rest[1:end]) != "metadata" {
+					return 0
+				}
+			}
+			if depth == 0 && closed {
+				return 0
+			}
+			if !closed {
+				depth++
+			}
+		}
+		if end < 0 {
+			return 0
+		}
+		at += end
+	}
+}
+
+// localName is a tag's name without its prefix.
+func localName(tag []byte) string {
+	name := tag[:max(0, bytes.IndexAny(tag, " \t\r\n/>"))]
+	if colon := bytes.LastIndexByte(name, ':'); colon >= 0 {
+		name = name[colon+1:]
+	}
+	return string(name)
+}
+
+// pictureTags scans a board-first SVG's drawing for `<image data-hubtask-id>` tags of the ids wanted,
+// the first of an id, without decoding anything else: comments, sections and instructions are
+// skipped as xmlBudget.take skips them. What it keeps is bounded by the board, not by the drawing.
+func pictureTags(ctx context.Context, drawing []byte, wanted map[string]bool) (map[string]string, error) {
+	hrefs := map[string]string{}
+	for at, n := 0, 1; len(hrefs) < len(wanted); n++ {
+		if n%tick == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
+		found := bytes.IndexByte(drawing[at:], '<')
+		if found < 0 {
+			break
+		}
+		at += found
+		rest := drawing[at:]
+		end := 0
+		switch {
+		case bytes.HasPrefix(rest, []byte("<!--")):
+			end = past(rest, 4, "-->")
+		case bytes.HasPrefix(rest, []byte("<![CDATA[")):
+			end = past(rest, 9, "]]>")
+		case bytes.HasPrefix(rest, []byte("<?")):
+			end = past(rest, 2, "?>")
+		case bytes.HasPrefix(rest, []byte("<image")) && len(rest) > len("<image") && strings.IndexByte(" \t\r\n/>", rest[len("<image")]) >= 0:
+			_, end = startTag(rest)
+			if end > 0 {
+				keep(hrefs, rest[:end], wanted)
+			}
+		default:
+			end = 1
+		}
+		if end < 0 {
+			break
+		}
+		at += end
+	}
+	return hrefs, nil
+}
+
+// keep reads one image tag's attributes and keeps its address where its id is wanted and not kept
+// yet. A tag that does not decode is passed over, as a drawing's damage is.
+func keep(hrefs map[string]string, tag []byte, wanted map[string]bool) {
+	decoder := xml.NewDecoder(bytes.NewReader(tag))
+	decoder.Strict = true
+	token, err := decoder.RawToken()
+	start, ok := token.(xml.StartElement)
+	if err != nil || !ok {
+		return
+	}
+	id := attrOf(start.Attr, "data-hubtask-id")
+	if _, seen := hrefs[id]; wanted[id] && !seen {
+		hrefs[id] = attrOf(start.Attr, "href")
+	}
 }
 
 // namespaces answers the namespace declarations among an element's attributes.
@@ -124,6 +272,17 @@ func (r *reading) svg(data []byte) error {
 	}
 	if err := r.document(document, domain.FormatNativeSvg); err != nil {
 		return err
+	}
+	if carried.drawing != nil {
+		wanted := map[string]bool{}
+		for _, e := range r.elements {
+			if e.Kind == domain.KindImage {
+				wanted[e.ID] = true
+			}
+		}
+		if carried.hrefs, err = pictureTags(r.ctx, carried.drawing, wanted); err != nil {
+			return err
+		}
 	}
 	all := newBudget(domain.MaxArchiveYield)
 	for i, e := range r.elements {

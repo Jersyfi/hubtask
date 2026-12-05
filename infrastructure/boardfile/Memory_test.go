@@ -510,6 +510,37 @@ func TestEveryXMLReaderStaysWithinItsMemory(t *testing.T) {
 	}
 }
 
+// D-05: a full board's own SVG, its drawing past the XML bounds (about 900,000 elements at 30 MiB),
+// is converted within the rule: the board is decoded to its end and the drawing only scanned, so
+// what the reader takes beyond the board grows with the drawing's bytes at most by the rule's
+// multiple.
+func TestAFullBoardsSvgStaysWithinItsMemory(t *testing.T) {
+	notes := make([]string, domain.MaxElements)
+	for i := range notes {
+		notes[i] = fmt.Sprintf(`{"id":"n%d","kind":"STICKY","x":0,"y":0,"width":160,"height":160,"text":"%s"}`, i, strings.Repeat("w", 800))
+	}
+	board := `{"format":"hubtask.whiteboard","version":2,"elements":[` + strings.Join(notes, ",") + `]}`
+	head := `<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard">` +
+		base64.StdEncoding.EncodeToString([]byte(board)) + `</hubtask-board></metadata>`
+	drawing := func(size int) []byte {
+		var out bytes.Buffer
+		out.WriteString(head)
+		for out.Len() < size {
+			out.WriteString(`<tspan x="1">some word</tspan> `)
+		}
+		out.WriteString(`</svg>`)
+		return out.Bytes()
+	}
+	const most, middle = 30 << 20, 16 << 20
+	if withinParts(drawing(middle), false) == nil {
+		t.Fatal("the drawing passes the XML bounds; the case needs one past them")
+	}
+	total, peak, read := holdsItsMemory(t, source(drawing(middle)), len(board), "")
+	totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(drawing(most)), len(board), "")
+	grownBy(t, "held at once", peak, peakAfter, readAfter-read, peakPerByte)
+	grownBy(t, "allocated in all", total, totalAfter, readAfter-read, totalPerByte)
+}
+
 // mostLetThrough answers, to 16 KiB, the largest size up to most of a shape the bounds let through.
 func mostLetThrough(content func(int) []byte, most int) int {
 	low, high := 0, most
@@ -605,6 +636,7 @@ func xmlShapes() []xmlShape {
 		{"SVG: a text of the whole size", whole(svg, "v", `</svg>`), ""},
 		{"SVG: a carried board split by comments", repeated(board, "e<!---->", "</hubtask-board></metadata></svg>"), malformed},
 		{"SVG: a carried board and many images", numbered(board+emptyBoard+"</hubtask-board></metadata>", `<image data-hubtask-id="i%d" href="x"/>`, "</svg>"), ""},
+		{"SVG: a drawing past the bounds, the board last", repeated(svg, "<tspan/>", `<metadata><hubtask-board xmlns="urn:hubtask:whiteboard">`+emptyBoard+"</hubtask-board></metadata></svg>"), ""},
 		{"OPML: text split by comments", repeated(opml, "x<!---->", "</body></opml>"), malformed},
 		{"OPML: a title split by comments", repeated(`<opml><head><title>`, "x<!---->", `</title></head><body><outline text="a"/></body></opml>`), ""},
 		{"OPML: outlines of the most attributes", repeated(opml, `<outline text="a"`+thousand[5:]+`/>`, "</body></opml>"), ""},

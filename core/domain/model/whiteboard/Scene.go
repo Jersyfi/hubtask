@@ -4,12 +4,14 @@
 package whiteboard
 
 import (
+	"fmt"
 	"math"
 	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/reference"
@@ -695,9 +697,11 @@ func checkElement(e Element, kindOf map[string]Kind, path string, form text.Norm
 		e.Points, e.Pen = nil, ""
 	}
 	if e.Kind == KindLink {
-		if !WebAddress(e.URL) {
+		normal, ok := NormalWebAddress(e.URL)
+		if !ok {
 			return Element{}, invalid(path+"/url", "whiteboards.link_url_invalid")
 		}
+		e.URL = normal
 	} else {
 		e.URL = ""
 	}
@@ -730,12 +734,59 @@ func checkElement(e Element, kindOf map[string]Kind, path string, form text.Norm
 	return checkSecond(e, path, form)
 }
 
-// WebAddress reports whether an address is one a web link may carry: http or https with a host, no
-// whitespace, at most MaxURLLength.
+// WebAddress reports whether an address is one a web link may carry: NormalWebAddress's answer.
 func WebAddress(address string) bool {
-	parsed, err := url.Parse(address)
-	return err == nil && len(address) <= MaxURLLength && (parsed.Scheme == "https" || parsed.Scheme == "http") &&
-		parsed.Host != "" && !strings.ContainsAny(address, " \t\r\n")
+	_, ok := NormalWebAddress(address)
+	return ok
+}
+
+// NormalWebAddress writes an address as a browser writes it where a character would be hidden:
+// each control, format or separator character (Unicode Cc, Cf, Zs, Zl, Zp) outside the host as its
+// UTF-8 `%XX`, so that U+202E cannot turn the text around (UTR #36 §2.5). It answers false where
+// the host holds one - a browser refuses or silently drops it there - or where the result is no
+// http or https address with a host of at most MaxURLLength.
+func NormalWebAddress(address string) (string, bool) {
+	hostStart := strings.Index(address, "://") + len("://")
+	if hostStart < len("://") {
+		return "", false
+	}
+	hostEnd := len(address)
+	if end := strings.IndexAny(address[hostStart:], "/?#"); end >= 0 {
+		hostEnd = hostStart + end
+	}
+	if strings.IndexFunc(address[hostStart:hostEnd], hidden) >= 0 {
+		return "", false
+	}
+	normal := address[:hostEnd] + encodeHidden(address[hostEnd:])
+	parsed, err := url.Parse(normal)
+	if err != nil || len(normal) > MaxURLLength || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
+		return "", false
+	}
+	return normal, true
+}
+
+// hidden is a character a reader cannot see where it stands: a control, a format or a separator.
+func hidden(r rune) bool {
+	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zs, unicode.Zl, unicode.Zp)
+}
+
+// encodeHidden writes each hidden character's UTF-8 bytes as `%XX`.
+func encodeHidden(part string) string {
+	if strings.IndexFunc(part, hidden) < 0 {
+		return part
+	}
+	var out strings.Builder
+	for _, r := range part {
+		if !hidden(r) {
+			out.WriteRune(r)
+			continue
+		}
+		var buffer [utf8.UTFMax]byte
+		for _, b := range buffer[:utf8.EncodeRune(buffer[:], r)] {
+			fmt.Fprintf(&out, "%%%02X", b)
+		}
+	}
+	return out.String()
 }
 
 // cardTargets are what a card may draw.

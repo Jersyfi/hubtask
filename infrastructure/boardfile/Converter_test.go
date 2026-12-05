@@ -262,6 +262,58 @@ func TestHubtasksOwnSvgIsReadAsItsBoard(t *testing.T) {
 	}
 }
 
+// boardFirstSvg is the export's own shape (specification.md §2.9): the board as the root's first
+// child, then the drawing.
+func boardFirstSvg(document, drawing string) []byte {
+	return []byte(`<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard" version="2">` +
+		base64.StdEncoding.EncodeToString([]byte(document)) + `</hubtask-board></metadata>` + drawing + `</svg>`)
+}
+
+const pictureBoard = `{"format":"hubtask.whiteboard","version":2,"elements":[
+ {"id":"n","kind":"STICKY","x":0,"y":0,"width":160,"height":160,"text":"Hi"},
+ {"id":"p","kind":"IMAGE","x":200,"y":0,"width":4,"height":3,"media_id":"0192f000-0000-7000-8000-0000000000a1"}]}`
+
+// D-05: a full board's own SVG, its drawing past the XML element bound, comes back: the board read
+// to its end, the drawing scanned only for the pictures the board names.
+func TestAFullBoardsSvgComesBack(t *testing.T) {
+	png := fixture(t, "small.png")
+	drawing := strings.Repeat(`<text><tspan>a</tspan></text>`, domain.MaxXMLElements) +
+		`<image href="data:image/png;base64,` + base64.StdEncoding.EncodeToString(png) + `" data-hubtask-id="p"/>`
+	converted := convert(t, source(boardFirstSvg(pictureBoard, drawing)))
+	at := byID(converted.Scene)
+	if converted.Format != domain.FormatNativeSvg || at["n"].Text != "Hi" {
+		t.Fatalf("read as %s, the note %+v", converted.Format, at["n"])
+	}
+	if len(converted.Pictures) != 1 || at["p"].Media != shared.ID(converted.Pictures[0].Ref) || !bytes.Equal(converted.Pictures[0].Bytes, png) {
+		t.Fatalf("the picture comes from its image: %+v", converted.Pictures)
+	}
+}
+
+func TestAPictureTagInACommentIsNotRead(t *testing.T) {
+	png := base64.StdEncoding.EncodeToString(fixture(t, "small.png"))
+	converted := convert(t, source(boardFirstSvg(pictureBoard,
+		`<!-- <image href="data:image/png;base64,`+png+`" data-hubtask-id="p"/> --><![CDATA[<image href="data:image/png;base64,`+png+`" data-hubtask-id="p"/>]]>`)))
+	if len(converted.Pictures) != 0 || byID(converted.Scene)["p"].Media != "0192f000-0000-7000-8000-0000000000a1" {
+		t.Fatalf("a commented picture was read: %+v", converted.Pictures)
+	}
+}
+
+func TestAPictureOfAnIdTheBoardDoesNotNameIsNotKept(t *testing.T) {
+	png := base64.StdEncoding.EncodeToString(fixture(t, "small.png"))
+	converted := convert(t, source(boardFirstSvg(pictureBoard, `<image href="data:image/png;base64,`+png+`" data-hubtask-id="z"/>`)))
+	if len(converted.Pictures) != 0 {
+		t.Fatalf("a picture the board does not name was kept: %+v", converted.Pictures)
+	}
+}
+
+func TestADeclarationAfterTheBoardIsStillRefused(t *testing.T) {
+	for _, drawing := range []string{`<!DOCTYPE svg>`, `<!ENTITY x "y">`} {
+		if got := refusal(t, source(boardFirstSvg(pictureBoard, drawing))); got.DetailCode != "whiteboards.convert_file_unsafe" {
+			t.Errorf("%s after the board answered %v, want convert_file_unsafe", drawing, got)
+		}
+	}
+}
+
 func TestMarkdownListsBecomeTrees(t *testing.T) {
 	converted := convert(t, source(fixture(t, "outline.md")))
 	var shapes, links []domain.Element

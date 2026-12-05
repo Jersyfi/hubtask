@@ -12211,7 +12211,7 @@
   "whiteboards.hub_full": "A hub may hold at most {maximum} whiteboards.",
   "whiteboards.hub_not_found": "The hub for this whiteboard was not found.",
   "whiteboards.identity_incomplete": "This installation is misconfigured and could not write that whiteboard.",
-  "whiteboards.link_url_invalid": "A web link needs an http or https address of at most 2048 characters.",
+  "whiteboards.link_url_invalid": "A web link needs an http or https address of at most 2048 characters, with no invisible characters in its host.",
   "whiteboards.not_found": "The whiteboard was not found.",
   "whiteboards.stroke_pen_unknown": "A stroke's pen is not one the board knows.",
   "whiteboards.stroke_points_invalid": "A stroke needs between 1 and {maximum} points, each within its own box.",

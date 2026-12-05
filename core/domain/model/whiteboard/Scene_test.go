@@ -320,3 +320,46 @@ func TestAFullTableIsJudgedWithoutAnAllocationPerCell(t *testing.T) {
 		t.Fatalf("judging a full table allocated %.0f times; the bound is %.0f", allocations, most)
 	}
 }
+
+// D-06: a link's address writes the characters it would hide as a browser writes them, so U+202E
+// cannot turn the address around and a line break cannot split it.
+func TestALinkShowsTheCharactersItHides(t *testing.T) {
+	for _, tc := range []struct{ address, want string }{
+		{"https://example.org/‮fdp.exe", "https://example.org/%E2%80%AEfdp.exe"},
+		{"https://example.org/a b", "https://example.org/a%E2%80%A8b"},
+		{"https://example.org/a\u0085b", "https://example.org/a%C2%85b"},
+		{"https://example.org/a b", "https://example.org/a%C2%A0b"},
+		{"https://example.org/a b?c=​#d\te", "https://example.org/a%20b?c=%E2%80%8B#d%09e"},
+		{"https://bücher.example/straße", "https://bücher.example/straße"},
+		{"https://example.org/report.pdf", "https://example.org/report.pdf"},
+	} {
+		got, ok := whiteboard.NormalWebAddress(tc.address)
+		if !ok || got != tc.want {
+			t.Errorf("%q: %q %v, want %q", tc.address, got, ok, tc.want)
+		}
+	}
+}
+
+// A browser refuses some of these in a host and silently drops others (`exa​mple.org` opens
+// example.org), so a host holding one is refused, not encoded.
+func TestALinksHostHoldsNoInvisibleCharacter(t *testing.T) {
+	for _, address := range []string{"https://exa​mple.org/", "https://example.org‮/x", "https://exa mple.org", "https://exa mple.org/"} {
+		link := whiteboard.Element{ID: "w", Kind: whiteboard.KindLink, Width: 240, Height: 80, URL: address}
+		if _, err := whiteboard.CheckScene(whiteboard.Scene{Elements: []whiteboard.Element{link}}, nil); detail(err) != "whiteboards.link_url_invalid" {
+			t.Errorf("%q: %v, want link_url_invalid", address, err)
+		}
+	}
+}
+
+// A board that already holds such an address saves again: it is stored encoded, not refused.
+func TestASavedBoardWithSuchALinkStillSaves(t *testing.T) {
+	link := whiteboard.Element{ID: "w", Kind: whiteboard.KindLink, Width: 240, Height: 80, URL: "https://example.org/‮fdp.exe"}
+	checked, err := whiteboard.CheckScene(whiteboard.Scene{Elements: []whiteboard.Element{link}}, nil)
+	if err != nil || checked.Elements[0].URL != "https://example.org/%E2%80%AEfdp.exe" {
+		t.Fatalf("%v %+v", err, checked.Elements)
+	}
+	again, err := whiteboard.CheckScene(checked, nil)
+	if err != nil || again.Elements[0].URL != checked.Elements[0].URL {
+		t.Fatalf("saving it again: %v %+v", err, again.Elements)
+	}
+}

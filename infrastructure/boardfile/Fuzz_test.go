@@ -5,6 +5,7 @@ package boardfile
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"runtime/debug"
 	"slices"
@@ -96,7 +97,11 @@ func FuzzPackage(f *testing.F) {
 
 func FuzzSvg(f *testing.F) {
 	fuzzConvert(f, domain.FormatNativeSvg, fixture(f, "picture.svg"),
-		[]byte(`<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard" version="2">eyJmb3JtYXQiOiJodWJ0YXNrLndoaXRlYm9hcmQiLCJ2ZXJzaW9uIjoyLCJlbGVtZW50cyI6W119</hubtask-board></metadata></svg>`))
+		[]byte(`<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard" version="2">eyJmb3JtYXQiOiJodWJ0YXNrLndoaXRlYm9hcmQiLCJ2ZXJzaW9uIjoyLCJlbGVtZW50cyI6W119</hubtask-board></metadata></svg>`),
+		// The board first, then a drawing the reader only scans for its pictures (D-05).
+		[]byte(`<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard">`+
+			base64.StdEncoding.EncodeToString([]byte(`{"format":"hubtask.whiteboard","version":2,"elements":[{"id":"p","kind":"IMAGE","x":0,"y":0,"width":4,"height":3,"media_id":"0192f000-0000-7000-8000-0000000000a1"}]}`))+
+			`</hubtask-board></metadata><!-- <image data-hubtask-id="p" href="x"/> --><g><image data-hubtask-id="p" href="data:,x"/><image data-hubtask-id="p" href="y"/></g></svg>`))
 }
 
 func FuzzExcalidraw(f *testing.F) {
