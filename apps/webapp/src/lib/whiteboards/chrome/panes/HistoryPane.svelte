@@ -53,7 +53,7 @@
           <input type="radio" name="board-version" checked={chosen === version.seq} onchange={(event) => void choose(version.seq, event.currentTarget)} data-board-version={version.seq} />
           <span class="row-text">
             <span class="row-name">{formatDateTime(version.created_at, messages.locale)}</span>
-            <span class="quiet small">{nameOf(version.author_id)} · {t('app.whiteboards.objects', { count: String(version.element_count) })}</span>
+            <span class="quiet small">{t('app.whiteboards.version_saved_by', { name: nameOf(version.author_id) })} · {t('app.whiteboards.objects', { count: String(version.element_count) })}</span>
             {#if version.name}<span class="name"><StateLozenge label={version.name} tone="info" size="sm" /></span>{/if}
           </span>
         </label>

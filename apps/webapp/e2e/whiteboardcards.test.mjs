@@ -915,6 +915,16 @@ test('chromium: *Bring this back* on a version looked at asks, then puts it on t
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a version\'s row names who saved it last, as its author member means, and how many objects it held (UC-CNV-06 checks 1 and 2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=history]').click();
+  const row = page.locator('[data-board-side] .row').filter({ has: page.getByRole('radio', { name: /Before the retro/ }) });
+  await row.getByText('Saved by Mara Lind · 2 objects').waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a reader looks at a version and is offered *Back to now* alone (UC-CNV-06 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })), writable: false });

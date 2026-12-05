@@ -12424,6 +12424,7 @@
   "app.whiteboards.version_name": "Name",
   "app.whiteboards.version_name_save": "Namen speichern",
   "app.whiteboards.version_restore": "Zurückholen",
+  "app.whiteboards.version_saved_by": "Gespeichert von {name}",
   "app.whiteboards.voted": "Abgestimmt. Noch {remaining} Stimmen.",
   "app.whiteboards.voters": "{count, plural, one {# Person hat} other {# Personen haben}} abgestimmt.",
   "app.whiteboards.votes_on": "{count, plural, one {# Stimme} other {# Stimmen}}",
