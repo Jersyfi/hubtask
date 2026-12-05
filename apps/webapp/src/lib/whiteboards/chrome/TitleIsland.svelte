@@ -14,7 +14,8 @@
   import { isLiveUnreachable } from '../../data/liveunreachable.ts';
   import { page } from '../../frame/page.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
-  import { t } from '../../i18n/i18n.svelte.ts';
+  import { messages, t } from '../../i18n/i18n.svelte.ts';
+  import { formatDay } from '../../i18n/datetime.ts';
   import type { BoardStore, Pane } from '../store/BoardStore.svelte.ts';
   import { palette } from '../../palette/palette.svelte.ts';
   import { drawnKeysOf } from '../../shortcuts.ts';
@@ -37,6 +38,7 @@
    */
   const state = $derived.by<{ word: string; detail?: string; tone?: 'warning' | 'danger'; glyph?: IconName }>(() => {
     if (store.status === 'refused') return { word: t('app.whiteboards.status_refused') };
+    if (store.looking) return { word: t('app.whiteboards.looking_when', { when: formatDay(store.looking.version.created_at, messages.locale) }), detail: t('app.whiteboards.looking_note'), glyph: 'rotate-ccw-clock' };
     if (writable && store.unsent > 0) return { word: t('app.whiteboards.status_unsent_short', { count: String(store.unsent) }), detail: t('app.whiteboards.status_unsent', { count: String(store.unsent) }), tone: 'warning', glyph: 'cloud-off' };
     if (isLiveUnreachable(store.status, store.failedAttempts, live.state)) return { word: t('app.whiteboards.status_unreachable') };
     if (store.status === 'offline') return { word: t('app.whiteboards.status_offline') };

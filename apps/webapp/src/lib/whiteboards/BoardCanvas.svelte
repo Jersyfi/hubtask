@@ -63,6 +63,7 @@
   import SessionStrip from './chrome/SessionStrip.svelte';
   import StepsIsland from './chrome/StepsIsland.svelte';
   import PeopleIsland from './chrome/PeopleIsland.svelte';
+  import LookingBand from './chrome/LookingBand.svelte';
   import TitleIsland from './chrome/TitleIsland.svelte';
   import TextEditor from './chrome/TextEditor.svelte';
   import { measurer } from './stage/measure.ts';
@@ -249,6 +250,7 @@
 </script>
 
 <div class="board" data-board data-page-kind="work" data-presenting={presenting.isOn ? '' : undefined} bind:this={boardElement} style:--session-end={sessionEnd > 0 ? `${sessionEnd}px` : undefined} style:--room-start={roomStart > 0 ? `${roomStart}px` : undefined} style:--people-width={store.islands.peopleWidth > 0 ? `${store.islands.peopleWidth}px` : undefined}>
+  <LookingBand {store} />
   <!-- The drag's events on the whole frame, so a file let go on an island lands on the board (§8.2). -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
@@ -333,7 +335,7 @@
      islands in the four corners and a dock at the foot. Below `expanded` the frame gives the page
      no height of its own, so the board takes the window's less the app bar: no bottom bar stands
      under it, a phone hiding it on a board (`AppFrame`). */
-  .board { position: relative; block-size: 100%; min-block-size: 0; }
+  .board { position: relative; display: flex; flex-direction: column; block-size: 100%; min-block-size: 0; }
   /* Presenting where the browser grants no full screen: the board fills the window (§10.3). */
   .board[data-presenting] { position: fixed; inset: 0; z-index: var(--z-dialog); block-size: auto; }
   /* design-system-lint-ignore: `primitive.breakpoint.expanded` (905px); a media query cannot read a custom property. */
@@ -341,7 +343,8 @@
     .board { block-size: calc(100dvh - var(--layout-appbar-height)); }
   }
   /* Clipped, not hidden: nothing in it - a tall field's caret - scrolls the board's frame away. */
-  .stage { position: relative; block-size: 100%; min-block-size: 0; overflow: clip; background: var(--bg-canvas); }
+  /* Under the band of a version looked at, the board and its islands stand lower (scene history). */
+  .stage { position: relative; flex: 1 1 0; min-block-size: 0; overflow: clip; background: var(--bg-canvas); }
   /* Its foot is the dock's top, where the dock's fan stands (BoardDock): the dock is taller than a control. */
   .menu-room {
     position: absolute;

@@ -366,6 +366,8 @@
         break;
       }
       case 'escape':
+        // Escape leaves a version looked at before it leaves the board.
+        if (act.leavesBoard && store.looking) { store.backToNow(); break; }
         if (act.leavesBoard) (store.parts.tools ?? store.parts.zoombar)?.querySelector<HTMLElement>('button, select, input')?.focus();
         store.selected = []; store.tool = 'select'; store.held = false; presence.following = undefined; store.commentAt = undefined;
         break;

@@ -1,29 +1,59 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // The history's part of the pane (UC-CNV-06): a log as the page system draws one - newest first,
-  // a named version bold, its verbs under ⋯.
-  import { Button, Icon, IconButton, Input, Menu } from '@hubtask/design-system/components';
+  // The history's part of the pane (UC-CNV-06, scene history): *Now* and the versions newest first,
+  // one chosen; choosing a version draws it on the board, read-only (check 6), choosing *Now* goes
+  // back. A named version carries its name; its verbs are under ⋯.
+  import { untrack } from 'svelte';
+  import { Button, IconButton, Input, Menu, StateLozenge } from '@hubtask/design-system/components';
 
+  import { accounts } from '../../../data/accounts.svelte.ts';
   import { formatDateTime } from '../../../i18n/datetime.ts';
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
+  import { firstName } from '../../peers.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
+  import type { Presence } from '../../store/presence.svelte.ts';
 
-  const { store }: { store: BoardStore } = $props();
+  const { store, presence }: { store: BoardStore; presence: Presence } = $props();
+
+  const chosen = $derived(store.looking?.version.seq);
+  const here = $derived(presence.peers.map((peer) => firstName(peer.name)).filter((name) => name !== '').join(', '));
+  const nameOf = (id: string | null) => (id ? (accounts.nameOf(id) ?? t('app.people.unnamed')) : t('app.people.unnamed'));
+
+  $effect(() => {
+    const ids = (store.versions ?? []).map((each) => each.author_id).filter((id): id is string => !!id);
+    untrack(() => accounts.resolve(ids));
+  });
+
+  function choose(seq: number | undefined) {
+    if (seq === undefined) store.backToNow();
+    else if (seq !== chosen) void store.lookAt(seq);
+  }
 </script>
 
 {#if !store.versions}
   <Button size="sm" tone="subtle" icon="clock" onclick={() => void store.openHistory()}>{t('app.whiteboards.history_show')}</Button>
 {:else}
-  <ol class="rows" aria-label={t('app.whiteboards.history')}>
+  <p class="quiet small">{t('app.whiteboards.history_about')}</p>
+  <div class="rows" role="radiogroup" aria-label={t('app.whiteboards.history')}>
+    <label class="row" class:on={chosen === undefined}>
+      <input type="radio" name="board-version" checked={chosen === undefined} onchange={() => choose(undefined)} data-board-version="now" />
+      <span class="row-text">
+        <span class="row-name">{t('app.whiteboards.history_now')}</span>
+        {#if here}<span class="quiet small">{here}</span>{/if}
+      </span>
+    </label>
     {#each store.versions as version (version.seq)}
-      <li class="row version" data-board-version={version.seq}>
-        <Icon name={version.name ? 'tag' : 'clock'} size="sm" />
-        <span class="row-text">
-          <span class="row-name">{version.name ?? formatDateTime(version.created_at, messages.locale)}</span>
-          <span class="quiet small">{version.name ? `${formatDateTime(version.created_at, messages.locale)} · ` : ''}{t('app.whiteboards.objects', { count: String(version.element_count) })}</span>
-        </span>
-        {#if store.writable && store.isLive}
+      <div class="row" class:on={chosen === version.seq}>
+        <label class="pick">
+          <input type="radio" name="board-version" checked={chosen === version.seq} onchange={() => choose(version.seq)} data-board-version={version.seq} />
+          <span class="row-text">
+            <span class="row-name">{formatDateTime(version.created_at, messages.locale)}</span>
+            <span class="quiet small">{nameOf(version.author_id)} · {t('app.whiteboards.objects', { count: String(version.element_count) })}</span>
+            {#if version.name}<span class="name"><StateLozenge label={version.name} tone="info" size="sm" /></span>{/if}
+          </span>
+        </label>
+        {#if store.mayWrite && store.isLive}
           <Menu label={t('app.whiteboards.version_more')}
             items={[{ id: 'restore', label: t('app.whiteboards.version_restore'), icon: 'rotate-ccw' }, { id: 'name', label: t('app.whiteboards.version_name'), icon: 'tag' }]}
             onselect={(id) => { if (id === 'restore') { store.restoring = version; store.isRestoreAsked = true; } else { store.namingSeq = version.seq; store.nameDraft = version.name ?? ''; } }}>
@@ -36,18 +66,22 @@
             <Button size="sm" tone="primary" onclick={() => void store.nameVersion(version.seq)}>{t('app.whiteboards.version_name_save')}</Button>
           </span>
         {/if}
-      </li>
+      </div>
     {:else}
-      <li class="quiet none">{t('app.whiteboards.history_empty')}</li>
+      <p class="quiet none">{t('app.whiteboards.history_empty')}</p>
     {/each}
-  </ol>
+  </div>
 {/if}
 
 <style>
-  .rows { display: grid; gap: var(--sp-025); margin: 0; padding: 0; list-style: none; }
-  .row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--sp-100); padding: var(--sp-100); border-radius: var(--r-md); color: var(--text-secondary); }
-  .row-text { display: grid; min-inline-size: 0; }
-  .row-name { overflow: hidden; color: var(--text-primary); font-weight: var(--fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
+  .rows { display: grid; gap: var(--sp-025); }
+  .row { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: var(--sp-100); padding: var(--sp-100); border-radius: var(--r-md); }
+  label.row, .pick { display: flex; align-items: start; gap: var(--sp-100); cursor: pointer; }
+  .row.on { background: var(--accent-primary-subtle); box-shadow: inset 0 0 0 var(--bw-hairline) var(--accent-primary); }
+  input { margin: var(--sp-025) 0 0; accent-color: var(--accent-primary); }
+  .row-text { display: grid; gap: var(--sp-025); min-inline-size: 0; }
+  .row-name { overflow: hidden; color: var(--text-primary); font-weight: var(--fw-semibold); font-size: var(--fs-090); text-overflow: ellipsis; white-space: nowrap; }
+  .name { display: flex; }
   .quiet { margin: 0; color: var(--text-secondary); }
   .small { font-size: var(--fs-075); }
   .none { padding: var(--sp-200) 0; text-align: center; }

@@ -58,13 +58,20 @@
   />
 {/snippet}
 
+{#snippet historyFoot()}
+  {#if store.looking}
+    {@const looked = store.looking.version}
+    <Button size="sm" icon="tag" onclick={() => { store.namingSeq = looked.seq; store.nameDraft = looked.name ?? ''; }}>{t('app.whiteboards.version_name_this')}</Button>
+  {/if}
+{/snippet}
+
 {#snippet importFoot()}
   <Button size="sm" icon="undo-2" disabledReason={importLeft === 0 ? t('app.whiteboards.import_none_left') : undefined} onclick={() => store.takeBackImport()}>{t('app.whiteboards.import_take_back')}</Button>
   <Button size="sm" onclick={() => store.closePane()}>{t('app.whiteboards.sheet_close')}</Button>
 {/snippet}
 
 <CanvasPane
-  foot={exporting ? exportFoot : store.pane === 'comments' && store.writable ? commentsFoot : store.pane === 'import' && store.imported ? importFoot : store.pane === 'frames' && store.frames.length > 0 && !viewport.isCompact ? framesFoot : undefined}
+  foot={exporting ? exportFoot : store.pane === 'comments' && store.writable ? commentsFoot : store.pane === 'history' && store.looking && store.mayWrite && store.isLive ? historyFoot : store.pane === 'import' && store.imported ? importFoot : store.pane === 'frames' && store.frames.length > 0 && !viewport.isCompact ? framesFoot : undefined}
   title={store.pane === 'frames' ? t('app.whiteboards.frames_count', { count: String(store.frames.length) })
     : store.pane === 'import' ? t('app.whiteboards.sheet_import', { name: store.imported?.name ?? '' })
     : store.pane ? t(`app.whiteboards.sheet_${store.pane}`) : ''}
@@ -90,7 +97,7 @@
         onshow={(comment) => store.showThread(comment, () => (presence.following = undefined))}
       />
     {:else if store.pane === 'history'}
-      <HistoryPane {store} />
+      <HistoryPane {store} {presence} />
     {:else if store.pane === 'links'}
       <PointingPane {store} />
     {:else if store.pane === 'frames'}

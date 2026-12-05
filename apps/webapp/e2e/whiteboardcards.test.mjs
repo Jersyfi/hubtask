@@ -8,7 +8,8 @@
 // made and undone, offered to no reader; the entry card's key opening it. A comment rewritten in
 // place by its author, a person it names kept (UC-CNV-09 check 7); a thread asked for by the address
 // shown above a phone's sheet, or said not to be found. The comments pane as scene comments draws
-// it: open or resolved, only to me, each thread headed by its object's words unless covered.
+// it: open or resolved, only to me, each thread headed by its object's words unless covered. A
+// version looked at before it is brought back (UC-CNV-06 check 6).
 //
 // The realtime socket is played by the test: an empty drawing and its state vector, so a writer
 // turns live and seeds the saved objects. Chromium only: what this asserts is the rendered board.
@@ -54,7 +55,7 @@ const TARGETS = [
 // vector, which a writer answers and so turns live, seeding the saved scene.
 const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
 
-async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], path = `/whiteboards/${BOARD_ID}` }) {
+async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}` }) {
   const { page, context, failures } = await signedIn(browser, width, height);
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { for (const message of EMPTY_DRAWING) ws.send(message); });
   const asked = [];
@@ -65,6 +66,10 @@ async function open(browser, { elements, writable = true, width = 1280, height =
     if (at.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') return route.fulfill({ json: board(request.postDataJSON().elements ?? elements, writable) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board(elements, writable) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: comments } });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}/versions`)) return route.fulfill({ json: { data: versions.map(({ elements: _, ...each }) => each) } });
+    const versioned = new RegExp(`/whiteboards/${BOARD_ID}/versions/(\\d+)$`).exec(at);
+    if (versioned && request.method() === 'PATCH') return route.fulfill({ json: { seq: Number(versioned[1]), name: request.postDataJSON().name } });
+    if (versioned) return route.fulfill({ json: versions.find((each) => each.seq === Number(versioned[1])) });
     const rewritten = /\/whiteboard-comments\/([^/]+)$/.exec(at);
     if (rewritten && request.method() === 'PATCH') {
       const at0 = comments.findIndex((each) => each.id === rewritten[1]);
@@ -395,5 +400,112 @@ test('chromium: a thread asked for that the board does not hold is said not to b
   }, null, { timeout: 10_000 }).catch(() => {});
   const shown = await canvas.locator('g.object[data-id=n1]').boundingBox();
   assert.ok(shown && shown.x >= 0 && shown.x + shown.width <= 1280 && shown.y >= 0 && shown.y + shown.height <= 860, `the board did not open on what it holds: ${JSON.stringify(shown)}`);
+  assert.deepEqual(failures, []);
+});
+
+const version = (seq, elements, extra = {}) => ({ seq, title: 'Retro', author_id: OTHER.id, name: null, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements, ...extra });
+const NOW = [
+  { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Words of now', color_token: 'yellow' },
+  { id: 'n2', kind: 'STICKY', x: 240, y: 0, width: 180, height: 150, text: 'Added later', color_token: 'green' },
+];
+const OLD = [
+  { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Words of then', color_token: 'yellow' },
+  { id: 'n3', kind: 'STICKY', x: 0, y: 240, width: 180, height: 150, text: 'Gone since', color_token: 'blue' },
+];
+const VERSIONS = [version(2, NOW), version(1, OLD, { name: 'Before the retro' })];
+
+/** The words the canvas draws, in its order. */
+const drawnWords = (page) => page.getByRole('application').locator('g.object[data-id]').evaluateAll((all) => all.map((each) => `${each.dataset.id}:${each.textContent.trim()}`));
+
+test('chromium: a version looked at is drawn read-only with a band across the board, and Escape and *Back to now* leave it (UC-CNV-06 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
+  t.after(() => context.close());
+  const writes = [];
+  page.on('request', (request) => { if (request.method() !== 'GET' && request.url().includes('/whiteboards/')) writes.push(request.url()); });
+  await page.locator('[data-board-sheet=history]').click();
+  const pane = page.locator('[data-board-side]');
+  const looked = pane.getByRole('radio', { name: /Before the retro/ });
+  await looked.check();
+  const band = page.getByRole('status').filter({ hasText: 'read only. Nothing here changes the whiteboard.' });
+  await band.waitFor({ timeout: 10_000 });
+  assert.match(await band.textContent(), /As of /);
+  await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n3"]'), null, { timeout: 5_000 });
+  assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of then', 'n3:Gone since']);
+  assert.equal(await looked.isChecked(), true);
+  assert.equal(await band.getByRole('button', { name: 'Bring this back' }).count(), 1, 'a writer is not offered Bring this back');
+  // The dock holds only what does not write; a key that writes writes nothing.
+  assert.equal(await page.locator('[data-board-tools] button').count(), 2, 'the dock offers more than choosing and the hand');
+  await canvas.locator('g.object[data-id=n3]').click();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('n');
+  assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of then', 'n3:Gone since'], 'a key changed the version looked at');
+  assert.match(await page.locator('[data-board-status]').textContent(), /As of /, 'the title island does not say a version is looked at');
+
+  // Escape on the board: the board as it stands again.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await band.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n2"]'), null, { timeout: 5_000 });
+  assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of now', 'n2:Added later']);
+  assert.equal(await pane.getByRole('radio', { name: 'Now' }).isChecked(), true);
+
+  // And by the band's *Back to now*.
+  await looked.check();
+  await band.waitFor({ timeout: 10_000 });
+  await band.getByRole('button', { name: 'Back to now' }).click();
+  await band.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of now', 'n2:Added later']);
+  assert.deepEqual(writes, [], 'looking at a version wrote');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: *Bring this back* on a version looked at asks, then puts it on the board for everyone (UC-CNV-06 checks 3 and 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=history]').click();
+  await page.locator('[data-board-side]').getByRole('radio', { name: /Before the retro/ }).check();
+  const band = page.getByRole('status').filter({ hasText: 'read only. Nothing here changes the whiteboard.' });
+  await band.getByRole('button', { name: 'Bring this back' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Bring this version back for everyone?' });
+  await dialog.waitFor({ timeout: 5_000 });
+  const saved = saveWhere(page, (elements) => elements.some((e) => e.id === 'n3'));
+  await dialog.getByRole('button', { name: 'Bring it back' }).click();
+  const sent = (await saved).postDataJSON().elements.map((e) => `${e.id}:${e.text}`).sort();
+  assert.deepEqual(sent, ['n1:Words of then', 'n3:Gone since']);
+  await band.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of then', 'n3:Gone since']);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a reader looks at a version and is offered *Back to now* alone (UC-CNV-06 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })), writable: false });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=history]').click();
+  await page.locator('[data-board-side]').getByRole('radio', { name: /Before the retro/ }).check();
+  const band = page.getByRole('status').filter({ hasText: 'read only. Nothing here changes the whiteboard.' });
+  await band.getByRole('button', { name: 'Back to now' }).waitFor({ timeout: 10_000 });
+  assert.equal(await band.getByRole('button', { name: 'Bring this back' }).count(), 0, 'a reader is offered Bring this back');
+  assert.equal(await page.locator('[data-board-side]').getByRole('button', { name: 'More for this version' }).count(), 0);
+  await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n3"]'), null, { timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a version saved under private mode draws another\'s covered words covered, one\'s own readable (UC-CNV-06 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const covered = [
+    { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Mine to read', color_token: 'yellow', covered_by: ACCOUNT.id },
+    { id: 'n3', kind: 'STICKY', x: 0, y: 240, width: 180, height: 150, text: 'Not for you', color_token: 'blue', covered_by: OTHER.id },
+  ];
+  const { page, context, failures } = await open(browser, { elements: NOW, versions: [version(1, covered)] });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=history]').click();
+  await page.locator('[data-board-side]').getByRole('radio').nth(1).check();
+  await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n3"]'), null, { timeout: 10_000 });
+  const words = (await drawnWords(page)).join(' | ');
+  assert.ok(words.includes('Mine to read'), `one's own covered words are not shown: ${words}`);
+  assert.ok(!words.includes('Not for you'), `another's covered words are shown: ${words}`);
   assert.deepEqual(failures, []);
 });

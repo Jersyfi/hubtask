@@ -116,9 +116,12 @@ export class BoardStore {
   readonly board: WhiteboardRead;
   /** Whether this person may write the board: what its live document, its saver and its seed go by. */
   readonly mayWrite: boolean;
-  /** Whether the screen offers what changes the board. */
+  /**
+   * Whether the screen offers what changes the board: never while a version is looked at, which
+   * nothing changes (UC-CNV-06 check 6), so the board is drawn as a reader's.
+   */
   get writable(): boolean {
-    return this.mayWrite;
+    return this.mayWrite && this.looking === undefined;
   }
   readonly scene: LiveScene;
   readonly #navigate: (path: string) => void;
@@ -368,6 +371,11 @@ export class BoardStore {
   versions = $state<readonly WhiteboardVersion[] | undefined>(undefined);
   namingSeq = $state<number | undefined>(undefined);
   nameDraft = $state('');
+  /**
+   * The version looked at (UC-CNV-06 check 6): drawn in place of the board, read-only, its covers as
+   * it saved them (§10.2), until *Back to now*, Escape or another version.
+   */
+  looking = $state.raw<{ version: WhiteboardVersion; scene: LiveScene; covers: Covers } | undefined>(undefined);
   /** The version a person asked to bring back, while they confirm it replaces the board for everyone. */
   restoring = $state<WhiteboardVersion | undefined>(undefined);
   isRestoreAsked = $state(false);
@@ -508,6 +516,7 @@ export class BoardStore {
    * document's entries while both are drawn before the document has arrived, then the live document.
    */
   get #covers(): Covers {
+    if (this.looking) return this.looking.covers;
     if (this.scene.holdsSaved) return this.#savedCovers;
     return this.isLive ? this.model : beforeLive(this.#savedCovers, this.model);
   }
@@ -537,19 +546,24 @@ export class BoardStore {
   /** Every object by its identifier, as of the last change taken in. */
   get byId(): ReadonlyMap<string, Element> {
     void this.version;
-    return this.scene.byId;
+    return this.#drawn.byId;
+  }
+
+  /** The scene the stage draws: a version looked at, else the board's own. */
+  get #drawn(): LiveScene {
+    return this.looking?.scene ?? this.scene;
   }
 
   /** The objects a viewport shows, with a margin around it. */
   shown(view: Viewport, margin: number): Element[] {
     void this.version;
-    return this.scene.shown(view, margin);
+    return this.#drawn.shown(view, margin);
   }
 
   /** What a press hits; a connector within `CONNECTOR_REACH` screen pixels, a finger's farther (§6.5). */
   hitAt(point: Point): Element | undefined {
     const coarse = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
-    return this.scene.hitAt(point, (coarse ? CONNECTOR_REACH_COARSE : CONNECTOR_REACH) / this.view.zoom);
+    return this.#drawn.hitAt(point, (coarse ? CONNECTOR_REACH_COARSE : CONNECTOR_REACH) / this.view.zoom);
   }
 
   /**
@@ -623,6 +637,7 @@ export class BoardStore {
       this.uploads.leave();
       unsentDocuments.forget(`whiteboard:${board.id}`);
       this.connection = undefined;
+      this.#leaveLooking();
       this.scene.destroy();
     };
   }
@@ -711,14 +726,15 @@ export class BoardStore {
   #changed(ids?: ReadonlySet<string>): void {
     const { scene, model } = this;
     if (!scene.refresh(ids)) return;
-    this.elements = scene.elements;
+    // A version looked at stays drawn; the board's own changes are taken in beneath it.
+    if (!this.looking) this.elements = scene.elements;
     if (ids) this.#size.apply(ids, (id) => scene.byId.get(id));
-    else this.#size.reset(this.elements);
+    else this.#size.reset(scene.elements);
     this.sceneBytes = this.#size.bytes;
     this.version += 1;
     this.#placesToIds();
     if (this.editingRef || this.tableMenu) this.#keepCells();
-    this.makers = new Map(this.elements.flatMap((e) => {
+    this.makers = new Map(scene.elements.flatMap((e) => {
       const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
       return by ? [[e.id, by] as const] : [];
     }));
@@ -1331,6 +1347,45 @@ export class BoardStore {
     }
   }
 
+  /** Draws a version in place of the board, read-only; the board's own changes go on beneath it. */
+  async lookAt(seq: number): Promise<void> {
+    try {
+      const read = await whiteboards.version(this.board.id, seq);
+      const elements = (read.elements ?? []) as Element[];
+      const { elements: _drawn, ...version } = read;
+      this.#leaveLooking();
+      this.selected = [];
+      this.editing = undefined;
+      this.tool = 'select';
+      this.looking = { version, scene: new LiveScene(elements, true), covers: savedCovers(elements) };
+      this.elements = this.looking.scene.elements;
+      this.version += 1;
+    } catch (error) {
+      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+    }
+  }
+
+  /** *Back to now*: the board as it stands again. */
+  backToNow(): void {
+    if (!this.looking) return;
+    this.#leaveLooking();
+    this.selected = [];
+    this.elements = this.scene.elements;
+    this.version += 1;
+  }
+
+  #leaveLooking(): void {
+    this.looking?.scene.destroy();
+    this.looking = undefined;
+  }
+
+  /** *Bring this back* on the version looked at: asked first, as from the history's row. */
+  bringBackLooked(): void {
+    if (!this.looking || !this.mayWrite || !this.isLive) return;
+    this.restoring = this.looking.version;
+    this.isRestoreAsked = true;
+  }
+
   /**
    * An older version brought back: its objects in place of the scene, for everyone drawing. What
    * stood is saved and named first, so a later save of the same drawing session cannot fold over
@@ -1340,6 +1395,7 @@ export class BoardStore {
     const { board, model, history } = this;
     this.isRestoreAsked = false;
     this.restoring = undefined;
+    this.backToNow();
     try {
       const version = await whiteboards.version(board.id, seq);
       const when = formatDateTime(version.created_at, messages.locale);
@@ -1429,20 +1485,20 @@ export class BoardStore {
     const needs = new Map<string, number | undefined>();
     for (const drawn of shown) {
       if (drawn.kind === 'TABLE') {
-        const e = this.scene.stored(drawn.id);
+        const e = this.#drawn.stored(drawn.id);
         if (!e) continue;
         const need = Math.ceil(tableLayoutOf(e).height);
         needs.set(e.id, need > e.height ? need : undefined);
         continue;
       }
       if (!SIZED_KINDS.has(drawn.kind)) continue;
-      const e = this.scene.stored(drawn.id);
+      const e = this.#drawn.stored(drawn.id);
       if (!e) continue;
       const need = e.text ? grownHeight(e, layout, e.kind === 'STICKY' && !!this.makerName(e)) : e.height;
       needs.set(e.id, need > e.height ? need : undefined);
     }
-    if (!this.scene.fit(needs)) return;
-    this.elements = this.scene.elements;
+    if (!this.#drawn.fit(needs)) return;
+    this.elements = this.#drawn.elements;
     this.version += 1;
   }
 
