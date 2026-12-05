@@ -159,7 +159,10 @@
     {#each threads as { thread, replies } (thread.id)}
       {@const isOpen = open === thread.id}
       {@const pinned = at(thread)}
-      <li class="thread" class:open={isOpen} class:resolved={thread.resolved} data-board-thread={thread.id}>
+      <!-- A press anywhere on a folded thread opens it, but on a control inside; the keys open it by its head. -->
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+      <li class="thread" class:open={isOpen} class:resolved={thread.resolved} data-board-thread={thread.id}
+        onclick={isOpen ? undefined : (event) => { if (!(event.target instanceof Element && event.target.closest('a, button, input, textarea'))) show(thread); }}>
         <button type="button" class="at" aria-expanded={isOpen} onclick={() => show(thread)}>
           <Icon name={(pinned && kindIcon(pinned.kind)) || 'message-circle'} size="sm" />
           <span>{pinned ? (pinned.words ? t('app.whiteboards.comment_at_words', { words: pinned.words }) : kindName(pinned.kind)) : t('app.whiteboards.comment_at_place')}</span>
@@ -234,6 +237,7 @@
   .none { padding: var(--sp-200) 0; text-align: center; font-size: var(--fs-090); }
   .threads { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-150); }
   .thread { display: grid; gap: var(--sp-100); padding: var(--sp-150); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-lg); background: var(--bg-surface); }
+  .thread:not(.open) { cursor: pointer; }
   .thread.open { border-color: var(--accent-primary); box-shadow: 0 0 0 var(--bw-hairline) var(--accent-primary); }
   .thread.resolved .text { color: var(--text-secondary); }
   .at, .replies { justify-self: start; display: inline-flex; align-items: center; gap: var(--sp-050); margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-075); cursor: pointer; }

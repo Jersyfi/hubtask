@@ -789,6 +789,29 @@ test('chromium: *Comment* in a chosen note\'s bar keeps the note in the room bes
   assert.deepEqual(failures, []);
 });
 
+/** The comments pane opened on a board of one note with the threads given. */
+async function openComments(browser, comments) {
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const opened = await open(browser, { elements: [note], comments });
+  await opened.page.locator('[data-board-sheet=comments]').click();
+  const pane = opened.page.locator('[data-board-side]');
+  // Read once the counts name the threads given.
+  await pane.getByRole('radio', { name: `Resolved · ${comments.filter((each) => each.resolved).length}` }).waitFor({ timeout: 10_000 });
+  await opened.page.waitForFunction((count) => document.querySelectorAll('[data-board-side] [data-board-thread]').length === count, comments.filter((each) => !each.resolved && !each.parent_id).length, { timeout: 10_000 });
+  return { ...opened, pane };
+}
+
+test('chromium: a folded thread opens on a press on its first comment\'s words (scene comments)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { context, failures, pane } = await openComments(browser, [comment(THREAD, { author_id: OTHER.id, body: 'Please look at the lane' })]);
+  t.after(() => context.close());
+  const thread = pane.locator(`[data-board-thread="${THREAD}"]`);
+  assert.equal(await thread.getByRole('button', { name: 'Reply' }).count(), 0);
+  await thread.getByText('Please look at the lane').click();
+  await thread.getByRole('button', { name: 'Reply' }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a comment rewritten in place shows a person it names as @Name and sends their address back (UC-CNV-09 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
