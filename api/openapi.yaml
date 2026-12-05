@@ -25811,7 +25811,8 @@ paths:
         room is judged. The kind of file is recognised from its content. A file that makes more than
         a board holds is refused with the number, not cut. Nothing is fetched from elsewhere. One
         conversion runs at a time; a second waits up to five seconds and is then answered 503 with
-        `Retry-After`. Recorded in the audit trail. Needs WRITE_ITEMS on the hub.
+        `Retry-After`. An upload of the caller's own that the installation's scanner still holds is
+        answered `409` until it is cleared. Recorded in the audit trail. Needs WRITE_ITEMS on the hub.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
