@@ -348,11 +348,13 @@ test('chromium: a deep link into the editor reads each resource once, and only w
   // administration's by the private hubs, the webhooks and the mailboxes its column counts
   // (user-experience.md §7.10), and its backup targets and schedules, latest runs and open privacy
   // requests for the figures of their rows (the navigation concept §2.6), and Workflows' options,
-  // which decide whether the column offers *Levels* - what this bounds is the
-  // editor's.
+  // which decide whether the column offers *Levels*, and each hub's modules, whose options in use
+  // decide the workspace-wide places an option brings (`optionGates.ts`) - what this bounds is
+  // the editor's.
   assert.equal(gets.filter((line) => line.includes('/accounts/me/address-notices')).length, 1, 'the address notices are read once, by the frame');
   assert.equal(gets.filter((line) => line.includes('/tenant/modules/WORKFLOWS/options')).length, 1, 'Workflows\' options are read once, by the frame');
-  assert.ok(gets.length <= 22, `${gets.length} reads on open: ${gets.join(', ')}`);
+  assert.equal(gets.filter((line) => line.includes(`/containers/${HUB.id}/modules`)).length, 1, 'the hub\'s modules are read once, by the frame');
+  assert.ok(gets.length <= 23, `${gets.length} reads on open: ${gets.join(', ')}`);
 
   // And the canvas meets the content region rather than standing in its padding: standing in it
   // draws a slab of one colour on a page of another, which reads as a border no other screen has.
