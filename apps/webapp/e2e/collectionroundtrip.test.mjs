@@ -279,6 +279,20 @@ test('chromium: a project with everything opened, a shopping list and the projec
   assert.deepEqual(after, before, 'the Kitchen came back drawn otherwise');
 });
 
+test('chromium: in the opened list a row the layout opened folds when the person hides what is inside it', async (t) => {
+  const walk = await walkAt(t, `/collections/${COLLECTION.id}`);
+  const { page } = walk;
+  await page.getByRole('heading', { level: 1, name: COLLECTION.name }).waitFor({ timeout: 15_000 });
+  await chooseLayout(page, 'LIST_EXPANDED');
+  const child = CHILDREN[ITEMS[0].id][0];
+  await page.locator(`[data-row="${child.id}"]`).waitFor({ timeout: 10_000 });
+  await page.getByRole('button', { name: `Hide what is inside ${ITEMS[0].title}` }).click();
+  await page.locator(`[data-row="${child.id}"]`).waitFor({ state: 'detached', timeout: 5_000 });
+  await page.getByRole('button', { name: `Show what is inside ${ITEMS[0].title}` }).click();
+  await page.locator(`[data-row="${child.id}"]`).waitFor({ timeout: 5_000 });
+  assert.deepEqual(walk.errors(), []);
+});
+
 test('chromium: a place with levels as the opened list, a shopping list and the place again - the epic\'s story open, no error', async (t) => {
   const { walk, before, after } = await layoutTrip(t, { at: LEVELLED, layout: (page) => chooseLayout(page, 'LIST_EXPANDED'), ready: `[data-row="${STORY.id}"]` });
   assert.deepEqual(walk.errors(), []);

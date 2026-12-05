@@ -703,8 +703,23 @@
   // they were answered for are seen. Derived, not written by an effect: the rows' keyed blocks
   // follow it (known-traps.md, "Clients").
   const opensAll = $derived(isExpanded || isTree);
+  /** The rows the layout opened and the person closed; the layout opening all again forgets them. */
+  let closedByPerson = $derived.by((): readonly string[] => {
+    void opensAll;
+    return [];
+  });
   const isRowOpen = (row: { readonly item: WorkItem; readonly takesChildren: boolean }): boolean =>
-    expanded.includes(row.item.id) || (opensAll && row.takesChildren);
+    expanded.includes(row.item.id) || (opensAll && row.takesChildren && !closedByPerson.includes(row.item.id));
+  function toggleRow(row: { readonly item: WorkItem; readonly takesChildren: boolean }) {
+    const id = row.item.id;
+    if (isRowOpen(row)) {
+      expanded = expanded.filter((each) => each !== id);
+      if (opensAll) closedByPerson = [...closedByPerson, id];
+    } else {
+      closedByPerson = closedByPerson.filter((each) => each !== id);
+      if (!opensAll || !row.takesChildren) expanded = [...expanded, id];
+    }
+  }
 
   const childrenHeld = (itemId: string): readonly WorkItem[] => (isTree ? items.treeChildrenOf(collectionId, itemId) : items.childrenOf(itemId));
   /** How many entries of the tree the filter keeps; the rest are their ancestors (UC-WRK-49 check 3). */
@@ -2341,10 +2356,7 @@
           { title: row.item.title },
         )}
         onToggleComplete={() => toggleComplete(row.item)}
-        onToggleExpand={() =>
-          (expanded = expanded.includes(row.item.id)
-            ? expanded.filter((id) => id !== row.item.id)
-            : [...expanded, row.item.id])}
+        onToggleExpand={() => toggleRow(row)}
         trailing={isPhoneRow ? phoneEnd : isChecklistRow ? checklistEnd : rowEnd}
         state={isPhoneRow ? (rowChipOf(row) ? phoneState : undefined) : rowChipOf(row) || isKeyFirst ? chipCell : undefined}
         isOneLine={root !== undefined}
