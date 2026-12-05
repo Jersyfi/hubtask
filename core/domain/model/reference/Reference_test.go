@@ -211,13 +211,24 @@ func TestALabelPastItsBoundMakesNoReference(t *testing.T) {
 	}
 }
 
-// A text of brackets is read in linear time: 1 MiB of `[` took 13.9 s with the bound written into
-// RE2's pattern. The bound is generous; it took about 70 ms here.
+// A text of brackets is read in linear time: twice the brackets take about twice as long, where a
+// search that read each bracket's label to the text's end takes four times. The text holds a
+// reference, so that its labels past the bound are searched on (shortLabel). Each size is judged by
+// its best of five runs, taken in turn, so that a loaded machine slows both alike. Written into
+// RE2's pattern, the bound took 13.9 s for 1 MiB; the ceiling of 5 s holds that.
 func TestExtractReadsBracketsInLinearTime(t *testing.T) {
-	text := strings.Repeat("[", 1<<20) + "](hubtask:"
-	start := time.Now()
-	reference.Extract(text)
-	if took := time.Since(start); took > 500*time.Millisecond {
-		t.Errorf("1 MiB of brackets took %v", took)
+	address := "](hubtask:entry/" + entry.String() + ")"
+	small, large := strings.Repeat("[", 1<<19)+address, strings.Repeat("[", 1<<20)+address
+	took := func(text string) time.Duration {
+		start := time.Now()
+		reference.Extract(text)
+		return time.Since(start)
+	}
+	bestSmall, bestLarge := time.Duration(1<<62), time.Duration(1<<62)
+	for range 5 {
+		bestSmall, bestLarge = min(bestSmall, took(small)), min(bestLarge, took(large))
+	}
+	if bestLarge > 3*bestSmall || bestLarge > 5*time.Second {
+		t.Errorf("1 MiB of brackets took %v, half of it %v", bestLarge, bestSmall)
 	}
 }

@@ -141,12 +141,22 @@ test('a label past its bound makes no reference, a shorter one inside it does, a
   assert.equal(count(`${'['.repeat(3 * MAX_LABEL_LENGTH)}${address}`), 1);
 });
 
-// The unbounded grammar took 1.4 s for 40,000 `[` here, as every bracket read to the text's end;
-// bounded it took about 40 ms. The bound is generous.
+// The unbounded grammar took 1.4 s for 40,000 `[` here, as every bracket read to the text's end,
+// so twice the brackets took four times as long; bounded, twice takes about twice. Each size is
+// judged by its best of five runs, taken in turn, so that a loaded machine slows both alike.
 test('a text of brackets is read in linear time', () => {
-  const started = performance.now();
-  referencesIn(`${'['.repeat(40_000)}](hubtask:`);
-  assert.ok(performance.now() - started < 500, `took ${performance.now() - started} ms`);
+  const took = (brackets: number) => {
+    const started = performance.now();
+    referencesIn(`${'['.repeat(brackets)}](hubtask:`);
+    return performance.now() - started;
+  };
+  let small = Number.POSITIVE_INFINITY;
+  let large = Number.POSITIVE_INFINITY;
+  for (let run = 0; run < 5; run += 1) {
+    small = Math.min(small, took(40_000));
+    large = Math.min(large, took(80_000));
+  }
+  assert.ok(large < 3 * small, `80,000 brackets took ${large} ms, 40,000 took ${small} ms`);
 });
 
 test('a whiteboard drawn in place is a live view, as the server reads it (reference.Kind.Viewable)', () => {
