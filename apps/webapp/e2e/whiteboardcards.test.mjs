@@ -244,6 +244,18 @@ test('chromium: *Put entries* puts several ticked entries at once as cards side 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: *Put entries* says truly where the entries land (UC-CNV-02 check 12)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
+  const { page, context, failures } = await open(browser, { elements: [note] });
+  t.after(() => context.close());
+  await page.getByRole('button', { name: 'Insert' }).click();
+  await page.getByRole('menuitem', { name: /^Entry/u }).click();
+  const dialog = page.getByRole('dialog', { name: 'Put entries' });
+  await dialog.getByText('Choose several; they land in a grid, none on another, where you last pointed on the board, else in the middle of the view.').waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a board of more cards than one resolve takes names every card it may show, asked a hundred at a time (UC-CNV-02 check 3)', async (t) => {
   const browser = await sharedChromium(t);
   const many = Array.from({ length: 112 }, (_, at) => `01a0e2e0-0000-7000-8000-0000000d${String(at).padStart(4, '0')}`);

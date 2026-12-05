@@ -12499,7 +12499,7 @@
   "app.whiteboards.put_entry_hint": "One or more, as cards",
   "app.whiteboards.insert_from_hubtask": "From Hubtask",
   "app.whiteboards.put_entries": "Put entries",
-  "app.whiteboards.put_entries_hint": "Choose several; they land side by side where you clicked.",
+  "app.whiteboards.put_entries_hint": "Choose several; they land in a grid, none on another, where you last pointed on the board, else in the middle of the view.",
   "app.whiteboards.put_entries_confirm": "{count, plural, one {Put # entry} other {Put # entries}}",
   "app.whiteboards.put_entries_count": "{count} chosen",
   "app.whiteboards.entries_put": "{count, plural, one {# card put on the board.} other {# cards put on the board.}}",
