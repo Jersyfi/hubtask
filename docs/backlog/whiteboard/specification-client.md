@@ -1577,16 +1577,26 @@ frame (`core/application/service/work/Links.go:974-980`). No contract change is 
 
 **As H built it.** `cards.ts` holds the pure part: what a pasted text becomes (`cardOfPaste`, an
 anchor kept for a board only), each kind's size (an entry 260 × 112, a page 260 × 52, a board
-260 × 76), where a card leads and which connector joins two entry cards. The board resolves every
-card by its own kind. A page's card draws its icon (the page's own character where it has one) and
-title, a board's its glyph, title and count, each with an open mark at its top end that leads to
-the page or to the board on its frame; neither has a tick. *Insert* › *Seite oder Whiteboard*
-opens a `Dialog` S: a radio of the kind, then the hub's pages (they come whole) or boards (a page
-at a time), and for a board its frames, *Whole board* first. *Einträge platzieren* is the board's
-own dialog: search answers, a checkbox each, the ticked kept while the words change, its primary
-naming the count; the cards land as one act's grid (§8.1). A press on a card's key or open mark
-starts no gesture: the board's pointer capture took the click, so the key opened nothing for a
-writer.
+260 × 76), where a card leads, which connector joins two entry cards, the path a start entry's role
+is read along and a card's title in its lines (`titleLines`). The board resolves every card by its
+own kind, a hundred references a request (`links.ts`, `inChunks`), those in the view first
+(`visibleFirst`); what was resolved stays known across the requests and across *Back to now*, so a
+card never reads as unavailable while it is asked again. A card's title is measured with the
+board's one measurer and cut with an ellipsis at the lines its kind holds - an entry's two, a
+page's and a board's one -, and the whole title is the card's `<title>`. A page's card draws its
+icon (the page's own character where it has one) and title, a board's its glyph, title and count,
+each with an open mark at its top end that leads to the page or to the board on its frame; neither
+has a tick. A press on a card's key or open mark starts no gesture: the board's pointer capture
+took the click, so the key opened nothing for a writer. Enter on a card's link that holds the
+focus follows that link, never the card the board has chosen. *Insert* › *Seite oder Whiteboard*
+opens a `Dialog` S: a radio of the kind, then the hub's pages (they come whole), each with its icon
+and, as its hint, the page it stands under, narrowed by a search over their titles; or the hub's
+boards (a page at a time) without the board itself, and for a board its frames, *Whole board*
+first. *Einträge platzieren* is the board's own dialog: search answers, a checkbox each, the ticked
+kept while the words change, each row with the entry's tile, key and status as search names them
+and *Auf dem Board* where a card of it already stands (it may still be put); a failed search says
+why with *Noch einmal versuchen*; its primary names the count; the cards land as one act's grid
+(§8.1). Who is offered *Make it a dependency* is §11.6's note.
 
 **As E.1 built it.** `media/place.ts` holds the pure placing: the kind of a file, a picture's box,
 the grid of one act and a PDF's row. The grid is centred on the point, each box centred in its cell
@@ -2227,6 +2237,13 @@ The screen draws a control only where the person may use it (P-05). The three ro
 | *Manage templates* (the link to the module's page) and *Remove* there | absent | absent | shown | the same |
 | *Import…* | absent | shown | shown | `writable` of the board; on *New whiteboard*, the hubs the person may write (§12.1) |
 | *Make it a dependency* | absent | shown where the person may write the start card's entry and the end card is available | the same | no entry answer carries a writable flag (`WorkItem`, `api/openapi.yaml:40031`; `ReferenceTarget`, `api/openapi.yaml:33861-33899`). The client reads the person's role along the start entry's path — its collection from the card's `collection_id` — with `people.roleOf` (`apps/webapp/src/lib/data/people.svelte.ts:112`) and `holds(role, 'WRITE_ITEMS')` (`capability.svelte.ts:100-101`), as `TemplateDialog.svelte:60` reads STRUCTURE on a hub. While the role is unknown the act is not shown. The server asks WRITE_ITEMS at the source and READ at the target (`core/application/service/work/Links.go:261, 272`); a refusal is shown in words. No module is needed (§1.3) |
+
+**As H built it.** The start entry's hub is not in its resolve answer (`ReferenceTarget.hub_id` is
+a page's, a board's, an object's); the client takes it from the entry's collection
+(`cards.entryPath`) and reads the role with `people.roleOf` along hub and collection, so the
+viewer of a private hub is not offered the act whatever the workspace grants. While a version is
+looked at no act of this table that changes the board is offered (build-plan, row H). A refusal
+of the link is said in words.
 
 ---
 
