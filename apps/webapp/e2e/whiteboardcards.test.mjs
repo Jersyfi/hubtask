@@ -525,8 +525,10 @@ test('chromium: a version looked at is drawn read-only with a band across the bo
   assert.equal(await band.getByRole('button', { name: 'Bring this back' }).count(), 1, 'a writer is not offered Bring this back');
   // The dock holds only what does not write; a key that writes writes nothing.
   assert.equal(await page.locator('[data-board-tools] button').count(), 2, 'the dock offers more than choosing and the hand');
-  await canvas.locator('g.object[data-id=n3]').click();
+  // An object the live board holds too: deleted and taken back while looked at, it must stand live after.
+  await canvas.locator('g.object[data-id=n1]').click();
   await page.keyboard.press('Delete');
+  await page.keyboard.press('ControlOrMeta+z');
   await page.keyboard.press('n');
   assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of then', 'n3:Gone since'], 'a key changed the version looked at');
   assert.match(await page.locator('[data-board-status]').textContent(), /As of /, 'the title island does not say a version is looked at');
@@ -546,6 +548,13 @@ test('chromium: a version looked at is drawn read-only with a band across the bo
   await band.waitFor({ state: 'detached', timeout: 5_000 });
   assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of now', 'n2:Added later']);
   assert.deepEqual(writes, [], 'looking at a version wrote');
+  // The next save, of a change made now, holds the live objects as they stood: the keys pressed while
+  // looking reached neither the live document nor its history.
+  const next = saveWhere(page, (elements) => elements.length > 2);
+  await canvas.focus();
+  await page.keyboard.press('n');
+  const kept = (await next).postDataJSON().elements.filter((e) => e.id === 'n1' || e.id === 'n2').map((e) => `${e.id}:${e.text}`).sort();
+  assert.deepEqual(kept, ['n1:Words of now', 'n2:Added later'], 'what was done while looking changed the live board');
   assert.deepEqual(failures, []);
 });
 
