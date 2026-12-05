@@ -96,6 +96,7 @@
         bind:withResolved={store.withResolved}
         bind:isGone={store.isThreadGone}
         failed={store.commentsFailed}
+        onretry={() => void store.readCommentsAgain()}
         onshow={(comment) => store.showThread(comment, () => (presence.following = undefined))}
       />
     {:else if store.pane === 'history'}

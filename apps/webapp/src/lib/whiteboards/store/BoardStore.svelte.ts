@@ -39,11 +39,12 @@ import { links, resolveAll } from '../../data/links.svelte.ts';
 import { holds, roleOrder } from '../../data/capability.svelte.ts';
 import { people } from '../../data/people.svelte.ts';
 import { containers } from '../../data/containers.svelte.ts';
+import { engine } from '../../data/engine.ts';
 import { media } from '../../data/media.svelte.ts';
 import { unsentDocuments } from '../../data/unsentdocs.ts';
 import { liveKeeper } from '../../data/unsentkeeper.ts';
 import { manifest } from '../../data/capabilities.svelte.ts';
-import { BOARD_COLOURS, chipEntries, chipLabel, entryOfNote, linkAddress, pinOf, placeCarried, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
+import { BOARD_COLOURS, boardCommentsPath, chipEntries, chipLabel, entryOfNote, linkAddress, pinOf, placeCarried, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
 import type { WhiteboardConversion } from '@hubtask/sync-engine';
 import { toast, type ToastHandle } from '../../frame/toasts.svelte.ts';
 import { hasMark, withMark } from './marks.ts';
@@ -1301,6 +1302,11 @@ export class BoardStore {
   }
 
   // --- Comments pinned to objects and places (UC-CNV-09) -----------------------------------------
+
+  /** Reads the comments again after their read failed; the board's subscription takes the answer. */
+  async readCommentsAgain(): Promise<void> {
+    await engine.refresh({ path: boardCommentsPath(this.board.id) });
+  }
 
   /** Opens the comments for a new thread, at the chosen object or the view. */
   commentHere(): void {

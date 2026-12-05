@@ -678,6 +678,10 @@ test('chromium: a thread asked for whose comments cannot be read: the pane says 
   }, null, { timeout: 10_000 }).catch(() => {});
   const shown = await canvas.locator('g.object[data-id=n1]').boundingBox();
   assert.ok(shown && shown.x >= 0 && shown.x + shown.width <= 1280 && shown.y >= 0 && shown.y + shown.height <= 860, `the board did not open on what it holds: ${JSON.stringify(shown)}`);
+  // A list that could not be read offers to read it again; read, the threads stand.
+  await page.route(`**/api/v1/whiteboards/${BOARD_ID}/comments`, (route) => route.fulfill({ json: { data: [comment(THREAD)] } }));
+  await page.locator('[data-board-side]').getByRole('button', { name: 'Try again' }).click();
+  await page.locator(`[data-board-thread="${THREAD}"]`).waitFor({ timeout: 10_000 });
   assert.deepEqual(failures, []);
 });
 
