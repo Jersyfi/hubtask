@@ -865,10 +865,11 @@ for (const [width, scheme] of [[1280, 'dark'], [375, 'light']]) {
     const boardHit = page.locator('main a.hit[data-kind="WHITEBOARD"]');
     assert.equal(await boardHit.getAttribute('href'), `/whiteboards/${BOARDS[0].id}`);
     assert.equal(await page.getByText('Nothing matches those words.').count(), 0);
-    // A kind that found nothing is no facet; *all* counts what the kinds found.
-    const facets = page.locator('main [data-facet]:visible');
-    assert.deepEqual(await facets.evaluateAll((all) => all.map((facet) => facet.dataset.facet)), ['ALL', 'PAGE', 'WHITEBOARD']);
-    await page.locator('main [data-facet="WHITEBOARD"]:visible').click();
+    // A kind that found nothing is no facet; *all* counts what the kinds found. The side column's
+    // facets on a wide window, the phone's row of kind chips (a radio group) on a narrow one.
+    const facets = page.locator('main nav [data-facet]:visible, main [role=radiogroup][aria-label="Kind"] [data-chip]:visible');
+    assert.deepEqual(await facets.evaluateAll((all) => all.map((facet) => facet.dataset.facet ?? facet.dataset.chip)), ['ALL', 'PAGE', 'WHITEBOARD']);
+    await page.locator('main nav [data-facet="WHITEBOARD"]:visible, main [role=radiogroup][aria-label="Kind"] [data-chip="WHITEBOARD"]:visible').click();
     await pageHit.waitFor({ state: 'detached', timeout: 5_000 });
     assert.equal(await boardHit.count(), 1);
     await noSidewaysScroll(page, `search ${width} ${scheme}`);

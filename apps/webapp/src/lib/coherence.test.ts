@@ -261,7 +261,6 @@ test('every small control listed reaches a thumb\'s target on a phone (P-2, §7)
   grows('lib/assets/RegisterPanel.svelte', '.object');
   grows('lib/planning/PointsChip.svelte', 'button.chip');
   grows('lib/workspace/PlacePeople.svelte', '.members');
-  grows('views/SearchView.svelte', '.chip');
   grows('lib/entries/EntryList.svelte', '.group-head .twist');
   grows('views/DashboardView.svelte', '.corner');
   const calendar = sources.find((each) => each.path === 'lib/entries/CalendarView.svelte')?.text ?? '';

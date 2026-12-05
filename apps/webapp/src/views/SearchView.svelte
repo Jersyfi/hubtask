@@ -27,6 +27,7 @@
     Button,
     Checkbox,
     EmptyState,
+    FilterChips,
     Icon,
     Kbd,
     PageHeader,
@@ -783,14 +784,14 @@
     <EmptyState kind="unused" title={t('app.search.start')} icon="search" />
   {:else}
     {#if viewport.isCompact}
-      <!-- The phone's kinds as a strip of chips with counts (search m); the rest in the line's sheet. -->
-      <div class="strip" role="group" aria-label={t('app.search.facet_kind')}>
-        {#each scopes as scope (scope.id)}
-          <button type="button" class="chip" aria-pressed={shownKind === scope.id} data-facet={scope.id} onclick={() => { chosenKind = scope.id as 'ALL' | Kind; chosenHub = undefined; chosenAuthor = undefined; }}>
-            {t('app.palette.scope', { kind: wordKind(scope.id, wikiOn) })} {scope.count}{scope.more ? '+' : ''}
-          </button>
-        {/each}
-      </div>
+      <!-- The phone's kinds as a row of chips with counts (search m); the rest in the line's sheet. -->
+      <FilterChips
+        label={t('app.search.facet_kind')}
+        size="sm"
+        chips={scopes.map((scope) => ({ id: scope.id, label: `${t('app.palette.scope', { kind: wordKind(scope.id, wikiOn) })} ${scope.count}${scope.more ? '+' : ''}` }))}
+        selected={[shownKind]}
+        onchange={([id]) => { chosenKind = id as 'ALL' | Kind; chosenHub = undefined; chosenAuthor = undefined; }}
+      />
     {/if}
     <div class="body" data-compact={viewport.isCompact ? '' : undefined}>
       <!-- Facets with counts (§6.11, scene search 3): the kind from the server, the hub and the
@@ -994,26 +995,6 @@
 
   .body[data-compact] .facets { display: none; }
 
-  .strip { display: flex; gap: var(--sp-100); overflow-x: auto; scrollbar-width: none; }
-
-  .chip {
-    flex: none;
-    min-block-size: var(--density-control-sm-min);
-    padding-inline: var(--sp-150);
-    border: var(--bw-hairline) solid var(--border-default);
-    border-radius: var(--r-full);
-    background: var(--bg-surface);
-    color: var(--text-primary);
-    font: inherit;
-    font-size: var(--fs-075);
-    cursor: pointer;
-  }
-
-  /* One chosen chip (T-2): the subtle tint every chip takes, never the primary's fill. */
-  .chip[aria-pressed='true'] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); color: var(--text-brand); }
-
-  .chip:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
-
   .facets { display: flex; flex-direction: column; gap: var(--sp-300); }
 
   .facets section { display: flex; flex-direction: column; gap: var(--sp-025); }
@@ -1067,12 +1048,4 @@
   .hit[data-compact] { align-items: start; }
 
   .hit[data-compact] .pick { min-block-size: calc(var(--density-control-md-min) + 2 * var(--density-row-block)); }
-
-  /* A thumb's target (§7): where the pointer is coarse or the window a phone's, the control's press
-     reaches layout.target beyond its drawn box (P-2). */
-  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (pointer: coarse), (width < 600px) {
-    .chip { position: relative; }
-    .chip::after { content: ''; position: absolute; inset-block: min(0%, calc((100% - var(--layout-target)) / 2)); inset-inline: min(0%, calc((100% - var(--layout-target)) / 2)); }
-  }
 </style>
