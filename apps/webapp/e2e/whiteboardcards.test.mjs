@@ -226,6 +226,28 @@ test('chromium: a board of more cards than one resolve takes names every card it
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a failed search in *Put entries* says why and offers to try again, never that nothing matches (UC-CNV-02 check 2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
+  const { page, context, failures } = await open(browser, { elements: [note] });
+  t.after(() => context.close());
+  let isDown = true;
+  await page.route('**/api/v1/search*', (route) => (isDown
+    ? route.fulfill({ status: 503, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'unavailable', status: 503, code: 'unavailable' } })
+    : route.fallback()));
+  await page.getByRole('button', { name: 'Insert' }).click();
+  await page.getByRole('menuitem', { name: /^Entry/u }).click();
+  const dialog = page.getByRole('dialog', { name: 'Put entries' });
+  await dialog.getByRole('textbox', { name: 'Find an entry' }).fill('tiles');
+  const retry = dialog.getByRole('button', { name: 'Try again' });
+  await retry.waitFor({ timeout: 10_000 });
+  assert.equal(await dialog.getByText('Nothing you can see matches.').count(), 0, 'a failed search says nothing matches');
+  isDown = false;
+  await retry.click();
+  await dialog.getByRole('checkbox', { name: ITEMS[0].title }).waitFor({ timeout: 10_000 });
+  assert.deepEqual(failures, []);
+});
+
 const JOINED = [
   { id: 'a', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: START } },
   { id: 'b', kind: 'CARD', x: 500, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: END } },

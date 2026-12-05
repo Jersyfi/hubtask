@@ -8,6 +8,8 @@
   import type { WorkItem } from '@hubtask/sync-engine';
 
   import EntryKey from '../../../entries/EntryKey.svelte';
+  import FailureState from '../../../frame/FailureState.svelte';
+  import { renderProblem, type RenderedProblem } from '../../../problem.ts';
   import { containers } from '../../../data/containers.svelte.ts';
   import { search } from '../../../data/search.svelte.ts';
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
@@ -20,6 +22,8 @@
   let term = $state('');
   let hits = $state<readonly WorkItem[]>([]);
   let isSearching = $state(false);
+  /** The search's refusal or failure, in words; never "nothing matches". */
+  let failed = $state<RenderedProblem | undefined>(undefined);
   /** The entries ticked, in the order they were ticked, kept across searches. */
   let picked = $state<readonly WorkItem[]>([]);
   let generation = 0;
@@ -32,13 +36,14 @@
     term = value;
     generation += 1;
     const mine = generation;
+    failed = undefined;
     if (value.trim() === '') { hits = []; isSearching = false; return; }
     isSearching = true;
     try {
       const found = await search.peek({ q: value }, LIMIT);
       if (mine === generation) hits = found;
-    } catch {
-      if (mine === generation) hits = [];
+    } catch (error) {
+      if (mine === generation) { hits = []; failed = renderProblem(error as never, messages); }
     } finally {
       if (mine === generation) isSearching = false;
     }
@@ -62,6 +67,8 @@
     <Input label={t('app.links.search')} hint={t('app.links.search_hint')} value={term} oninput={(event) => void ask((event.currentTarget as HTMLInputElement).value)} />
     {#if isSearching}
       <p class="quiet"><Spinner label={t('app.links.searching')} /> {t('app.links.searching')}</p>
+    {:else if failed}
+      <FailureState problem={failed} onRetry={() => void ask(term)} />
     {:else if term.trim() !== '' && hits.length === 0}
       <p class="quiet" role="status">{t('app.links.no_hits')}</p>
     {/if}
