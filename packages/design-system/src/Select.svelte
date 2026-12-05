@@ -152,7 +152,7 @@
     return describeUnavailable(option.label, option.disabledReason);
   }
 
-  function open(at: 'chosen' | 'first' | 'last' = 'chosen', seed = ''): void {
+  function open(at: 'chosen' | 'first' | 'last' = 'chosen', seed = '', seedAt = 0): void {
     if (unavailable) return;
     term = isFilterable ? seed : '';
     sheetName = closeName();
@@ -163,7 +163,8 @@
       active = at === 'first' ? 0 : at === 'last' ? Math.max(0, rows.length - 1) : term ? 0 : startOf(rows, value);
       if (isFilterable) filterBox?.focus();
       else if (sheetName !== undefined) list?.focus();
-      if (!isFilterable && seed) find(seed);
+      // The letter keeps its own time, so the next one typed in the run joins it.
+      if (!isFilterable && seed) find(seed, seedAt);
     });
   }
 
@@ -208,8 +209,7 @@
       if (event.altKey && event.key === 'ArrowDown') open();
       else if (opensOn(event.key)) open(event.key === 'Home' ? 'first' : event.key === 'End' ? 'last' : 'chosen');
       else if (isPrintable(event)) {
-        open('chosen', event.key);
-        if (!isFilterable) typedAt = event.timeStamp;
+        open('chosen', event.key, event.timeStamp);
       } else return;
       event.preventDefault();
       return;

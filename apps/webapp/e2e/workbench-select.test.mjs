@@ -152,11 +152,21 @@ for (const engine of (process.env.ENGINES ?? 'chromium').split(',')) {
   });
 }
 
-test('Select: Enter in the open list never submits the form, in chromium', { timeout: 2 * 60_000 }, async () => {
+test('Select: letters typed in a run on a closed field find one label, and Enter in the open list never submits the form, in chromium', { timeout: 2 * 60_000 }, async () => {
   const server = await serve(WORKBENCH);
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    // "ta" in one run is Task: a run that restarted after its first letter would land on Activity.
+    await story(page, server.origin, 'resting');
+    const field = page.getByRole('combobox', { name: 'Type' }).first();
+    await field.focus();
+    // A key's time is counted from the page's start: past the pause, a restarted run shows.
+    await page.waitForFunction(() => performance.now() > 1000);
+    await page.keyboard.type('ta', { delay: 40 });
+    await page.getByRole('listbox', { name: 'Type' }).waitFor();
+    assert.equal(await activeLabel(field), 'Task', 'the second letter started a new run');
+
     // The form saves on Enter in a text field; the filter's Enter chooses and saves nothing.
     await story(page, server.origin, 'in-form');
     const country = page.getByRole('combobox', { name: 'Country' }).first();
