@@ -33,14 +33,21 @@ test('when the saver leaves, the next lowest writer saves', () => {
   assert.equal(isSaver(states, 20), true);
 });
 
-test('a saver that stopped announcing - after its saves failed twice - hands the save to the next writer', () => {
-  const states = new Map<number, unknown>([[10, { name: 'Failing' }], [20, writer]]);
+test('a saver that says it saves no more - after its saves failed twice - hands the save to the next writer, and still writes', () => {
+  const failing = { name: 'Failing', writes: 2, saves: false };
+  const states = new Map<number, unknown>([[10, failing], [20, writer]]);
   assert.equal(isSaver(states, 10), false);
   assert.equal(isSaver(states, 20), true);
-  // Silenced, it does not take the save back from the writer that announces ...
+  // Silenced, it does not take the save back from the writer that saves ...
   assert.equal(isSaver(states, 10, true), false);
   // ... and saves again where it is the only writer left.
-  assert.equal(isSaver(new Map([[10, { name: 'Failing' }], [5, reader]]), 10, true), true);
+  assert.equal(isSaver(new Map([[10, failing], [5, reader]]), 10, true), true);
+});
+
+test('a writer that says nothing of saving saves as it writes, as a client from before the field does', () => {
+  const states = new Map<number, unknown>([[10, writer], [20, { ...writer, saves: true }]]);
+  assert.equal(isSaver(states, 10), true);
+  assert.equal(isSaver(states, 20), false);
 });
 
 test('a client whose own state is gone - destroyed, or never set - is not a saver', () => {

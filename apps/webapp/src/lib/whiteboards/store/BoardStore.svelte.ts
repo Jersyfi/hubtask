@@ -19,7 +19,7 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, FIT_MARGIN, fit, isKnownKind, nestedFrameZ,
+  zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, SAVES_FIELD, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, FIT_MARGIN, fit, isKnownKind, nestedFrameZ,
   isSaver, normalTurn, owesSave, seedLeft, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
@@ -380,7 +380,7 @@ export class BoardStore {
   #pastLimit = new Set<string>();
   /** The row or column this device put in last that brought its table to the limit, until it is known to stand. */
   #atLimit = new Map<string, { axis: 'row' | 'col'; line: string }>();
-  /** Saves that failed in a row; at `FAILURES_BEFORE_SILENCE` this writer stops announcing that it writes. */
+  /** Saves that failed in a row; at `FAILURES_BEFORE_SILENCE` this writer says it saves no more, and still writes. */
   #failures = 0;
   #sized: SceneSize | undefined;
   /** The scene's size as a sum, measured when first asked: the server's measure serves the opening. */
@@ -781,10 +781,10 @@ export class BoardStore {
     } catch (error) {
       this.#failures += 1;
       this.saveFailed = true;
-      if (this.#failures === FAILURES_BEFORE_SILENCE) this.connection?.awareness.setLocalStateField(WRITES_FIELD, undefined);
+      if (this.#failures === FAILURES_BEFORE_SILENCE) this.connection?.awareness.setLocalStateField(SAVES_FIELD, false);
       throw error;
     }
-    if (this.#failures >= FAILURES_BEFORE_SILENCE) this.connection?.awareness.setLocalStateField(WRITES_FIELD, WRITES);
+    if (this.#failures >= FAILURES_BEFORE_SILENCE) this.connection?.awareness.setLocalStateField(SAVES_FIELD, undefined);
     this.#failures = 0;
     this.saveFailed = false;
     this.saveFailedReason = '';

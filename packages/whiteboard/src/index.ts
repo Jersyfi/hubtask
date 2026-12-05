@@ -19,7 +19,7 @@ export { SIDES, anchorOf, autoSides, facingSides, isSide, nearestSide } from './
 export type { Side } from './sides.ts';
 export { HEADS, HEAD_SHAPES, HEAD_VIEW, labelBox, endsOf, freedEnds, headId, placeOfEnds, pointAlong, routeOf } from './route.ts';
 export type { End, Path } from './route.ts';
-export { FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, LONGEST_WAIT_MS, PAUSE_MS, WRITES, WRITES_FIELD, isSaver, owesSave, pauseFor, seedLeft, waitFor } from './saver.ts';
+export { FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, LONGEST_WAIT_MS, PAUSE_MS, SAVES_FIELD, WRITES, WRITES_FIELD, isSaver, owesSave, pauseFor, seedLeft, waitFor } from './saver.ts';
 export { SceneIndex, drawingOrder, nestedFrameZ } from './sceneindex.ts';
 export type { Order, Ranked } from './sceneindex.ts';
 export { TURNING, TURN_STEP, cornersOf, normalTurn, toLocal, toWorld, turnOf, turnTransform, turned, worldBox } from './rotation.ts';

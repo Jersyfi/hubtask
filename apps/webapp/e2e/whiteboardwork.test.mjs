@@ -316,6 +316,62 @@ test('chromium: a writer with a lower live identifier saves the board, so this o
   assert.deepEqual(failures, []);
 });
 
+// A writer whose saves failed twice withdrew `writes`: the others then said neither its Reveal nor its call.
+test('chromium: a writer whose saves failed twice says it saves no more and still says it writes; a save that succeeds takes it back (specification-client §3.5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const elements = ELEMENTS.filter((e) => e.kind !== 'CARD');
+  const { page, context, failures, saved, sent } = await open(browser, { elements, drawing: drawingOf(elements), clock: true });
+  t.after(() => context.close());
+  let refusing = true;
+  await context.route(`**/whiteboards/${BOARD_ID}`, (route) => {
+    if (!refusing || route.request().method() !== 'PATCH') return route.fallback();
+    saved.push(route.request().postDataJSON());
+    return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({
+      type: 'about:blank', title: 'validation.failed', status: 422, code: 'validation.failed', detail_code: 'whiteboards.scene_too_large',
+      params: { maximum: '4194304', size: '4200311' }, field_errors: [{ path: '/elements', code: 'whiteboards.scene_too_large' }],
+    }) });
+  });
+  const canvas = page.getByRole('application');
+  await whenLive(page);
+  /** The last awareness this page sent, as the text its state is written in. */
+  const announced = () => Buffer.from(sent.filter((message) => typeof message !== 'string' && message[0] === 1).at(-1)).toString('utf8');
+  /** Asks the page until its last awareness says what is looked for: each answer comes after what it sent before. */
+  const says = async (pattern) => {
+    for (let round = 0; round < 50 && !pattern.test(announced()); round += 1) await page.evaluate(() => 0);
+    return announced();
+  };
+  assert.match(announced(), /"writes":2/u);
+  const remove = async (x, y) => {
+    const at = await screenOf(page, x, y);
+    await page.mouse.click(at.x, at.y);
+    const answered = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(`/whiteboards/${BOARD_ID}`), { timeout: 10_000 });
+    await page.keyboard.press('Delete');
+    await page.clock.runFor(5_000);
+    return answered;
+  };
+  assert.equal((await remove(110, 105)).status(), 422);
+  assert.doesNotMatch(announced(), /"saves"/u, 'one failed save silenced the writer');
+  // The second failure: the writer still says it writes, and says it saves no more.
+  const second = await screenOf(page, 570, 105);
+  await page.mouse.click(second.x, second.y);
+  const failed = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(`/whiteboards/${BOARD_ID}`), { timeout: 10_000 });
+  await page.keyboard.press('ArrowRight');
+  await page.clock.runFor(5_000);
+  assert.equal((await failed).status(), 422);
+  assert.match(await says(/"saves":false/u), /"saves":false/u, 'a writer whose saves failed twice still takes part in saving');
+  assert.match(announced(), /"writes":2/u, 'a writer whose saves failed no longer says it writes');
+  // A save that succeeds: it takes part in saving again.
+  refusing = false;
+  const kept = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(`/whiteboards/${BOARD_ID}`) && response.ok(), { timeout: 10_000 });
+  await page.keyboard.press('ArrowRight');
+  await page.clock.runFor(5_000);
+  await kept;
+  assert.doesNotMatch(await says(/^(?![\s\S]*"saves")/u), /"saves"/u, 'a writer whose save succeeded still says it saves no more');
+  assert.match(announced(), /"writes":2/u);
+  assert.equal(await canvas.locator('g.object.sticky').count(), 1);
+  assert.deepEqual(failures, []);
+});
+
 // A seed in parts whose seeder left after its first part: the next writer found a live document that
 // was not empty, did not seed, was the saver, and saved the board without its table.
 test('chromium: a live document holding only the first part of a seed is not saved over the saved scene; once its seeder is known gone, the saved scene is seeded again whole (specification-client §3.5)', async (t) => {

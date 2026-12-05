@@ -117,3 +117,14 @@ test('one telling is one state: the view, the cursor and the trail together, the
   assert.equal(toldState({ trail: [1, 2] }, view, undefined, []).trail, undefined, 'an empty trail stays behind');
   assert.deepEqual(toldState(null, view), { view });
 });
+
+test('UC-CNV-05 checks 6 and 8: a writer whose saves failed says it saves no more and is still a writer: its Reveal and its call are said', () => {
+  const at = (field: 'reveal' | 'summon', seq: number) => peersOf(new Map<number, unknown>([[1, {}], [2, { name: 'Ada', writes: 2, saves: false, [field]: { seq } }]]), 1, 'Someone');
+  assert.equal(at('reveal', 1)[0]?.writes, true, 'a writer that saves no more is not counted a writer');
+  const here = new Map<number, number>();
+  revealer(at('reveal', 1), here);
+  assert.equal(revealer(at('reveal', 2), here)?.name, 'Ada', 'its Reveal was said to nobody');
+  const seen = new Map<number, number>();
+  summoner(at('summon', 1), seen);
+  assert.equal(summoner(at('summon', 2), seen)?.name, 'Ada', 'its call brought nobody');
+});
