@@ -370,7 +370,7 @@ func entity(name []byte) (rune, bool) {
 // characterReference answers the character `#n` or `#xh` names, ok false for anything else or a
 // character XML does not allow. It reads the bytes itself, so that checking a value allocates nothing.
 func characterReference(name []byte) (rune, bool) {
-	base, digits := rune(10), name
+	base, digits := rune(10), []byte(nil)
 	switch {
 	case bytes.HasPrefix(name, []byte("#x")):
 		base, digits = 16, name[2:]
