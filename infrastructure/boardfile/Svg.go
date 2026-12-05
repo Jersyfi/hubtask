@@ -370,7 +370,7 @@ func characterReference(name string) (rune, bool) {
 	default:
 		return 0, false
 	}
-	n, err := strconv.ParseUint(digits, base, 32)
+	n, err := strconv.ParseUint(digits, base, 21)
 	r := rune(n)
 	if err != nil || digits == "" || digits[0] == '+' || !isXMLChar(r) {
 		return 0, false
