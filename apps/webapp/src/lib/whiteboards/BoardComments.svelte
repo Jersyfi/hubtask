@@ -108,8 +108,9 @@
   /** A kind in words; one from a newer Hubtask as such. */
   const kindName = (kind: string) => (messages.has(`app.whiteboards.kind_${kind.toLowerCase()}`) ? t(`app.whiteboards.kind_${kind.toLowerCase()}`) : t('app.whiteboards.kind_unknown'));
 
-  const nameOf = (id: string | null) =>
-    id && id === me ? t('app.whiteboards.comment_you') : id ? (accounts.nameOf(id) ?? t('app.people.unnamed')) : t('app.people.unnamed');
+  /** A person by their name, for their face; `nameOf` says "You" of the reader. */
+  const personOf = (id: string | null) => (id ? (accounts.nameOf(id) ?? t('app.people.unnamed')) : t('app.people.unnamed'));
+  const nameOf = (id: string | null) => (id && id === me ? t('app.whiteboards.comment_you') : personOf(id));
 </script>
 
 <!-- Scene comments: *Open · 3 | Resolved · 5* as the segmented control, *Only to me* beside it; a
@@ -133,7 +134,7 @@
         </button>
         {#each isOpen ? [thread, ...replies] : [thread] as comment (comment.id)}
           <div class="comment">
-            <Avatar name={nameOf(comment.author_id)} size="sm" />
+            <Avatar name={personOf(comment.author_id)} size="sm" />
             <div class="body">
               <p class="meta"><strong class="name">{nameOf(comment.author_id)}</strong> · <span title={formatDateTime(comment.created_at, messages.locale)}>{formatRelative(comment.created_at, messages.locale)}</span>{#if comment.edited_at && !comment.deleted}<span title={formatDateTime(comment.edited_at, messages.locale)}> · {t('app.whiteboards.comment_edited')}</span>{/if}</p>
               {#if rewriting?.id === comment.id}

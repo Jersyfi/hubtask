@@ -345,6 +345,7 @@ test('chromium: the comments pane shows open or resolved threads, those naming t
   await first.getByText('Which ones?').waitFor({ timeout: 5_000 });
   await first.getByRole('button', { name: 'Resolve' }).waitFor({ timeout: 5_000 });
   assert.match(await first.textContent(), /You · /, 'the reader\'s own comment is not named "You"');
+  assert.equal(await first.getByText('JW', { exact: true }).count(), 1, 'the reader\'s own face does not show their initials');
 
   // Only the threads that name the reader.
   const toMe = pane.getByRole('button', { name: 'Only to me' });
