@@ -7,7 +7,8 @@
 // picture's own edge into the focus colour, from the input and from a row that hosts it; a
 // RadioItem group across a table's rows walks with the arrows; a Menu's choices are heard as
 // radio and checkbox items, a checkbox item leaving the menu open, and a sheet groups its radio
-// items as the menu does; filter chips stand one height per size and a single choice moves with the arrows.
+// items as the menu does; a RadioItem row of a pick list is pressed anywhere and walks with the
+// arrows; filter chips stand one height per size and a single choice moves with the arrows.
 // Chromium only.
 
 import { test } from 'node:test';
@@ -154,6 +155,21 @@ test('chromium: a sheet groups its radio items as the menu does, beside its act'
     await order.getByRole('menuitemradio', { name: 'Last changed' }).focus();
     await page.keyboard.press('ArrowDown');
     assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Reverse the order');
+  });
+});
+
+test('chromium: a pick list\'s RadioItem row is pressed anywhere and walks with the arrows', { timeout: 2 * 60_000 }, async () => {
+  await withStory('wave-1-forms-radio-item--list', async (page) => {
+    const hits = page.locator('.host input[type="radio"][name="pick-hit"]');
+    assert.equal(await hits.count(), 3);
+    // A press on the row's second line, far from the ring, chooses it.
+    const place = await page.locator('.host').getByText('Shop › Stories').first().boundingBox();
+    await page.mouse.click(place.x + place.width - 2, place.y + place.height / 2);
+    assert.equal(await hits.nth(1).isChecked(), true, 'a press on the row did not choose it');
+    assert.equal(await page.getByRole('radio', { name: 'Choose Faster checkout on the phone' }).isChecked(), true, 'the radio is not named by its label');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await hits.nth(2).isChecked(), true, 'the arrow did not choose the next row');
+    assert.match(await page.locator('.host').innerText(), /Chosen: h3/);
   });
 });
 
