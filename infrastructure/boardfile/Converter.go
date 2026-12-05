@@ -187,7 +187,10 @@ func detectJSON(ctx context.Context, data []byte) (domain.Format, bool, error) {
 	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
 		return "", false, nil
 	}
-	for n := 1; decoder.More(); n++ {
+	// A document that stops reading is judged by the top level read before it stopped, as XML by
+	// its root, so a cut drawing is its format's and refused as malformed by its reader.
+	whole := true
+	for n := 1; whole && decoder.More(); n++ {
 		if n%tick == 0 {
 			if err := ctx.Err(); err != nil {
 				return "", false, err
@@ -195,7 +198,8 @@ func detectJSON(ctx context.Context, data []byte) (domain.Format, bool, error) {
 		}
 		token, err := decoder.Token()
 		if err != nil {
-			return "", false, nil
+			whole = false
+			break
 		}
 		var into json.Unmarshaler = &scanned{}
 		switch token {
@@ -206,19 +210,17 @@ func detectJSON(ctx context.Context, data []byte) (domain.Format, bool, error) {
 		case "tldrawFileFormatVersion":
 			top.tldraw = true
 		case "nodes":
-			into, top.nodes.present = &top.nodes, true
+			into, top.nodes = &top.nodes, list{present: true, array: startsList(data[decoder.InputOffset():])}
 		case "edges":
-			into, top.edges.present = &top.edges, true
+			into, top.edges = &top.edges, list{present: true, array: startsList(data[decoder.InputOffset():])}
 		}
-		if err := decoder.Decode(into); err != nil {
+		whole = decoder.Decode(into) == nil
+	}
+	if token, err := decoder.Token(); whole && err == nil && token == json.Delim('}') {
+		if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+			// A whole object with more after it is no document of a format.
 			return "", false, nil
 		}
-	}
-	if token, err := decoder.Token(); err != nil || token != json.Delim('}') {
-		return "", false, nil
-	}
-	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return "", false, nil
 	}
 	switch {
 	case top.format == nativeFormat:
@@ -233,6 +235,12 @@ func detectJSON(ctx context.Context, data []byte) (domain.Format, bool, error) {
 		return domain.FormatJSONCanvas, true, nil
 	}
 	return "", false, nil
+}
+
+// startsList reports whether a member's value, past its colon, starts as a list.
+func startsList(rest []byte) bool {
+	rest = bytes.TrimLeft(rest, " \t\r\n:")
+	return len(rest) > 0 && rest[0] == '['
 }
 
 // topLevel is what detection judges of a JSON document's top level.

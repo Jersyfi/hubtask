@@ -492,6 +492,40 @@ func TestAPdfBecomesItsCard(t *testing.T) {
 	}
 }
 
+// D-04: a drawing cut off or damaged is recognised by the top-level members read before it stopped,
+// as XML by its root, and refused as malformed naming its format; a text that does not begin like a
+// drawing stays text (UC-CNV-11 checks 2 and 6).
+func TestADamagedDrawingIsRefusedAsItsFormat(t *testing.T) {
+	for _, tc := range []struct {
+		file   string
+		format domain.Format
+	}{
+		{"excalidraw-cut-67.excalidraw", domain.FormatExcalidraw},
+		{"excalidraw-cut-76.excalidraw", domain.FormatExcalidraw},
+		{"excalidraw-cut-4000.excalidraw", domain.FormatExcalidraw},
+		{"tldraw-cut-4000.tldr", domain.FormatTldraw},
+		{"canvas-cut-68.canvas", domain.FormatJSONCanvas},
+		{"canvas-cut-500.canvas", domain.FormatJSONCanvas},
+	} {
+		t.Run(tc.file, func(t *testing.T) {
+			got := refusal(t, source(fixture(t, "damaged/"+tc.file)))
+			if got.DetailCode != "whiteboards.convert_file_malformed" || got.Params["format"] != string(tc.format) {
+				t.Errorf("answered %v, want convert_file_malformed of %s", got, tc.format)
+			}
+		})
+	}
+	for _, file := range []string{
+		"text-starting-brace.txt", "markdown-details.md", "text-with-json-inside.txt", "html-fragment.txt",
+		"code-snippet.txt", "package.json", "json-cut-in-key.json", "json-other-cut.json",
+	} {
+		t.Run(file, func(t *testing.T) {
+			if got := convert(t, source(fixture(t, "damaged/"+file))); got.Format != domain.FormatPlainText {
+				t.Errorf("read as %s, want plain text", got.Format)
+			}
+		})
+	}
+}
+
 func TestTheKindIsRecognisedFromTheContent(t *testing.T) {
 	png, pdf := fixture(t, "small.png"), fixture(t, "card.pdf")
 	cases := []struct {
