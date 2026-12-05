@@ -55,7 +55,7 @@ const head = (parent, done, total, status = null) => ({
 });
 const done = { next_cursor: null, has_more: false };
 const group = (key, rows, parentHead = null) => ({ key, head: parentHead, count: rows.length, data: rows, page: done });
-/** More epics, each with a story in every column: a board with enough lanes to scroll (F25). */
+/** More epics, each with a story in every column: a board with enough lanes to scroll. */
 let moreEpics = [];
 const manyEpics = (n) => Array.from({ length: n }, (_, at) => entry(String(30 + at), `Epic number ${at + 1}`, 'epic'));
 const storiesOf = (epics) => epics.flatMap((epic, at) => BUCKETS.map((bucket, b) => entry(`${String(60 + at)}${b}`.padStart(2, '0'), `Story ${b + 1} of ${epic.title}`, 'story', {
@@ -527,7 +527,7 @@ const placed = (page) => page.evaluate(() => {
 });
 const settled = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
-// F25 of the owner's feedback (research §5): laned by epic, the board is the one scroller both ways.
+// Laned by epic, the board is the one scroller both ways.
 test('chromium: 1024 × 768, laned by epic — the columns\' heads stay at the top with their totals, a lane\'s head under them and at the start, while the board scrolls both ways (UC-WRK-49 check 2)', async (t) => {
   const { page, rows, errors } = await board(t, { epics: 12, width: 1024, height: 768 });
   await page.keyboard.press('Escape');

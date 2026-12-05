@@ -2170,7 +2170,7 @@
   .entries { flex: 1; min-width: 0; }
 
   /* A filled page (`page.fill`) draws its own edges: the frame's padding and measure, here, and
-     a column down to the board, which takes what is left and scrolls on its own (F25). */
+     a column down to the board, which takes what is left and scrolls on its own. */
   .beside-pane[data-fills] {
     box-sizing: border-box;
     block-size: 100%;

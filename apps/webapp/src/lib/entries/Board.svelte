@@ -181,7 +181,7 @@
     placeWorkflow?: WorkflowShape;
     /**
      * The board takes the rest of the page's height and is its one scroller, both ways: the
-     * columns' heads stay at its top and the lanes' heads at its start (F25, research §5).
+     * columns' heads stay at its top and the lanes' heads at its start.
      */
     fills?: boolean;
   }

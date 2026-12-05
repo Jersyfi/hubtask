@@ -2027,6 +2027,8 @@ write falls back in silence where storage is refused.
 | What was opened last, for *Today* and the sidebar's *Recent* | `localStorage` | `lib/recents.svelte.ts` |
 | Which levels of an entry's subtree are open | `sessionStorage`, per entry | `EntryList` |
 | The layout chosen for a collection — list, board, timeline — per person | `localStorage`, `hubtask.layout.<account>.<collection>`; a layout the collection no longer offers gives way to its default | `lib/entries/layoutmemory.ts`, `ContainerView` |
+| How a collection's list is arranged — its fields, grouping and where done entries stand — per person; a saved view's own arrangement is the view's and never written here | `localStorage`, `hubtask.list.<account>.<collection>` | `lib/entries/listview.ts`, `ContainerView` |
+| Which lanes of a board by parent are folded, per person | `localStorage`, `hubtask.lanes.<account>.<collection>`, the lanes' keys only (a parent's id, none, unavailable) and never a title (rule 10) | `lib/entries/layoutmemory.ts`, `Board` |
 | The words of a search | `sessionStorage`, under the address's handle | `lib/data/search.svelte.ts` |
 | A resizable sheet's size | wherever its caller keeps it — the rule editor uses `localStorage` | the caller, never `Drawer` |
 | The last sign-in method used | `localStorage` | `lib/signin/lastMethod.ts` |
