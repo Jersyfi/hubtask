@@ -246,10 +246,12 @@
   .at-end .message { grid-column: 1; grid-row: 2; margin-inline-start: 0; }
 
   /* A thumb's target (§7): the row is a target tall and the transparent input spans it, reaching
-     past the track to a target's width. It never reaches over a row above or below. */
+     past the track to a target's width. It never reaches over a row above or below. At the end of
+     its row there is no row box, so the control is a target tall itself. */
   @media (pointer: coarse) {
     .row { min-block-size: var(--layout-target); }
     .control { align-self: stretch; align-items: center; }
+    .at-end .control { min-block-size: var(--layout-target); }
     .native { inset: 0 calc((var(--layout-switch-width) - var(--layout-target)) / 2); width: auto; height: auto; }
   }
 

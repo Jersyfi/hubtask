@@ -5,7 +5,7 @@
 // workbench. Its knob stands as far from the track's edge on the start as on the end and on top,
 // off and on, left to right and right to left; the track is as tall as a Checkbox's box; focus
 // turns the track's own edge into the focus colour (§6 rule 5); under a thumb its target is
-// layout.target tall; reduced motion stops the knob's travel. Chromium only.
+// layout.target tall and wide, at the end of its row too; reduced motion stops the knob's travel. Chromium only.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -103,13 +103,17 @@ test('chromium: the track is as tall as a checkbox\'s box, and focus turns its o
   });
 });
 
-test('chromium: under a thumb the switch is a target a layout.target tall', { timeout: 2 * 60_000 }, async () => {
+test('chromium: under a thumb the switch is a target a layout.target tall and wide, at the end of its row too', { timeout: 2 * 60_000 }, async () => {
   await withStory({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } }, async (page) => {
-    const target = await page.getByRole('switch', { name: 'Off', exact: true }).evaluate((input) => ({
-      height: input.getBoundingClientRect().height,
-      want: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--layout-target')),
-    }));
-    assert.ok(target.height >= target.want, `the switch's target is ${target.height} px tall under a thumb, not ${target.want}`);
+    for (const name of ['Off', 'At the end of its row']) {
+      const target = await page.getByRole('switch', { name, exact: true }).evaluate((input) => ({
+        width: input.getBoundingClientRect().width,
+        height: input.getBoundingClientRect().height,
+        want: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--layout-target')),
+      }));
+      assert.ok(target.height >= target.want, `${name}: the switch's target is ${target.height} px tall under a thumb, not ${target.want}`);
+      assert.ok(target.width >= target.want, `${name}: the switch's target is ${target.width} px wide under a thumb, not ${target.want}`);
+    }
   });
 });
 
