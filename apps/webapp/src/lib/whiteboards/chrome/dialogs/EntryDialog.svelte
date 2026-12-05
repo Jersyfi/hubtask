@@ -4,7 +4,7 @@
   // *Put entries* (UC-CNV-02 checks 2 and 12, scene cards panel 3): several entries searched and
   // ticked, kept while the words change, put at once as cards in a grid where things land. What it
   // offers is what search answers, so an entry out of the reader's sight is never offered. A row
-  // draws what the answer holds: the entry's tile and key, its status as search names it, and
+  // draws what the answer holds: the entry's tile and key, its status as the card will show it, and
   // whether a card of it already stands on the board.
   import { untrack } from 'svelte';
   import { Button, Checkbox, Dialog, Input, ProductTile, Spinner, StateLozenge } from '@hubtask/design-system/components';
@@ -19,7 +19,9 @@
   import { workflows } from '../../../data/workflows.svelte.ts';
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
   import { formatCount } from '../../../i18n/number.ts';
-  import { statusOfHit, tileOf } from '../../../search/everything.ts';
+  import { boardShapeIn } from '../../../data/workflows.ts';
+  import { tileOf } from '../../../search/everything.ts';
+  import { cardStatus } from '../../cards.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
 
   const { store }: { store: BoardStore } = $props();
@@ -39,11 +41,15 @@
   const count = $derived(String(picked.length));
   /** The entries a card on the board already names. */
   const onBoard = $derived(new Set(store.elements.flatMap((e) => (e.kind === 'CARD' && e.target?.kind !== 'PAGE' && e.target?.kind !== 'WHITEBOARD' && e.target ? [e.target.id.toLowerCase()] : []))));
-  // A status is named as its board names it, from the workflows search reads too.
+  // A row names the status the card it puts will show, worded and toned by the card's own rule:
+  // the workflow's name for the status, else its category's word; none - no workflow - by the tick.
   $effect(() => untrack(() => workflows.open()));
-  const statusOf = (item: WorkItem) =>
-    statusOfHit({ status: item.status ?? null, collection_id: item.collection_id, hub_id: containers.find(item.collection_id)?.parent_id ?? null }, workflows.list, t)
-    ?? (item.completion?.is_completed ? { label: t('app.whiteboards.card_state_done'), tone: 'success' as const } : undefined);
+  const SHIPPED: Readonly<Record<string, string>> = { todo: 'TODO', in_progress: 'IN_PROGRESS', done: 'DONE' };
+  function statusOf(item: WorkItem) {
+    const shape = item.status ? boardShapeIn(workflows.list, item.collection_id, containers.find(item.collection_id)?.parent_id ?? undefined) : undefined;
+    const known = shape?.statuses.find((each) => each.key === item.status);
+    return cardStatus({ status_name: known?.name ?? null, status_category: known?.category ?? (item.status ? SHIPPED[item.status] : null) ?? null, completed: item.completion?.is_completed ?? false }, t);
+  }
 
   async function ask(value: string) {
     term = value;
@@ -97,7 +103,7 @@
               <ProductTile icon={tile.icon as IconName} color={tile.color} size="sm" />
               <EntryKey collection={containers.find(item.collection_id)} number={item.number} />
               {#if onBoard.has(item.id.toLowerCase())}<StateLozenge label={t('app.whiteboards.put_entries_on_board')} tone="neutral" />{/if}
-              {#if status}<StateLozenge label={status.label} tone={status.tone} />{/if}
+              <span data-entry-status={status.category}><StateLozenge label={status.label} tone={status.tone} /></span>
             </span>
           </li>
         {/each}

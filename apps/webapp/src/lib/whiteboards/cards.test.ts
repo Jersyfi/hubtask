@@ -8,7 +8,7 @@ import type { Element } from '@hubtask/whiteboard';
 
 import { inChunks } from '../data/links.ts';
 
-import { AskedReferences, cardOfPaste, cardPath, cardReferences, cardState, entryPath, joinedEntries, titleLines, visibleFirst } from './cards.ts';
+import { AskedReferences, cardOfPaste, cardPath, cardReferences, cardState, cardStatus, entryPath, joinedEntries, titleLines, visibleFirst } from './cards.ts';
 
 const ORIGIN = 'https://acme.example.org';
 const ID = '01a0e2e0-0000-7000-8000-00000000AB01';
@@ -121,4 +121,14 @@ test('a change of the board\'s references asks only for those not asked yet, a r
   // A read that failed is asked again at the next change.
   asked.forget(['ID-3']);
   assert.deepEqual(asked.take(added).map((each) => each.id), ['id-3']);
+});
+
+test('an entry\'s status is worded and toned one way for its card and for *Put entries*: the name, else the category, else the tick; only work under way is toned', () => {
+  const t = (code: string) => `<${code}>`;
+  assert.deepEqual(cardStatus({ status_name: 'Genehmigt', status_category: 'IN_PROGRESS', completed: false }, t), { label: 'Genehmigt', category: 'in_progress', tone: 'brand' });
+  assert.deepEqual(cardStatus({ status_name: 'Neu', status_category: 'TODO', completed: false }, t), { label: 'Neu', category: 'todo', tone: 'neutral' });
+  assert.deepEqual(cardStatus({ status_name: null, status_category: 'BACKLOG' }, t), { label: '<app.whiteboards.card_state_backlog>', category: 'backlog', tone: 'neutral' });
+  // No workflow runs: no category, and the tick says which.
+  assert.deepEqual(cardStatus({ status_name: null, status_category: null, completed: false }, t), { label: '<app.whiteboards.card_state_todo>', category: 'todo', tone: 'neutral' });
+  assert.deepEqual(cardStatus({ status_name: null, status_category: null, completed: true }, t), { label: '<app.whiteboards.card_state_done>', category: 'done', tone: 'neutral' });
 });

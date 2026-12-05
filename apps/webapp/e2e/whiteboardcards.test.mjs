@@ -338,6 +338,41 @@ test('chromium: each row of *Put entries* draws its tile, key and status, and an
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a row of *Put entries* names and tones the status the card it puts shows: one with no status as to do, work under way in the board\'s tone (scene cards)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
+  // As `references:resolve` answers them: no workflow runs for the first, the second is under way.
+  const targets = [
+    { ...entryTarget(ITEMS[0].id, 'TAMA-31', ITEMS[0].title), status_name: null, status_category: null },
+    { ...entryTarget(ITEMS[1].id, 'TAMA-32', ITEMS[1].title), status_name: null, status_category: 'IN_PROGRESS' },
+  ];
+  const { page, context, failures, canvas } = await open(browser, { elements: [note], targets });
+  t.after(() => context.close());
+  await page.route('**/api/v1/search', (route) => route.fulfill({ json: { data: [{ ...ITEMS[0], status: null }, { ...ITEMS[1], status: 'in_progress' }], page: { next_cursor: null, has_more: false } } }));
+  await page.getByRole('button', { name: 'Insert' }).click();
+  await page.getByRole('menuitem', { name: /^Entry/u }).click();
+  const dialog = page.getByRole('dialog', { name: 'Put entries' });
+  await dialog.getByRole('textbox', { name: 'Find an entry' }).fill('tiles');
+  const rowOf = async (item) => {
+    const status = dialog.locator(`[data-entry-row="${item.id}"] [data-entry-status]`);
+    await status.waitFor();
+    return { word: (await status.textContent()).trim(), tone: await status.locator('[data-tone]').getAttribute('data-tone') };
+  };
+  const rows = [await rowOf(ITEMS[0]), await rowOf(ITEMS[1])];
+  assert.deepEqual(rows, [{ word: 'To do', tone: 'neutral' }, { word: 'In progress', tone: 'brand' }]);
+  await dialog.getByRole('checkbox', { name: ITEMS[0].title }).check();
+  await dialog.getByRole('checkbox', { name: ITEMS[1].title }).check();
+  const put = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'CARD').length === 2);
+  await dialog.getByRole('button', { name: 'Put 2 entries' }).click();
+  const cards = (await put).postDataJSON().elements.filter((e) => e.kind === 'CARD');
+  for (const [i, card] of cards.entries()) {
+    const state = canvas.locator(`g.card[data-id="${card.id}"] g.state`);
+    await state.waitFor({ timeout: 10_000 });
+    assert.deepEqual({ word: (await state.textContent()).trim(), tone: await state.getAttribute('data-tone') }, rows[i], `the card of ${card.target.id} shows another status than its row`);
+  }
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a board of more cards than one resolve takes names every card it may show, asked a hundred at a time (UC-CNV-02 check 3)', async (t) => {
   const browser = await sharedChromium(t);
   const many = Array.from({ length: 112 }, (_, at) => `01a0e2e0-0000-7000-8000-0000000d${String(at).padStart(4, '0')}`);

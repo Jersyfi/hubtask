@@ -9,7 +9,7 @@
 
   import { initialsOf } from '../../../data/grants.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
-  import { cardKind, cardPath, cardState, titleLines } from '../../cards.ts';
+  import { cardKind, cardPath, cardState, cardStatus, titleLines } from '../../cards.ts';
   import { measurer } from '../measure.ts';
 
   import type { RenderContext } from './context.ts';
@@ -57,7 +57,8 @@
       aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}
     ><g transform={`translate(${e.x + e.width - 12 - glyph / 2} ${e.y + 14 + tile / 2})`} class="open-mark"><rect x={-glyph / 2 - 4} y={-glyph / 2 - 4} width={glyph + 8} height={glyph + 8} class="open-hit" /><DrawnIcon name="external-link" side="--fs-100" /></g></a>{/if}
   {:else if target?.available}
-    {@const state = target.status_name ?? t(`app.whiteboards.card_state_${(target.status_category ?? (target.completed ? 'DONE' : 'TODO')).toLowerCase()}`)}
+    {@const status = cardStatus(target, t)}
+    {@const state = status.label}
     {@const person = target.assignee_id ? ctx.personName(target.assignee_id) : ''}
     <!-- A note made a task is that task, live: key, person, status and tick (W-6). The key opens it; a
          press on it starts no gesture, whose pointer capture would take the click. -->
@@ -78,7 +79,7 @@
         <text x={e.x + e.width - 22} y={e.y + 22.5} text-anchor="middle">{initialsOf(person)}</text>
       </g>
     {/if}
-    <g class={`state ${(target.status_category ?? (target.completed ? 'DONE' : 'TODO')).toLowerCase()}`}>
+    <g class={`state ${status.category}`} data-tone={status.tone}>
       <rect x={e.x + 42} y={e.y + e.height - 33} width={Math.min(e.width - 54, 16 + state.length * 7.5)} height="20" rx="4" />
       <text x={e.x + 50} y={e.y + e.height - 19}>{state}</text>
     </g>
