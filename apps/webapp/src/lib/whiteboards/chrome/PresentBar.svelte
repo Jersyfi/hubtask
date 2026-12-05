@@ -15,8 +15,9 @@
   const count = $derived(store.frames.length);
   const frame = $derived(store.frames[at]);
 
-  // Presenting starts on ›, as the scene draws it, so Enter and Space step on at once.
-  const toNext = () => document.querySelector<HTMLElement>('[data-board-presenting] [data-present-next]')?.focus();
+  // Presenting starts on ›, as the scene draws it with the keyboard's ring, so Enter and Space step
+  // on at once and the person sees where they will act, whatever started it.
+  const toNext = () => document.querySelector<HTMLElement>('[data-board-presenting] [data-present-next]')?.focus({ focusVisible: true });
   onMount(toNext);
   // A pointer's click on ‹ leaves the focus on ›, so the space bar still steps on; a key's press
   // (no click count) keeps it where the person put it.

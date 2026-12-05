@@ -761,6 +761,8 @@ test('chromium: Present shows the frames without the chrome, stepped by its keys
   // It starts on ›, as the scene draws it.
   await presenter.waitForFunction(() => document.activeElement?.hasAttribute('data-present-next'), null, { timeout: 5_000 });
   assert.equal(await counter.getByRole('button', { name: 'Next frame' }).evaluate((button) => button === document.activeElement), true, 'presenting does not start on ›');
+  // Started by a click, › still wears the keyboard's ring, as the scene draws it.
+  assert.equal(await counter.getByRole('button', { name: 'Next frame' }).evaluate((button) => button.matches(':focus-visible')), true, 'presenting started by a click shows no ring on ›');
   assert.equal(await presenter.locator('[data-board-island]').count(), 0, 'the islands stand while presenting');
   assert.equal(await presenter.locator('[data-board-sheet=session]').count(), 0);
   await presenter.getByRole('application').locator('[data-board-spotlight]').waitFor();
