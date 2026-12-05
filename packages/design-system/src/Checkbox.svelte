@@ -228,6 +228,8 @@
     .row { min-block-size: var(--layout-target); align-items: center; }
     .control { align-self: stretch; align-items: center; margin-block-start: 0; }
     .native { inset: 0 calc((var(--box) - var(--layout-target)) / 2); width: auto; height: auto; }
+    /* At the row's end it reaches inwards only, never past the row into a scroll's overflow. */
+    .at-end .native { inset-inline: calc(var(--box) - var(--layout-target)) 0; }
   }
 
 </style>
