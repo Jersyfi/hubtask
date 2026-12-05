@@ -1114,7 +1114,18 @@ test('chromium: a thread asked for whose comments cannot be read: the pane says 
   const near = { id: 'n0', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Near', color_token: 'yellow' };
   const { page, context, failures, canvas } = await open(browser, { elements: [near, note], writable: false, path: `/whiteboards/${BOARD_ID}?comment=${THREAD}`, failComments: true });
   t.after(() => context.close());
+  const reads = [];
+  page.on('request', (request) => {
+    const at = new URL(request.url()).pathname;
+    if (at.endsWith('/api/v1/stream')) reads.push('stream');
+    if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) reads.push('comments');
+  });
   await page.locator('[data-board-side]').getByText(/^This needs a connection\./u).first().waitFor({ timeout: 10_000 });
+  // The stream asked to be come back to in an hour: no reconnect reads the comments again behind
+  // the person's back, replacing the *Try again* they are about to press.
+  await page.waitForTimeout(2_000);
+  const opened = reads.indexOf('stream');
+  assert.equal(opened < 0 ? 0 : reads.slice(opened + 1).filter((each) => each === 'comments').length, 0, `read again after the stream opened: ${reads}`);
   assert.equal(await page.locator('[data-board-side]').getByText('No comments yet.').count(), 0, 'a failed read reads as a board without comments');
   // No counts while the read has failed: nothing is known to count.
   const views = page.locator('[data-board-side]').getByRole('radiogroup', { name: 'Which comments' });
