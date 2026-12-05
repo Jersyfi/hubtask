@@ -259,7 +259,7 @@
 
   .track[data-size='sm'] .segment { padding-inline: var(--sp-100); font-size: var(--fs-075); }
 
-  .segment:hover:not([aria-checked='true']) { background: var(--bg-surface-hover); color: var(--text-primary); }
+  .segment:hover:not([aria-checked='true'], [aria-disabled='true']) { background: var(--bg-surface-hover); color: var(--text-primary); }
 
   /* Rule 3: the chosen segment is not told apart by a tint. It carries the surface *and* the
      border, so the choice reads in greyscale - drawn by the indicator once it is measured. */
