@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
+  import { untrack } from 'svelte';
+
   import Button from './Button.svelte';
   import CreatableSelect from './CreatableSelect.svelte';
   import Stack from './Stack.svelte';
@@ -14,9 +16,9 @@
   ];
 
   // An option with an empty value is the answer "none": the field shows it as its placeholder.
-  const options = mode === 'open' ? [{ value: '', label: 'Not now' }, ...groups] : groups;
+  const options = $derived(mode === 'open' ? [{ value: '', label: 'Not now' }, ...groups] : groups);
 
-  let value = $state(mode === 'open' ? '' : 'g-design');
+  let value = $state(untrack(() => (mode === 'open' ? '' : 'g-design')));
   let created = $state<string | undefined>();
   let submitted = $state('');
 
