@@ -12526,6 +12526,7 @@
   "app.whiteboards.dependency_says": "{start} blocks {end}",
   "app.whiteboards.dependency_made": "{start} blocks {end} now. The connector stays a line.",
   "app.whiteboards.dependency_failed": "The dependency was not made: {reason}",
+  "app.whiteboards.dependency_refused": "You may not change the start entry.",
   "app.whiteboards.put_emoji": "Emoji",
   "app.whiteboards.put_template": "Template",
   "app.whiteboards.emoji_put_title": "Put an emoji on the board",

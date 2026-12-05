@@ -2560,15 +2560,25 @@ export class BoardStore {
     return start?.available && end?.available ? { start, end } : undefined;
   }
 
+  /** The connector whose menu drew *Make it a dependency* waiting, in which opening of it. */
+  #dependencyHeld: { opening: object; id: string } | undefined;
+
   /**
-   * Whether the reader may make the connector a dependency: they write the start's entry, read
-   * along its collection, and see the end's. Unknown while the role is out, and then not offered.
+   * *Make it a dependency* as a connector's menu draws it: offered to whoever writes the start's
+   * entry, reads along its collection and sees the end's; waiting while that role is read. A row
+   * drawn waiting keeps its place in that opening of the menu, refused with its reason, so no row
+   * moves under the pointer; the next opening leaves it out. Nothing where it does not apply.
    */
-  mayMakeDependency(c: Element | undefined): boolean {
-    const path = this.writable ? this.#startPath(c) : undefined;
-    if (!path) return false;
-    const role = people.roleOf(path, actor.account?.id, roleOrder());
-    return role !== undefined && holds(role ?? undefined, 'WRITE_ITEMS').status === 'permitted';
+  dependencyRow(c: Element | undefined, opening: object | undefined): 'offered' | 'waiting' | 'refused' | undefined {
+    if (!c || !this.writable || !this.dependencyOf(c)) return undefined;
+    const path = this.#startPath(c);
+    const role = path ? people.roleOf(path, actor.account?.id, roleOrder()) : undefined;
+    if (role === undefined) {
+      if (opening) this.#dependencyHeld = { opening, id: c.id };
+      return 'waiting';
+    }
+    if (holds(role ?? undefined, 'WRITE_ITEMS').status === 'permitted') return 'offered';
+    return opening && this.#dependencyHeld?.opening === opening && this.#dependencyHeld.id === c.id ? 'refused' : undefined;
   }
 
   /** The path along which the start's role is read, while such a connector is chosen. */

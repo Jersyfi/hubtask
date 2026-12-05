@@ -57,9 +57,10 @@ export function coveredLeftOut(store: BoardStore): number {
  * change it (W-10, §5.4); `LOCKED` replaces a kind's bar, so it also replaces the newer kind's
  * *Remove*, which a locked object would refuse.
  */
-export function actsOf(store: BoardStore): MenuItem[] {
+/** `opening`: the menu's opening that draws them, so a waiting row keeps its place in it. */
+export function actsOf(store: BoardStore, opening?: object): MenuItem[] {
   const reason = store.connectingReason;
-  const acts = allActsOf(store);
+  const acts = allActsOf(store, opening);
   // Before the live document arrives every act that would change the board says why it waits (§3).
   return reason ? acts.map((item) => (LOOKS.has(item.id) ? item : { ...item, disabledReason: t(reason) })) : acts;
 }
@@ -78,7 +79,7 @@ export function waitingOnce(acts: readonly MenuItem[], reason: string | undefine
 /** The acts that change nothing on the board: they stay while the live document is awaited. */
 const LOOKS: ReadonlySet<string> = new Set(['copy', 'comment', 'add', 'open', 'file']);
 
-function allActsOf(store: BoardStore): MenuItem[] {
+function allActsOf(store: BoardStore, opening: object | undefined): MenuItem[] {
   const { chosen, byId } = store;
   const all = store.selected.map((id) => byId.get(id)).filter((e): e is Element => !!e);
   const isGrouped = all.some((e) => !!e.group);
@@ -119,7 +120,7 @@ function allActsOf(store: BoardStore): MenuItem[] {
       // Each route by its own glyph, the one the line takes ticked.
       ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: ROUTE_GLYPHS[each], isChecked: each === (chosen.route ?? 'STRAIGHT') })) : []),
       // Between two entry cards, for whoever may write the start's entry (§11.6, UC-CNV-02 check 13).
-      ...(chosen?.kind === 'CONNECTOR' && store.mayMakeDependency(chosen) ? [dependencyAct(store, chosen)] : []),
+      ...(chosen?.kind === 'CONNECTOR' ? dependencyActs(store, chosen, opening) : []),
       ...(chosen?.kind === 'CONNECTOR' ? [
         { id: 'sides.auto', label: t('app.whiteboards.connector_sides_auto'), icon: 'move-up-right' as const },
         { id: 'swap', label: t('app.whiteboards.connector_swap'), icon: 'move-up-right' as const },
@@ -208,11 +209,19 @@ export const ALIGN_ICONS = {
 } as const satisfies Record<Align, string>;
 export const DISTRIBUTE_ICONS = { x: 'align-horizontal-distribute-center', y: 'align-vertical-distribute-center' } as const;
 
-/** *Make it a dependency*, its description naming which entry blocks which. */
-function dependencyAct(store: BoardStore, connector: Element): MenuItem {
+/**
+ * *Make it a dependency*, its description naming which entry blocks which. Disabled while the
+ * reader's role is read, and with its reason where it was refused: the quieter line then is the
+ * menu's reason line, of the description's height, so the row and those below keep their places.
+ */
+function dependencyActs(store: BoardStore, connector: Element, opening: object | undefined): MenuItem[] {
+  const row = store.dependencyRow(connector, opening);
+  if (!row) return [];
   const joined = store.dependencyOf(connector);
   const names = { start: joined?.start.key ?? joined?.start.title ?? '', end: joined?.end.key ?? joined?.end.title ?? '' };
-  return { id: 'dependency', label: t('app.whiteboards.dependency_make'), icon: 'git-branch', description: t('app.whiteboards.dependency_says', names) };
+  const act: MenuItem = { id: 'dependency', label: t('app.whiteboards.dependency_make'), icon: 'git-branch', description: t('app.whiteboards.dependency_says', names) };
+  if (row === 'offered') return [act];
+  return [{ ...act, description: undefined, disabledReason: row === 'waiting' ? act.description : t('app.whiteboards.dependency_refused') }];
 }
 
 /** Runs an act of the list on what is chosen. */

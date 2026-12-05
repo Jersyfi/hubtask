@@ -495,11 +495,47 @@ test('chromium: a board writer who may not change the start entry - a viewer of 
   t.after(() => context.close());
   await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
   const between = await screenOf(page, 380, 56);
+  // Chosen first, so its role is known before the menu opens: a menu opened while it is read keeps the row, refused (the walk after).
+  const read = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/memberships'), { timeout: 10_000 });
+  await page.mouse.click(between.x, between.y);
+  await read;
   await page.mouse.click(between.x, between.y, { button: 'right' });
   await page.getByRole('menuitem', { name: /Swap ends/u }).waitFor({ timeout: 5_000 });
   assert.equal(await page.getByRole('menuitem', { name: /Make it a dependency/u }).count(), 0, 'a viewer of the start entry\'s private hub is offered a dependency');
   assert.deepEqual(failures, []);
 });
+
+for (const refused of [false, true]) {
+  test(`chromium: a connector's menu opened while the role is read keeps *Make it a dependency* in its place, then ${refused ? 'refused with its reason' : 'offered'}: no row moves (UC-CNV-02 check 13)`, async (t) => {
+    const browser = await sharedChromium(t);
+    const { page, context, failures, canvas } = await open(browser, { elements: JOINED, privateHub: refused });
+    t.after(() => context.close());
+    await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
+    // The role's read held until the menu stands open.
+    const held = [];
+    let isHeld = true;
+    await page.route('**/api/v1/memberships**', (route) => (isHeld ? held.push(route) : route.fallback()));
+    const between = await screenOf(page, 380, 56);
+    await page.mouse.click(between.x, between.y, { button: 'right' });
+    const swap = page.getByRole('menuitem', { name: /Swap ends/u });
+    await swap.waitFor({ timeout: 5_000 });
+    const act = page.getByRole('menuitem', { name: /Make it a dependency/u });
+    assert.equal(await act.isDisabled(), true, 'the row waiting for the role is not disabled');
+    const before = await swap.boundingBox();
+    const actBefore = await act.boundingBox();
+    assert.ok(held.length > 0, 'the role was not read while the connector was chosen');
+    isHeld = false;
+    for (const route of held) await route.fallback();
+    if (refused) await act.getByText('You may not change the start entry.').waitFor({ timeout: 10_000 });
+    else await page.waitForFunction(() => [...document.querySelectorAll('[role=menuitem]')].some((each) => /Make it a dependency/u.test(each.textContent) && !each.matches('[aria-disabled=true], :disabled')), null, { timeout: 10_000 });
+    // The menu may grow wider for a longer reason; no row moves up or down.
+    const place = (box) => ({ y: box.y, height: box.height });
+    assert.deepEqual(place(await swap.boundingBox()), place(before), 'a row below moved under the pointer');
+    assert.deepEqual(place(await act.boundingBox()), place(actBefore), 'the dependency row moved');
+    assert.equal(await act.isDisabled(), refused, refused ? 'a refused dependency is offered' : 'the dependency is not offered once its role is known');
+    assert.deepEqual(failures, []);
+  });
+}
 
 test('chromium: a dependency the server refuses is said in words (UC-CNV-02 check 13)', async (t) => {
   const browser = await sharedChromium(t);

@@ -14,7 +14,7 @@
   const chosen = $derived(store.chosen);
   // Before the live document arrives the reason stands once, as the menu's first row, and the acts
   // that would change the board are disabled without a line each (§3).
-  const items = $derived(store.menu ? waitingOnce(actsOf(store), store.connectingReason) : []);
+  const items = $derived(store.menu ? waitingOnce(actsOf(store, store.menu), store.connectingReason) : []);
   const label = $derived(store.selected.length > 1
     ? t('app.whiteboards.several', { count: String(store.selected.length) })
     : t(`app.whiteboards.kind_${chosen && isKnownKind(chosen.kind) ? chosen.kind.toLowerCase() : 'unknown'}`));
