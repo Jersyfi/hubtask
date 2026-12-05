@@ -70,7 +70,7 @@ function drawingOf(elements, covered = []) {
  * The people of one session, each in a context of their own, joined by the relay. A person is
  * `{ account, writable, width, height }`; the first is the moderator.
  */
-async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held } = {}) {
+async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held, heard = false } = {}) {
   const sockets = [];
   // The last awareness each page told, handed at once to a page that comes later. The server keeps
   // none: each client renews its own within half of `AWARENESS_TIMEOUT_MS`, which a walk does not wait out.
@@ -80,6 +80,17 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
   for (const [index, person] of people.entries()) {
     const { page, context, failures } = await signedIn(browser, person.width ?? 1440, person.height ?? 900);
     if (clock) await page.clock.install();
+    // `heard`: every text a live region or a toast takes, from the first paint on, in `window.heard`.
+    if (heard) await context.addInitScript(() => {
+      window.heard = [];
+      new MutationObserver((changes) => {
+        for (const change of changes) {
+          const at = change.target.nodeType === 1 ? change.target : change.target.parentElement;
+          const region = at?.closest?.('[aria-live], [role=status], .toast');
+          if (region?.textContent.trim()) window.heard.push(region.textContent.trim());
+        }
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
     await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
       sockets[index] = ws;
       ws.onMessage((message) => {
@@ -506,6 +517,59 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
     assert.equal(await sessionBar(page).count(), 0, 'an undo brought private mode back');
   }
   await reader.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+/**
+ * The server's hand-out of a board's history, as it hands out the log after a snapshot: each change
+ * an update of its own, then its state vector.
+ */
+function logOf(steps) {
+  const doc = new Doc();
+  const model = new Board(doc);
+  const facilitation = new Facilitation(doc);
+  const out = [];
+  let vector = Y.encodeStateVector(doc);
+  for (const step of steps) {
+    step(model, facilitation);
+    const update = Y.encodeStateAsUpdate(doc, vector);
+    vector = Y.encodeStateVector(doc);
+    out.push(Buffer.from([0, 2, ...varUint(update.length), ...update]));
+  }
+  out.push(Buffer.from([0, 0, ...varUint(vector.length), ...vector]));
+  return out;
+}
+
+test('chromium: a board opened after a Reveal neither shows nor says it, while private mode is on again; a Reveal seen live still tells everyone (UC-CNV-05 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan' };
+  // Private mode on, a covered note, Reveal, private mode on again: the log replays each change.
+  const drawing = logOf([
+    (model) => model.seed(ELEMENTS),
+    (model, facilitation) => facilitation.startPrivate(model, OTHER.id, 1),
+    (model) => model.add(secret, OTHER.id, true),
+    (model, facilitation) => facilitation.reveal(model),
+    (model, facilitation) => facilitation.startPrivate(model, OTHER.id, 2),
+  ]);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }], { saved: [...ELEMENTS, secret], drawing, heard: true });
+  t.after(() => close(people));
+  const [moderator, participant] = people.map(({ page }) => page);
+  const revealed = 'Revealed. Every note shows its words.';
+
+  for (const page of [moderator, participant]) {
+    // Live: the bar says private mode is on, and the note revealed before shows its words.
+    await sessionBar(page).getByText('New notes are covered for others until someone reveals them.').waitFor({ timeout: 10_000 });
+    await page.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
+    assert.equal(await page.locator('.toast', { hasText: revealed }).count(), 0, 'an opening shows the toast of a Reveal before it');
+    assert.deepEqual((await page.evaluate(() => window.heard)).filter((text) => text.includes(revealed)), [], 'an opening says a Reveal before it');
+  }
+
+  // A Reveal while everyone is here is shown and said to everyone, once.
+  await sessionBar(moderator).getByRole('button', { name: 'Reveal' }).click();
+  for (const page of [moderator, participant]) {
+    await page.locator('.toast', { hasText: revealed }).waitFor({ timeout: 10_000 });
+    await page.waitForFunction((text) => window.heard.some((each) => each.includes(text)), revealed, { timeout: 5_000 });
+  }
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 

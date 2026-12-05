@@ -21,6 +21,11 @@ import { TimerSound, isSoundOn, keepSound, soundStorage } from './sound.ts';
 /** How often a running timer is read again, in milliseconds. */
 const TICK = 250;
 
+/** What the session reads of its board: whether the live document is in. */
+export interface SessionBoard {
+  isLive(): boolean;
+}
+
 export class SessionState {
   readonly session: Facilitation;
   voting = $state<Facilitation['voting']>();
@@ -42,10 +47,12 @@ export class SessionState {
   timerMinutes = $state('5');
   readonly #minted = new Map<string, string>();
   #wasRunning = false;
+  readonly #board: SessionBoard;
 
   /** Made while a component starts: the timer's reading runs while it stands. */
-  constructor(session: Facilitation) {
+  constructor(session: Facilitation, board: SessionBoard) {
     this.session = session;
+    this.#board = board;
     this.changed();
     // The account can arrive after the live document: the counts shown are this person's once it
     // does. The first run finds the account read just above and reads nothing again.
@@ -81,8 +88,10 @@ export class SessionState {
     const was = this.privacy;
     this.privacy = this.session.private;
     this.shown = this.session.shownTo(this.myKey());
-    // Revealed: everyone sees it at once, and is told (scene session, panel 9).
-    if (was && !this.privacy) toast.show({ text: t('app.whiteboards.private_revealed') });
+    // Revealed: everyone sees it at once, and is told (scene session, panel 9). Only a change that
+    // reaches a document already live: the log the server hands out at opening replays every
+    // earlier Reveal, and none of them is news.
+    if (was && !this.privacy && this.#board.isLive()) toast.show({ text: t('app.whiteboards.private_revealed') });
   };
 
   get myVotes(): string[] {
