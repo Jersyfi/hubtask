@@ -1863,8 +1863,13 @@
 
   /* The column the card would land in, so that "where would this land" is a place rather than an
      outline on one card: the accent ring inside its edge, where its hairline stands. A column the
-     card may not enter draws none - it is dimmed and says why. Rule 3: a border, not a tint alone. */
-  .zone[data-target] > :global(.column) { box-shadow: inset 0 0 0 var(--bw-thick) var(--accent-primary); }
+     card may not enter draws none - it is dimmed and says why. Rule 3: a border, not a tint alone.
+     The transparent outline draws nothing until forced colours, which drop the shadow, paint it. */
+  .zone[data-target] > :global(.column) {
+    box-shadow: inset 0 0 0 var(--bw-thick) var(--accent-primary);
+    outline: var(--bw-thick) solid transparent;
+    outline-offset: calc(var(--bw-thick) * -1);
+  }
 
   /* The gap the cards open is a translate, so the column grows by it too: the last card slides
      down into room rather than under the column's edge. */

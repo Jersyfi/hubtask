@@ -443,6 +443,14 @@ for (const { level, reason, into, columns, columnless } of [
       for (let step = 1; step <= 6; step += 1) await page.mouse.move(start.x + 20 + ((over.x + over.width / 2 - start.x - 20) * step) / 6, start.y);
       await open.and(page.locator('[data-target]')).waitFor({ timeout: 5_000 }).catch(() => assert.fail('the column under the card is not the target'));
       assert.deepEqual(await dropMark(open), { accentRing: true, outline: 'none' }, 'the target column draws the accent ring inside its edge, no outline with a gap');
+      // Forced colours paint no shadow: the ring is an outline there, inside the column's edge.
+      await page.emulateMedia({ forcedColors: 'active' });
+      const forced = await open.locator('.column').evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { style: style.outlineStyle, painted: style.outlineColor !== 'rgba(0, 0, 0, 0)', inside: parseFloat(style.outlineOffset) < 0 };
+      });
+      assert.deepEqual(forced, { style: 'solid', painted: true, inside: true }, 'in forced colours the target column draws its ring as an outline inside its edge');
+      await page.emulateMedia({ forcedColors: 'none' });
     }
     await zone.scrollIntoViewIfNeeded();
     const to = await zone.boundingBox();
