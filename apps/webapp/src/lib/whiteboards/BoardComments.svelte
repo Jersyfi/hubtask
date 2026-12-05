@@ -226,7 +226,7 @@
       </li>
     {:else}
       <!-- A failed read is no empty board: its failure stands above, alone. -->
-      {#if !failed}<li class="quiet none">{isOnlyMine ? t('app.whiteboards.no_comments_to_me') : withResolved ? t('app.whiteboards.no_comments_done') : t('app.whiteboards.no_comments')}</li>{/if}
+      {#if !failed}<li class="quiet none">{isOnlyMine ? t('app.whiteboards.no_comments_to_me') : withResolved ? t('app.whiteboards.no_comments_done') : counts.done > 0 ? t('app.whiteboards.no_comments_open') : t('app.whiteboards.no_comments')}</li>{/if}
     {/each}
   </ol>
 </Stack>

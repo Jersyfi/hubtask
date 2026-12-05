@@ -812,6 +812,17 @@ test('chromium: a folded thread opens on a press on its first comment\'s words (
   assert.deepEqual(failures, []);
 });
 
+test('chromium: under *Open* the pane says none is open while resolved threads stand, not that the board has none (scene comments)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { context, failures, pane } = await openComments(browser, [
+    comment(DONE, { author_id: OTHER.id, element_id: null, x: 600, y: 0, body: 'Booked the room.', resolved: true, resolved_at: '2026-12-05T11:00:00Z', resolved_by: OTHER.id }),
+  ]);
+  t.after(() => context.close());
+  await pane.getByText('No open comments.').waitFor({ timeout: 10_000 });
+  assert.equal(await pane.getByText('No comments yet.').count(), 0);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a comment rewritten in place shows a person it names as @Name and sends their address back (UC-CNV-09 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
