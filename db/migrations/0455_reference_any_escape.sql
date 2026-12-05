@@ -9,8 +9,10 @@
 -- Otherwise as migration 0454 wrote it. A new migration rather than a correction of 0454, though 0454 is not merged: databases
 -- this branch ran on already hold 0454 and would never see a correction of it.
 --
--- Safe for rolling updates (rule 12): the function answers the same for every text; older code
--- calls it alike. No backfill.
+-- Safe for rolling updates (rule 12): the function keeps its signature, and older code calls it
+-- alike. It answers differently for a backslash before a line end and for a label past 500 units;
+-- texts already stored keep the references they were written with until they are next written. No
+-- backfill.
 
 -- +goose Up
 -- +goose StatementBegin
