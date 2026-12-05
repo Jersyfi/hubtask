@@ -1332,9 +1332,9 @@ of its own bars beside it (`page.takeScreen`). `WorkPage` and `DetailPage` — t
   a card take the region.
 * **A page that fills the region** (`page.fill()`) takes the content region whole, width and height,
   and draws its own edges: what scrolls inside it scrolls on its own, the page does not. The
-  automation rule editor is one and draws no border. A window lower than `medium` is wide, or
-  narrower than `expanded`, bounds no filled page: there the page scrolls, its head with it, so
-  nothing above the canvas is cut off (WCAG 1.4.10).
+  automation rule editor is one and draws no border. No filled page is bounded in a window less
+  high than `medium`'s width or narrower than `expanded`: there the page scrolls, its head with it,
+  so nothing above the canvas is cut off (WCAG 1.4.10).
 * **Insets.** `index.html` declares `viewport-fit=cover`; the bars read the safe-area insets into
   their padding and never write them.
 
