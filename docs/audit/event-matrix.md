@@ -1364,6 +1364,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `whiteboard.moved` | MoveWhiteboard | `whiteboard` | INFO | Every time |
 | `whiteboard.read` | ListWhiteboardBacklinks | `whiteboard` | INFO | When refused |
 | `whiteboard.read` | ListWhiteboardComments | `whiteboard` | INFO | When refused |
+| `whiteboard.read` | ListWhiteboardMedia | `whiteboard` | INFO | When refused |
 | `whiteboard.read` | ListWhiteboardVersions | `whiteboard` | INFO | When refused |
 | `whiteboard.read` | ListWhiteboards | `whiteboard` | INFO | When refused |
 | `whiteboard.read` | ReadWhiteboard | `whiteboard` | INFO | When refused |

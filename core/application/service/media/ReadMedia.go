@@ -405,6 +405,17 @@ func viewedOutput(viewed ViewedMedia) usecase.Output {
 	return out
 }
 
+// ListedOutput is a file as a list of a board's files answers it: GetMedia's projection with its
+// download target where one was minted, and without whether the reader may edit it, which a list
+// does not ask.
+func ListedOutput(object media.Object, download storage.Transfer) usecase.Output {
+	out := mediaOutput(object)
+	if download.URL != "" {
+		out["download"] = transferOutput(download)
+	}
+	return out
+}
+
 // Descriptor is the catalogue entry.
 func (h GetMedia) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{

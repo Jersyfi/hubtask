@@ -199,6 +199,7 @@ func Descriptors() []usecase.Descriptor {
 		whiteboardservice.DeleteWhiteboardComment{}.Descriptor(),
 		whiteboardservice.ListWhiteboardBacklinks{}.Descriptor(),
 		whiteboardservice.AttachWhiteboardMedia{}.Descriptor(),
+		whiteboardservice.ListWhiteboardMedia{}.Descriptor(),
 		servicedeskservice.ListBusinessCalendars{}.Descriptor(),
 		servicedeskservice.DefineBusinessCalendar{}.Descriptor(),
 		servicedeskservice.DeleteBusinessCalendar{}.Descriptor(),

@@ -2643,6 +2643,7 @@ func run() error {
 		whiteboardservice.DeleteWhiteboardComment{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ListWhiteboardBacklinks{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.AttachWhiteboardMedia{Studio: boardStudio}.Descriptor(),
+		whiteboardservice.ListWhiteboardMedia{Studio: boardStudio, Files: mediaObjects, Transfers: mediaTransfers}.Descriptor(),
 		servicedeskservice.ListBusinessCalendars{Desk: serviceDesk}.Descriptor(),
 		servicedeskservice.DefineBusinessCalendar{Desk: serviceDesk}.Descriptor(),
 		servicedeskservice.DeleteBusinessCalendar{Desk: serviceDesk}.Descriptor(),
