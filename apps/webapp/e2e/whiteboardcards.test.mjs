@@ -58,7 +58,7 @@ const TARGETS = [
 // vector, which a writer answers and so turns live, seeding the saved scene.
 const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
 
-async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false, connecting = false, resolving }) {
+async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false, connecting = false, resolving, unlisted = false }) {
   const { page, context, failures } = await signedIn(browser, width, height);
   // Connecting: the socket opens and the server hands nothing out, so the board stays read from its saved scene.
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { if (!connecting) for (const message of EMPTY_DRAWING) ws.send(message); });
@@ -103,6 +103,9 @@ async function open(browser, { elements, writable = true, width = 1280, height =
     if (privateHub && at.endsWith('/memberships') && new URL(request.url()).searchParams.get('scope_type') === 'HUB') {
       return route.fulfill({ json: { data: [{ id: '01a0e2e0-0000-7000-8000-00000000c0b2', scope_type: 'HUB', scope_id: HUB.id, account_id: ACCOUNT.id, role: 'VIEWER' }], page: { next_cursor: null, has_more: false }, grantable_roles: [] } });
     }
+    // The start entry's collection in none of the app's lists: only its own read names its hub.
+    if (unlisted && at.endsWith('/containers') && new URL(request.url()).searchParams.get('parent_id') === HUB.id) return route.fulfill({ json: { data: [], page: { next_cursor: null, has_more: false } } });
+    if (unlisted && at.endsWith(`/containers/${COLLECTION.id}`)) return route.fulfill({ json: COLLECTION });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     return stub(route);
@@ -401,6 +404,20 @@ const JOINED = [
   { id: 'b', kind: 'CARD', x: 500, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: END } },
   { id: 'l1', kind: 'CONNECTOR', from: 'a', to: 'b', route: 'STRAIGHT', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0 },
 ];
+
+test('chromium: *Make it a dependency* is offered once the board has read the start entry\'s collection the app\'s lists lack (UC-CNV-02 check 13)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: JOINED, unlisted: true });
+  t.after(() => context.close());
+  await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
+  const read = page.waitForRequest((request) => request.method() === 'GET' && new URL(request.url()).pathname.endsWith(`/containers/${COLLECTION.id}`), { timeout: 10_000 });
+  const between = await screenOf(page, 380, 56);
+  await page.mouse.click(between.x, between.y);
+  await read;
+  await page.mouse.click(between.x, between.y, { button: 'right' });
+  await page.getByRole('menuitem', { name: /Make it a dependency/u }).waitFor({ timeout: 10_000 });
+  assert.deepEqual(failures, []);
+});
 
 test('chromium: a connector between two entry cards makes a dependency and undoes it, and stays a line (UC-CNV-02 check 13)', async (t) => {
   const browser = await sharedChromium(t);

@@ -71,6 +71,7 @@
   import TouchHint from './chrome/TouchHint.svelte';
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
+  import { containers } from '../data/containers.svelte.ts';
   import { engine } from '../data/engine.ts';
   import { media } from '../data/media.svelte.ts';
   import { boardCommentsPath, peerColour } from '../data/whiteboards.svelte.ts';
@@ -177,6 +178,12 @@
   $effect(() => {
     const path = JSON.parse(dependencyPath) as { hubId?: string; collectionId?: string } | null;
     if (path) return untrack(() => people.open(path));
+  });
+  // Its hub comes from the start entry's collection, read here where the app's lists lack it.
+  const dependencyCollection = $derived(store.dependencyCollection);
+  $effect(() => {
+    const id = dependencyCollection;
+    if (id) return untrack(() => containers.openSingle(id));
   });
 
   const makerIds = $derived([...new Set(store.makers.values())].sort().join(','));

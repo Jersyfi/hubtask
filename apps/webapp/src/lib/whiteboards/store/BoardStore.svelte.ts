@@ -2529,6 +2529,16 @@ export class BoardStore {
     return this.#startPath(this.chosen);
   }
 
+  /**
+   * The start entry's collection, while such a connector is chosen and the client's lists do not
+   * hold it: the board reads it itself, for its hub.
+   */
+  get dependencyCollection(): string | undefined {
+    const start = this.dependencyOf(this.chosen)?.start;
+    const id = start && !start.hub_id ? start.collection_id ?? undefined : undefined;
+    return id && !containers.find(id) ? id : undefined;
+  }
+
   #startPath(c: Element | undefined): { hubId: string; collectionId?: string } | undefined {
     const start = this.dependencyOf(c)?.start;
     return start ? entryPath(start, (id) => containers.find(id)?.parent_id ?? undefined) : undefined;
