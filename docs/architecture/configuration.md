@@ -328,7 +328,10 @@ from.
   only what the hub lacks (`add_only`): a change to a value the hub has, or a removal, is left out
   of the plan and answered `KEPT`, and a product the template switches on counts as lacking and is
   added. So does, at a hub, a product option the template switches on: it hides nothing, and the
-  template's parts may need it at the apply (a ladder of own levels needs *Own levels*). The plan names what it adds by section and key (`adds`) and, per level its ladder leaves
+  template's parts may need it at the apply (a ladder of own levels needs *Own levels*). An option
+  the workspace locks or switches off is refused by the plan already, with the code its write would
+  answer (`setting.locked`, `setting.not_allowed`), as the option's row says what the hub may store
+  (`storable`). The plan names what it adds by section and key (`adds`) and, per level its ladder leaves
   out where entries stand, where those entries go (`relevel`), each keeping its rank to a parent in
   another place and to its parts or the plan is refused `links.part_of_level`. Afterwards a hub's
   modules name the template whose part switched each product on (`bundle`).

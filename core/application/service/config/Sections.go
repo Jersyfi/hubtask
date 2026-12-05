@@ -114,7 +114,9 @@ func sections() []section {
 		{
 			name: sectionModules, list: "ListModules", rows: "modules", attributes: []string{switchAttribute, optionsAttribute},
 			block: func(row map[string]any) (string, domain.Block) { return moduleBlock(row, "WORKSPACE") },
-			ops:   func(change domain.BlockChange, _ map[string]any) ([]operation, error) { return moduleOps(change, "") },
+			ops: func(change domain.BlockChange, row map[string]any) ([]operation, error) {
+				return moduleOps(change, "", row)
+			},
 			hides: leavesOptionOut,
 		},
 		{

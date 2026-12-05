@@ -48,8 +48,8 @@ func moduleBlock(row map[string]any, own string) (string, domain.Block) {
 // moduleOps writes a module's block: its switch where it changed, and each option whose value
 // changed through setModuleOption, an option the block no longer names left to the level above.
 // A switch on comes before the options it allows, a switch off after them. hub is empty at the
-// workspace.
-func moduleOps(change domain.BlockChange, hub string) ([]operation, error) {
+// workspace; row is the module's row there, whose options say what the place may store.
+func moduleOps(change domain.BlockChange, hub string, row map[string]any) ([]operation, error) {
 	if change.Op != domain.OpChange {
 		return nil, refused("config.not_removable", change.Path(), nil)
 	}
@@ -57,7 +57,7 @@ func moduleOps(change domain.BlockChange, hub string) ([]operation, error) {
 	if err != nil {
 		return nil, refused("config.key_unknown", change.Path(), nil)
 	}
-	options, err := optionOps(change, product, hub)
+	options, err := optionOps(change, product, hub, row)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +88,7 @@ func leavesOptionOut(change domain.BlockChange) bool {
 	return false
 }
 
-func optionOps(change domain.BlockChange, product module.Key, hub string) ([]operation, error) {
+func optionOps(change domain.BlockChange, product module.Key, hub string, row map[string]any) ([]operation, error) {
 	before, _ := change.Before[optionsAttribute].(map[string]any)
 	after, _ := change.After[optionsAttribute].(map[string]any)
 	values := []string{module.ValueOn, module.ValueAvailable, module.ValueOff, settingservice.OptionInherit}
@@ -129,6 +129,9 @@ func optionOps(change domain.BlockChange, product module.Key, hub string) ([]ope
 		if value == was {
 			continue
 		}
+		if err := heldAbove(optionRowOf(row, key), value, hub, field); err != nil {
+			return nil, err
+		}
 		in := usecase.Input{"module": string(product), "option": key, "value": value}
 		if hub != "" {
 			in["hub_id"] = hub
@@ -136,4 +139,41 @@ func optionOps(change domain.BlockChange, product module.Key, hub string) ([]ope
 		ops = append(ops, operation{UseCase: settingservice.SetModuleOptionName, Path: change.Path(), Input: in})
 	}
 	return ops, nil
+}
+
+// optionRowOf is the option's row among the module's, nil where the read named none.
+func optionRowOf(row map[string]any, key string) map[string]any {
+	listed, _ := row[optionsAttribute].([]any)
+	for _, raw := range listed {
+		if option, _ := raw.(map[string]any); option != nil && text(option["option"]) == key {
+			return option
+		}
+	}
+	return nil
+}
+
+// heldAbove refuses a value the levels above leave the place no room for, with the code the
+// option's write answers at the apply: a lock above, or a value outside what its row says the
+// place may store. A row that says nothing about it refuses nothing.
+func heldAbove(option map[string]any, value, hub, field string) error {
+	storable, said := option["storable"].([]any)
+	if !said || value == settingservice.OptionInherit {
+		return nil
+	}
+	for _, each := range storable {
+		if text(each) == value {
+			return nil
+		}
+	}
+	own := "WORKSPACE"
+	if hub != "" {
+		own = sourceHub
+	}
+	if by := text(option["locked_by"]); by != "" && by != own {
+		return shared.ErrValidation.WithDetail("setting.locked").WithFields(shared.FieldError{
+			Path: field, Code: "setting.locked", Params: map[string]string{"origin": by},
+		})
+	}
+	return shared.ErrValidation.WithDetail("setting.not_allowed").
+		WithFields(shared.FieldError{Path: field, Code: "setting.not_allowed"})
 }

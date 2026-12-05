@@ -41,8 +41,10 @@ func hubSections(hub shared.ID) []section {
 			name: sectionModules, list: "ListModules", listInput: usecase.Input{"hub_id": id}, rows: "modules",
 			attributes: []string{switchAttribute, optionsAttribute},
 			block:      func(row map[string]any) (string, domain.Block) { return moduleBlock(row, sourceHub) },
-			ops:        func(change domain.BlockChange, _ map[string]any) ([]operation, error) { return moduleOps(change, id) },
-			hides:      leavesOptionOut,
+			ops: func(change domain.BlockChange, row map[string]any) ([]operation, error) {
+				return moduleOps(change, id, row)
+			},
+			hides: leavesOptionOut,
 		},
 		levelsSection(hub),
 		{

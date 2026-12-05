@@ -222,3 +222,41 @@ func TestABundleSwitchesOnTheOptionsItNames(t *testing.T) {
 		t.Errorf("the options written are %v, want Own levels ON alone", written)
 	}
 }
+
+// Configuration.md, a bundle on an existing hub: an option the workspace locks or switches off is
+// refused by the plan, as setModuleOption refuses it at the apply - the person reads the refusal
+// before anything runs, never a failed apply.
+func TestABundlesPlanRefusesAnOptionTheWorkspaceHolds(t *testing.T) {
+	for _, each := range []struct {
+		name string
+		row  map[string]any
+		code string
+	}{
+		{"switched off", map[string]any{"option": "own_levels", "value": "OFF", "source": "WORKSPACE", "storable": []any{"OFF"}}, "setting.not_allowed"},
+		{"locked", map[string]any{"option": "own_levels", "value": "OFF", "source": "WORKSPACE", "locked_by": "WORKSPACE", "storable": []any{}}, "setting.locked"},
+		{"allowed", map[string]any{"option": "own_levels", "value": "OFF", "source": "HUB", "storable": []any{"ON", "OFF"}}, ""},
+	} {
+		f := hubFixture()
+		invoke(t, PublishConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{
+			"key": "levels", "name": "Levels", "document": map[string]any{},
+			"hub_document": map[string]any{"modules": map[string]any{"workflows": map[string]any{
+				"switch": "ON", "options": map[string]any{"own_levels": "ON"},
+			}}},
+		})
+		f.world.hubModuleOptions = []any{each.row}
+		plan := invoke(t, PlanConfigTemplate{f.desk}.Descriptor(), person, usecase.Input{"key": "levels", "hub_id": supportHub, "add_only": true})
+		refusals, _ := plan["refusals"].([]usecase.Output)
+		if each.code == "" {
+			if len(refusals) != 0 || plan["plan_hash"] == nil {
+				t.Errorf("%s: the plan refused %v", each.name, refusals)
+			}
+			continue
+		}
+		if !refusedAt(plan, "/modules/workflows/options/own_levels "+each.code) || plan["plan_hash"] != nil {
+			t.Errorf("%s: the plan answered %v, want %s at the option", each.name, refusals, each.code)
+		}
+		if each.code == "setting.locked" && len(refusals) == 1 && refusals[0]["params"].(map[string]string)["origin"] != "WORKSPACE" {
+			t.Errorf("%s: the refusal names %v, want the workspace", each.name, refusals[0]["params"])
+		}
+	}
+}
