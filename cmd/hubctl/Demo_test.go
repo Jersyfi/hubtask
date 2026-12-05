@@ -842,3 +842,51 @@ func TestTheShowcasesDuesAreDays(t *testing.T) {
 		t.Errorf("%d dues are days, these keep a time: %q", days, timed)
 	}
 }
+
+// §3.5a: the classic project's RAID log is a collection of log entries alone. It starts as a list,
+// with a ladder of the log level only and a list as its default view, so it has no Phase columns
+// and no add form for a phase, and its risks stand on the log level.
+func TestTheShowcasesRaidLogIsAListOfLogEntries(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	var log showcaseWrite
+	for _, w := range s.bodies {
+		if w.path == "/containers" && w.body["name"] == "Risiken & Offene Punkte" {
+			log = w
+		}
+	}
+	if log.id == "" || log.body["preset"] != "LIST" {
+		t.Fatalf("the RAID log was not made as a list: %+v", log)
+	}
+	var settings map[string]any
+	for _, w := range s.changes {
+		if w.path == "PATCH /containers/"+log.id+"/structure" {
+			settings, _ = w.body["settings"].(map[string]any)
+		}
+	}
+	ladder, _ := settings["ladder"].([]any)
+	if len(ladder) != 1 {
+		t.Fatalf("the RAID log's ladder: %v", settings["ladder"])
+	}
+	if rung, _ := ladder[0].(map[string]any); rung["key"] != "log_entry" || rung["board"] != true || len(rung["entry_types"].([]any)) != 4 {
+		t.Errorf("the RAID log's level: %v", rung)
+	}
+	views, _ := settings["views"].(map[string]any)
+	if offered, _ := views["offered"].([]any); views["default"] != "LIST_EXPANDED" || slices.Contains(offered, any("KANBAN")) {
+		t.Errorf("the RAID log's views: %v", views)
+	}
+	entries := 0
+	for _, w := range s.bodies {
+		if w.path == "/items" && w.body["collection_id"] == log.id {
+			entries++
+			if w.body["level"] != "log_entry" {
+				t.Errorf("%q stands on %v", w.body["title"], w.body["level"])
+			}
+		}
+	}
+	if entries != 6 {
+		t.Errorf("the RAID log holds %d entries, want 6", entries)
+	}
+}

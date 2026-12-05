@@ -179,6 +179,27 @@ func (d *demo) collection(ctx context.Context, key, parent, name, description st
 	return id
 }
 
+// raidLog is a collection of a project's log entries alone (§3.5a): made as a list, then given a
+// ladder of the log level only and a list as its default view, so it has neither the phases'
+// columns nor an add form for a phase.
+func (d *demo) raidLog(ctx context.Context, key, hub, name string) string {
+	if hub == "" {
+		return ""
+	}
+	id, made := d.object(ctx, "collection."+key, "CONTAINER", "collections", "/containers", map[string]any{
+		"type": "COLLECTION", "parent_id": hub, "name": name, "description": "", "preset": "LIST",
+	})
+	if made {
+		log := demoRung{key: "log_entry", shape: "TASK", name: "RAID-Eintrag", standalone: true, board: true,
+			types: []string{"raid_item", "risk", "issue", "change_request"}}
+		d.write(ctx, "raid log", "PATCH", "/containers/"+id+"/structure", map[string]any{"settings": map[string]any{
+			"ladder": []any{log.body()},
+			"views":  map[string]any{"offered": []string{"LIST_EXPANDED", "LIST_COLLAPSED"}, "default": "LIST_EXPANDED"},
+		}})
+	}
+	return id
+}
+
 func (d *demo) entry(ctx context.Context, key, collection, title string, o entryOptions) (string, bool) {
 	if collection == "" {
 		return "", false
@@ -533,7 +554,7 @@ func (d *demo) classic(ctx context.Context) demoHub {
 		d.take(ctx, "classic_project", h, false)
 	}
 	plan := d.collection(ctx, "classic.plan", h, "Projektplan", "Phasen nach HOAI, Abhängigkeiten und Meilensteine.")
-	risks := d.collection(ctx, "classic.risks", h, "Risiken & Offene Punkte", "")
+	risks := d.raidLog(ctx, "classic.risks", h, "Risiken & Offene Punkte")
 	out.coll["plan"], out.coll["risks"] = plan, risks
 	lukas, priya, mehmet := d.who("Lukas Brandt"), d.who("Priya Natarajan"), d.who("Mehmet Yılmaz")
 	phases := []struct {
@@ -611,15 +632,15 @@ func (d *demo) classic(ctx context.Context) demoHub {
 		{"Fachkräftemangel Elektro – Nachunternehmer springt ab", "Medium", "Medium", []string{"mitigate"}, 10},
 		{"Genehmigung verzögert sich durch Einwendungen der Nachbarschaft", "Low", "High", []string{"close"}, -10},
 	} {
-		if id, made := d.entry(ctx, fmt.Sprintf("classic.risk%d", i), risks, r.title, entryOptions{entryType: "risk",
+		if id, made := d.entry(ctx, fmt.Sprintf("classic.risk%d", i), risks, r.title, entryOptions{entryType: "risk", level: "log_entry",
 			fields: map[string]any{"probability": r.probability, "impact": r.impact}, assignee: priya, due: d.day(r.review, 12)}); made {
 			d.steps(ctx, id, r.walk...)
 		}
 	}
-	if issue, made := d.entry(ctx, "classic.access", risks, "Zufahrt für Schwerlastverkehr während der Bauphase ungeklärt", entryOptions{entryType: "issue", assignee: lukas, due: d.day(3, 10)}); made {
+	if issue, made := d.entry(ctx, "classic.access", risks, "Zufahrt für Schwerlastverkehr während der Bauphase ungeklärt", entryOptions{entryType: "issue", level: "log_entry", assignee: lukas, due: d.day(3, 10)}); made {
 		d.comment(ctx, "Lukas Brandt", issue, "Termin mit dem Bezirksamt Hamburg-Mitte am Donnerstag, 10 Uhr. Unterlagen liegen im Wiki.", false)
 	}
-	if cr, made := d.entry(ctx, "classic.pv", risks, "Änderungsantrag: zusätzliche Photovoltaik auf Halle B (420 kWp)", entryOptions{entryType: "change_request",
+	if cr, made := d.entry(ctx, "classic.pv", risks, "Änderungsantrag: zusätzliche Photovoltaik auf Halle B (420 kWp)", entryOptions{entryType: "change_request", level: "log_entry",
 		notes: "Mehrkosten ca. 380.000 €, Amortisation laut Gutachten nach 7,5 Jahren.", due: d.day(14, 12)}); made {
 		d.steps(ctx, cr, "assess")
 	}
