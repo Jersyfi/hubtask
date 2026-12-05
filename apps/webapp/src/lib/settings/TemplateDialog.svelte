@@ -202,6 +202,15 @@
     }
   }
 
+  async function retry() {
+    busy = 'replan';
+    try {
+      await replan();
+    } finally {
+      busy = undefined;
+    }
+  }
+
   function choose(path: string, isTaken: boolean) {
     take = isTaken ? [...take, path] : take.filter((each) => each !== path);
     void replan();
@@ -328,6 +337,11 @@
     const plan = current;
     if (!plan?.plan_hash && awaitsGroups && chosen) {
       return { label: t('app.templates.take_template'), isBusy: busy === 'apply', onclick: () => void apply() };
+    }
+    // Refused for a reason that is not the answers - a conflict, the network - the plan is asked
+    // again on the press; groups made already hold their ids, so none is made twice.
+    if (!plan && isPlanStale && unanswered.length === 0 && chosen) {
+      return { label: t('app.retry'), isBusy: busy === 'replan', onclick: () => void retry() };
     }
     if (!plan || !chosen) return undefined;
     if (needed.length > 0 && maySwitch) {

@@ -211,6 +211,35 @@ test('chromium: a plan refused after the new group is made applies nothing and s
   assert.deepEqual(failures, []);
 });
 
+// A plan asked again after the group is made and refused for a reason that is not the answers -
+// a conflict, the network - offers to ask again: the group stands, and nothing else would reach it.
+test('chromium: a plan refused after the group is made for another reason than the answers offers to try again', async (t) => {
+  const browser = await sharedChromium(t);
+  const conflict = { status: 409, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'Conflict', status: 409, code: 'version_conflict' } };
+  let isRefusing = true;
+  const { context, dialog, name, groups, applied, failures } = await groupTemplate(browser, {
+    planOf: (answers) => {
+      if (!answers.first_group || !isRefusing) return { json: { ...planned, template: 'itil_service_desk' } };
+      isRefusing = false;
+      return conflict;
+    },
+  });
+  t.after(() => context.close());
+  await name();
+  await take(dialog).click();
+  await dialog.getByRole('alert').first().waitFor({ timeout: 10_000 });
+  assert.deepEqual(applied, []);
+  const again = dialog.getByRole('button', { name: 'Try again' });
+  await again.waitFor({ timeout: 5_000 });
+  await again.click();
+  await take(dialog).waitFor({ timeout: 10_000 });
+  await take(dialog).click();
+  await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
+  assert.equal(applied.length, 1, 'the template was not applied after trying again');
+  assert.deepEqual(groups.map((group) => group.name), ['First line'], 'the group was made twice');
+  assert.deepEqual(failures, []);
+});
+
 // An acknowledgement is given for the plan shown: when the plan asked again with the new group
 // changes permissions where the one shown did not, nothing is applied until it is acknowledged.
 test('chromium: a plan that asks a new acknowledgement after the group is made asks it before applying', async (t) => {
