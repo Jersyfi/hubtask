@@ -137,6 +137,33 @@ var commonColours = []struct{ value, name, label string }{
 	{"#000000", "black", ""},
 	{"#111111", "near-black", ""},
 	{"#1e1e1e", "near-black", ""},
+	// A diagram format's default fill and stroke pairs: a pale fill keeps its colour, being above
+	// the muted colour's paper chroma (§6.4.0); a stroke's hue decides as any colour's.
+	{"#dae8fc", "default blue fill", "blue"},
+	{"#6c8ebf", "default blue stroke", "blue"},
+	{"#d5e8d4", "default green fill", "green"},
+	{"#82b366", "default green stroke", "lime"},
+	{"#ffe6cc", "default orange fill", "amber"},
+	{"#d79b00", "default orange stroke", "amber"},
+	{"#fff2cc", "default yellow fill", "amber"},
+	{"#d6b656", "default yellow stroke", "amber"},
+	{"#f8cecc", "default red fill", "red"},
+	{"#b85450", "default red stroke", "red"},
+	{"#e1d5e7", "default purple fill", "violet"},
+	{"#9673a6", "default purple stroke", "violet"},
+	// A drawing palette's first, palest shade of each family.
+	{"#e9ecef", "gray[1]", ""},
+	{"#ffc9c9", "red[1]", "red"},
+	{"#fcc2d7", "pink[1]", "magenta"},
+	{"#eebefa", "grape[1]", "violet"},
+	{"#d0bfff", "violet[1]", "violet"},
+	{"#a5d8ff", "blue[1]", "blue"},
+	{"#99e9f2", "cyan[1]", "teal"},
+	{"#96f2d7", "teal[1]", "green"},
+	{"#b2f2bb", "green[1]", "green"},
+	{"#ffec99", "yellow[1]", "amber"},
+	{"#ffd8a8", "orange[1]", "amber"},
+	{"#eaddd7", "bronze[1]", "orange"},
 }
 
 // TestCommonColoursBecomeTheLabelColourTheyLookLike: a colour takes the nearest hue among the label

@@ -28,10 +28,6 @@ type labelHue struct {
 	paperShare  float64
 }
 
-// greyChroma is the chroma below which a colour is a grey: the paper for a fill, the ink for a
-// line (§6.4.0), unless it is as saturated as the muted label colour's paper and of its hues.
-const greyChroma = 0.04
-
 // colour is a file's colour as the board holds it: a label token, none for the kind's own, or no
 // fill at all; approximated where the nearest label colour stands for it.
 type colour struct {
@@ -70,17 +66,16 @@ func colourOf(value string, fill bool) colour {
 // one whose chroma is no greater a share of what sRGB holds at its lightness and hue than the
 // muted colour's paper takes the nearest hue of all ten, and the muted one where that is it or its
 // neighbour by hue (blue), so that a blue-grey is slate; any other takes the nearest hue among the
-// nine, so that a saturated blue and a light one are blue though slate's hue is nearer. Below
-// greyChroma a colour is a grey, unless it is as saturated as the muted colour's paper and would
-// be the muted colour: a cool grey is slate.
+// nine, so that a saturated blue and a light one are blue though slate's hue is nearer. Below the
+// muted colour's paper chroma a colour is a grey (§6.4.0), so a pale default fill keeps its colour.
 func labelOf(lightness, chroma, hue float64) (shared.LabelToken, bool) {
 	muted := mutedLabel()
 	slate := func() bool {
 		nearest := nearestLabel(hue, "")
 		return string(nearest) == muted.name || nearest == nearestLabel(muted.hue, muted.name)
 	}
-	if chroma < greyChroma {
-		return shared.LabelToken(muted.name), chroma >= muted.paperChroma && slate()
+	if chroma < muted.paperChroma {
+		return shared.LabelToken(muted.name), false
 	}
 	if most := gamutChroma(lightness, hue); most > 0 && chroma/most > muted.paperShare {
 		return nearestLabel(hue, muted.name), true
