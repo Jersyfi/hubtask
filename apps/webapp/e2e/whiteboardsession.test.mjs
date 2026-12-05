@@ -379,6 +379,12 @@ test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and
   // The frames pager and the island of who is here stand side by side, each whole.
   const pager = await phone.locator('[data-board-pager]').boundingBox();
   assert.ok(pager.x + pager.width <= island.x, `the frames pager (to ${pager.x + pager.width}) lies on the people island (from ${island.x})`);
+  // The frame's name stands whole or at least as wide as the scene's "Retro", else not at all; it stays the button's name.
+  const named = phone.locator('[data-board-pager]').getByRole('button', { name: /Went well/u });
+  await named.waitFor({ timeout: 5_000 });
+  const cut = await named.evaluate((button) => { const name = button.querySelector('.name'); return name ? { width: name.clientWidth, whole: name.scrollWidth } : undefined; });
+  const least = await phone.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sp-600')));
+  assert.ok(!cut || cut.whole <= cut.width || cut.width >= least, `the frame's name is cut to ${cut?.width} px of ${cut?.whole}`);
   assert.ok(strip.y >= island.y + island.height, `the session bar (from ${strip.y}) covers the top islands (to ${island.y + island.height})`);
   assert.deepEqual(await cutIn(sessionBar(phone)), [], 'the phone\'s session bar cuts these');
   for (const { failures } of people) assert.deepEqual(failures, []);
