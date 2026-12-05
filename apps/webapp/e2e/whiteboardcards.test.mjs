@@ -639,7 +639,7 @@ for (const [menu, refused] of [['object', false], ['object', true], ['bar', true
     assert.ok(held.length > 0, 'the role was not read while the connector was chosen');
     isHeld = false;
     for (const route of held) await route.fallback();
-    if (refused) await dependencySays(page, 'You may not change the start entry.');
+    if (refused) await dependencySays(page, 'You may not change TAMA-31.');
     else await dependencyOffered(page);
     assert.deepEqual((await places()).map((each) => each.replace(/^.{0,12} /u, '')), before.map((each) => each.replace(/^.{0,12} /u, '')), 'a row moved under the pointer');
     assert.equal(await act.isDisabled(), refused, refused ? 'a refused dependency is offered' : 'the dependency is not offered once its role is known');

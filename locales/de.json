@@ -12529,7 +12529,7 @@
   "app.whiteboards.dependency_says": "{start} blockiert {end}",
   "app.whiteboards.dependency_made": "{start} blockiert jetzt {end}. Der Verbinder bleibt eine Linie.",
   "app.whiteboards.dependency_failed": "Die Abhängigkeit wurde nicht angelegt: {reason}",
-  "app.whiteboards.dependency_refused": "Du darfst den Starteintrag nicht ändern.",
+  "app.whiteboards.dependency_refused": "Du darfst {start} nicht ändern.",
   "app.whiteboards.dependency_unchecked": "Ob du {start} ändern darfst, ließ sich nicht prüfen. Öffne das Menü noch einmal, um es erneut zu versuchen.",
   "app.whiteboards.dependency_waiting": "Prüfe, ob du {start} ändern darfst …",
   "app.whiteboards.put_emoji": "Emoji",

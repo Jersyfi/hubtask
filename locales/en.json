@@ -12529,7 +12529,7 @@
   "app.whiteboards.dependency_says": "{start} blocks {end}",
   "app.whiteboards.dependency_made": "{start} blocks {end} now. The connector stays a line.",
   "app.whiteboards.dependency_failed": "The dependency was not made: {reason}",
-  "app.whiteboards.dependency_refused": "You may not change the start entry.",
+  "app.whiteboards.dependency_refused": "You may not change {start}.",
   "app.whiteboards.dependency_unchecked": "Whether you may change {start} could not be checked. Open the menu again to try again.",
   "app.whiteboards.dependency_waiting": "Checking whether you may change {start}…",
   "app.whiteboards.put_emoji": "Emoji",
