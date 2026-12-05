@@ -145,7 +145,7 @@
           <div class="comment">
             <Avatar name={personOf(comment.author_id)} size="sm" />
             <div class="body">
-              <p class="meta"><strong class="name">{nameOf(comment.author_id)}</strong> · <span title={formatDateTime(comment.created_at, messages.locale)}>{formatRelative(comment.created_at, messages.locale)}</span>{#if comment.edited_at && !comment.deleted}<span title={formatDateTime(comment.edited_at, messages.locale)}> · {t('app.whiteboards.comment_edited')}</span>{/if}</p>
+              <p class="meta"><strong class="name">{nameOf(comment.author_id)}</strong> · <span title={formatDateTime(comment.created_at, messages.locale)}>{formatRelative(comment.created_at, messages.locale)}</span>{#if comment.edited_at && !comment.deleted}{' · '}<span title={formatDateTime(comment.edited_at, messages.locale)}>{t('app.whiteboards.comment_edited')}</span>{/if}</p>
               {#if rewriting?.id === comment.id}
                 <!-- The author's field takes the comment's place, *Cancel* and *Save* under it (scene comments). -->
                 <Stack gap="050">

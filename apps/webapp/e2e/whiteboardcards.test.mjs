@@ -398,6 +398,9 @@ test('chromium: the author rewrites a comment in place; it then says it was edit
   assert.equal(request.headers()['if-match'], '"1"');
   await thread.getByText('The flaky tests run in a lane of their own at night.').waitFor({ timeout: 10_000 });
   await thread.getByText('edited').waitFor({ timeout: 10_000 });
+  assert.match(await thread.locator('.meta').first().textContent(), /\S · edited$/u, 'the moment and "edited" run together');
+  // The comments button is named by its count once.
+  assert.equal(await page.getByRole('button', { name: '1 comment', exact: true }).count(), 1, 'the comments button is not named "1 comment"');
   assert.equal(await thread.getByRole('textbox', { name: 'Edit' }).count(), 0, 'the field stays open after the save');
   assert.deepEqual(failures, []);
 });
