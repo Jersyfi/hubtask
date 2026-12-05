@@ -17,3 +17,14 @@ export async function makeNewGroups(
     answer(key, group.id);
   }
 }
+
+/** The longest group name the server takes (`api/openapi.yaml`, a group's `name`). */
+export const GROUP_NAME_MAX = 200;
+
+/**
+ * Whether a new group's name is longer than the server takes, measured as the server measures it:
+ * trimmed, composed (NFC), in characters - not in UTF-16 units, which count an emoji twice.
+ */
+export function isGroupNameTooLong(name: string): boolean {
+  return [...name.trim().normalize('NFC')].length > GROUP_NAME_MAX;
+}

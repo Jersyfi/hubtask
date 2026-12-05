@@ -10,6 +10,7 @@
   import { holdsHere } from '../data/capability.svelte.ts';
   import { groups as workspaceGroups } from '../data/groups.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
+  import { GROUP_NAME_MAX, isGroupNameTooLong } from './newGroups.ts';
 
   interface Props {
     label: string;
@@ -24,9 +25,6 @@
 
   const { label, hint, value, created, onchange, ...data }: Props = $props();
 
-  /** The longest group name the server takes (`api/openapi.yaml`, a group's `name`). */
-  const NAME_MAX = 200;
-
   const options = $derived([
     { value: '', label: t('app.templates.question_open') },
     ...workspaceGroups.all.map((group) => ({ value: group.id, label: group.name })),
@@ -38,7 +36,7 @@
   <CreatableSelect {label} {hint} {options} {value} {created} {...data}
     createLabel={(name) => t('app.templates.group_create', { name })}
     newLabel={t('app.templates.group_new')}
-    refusalOf={(name) => (name.length > NAME_MAX ? t('app.templates.group_name_long', { max: NAME_MAX }) : undefined)}
+    refusalOf={(name) => (isGroupNameTooLong(name) ? t('app.templates.group_name_long', { max: GROUP_NAME_MAX }) : undefined)}
     {onchange} />
 {:else}
   <Select {label} {hint} {options} {value} {...data}
