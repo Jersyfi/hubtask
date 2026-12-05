@@ -22,7 +22,7 @@
   import { tick as settled, untrack, type Snippet } from 'svelte';
   import { tokens } from '@hubtask/design-system';
   import {
-    Avatar, AvatarGroup, Button, Checkbox, Dialog, FloatingBar, Icon, IconButton, Inline, Input, Kbd, Menu, Popover, ProductTile, Select, Stack, VisuallyHidden, type MenuItem,
+    Avatar, AvatarGroup, Button, Checkbox, Dialog, FilterChips, FloatingBar, Icon, IconButton, Inline, Input, Kbd, Menu, Popover, ProductTile, SegmentedControl, Select, Stack, VisuallyHidden, type MenuItem,
   } from '@hubtask/design-system/components';
   import { LiveDocument, type LiveSocket, type LiveStatus } from '@hubtask/editor';
   import type {
@@ -1836,11 +1836,9 @@
             {:else}
               <Select size="sm" label={t('app.whiteboards.entry_in')} bind:value={entryCollection} options={collections.map((each) => ({ value: each.id, label: each.name }))} />
               {#if kinds.length > 1}
-                <div class="kinds" role="radiogroup" aria-label={t('app.whiteboards.entry_type')}>
-                  {#each kinds as each, i (each.key)}
-                    <button type="button" role="radio" class="kind" aria-checked={entryKind ? entryKind === each.key : i === 0} onclick={() => (entryKind = each.key)}>{each.name ?? t('app.whiteboards.entry_type_task')}</button>
-                  {/each}
-                </div>
+                <FilterChips label={t('app.whiteboards.entry_type')} size="sm"
+                  chips={kinds.map((each) => ({ id: each.key, label: each.name ?? t('app.whiteboards.entry_type_task') }))}
+                  selected={[entryKind || kinds[0]?.key || '']} onchange={([key]) => (entryKind = key ?? '')} />
               {/if}
               <div class="make-foot">
                 <Button size="sm" tone="subtle" onclick={() => (isMakingEntry = false)}>{t('app.links.cancel')}</Button>
@@ -1925,9 +1923,10 @@
         {#if isLive && unsent === 0 && status !== 'offline' && status !== 'refused'}<Icon name="check" size="sm" /><VisuallyHidden>{statusText}</VisuallyHidden>{:else}{statusText}{/if}
       </span>
       {#if !viewport.isCompact}
-        <div class="modes" role="group" aria-label={t('app.whiteboards.mode')}>
-          <button type="button" class="mode" aria-pressed={mode === 'surface'} onclick={() => (mode = 'surface')} data-board-mode="surface"><Icon name="layout-template" size="sm" />{t('app.whiteboards.mode_surface')}</button>
-          <button type="button" class="mode" aria-pressed={mode === 'list'} onclick={() => (mode = 'list')} data-board-mode="list"><Icon name="list" size="sm" />{t('app.whiteboards.mode_list')}</button>
+        <div class="modes">
+          <SegmentedControl label={t('app.whiteboards.mode')} size="sm" idAttribute="board-mode"
+            segments={[{ id: 'surface', label: t('app.whiteboards.mode_surface'), icon: 'layout-template' }, { id: 'list', label: t('app.whiteboards.mode_list'), icon: 'list' }]}
+            selected={mode} onselect={(id) => (mode = id as typeof mode)} />
         </div>
       {/if}
       <Menu label={t('app.whiteboards.board_menu')} items={menuItems} onselect={menuChose} placement={{ side: 'block-end', align: 'end' }}>
@@ -2078,10 +2077,10 @@
       </div>
       {#if tool === 'SHAPE'}
         <!-- The shapes in a fan at their tool (W-2). -->
-        <div class="fan" role="radiogroup" aria-label={t('app.whiteboards.shape')} data-board-fan>
-          {#each SHAPES as each (each)}
-            <button type="button" role="radio" class="fan-shape" aria-checked={shape === each} onclick={() => (shape = each)}>{t(`app.whiteboards.shape_${each.toLowerCase()}`)}</button>
-          {/each}
+        <div class="fan" data-board-fan>
+          <FilterChips label={t('app.whiteboards.shape')} size="sm"
+            chips={SHAPES.map((each) => ({ id: each, label: t(`app.whiteboards.shape_${each.toLowerCase()}`) }))}
+            selected={[shape]} onchange={([each]) => (shape = each as typeof shape)} />
         </div>
       {/if}
     {/if}
@@ -2366,20 +2365,6 @@
   /* A long status gives way before the board's name does. */
   .status { display: inline-block; flex: 0 100 auto; min-inline-size: 0; overflow: hidden; color: var(--text-secondary); font-size: var(--fs-075); text-overflow: ellipsis; white-space: nowrap; }
   .status.live { color: var(--text-success); }
-  .modes { display: inline-flex; padding: var(--sp-025); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
-  .mode {
-    all: unset;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-050);
-    padding: var(--sp-025) var(--sp-100);
-    border-radius: var(--r-sm);
-    color: var(--text-secondary);
-    font-size: var(--fs-075);
-    cursor: pointer;
-  }
-  .mode[aria-pressed='true'] { background: var(--bg-raised); color: var(--text-primary); font-weight: var(--fw-semibold); box-shadow: var(--shadow-raised); }
-  .mode:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
   .seam { align-self: stretch; inline-size: var(--bw-hairline); margin-inline: var(--sp-050); background: var(--border-subtle); }
   .faces { all: unset; display: inline-flex; cursor: pointer; border-radius: var(--r-md); padding: var(--sp-025); }
   .faces:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
@@ -2442,15 +2427,14 @@
     pointer-events: none;
   }
   .held { position: absolute; inset-block-start: var(--sp-025); inset-inline-end: var(--sp-025); inline-size: var(--sp-050); block-size: var(--sp-050); border-radius: var(--r-full); background: var(--accent-primary); }
+  /* The modes keep their one line; the board's name gives way instead. */
+  .modes { flex: none; }
   .fan {
     inset-block-end: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-300));
     inset-inline: 0;
     margin-inline: auto;
     inline-size: fit-content;
   }
-  .fan-shape { all: unset; padding: var(--sp-050) var(--sp-100); border-radius: var(--r-sm); font-size: var(--fs-075); cursor: pointer; }
-  .fan-shape[aria-checked='true'] { background: var(--accent-primary-subtle); color: var(--text-brand); font-weight: var(--fw-semibold); }
-  .fan-shape:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
 
   .corner {
     position: absolute;
@@ -2513,10 +2497,6 @@
   }
   .make-title { margin: 0; font-weight: var(--fw-semibold); }
   .make-foot { display: flex; justify-content: end; gap: var(--sp-100); }
-  .kinds { display: flex; padding: var(--sp-025); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
-  .kind { all: unset; flex: 1 1 0; text-align: center; padding: var(--sp-050); border-radius: var(--r-sm); font-size: var(--fs-075); cursor: pointer; }
-  .kind[aria-checked='true'] { background: var(--bg-raised); font-weight: var(--fw-semibold); box-shadow: var(--shadow-raised); }
-  .kind:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
 
   /* An empty board says what to do in its middle, where the eye is. */
   .blank {
