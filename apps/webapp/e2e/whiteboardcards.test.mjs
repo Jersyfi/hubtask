@@ -74,9 +74,8 @@ async function open(browser, { elements, writable = true, width = 1280, height =
       comments.push(made);
       return route.fulfill({ status: 201, json: made });
     }
-    if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`) && failComments) {
-      return route.fulfill({ status: 500, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'internal', status: 500, code: 'internal', request_id: 'req-1' } });
-    }
+    // The read fails on the network: the contract declares no server failure for it.
+    if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`) && failComments) return route.abort('internetdisconnected');
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: comments } });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/versions`)) return route.fulfill({ json: { data: versions.map(({ elements: _, ...each }) => each) } });
     const versioned = new RegExp(`/whiteboards/${BOARD_ID}/versions/(\\d+)$`).exec(at);
@@ -352,7 +351,7 @@ test('chromium: a failed search in *Put entries* says why and offers to try agai
   t.after(() => context.close());
   let isDown = true;
   await page.route('**/api/v1/search*', (route) => (isDown
-    ? route.fulfill({ status: 503, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'unavailable', status: 503, code: 'unavailable' } })
+    ? route.abort('internetdisconnected')
     : route.fallback()));
   await page.getByRole('button', { name: 'Insert' }).click();
   await page.getByRole('menuitem', { name: /^Entry/u }).click();
@@ -670,7 +669,7 @@ test('chromium: a thread asked for whose comments cannot be read: the pane says 
   const note = { id: 'n1', kind: 'STICKY', x: 2400, y: 1600, width: 180, height: 150, text: 'Far away', color_token: 'red' };
   const { page, context, failures, canvas } = await open(browser, { elements: [note], writable: false, path: `/whiteboards/${BOARD_ID}?comment=${THREAD}`, failComments: true });
   t.after(() => context.close());
-  await page.locator('[data-board-side]').getByText(/^Something went wrong\./u).first().waitFor({ timeout: 10_000 });
+  await page.locator('[data-board-side]').getByText(/^This needs a connection\./u).first().waitFor({ timeout: 10_000 });
   assert.equal(await page.locator('[data-board-side]').getByText('No comments yet.').count(), 0, 'a failed read reads as a board without comments');
   await page.waitForFunction(() => {
     const at = document.querySelector('[role="application"] g.object[data-id="n1"]')?.getBoundingClientRect();
@@ -813,7 +812,10 @@ test('chromium: a writer whose save fails learns it while a version is looked at
   const { page, context, failures, canvas } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
   t.after(() => context.close());
   await page.route(`**/api/v1/whiteboards/${BOARD_ID}`, (route) => (route.request().method() === 'PATCH'
-    ? route.fulfill({ status: 503, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'unavailable', status: 503, code: 'unavailable' } })
+    ? route.fulfill({ status: 422, contentType: 'application/problem+json', json: {
+      type: 'about:blank', title: 'validation.failed', status: 422, code: 'validation.failed', detail_code: 'whiteboards.scene_too_large',
+      params: { maximum: '4194304', size: '4200311' }, field_errors: [{ path: '/elements', code: 'whiteboards.scene_too_large' }],
+    } })
     : route.fallback()));
   await canvas.focus();
   await page.keyboard.press('n');
