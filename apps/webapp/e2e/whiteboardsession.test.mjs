@@ -713,7 +713,8 @@ test('chromium: a writer whose copy of a covered note was kept on the device off
   t.after(() => context.close());
 
   // An earlier visit: live, then offline. An open board is drawn on offline, and the copy waits on the device.
-  await sessionBar(first).waitFor({ timeout: 10_000 });
+  // Live once *Reveal* stands: the bar stands before, from the saved scene's covers, while the board takes no change.
+  await sessionBar(first).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 10_000 });
   network = 'down';
   people.drop(0);
   await first.waitForFunction(() => /Not connected|cannot connect/u.test(document.querySelector('[data-board-status]')?.textContent ?? ''), null, { timeout: 10_000 });
