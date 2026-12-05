@@ -27,7 +27,7 @@ func (r *reading) pack(data []byte) error {
 		return err
 	}
 	if len(archive.File) > domain.MaxPackageEntries {
-		return domain.ConvertTooLarge(domain.MaxPackageEntries)
+		return domain.ConvertTooManyParts(domain.MaxPackageEntries)
 	}
 	entries, err := zipEntries(archive, domain.FormatNativePackage)
 	if err != nil {

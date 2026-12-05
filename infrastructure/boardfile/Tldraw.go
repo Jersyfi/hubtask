@@ -137,7 +137,7 @@ func (d *tldrawDocument) refusal() error {
 		return tooMany(len(d.bound) + d.arrowsPassed)
 	case d.assetsPassed > 0:
 		// Unused assets take no room on a board, so the bound passed is the assets', not MaxFiles.
-		return domain.ConvertTooLarge(2 * domain.MaxElements)
+		return domain.ConvertTooManyParts(2 * domain.MaxElements)
 	}
 	return nil
 }

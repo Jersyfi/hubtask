@@ -24,7 +24,7 @@ import (
 var ownCodes = map[string]bool{
 	"whiteboards.convert_format_unknown": true, "whiteboards.convert_format_unsupported": true,
 	"whiteboards.convert_source_kind": true, "whiteboards.convert_file_malformed": true,
-	"whiteboards.convert_file_unsafe": true, "whiteboards.convert_too_large": true,
+	"whiteboards.convert_file_unsafe": true, "whiteboards.convert_too_large": true, "whiteboards.convert_too_many_parts": true,
 	"whiteboards.convert_too_deep": true, "whiteboards.convert_too_many_elements": true,
 	"whiteboards.convert_table_too_large": true, "whiteboards.convert_too_many_files": true,
 }

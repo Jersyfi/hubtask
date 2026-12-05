@@ -378,13 +378,20 @@ test('a file refused for its objects or files names the numbers as the reader wr
   assert.equal(renderProblem(objects, german).sentence, 'Diese Datei ergibt 7.412 Objekte; das Whiteboard hat Platz für 5.000.');
 });
 
-// `convert_too_large` names a bound in bytes for one reader and a count for another, and the answer
-// does not say which: the sentence shows neither as a bare number.
-test('a file refused as unpacking to too much shows no bare bound', () => {
-  for (const maximum of ['200000', '134217728']) {
-    const error = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_too_large', params: { maximum } });
-    assert.doesNotMatch(renderProblem(error, messages).message, /\d/u);
-  }
+// `convert_too_large` is always bytes and `convert_too_many_parts` always a count (D-02): each
+// sentence names its bound as a person reads it, never a bare number.
+test('a file refused as unpacking to too much names the bound as a file size', () => {
+  const error = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_too_large', params: { maximum: '134217728' } });
+  assert.equal(renderProblem(error, messages).sentence, 'This file, or a part of it, comes to more than 134.2 MB once unpacked, so it is not read.');
+  const german = createMessages({ locale: 'de', catalogues: [GERMAN as Record<string, string>, SOURCE], onProblem: () => {} });
+  assert.equal(renderProblem(error, german).sentence, 'Diese Datei oder ein Teil davon ergibt entpackt mehr als 134,2 MB; sie wird nicht gelesen.');
+});
+
+test('a file refused as made of too many parts names the bound as a count', () => {
+  const error = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_too_many_parts', params: { maximum: '200000' } });
+  assert.equal(renderProblem(error, messages).sentence, 'This file is made of more than 200,000 parts, more than a whiteboard can read, so it is not read.');
+  const german = createMessages({ locale: 'de', catalogues: [GERMAN as Record<string, string>, SOURCE], onProblem: () => {} });
+  assert.equal(renderProblem(error, german).sentence, 'Diese Datei besteht aus mehr als 200.000 Teilen, mehr als ein Whiteboard lesen kann; sie wird nicht gelesen.');
 });
 
 test('a conversion names the kind of file as the import dialog names it, not by its code', () => {

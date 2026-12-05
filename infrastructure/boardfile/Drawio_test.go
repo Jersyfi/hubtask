@@ -184,7 +184,7 @@ func TestDrawiosDiagramsShareTheXMLBounds(t *testing.T) {
 			diagrams := domain.MaxDrawingsYield / len(model)
 			content := `<mxfile>` + strings.Repeat(`<diagram>`+deflated(t, model)+`</diagram>`, diagrams) + `</mxfile>`
 			total, got := allocated(source([]byte(content)))
-			if got == nil || got.DetailCode != "whiteboards.convert_too_large" || got.Params["maximum"] != fmt.Sprint(tc.maximum) {
+			if got == nil || got.DetailCode != "whiteboards.convert_too_many_parts" || got.Params["maximum"] != fmt.Sprint(tc.maximum) {
 				t.Fatalf("%d diagrams answered %v", diagrams, got)
 			}
 			if limit := totalPerByte*uint64(len(content)+2*len(model)) + 2*sceneHeap; total > limit {

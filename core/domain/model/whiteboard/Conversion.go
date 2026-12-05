@@ -430,10 +430,18 @@ func ConvertUnsafe() *shared.Error {
 	return shared.ErrValidation.WithDetail("whiteboards.convert_file_unsafe")
 }
 
-// ConvertTooLarge refuses an archive or a document yielding more than its bound.
+// ConvertTooLarge refuses an archive or a document yielding more than its bound; maximum is
+// always bytes, a count is ConvertTooManyParts.
 func ConvertTooLarge(maximum int64) *shared.Error {
 	return shared.ErrValidation.WithDetail("whiteboards.convert_too_large").
 		WithParams(map[string]string{"maximum": strconv.FormatInt(maximum, 10)})
+}
+
+// ConvertTooManyParts refuses a file or an archive holding more parts than its bound: XML
+// elements, attributes or parts, ZIP or package entries, a TLDRAW file's records.
+func ConvertTooManyParts(maximum int) *shared.Error {
+	return shared.ErrValidation.WithDetail("whiteboards.convert_too_many_parts").
+		WithParams(map[string]string{"maximum": strconv.Itoa(maximum)})
 }
 
 // ConvertTooDeep refuses nesting past MaxNesting.

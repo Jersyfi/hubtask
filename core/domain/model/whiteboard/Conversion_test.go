@@ -4,12 +4,14 @@
 package whiteboard_test
 
 import (
+	"errors"
 	"math"
 	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 )
 
@@ -106,5 +108,25 @@ func TestAConversionCountsItsObjectsByKind(t *testing.T) {
 	got := scene.CountsByKind()
 	if len(got) != 2 || got[0] != (whiteboard.KindCount{Kind: whiteboard.KindSticky, Count: 1}) || got[1].Count != 2 {
 		t.Fatalf("got %+v", got)
+	}
+}
+
+// A size refusal carries bytes and a count refusal a count, each under its own code, so a client
+// names the unit by the code (D-02).
+func TestASizeAndACountAreRefusedUnderTheirOwnCodes(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		err           error
+		code, maximum string
+	}{
+		{"bytes", whiteboard.ConvertTooLarge(whiteboard.MaxArchiveYield), "whiteboards.convert_too_large", strconv.Itoa(whiteboard.MaxArchiveYield)},
+		{"a count", whiteboard.ConvertTooManyParts(whiteboard.MaxXMLElements), "whiteboards.convert_too_many_parts", "200000"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			refusal := shared.AsError(tc.err)
+			if refusal == nil || !errors.Is(tc.err, shared.ErrValidation) || refusal.DetailCode != tc.code || refusal.Params["maximum"] != tc.maximum || len(refusal.Params) != 1 {
+				t.Errorf("got %v, want %s with maximum %s alone", tc.err, tc.code, tc.maximum)
+			}
+		})
 	}
 }

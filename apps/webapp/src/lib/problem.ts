@@ -80,12 +80,14 @@ const IN_BYTES: Readonly<Record<string, { code: string; params: readonly string[
   'whiteboards.scene_too_large': { code: 'app.whiteboards.scene_too_large', params: ['maximum', 'size', 'over'], over: ['size', 'maximum'] },
   'media.too_large': { code: 'app.media.too_large', params: ['limit_bytes'] },
   'whiteboards.convert_file_too_large': { code: 'app.whiteboards.convert_file_too_large', params: ['maximum'] },
+  'whiteboards.convert_too_large': { code: 'app.whiteboards.convert_too_large', params: ['maximum'] },
 };
 
 /** Refusals whose parameters are counts: written as the reader's locale writes numbers (7,412; 7.412). */
 const IN_COUNTS: Readonly<Record<string, readonly string[]>> = {
   'whiteboards.convert_too_many_elements': ['found', 'room', 'maximum'],
   'whiteboards.convert_too_many_files': ['found', 'maximum'],
+  'whiteboards.convert_too_many_parts': ['maximum'],
   'whiteboards.convert_table_too_large': ['rows', 'cols', 'max_rows', 'max_cols'],
 };
 

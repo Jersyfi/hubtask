@@ -17046,7 +17046,8 @@
   "whiteboards.convert_table_too_large": "Diese Werte ergeben eine Tabelle mit {rows} Zeilen und {cols} Spalten; eine Tabelle fasst höchstens {max_rows} Zeilen und {max_cols} Spalten. Lies sie stattdessen als Notizen ein.",
   "whiteboards.convert_timeout": "Das Einlesen dieser Datei dauerte länger als {seconds} Sekunden und wurde abgebrochen.",
   "whiteboards.convert_too_deep": "Diese Datei ist tiefer als {maximum} Ebenen verschachtelt.",
-  "whiteboards.convert_too_large": "Diese Datei enthält oder entpackt zu mehr, als ein Whiteboard lesen kann, und wird nicht gelesen.",
+  "whiteboards.convert_too_large": "Diese Datei oder ein Teil davon ergibt entpackt mehr als {maximum}; sie wird nicht gelesen.",
+  "whiteboards.convert_too_many_parts": "Diese Datei besteht aus mehr als {maximum} Teilen, mehr als ein Whiteboard lesen kann; sie wird nicht gelesen.",
   "whiteboards.convert_too_many_elements": "Diese Datei ergibt {found} Objekte; das Whiteboard hat Platz für {room}.",
   "whiteboards.convert_too_many_files": "Diese Datei bringt {found} Bilder und Dateien mit; das Whiteboard hat Platz für {maximum}.",
   "whiteboards.element_align_unknown": "Die Ausrichtung eines Objekts kennt das Board nicht.",
@@ -17341,5 +17342,6 @@
   "app.whiteboards.import_report_unknown_element_left_out": "{count, plural, one {# Objekt einer Art, die das Board nicht kennt.} other {# Objekte von Arten, die das Board nicht kennt.}}",
   "app.whiteboards.import_report_data_left_out": "{count, plural, one {# eigene Attribute oder Schlagworte eines Objekts.} other {# eigene Attribute oder Schlagworte von Objekten.}}",
   "app.whiteboards.import_report_pdf_pages_left_out": "{count, plural, one {# PDF kommt als seine Karte; seine Seiten legt das Board selbst ab.} other {# PDFs kommen als ihre Karten; ihre Seiten legt das Board selbst ab.}}",
-  "app.whiteboards.convert_file_too_large": "Eine Datei zum Importieren darf höchstens {maximum} groß sein."
+  "app.whiteboards.convert_file_too_large": "Eine Datei zum Importieren darf höchstens {maximum} groß sein.",
+  "app.whiteboards.convert_too_large": "Diese Datei oder ein Teil davon ergibt entpackt mehr als {maximum}; sie wird nicht gelesen."
 }

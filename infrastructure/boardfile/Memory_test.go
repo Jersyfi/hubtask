@@ -149,7 +149,7 @@ func TestAnArchiveOfTooManyEntriesIsRefusedBeforeItsDirectoryIsRead(t *testing.T
 				t.Fatalf("archive/zip reads %d entries; the case needs more than the bound", len(read.File))
 			}
 			total, got := allocated(source(tc.content))
-			if got == nil || got.DetailCode != "whiteboards.convert_too_large" || got.Params["maximum"] != strconv.Itoa(domain.MaxZipEntries) {
+			if got == nil || got.DetailCode != "whiteboards.convert_too_many_parts" || got.Params["maximum"] != strconv.Itoa(domain.MaxZipEntries) {
 				t.Fatalf("answered %v", got)
 			}
 			if limit := uint64(1 << 20); total > limit {
@@ -438,7 +438,7 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 		shape{"JSON Canvas: files an edge names, read twice", alone(numberedJSON(`{"edges":[{"fromNode":"f1","toNode":"f2"}],"nodes":[`, `{"id":"f%d","type":"file"}`, `]}`)), ""},
 		shape{"JSON Canvas: unknown nodes of distinct types", alone(numberedJSON(canvas, `{"type":"t%d"}`, `]}`)), ""},
 		shape{"tldraw: bindings of distinct arrows", alone(numberedJSON(tldraw, `{"typeName":"binding","type":"arrow","fromId":"%d","props":{"terminal":"end"}}`, `]}`)), tooMany},
-		shape{"tldraw: assets", alone(numberedJSON(tldraw, `{"typeName":"asset","id":"%d"}`, `]}`)), tooLarge},
+		shape{"tldraw: assets", alone(numberedJSON(tldraw, `{"typeName":"asset","id":"%d"}`, `]}`)), "whiteboards.convert_too_many_parts"},
 		shape{"tldraw: pages", alone(numberedJSON(tldraw, `{"typeName":"page","id":"%d"}`, `]}`)), tooMany},
 		shape{"JSON Canvas: edges", alone(sized(canvas+`],"edges":[`, `{}`, `]}`)), tooMany},
 		shape{"JSON Canvas: a note's words", alone(sized(canvas+`{"type":"text","text":"`, `ab`, `"}]}`)), ""},
@@ -497,7 +497,7 @@ func TestEveryXMLReaderStaysWithinItsMemory(t *testing.T) {
 			if withinParts(x.content(most), false) != nil {
 				holdsItsMemory(t, source(x.content(mostLetThrough(x.content, most))), 0, x.code)
 				total, got := allocated(source(x.content(most)))
-				if got == nil || got.DetailCode != "whiteboards.convert_too_large" || total > 1<<20 {
+				if got == nil || got.DetailCode != "whiteboards.convert_too_many_parts" || total > 1<<20 {
 					t.Errorf("at %d MiB answered %v after allocating %d KiB; want a refusal before it is read", most>>20, got, total>>10)
 				}
 				return

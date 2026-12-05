@@ -173,7 +173,7 @@ func TestTldrawKeepsEachKindApart(t *testing.T) {
 	}{
 		{"pages", numbered(`{"typeName":"page","id":"page:%d"},`, domain.MaxElements), "whiteboards.convert_too_many_elements", "found", domain.MaxElements + 1},
 		{"arrows bound", numbered(`{"typeName":"binding","type":"arrow","fromId":"shape:%d"},`, 2*domain.MaxElements+1), "whiteboards.convert_too_many_elements", "found", 2*domain.MaxElements + 1},
-		{"assets", numbered(`{"typeName":"asset","id":"asset:%d"},`, 2*domain.MaxElements+1), "whiteboards.convert_too_large", "maximum", 2 * domain.MaxElements},
+		{"assets", numbered(`{"typeName":"asset","id":"asset:%d"},`, 2*domain.MaxElements+1), "whiteboards.convert_too_many_parts", "maximum", 2 * domain.MaxElements},
 	} {
 		t.Run(tc.name+" past the bound", func(t *testing.T) {
 			got := refusal(t, source([]byte(head+tc.records+shape+`]}`)))

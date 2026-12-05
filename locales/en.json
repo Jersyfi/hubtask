@@ -17046,7 +17046,8 @@
   "whiteboards.convert_table_too_large": "These values make a table of {rows} rows and {cols} columns; a table holds at most {max_rows} rows and {max_cols} columns. Bring them in as notes instead.",
   "whiteboards.convert_timeout": "Reading this file took longer than {seconds} seconds and was stopped.",
   "whiteboards.convert_too_deep": "This file is nested more than {maximum} levels deep.",
-  "whiteboards.convert_too_large": "This file holds or unpacks to more than a whiteboard can read, so it is not read.",
+  "whiteboards.convert_too_large": "This file, or a part of it, comes to more than {maximum} once unpacked, so it is not read.",
+  "whiteboards.convert_too_many_parts": "This file is made of more than {maximum} parts, more than a whiteboard can read, so it is not read.",
   "whiteboards.convert_too_many_elements": "This file makes {found} objects; the whiteboard has room for {room}.",
   "whiteboards.convert_too_many_files": "This file carries {found} pictures and files; the whiteboard has room for {maximum}.",
   "whiteboards.element_align_unknown": "An object's alignment is not one the board knows.",
@@ -17341,5 +17342,6 @@
   "app.whiteboards.import_report_unknown_element_left_out": "{count, plural, one {# object of a kind the board does not know.} other {# objects of kinds the board does not know.}}",
   "app.whiteboards.import_report_data_left_out": "{count, plural, one {# object's own attributes or tags.} other {# objects' own attributes or tags.}}",
   "app.whiteboards.import_report_pdf_pages_left_out": "{count, plural, one {# PDF is brought in as its card; its pages are placed by the board itself.} other {# PDFs are brought in as their cards; their pages are placed by the board itself.}}",
-  "app.whiteboards.convert_file_too_large": "A file to bring in may be at most {maximum}."
+  "app.whiteboards.convert_file_too_large": "A file to bring in may be at most {maximum}.",
+  "app.whiteboards.convert_too_large": "This file, or a part of it, comes to more than {maximum} once unpacked, so it is not read."
 }

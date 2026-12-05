@@ -192,7 +192,7 @@ func TestAPackageOfTooManyEntriesIsRefused(t *testing.T) {
 	for i := range domain.MaxPackageEntries {
 		entries[fmt.Sprintf("extra/%d", i)] = nil
 	}
-	if got := refusal(t, source(pack(t, `{"format":"hubtask.whiteboard","version":2,"elements":[]}`, entries))); got.DetailCode != "whiteboards.convert_too_large" {
+	if got := refusal(t, source(pack(t, `{"format":"hubtask.whiteboard","version":2,"elements":[]}`, entries))); got.DetailCode != "whiteboards.convert_too_many_parts" {
 		t.Fatalf("got %v", got)
 	}
 }
@@ -639,7 +639,7 @@ func TestAnXMLDocumentPastItsPartsIsRefusedBeforeItIsRead(t *testing.T) {
 			named := source([]byte(tc.content))
 			named.Format = tc.format
 			total, got := allocated(named)
-			if got == nil || got.DetailCode != "whiteboards.convert_too_large" || got.Params["maximum"] != strconv.Itoa(tc.maximum) {
+			if got == nil || got.DetailCode != "whiteboards.convert_too_many_parts" || got.Params["maximum"] != strconv.Itoa(tc.maximum) {
 				t.Fatalf("answered %v", got)
 			}
 			if limit := uint64(1 << 20); total > limit {

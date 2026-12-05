@@ -151,16 +151,16 @@ func (b *xmlBudget) take(data []byte, root bool) error {
 			var attributes int
 			attributes, end = startTag(rest)
 			if attributes > domain.MaxXMLAttributes {
-				return domain.ConvertTooLarge(domain.MaxXMLAttributes)
+				return domain.ConvertTooManyParts(domain.MaxXMLAttributes)
 			}
 			elements, parts, element = elements+1, parts+attributes, true
 		}
 		parts++
 		if elements > b.elements {
-			return domain.ConvertTooLarge(domain.MaxXMLElements)
+			return domain.ConvertTooManyParts(domain.MaxXMLElements)
 		}
 		if parts > b.parts {
-			return domain.ConvertTooLarge(domain.MaxXMLParts)
+			return domain.ConvertTooManyParts(domain.MaxXMLParts)
 		}
 		if end < 0 || (root && element) {
 			return nil
@@ -359,7 +359,7 @@ func xmlRoot(data []byte) (string, error) {
 // opened, and nothing is written to a disk.
 func openZip(data []byte, format domain.Format) (*zip.Reader, error) {
 	if listed(data) > domain.MaxZipEntries {
-		return nil, domain.ConvertTooLarge(domain.MaxZipEntries)
+		return nil, domain.ConvertTooManyParts(domain.MaxZipEntries)
 	}
 	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil && !errors.Is(err, zip.ErrInsecurePath) {
