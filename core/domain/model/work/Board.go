@@ -58,14 +58,38 @@ type Board struct {
 	Level string
 }
 
+// ModeOf answers an entry's level here: a workflow wins, then the columns - which only an entry on
+// the board level stands in (§3.5a) -, else a list.
+func (b Board) ModeOf(item WorkItem, workflowRuns bool) StateMode {
+	columns := 0
+	if b.Carries(item) {
+		columns = len(b.Columns)
+	}
+	return StateModeOf(item.Type, workflowRuns, columns)
+}
+
+// TypeModeOf answers the level of a type of shape standing on levels (Offered.LevelsOfType): the
+// columns are its states only where one of them is the board level.
+func (b Board) TypeModeOf(shape ItemType, levels []string, workflowRuns bool) StateMode {
+	columns := 0
+	if slices.Contains(levels, b.levelKey()) {
+		columns = len(b.Columns)
+	}
+	return StateModeOf(shape, workflowRuns, columns)
+}
+
+// levelKey is the board level's key, the system task's where it stores none.
+func (b Board) levelKey() string {
+	if b.Level == "" {
+		return SystemLevelKey(ItemTask)
+	}
+	return b.Level
+}
+
 // Carries reports whether an entry stands in the columns: an entry on the board level, which is
 // of shape TASK, so the column stored on it keeps the stored CHECK (D-9).
 func (b Board) Carries(item WorkItem) bool {
-	level := b.Level
-	if level == "" {
-		level = SystemLevelKey(ItemTask)
-	}
-	return item.Type == ItemTask && item.EffectiveLevel() == level
+	return item.Type == ItemTask && item.EffectiveLevel() == b.levelKey()
 }
 
 // Column answers a live column by identifier.

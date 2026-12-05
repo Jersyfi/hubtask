@@ -139,6 +139,10 @@ func TestATypeOnAnOwnLevelAnswersItsLevel(t *testing.T) {
 			"task": domain.StateModeNone, "deliverable": domain.StateModeNone,
 			"risk": domain.StateModeWorkflow, "raid_item": domain.StateModeNone,
 		}},
+		{"columns hold the board level's types alone", true, map[string]domain.StateMode{
+			"task": domain.StateModeColumns, "deliverable": domain.StateModeColumns,
+			"risk": domain.StateModeWorkflow, "raid_item": domain.StateModeNone,
+		}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -531,3 +531,32 @@ func TestTheStepsAnswerTheColumnsWithoutAWorkflow(t *testing.T) {
 		t.Errorf("a board answered %s, columns %+v, standing in %s", answer.StateMode, answer.Columns, answer.Column)
 	}
 }
+
+// §3.5a: an entry off the board level stands in no column - its steps answer no columns, and
+// completing it, or a status under a workflow, leaves it without one (UC-WRK-05 check 11).
+func TestAnEntryOffTheBoardLevelStandsInNoColumn(t *testing.T) {
+	h := newCompletionHarness(domain.CompletionManual)
+	board := &buckets{stored: map[shared.ID]domain.Bucket{}}
+	threeColumnBoard(board)
+	h.writer.Boards = Boards{Buckets: board, Statuses: &mapping{rows: []domain.ColumnStatus{{BucketID: doneColumn, Status: "done"}}}}
+	task := h.items.stored[taskID]
+	task.Level = "log_entry"
+	h.items.stored[taskID] = task
+
+	answer, err := ListEntrySteps{Completion: h.writer}.Execute(t.Context(), actorFixture(), taskID)
+	if err != nil || answer.StateMode != domain.StateModeNone || len(answer.Columns) != 0 {
+		t.Fatalf("an entry off the board level answered %s with %d columns: %v", answer.StateMode, len(answer.Columns), err)
+	}
+	if _, err := (CompleteWorkItem{Completion: h.writer}).Execute(t.Context(), actorFixture(), CompletionCommand{ItemID: taskID}); err != nil {
+		t.Fatalf("completing: %v", err)
+	}
+	if got := lastCompletion(t, h.items); !got.BucketID.IsZero() {
+		t.Errorf("completing put it into %s", got.BucketID)
+	}
+	statused := task
+	statused.Status = "done"
+	coupled, err := h.writer.Boards.couple(t.Context(), task, statused, accountID, now)
+	if err != nil || !coupled.BucketID.IsZero() {
+		t.Errorf("a status put it into %q: %v", coupled.BucketID, err)
+	}
+}

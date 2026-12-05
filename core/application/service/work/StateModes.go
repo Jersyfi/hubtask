@@ -50,12 +50,16 @@ func (s StateModes) Of(ctx context.Context, collection domain.Container) (domain
 	}
 	modes := make(map[string]domain.StateMode, len(types))
 	var task domain.StateMode
-	for _, entryType := range types {
+	for _, placed := range types {
+		entryType := placed.EntryType
 		key, runs := domain.ResolveWorkflow(schemes, collection.ID, collection.ParentID, entryType.Key)
 		if runs {
 			_, runs = workflows.Find(key)
 		}
 		mode := domain.StateModeOf(entryType.Level, runs, len(board.Columns))
+		if placed.levels != nil {
+			mode = board.TypeModeOf(entryType.Level, placed.levels, runs)
+		}
 		modes[entryType.Key] = mode
 		if entryType.Level == domain.ItemTask && (task == "" || entryType.Key == domain.SystemEntryTypeKey(domain.ItemTask)) {
 			task = mode
@@ -67,10 +71,17 @@ func (s StateModes) Of(ctx context.Context, collection domain.Container) (domain
 	return task, modes, nil
 }
 
+// placedType is an offered type and the ladder levels it may stand on; nil where the build reads
+// no structure, and every level of its shape offers it.
+type placedType struct {
+	domain.EntryType
+	levels []string
+}
+
 // offered is the live types usable in the collection's hub that its structure offers on any level
 // of their shape - a level of the workspace's own as much as the system level; a level the
 // structure leaves open offers every one.
-func (s StateModes) offered(ctx context.Context, collection domain.Container) ([]domain.EntryType, error) {
+func (s StateModes) offered(ctx context.Context, collection domain.Container) ([]placedType, error) {
 	var rows []domain.EntryType
 	if s.EntryTypes != nil {
 		var err error
@@ -87,15 +98,18 @@ func (s StateModes) offered(ctx context.Context, collection domain.Container) ([
 		}
 		offered = &read
 	}
-	var types []domain.EntryType
+	var types []placedType
 	for _, entryType := range all {
 		if entryType.IsArchived() {
 			continue
 		}
-		if offered != nil && len(offered.LevelsOfType(entryType.Level, entryType.Key)) == 0 {
-			continue
+		placed := placedType{EntryType: entryType}
+		if offered != nil {
+			if placed.levels = offered.LevelsOfType(entryType.Level, entryType.Key); len(placed.levels) == 0 {
+				continue
+			}
 		}
-		types = append(types, entryType)
+		types = append(types, placed)
 	}
 	return types, nil
 }

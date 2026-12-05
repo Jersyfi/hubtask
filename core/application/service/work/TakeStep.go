@@ -434,7 +434,8 @@ func (h ListEntrySteps) Execute(ctx context.Context, actor appshared.ActorContex
 	return out, err
 }
 
-// columns answers the level of an entry without a workflow, and at L1 the columns as its states.
+// columns answers the level of an entry without a workflow, and at L1 the columns as its states -
+// none for an entry off the board level (§3.5a).
 func (h ListEntrySteps) columns(ctx context.Context, collection domain.Container, subject domain.WorkItem, out *EntrySteps) error {
 	out.StateMode = domain.StateModeNone
 	if !h.Completion.Boards.Wired() {
@@ -444,7 +445,7 @@ func (h ListEntrySteps) columns(ctx context.Context, collection domain.Container
 	if err != nil {
 		return err
 	}
-	if out.StateMode = domain.StateModeOf(subject.Type, false, len(board.Columns)); out.StateMode == domain.StateModeColumns {
+	if out.StateMode = board.ModeOf(subject, false); out.StateMode == domain.StateModeColumns {
 		out.Columns, out.Column = board.Columns, board.ColumnOfEntry(subject)
 	}
 	return nil

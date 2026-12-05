@@ -541,3 +541,39 @@ func TestTheColumnsCarryTheBoardLevelAlone(t *testing.T) {
 		t.Error("a board without a level does not carry the system task")
 	}
 }
+
+// §3.5a: only an entry on the board level stands in the columns; one off it is a list unless a
+// workflow runs for it, and so is a type that stands on no board level.
+func TestTheColumnsAreTheStatesOfTheBoardLevelAlone(t *testing.T) {
+	board := threeColumns()
+	board.Level = "phase"
+	cases := []struct {
+		name     string
+		item     WorkItem
+		levels   []string
+		workflow bool
+		want     StateMode
+	}{
+		{"on the board level", WorkItem{Type: ItemTask, Level: "phase"}, []string{"phase"}, false, StateModeColumns},
+		{"off the board level", WorkItem{Type: ItemTask, Level: "log_entry"}, []string{"log_entry"}, false, StateModeNone},
+		{"off the board level under a workflow", WorkItem{Type: ItemTask, Level: "log_entry"}, []string{"log_entry"}, true, StateModeWorkflow},
+		{"the system task off a board of another level", WorkItem{Type: ItemTask}, []string{"task"}, false, StateModeNone},
+		{"a work package", WorkItem{Type: ItemWorkPackage}, []string{"work_package"}, false, StateModeNone},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := board.ModeOf(c.item, c.workflow); got != c.want {
+				t.Errorf("the entry is %s, want %s", got, c.want)
+			}
+			if got := board.TypeModeOf(c.item.Type, c.levels, c.workflow); got != c.want {
+				t.Errorf("the type is %s, want %s", got, c.want)
+			}
+		})
+	}
+	if got := (Board{}).TypeModeOf(ItemTask, []string{"task"}, false); got != StateModeNone {
+		t.Errorf("a board without columns answers %s", got)
+	}
+	if got := threeColumns().TypeModeOf(ItemTask, []string{"task", "log_entry"}, false); got != StateModeColumns {
+		t.Errorf("a type also on the system board level answers %s", got)
+	}
+}

@@ -66,7 +66,8 @@ func (b Boards) Level(ctx context.Context, collectionID shared.ID) (string, erro
 }
 
 // couple answers after with its column agreeing: under a workflow - the entry carries a status -
-// the column showing the status, none for *Ohne Spalte*; without one Board.Coupled.
+// the column showing the status, none for *Ohne Spalte*; without one Board.Coupled. An entry off
+// the board level stands in no column (§3.5a).
 func (b Boards) couple(ctx context.Context, before, after domain.WorkItem, by shared.ID, at time.Time) (domain.WorkItem, error) {
 	if !b.Wired() || after.Type != domain.ItemTask {
 		return after, nil
@@ -75,7 +76,7 @@ func (b Boards) couple(ctx context.Context, before, after domain.WorkItem, by sh
 	if err != nil {
 		return domain.WorkItem{}, err
 	}
-	if len(board.Columns) == 0 {
+	if len(board.Columns) == 0 || !board.Carries(after) {
 		return after, nil
 	}
 	if after.Status != "" {
