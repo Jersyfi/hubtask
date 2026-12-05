@@ -21,12 +21,12 @@ import { serve } from './serve.mjs';
 
 const WORKBENCH = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'design-system', 'dist', 'workbench');
 
-async function withStory(story, walk) {
+async function withStory(story, walk, context = {}) {
   assert.ok(existsSync(join(WORKBENCH, 'index.html')), 'no built workbench: run `make workbench-build` first');
   const server = await serve(WORKBENCH, { headers: { 'content-security-policy': "style-src 'self'" } });
   const browser = await chromium.launch().catch(async (error) => { await server.close(); throw error; });
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, ...context });
     await page.goto(`${server.origin}/?story=${story}`);
     await walk(page);
   } finally {
@@ -154,3 +154,25 @@ test('chromium: filter chips stand one height per size; one of them moves with t
     assert.equal(await group.getByRole('radio', { checked: true }).count(), 1);
   });
 });
+
+/** The inset rings of a box shadow, outermost first: each one's spread in pixels and its colour. */
+const insets = (shadow) => [...shadow.matchAll(/(rgba?\([^)]*\)) 0px 0px 0px ([\d.]+)px inset/g)].map(([, colour, spread]) => ({ colour, spread: Number(spread) }));
+
+test('chromium: a chosen radio keeps its whole dot under focus, at md and at sm', { timeout: 2 * 60_000 }, async () => {
+  await withStory('wave-1-forms-radio--states', async (page) => {
+    for (const size of ['md', 'sm']) {
+      const chosen = page.getByRole('group', { name: `Repeat (${size})` }).getByRole('radio', { checked: true });
+      const rest = insets((await pictureOf(chosen)).inset);
+      await chosen.focus();
+      assert.ok(await chosen.evaluate((node) => node.matches(':focus-visible')));
+      await settled(page);
+      const focused = insets((await pictureOf(chosen)).inset);
+      const accent = focused.at(-1);
+      const surface = focused.length > 1 ? focused[0].spread : 0;
+      assert.equal(accent.colour, rest[0].colour, `${size}: the dot is not the accent under focus`);
+      assert.equal(accent.spread - surface, rest[0].spread, `${size}: the dot is ${accent.spread - surface}px under focus, ${rest[0].spread}px at rest`);
+      await page.locator('body').focus();
+    }
+  });
+});
+

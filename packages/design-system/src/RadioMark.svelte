@@ -67,8 +67,8 @@
   :global([data-check-host]:hover:not([aria-disabled='true'], :disabled)) .radio-mark:not([data-on]) { border-color: var(--accent-primary); }
 
   /* Rule 5, as a field's: the ring's own border takes the focus colour, no ring a gap outside it;
-     chosen, a ring of the surface parts the border from the dot. The transparent outline draws
-     nothing until forced colours paint it. */
+     chosen, a ring of the surface parts the border from the dot, and the dot keeps its whole
+     width inside it. The transparent outline draws nothing until forced colours paint it. */
   :global([data-check-host]:focus-visible) + .radio-mark,
   :global([data-check-host]:focus-visible) .radio-mark {
     outline: var(--bw-ring) solid transparent;
@@ -78,7 +78,7 @@
 
   :global([data-check-host]:focus-visible) + .radio-mark[data-on],
   :global([data-check-host]:focus-visible) .radio-mark[data-on] {
-    box-shadow: inset 0 0 0 var(--bw-thick) var(--bg-surface), inset 0 0 0 var(--fill) var(--accent-primary);
+    box-shadow: inset 0 0 0 var(--bw-thick) var(--bg-surface), inset 0 0 0 calc(var(--bw-thick) + var(--fill)) var(--accent-primary);
   }
 
   .radio-mark[data-unavailable] { background: var(--bg-surface-sunken); border-color: var(--border-subtle); }
