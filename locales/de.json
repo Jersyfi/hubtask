@@ -17036,6 +17036,7 @@
   "whiteboards.convert_busy": "Auf dem Server wird gerade eine andere Datei eingelesen. Versuche es in ein paar Sekunden noch einmal.",
   "whiteboards.convert_defect": "Diese Datei wurde gelesen, aber was daraus wurde, ist kein gültiges Whiteboard. Das ist ein Fehler dieser Installation, nicht der Datei.",
   "whiteboards.convert_file_malformed": "Diese Datei lässt sich in diesem Format nicht lesen: {format}.",
+  "whiteboards.convert_file_held": "Diese Datei wird noch auf Schadsoftware geprüft. Versuch es erneut, sobald sie freigegeben ist.",
   "whiteboards.convert_file_not_found": "Es gibt keinen solchen Upload von dir zum Einlesen.",
   "whiteboards.convert_file_too_large": "Eine Datei zum Einlesen darf höchstens {maximum} Bytes groß sein.",
   "whiteboards.convert_file_unsafe": "Diese Datei erklärt einen Dokumenttyp oder Entitäten; das wird aus Sicherheitsgründen nicht gelesen.",

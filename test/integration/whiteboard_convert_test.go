@@ -13,6 +13,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -328,6 +329,28 @@ func TestAConvertedPictureBelongsToTheCallersWorkspace(t *testing.T) {
 		usecase.Input{"hub_id": nextDoor.String(), "media_id": source.String()})
 	if shared.AsError(err).DetailCode != "whiteboards.convert_file_not_found" {
 		t.Errorf("converting the next door's upload answered %v, want convert_file_not_found", err)
+	}
+}
+
+// D-03: the caller's own upload the scanner still holds is answered 409 held against PostgreSQL,
+// and the same upload named by somebody else of the workspace still as not existing.
+func TestTheCallersHeldUploadIsAnsweredHeld(t *testing.T) {
+	ctx := context.Background()
+	world := newConvertWorld(ctx, t)
+	hub := hubIn(ctx, t, tenantA, authorA)
+	source := world.upload(ctx, t, tenantA, authorA, "IMPORT", "text/plain", []byte("one\ntwo"))
+	if _, err := adminPool(ctx, t).Exec(ctx, `UPDATE media_object SET status = 'PENDING_SCAN' WHERE id = $1`, source.String()); err != nil {
+		t.Fatal(err)
+	}
+	_, err := world.registry.Invoke(ctx, whiteboardservice.ConvertWhiteboardFileName, writer(tenantA, authorA),
+		usecase.Input{"hub_id": hub.String(), "media_id": source.String()})
+	if refusal := shared.AsError(err); refusal == nil || refusal.DetailCode != "whiteboards.convert_file_held" || !errors.Is(err, shared.ErrConflict) {
+		t.Errorf("the owner's held upload answered %v, want 409 convert_file_held", err)
+	}
+	_, err = world.registry.Invoke(ctx, whiteboardservice.ConvertWhiteboardFileName, writer(tenantA, authorB),
+		usecase.Input{"hub_id": hub.String(), "media_id": source.String()})
+	if shared.AsError(err).DetailCode != "whiteboards.convert_file_not_found" {
+		t.Errorf("another person naming it answered %v, want convert_file_not_found", err)
 	}
 }
 

@@ -5,6 +5,7 @@ package whiteboard
 
 import (
 	"context"
+	"errors"
 	"io"
 	"slices"
 	"strings"
@@ -152,6 +153,50 @@ func TestAConversionReadsNoUploadOfAnotherWorkspace(t *testing.T) {
 	}
 	if _, err := h.Execute(t.Context(), actor(anna), ConvertCommand{HubID: hub, MediaID: annasImport, Content: inline("a")}); detail(err) != "whiteboards.convert_source_missing" {
 		t.Fatalf("both: %v", err)
+	}
+}
+
+// oneUpload answers one upload of the given state for annasImport.
+type oneUpload struct {
+	convertUploads
+	object media.Object
+}
+
+func (u oneUpload) Find(ctx context.Context, id shared.ID) (media.Object, error) {
+	if id == annasImport {
+		return u.object, nil
+	}
+	return u.convertUploads.Find(ctx, id)
+}
+
+// D-03: the caller's own upload is answered by its state - held by the scanner 409 held, infected
+// and unscannable by the scan's own codes, staged but not sealed not found - and another person's,
+// in any state, as not existing (T-04).
+func TestTheCallersOwnUploadIsAnsweredByItsState(t *testing.T) {
+	for _, tc := range []struct {
+		status media.Status
+		code   string
+		is     error
+	}{
+		{media.StatusPendingScan, "whiteboards.convert_file_held", shared.ErrConflict},
+		{media.StatusInfected, "media.infected", nil},
+		{media.StatusUnscannable, "media.too_large_to_scan", nil},
+		{media.StatusPending, "whiteboards.convert_file_not_found", shared.ErrNotFound},
+	} {
+		t.Run(string(tc.status), func(t *testing.T) {
+			c := &converter{converted: notes(1)}
+			h, _, _, _ := converting(gate{}, c)
+			object := media.Object{ID: annasImport, Status: tc.status, Usage: media.UsageImport, CreatedBy: anna, StorageKey: "k/import"}
+			h.Studio.Media = oneUpload{object: object}
+			_, err := h.Execute(t.Context(), actor(anna), ConvertCommand{HubID: hub, MediaID: annasImport})
+			if detail(err) != tc.code || (tc.is != nil && !errors.Is(err, tc.is)) || len(c.seen) != 0 {
+				t.Errorf("the owner: %v, converted %d; want %s", err, len(c.seen), tc.code)
+			}
+			_, err = h.Execute(t.Context(), actor(bert), ConvertCommand{HubID: hub, MediaID: annasImport})
+			if detail(err) != "whiteboards.convert_file_not_found" {
+				t.Errorf("another person: %v; want not found", err)
+			}
+		})
 	}
 }
 

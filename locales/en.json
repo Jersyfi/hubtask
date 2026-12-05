@@ -17036,6 +17036,7 @@
   "whiteboards.convert_busy": "Another file is being read on the server. Try again in a few seconds.",
   "whiteboards.convert_defect": "This file was read, but what it made is not a valid board. This is a fault of this installation, not of the file.",
   "whiteboards.convert_file_malformed": "This file cannot be read in this format: {format}.",
+  "whiteboards.convert_file_held": "This file is still being checked for malicious content. Try again once it is cleared.",
   "whiteboards.convert_file_not_found": "There is no such upload of yours to read.",
   "whiteboards.convert_file_too_large": "A file to bring in may be at most {maximum} bytes.",
   "whiteboards.convert_file_unsafe": "This file declares a document type or entities, which are not read for safety.",

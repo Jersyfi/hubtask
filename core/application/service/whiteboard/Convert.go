@@ -230,15 +230,36 @@ func (h ConvertWhiteboardFile) read(ctx context.Context, actor appshared.ActorCo
 	if err != nil {
 		return nil, media.Object{}, err
 	}
-	if !cmd.MediaID.IsZero() && (object.CreatedBy != actor.AccountID || object.Status != media.StatusReady ||
-		object.DeletedAt != nil || (object.Usage != media.UsageImport && object.Usage != media.UsageAttachment)) {
-		// Another person's upload, or another workspace's, is answered as not existing (T-04).
-		return nil, media.Object{}, fileNotFound()
+	if !cmd.MediaID.IsZero() {
+		if err := usable(object, actor); err != nil {
+			return nil, media.Object{}, err
+		}
 	}
 	if !cmd.MediaID.IsZero() && object.ByteSize > h.MaxUploadBytes {
 		return nil, media.Object{}, fileTooLarge(h.MaxUploadBytes)
 	}
 	return board, object, nil
+}
+
+// usable answers whether the caller may convert the upload. Another person's upload, or another
+// workspace's, is answered as not existing in any state (T-04); the caller's own is answered by its
+// state, which the caller may read anyway (ReadMedia).
+func usable(object media.Object, actor appshared.ActorContext) error {
+	if object.CreatedBy != actor.AccountID || object.DeletedAt != nil ||
+		(object.Usage != media.UsageImport && object.Usage != media.UsageAttachment) {
+		return fileNotFound()
+	}
+	switch object.Status {
+	case media.StatusReady:
+		return nil
+	case media.StatusPendingScan:
+		return shared.ErrConflict.WithDetail("whiteboards.convert_file_held")
+	case media.StatusInfected:
+		return media.Infected()
+	case media.StatusUnscannable:
+		return media.TooLargeToScan()
+	}
+	return fileNotFound()
 }
 
 func fileNotFound() error {

@@ -75,6 +75,41 @@ func TestImportingAWhiteboardUploadsConvertsAndMakesTheBoard(t *testing.T) {
 	}
 }
 
+// D-03: an upload the installation's scanner still holds is answered 409; hubctl says so by its
+// code's sentence and makes no board.
+func TestImportingAHeldFileSaysItIsHeld(t *testing.T) {
+	var stub *installation
+	created := false
+	stub = serve(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == APIPath+mediaPath:
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"id":"` + mediaID + `","status":"PENDING","usage":"IMPORT","content_type":"text/xml","size":5,"ref_count":0,
+			  "created_at":"2026-08-25T10:00:00Z","created_by":"` + mediaID + `",
+			  "upload":{"method":"PUT","url":"/api/v1/media/` + mediaID + `:content?token=abc","expires_at":"2026-08-25T11:00:00Z"}}`))
+		case r.Method == http.MethodPut:
+			w.WriteHeader(http.StatusNoContent)
+		case strings.HasSuffix(r.URL.Path, ":confirm"):
+			_, _ = w.Write([]byte(`{}`))
+		case strings.HasSuffix(r.URL.Path, "/whiteboards:convert"):
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`{"type":"about:blank","title":"Conflict","status":409,"code":"conflict","detail_code":"whiteboards.convert_file_held"}`))
+		default:
+			created = true
+		}
+	})
+	file := filepath.Join(t.TempDir(), "reading.opml")
+	if err := os.WriteFile(file, []byte("<opml/>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errOut := invokeAgainst(t, stub, signedIn(stub), "", "whiteboard", "import", file, "--hub", itemID)
+	if code == exitOK || created || !strings.Contains(errOut, "still being checked") {
+		t.Fatalf("exit %d, a board made %v: %s", code, created, errOut)
+	}
+}
+
 func TestImportingAWhiteboardNeedsTheHub(t *testing.T) {
 	stub := serveJSON(t, http.StatusOK, `{}`)
 	code, _, errOut := invokeAgainst(t, stub, signedIn(stub), "", "whiteboard", "import", "board.json")
