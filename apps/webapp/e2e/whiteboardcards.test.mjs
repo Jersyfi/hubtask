@@ -508,6 +508,50 @@ test('chromium: cards past the first hundred read nothing until resolved, a fail
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a failed read of cards is said once until a later read resolves them, then its message closes; a read that fails after the board was left says nothing (specification-client §8.7)', async (t) => {
+  const browser = await sharedChromium(t);
+  const many = Array.from({ length: 112 }, (_, at) => `01a0e2e0-0000-7000-8000-0000000d${String(at).padStart(4, '0')}`);
+  const elements = many.map((id, at) => ({ id: `c${at}`, kind: 'CARD', x: (at % 14) * 300, y: Math.floor(at / 14) * 150, width: 260, height: 112, target: { kind: 'ENTRY', id } }));
+  const RATE_LIMITED = { status: 429, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'rate_limited', status: 429, code: 'rate_limited' } };
+  const targets = many.map((id, at) => entryTarget(id, `TAMA-${at + 100}`, `Entry ${at}`));
+  {
+    // The second request, of the twelve past the first hundred, fails.
+    const held = [];
+    const resolving = (route, refs) => refs.length < 100 && held.length === 0 && held.push(route) > 0;
+    const { page, context, failures, canvas } = await open(browser, { elements, targets, resolving });
+    t.after(() => context.close());
+    await page.waitForFunction(() => document.querySelectorAll('[role="application"] g.card .open-key').length === 100, null, { timeout: 15_000 });
+    await held[0].fulfill(RATE_LIMITED);
+    const said = page.locator('.toast').filter({ hasText: 'The cards could not be read' });
+    await said.waitFor({ timeout: 10_000 });
+    // An entry put asks for the cards still without words with it: they resolve, and the message closes.
+    await page.getByRole('button', { name: 'Insert' }).click();
+    await page.getByRole('menuitem', { name: /^Entry/u }).click();
+    const dialog = page.getByRole('dialog', { name: 'Put entries' });
+    await dialog.getByRole('textbox', { name: 'Find an entry' }).fill('tiles');
+    await dialog.getByRole('checkbox', { name: ITEMS[0].title }).check();
+    await dialog.getByRole('button', { name: 'Put 1 entry' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('[role="application"] g.card .open-key').length >= 112, null, { timeout: 15_000 });
+    await said.waitFor({ state: 'detached', timeout: 5_000 });
+    assert.deepEqual(failures, []);
+  }
+  {
+    // The first request is held; the board is left; then it fails.
+    const held = [];
+    const resolving = (route) => held.length === 0 && held.push(route) > 0;
+    const { page, context, failures } = await open(browser, { elements, targets, resolving, writable: false });
+    t.after(() => context.close());
+    await page.waitForFunction(() => document.querySelectorAll('[role="application"] g.card[data-card-reach="pending"]').length === 112, null, { timeout: 15_000 });
+    await page.getByRole('button', { name: 'Back to the boards' }).click();
+    await page.getByRole('application').waitFor({ state: 'detached', timeout: 10_000 });
+    await held[0].fulfill(RATE_LIMITED);
+    // Two frames for the answer to be handled.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    assert.equal(await page.locator('.toast').filter({ hasText: 'The cards could not be read' }).count(), 0, 'a read that failed after the board was left is said on another screen');
+    assert.deepEqual(failures, []);
+  }
+});
+
 test('chromium: a card not resolved yet draws its kind\'s glyph and quiet bars where its words will stand (specification-client §8.7)', async (t) => {
   const browser = await sharedChromium(t);
   const held = [];

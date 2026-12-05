@@ -156,6 +156,37 @@ export function cardStatus(
 }
 
 /**
+ * The cards a failed read left without words: one message says so while any of them waits, and
+ * closes once each of them was resolved.
+ */
+export class UnresolvedCards {
+  #ids = new Set<string>();
+  #isSaid = false;
+
+  /** Notes a failed read; true where the message is to be said now. */
+  failed(ids: readonly string[]): boolean {
+    for (const id of ids) this.#ids.add(id.toLowerCase());
+    if (this.#isSaid) return false;
+    this.#isSaid = true;
+    return true;
+  }
+
+  /** Notes cards resolved; true where the message is to close now. */
+  resolved(ids: readonly string[]): boolean {
+    for (const id of ids) this.#ids.delete(id.toLowerCase());
+    if (!this.#isSaid || this.#ids.size > 0) return false;
+    this.#isSaid = false;
+    return true;
+  }
+
+  /** The message closed otherwise: *Try again* asks again, or the board was left. */
+  reset(): void {
+    this.#ids.clear();
+    this.#isSaid = false;
+  }
+}
+
+/**
  * Which references a board has asked for: a change of the set asks only for those not asked yet,
  * and forgets those no longer named, so one coming back is asked again.
  */

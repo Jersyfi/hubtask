@@ -62,7 +62,7 @@ import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
-import { AskedReferences, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
+import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
@@ -357,8 +357,11 @@ export class BoardStore {
   /** Whether the stage took its opening view: the cards in it are resolved first, so they wait for it. */
   isOpened = $state(false);
   readonly #asked = new AskedReferences();
-  /** The toast that says the cards' read failed: said once, however many requests failed. */
+  /** The toast that says the cards' read failed: one while any card it names waits, however many requests failed. */
   #resolveFailed: ToastHandle | undefined;
+  readonly #unresolved = new UnresolvedCards();
+  /** The board was left: an answer that arrives later changes nothing and says nothing. */
+  #isLeft = false;
   /** Rises with each choice of a version or of *Now*: a version's late answer is dropped. */
   #looks = 0;
 
@@ -667,6 +670,8 @@ export class BoardStore {
       this.connection = undefined;
       this.#leaveLooking();
       this.scene.destroy();
+      this.#isLeft = true;
+      this.#closeResolveFailed();
     };
   }
 
@@ -1198,8 +1203,8 @@ export class BoardStore {
   /**
    * Resolves the cards not asked for yet, those in the view first, a request of a hundred after the
    * other. What was resolved stays until its new answer arrives: a card that is still named never
-   * reads as out of reach in between - after *Back to now* above all. A failed request is said once,
-   * with *Try again*; its cards stay without words, never "not available".
+   * reads as out of reach in between - after *Back to now* above all. A failed request is said by one
+   * message, with *Try again*, until its cards resolve; its cards stay without words, never "not available".
    */
   async resolveCards(refs: readonly { kind: CardTarget['kind']; id: string }[]): Promise<void> {
     const fresh = this.#asked.take(refs);
@@ -1207,21 +1212,29 @@ export class BoardStore {
     const { view } = this;
     const seen = { left: view.x, top: view.y, right: view.x + view.width / view.zoom, bottom: view.y + view.height / view.zoom };
     await resolveAll(visibleFirst(fresh, this.elements, chipEntries, seen), (targets) => {
+      if (this.#isLeft) return;
       const next = new Map(this.cards);
       for (const target of targets) next.set(target.id.toLowerCase(), target);
       this.cards = next;
       this.namesEpoch += 1;
-      this.#resolveFailed = undefined;
+      if (this.#unresolved.resolved(targets.map((target) => target.id))) this.#closeResolveFailed();
       accounts.resolve(targets.map((target) => target.assignee_id));
     }, undefined, (chunk, error) => {
+      if (this.#isLeft) return;
       this.#asked.forget(chunk.map((each) => each.id));
-      if (this.#resolveFailed) return;
+      if (!this.#unresolved.failed(chunk.map((each) => each.id))) return;
       this.#resolveFailed = toast.show({
         text: t('app.whiteboards.cards_failed', { reason: renderProblem(error as never, messages).message }),
         tone: 'danger',
-        action: { label: t('app.retry'), run: () => { this.#resolveFailed = undefined; void this.resolveCards(this.references()); } },
+        action: { label: t('app.retry'), run: () => { this.#closeResolveFailed(); if (!this.#isLeft) void this.resolveCards(this.references()); } },
       });
     });
+  }
+
+  #closeResolveFailed(): void {
+    this.#unresolved.reset();
+    this.#resolveFailed?.dismiss();
+    this.#resolveFailed = undefined;
   }
 
   /** The name at a note's foot: the first word of its maker's, as the board says people. */

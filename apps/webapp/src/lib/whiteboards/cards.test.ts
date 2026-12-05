@@ -8,7 +8,7 @@ import type { Element } from '@hubtask/whiteboard';
 
 import { inChunks } from '../data/links.ts';
 
-import { AskedReferences, cardOfPaste, cardPath, cardReferences, cardState, cardStatus, dependencyRowState, entryPath, joinedEntries, titleLines, visibleFirst } from './cards.ts';
+import { AskedReferences, UnresolvedCards, cardOfPaste, cardPath, cardReferences, cardState, cardStatus, dependencyRowState, entryPath, joinedEntries, titleLines, visibleFirst } from './cards.ts';
 
 const ORIGIN = 'https://acme.example.org';
 const ID = '01a0e2e0-0000-7000-8000-00000000AB01';
@@ -140,4 +140,17 @@ test('*Make it a dependency* is offered where the reader may, waits or says it c
   assert.equal(dependencyRowState(undefined, true, true), 'unchecked');
   assert.equal(dependencyRowState(false, false, true), 'refused', 'a row drawn in this opening moves away');
   assert.equal(dependencyRowState(false, false, false), undefined, 'a row the reader may never use is drawn');
+});
+
+test('a failed read of cards is said by one message while any of its cards waits, closed once all are resolved (specification-client §8.7)', () => {
+  const unresolved = new UnresolvedCards();
+  assert.equal(unresolved.failed(['A', 'b']), true, 'the first failure is not said');
+  assert.equal(unresolved.resolved(['c']), false, 'another chunk resolved closes the message');
+  assert.equal(unresolved.failed(['d']), false, 'a second failure is said twice');
+  assert.equal(unresolved.resolved(['a', 'b']), false, 'the message closes while a card it names waits');
+  assert.equal(unresolved.resolved(['D']), true, 'the message stays once every card resolved');
+  assert.equal(unresolved.failed(['e']), true, 'a failure after the message closed is not said');
+  unresolved.reset();
+  assert.equal(unresolved.resolved([]), false);
+  assert.equal(unresolved.failed(['e']), true, 'a failure after *Try again* is not said');
 });
