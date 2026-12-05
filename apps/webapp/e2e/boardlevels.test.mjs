@@ -463,6 +463,30 @@ for (const { level, reason, into, columns, columnless } of [
   });
 }
 
+// The board scrolls sideways, and its last item is Create column: focused at the scroller's end,
+// its focus ring stands whole inside the scroller rather than cut by its edge.
+test('chromium: Create column, focused at the end of a board that scrolls sideways, shows its whole focus ring', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context } = await at(browser, 'COLUMNS', { view: 'Board', width: 700 });
+  t.after(() => context.close());
+  const create = page.getByRole('button', { name: 'Create column', exact: true });
+  await create.waitFor({ timeout: 15_000 });
+  await create.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  const measured = await create.evaluate((element) => {
+    const board = element.closest('.board');
+    board.scrollLeft = board.scrollWidth;
+    const style = getComputedStyle(element);
+    const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const box = element.getBoundingClientRect();
+    const edge = board.getBoundingClientRect().left + board.clientLeft + board.clientWidth;
+    return { scrolls: board.scrollWidth > board.clientWidth, focused: element.matches(':focus-visible'), ringEnd: box.right + ring, edge };
+  });
+  assert.ok(measured.scrolls && measured.focused, `the board scrolls and the button shows focus: ${JSON.stringify(measured)}`);
+  assert.ok(measured.ringEnd <= measured.edge + 0.5, `the focus ring ends inside the scroller: ${JSON.stringify(measured)}`);
+});
+
 // UC-FLW-03 check 8: a drop several steps reach offers them and writes nothing until one is chosen.
 test('chromium: L2 - a drop several steps reach asks which, and sends the one chosen', async (t) => {
   const browser = await sharedChromium(t);

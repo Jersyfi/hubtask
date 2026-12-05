@@ -1958,6 +1958,8 @@
   }
   .add-column:hover { border-color: var(--accent-primary); color: var(--text-brand); }
   .add-column:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  /* The board's last item: room past its end for the focus ring, which the scroller would cut. */
+  .add-column { margin-inline-end: calc(var(--bw-ring) + var(--sp-025)); }
 
   /* The board that takes the rest of the page is its one scroller both ways, so what sticks sticks
      to it and never has to know the app bar's height. In lanes a column keeps the board column's
