@@ -127,9 +127,9 @@ test('chromium: L1 - a task row shows the mark and its column chip; a column is 
   const mark = row.getByRole('checkbox', { name: `Mark ${ITEMS[0].title} as done` });
   assert.equal(await mark.count(), 1, 'the mark beside the column chip');
   await chip.click();
-  const choices = await page.getByRole('menuitem').allTextContents();
+  const choices = await page.getByRole('menuitemradio').allTextContents();
   assert.deepEqual(choices.map((each) => each.trim()), BUCKETS.map((bucket) => bucket.name));
-  await page.getByRole('menuitem', { name: BUCKETS[2].name }).click();
+  await page.getByRole('menuitemradio', { name: BUCKETS[2].name }).click();
   await page.waitForTimeout(300);
   const move = written.find((each) => each.method === 'PATCH' && each.path === `/items/${ITEMS[0].id}`);
   assert.equal(move?.body?.bucket_id, BUCKETS[2].id);
@@ -174,8 +174,8 @@ test('chromium: L1 - ↓ on a row\'s or a card\'s mark opens the column menu; at
   await page.keyboard.press('ArrowDown');
   const menu = page.getByRole('menu');
   await menu.waitFor({ timeout: 5_000 });
-  assert.deepEqual((await menu.getByRole('menuitem').allTextContents()).map((each) => each.trim()), BUCKETS.map((bucket) => bucket.name));
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'menuitem', 'the focus is not in the menu');
+  assert.deepEqual((await menu.getByRole('menuitemradio').allTextContents()).map((each) => each.trim()), BUCKETS.map((bucket) => bucket.name));
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'menuitemradio', 'the focus is not in the menu');
   await page.keyboard.press('Escape');
   assert.equal(await mark.evaluate((node) => node === document.activeElement), true, 'Escape did not give the focus back to the mark');
 
@@ -314,7 +314,7 @@ for (const level of ['COLUMNS', 'WORKFLOW']) {
     await chip.click();
     const sheet = page.getByRole('dialog');
     await sheet.waitFor({ timeout: 5_000 });
-    const choices = (await sheet.getByRole('menuitem').allTextContents()).map((each) => each.trim());
+    const choices = (await sheet.getByRole(level === 'COLUMNS' ? 'menuitemradio' : 'menuitem').allTextContents()).map((each) => each.trim());
     assert.deepEqual(choices, level === 'COLUMNS' ? BUCKETS.map((bucket) => bucket.name) : ['Start', 'Ask for review'], 'the sheet does not hold the choices');
   });
 }

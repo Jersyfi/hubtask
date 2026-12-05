@@ -25,7 +25,8 @@
   const { item, chip, disabledReason, onfailure }: Props = $props();
 
   const menuItems = $derived<MenuItem[]>(
-    chip.choices.map((choice) => ({ id: choice.id, label: choice.label, kind: 'radio' as const, checked: choice.isCurrent })),
+    // A column is where the entry stands, one of them chosen; a workflow's step is an act.
+    chip.choices.map((choice) => ({ id: choice.id, label: choice.label, ...(choice.id.startsWith('column:') ? { kind: 'radio' as const, checked: choice.isCurrent } : {}) })),
   );
 
   let menu = $state<{ open: (index?: number) => void } | undefined>(undefined);
