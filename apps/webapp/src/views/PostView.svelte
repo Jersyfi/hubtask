@@ -167,6 +167,7 @@
       <FilterChips
         label={t('app.posts.with_template')}
         size="sm"
+        isAction
         chips={POST_TEMPLATES.map((each) => ({ id: each.id, label: t(`app.posts.template_${each.id}`) }))}
         selected={post.template ? [post.template] : []}
         onchange={([id]) => { const chosen = POST_TEMPLATES.find((each) => each.id === id); if (chosen) void start(startOf(chosen.id), chosen.id); }}

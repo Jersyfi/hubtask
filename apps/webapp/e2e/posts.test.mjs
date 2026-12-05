@@ -253,14 +253,21 @@ test('a writer writes a post from a template and schedules it, or publishes one 
     // The post's own four templates, as chips over its empty words.
     const chips = page.locator('[data-post-templates]');
     await chips.waitFor({ timeout: 15_000 });
-    const templates = chips.getByRole('radiogroup', { name: 'With a template:' });
-    assert.deepEqual(await templates.getByRole('radio').evaluateAll((each) => each.map((chip) => chip.dataset.chip)),
+    // A press writes, so the chips are buttons: walking them with the arrows writes nothing.
+    const templates = chips.getByRole('group', { name: 'With a template:' });
+    assert.deepEqual(await templates.getByRole('button').evaluateAll((each) => each.map((chip) => chip.dataset.chip)),
       ['ANNOUNCEMENT', 'RELEASE_NOTE', 'MONTHLY_REVIEW', 'WELCOME']);
-    await templates.getByRole('radio', { name: 'Release note' }).click();
+    await templates.getByRole('button', { name: 'Announcement' }).focus();
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft']) await page.keyboard.press(key);
+    await page.keyboard.press('Tab');
+    assert.equal(await templates.getByRole('button', { name: 'Release note' }).evaluate((chip) => chip === document.activeElement), true, 'Tab walks the templates');
+    assert.equal(sentTo(written, 'PATCH', `/pages/${id(50)}`).length + sentTo(written, 'PUT', `/posts/${id(50)}`).length, 0, 'an arrow wrote');
+    await page.keyboard.press('Enter');
     const [words] = await sent(page, written, 'PATCH', `/pages/${id(50)}`);
     assert.match(words.body.body, /^## New\n/u, 'the release note starts the words');
     const [kind] = await sent(page, written, 'PUT', `/posts/${id(50)}`);
     assert.equal(kind.body.template, 'RELEASE_NOTE');
+    assert.equal(await templates.getByRole('button', { name: 'Release note' }).getAttribute('aria-pressed'), 'true');
 
     // Scheduled for Monday at nine, featured: no publishing now.
     await page.locator('[data-post-publish-open]').click();
