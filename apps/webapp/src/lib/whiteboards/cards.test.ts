@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { cardOfPaste, cardPath, cardReferences, entryPath, joinedEntries, visibleFirst } from './cards.ts';
+import { cardOfPaste, cardPath, cardReferences, entryPath, joinedEntries, titleLines, visibleFirst } from './cards.ts';
 
 const ORIGIN = 'https://acme.example.org';
 const ID = '01a0e2e0-0000-7000-8000-00000000AB01';
@@ -79,4 +79,19 @@ test('an entry\'s role is read along its hub, found from its collection where th
   assert.deepEqual(entryPath({ hub_id: 'h', collection_id: 'c' }, hubOf), { hubId: 'h', collectionId: 'c' });
   assert.equal(entryPath({ collection_id: 'unknown' }, hubOf), undefined);
   assert.equal(entryPath({}, hubOf), undefined);
+});
+
+test("a card's title stands in the lines its kind holds, cut between words, the last line ended with an ellipsis", () => {
+  // Ten board units a character: a line of 100 holds ten.
+  const measure = { epoch: 0, width: (text: string) => [...text].length * 10 };
+  const font = { size: 14 };
+  assert.deepEqual(titleLines('Handbuch', 100, 1, font, measure), ['Handbuch']);
+  assert.deepEqual(titleLines('Handbuch für neue Leute', 100, 1, font, measure), ['Handbuch…']);
+  assert.deepEqual(titleLines('Anmeldefluss mit Passkey', 100, 1, font, measure), ['Anmeldefl…']);
+  assert.deepEqual(titleLines('UI-Tests in Quarantäne', 100, 2, font, measure), ['UI-Tests', 'in…']);
+  assert.deepEqual(titleLines('Lokale Tests', 100, 2, font, measure), ['Lokale', 'Tests']);
+  // A word wider than a line is cut where it stands, and nothing after it is drawn.
+  assert.deepEqual(titleLines('Quarantänelauf heute', 100, 2, font, measure), ['Quarantän…']);
+  for (const row of titleLines('ein sehr langer Titel einer Karte auf dem Board', 100, 2, font, measure)) assert.ok(measure.width(row) <= 100, row);
+  assert.deepEqual(titleLines('', 100, 1, font, measure), []);
 });

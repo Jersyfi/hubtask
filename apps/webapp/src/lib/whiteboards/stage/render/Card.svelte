@@ -5,11 +5,12 @@
   // tick; a page's icon and title; a board's glyph, title and how many objects it holds - what
   // `references:resolve` answers, and nothing more (`specification-client.md` §8.7).
   import { DrawnIcon, tokenLength } from '@hubtask/design-system/components';
-  import { lines, outlinePath, type Element } from '@hubtask/whiteboard';
+  import { outlinePath, type Element } from '@hubtask/whiteboard';
 
   import { initialsOf } from '../../../data/grants.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
-  import { cardKind, cardPath } from '../../cards.ts';
+  import { cardKind, cardPath, titleLines } from '../../cards.ts';
+  import { measurer } from '../measure.ts';
 
   import type { RenderContext } from './context.ts';
 
@@ -23,6 +24,7 @@
 </script>
 
 <g class="card" class:chosen={ctx.chosen.has(e.id)} class:done={target?.completed} data-card-kind={kind.toLowerCase()} data-id={e.id}>
+  {#if target?.available && target.title}<title>{target.title}</title>{/if}
   <path d={outlinePath(e)} />
   {#if target?.available && kind !== 'ENTRY'}
     <!-- A page's or a board's card: its tile, its title, and for a board how many objects it holds. -->
@@ -33,7 +35,7 @@
     {:else}
       <g transform={`translate(${e.x + 12 + tile / 2} ${e.y + 14 + tile / 2})`} class={`card-glyph ${kind === 'PAGE' ? 'pages' : 'boards'}`}><DrawnIcon name={kind === 'PAGE' ? 'book-open' : 'frame'} side="--fs-100" /></g>
     {/if}
-    {#each lines(target.title ?? '', e.width - 24 - tile - 12 - glyph - 8, 14).slice(0, 1) as row, i (i)}
+    {#each titleLines(target.title ?? '', e.width - 24 - tile - 12 - glyph - 8, 1, { size: 14, bold: true }, measurer) as row, i (i)}
       <text x={e.x + 20 + tile} y={e.y + 31} class="words title">{row}</text>
     {/each}
     {#if kind === 'WHITEBOARD'}
@@ -57,7 +59,7 @@
       onclick={(event) => { event.preventDefault(); ctx.openCard(e); }}
       aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}
     ><text x={e.x + 12} y={e.y + 24} class="key open-key">{target.key ?? '↗'}</text></a>{:else}<text x={e.x + 12} y={e.y + 24} class="key">{target.key ?? ''}</text>{/if}
-    {#each lines(target.title ?? '', e.width - 36, 14).slice(0, Math.max(1, Math.floor((e.height - 76) / 18))) as row, i (i)}
+    {#each titleLines(target.title ?? '', e.width - 36, Math.floor((e.height - 76) / 18), { size: 14 }, measurer) as row, i (i)}
       <text x={e.x + 12} y={e.y + 48 + i * 18} class="words">{row}</text>
     {/each}
     {#if target.assignee_id}

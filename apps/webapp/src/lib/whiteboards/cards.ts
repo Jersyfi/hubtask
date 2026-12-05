@@ -8,7 +8,7 @@
  */
 
 import { parseAddress } from '@hubtask/editor';
-import { box, type Box, type Element } from '@hubtask/whiteboard';
+import { box, type Box, type Element, type FontKey, type Measurer } from '@hubtask/whiteboard';
 
 export type CardKind = 'ENTRY' | 'PAGE' | 'WHITEBOARD';
 
@@ -62,6 +62,36 @@ export const CARD_SIZES: Readonly<Record<CardKind, { width: number; height: numb
   PAGE: { width: 260, height: 52 },
   WHITEBOARD: { width: 260, height: 76 },
 };
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/**
+ * A card's title in the lines its kind holds, measured as the board measures words: broken between
+ * words, the last line ended with an ellipsis where the title goes on. The whole title is the
+ * card's `<title>`; nothing is drawn outside the card.
+ */
+export function titleLines(title: string, width: number, most: number, font: FontKey, measure: Measurer): string[] {
+  const fits = (text: string) => measure.width(text, font) <= width;
+  const rows: string[] = [];
+  let line = '';
+  for (const word of title.split(/\s+/u)) {
+    if (!word) continue;
+    const longer = line ? `${line} ${word}` : word;
+    if (!line || fits(longer)) line = longer;
+    else {
+      rows.push(line);
+      line = word;
+    }
+  }
+  if (line) rows.push(line);
+  const kept = rows.slice(0, Math.max(1, most));
+  const wide = kept.findIndex((row) => !fits(row));
+  if (wide < 0 && rows.length <= kept.length) return kept;
+  const last = wide < 0 ? kept.length - 1 : wide;
+  const parts = [...graphemes.segment(kept[last] ?? '')].map((each) => each.segment);
+  while (parts.length > 0 && !fits(`${parts.join('').trimEnd()}…`)) parts.pop();
+  return [...kept.slice(0, last), `${parts.join('').trimEnd()}…`];
+}
 
 /** The kind a card names; a card saved before pages and boards could be names an entry. */
 export const cardKind = (e: Element): CardKind => (e.target?.kind === 'PAGE' || e.target?.kind === 'WHITEBOARD' ? e.target.kind : 'ENTRY');

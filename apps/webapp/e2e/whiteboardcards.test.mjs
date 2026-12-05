@@ -158,6 +158,28 @@ test('chromium: a page\'s card shows its title and a board\'s its title and how 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a long title stands in the lines its card holds, the last ended with an ellipsis, and whole in the card\'s title (UC-CNV-02 check 10)', async (t) => {
+  const browser = await sharedChromium(t);
+  const long = 'Handbook for everyone who joins the platform team this autumn';
+  const entryLong = 'Move every flaky interface test of the sign-in flow to the quarantine run before the release';
+  const targets = [{ ...TARGETS[0], title: long }, { ...TARGETS[1], title: long }, entryTarget(START, 'TAMA-31', entryLong)];
+  const elements = [...CARDS, { id: 'e1', kind: 'CARD', x: 0, y: 120, width: 260, height: 112, target: { kind: 'ENTRY', id: START } }];
+  const { context, failures, canvas } = await open(browser, { elements, targets });
+  t.after(() => context.close());
+  await canvas.locator('g.card[data-id=b1] text.count').waitFor({ timeout: 10_000 });
+  for (const [id, most] of [['p1', 1], ['b1', 1], ['e1', 2]]) {
+    const card = canvas.locator(`g.card[data-id=${id}]`);
+    const rows = await card.locator('text.words').allTextContents();
+    assert.equal(rows.length, most, `card ${id} draws ${rows.length} lines of its title`);
+    assert.match(rows.at(-1), /…$/u, `card ${id} cuts its title without an ellipsis`);
+    // Every line inside the card's box.
+    const [outline, words] = [await card.locator('path').first().boundingBox(), await card.locator('text.words').evaluateAll((all) => all.map((each) => each.getBoundingClientRect().right))];
+    for (const right of words) assert.ok(right <= outline.x + outline.width, `card ${id} draws words outside its box`);
+    assert.equal(await card.locator(':scope > title').textContent(), id === 'e1' ? entryLong : long);
+  }
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: *Page or whiteboard* in *Insert* puts a page\'s card; a Hubtask address pasted alone becomes its card (UC-CNV-02 checks 10 and 11)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
