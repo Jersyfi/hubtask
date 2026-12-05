@@ -105,7 +105,9 @@ test('a head\'s next step is the Button of its size, no local type of its own (B
 test('a sheet\'s list of actions is a menu of menu items, the arrows moving among them', () => {
   const sheet = source('Sheet.svelte');
   assert.match(sheet, /<ul class="items" role="menu" aria-labelledby=\{titleId\} onkeydown=\{moveAmongItems\}[ >]/);
-  assert.match(sheet, /<li role="none">\s*<button\s*type="button"\s*role="menuitem"/);
+  assert.match(sheet, /<li role="none">\s*<button\s*type="button"\s*role=\{menuItemRole\(item\)\}/);
+  // A choice is heard as one: the role by its kind (overlay.ts), shared by the anchored menu.
+  assert.match(source('overlay.ts'), /item\.kind === 'radio' \? 'menuitemradio' : item\.kind === 'checkbox' \? 'menuitemcheckbox' : 'menuitem'/);
   for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) assert.match(sheet, new RegExp(`event\\.key === '${key}'`));
 });
 

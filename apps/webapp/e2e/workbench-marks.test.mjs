@@ -5,7 +5,8 @@
 // workbench under the product's `style-src 'self'`. A Checkbox's box and a Radio's ring are as tall
 // as a Switch's track at md and the space step under it at sm, whole boxes; focus turns the
 // picture's own edge into the focus colour, from the input and from a row that hosts it; a
-// RadioItem group across a table's rows walks with the arrows. Chromium only.
+// RadioItem group across a table's rows walks with the arrows; a Menu's choices are heard as
+// radio and checkbox items, a checkbox item leaving the menu open. Chromium only.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -107,5 +108,30 @@ test('chromium: one radio group across a table\'s rows walks with the arrows; an
     assert.equal(await radios.nth(3).evaluate((node) => node === document.activeElement), true);
     assert.equal(await radios.nth(3).isChecked(), false, 'the unavailable row was chosen');
     assert.equal(await radios.nth(2).isChecked(), true);
+  });
+});
+
+test('chromium: a menu\'s choices are radio and checkbox items, checked, and a checkbox item leaves the menu open', { timeout: 2 * 60_000 }, async () => {
+  await withStory('wave-1-overlays-menu--checkable', async (page) => {
+    await page.getByRole('button', { name: 'Order' }).click();
+    const order = page.getByRole('menu', { name: 'Order' });
+    await order.waitFor();
+    assert.equal(await order.getByRole('menuitemradio').count(), 4);
+    assert.equal(await order.getByRole('menuitemradio', { name: 'Your order', checked: true }).count(), 1);
+    await order.getByRole('menuitemradio', { name: 'By name' }).click();
+    await order.waitFor({ state: 'detached' });
+
+    await page.getByRole('button', { name: 'Labels' }).click();
+    const labels = page.getByRole('menu', { name: 'Labels shown' });
+    await labels.waitFor();
+    await labels.getByRole('menuitemcheckbox', { name: 'Design' }).click();
+    assert.ok(await labels.isVisible(), 'a checkbox item closed the menu');
+    assert.equal(await labels.getByRole('menuitemcheckbox', { name: 'Design', checked: true }).count(), 1);
+    // The mark stands at the item's end: after its label in the reading direction.
+    const [label, mark] = await labels.getByRole('menuitemcheckbox', { name: 'Design' }).evaluate((item) =>
+      [item.querySelector('.label').getBoundingClientRect().right, item.querySelector('.check').getBoundingClientRect().left]);
+    assert.ok(mark > label, 'the mark does not stand after the label');
+    await page.keyboard.press('Escape');
+    assert.match(await page.locator('.host').innerText(), /Order: name · Labels: bug, design/);
   });
 });

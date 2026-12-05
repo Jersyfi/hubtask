@@ -208,7 +208,7 @@ export { watchScrollbars } from './scrollbars.ts';
 export { escapeHandler, focusFirst, focusReturn, focusables, rovingIndex, typeAheadIndex } from './focus.ts';
 export { arrive, arrivals, enter, flip, isMotionReduced, leave, reveal } from './motion.ts';
 
-export { openOverlay, type MenuItem, type OverlayOptions } from './overlay.ts';
+export { menuItemRole, openOverlay, type MenuItem, type OverlayOptions } from './overlay.ts';
 
 export {
   DRAG_THRESHOLD_PX,

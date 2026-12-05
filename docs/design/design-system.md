@@ -366,7 +366,10 @@ proportion between theirs. Under a thumb its target is `layout.target` tall and 
 Three modules sit under the overlays: `anchor.ts` positions them (§6), `focus.ts` is the keyboard
 arithmetic, and `overlay.ts` is what opening a layer means, written once so `Menu` and `Popover`
 cannot disagree about what dismisses them. Focus is trapped in a `Dialog` and returned to the
-trigger on close; a `Menu` is operable with arrows, `Home`, `End` and type-ahead, and is as wide as
+trigger on close; a `Menu`'s item is an act or, with `kind`, a choice - `radio` one of its kind
+(`menuitemradio`, a tick at the end of the chosen one), `checkbox` on or off (`menuitemcheckbox`, a
+small `CheckMark` at the end, and the menu stays open after a press so a second is ticked at once),
+each `aria-checked`; a locked choice keeps its ⓘ before its mark, and a phone's sheet draws the same; a `Menu` is operable with arrows, `Home`, `End` and type-ahead, and is as wide as
 its longest item up to `layout.menu.max`, never wider than the window: a longer item or heading
 wraps inside it, so a menu never scrolls sideways; `Escape` closes one
 layer at a time, which is why `Dialog` refuses the platform's `cancel` and asks the register; a

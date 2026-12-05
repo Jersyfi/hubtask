@@ -77,4 +77,20 @@ export interface MenuItem {
   readonly isDestructive?: boolean;
   /** Draws a divider above this item. A group of related actions, not decoration. */
   readonly hasSeparatorBefore?: boolean;
+  /**
+   * A choice rather than an act: `radio` is one of the items of that kind (the current order, a
+   * mode), `checkbox` one of several that are on or off (the labels shown, the columns). Each
+   * says `checked`, and its mark stands at the item's end: a tick for a radio, a box for a checkbox.
+   */
+  readonly kind?: 'radio' | 'checkbox';
+  /** Whether a `kind` item is chosen now. `aria-checked`, never only a colour. */
+  readonly checked?: boolean;
 }
+
+/** The role of an item, by its kind: a plain act, or a choice a reader hears as checked or not. */
+export function menuItemRole(item: MenuItem): 'menuitem' | 'menuitemradio' | 'menuitemcheckbox' {
+  return item.kind === 'radio' ? 'menuitemradio' : item.kind === 'checkbox' ? 'menuitemcheckbox' : 'menuitem';
+}
+
+/** Every row of a menu, whatever its kind: what the arrows walk. */
+export const MENU_ROWS = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]';

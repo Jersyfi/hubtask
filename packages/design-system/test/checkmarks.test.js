@@ -75,6 +75,19 @@ test('RadioItem: one radio of a group across rows - the caller\'s name and group
   assert.match(markup, /<Reason id=\{ownReasonId\}/);
 });
 
+test('Menu and its phone sheet: a choice is a menuitemradio or a menuitemcheckbox, checked, its mark at the end', () => {
+  const overlay = source('overlay.ts');
+  assert.match(overlay, /readonly kind\?: 'radio' \| 'checkbox';/);
+  for (const name of ['Menu.svelte', 'Sheet.svelte']) {
+    const text = source(name);
+    assert.match(text, /role=\{menuItemRole\(item\)\}/);
+    assert.match(text, /aria-checked=\{item\.kind \? item\.checked === true : undefined\}/);
+    assert.match(text, /\{#if item\.kind === 'checkbox'\}\s*<span class="check" aria-hidden="true"><CheckMark/);
+    assert.match(text, /if \(item\.kind === 'checkbox'\) \{\s*onselect\?\.\(item\.id\);\s*return;/, `${name} closes after a checkbox item`);
+    assert.match(text, /querySelectorAll<HTMLElement>\(MENU_ROWS\)/, `${name}'s arrows skip a checkable item`);
+  }
+});
+
 test('MultiSelect: an option of the open list draws the shared box and hosts it', () => {
   const markup = markupOf(source('MultiSelect.svelte'));
   assert.match(markup, /data-check-host=""\s*bind:this=\{rows\[option\.value\]\}\s*>\s*<span class="box"><CheckMark checked=\{isOn\} isUnavailable=\{isStuck\} \/><\/span>/);

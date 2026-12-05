@@ -12,7 +12,7 @@
   import type { MenuItem } from './overlay.ts';
   import { scrollEdges } from './scrollEdges.ts';
 
-  const { mode = 'actions' }: { mode?: 'actions' | 'long' | 'outside' | 'foot' | 'dialog' | 'edges' } = $props();
+  const { mode = 'actions' }: { mode?: 'actions' | 'long' | 'outside' | 'foot' | 'dialog' | 'edges' | 'checkable' } = $props();
 
   // What the application sets once in its language; a menu becomes a sheet on a phone only with it.
   $effect(() => {
@@ -57,6 +57,28 @@
     },
   ];
 
+  // Choices rather than acts: one order of several (radio), labels shown or not (checkbox). The
+  // menu of checkboxes stays open after a press, so a second is ticked without opening it again.
+  let order = $state('manual');
+  let shownLabels = $state<string[]>(['bug']);
+  const orders = [
+    { id: 'manual', label: 'Your order' },
+    { id: 'name', label: 'By name' },
+    { id: 'recent', label: 'Recently changed' },
+    { id: 'due', label: 'By due date', disabledReason: 'Only a collection with due dates can be ordered by them.' },
+  ];
+  const labelChoices = [
+    { id: 'bug', label: 'Bug' },
+    { id: 'design', label: 'Design' },
+    { id: 'later', label: 'Later' },
+    { id: 'locked', label: 'Security', disabledReason: 'Your workspace shows this label to everybody.' },
+  ];
+  const orderItems: MenuItem[] = $derived(orders.map((item) => ({ ...item, kind: 'radio' as const, checked: order === item.id })));
+  const labelItems: MenuItem[] = $derived(labelChoices.map((item) => ({ ...item, kind: 'checkbox' as const, checked: shownLabels.includes(item.id) || item.id === 'locked' })));
+  function toggleLabel(id: string) {
+    shownLabels = shownLabels.includes(id) ? shownLabels.filter((each) => each !== id) : [...shownLabels, id];
+  }
+
   // Named apart: inside the dialog, `actions` is its foot.
   const stepItems = actions;
 
@@ -85,7 +107,23 @@
   }
 </script>
 
-{#if mode === 'edges'}
+{#if mode === 'checkable'}
+  <Stack gap="200">
+    <Inline gap="150" align="center">
+      <Menu label="Order" items={orderItems} onselect={(id) => (order = id)}>
+        {#snippet trigger(props)}
+          <Button iconEnd="chevron-down" {...props}>Order</Button>
+        {/snippet}
+      </Menu>
+      <Menu label="Labels shown" items={labelItems} onselect={toggleLabel}>
+        {#snippet trigger(props)}
+          <Button iconEnd="chevron-down" {...props}>Labels</Button>
+        {/snippet}
+      </Menu>
+    </Inline>
+    <p>Order: {order} · Labels: {shownLabels.join(', ') || 'none'}</p>
+  </Stack>
+{:else if mode === 'edges'}
   <!-- The four states of the scroll shades, each list held where it is scrolled to: a shade only at
        an edge with more beyond it. Scroll any of them and the shades follow. -->
   <div class="edges">

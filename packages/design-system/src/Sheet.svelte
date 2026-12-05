@@ -14,6 +14,7 @@
   // closes the sheet; with `grabLabel` the grabber is also a button that closes it.
   import { untrack, type Snippet } from 'svelte';
 
+  import CheckMark from './CheckMark.svelte';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import Reason from './_Reason.svelte';
@@ -21,7 +22,7 @@
   import { escapeHandler, focusReturn } from './focus.ts';
   import { layers, type DismissibleLayer } from './layers.ts';
   import { closeName } from './media.ts';
-  import type { MenuItem } from './overlay.ts';
+  import { MENU_ROWS, menuItemRole, type MenuItem } from './overlay.ts';
   import { scrollEdges } from './scrollEdges.ts';
 
   interface Props {
@@ -100,6 +101,11 @@
 
   function choose(item: MenuItem) {
     if (item.disabledReason !== undefined) return;
+    // One of several on or off: the sheet stays, as the anchored menu does.
+    if (item.kind === 'checkbox') {
+      onselect?.(item.id);
+      return;
+    }
     close();
     onselect?.(item.id);
   }
@@ -116,7 +122,7 @@
     // A list of actions is a menu: focus starts on its first row, not on the grabber or the close
     // button, so the arrows move among the rows at once - never on a destructive one.
     if (untrack(() => (items?.length ?? 0) > 0)) {
-      const rows = [...sheet.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      const rows = [...sheet.querySelectorAll<HTMLElement>(MENU_ROWS)];
       (rows.find((row) => !row.hasAttribute('data-destructive') && row.getAttribute('aria-disabled') !== 'true') ?? rows[0])?.focus();
     }
     const handle = layers.open(untrack(() => layer), close);
@@ -133,7 +139,7 @@
 
   /** Up, Down, Home and End move among the action rows, the ends wrapping round. */
   function moveAmongItems(event: KeyboardEvent): void {
-    const rows = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    const rows = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(MENU_ROWS)];
     const at = rows.indexOf(document.activeElement as HTMLElement);
     const to = event.key === 'ArrowDown' ? (at + 1) % rows.length
       : event.key === 'ArrowUp' ? (at - 1 + rows.length) % rows.length
@@ -195,7 +201,8 @@
             <li role="none">
               <button
                 type="button"
-                role="menuitem"
+                role={menuItemRole(item)}
+                aria-checked={item.kind ? item.checked === true : undefined}
                 class="item"
                 data-destructive={item.isDestructive ? '' : undefined}
                 data-separated={item.hasSeparatorBefore ? '' : undefined}
@@ -210,6 +217,11 @@
                   {#if item.description}<span class="description" id={`${titleId}-${item.id}-description`}>{item.description}</span>{/if}
                 </span>
                 {#if locked}<span class="mark" data-reason-mark="" aria-hidden="true"><Icon name="info" size="sm" /></span>{/if}
+                {#if item.kind === 'checkbox'}
+                  <span class="check" aria-hidden="true"><CheckMark checked={item.checked === true} isUnavailable={locked} /></span>
+                {:else if item.kind === 'radio'}
+                  <span class="check" aria-hidden="true">{#if item.checked}<Icon name="check" size="sm" />{/if}</span>
+                {/if}
               </button>
             </li>
           {/each}
@@ -391,6 +403,8 @@
   .description { font-size: var(--fs-075); color: var(--text-secondary); }
   /* The ⓘ at the row's end: there is a reason, and a tap says it. */
   .mark { display: inline-flex; flex: none; color: var(--text-subtle); }
+  /* A choice's mark at the row's end, as in the anchored menu. */
+  .check { display: inline-grid; flex: none; place-items: center; min-inline-size: var(--fs-100); color: var(--text-brand); }
 
   .actions { display: flex; gap: var(--sp-150); margin-block-start: var(--sp-150); }
   .actions :global(> :last-child) { flex: 1; }

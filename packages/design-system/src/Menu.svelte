@@ -16,12 +16,13 @@
 
   import type { Snippet } from 'svelte';
 
+  import CheckMark from './CheckMark.svelte';
   import Icon from './Icon.svelte';
   import Reason from './_Reason.svelte';
   import Sheet from './Sheet.svelte';
   import { isCompactWidth, closeName } from './media.ts';
   import { focusReturn, rovingIndex, typeAheadIndex } from './focus.ts';
-  import { openOverlay, type MenuItem } from './overlay.ts';
+  import { MENU_ROWS, menuItemRole, openOverlay, type MenuItem } from './overlay.ts';
   import { scrollEdges } from './scrollEdges.ts';
   import type { Placement } from './anchor.ts';
 
@@ -137,6 +138,11 @@
 
   function select(item: MenuItem) {
     if (item.disabledReason !== undefined) return;
+    // One of several on or off: the menu stays, so a reader ticks a second without opening it again.
+    if (item.kind === 'checkbox') {
+      onselect?.(item.id);
+      return;
+    }
     // Closed before the action runs: what the action does may itself take focus, and a menu still
     // standing over it would be the thing that took it back.
     close();
@@ -160,7 +166,7 @@
   // places that change it, and four of them would eventually forget.
   $effect(() => {
     if (!isOpen || isSheet || !list || active < 0) return;
-    list.querySelectorAll<HTMLElement>('[role="menuitem"]')[active]?.focus();
+    list.querySelectorAll<HTMLElement>(MENU_ROWS)[active]?.focus();
   });
 
   $effect(() => {
@@ -207,7 +213,9 @@
       <button
         type="button"
         class="item"
-        role="menuitem"
+        role={menuItemRole(item)}
+        aria-checked={item.kind ? item.checked === true : undefined}
+        data-checkable={item.kind ? '' : undefined}
         data-destructive={item.isDestructive ? 'true' : undefined}
         tabindex={index === active ? 0 : -1}
         aria-disabled={locked ? 'true' : undefined}
@@ -219,6 +227,11 @@
         <span class="label">{item.label}</span>
         {#if locked}
           <span class="mark" data-reason-mark="" aria-hidden="true"><Icon name="info" size="sm" /></span>
+        {/if}
+        {#if item.kind === 'checkbox'}
+          <span class="check" aria-hidden="true"><CheckMark density="sm" checked={item.checked === true} isUnavailable={locked} /></span>
+        {:else if item.kind === 'radio'}
+          <span class="check" aria-hidden="true">{#if item.checked}<Icon name="check" size="sm" />{/if}</span>
         {/if}
         {#if item.description}<span id={`${id}-${item.id}-description`} class="description">{item.description}</span>{/if}
       </button>
@@ -377,6 +390,19 @@
     grid-row: 1;
     display: inline-flex;
     color: var(--text-subtle);
+  }
+
+  /* A choice's mark at the item's end, as a status menu's tick: a column of its own, so the ⓘ of a
+     locked choice stands before it and every label starts at one line. A radio's tick is the
+     brand's colour; an unticked radio keeps the room. */
+  .item[data-checkable] { grid-template-columns: auto 1fr auto auto; }
+  .check {
+    grid-column: 4;
+    grid-row: 1;
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--fs-100);
+    color: var(--text-brand);
   }
 
   /* Whole and wrapped, never cut: the words are what tells two such items apart. */
