@@ -103,6 +103,12 @@ test('the history lists the versions with person, time and name, and compares on
   assert.match(await versions.nth(2).innerText(), /Nov 4, 2026.*\n(Jérôme Winkel|Somebody in this workspace)/, 'time and person');
   assert.match(await versions.nth(2).innerText(), /Sent to legal/, 'a named version carries its name');
   assert.match(await history.innerText(), /Bringing one back adds a new version; nothing is lost\./);
+  // The page as it stands is a filled dot, which forced colours would wipe as a background: it
+  // keeps the text's colour there, apart from the list's.
+  await page.emulateMedia({ forcedColors: 'active' });
+  const [dot, list] = await Promise.all([history.locator('.now .mark'), history.locator('.versions')].map((each) => each.evaluate((node) => getComputedStyle(node).backgroundColor)));
+  assert.notEqual(dot, list, `the now dot vanishes in forced colours: ${dot}`);
+  await page.emulateMedia({ forcedColors: 'none' });
 
   // The version before the newest is compared at once, side by side, each drawn as the page draws
   // its text: the block that went out struck, the one that came in marked.

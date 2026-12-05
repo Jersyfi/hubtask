@@ -145,6 +145,10 @@
   .version { display: flex; gap: var(--sp-100); align-items: flex-start; padding-block: var(--density-row-block); padding-inline: var(--sp-100); }
   /* The page as it stands: a filled dot as large as a radio's ring, where the versions below are radios. */
   .mark { flex: none; box-sizing: border-box; inline-size: var(--layout-switch-height); block-size: var(--layout-switch-height); border-radius: var(--r-full); background: var(--accent-primary); }
+  /* Forced colours drop a background: the dot keeps the text's colour, as a chosen radio its own. */
+  @media (forced-colors: active) {
+    .mark { forced-color-adjust: none; background: CanvasText; }
+  }
   .what { display: grid; gap: var(--sp-025); justify-items: start; font-weight: var(--fw-regular); }
   .when { font-weight: var(--fw-semibold); }
   .who { color: var(--text-subtle); font-size: var(--fs-090); }
