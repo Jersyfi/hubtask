@@ -27,10 +27,24 @@
     return () => observer.disconnect();
   });
 
+  /** Where the focus stood when *Stop* took it: it goes back there when *Stop* goes. */
+  let before: HTMLElement | undefined;
   $effect(() => {
     if (presence.brought === 0) return;
-    void tick().then(() => { if (!isHeld(document.activeElement)) stop?.querySelector('button')?.focus({ preventScroll: true }); });
+    void tick().then(() => {
+      if (isHeld(document.activeElement)) return;
+      before = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : undefined;
+      stop?.querySelector('button')?.focus({ preventScroll: true });
+    });
   });
+  /** Stops following; the focus, which stood on *Stop*, goes back where it was, else to the board. */
+  function stopFollowing() {
+    const board = note?.closest('[data-board]')?.querySelector<HTMLElement>('[role=application]');
+    const back = before?.isConnected ? before : board;
+    before = undefined;
+    presence.following = undefined;
+    back?.focus({ preventScroll: true });
+  }
 
   /** Whether the focus stands where taking it would end what the person does: a field, a dialog, a menu. */
   function isHeld(active: Element | null): boolean {
@@ -43,7 +57,7 @@
   <CanvasIsland corner="top-center" class={['follow-bar', isAfterSession && 'after-session']} label={t('app.whiteboards.following_label')} bind:element={note} data-board-following>
     <Avatar name={presence.followed.name} size="sm" />
     <span class="words">{t('app.whiteboards.following_note', { name: firstName(presence.followed.name) })}</span>
-    <span class="stop" bind:this={stop}><Button size="sm" onclick={() => (presence.following = undefined)}>{t('app.whiteboards.follow_stop')}</Button></span>
+    <span class="stop" bind:this={stop}><Button size="sm" onclick={stopFollowing}>{t('app.whiteboards.follow_stop')}</Button></span>
   </CanvasIsland>
 {/if}
 

@@ -863,6 +863,8 @@ test('chromium: Bring everyone to me makes the others follow the caller, a reade
   // Stop, focused, ends following by a key.
   await reader.keyboard.press('Enter');
   await reader.locator('[data-board-following]').waitFor({ state: 'detached', timeout: 5_000 });
+  // The focus goes back to the board, not to the page's body.
+  assert.equal(await reader.evaluate(() => document.activeElement?.getAttribute('role')), 'application', 'after Stop the focus fell out of the board');
   // The participant leaves by moving their board.
   const there = await participant.getByRole('application').boundingBox();
   await participant.mouse.move(there.x + there.width / 2, there.y + there.height * 0.7);
