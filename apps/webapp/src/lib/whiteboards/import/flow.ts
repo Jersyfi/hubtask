@@ -59,6 +59,9 @@ export function uploadStatusOf(read: { status: 'ready'; data: { status: string }
   return 'PENDING_SCAN';
 }
 
+/** Whether a refusal is of the caller's own upload the installation's scanner still holds. */
+const isHeld = (error: unknown) => (error as { detailCode?: string } | undefined)?.detailCode === 'whiteboards.convert_file_held';
+
 /** The numbers of a file refused for making more objects than a board holds, read from its refusal. */
 export function tooManyOf(error: unknown): Failure['tooMany'] {
   const refusal = error as { detailCode?: string; params?: Readonly<Record<string, string>> } | undefined;
@@ -231,15 +234,8 @@ export class ImportFlow {
     try {
       if (!this.#upload) {
         this.#upload = await this.#host.upload(file, controller.signal, (sent, total) => { if (run === this.#run) this.#set({ sent, total }); });
-      } else if (this.#upload.status === 'PENDING_SCAN') {
-        this.#upload = { ...this.#upload, status: await this.#host.statusOf(this.#upload.id) };
       }
       if (run !== this.#run) return;
-      // A file the installation's scanner still holds cannot be read yet: said so, and tried again.
-      if (this.#upload.status === 'PENDING_SCAN') {
-        this.#set({ step: 'failed', failure: { text: this.#host.words.held, canRetry: true } });
-        return;
-      }
       this.#set({ phase: 'read' });
       const conversion = await this.#host.convert(this.#upload.id, this.state.valuesAs === 'TABLE' ? undefined : this.state.valuesAs, controller.signal);
       if (run !== this.#run) return;
@@ -249,13 +245,15 @@ export class ImportFlow {
       if (run !== this.#run || controller.signal.aborted) return;
       const before = this.#before;
       this.#before = undefined;
+      // A file the installation's scanner still holds cannot be read yet: said so, and tried again.
+      const failure = isHeld(error) ? { text: this.#host.words.held, canRetry: true } : this.#host.failure(error);
       // Values read again and refused: the preview they replaced stands, with the refusal said there.
-      if (before?.conversion) this.#set({ step: 'preview', ...before, failure: this.#host.failure(error) });
-      else this.#set({ step: 'failed', failure: this.#host.failure(error) });
+      if (before?.conversion) this.#set({ step: 'preview', ...before, failure });
+      else this.#set({ step: 'failed', failure });
     }
   }
 
-  /** *Try again*: a busy server's conversion, or a held file's state, asked again; the bytes are not sent again. */
+  /** *Try again*: a busy server's or a held file's conversion asked again; the bytes are not sent again. */
   retry(): void {
     if (!this.state.file) return;
     this.#set({ step: 'converting', phase: this.#upload ? 'read' : 'upload', failure: undefined });

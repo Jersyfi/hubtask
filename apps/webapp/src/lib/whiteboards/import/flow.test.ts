@@ -95,17 +95,26 @@ test('a busy server is said with Try again, which reads the upload again without
   assert.deepEqual(asked, ['upload flow.drawio', 'convert m1', 'convert m1']);
 });
 
-test('a file the scanner holds is said held, not read; Try again asks its state and reads it once cleared', async () => {
-  const { host, asked } = hostOf({ upload: async () => { asked.push('upload'); return { id: 'm1', status: 'PENDING_SCAN' }; } });
+test('a file the scanner holds is said held by its refusal; Try again converts it once cleared, without a second upload', async () => {
+  let cleared = false;
+  const { host, asked } = hostOf({
+    upload: async () => { asked.push('upload'); return { id: 'm1', status: 'PENDING_SCAN' }; },
+    convert: async (id) => {
+      asked.push(`convert ${id}`);
+      if (!cleared) throw Object.assign(new Error('conflict'), { status: 409, detailCode: 'whiteboards.convert_file_held' });
+      return conversion(3);
+    },
+  });
   const flow = new ImportFlow(host);
   flow.choose(file('board.json', 'application/json'));
   await settled();
   assert.deepEqual(flow.state.failure, { text: 'held', canRetry: true });
-  assert.deepEqual(asked, ['upload']);
+  assert.deepEqual(asked, ['upload', 'convert m1']);
+  cleared = true;
   flow.retry();
   await settled();
   assert.equal(flow.state.step, 'preview');
-  assert.deepEqual(asked, ['upload', 'status', 'convert m1']);
+  assert.deepEqual(asked, ['upload', 'convert m1', 'convert m1']);
 });
 
 test('a refusal of the server is the failed state with its words; Choose another file goes back to the file', async () => {
