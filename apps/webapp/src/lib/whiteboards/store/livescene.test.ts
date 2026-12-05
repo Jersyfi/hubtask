@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 
 import { culled, hit, type Element, type Viewport } from '@hubtask/whiteboard';
 
+import { beforeLive, coveredFor, savedCovers } from './cover.ts';
 import { LiveScene } from './livescene.ts';
 
 function seeded(seed: number): () => number {
@@ -107,6 +108,56 @@ test('before the live document arrives, a writer\'s board is the saved scene wit
   scene.arrived();
   scene.refresh();
   assert.deepEqual(scene.elements.map((e) => e.id), ['kept'], 'arrived: the document alone');
+  scene.destroy();
+});
+
+test('a writer\'s board reads the server\'s hand-out once, at its arrival, not once per message; kept entries stay drawn on the saved scene meanwhile', () => {
+  const saved: Element[] = Array.from({ length: 4999 }, (_, i) => ({ id: `s${i}`, kind: 'STICKY', x: (i % 100) * 200, y: Math.floor(i / 100) * 200, width: 160, height: 160 }));
+  const scene = new LiveScene(saved, false);
+  let rebuilds = 0;
+  let drawn = scene.elements;
+  scene.model.observe((ids) => {
+    scene.refresh(ids);
+    if (scene.elements !== drawn) rebuilds += 1;
+    drawn = scene.elements;
+  });
+  // Unsent changes kept from an earlier visit, applied before the connection opens.
+  scene.model.add({ id: 'kept', kind: 'STICKY', x: 10, y: 10, width: 160, height: 160 });
+  assert.equal(rebuilds, 1);
+  assert.equal(scene.elements.at(-1)?.id, 'kept', 'the kept note on top of the saved scene');
+  scene.handingOut();
+  // The snapshot, then each logged change as its own message.
+  scene.model.addAll(saved);
+  for (let i = 0; i < 499; i++) scene.model.move([`s${i}`], 5, 5);
+  assert.equal(rebuilds, 1, 'nothing read again during the hand-out');
+  assert.equal(scene.elements.length, 5000, 'the saved scene and the kept note stay drawn');
+  assert.equal(scene.byId.get('s0')?.x, 0, 'as saved');
+  scene.arrived();
+  scene.refresh();
+  assert.equal(scene.elements === drawn, false, 'read once at the arrival');
+  assert.equal(scene.byId.get('s0')?.x, 5, 'the document as handed out');
+  assert.equal(scene.elements.length, 5000);
+  scene.destroy();
+});
+
+test('UC-CNV-05 check 6: a covered note of another person in the hand-out shows none of its words before the arrival, though the saved scene names no cover', () => {
+  const saved: Element[] = [{ id: 's', kind: 'STICKY', x: 0, y: 0, width: 160, height: 160, text: 'Saved' }];
+  const scene = new LiveScene(saved, false);
+  scene.model.observe((ids) => scene.refresh(ids));
+  scene.refresh();
+  scene.handingOut();
+  // Private mode started since the last save: the live document covers Ada's note, the saved scene names no cover.
+  scene.model.addAll(saved);
+  scene.session.startPrivate(scene.model, 'ada', 0);
+  scene.model.add({ id: 'theirs', kind: 'STICKY', x: 300, y: 0, width: 160, height: 160, text: 'Secret' }, 'ada', true);
+  const covers = scene.holdsSaved ? savedCovers(saved) : beforeLive(savedCovers(saved), scene.model);
+  assert.equal(scene.byId.has('theirs'), false, 'not drawn before the arrival');
+  assert.equal(scene.elements.some((e) => e.text === 'Secret'), false);
+  assert.equal(coveredFor(scene.elements, covers, 'me').size, 0);
+  scene.arrived();
+  scene.refresh();
+  assert.equal(scene.byId.get('theirs')?.text, 'Secret');
+  assert.deepEqual([...coveredFor(scene.elements, scene.model, 'me')], ['theirs'], 'covered once drawn');
   scene.destroy();
 });
 

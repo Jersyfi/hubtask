@@ -42,6 +42,8 @@ export class LiveScene {
   #before = new Map<string, Ranked>();
   /** Whether the live document has arrived: a writer's board draws it alone from then on. */
   #hasArrived = false;
+  /** Whether the server's hand-out has begun: until it has arrived, a writer's board stays as drawn. */
+  #isHandingOut = false;
 
   /**
    * `showsSaved`: a reader whose board has no live document yet sees the scene as last saved.
@@ -100,6 +102,15 @@ export class LiveScene {
     return this.#holds === 'saved';
   }
 
+  /**
+   * The server's hand-out has begun: what it applies before the document has arrived - a snapshot
+   * and each logged change, one message each - is read once, whole, at the arrival, not once per
+   * message; the saved scene and this device's kept entries stay drawn meanwhile.
+   */
+  handingOut(): void {
+    this.#isHandingOut = true;
+  }
+
   /** The live document has arrived: the next refresh reads it whole, and a writer's board draws it alone. */
   arrived(): void {
     this.#hasArrived = true;
@@ -118,20 +129,23 @@ export class LiveScene {
    * Takes a change of the live document in: the objects it touched are read again. Before the live
    * document holds anything, a reader keeps the saved scene. Before it has arrived, a writer's board
    * is the saved scene with the document's own entries on top - unsent changes kept from an earlier
-   * visit - so none of them hides the scene (§3). Otherwise the first change reads the document whole.
+   * visit - so none of them hides the scene (§3); what the server hands out is not drawn until it
+   * has arrived. Otherwise the first change reads the document whole. Answers whether anything drawn
+   * may have changed.
    */
-  refresh(ids?: ReadonlySet<string>): void {
+  refresh(ids?: ReadonlySet<string>): boolean {
     if (this.#showsSaved && this.model.size === 0) {
       if (this.#holds !== 'saved') this.#hold('saved', this.#saved.map((element, z) => this.#fitted({ element, z }) as Ranked));
-      return;
+      return true;
     }
     if (!this.#showsSaved && !this.#hasArrived) {
+      if (this.#isHandingOut) return false;
       if (this.model.size > 0 || this.#holds !== 'saved') this.#hold('before', this.#beforeLive());
-      return;
+      return true;
     }
     if (this.#holds !== 'live' || !ids) {
       this.#hold('live', this.model.entries().map((entry) => this.#fitted(entry) as Ranked));
-      return;
+      return true;
     }
     const changed = new Map<string, Ranked | undefined>();
     for (const id of ids) changed.set(id, this.#fitted(this.model.entry(id)));
@@ -139,6 +153,7 @@ export class LiveScene {
     const placed = new Set(ids);
     for (const id of ids) for (const line of this.#index.connectorsOf(id)) placed.add(line);
     for (const id of placed) this.#place(id);
+    return true;
   }
 
   /**

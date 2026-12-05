@@ -547,6 +547,8 @@ export class BoardStore {
       writable,
       onStatus: (next) => {
         const reconnected = next === 'connected' && this.status !== 'connected';
+        // What the server sends from here until its state vector is its hand-out, drawn once it has all arrived.
+        if (next === 'connected' && !this.isLive) this.scene.handingOut();
         this.status = next;
         this.failedAttempts = this.connection?.failedAttempts ?? 0;
         this.#recheck(reconnected);
@@ -681,7 +683,7 @@ export class BoardStore {
 
   #changed(ids?: ReadonlySet<string>): void {
     const { scene, model } = this;
-    scene.refresh(ids);
+    if (!scene.refresh(ids)) return;
     this.elements = scene.elements;
     if (ids) this.#size.apply(ids, (id) => scene.byId.get(id));
     else this.#size.reset(this.elements);
