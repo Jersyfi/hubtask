@@ -547,13 +547,14 @@ test('chromium: before the live document arrives a writer\'s board stays the sav
   assert.equal(await page.getByRole('textbox', { name: 'Words' }).count(), 0, 'N opened a field');
   assert.match(await status.textContent(), /Connecting/u);
 
-  // The object's menu says why a change waits.
+  // The object's menu says why a change waits, once, in its first row.
   await canvas.focus();
   await page.keyboard.press('Shift+F10');
   const lock = page.getByRole('menu').getByRole('menuitem', { name: /Lock in place/u });
   await lock.waitFor({ timeout: 5_000 });
   assert.equal(await lock.getAttribute('aria-disabled'), 'true');
-  assert.match(await lock.textContent(), /Connecting…/u);
+  assert.match(await page.getByRole('menu').getByRole('menuitem').first().textContent(), /Connecting…/u);
+  assert.doesNotMatch(await lock.textContent(), /Connecting…/u);
   await page.keyboard.press('Escape');
   await page.getByRole('menu').waitFor({ state: 'detached', timeout: 5_000 });
   assert.equal(saved.length, 0, 'a save left before the live document arrived');
