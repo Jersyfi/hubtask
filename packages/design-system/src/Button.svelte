@@ -69,7 +69,7 @@
     isRound = false,
     children,
     type = 'button',
-    ...rest
+    class: extra, ...rest
   }: Props = $props();
 
   // A busy button is not unavailable - it is working, and keeps its focus and its name.
@@ -96,7 +96,7 @@
 
 <button
   {type}
-  class="button"
+  class={['button', extra]}
   data-lead={lead ? '' : undefined}
   data-full={isFull ? '' : undefined}
   data-round={isRound ? '' : undefined}

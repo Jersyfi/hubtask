@@ -60,7 +60,7 @@
     isBusy = false,
     busyLabel,
     checked = $bindable(false),
-    ...rest
+    class: extra, ...rest
   }: Props = $props();
 
   // Svelte's own id, not a random one: unique per instance and the same on every render, so a
@@ -105,7 +105,7 @@
       <input
         id={uid}
         type="checkbox"
-        class="native"
+        class={['native', extra]}
         bind:checked
         indeterminate={isIndeterminate}
         aria-disabled={unavailable ? 'true' : undefined}

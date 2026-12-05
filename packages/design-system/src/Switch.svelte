@@ -31,7 +31,7 @@
     isControlAtEnd?: boolean;
   }
 
-  let { label, isLabelHidden = false, hint, disabledReason, isBusy = false, busyLabel, checked = $bindable(false), isControlAtEnd = false, ...rest }: Props = $props();
+  let { label, isLabelHidden = false, hint, disabledReason, isBusy = false, busyLabel, checked = $bindable(false), isControlAtEnd = false, class: extra, ...rest }: Props = $props();
 
   // Svelte's own id, not a random one: unique per instance and the same on every render, so a
   // prerendered page is identical between builds and a hydrated one matches its markup.
@@ -73,7 +73,7 @@
         id={uid}
         type="checkbox"
         role="switch"
-        class="native"
+        class={['native', extra]}
         bind:checked
         aria-disabled={unavailable ? 'true' : undefined}
         aria-busy={isBusy ? 'true' : undefined}

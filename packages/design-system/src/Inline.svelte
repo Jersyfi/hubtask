@@ -29,12 +29,12 @@
     children?: Snippet;
   }
 
-  const { as = 'div', gap, align, justify, isWrapping = true, children, ...rest }: Props = $props();
+  const { as = 'div', gap, align, justify, isWrapping = true, children, class: extra, ...rest }: Props = $props();
 </script>
 
 <svelte:element
   this={as}
-  class="inline"
+  class={['inline', extra]}
   data-gap={gap}
   data-align={align}
   data-justify={justify}

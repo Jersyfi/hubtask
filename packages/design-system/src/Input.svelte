@@ -69,7 +69,7 @@
     hideLabel,
     face = 'text',
     suffix,
-    ...rest
+    class: extra, ...rest
   }: Props = $props();
 
   let isRevealed = $state(false);
@@ -97,7 +97,7 @@
       <input
         {id}
         type={shownType}
-        class="input"
+        class={['input', extra]}
         data-face={face}
         bind:value
         {...rest}

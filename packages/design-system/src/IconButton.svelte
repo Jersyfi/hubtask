@@ -35,7 +35,7 @@
     isBusy = false,
     disabledReason,
     type = 'button',
-    ...rest
+    class: extra, ...rest
   }: Props = $props();
 
   const unavailable = $derived(disabledReason !== undefined);
@@ -56,7 +56,7 @@
 
 <button
   {type}
-  class="icon-button"
+  class={['icon-button', extra]}
   data-tone={tone}
   data-size={size}
   aria-disabled={unavailable ? 'true' : undefined}
