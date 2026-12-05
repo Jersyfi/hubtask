@@ -1330,7 +1330,7 @@
           {@const count = zoneCards(zoneOf(bucket?.id ?? 'none', lane)).length}
           <!-- Counted from the cards read so far: a column with more to read says so, with a plus. -->
           {@const isPartial = items.columnHasMore(collectionId, bucket?.id ?? null)}
-          <span data-empty={count === 0 ? '' : undefined}><span aria-hidden="true">{count}{isPartial ? '+' : ''}</span><span class="spoken">{t(isPartial ? 'app.board.lane_count_partial' : 'app.board.column_with_count', { name: bucket?.name ?? noColumnName, count: String(count) })}</span></span>
+          <span data-empty={count === 0 ? '' : undefined}><span aria-hidden="true">{count}{isPartial ? '+' : ''}</span><VisuallyHidden>{t(isPartial ? 'app.board.lane_count_partial' : 'app.board.column_with_count', { name: bucket?.name ?? noColumnName, count: String(count) })}</VisuallyHidden></span>
         {/each}
       </div>
     {:else}
@@ -1962,7 +1962,6 @@
   .lane-counts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-100); padding-inline: var(--sp-150); font-size: var(--fs-075); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
   .lane-counts [data-empty] { color: var(--text-subtle); }
   .lane-counts > span { position: relative; }
-  .spoken { position: absolute; inline-size: var(--bw-hairline); block-size: var(--bw-hairline); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .lane-tools { display: flex; justify-content: flex-end; margin-block-end: var(--sp-100); }
 
   /* One column on a phone: it takes the width, and the strip above says which and how many. */
