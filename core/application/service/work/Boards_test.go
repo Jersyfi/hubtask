@@ -533,7 +533,8 @@ func TestTheStepsAnswerTheColumnsWithoutAWorkflow(t *testing.T) {
 }
 
 // §3.5a: an entry off the board level stands in no column - its steps answer no columns, and
-// completing it, or a status under a workflow, leaves it without one (UC-WRK-05 check 11).
+// completing it, or a status under a workflow, leaves it without one (UC-WRK-05 check 11,
+// UC-FLW-03 check 1).
 func TestAnEntryOffTheBoardLevelStandsInNoColumn(t *testing.T) {
 	h := newCompletionHarness(domain.CompletionManual)
 	board := &buckets{stored: map[shared.ID]domain.Bucket{}}
