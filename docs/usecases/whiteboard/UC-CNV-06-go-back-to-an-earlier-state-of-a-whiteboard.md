@@ -5,9 +5,9 @@ context: whiteboard
 actors: [PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-05, P-18]
-state: partial
+state: built
 tasks: []
-checked_by: [core/domain/model/whiteboard/Version_test.go, core/domain/model/lifecycle/Rule_test.go, core/application/service/lifecycle/DocumentRetention_test.go, test/integration/document_retention_test.go, core/application/service/whiteboard/Boards_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/scene.test.ts, apps/webapp/src/lib/whiteboards/restore.test.ts]
+checked_by: [core/domain/model/whiteboard/Version_test.go, core/domain/model/lifecycle/Rule_test.go, core/application/service/lifecycle/DocumentRetention_test.go, test/integration/document_retention_test.go, core/application/service/whiteboard/Boards_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/scene.test.ts, apps/webapp/src/lib/whiteboards/restore.test.ts, apps/webapp/e2e/whiteboardcards.test.mjs]
 ---
 
 # Go back to an earlier state of a whiteboard
@@ -40,7 +40,3 @@ After the workshop the board is crowded. Carla names the version from the mornin
 * Two versions are not drawn side by side or as a difference.
 * A board's history follows the workspace's own rule, never a hub's; without one its threads are
   kept whole.
-
-## Today
-
-* Check 6: not met — a version is not drawn on the *Whiteboard* screen before it is brought back; the whiteboard concept builds it in stage H (`docs/backlog/whiteboard/build-plan.md` §4).
