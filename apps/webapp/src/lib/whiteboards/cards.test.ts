@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { cardOfPaste, cardPath, cardReferences, entryPath, joinedEntries, titleLines, visibleFirst } from './cards.ts';
+import { inChunks } from '../data/links.ts';
+
+import { AskedReferences, cardOfPaste, cardPath, cardReferences, entryPath, joinedEntries, titleLines, visibleFirst } from './cards.ts';
 
 const ORIGIN = 'https://acme.example.org';
 const ID = '01a0e2e0-0000-7000-8000-00000000AB01';
@@ -94,4 +96,21 @@ test("a card's title stands in the lines its kind holds, cut between words, the 
   assert.deepEqual(titleLines('Quarantänelauf heute', 100, 2, font, measure), ['Quarantän…']);
   for (const row of titleLines('ein sehr langer Titel einer Karte auf dem Board', 100, 2, font, measure)) assert.ok(measure.width(row) <= 100, row);
   assert.deepEqual(titleLines('', 100, 1, font, measure), []);
+});
+
+test('a change of the board\'s references asks only for those not asked yet, a request of a hundred each', () => {
+  const asked = new AskedReferences();
+  const refs = Array.from({ length: 250 }, (_, i) => ({ kind: 'ENTRY' as const, id: `id-${i}` }));
+  const requests = (each: readonly { id: string }[]) => inChunks(asked.take(each)).length;
+  assert.equal(requests(refs), 3, 'opening with 250 cards');
+  // One card added: one request, for it alone.
+  const added = [...refs, { kind: 'ENTRY' as const, id: 'id-new' }];
+  assert.deepEqual(inChunks(asked.take(added)), [[{ kind: 'ENTRY', id: 'id-new' }]]);
+  // One removed: no request; it is asked again when it comes back.
+  const fewer = added.filter((each) => each.id !== 'id-7');
+  assert.equal(requests(fewer), 0);
+  assert.deepEqual(asked.take(added).map((each) => each.id), ['id-7']);
+  // A read that failed is asked again at the next change.
+  asked.forget(['ID-3']);
+  assert.deepEqual(asked.take(added).map((each) => each.id), ['id-3']);
 });

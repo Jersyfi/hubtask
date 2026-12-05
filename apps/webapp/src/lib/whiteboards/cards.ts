@@ -116,6 +116,28 @@ export function cardReferences(elements: readonly Element[], chipEntries: (e: El
 }
 
 /**
+ * Which references a board has asked for: a change of the set asks only for those not asked yet,
+ * and forgets those no longer named, so one coming back is asked again.
+ */
+export class AskedReferences {
+  readonly #ids = new Set<string>();
+
+  /** The references not asked yet, from now on counted as asked. */
+  take<T extends { id: string }>(references: readonly T[]): T[] {
+    const named = new Set(references.map((each) => each.id.toLowerCase()));
+    for (const id of this.#ids) if (!named.has(id)) this.#ids.delete(id);
+    const fresh = references.filter((each) => !this.#ids.has(each.id.toLowerCase()));
+    for (const each of fresh) this.#ids.add(each.id.toLowerCase());
+    return fresh;
+  }
+
+  /** Asked again at the next change: a read that failed, or a target that changed. */
+  forget(ids: readonly string[]): void {
+    for (const id of ids) this.#ids.delete(id.toLowerCase());
+  }
+}
+
+/**
  * The references in the order they are resolved: those named by an object in `seen` - the view -
  * first, so the cards a person looks at are read in the first request of several.
  */

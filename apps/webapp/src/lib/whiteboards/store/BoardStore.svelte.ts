@@ -62,7 +62,7 @@ import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
-import { CARD_SIZES, cardKind, cardPath, cardReferences, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
+import { AskedReferences, CARD_SIZES, cardKind, cardPath, cardReferences, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
@@ -354,7 +354,7 @@ export class BoardStore {
 
   /** The entries the cards name, resolved for the reader (P-19), by lower-case identifier. */
   cards = $state<Map<string, ReferenceTarget>>(new Map());
-  #resolving = 0;
+  readonly #asked = new AskedReferences();
   /** Rises with each choice of a version or of *Now*: a version's late answer is dropped. */
   #looks = 0;
 
@@ -1175,21 +1175,22 @@ export class BoardStore {
   }
 
   /**
-   * Resolves the cards, those in the view first, a request of a hundred after the other. What was
-   * resolved stays until its new answer arrives: a card that is still named never reads as out of
-   * reach in between - after *Back to now* above all.
+   * Resolves the cards not asked for yet, those in the view first, a request of a hundred after the
+   * other. What was resolved stays until its new answer arrives: a card that is still named never
+   * reads as out of reach in between - after *Back to now* above all.
    */
   async resolveCards(refs: readonly { kind: CardTarget['kind']; id: string }[]): Promise<void> {
-    const mine = (this.#resolving += 1);
+    const fresh = this.#asked.take(refs);
+    if (fresh.length === 0) return;
     const { view } = this;
     const seen = { left: view.x, top: view.y, right: view.x + view.width / view.zoom, bottom: view.y + view.height / view.zoom };
-    await resolveAll(visibleFirst(refs, this.elements, chipEntries, seen), (targets) => {
+    await resolveAll(visibleFirst(fresh, this.elements, chipEntries, seen), (targets) => {
       const next = new Map(this.cards);
       for (const target of targets) next.set(target.id.toLowerCase(), target);
       this.cards = next;
       this.namesEpoch += 1;
       accounts.resolve(targets.map((target) => target.assignee_id));
-    }, () => mine !== this.#resolving);
+    });
   }
 
   /** The name at a note's foot: the first word of its maker's, as the board says people. */
@@ -1204,6 +1205,7 @@ export class BoardStore {
     if (!target?.available || !e.target || cardKind(e) !== 'ENTRY') return;
     try {
       await items.setCompleted(e.target.id, !target.completed, crypto.randomUUID());
+      this.#asked.forget([e.target.id]);
       await this.resolveCards(this.references());
     } catch (error) {
       toast.show({ text: t('app.whiteboards.card_failed', { reason: renderProblem(error as never, messages).message }), tone: 'danger' });
