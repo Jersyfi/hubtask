@@ -43,6 +43,8 @@ test('a tie counts only the objects still on the board, as the line names only t
 test('a line names an object by its first words', () => {
   assert.equal(shortWords('Flaky UI-Tests kosten uns einen halben Tag'), 'Flaky UI-Tests kosten …', 'a word is cut');
   assert.equal(shortWords('Flaky UI-Tests kosten ab heute'), 'Flaky UI-Tests kosten ab …');
+  // A thread's head takes a few more, cut at a word as well.
+  assert.equal(shortWords('Flaky UI-Tests kosten uns einen halben Tag', 28), 'Flaky UI-Tests kosten uns …');
   assert.equal(shortWords('Donaudampfschifffahrtsgesellschaft'), 'Donaudampfschifffahrtsge …');
   assert.equal(shortWords('  Pairing\nworked '), 'Pairing worked');
 });

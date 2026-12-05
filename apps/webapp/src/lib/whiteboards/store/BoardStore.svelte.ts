@@ -72,6 +72,7 @@ import { beforeLive, coveredFor, savedCovers, type Covers } from './cover.ts';
 import { fitShown } from './reveal.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
+import { shortWords } from './votes.ts';
 import { uploadLimitOf } from '../../data/media.ts';
 import { actLayout, gridOf as actGrid, standing, viewAfterPut } from '../media/place.ts';
 import { Uploads } from '../media/uploads.svelte.ts';
@@ -1318,7 +1319,7 @@ export class BoardStore {
     const e = comment.element_id ? this.byId.get(comment.element_id) : undefined;
     if (!e) return undefined;
     const line = this.covered.has(e.id) ? '' : (this.wordsOf(e).split('\n').find((each) => each.trim() !== '') ?? '').trim();
-    return { kind: e.kind, words: line.length > THREAD_WORDS ? `${line.slice(0, THREAD_WORDS).trimEnd()} …` : line };
+    return { kind: e.kind, words: shortWords(line, THREAD_WORDS) };
   }
 
   /**

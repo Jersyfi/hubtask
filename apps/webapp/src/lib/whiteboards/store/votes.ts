@@ -36,15 +36,15 @@ export function mostVoted(counts: ReadonlyMap<string, number>): Set<string> {
 }
 
 /**
- * An object's words cut to a few, for a line that names it: at most `WORDS_SHOWN` characters, cut
- * after a whole word where one ends within them, and an ellipsis.
+ * An object's words cut to a few, for a line that names it: at most `shown` characters, cut after
+ * a whole word where one ends within them, and an ellipsis.
  */
 export const WORDS_SHOWN = 24;
-export function shortWords(words: string): string {
+export function shortWords(words: string, shown = WORDS_SHOWN): string {
   const one = words.replace(/\s+/gu, ' ').trim();
-  if (one.length <= WORDS_SHOWN) return one;
-  const space = one.lastIndexOf(' ', WORDS_SHOWN);
-  return `${(space > 0 ? one.slice(0, space) : one.slice(0, WORDS_SHOWN)).trimEnd()} …`;
+  if (one.length <= shown) return one;
+  const space = one.lastIndexOf(' ', shown);
+  return `${(space > 0 ? one.slice(0, space) : one.slice(0, shown)).trimEnd()} …`;
 }
 
 /**
