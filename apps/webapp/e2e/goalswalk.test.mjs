@@ -928,6 +928,14 @@ for (const locale of ['en', 'de']) {
     const walk = await productWalk(browser, { modules: ['GOALS', 'INSIGHT'], answer });
     t.after(walk.close);
     const { page } = walk;
+    // The groups are answered only once the field has been read: until they arrive the field says
+    // what is wrong and nothing about the groups - "none yet" would be a guess.
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await page.route((url) => url.pathname === '/api/v1/groups', async (route) => {
+      await held;
+      return route.fulfill({ json: { data: SIX_GROUPS, page: { next_cursor: null, has_more: false } } });
+    });
     const words = locale === 'de'
       ? { tab: 'Dashboards', new: 'Neues Dashboard', name: 'Name', who: 'Wer es sieht', groups: 'Gruppen', needed: 'Wähle mindestens eine Gruppe.', create: 'Anlegen' }
       : { tab: 'Dashboards', new: 'New dashboard', name: 'Name', who: 'Who sees it', groups: 'Groups', needed: 'Choose at least one group.', create: 'Create' };
@@ -944,6 +952,10 @@ for (const locale of ['en', 'de']) {
     assert.equal(await field.count(), 1, 'six groups are not one field');
     assert.equal(await field.getAttribute('aria-haspopup'), 'listbox');
     assert.equal(await describedBy(field), words.needed, 'the field is not described by what is wrong');
+    const arrived = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/groups');
+    release();
+    await arrived;
+    assert.equal(await describedBy(field), words.needed, 'six groups arrived and the field still says none');
 
     await field.focus();
     await page.keyboard.press('Enter');
