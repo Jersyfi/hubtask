@@ -53,7 +53,7 @@
             {#if version.name}<span class="name"><StateLozenge label={version.name} tone="info" size="sm" /></span>{/if}
           </span>
         </label>
-        {#if store.mayWrite && store.isLive}
+        {#if store.mayWrite && store.isLive && chosen !== version.seq}
           <Menu label={t('app.whiteboards.version_more')}
             items={[{ id: 'restore', label: t('app.whiteboards.version_restore'), icon: 'rotate-ccw' }, { id: 'name', label: t('app.whiteboards.version_name'), icon: 'tag' }]}
             onselect={(id) => { if (id === 'restore') { store.restoring = version; store.isRestoreAsked = true; } else { store.namingSeq = version.seq; store.nameDraft = version.name ?? ''; } }}>
