@@ -29,8 +29,7 @@
 
   import { actor } from '../data/account.svelte.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
-  import { engine } from '../data/engine.ts';
-  import { referencesIn, resolveRequest, targetLabel } from '../data/links.svelte.ts';
+  import { referencesIn, resolveAll, targetLabel } from '../data/links.svelte.ts';
   import { items } from '../data/items.svelte.ts';
   import { media } from '../data/media.svelte.ts';
   import { caretOf, pages, writersHere, writtenBody } from '../data/pages.svelte.ts';
@@ -187,16 +186,16 @@
     const found = referencesIn(markdown).map((each) => each.reference);
     if (found.length === 0) return;
     const mine = (resolving += 1);
-    const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(found));
-    if (mine !== resolving || state.status !== 'ready') return;
-    for (const target of state.data.data) targets.set(keyOf(target), target);
-    for (const listener of listeners) listener();
-    // A line made a task is ticked as its entry stands (UC-DOC-03).
-    const completed = new Map<string, boolean>();
-    for (const target of state.data.data) {
-      if (target.kind === 'ENTRY' && target.available && target.completed !== undefined) completed.set(target.id.toLowerCase(), target.completed);
-    }
-    if (editor && completed.size > 0) mirrorCompletion(editor, completed);
+    await resolveAll(found, (answered) => {
+      for (const target of answered) targets.set(keyOf(target), target);
+      for (const listener of listeners) listener();
+      // A line made a task is ticked as its entry stands (UC-DOC-03).
+      const completed = new Map<string, boolean>();
+      for (const target of answered) {
+        if (target.kind === 'ENTRY' && target.available && target.completed !== undefined) completed.set(target.id.toLowerCase(), target.completed);
+      }
+      if (editor && completed.size > 0) mirrorCompletion(editor, completed);
+    }, () => mine !== resolving);
   }
 
   // --- A checklist line made a task (UC-DOC-03) --------------------------------------------------

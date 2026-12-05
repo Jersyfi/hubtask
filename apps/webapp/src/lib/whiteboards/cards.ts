@@ -8,7 +8,7 @@
  */
 
 import { parseAddress } from '@hubtask/editor';
-import type { Element } from '@hubtask/whiteboard';
+import { box, type Box, type Element } from '@hubtask/whiteboard';
 
 export type CardKind = 'ENTRY' | 'PAGE' | 'WHITEBOARD';
 
@@ -83,6 +83,21 @@ export function cardReferences(elements: readonly Element[], chipEntries: (e: El
     for (const id of chipEntries(e)) if (!seen.has(id)) seen.set(id, 'ENTRY');
   }
   return [...seen].map(([id, kind]) => ({ kind, id }));
+}
+
+/**
+ * The references in the order they are resolved: those named by an object in `seen` - the view -
+ * first, so the cards a person looks at are read in the first request of several.
+ */
+export function visibleFirst<T extends { id: string }>(
+  references: readonly T[], elements: readonly Element[], chipEntries: (e: Element) => readonly string[], seen: Box,
+): T[] {
+  const inView = (e: Element) => {
+    const at = box(e);
+    return at.right >= seen.left && at.left <= seen.right && at.bottom >= seen.top && at.top <= seen.bottom;
+  };
+  const shown = new Set(cardReferences(elements.filter(inView), chipEntries).map((each) => each.id));
+  return [...references.filter((each) => shown.has(each.id)), ...references.filter((each) => !shown.has(each.id))];
 }
 
 /**

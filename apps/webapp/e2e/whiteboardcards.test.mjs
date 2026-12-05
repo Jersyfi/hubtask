@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Cards of an entry, a page and a board (UC-CNV-02 checks 2, 10, 11, 12 and 13): a page's card with its
+// Cards of an entry, a page and a board (UC-CNV-02 checks 2, 3, 10, 11, 12 and 13): a page's card with its
 // icon and title, a board's with its title and how many objects it holds and no frame's name, each
 // leading where it names; *Page or whiteboard* from *Insert*; a Hubtask address pasted alone made its
 // card; several entries put at once side by side; *Make it a dependency* between two entry cards,
@@ -55,7 +55,7 @@ const TARGETS = [
 // vector, which a writer answers and so turns live, seeding the saved scene.
 const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
 
-async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}` }) {
+async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS }) {
   const { page, context, failures } = await signedIn(browser, width, height);
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { for (const message of EMPTY_DRAWING) ws.send(message); });
   const asked = [];
@@ -84,7 +84,7 @@ async function open(browser, { elements, writable = true, width = 1280, height =
     if (at.endsWith('/references:resolve')) {
       const refs = request.postDataJSON().references;
       asked.push(refs);
-      return route.fulfill({ json: { data: TARGETS.filter((target) => refs.some((ref) => ref.id === target.id && ref.kind === target.kind)) } });
+      return route.fulfill({ json: { data: targets.filter((target) => refs.some((ref) => ref.id === target.id && ref.kind === target.kind)) } });
     }
     if (at.endsWith('/api/v1/search')) return route.fulfill({ json: { data: ITEMS.slice(0, 3), page: { next_cursor: null, has_more: false } } });
     if (at.endsWith(`/items/${START}/links`) && request.method() === 'POST') return route.fulfill({ status: 201, json: { id: LINK_ID, type: 'blocks', source_id: START, target_id: END, created_at: '2026-12-05T09:00:00Z' } });
@@ -199,6 +199,19 @@ test('chromium: *Put entries* puts several ticked entries at once as cards side 
   assert.ok(apart, `the cards lie on each other: ${JSON.stringify(cards.map((e) => [e.x, e.y]))}`);
   assert.equal(a.y, b.y, 'two cards of one act do not stand side by side');
   for (const card of cards) await canvas.locator(`g.card[data-id="${card.id}"]`).waitFor({ timeout: 10_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a board of more cards than one resolve takes names every card it may show, asked a hundred at a time (UC-CNV-02 check 3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const many = Array.from({ length: 112 }, (_, at) => `01a0e2e0-0000-7000-8000-0000000d${String(at).padStart(4, '0')}`);
+  const elements = many.map((id, at) => ({ id: `c${at}`, kind: 'CARD', x: (at % 14) * 300, y: Math.floor(at / 14) * 150, width: 260, height: 112, target: { kind: 'ENTRY', id } }));
+  const { page, context, failures, canvas, asked } = await open(browser, { elements, writable: false, targets: many.map((id, at) => entryTarget(id, `TAMA-${at + 100}`, `Entry ${at}`)) });
+  t.after(() => context.close());
+  await page.waitForFunction(() => document.querySelectorAll('[role="application"] g.card .open-key').length === 112, null, { timeout: 15_000 }).catch(() => {});
+  assert.equal(await canvas.getByText('Not available to you').count(), 0, 'a card the reader may see says it is not available');
+  assert.ok(asked.every((refs) => refs.length <= 100), `a resolve asked for more than a hundred: ${asked.map((refs) => refs.length)}`);
+  assert.equal(new Set(asked.flat().map((ref) => ref.id)).size, 112);
   assert.deepEqual(failures, []);
 });
 
@@ -463,6 +476,27 @@ test('chromium: a version looked at is drawn read-only with a band across the bo
   await band.waitFor({ state: 'detached', timeout: 5_000 });
   assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of now', 'n2:Added later']);
   assert.deepEqual(writes, [], 'looking at a version wrote');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: back to now, a card resolved before keeps its title while the board\'s cards are read again', async (t) => {
+  const browser = await sharedChromium(t);
+  const live = [JOINED[0], JOINED[1]];
+  const { page, context, failures, canvas } = await open(browser, { elements: live, versions: [version(1, [JOINED[0]], { name: 'Only one card' })] });
+  t.after(() => context.close());
+  const later = canvas.locator('g.card[data-id=b]');
+  await later.getByText('Offline orders').waitFor({ timeout: 10_000 });
+  await page.locator('[data-board-sheet=history]').click();
+  await page.locator('[data-board-side]').getByRole('radio', { name: /Only one card/ }).check();
+  await later.waitFor({ state: 'detached', timeout: 10_000 });
+  // The read of the board's cards after *Back to now* is held: what was resolved stands meanwhile.
+  const held = [];
+  await page.route('**/api/v1/references:resolve', (route) => { held.push(route); });
+  await page.getByRole('status').getByRole('button', { name: 'Back to now' }).click();
+  await later.waitFor({ timeout: 5_000 });
+  assert.match(await later.textContent(), /Offline orders/u, 'the card reads as not available until it is resolved again');
+  assert.ok(held.length > 0, 'the board\'s cards were not read again');
+  for (const route of held) await route.fallback();
   assert.deepEqual(failures, []);
 });
 

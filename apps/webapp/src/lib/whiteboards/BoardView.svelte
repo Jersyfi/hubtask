@@ -15,12 +15,11 @@
 
   import { accounts } from '../data/accounts.svelte.ts';
   import { actor } from '../data/account.svelte.ts';
-  import { engine } from '../data/engine.ts';
   import { media } from '../data/media.svelte.ts';
   import { firstPageOf, type FirstPage } from '../files/firstPage.ts';
   import { viewOf as fileViewOf } from '../files/viewing.ts';
   import { formatFileSize } from '../i18n/bytes.ts';
-  import { resolveRequest } from '../data/links.svelte.ts';
+  import { resolveAll } from '../data/links.svelte.ts';
   import { resource } from '../data/resource.svelte.ts';
   import { cardReferences } from './cards.ts';
   import { BOARD_COLOURS, boardInWords, boardPath, chipEntries, chipLabel, whiteboards } from '../data/whiteboards.svelte.ts';
@@ -107,10 +106,13 @@
   $effect(() => {
     const refs = JSON.parse(referenced) as ReturnType<typeof cardReferences>;
     if (refs.length === 0) return;
-    untrack(async () => {
-      const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(refs));
-      if (state.status === 'ready') cards = new Map(state.data.data.map((target) => [target.id.toLowerCase(), target]));
-    });
+    let isStale = false;
+    untrack(() => void resolveAll(refs, (targets) => {
+      const next = new Map(cards);
+      for (const target of targets) next.set(target.id.toLowerCase(), target);
+      cards = next;
+    }, () => isStale));
+    return () => { isStale = true; };
   });
 
   // The board's layout service (§4.2): kept per object, named chips, laid out again when the fonts arrive.

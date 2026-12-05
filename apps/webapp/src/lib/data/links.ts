@@ -14,6 +14,16 @@
 
 import type { EntryLink, EntryLinks, LinkType, Reference, ReferenceKind, ReferenceStrength, ReferenceTarget } from '@hubtask/sync-engine';
 
+/** The most references one resolve asks for, as the contract bounds it. */
+export const RESOLVE_MAX = 100;
+
+/** A set of references cut into the requests the resolve door takes, in their order. */
+export function inChunks<T>(references: readonly T[], size = RESOLVE_MAX): T[][] {
+  const chunks: T[][] = [];
+  for (let at = 0; at < references.length; at += size) chunks.push(references.slice(at, at + size));
+  return chunks;
+}
+
 /** The six types every workspace has. A shipped type answers null names; the client words them. */
 export const SYSTEM_LINK_KEYS = ['blocks', 'depends_on', 'duplicates', 'runs_on', 'affects', 'implements'] as const;
 

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { cardOfPaste, cardPath, cardReferences, joinedEntries } from './cards.ts';
+import { cardOfPaste, cardPath, cardReferences, joinedEntries, visibleFirst } from './cards.ts';
 
 const ORIGIN = 'https://acme.example.org';
 const ID = '01a0e2e0-0000-7000-8000-00000000AB01';
@@ -49,6 +49,13 @@ test('the cards and the words name what is resolved, once each and of its kind',
   const refs = cardReferences([card('a', 'ENTRY', 'E1'), card('b', 'PAGE', 'p1'), card('c', 'WHITEBOARD', 'b1'), card('d', 'ENTRY', 'e1'), words],
     (e) => (e.id === 'w' ? ['e2', 'p1'] : []));
   assert.deepEqual(refs, [{ kind: 'ENTRY', id: 'e1' }, { kind: 'PAGE', id: 'p1' }, { kind: 'WHITEBOARD', id: 'b1' }, { kind: 'ENTRY', id: 'e2' }]);
+});
+
+test('the references named in the view are resolved first, the rest after them in their order', () => {
+  const at = (id: string, target: string, x: number) => ({ ...card(id, 'ENTRY', target), x, y: 0, width: 10, height: 10 });
+  const elements = [at('a', 'e1', 1000), at('b', 'e2', 0), at('c', 'e3', 2000), at('d', 'e4', 50)];
+  const refs = cardReferences(elements, () => []);
+  assert.deepEqual(visibleFirst(refs, elements, () => [], { left: 0, top: 0, right: 100, bottom: 100 }).map((each) => each.id), ['e2', 'e4', 'e1', 'e3']);
 });
 
 test('only a connector between two entry cards joins two entries, start to end (UC-CNV-02 check 13)', () => {

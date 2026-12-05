@@ -32,11 +32,10 @@ import {
 import { announcer } from '../../announce.svelte.ts';
 import { actor } from '../../data/account.svelte.ts';
 import { accounts } from '../../data/accounts.svelte.ts';
-import { engine } from '../../data/engine.ts';
 import { items } from '../../data/items.svelte.ts';
 import { live as stream } from '../../data/live.svelte.ts';
 import { isLiveUnreachable } from '../../data/liveunreachable.ts';
-import { links, resolveRequest } from '../../data/links.svelte.ts';
+import { links, resolveAll } from '../../data/links.svelte.ts';
 import { holds, roleOrder } from '../../data/capability.svelte.ts';
 import { people } from '../../data/people.svelte.ts';
 import { media } from '../../data/media.svelte.ts';
@@ -61,7 +60,7 @@ import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
-import { CARD_SIZES, cardKind, cardPath, cardReferences, joinedEntries, type CardTarget } from '../cards.ts';
+import { CARD_SIZES, cardKind, cardPath, cardReferences, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
@@ -1142,13 +1141,22 @@ export class BoardStore {
     return cardReferences(this.elements, chipEntries);
   }
 
+  /**
+   * Resolves the cards, those in the view first, a request of a hundred after the other. What was
+   * resolved stays until its new answer arrives: a card that is still named never reads as out of
+   * reach in between - after *Back to now* above all.
+   */
   async resolveCards(refs: readonly { kind: CardTarget['kind']; id: string }[]): Promise<void> {
     const mine = (this.#resolving += 1);
-    const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(refs));
-    if (mine !== this.#resolving || state.status !== 'ready') return;
-    this.cards = new Map(state.data.data.map((target) => [target.id.toLowerCase(), target]));
-    this.namesEpoch += 1;
-    accounts.resolve(state.data.data.map((target) => target.assignee_id));
+    const { view } = this;
+    const seen = { left: view.x, top: view.y, right: view.x + view.width / view.zoom, bottom: view.y + view.height / view.zoom };
+    await resolveAll(visibleFirst(refs, this.elements, chipEntries, seen), (targets) => {
+      const next = new Map(this.cards);
+      for (const target of targets) next.set(target.id.toLowerCase(), target);
+      this.cards = next;
+      this.namesEpoch += 1;
+      accounts.resolve(targets.map((target) => target.assignee_id));
+    }, () => mine !== this.#resolving);
   }
 
   /** The name at a note's foot: the first word of its maker's, as the board says people. */

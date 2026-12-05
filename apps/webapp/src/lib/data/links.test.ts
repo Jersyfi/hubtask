@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import type { EntryLink, EntryLinks, LinkType, ReferenceTarget } from '@hubtask/sync-engine';
 
 import {
-  dependenciesAmong, drawableTypes, groupLinks, inserted, referenceState, referenceText, referencesIn, sideName, targetLabel,
+  dependenciesAmong, drawableTypes, groupLinks, inChunks, inserted, referenceState, referenceText, referencesIn, sideName, targetLabel,
 } from './links.ts';
 
 const t = (code: string) => `<${code}>`;
@@ -120,4 +120,12 @@ test('a linked entry reads its status by its workflow\'s name, else its category
   assert.deepEqual(referenceState({ completed: false, status_name: null, status_category: 'BACKLOG' }, t), { label: '<workflows.category.backlog>', state: 'todo' });
   assert.deepEqual(referenceState({ completed: true }, t), { label: '<workflows.category.done>', state: 'done' });
   assert.deepEqual(referenceState({ completed: false, status_category: null }, t), { label: '<workflows.category.todo>', state: 'todo' });
+});
+
+test('references past what one resolve takes are asked in chunks of a hundred, in their order', () => {
+  const refs = Array.from({ length: 212 }, (_, at) => at);
+  const chunks = inChunks(refs);
+  assert.deepEqual(chunks.map((chunk) => chunk.length), [100, 100, 12]);
+  assert.deepEqual(chunks.flat(), refs);
+  assert.deepEqual(inChunks([]), []);
 });
