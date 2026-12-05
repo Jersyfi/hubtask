@@ -555,6 +555,18 @@ test('chromium: 1024 × 768, laned by epic — the columns\' heads stay at the t
   assert.deepEqual(errors(), []);
 });
 
+test('chromium: 640 × 360 (1280 × 720 at 200 %), laned by epic — the page is not bounded: its head and the board scroll with it (WCAG 1.4.10)', async (t) => {
+  const { page, errors } = await board(t, { epics: 3, width: 640, height: 360 });
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('main').getAttribute('data-filled'), null, 'a short window gets no filled page');
+  const sizes = await page.evaluate(() => ({ page: document.scrollingElement.scrollHeight - innerHeight }));
+  assert.ok(sizes.page > 0, `the page scrolls: ${JSON.stringify(sizes)}`);
+  const add = page.getByRole('button', { name: /^Add/ }).first();
+  await add.scrollIntoViewIfNeeded();
+  assert.ok(await add.isVisible(), 'the head\'s primary is reachable');
+  assert.deepEqual(errors(), []);
+});
+
 test('chromium: laned by epic, every lane folds to one line of counts under its columns, kept on this device (UC-WRK-49 check 2)', async (t) => {
   const { page, errors } = await board(t, { epics: 3, width: 1440, height: 900 });
   await page.keyboard.press('Escape');

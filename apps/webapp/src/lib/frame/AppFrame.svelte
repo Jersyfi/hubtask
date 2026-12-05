@@ -1282,9 +1282,11 @@
      automatic minimum size lets the region grow with its content anyway. Below that the page
      scrolls as every page does: the details are a sheet there, and a bar that scrolls away
      leaves the canvas the screen. A page whose head holds its primary - *Create hub* - is bounded
-     from `medium` (`page.fill('medium')`), so the head stays while its content scrolls. */
-  /* design-system-lint-ignore: `primitive.breakpoint.expanded` (905px); a media query cannot read a custom property. */
-  @media (width >= 905px) {
+     from `medium` (`page.fill('medium')`), so the head stays while its content scrolls. A window
+     lower than `medium` is wide is never bounded: the head and the canvas scroll with the page,
+     or the head would be cut off with no way to reach it (WCAG 1.4.10). */
+  /* design-system-lint-ignore: `primitive.breakpoint.expanded` (905px) and `medium` (600px); a media query cannot read a custom property. */
+  @media (width >= 905px) and (height >= 600px) {
     .frame[data-filled] { box-sizing: border-box; block-size: 100dvh; min-block-size: 0; }
 
     .frame[data-filled] .body { min-block-size: 0; }
@@ -1295,7 +1297,7 @@
   }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (width >= 600px) {
+  @media (width >= 600px) and (height >= 600px) {
     .frame[data-filled='medium'] { box-sizing: border-box; block-size: 100dvh; min-block-size: 0; }
 
     .frame[data-filled='medium'] .body { min-block-size: 0; }

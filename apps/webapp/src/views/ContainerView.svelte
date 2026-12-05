@@ -1254,8 +1254,11 @@
   /** A grouping's words: the client's own, the parent by its level, a level further up by its name. */
   /** Lanes by the parent or a level further up (UC-WRK-49 check 2), and that level where the shown one has it above. */
   const isLaneByLevel = $derived(lanesBy === 'parent' || lanesBy.startsWith('ancestor.'));
-  /** A board in lanes takes the rest of the page and scrolls on its own, from `medium` (F25). */
-  const boardFills = $derived(container?.type === 'COLLECTION' && layout === 'KANBAN' && lanesBy !== '' && !viewport.isCompact);
+  /**
+   * A board in lanes takes the rest of the page and scrolls on its own, from `medium` and where the
+   * window is tall enough to keep the head above it; a short window scrolls the page.
+   */
+  const boardFills = $derived(container?.type === 'COLLECTION' && layout === 'KANBAN' && lanesBy !== '' && !viewport.isCompact && !viewport.isShort);
   $effect(() => (boardFills ? page.fill('medium') : undefined));
   const laneLevel = $derived(isLaneByLevel ? aboveShown.find((key) => key === groupingLevel(lanesBy, aboveShown)) : undefined);
   function groupingLabel(grouping: ListGrouping): string {
