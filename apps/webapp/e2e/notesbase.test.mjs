@@ -32,6 +32,7 @@ import assert from 'node:assert/strict';
 import { sharedChromium } from './browser.mjs';
 import { WORKSPACE } from './fixture.mjs';
 import { ACCOUNT, ARRIVALS, ENTRIES, IT, PD, PD_PAGES, WEB, open, pageRead, served, side } from './kompassstub.mjs';
+import { choose } from './choose.mjs';
 
 test.after(() => served.close());
 
@@ -303,7 +304,7 @@ test('a note makes an entry in a collection of its hub and stays (UC-DOC-19 chec
   await page.getByRole('button', { name: 'More for this note' }).click();
   await page.getByRole('menuitem', { name: 'Make an entry from this note' }).click();
   const dialog = page.getByRole('dialog', { name: `Make an entry from “${HANDBOOK.title}”` });
-  await dialog.getByLabel('Collection').selectOption({ label: WEB.name });
+  await choose(dialog.getByLabel('Collection'), { label: WEB.name });
   await dialog.getByRole('button', { name: 'Make the entry' }).click();
   await page.waitForURL(`**/items/${ENTRIES[0].id}`, { timeout: 5_000 });
   assert.deepEqual(made, [{ collection_id: WEB.id }]);
@@ -340,7 +341,7 @@ test('an arrival in the inbox is filed as a note in a hub (UC-DOC-19 check 6)', 
   });
   await page.reload();
   await page.locator('[data-file-as-note]').first().click();
-  await page.getByRole('combobox', { name: 'Hub', exact: true }).selectOption({ label: PD.name });
+  await choose(page.getByRole('combobox', { name: 'Hub', exact: true }), { label: PD.name });
   await page.getByRole('button', { name: 'File the note' }).click();
   await page.waitForURL(`**/pages/${HANDBOOK.id}`, { timeout: 5_000 });
   assert.deepEqual(filed, [{ hub_id: PD.id }]);

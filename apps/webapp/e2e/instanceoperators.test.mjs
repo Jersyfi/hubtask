@@ -18,6 +18,7 @@ import { chooseInRow, pressHead, rowMenu } from './rowmenu.mjs';
 
 import { ACCOUNT, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -84,8 +85,9 @@ test('chromium: the register names its operators and marks the reader', async (t
     assert.doesNotMatch(text, /01a0e2e0-/, 'an identifier is drawn');
     // The service account of the reader's own workspace, by name, in its dialog.
     await pressHead(page, 'Make a service account an operator');
-    await page.getByRole('dialog').getByRole('combobox', { name: /^Service account/ }).waitFor();
-    assert.equal(await page.getByRole('option', { name: 'The shop' }).count(), 1);
+    const account = page.getByRole('dialog').getByRole('combobox', { name: /^Service account/ });
+    await account.waitFor();
+    assert.equal((await labelsOffered(account)).filter((each) => each === 'The shop').length, 1);
     await context.close();
   }
 });
@@ -96,7 +98,7 @@ test('chromium: the first addition says it adds the reader too, and a service ac
 
   await pressHead(page, 'Make a service account an operator');
   await page.getByRole('dialog').getByText('Adding somebody adds you as well').waitFor();
-  await page.getByRole('dialog').getByRole('combobox', { name: /^Service account/ }).selectOption({ label: 'The shop' });
+  await choose(page.getByRole('dialog').getByRole('combobox', { name: /^Service account/ }), { label: 'The shop' });
   await page.getByRole('button', { name: 'Make it an operator' }).click();
   await assertEventually(() => sent.added.length === 1);
   assert.deepEqual(sent.added[0], { account_id: SHOP.id });
@@ -159,9 +161,9 @@ test('chromium: an operator is added by workspace and address, and an unknown ad
   await pressHead(page, 'Add an operator');
   const workspace = page.getByLabel(/^Their workspace/);
   await workspace.waitFor();
-  const choice = (await workspace.locator('option').allTextContents()).find((label) => !/Pick a workspace/.test(label));
+  const choice = (await labelsOffered(workspace)).find((label) => !/Pick a workspace/.test(label));
   assert.ok(choice, 'no workspace to pick');
-  await workspace.selectOption({ label: choice });
+  await choose(workspace, { label: choice });
   await page.getByLabel(/^Their email address/).fill('nobody@example.invalid');
   await page.getByRole('button', { name: 'Add them' }).click();
   await page.getByText('There is no such account on this installation.').first().waitFor();

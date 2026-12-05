@@ -18,6 +18,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { HUB, MANIFEST } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
+import { choose, labelsOffered, offeredOptions } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -92,9 +93,11 @@ test('chromium: a level is inserted between two others with the shapes the rank 
   const isFocused = await page.waitForFunction((field) => field === document.activeElement, await newName.elementHandle(), { timeout: 3_000 }).then(() => true, () => false);
   assert.equal(isFocused, true, 'the new name field takes the focus');
   const shape = table.getByRole('combobox', { name: 'Shape' });
-  assert.deepEqual(await shape.locator('option').allInnerTexts(), ['Work', 'Part']);
+  assert.deepEqual(await labelsOffered(shape), ['Work', 'Part']);
+  // Reading the shapes opened their list; the name is typed where it stood.
+  await newName.focus();
   await page.keyboard.type('Story');
-  await shape.selectOption({ label: 'Work' });
+  await choose(shape, { label: 'Work' });
   await table.getByRole('button', { name: 'Add here' }).click();
 
   await table.getByRole('row').filter({ hasText: 'Story' }).waitFor({ timeout: 5_000 });
@@ -224,7 +227,7 @@ test('chromium: a hub adds a level of its own beside the workspace\'s, which it 
 
   await page.getByRole('button', { name: 'Add level' }).click();
   await table.getByRole('textbox', { name: 'Name of the new level' }).fill('Chore');
-  await table.getByRole('combobox', { name: 'Shape' }).selectOption({ label: 'Step' });
+  await choose(table.getByRole('combobox', { name: 'Shape' }), { label: 'Step' });
   await table.getByRole('button', { name: 'Add here' }).click();
 
   const row = table.getByRole('row').filter({ hasText: 'Chore' });
@@ -314,10 +317,9 @@ test('chromium: New type picks one of the workspace\'s levels by its name, in ra
   await page.getByRole('main').getByRole('button', { name: 'New type', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'New type' });
   const level = dialog.getByRole('combobox', { name: 'Level' });
-  await level.locator('option', { hasText: 'Epic' }).waitFor({ state: 'attached', timeout: 10_000 });
-  assert.deepEqual(await level.locator('option').allInnerTexts(), ['Epic', 'Task', 'Work package', 'Activity'], 'the levels by name, in rank order');
+  assert.deepEqual(await labelsOffered(level, { waitFor: 'Epic' }), ['Epic', 'Task', 'Work package', 'Activity'], 'the levels by name, in rank order');
 
-  await level.selectOption({ label: 'Epic' });
+  await choose(level, { label: 'Epic' });
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Theme');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await dialog.waitFor({ state: 'detached', timeout: 5_000 });
@@ -337,8 +339,8 @@ test('chromium: New type on a system level sends its shape alone (scene #s3)', a
   await page.getByRole('main').getByRole('button', { name: 'New type', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'New type' });
   const level = dialog.getByRole('combobox', { name: 'Level' });
-  await level.locator('option', { hasText: 'Epic' }).waitFor({ state: 'attached', timeout: 10_000 });
-  await level.selectOption({ label: 'Work package' });
+  await offeredOptions(level, { waitFor: 'Epic' });
+  await choose(level, { label: 'Work package' });
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Checklist');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await dialog.waitFor({ state: 'detached', timeout: 5_000 });

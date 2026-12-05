@@ -37,6 +37,7 @@ import { chromium } from 'playwright';
 
 import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -305,10 +306,10 @@ test('who sees it offers everyone in the workspace only where all read the hub, 
       const panel = page.locator('[data-post-publish]');
       const audience = panel.getByLabel('Who sees it');
       await audience.waitFor({ timeout: 5_000 });
-      const offered = await audience.locator('option').allTextContents();
+      const offered = await labelsOffered(audience);
       assert.deepEqual(offered.map((each) => each.trim()), [wide ? 'Everyone in the workspace' : `Everyone who reads ${HUB.name}`, 'Selected groups']);
       if (!wide) {
-        await audience.selectOption('GROUPS');
+        await choose(audience, 'GROUPS');
         await panel.getByRole('group', { name: 'Groups' }).getByLabel(GROUP.name).check();
         await panel.getByLabel('Notify').uncheck();
         await panel.locator('[data-post-publish-go]').click();
@@ -361,7 +362,7 @@ test("a writer's list: featured on top, scheduled ones for writers only, unread,
     await narrowed('By me', [id(3)]);
     await narrowed('Scheduled', [id(5)]);
     await narrowed('All', [id(40), id(5), id(1), id(3)]);
-    await page.locator('[data-posts-labels] select').selectOption('Security');
+    await choose(page.locator('[data-posts-labels] [role="combobox"]'), 'Security');
     for (let tries = 0; tries < 50 && (await cards()).length !== 1; tries++) await page.waitForTimeout(100);
     assert.deepEqual(await cards(), [id(40)]);
     assert.deepEqual(failures, []);

@@ -17,6 +17,7 @@ import { sharedChromium } from './browser.mjs';
 import { pressArea } from './press.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, BUCKETS, COLLECTION, HUB, ITEMS, LABELS, MANIFEST, PAGE, signedIn, openSettings, viewBar, chooseView, newInHead, openNewCollection, kindChoice } from './fixture.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -123,7 +124,7 @@ test('chromium: 1280 px — the head, the menu in three groups, and every dialog
   await tools.getByRole('button', { name: 'View' }).click();
   const panel = page.locator('[data-view-panel]');
   await panel.waitFor({ state: 'visible', timeout: 5_000 });
-  await panel.getByLabel('Sort by').selectOption('title');
+  await choose(panel.getByLabel('Sort by'), 'title');
   await tools.getByRole('button', { name: 'View · 1 changed' }).waitFor({ timeout: 5_000 });
   await page.keyboard.press('Escape');
 

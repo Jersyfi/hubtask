@@ -18,6 +18,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, GROCERIES, GROCERY_ITEMS, MANIFEST, PAGE, resetGroceries } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
+import { chosenLabel } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -292,7 +293,7 @@ test('chromium: the board\'s panel gives a plain list columns of its own stages,
   const { page, bar, written, errors } = await plainList(t, { columns });
   await boardPanel(page, bar);
   // The board's grouping is named as the scene's Group by names it, never by its key.
-  assert.equal(await page.getByLabel('Columns by').locator('option:checked').innerText(), 'Done');
+  assert.equal(await chosenLabel(page.getByLabel('Columns by')), 'Done');
   const give = page.getByRole('button', { name: /Give this list columns/ });
   await give.waitFor({ timeout: 5_000 }).catch(() => {});
   assert.equal(await give.count(), 1, 'the board\'s panel offers Give this list columns');

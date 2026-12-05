@@ -17,6 +17,7 @@ import { sharedChromium } from './browser.mjs';
 import { PERMISSIONS, fallback, unstubbedSoFar } from './fixture.mjs';
 import { serve } from './serve.mjs';
 import { describedBy } from './several.mjs';
+import { choose, chosenLabel, chosenValue, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -526,11 +527,11 @@ test('chromium: a condition is composed as a tree in the gate and in a branch, a
   // The gate's condition: the sentence it holds becomes "any of" it and one more, with a group under them.
   await page.locator('[data-card="conditions/0"]').click();
   await inspector.getByRole('button', { name: 'Add another sentence' }).click();
-  await inspector.locator('select.mode').first().selectOption('any');
-  await inspector.locator('[data-sentence="1"] select').nth(0).selectOption('completed');
+  await choose(inspector.locator('select.mode').first(), 'any');
+  await choose(inspector.locator('[data-sentence="1"] button[role="combobox"]').nth(0), 'completed');
   await inspector.getByRole('button', { name: 'Add a group' }).click();
-  await inspector.locator('[data-group="2"] select.mode').selectOption('none');
-  await inspector.locator('[data-sentence="2/0"] select').nth(0).selectOption('archived');
+  await choose(inspector.locator('[data-group="2"] select.mode'), 'none');
+  await choose(inspector.locator('[data-sentence="2/0"] button[role="combobox"]').nth(0), 'archived');
   assert.equal(await inspector.locator('code.compiled').textContent(), "item.type == 'TASK' || item.completed == true || (!(item.archived == true))");
   // On the canvas: the sentences in words, the modes as chips, the group marked.
   const shown = page.locator('[data-card="conditions/0"] .words');
@@ -546,8 +547,8 @@ test('chromium: a condition is composed as a tree in the gate and in a branch, a
   // A branch's condition takes the same composer.
   await page.locator('[data-card="1"]').click();
   await inspector.getByRole('button', { name: 'Add another sentence' }).click();
-  await inspector.locator('[data-sentence="1"] select').nth(0).selectOption('title');
-  await inspector.locator('[data-sentence="1"] input').fill('urgent');
+  await choose(inspector.locator('[data-sentence="1"] button[role="combobox"]').nth(0), 'title');
+  await inspector.locator('[data-sentence="1"] input:not([type="hidden"])').fill('urgent');
   assert.equal(await inspector.locator('code.compiled').textContent(), "has(item.due_at) && item.title.matches('(?i)urgent')");
 
   await page.getByRole('button', { name: 'Save the rule' }).click();
@@ -644,9 +645,12 @@ test('chromium: a trigger let go on a gap is refused with its sentence, and the 
   // manifest's types by what they are about and says them the same way.
   assert.equal(await page.locator('[data-card="trigger"] .meta').textContent(), 'An entry becomes overdue');
   await page.locator('[data-card="trigger"]').click();
-  const eventSelect = page.locator('aside.inspector select').nth(1);
-  assert.deepEqual(await eventSelect.locator('optgroup').evaluateAll((all) => all.map((group) => group.label)), ['Entries']);
-  assert.deepEqual(await eventSelect.locator('option').allTextContents().then((texts) => texts.map((text) => text.trim())), ['Choose an event', 'An entry is created', 'An entry becomes overdue']);
+  const eventSelect = page.locator('aside.inspector button[role="combobox"]').nth(1);
+  // The placeholder stands in the closed field and is no option of the list.
+  await eventSelect.click();
+  assert.deepEqual(await page.getByRole('listbox').getByRole('group').evaluateAll((all) => all.map((group) => document.getElementById(group.getAttribute('aria-labelledby'))?.textContent?.trim())), ['Entries']);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await labelsOffered(eventSelect), ['An entry is created', 'An entry becomes overdue']);
   await page.getByText('On the wire: de.hubtask.work.item.overdue.v1').waitFor();
 
   // And on the trigger card it lands: the kind changes. Clicking the card opened Details; the
@@ -798,9 +802,9 @@ test('chromium: the panel ends where the region ends, and the Runs as warning le
       .split(' ')
       .map((id) => document.getElementById(id)?.textContent ?? '')
       .join(' ');
-    return { tag: active.tagName, described };
+    return { role: active.getAttribute('role'), described };
   });
-  assert.equal(field.tag, 'SELECT', 'the runner select has the focus');
+  assert.equal(field.role, 'combobox', 'the runner select has the focus');
   assert.match(field.described, /Nobody acts yet/, 'and the reason is at the field');
 });
 
@@ -837,10 +841,11 @@ test('chromium: the editor says what is missing before the probe is pressed', as
   assert.equal(await inspector.locator('[role="tablist"][aria-label="Panel"] [role="tab"][aria-selected="true"]').textContent(), 'Rule');
 
   // Filled in, the review says so and the probe is nothing but the sample. On the Rule tab the
-  // selects are scope, runs as, then the guardrails'.
-  await inspector.locator('select').nth(1).selectOption({ index: 1 });
+  // selects are scope, runs as, then the guardrails'. The first real option of each: a placeholder
+  // is what the field says, not an option of its list.
+  await choose(inspector.locator('button[role="combobox"]').nth(1), { index: 0 });
   await page.locator('[data-card="0"]').click();
-  await inspector.locator('select').last().selectOption({ index: 1 });
+  await choose(inspector.locator('button[role="combobox"]').last(), { index: 0 });
   await inspector.getByRole('tab', { name: 'Probe' }).click();
   assert.equal(await notes.count(), 0);
   assert.equal(await inspector.locator('.ready').textContent(), 'Nothing is missing: this rule can run.');
@@ -961,10 +966,10 @@ test('chromium: a step naming a deleted label says it is gone, never its identif
   const gone = STALE.actions[0].params.label_id;
   assert.equal((await card.textContent()).includes(gone), false, 'the card does not show the identifier');
   await card.click();
-  const picker = page.locator('aside.inspector select');
+  const picker = page.locator('aside.inspector button[role="combobox"]');
   await picker.waitFor();
-  assert.equal(await picker.inputValue(), gone, 'the stored value is kept until a new choice is made');
-  assert.equal((await picker.locator('option:checked').textContent()).trim(), 'No longer exists — choose another');
+  assert.equal(await chosenValue(picker), gone, 'the stored value is kept until a new choice is made');
+  assert.equal(await chosenLabel(picker), 'No longer exists — choose another');
   assert.match(await page.locator('aside.inspector').textContent(), /The label this step points at no longer exists/, 'the field is marked with the check\'s sentence');
   assert.equal((await page.locator('aside.inspector').textContent()).includes(gone), false, 'the panel does not show the identifier');
 });
@@ -1111,7 +1116,7 @@ test('chromium: the fields an update waits for are ticks, chosen by the keyboard
   await page.locator('[data-card="2"]').waitFor();
   await page.locator('[data-card="trigger"]').click();
   const inspector = page.locator('aside.inspector');
-  await inspector.getByLabel('Which event').selectOption(UPDATED);
+  await choose(inspector.getByLabel('Which event'), UPDATED);
 
   const ticks = inspector.getByRole('group', { name: 'Only when one of these changed' });
   await ticks.waitFor({ timeout: 5_000 });
@@ -1155,7 +1160,7 @@ test('chromium: 390 px - the fields an update waits for are ticks inside the pan
   await page.goto(`${served.origin}/administration/rules/${RULE.id}`);
   await page.locator('[data-card="2"]').waitFor();
   await page.locator('[data-card="trigger"]').click();
-  await page.getByLabel('Which event').selectOption(UPDATED);
+  await choose(page.getByLabel('Which event'), UPDATED);
   const ticks = page.getByRole('group', { name: 'Only when one of these changed' });
   await ticks.waitFor({ timeout: 5_000 });
   const title = ticks.getByRole('checkbox', { name: 'Title', exact: true });

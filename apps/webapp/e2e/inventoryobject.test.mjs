@@ -20,6 +20,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
 import { ACCOUNT, COLLECTION, CREATED_ID, HUB, MANIFEST, OTHER, PAGE, signedIn, stub } from './fixture.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -422,7 +423,7 @@ test('chromium: the rail says who answers for it, its protection with its origin
   // *set* opens the responsibility; it saves through the same compliance write.
   await rail.getByRole('button', { name: 'set', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Change the responsibility' });
-  await dialog.getByLabel('Owner, a person').selectOption(OTHER.id);
+  await choose(dialog.getByLabel('Owner, a person'), OTHER.id);
   await dialog.getByRole('button', { name: 'Save' }).click();
   const put = await waitFor(page, written, `PUT /cis/${PORTAL_ID}/compliance`);
   assert.equal(put.body.owner_account_id, OTHER.id);

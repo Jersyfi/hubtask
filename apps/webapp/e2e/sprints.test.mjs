@@ -18,6 +18,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { chipsOf } from './several.mjs';
 import { ACCOUNT, BUCKETS, COLLECTION, HUB, ITEMS, OTHER, signedIn, stub } from './fixture.mjs';
+import { chosenValue, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -147,9 +148,9 @@ test('chromium: 1280 px — the running sprint\'s bar, the filter line, its colu
   const bar = page.getByRole('region', { name: 'The sprint' });
   const chooser = bar.getByLabel('Sprint', { exact: true });
   await chooser.waitFor({ timeout: 15_000 });
-  assert.equal(await chooser.inputValue(), RUNNING.id);
+  assert.equal(await chosenValue(chooser), RUNNING.id);
   // The chooser names the sprints alone; the state is the chip beside it, said once (scene sprint 2).
-  assert.deepEqual(await chooser.locator('option').allInnerTexts(), SPRINTS.map((each) => each.name));
+  assert.deepEqual(await labelsOffered(chooser), SPRINTS.map((each) => each.name));
   assert.equal(await bar.locator('[data-state="ACTIVE"]').innerText(), 'running');
   await bar.getByText(RUNNING.goal).waitFor({ timeout: 5_000 });
   await bar.getByText('11 days', { exact: true }).waitFor({ timeout: 5_000 });
@@ -211,7 +212,7 @@ test('chromium: 1280 px — the running sprint\'s bar, the filter line, its colu
   // Closed from the bar, its unfinished entries carried into the next planned sprint the dialog offers first.
   await bar.getByRole('button', { name: 'Close sprint' }).click();
   const dialog = page.getByRole('dialog');
-  assert.equal(await dialog.getByLabel('Unfinished entries go to').inputValue(), NEXT.id);
+  assert.equal(await chosenValue(dialog.getByLabel('Unfinished entries go to')), NEXT.id);
   await dialog.getByRole('button', { name: 'Close sprint' }).click();
   await settle(page);
   assert.deepEqual(wrote(written, 'POST', `/sprints/${RUNNING.id}:close`)?.body, { carry_to_sprint_id: NEXT.id });
@@ -418,7 +419,7 @@ test('chromium: 1280 px — a release takes an entry of the hub and goes out wit
   // next planned one, the notes written as a page.
   await chosen.getByRole('button', { name: 'Release', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  assert.equal(await dialog.getByLabel('Open entries go to').inputValue(), LATER.id);
+  assert.equal(await chosenValue(dialog.getByLabel('Open entries go to')), LATER.id);
   assert.deepEqual((await dialog.locator('footer.actions').getByRole('button').allInnerTexts()).map((each) => each.trim()), ['Cancel', 'Release'], 'the primary in the foot, Cancel beside it');
   assert.equal(await dialog.getByLabel('Write the release notes as a page').isChecked(), true);
   await dialog.getByRole('button', { name: 'Release', exact: true }).click();

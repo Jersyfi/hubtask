@@ -17,6 +17,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { ACCOUNT, DEFAULT_STRUCTURE, MANIFEST, OTHER, PAGE, PERMISSIONS, forgetUnstubbed, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { chosenValue } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -107,12 +108,12 @@ test('chromium: an empty product home offers its templates, and one makes the hu
   // §8.11: the chosen template names the hub until the reader types a name; another choice
   // renames it, a typed name stays.
   const hubName = dialog.getByRole('textbox', { name: 'Hub name' });
-  assert.equal(await hubName.inputValue(), 'Scrum team');
+  assert.equal(await chosenValue(hubName), 'Scrum team');
   await dialog.getByRole('radio', { name: /^Kanban team/u }).check();
-  assert.equal(await hubName.inputValue(), 'Kanban team');
+  assert.equal(await chosenValue(hubName), 'Kanban team');
   await hubName.fill('Delivery');
   await scrum.check();
-  assert.equal(await hubName.inputValue(), 'Delivery');
+  assert.equal(await chosenValue(hubName), 'Delivery');
   // §5.2: what the template sets up is said before the press - the workspace part, which the
   // workspace has not taken - and nothing is made yet.
   await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });

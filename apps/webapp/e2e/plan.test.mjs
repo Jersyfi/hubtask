@@ -16,6 +16,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { COLLECTION, ITEMS, MANIFEST, modulesAt, signedIn, stub } from './fixture.mjs';
 import { describedBy } from './several.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -249,7 +250,7 @@ test('chromium: 1280 px — the table writes what the chart draws, from the keyb
   // An entry made manual: choosing writes nothing - a closed select changes on every arrow key
   // (SC 3.2.2) - and the apply beside it writes the mode.
   const scheduling = page.getByLabel(`Scheduling of ${FIRST.title}`);
-  await scheduling.selectOption('MANUAL');
+  await choose(scheduling, 'MANUAL');
   await page.waitForTimeout(300);
   assert.equal(written.some((each) => each.path.endsWith('/scheduling')), false, 'choosing a mode wrote it');
   await page.getByRole('button', { name: `Apply the scheduling of ${FIRST.title}` }).click();
@@ -275,8 +276,8 @@ test('chromium: 1280 px — a dependency is added and removed without a pointer 
   await page.locator('[data-add-dependency-open]').focus();
   await page.keyboard.press('Enter');
   const adding = page.locator('[data-add-dependency]');
-  await adding.getByLabel('Waiting entry').selectOption(THIRD.id);
-  await adding.getByLabel('Waits for').selectOption(FIRST.id);
+  await choose(adding.getByLabel('Waiting entry'), THIRD.id);
+  await choose(adding.getByLabel('Waits for'), FIRST.id);
   await adding.getByRole('radio', { name: 'Start to start' }).focus();
   await page.keyboard.press('Enter');
   await adding.getByLabel('Lag in working days').fill('2');

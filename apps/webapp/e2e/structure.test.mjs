@@ -34,6 +34,7 @@ import { ACCOUNT, OTHER, OWNER_GRANTS, PAGE, SHAPE_HUB, SHAPE_ITEMS, SHAPES, for
 import { serve } from './serve.mjs';
 import { reveal } from './reveal.mjs';
 import { openBeside } from './several.mjs';
+import { choose, chosenValue, offeredOptions } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -212,7 +213,7 @@ test('chromium: the owner - a list offers what a list offers, and its panel says
   await page.locator('[data-opener="view"]').click();
   const orderBy = page.locator('[data-view-panel]').getByLabel('Sort by');
   await orderBy.waitFor({ state: 'visible', timeout: 5_000 });
-  const orders = await orderBy.locator('option').evaluateAll((all) => all.map((each) => each.value));
+  const orders = (await offeredOptions(orderBy)).map((each) => each.value);
   assert.ok(orders.includes('title') && !orders.includes('due_at'), `the list is ordered by ${orders}`);
   await page.keyboard.press('Escape');
 
@@ -272,7 +273,7 @@ test('chromium: the owner - a list offers what a list offers, and its panel says
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('[data-save-bar] .bar') === null, null, { timeout: 5_000 });
   await toSection(page, 'Templates and presets');
-  await panel.getByRole('combobox', { name: 'Preset' }).selectOption('PROJECT');
+  await choose(panel.getByRole('combobox', { name: 'Preset' }), 'PROJECT');
   assert.ok((await panel.locator('[data-setting="preset"]').textContent()).includes('Project replaces the settings below'));
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('[data-save-bar] .bar') === null, null, { timeout: 5_000 });
@@ -291,7 +292,7 @@ test('chromium: the owner - a narrowing first shows what it would stop showing, 
 
   await openCollection(page, SHAPES.locked);
   const panel = await openPanel(page, SHAPES.locked.name);
-  await panel.getByRole('combobox', { name: 'Preset' }).selectOption('LIST');
+  await choose(panel.getByRole('combobox', { name: 'Preset' }), 'LIST');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Show less?' });
   await dialog.waitFor({ timeout: 5_000 });
@@ -326,7 +327,7 @@ test('chromium: the owner - a hub that narrows names the collections keeping the
   await page.getByRole('heading', { name: SHAPE_HUB.name, level: 1 }).waitFor({ timeout: 15_000 });
   await page.waitForTimeout(600);
   const panel = await openPanel(page, SHAPE_HUB.name);
-  await panel.getByRole('combobox', { name: 'Preset' }).selectOption('LIST');
+  await choose(panel.getByRole('combobox', { name: 'Preset' }), 'LIST');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Show less?' });
   await dialog.waitFor({ timeout: 5_000 });
@@ -411,7 +412,7 @@ test('chromium: the owner - the hub\'s Edit changes its name, description and lo
   await page.getByRole('menuitem', { name: 'Settings…' }).click();
   const dialog = page.locator('[data-place-general]');
   await dialog.getByRole('textbox', { name: 'Hub name' }).waitFor({ timeout: 5_000 });
-  assert.equal(await dialog.getByRole('textbox', { name: 'Hub name' }).inputValue(), SHAPE_HUB.name);
+  assert.equal(await chosenValue(dialog.getByRole('textbox', { name: 'Hub name' })), SHAPE_HUB.name);
   // Nothing changed, nothing to save: the bar is not there until there is.
   assert.equal(await page.getByRole('region', { name: 'Unsaved changes' }).count(), 0, 'a save offered with nothing changed');
   // The hub has no preset of its own yet: it starts from the workspace's, and may choose one.
@@ -483,7 +484,7 @@ test('chromium: an administrator - a lock shows its value and who set it, and ca
   // A preset under the lock: sent as itself, the locked value kept and said.
   // List offers fewer levels, so it is previewed first and confirmed with the default, Hide.
   await toSection(page, 'Templates and presets');
-  await panel.getByRole('combobox', { name: 'Preset' }).selectOption('LIST');
+  await choose(panel.getByRole('combobox', { name: 'Preset' }), 'LIST');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('dialog', { name: 'Show less?' }).getByRole('button', { name: 'Hide and save' }).click();
   await page.getByText('1 locked setting kept its value.').first().waitFor({ timeout: 5_000 });
@@ -522,7 +523,7 @@ test('chromium: the owner - settings changed meanwhile: applying my changes send
   await notice.getByRole('button', { name: 'Apply my changes to the current settings' }).click();
   await notice.waitFor({ state: 'detached', timeout: 5_000 });
   // The change made elsewhere is shown; the owner's own stays on top of it.
-  assert.equal(await panel.locator('[data-setting="celebration"]').getByRole('combobox').inputValue(), 'ALL');
+  assert.equal(await chosenValue(panel.locator('[data-setting="celebration"]').getByRole('combobox')), 'ALL');
   assert.ok(await capture.getByRole('checkbox', { name: 'A date' }).isChecked());
   await bar.getByText('1 change').waitFor();
   await bar.getByRole('button', { name: 'Save', exact: true }).click();
@@ -580,7 +581,7 @@ test('chromium: the owner - settings changed meanwhile: showing the current sett
   await notice.getByRole('button', { name: 'Show the current settings' }).click();
   await notice.waitFor({ state: 'detached', timeout: 5_000 });
   await page.waitForFunction(() => document.querySelector('[data-save-bar] .bar') === null, null, { timeout: 5_000 });
-  assert.equal(await panel.locator('[data-setting="celebration"]').getByRole('combobox').inputValue(), 'ALL');
+  assert.equal(await chosenValue(panel.locator('[data-setting="celebration"]').getByRole('combobox')), 'ALL');
   assert.equal(await capture.getByRole('checkbox', { name: 'A date' }).isChecked(), false);
   assert.equal(await capture.getByRole('checkbox', { name: 'A leading amount' }).isChecked(), false);
   assert.deepEqual(written, []);

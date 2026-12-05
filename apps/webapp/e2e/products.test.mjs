@@ -27,6 +27,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { productWalk } from './productwalk.mjs';
 import { ACCOUNT, HUB, PAGE } from './fixture.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -673,7 +674,7 @@ test('chromium: the row Workflow names what runs here, and stopping it shows the
   await page.keyboard.press('Enter');
   const runs = row.getByRole('combobox', { name: 'Runs in this list' });
   await runs.focus();
-  await runs.selectOption({ label: 'Columns, without a workflow' });
+  await choose(runs, { label: 'Columns, without a workflow' });
   assert.equal(await isShown(row.getByText('Without a workflow the board keeps its columns: To do · Waiting for the customer · Done. Done means done. 1 entry changes column.')), true, '“Without a workflow the board keeps its columns: To do · Waiting for the customer · Done. Done means done. 1 entry changes column.” is not shown');
   const sent = () => walk.written.filter((each) => each.path.startsWith('/workflow-scheme')).map((each) => [each.method, each.path, each.body]);
   assert.deepEqual(sent(), [['POST', '/workflow-scheme:preview', { container_id: KITCHEN }]], 'the workflow stopped before the way back was shown');

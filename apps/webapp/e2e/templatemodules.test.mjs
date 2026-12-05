@@ -22,6 +22,7 @@ import { sharedChromium } from './browser.mjs';
 import { ACCOUNT, COLLECTION, DEFAULT_STRUCTURE, HUB, MANIFEST, PAGE, PERMISSIONS, PRESETS, WORKSPACE, forgetUnstubbed, stub } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
 import { serve } from './serve.mjs';
+import { chosenLabel } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -160,8 +161,8 @@ test('chromium: a group question makes its group in place and answers with it', 
   await make.waitFor({ timeout: 5_000 });
   await make.getByLabel('Or a new group').fill('First line');
   await make.getByRole('button', { name: 'Create a group' }).click();
-  await page.waitForFunction(() => document.querySelector('[data-question="first_group"]')?.value?.length > 0, null, { timeout: 5_000 });
-  assert.equal(await dialog.locator('[data-question="first_group"] option:checked').textContent(), 'First line');
+  await page.waitForFunction(() => document.querySelector('[data-question="first_group"]')?.parentElement?.querySelector('input[type="hidden"]')?.value?.length > 0, null, { timeout: 5_000 });
+  assert.equal(await chosenLabel(dialog.locator('[data-question="first_group"]')), 'First line');
   assert.equal(plans.at(-1)?.answers?.first_group, GROUP.id, 'the plan was not asked again with the new group');
   assert.deepEqual(failures, []);
 });

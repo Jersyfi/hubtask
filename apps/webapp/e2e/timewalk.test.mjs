@@ -18,6 +18,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, COLLECTION, HUB, ITEMS, OTHER } from './fixture.mjs';
 import { ids, productWalk } from './productwalk.mjs';
+import { chosenValue } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -224,7 +225,7 @@ test('chromium: time - a timer left running past a day is recorded until a time 
   await page.getByRole('button', { name: 'Record until…' }).click();
   const until = page.getByLabel('Until', { exact: true });
   // Eight hours on without a capacity: the usual end of work on the start's day.
-  assert.equal(await until.inputValue(), '17:00');
+  assert.equal(await chosenValue(until), '17:00');
   await until.fill('08:30');
   await page.getByRole('dialog').getByRole('button', { name: 'Record', exact: true }).click();
   await page.getByText('Choose a time after 09:00.').waitFor({ timeout: 5_000 });
@@ -273,7 +274,7 @@ test('chromium: time - 375 px, an empty week says what to do and nothing scrolls
   assert.equal(await page.getByRole('list', { name: /^The days of / }).getByRole('button').first().getAttribute('aria-pressed'), 'true');
   await page.locator('[data-day-records]').getByRole('button', { name: /^Record time on / }).click();
   await page.getByRole('dialog').getByLabel('Day').waitFor({ timeout: 5_000 });
-  assert.equal(await page.getByRole('dialog').getByLabel('Day').inputValue(), MONDAY);
+  assert.equal(await chosenValue(page.getByRole('dialog').getByLabel('Day')), MONDAY);
   await page.keyboard.press('Escape');
 
   // The absence calendar names its month and days in the reader's words, never `2026-11`.

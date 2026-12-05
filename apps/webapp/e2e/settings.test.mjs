@@ -21,6 +21,7 @@ import { sharedChromium } from './browser.mjs';
 import { ACCOUNT, MANIFEST, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 import { ENROLLMENT, walkSetup } from './secondfactor.mjs';
+import { choose, chosenValue, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -160,7 +161,7 @@ for (const width of [375, 1280]) {
 
     const name = page.getByRole('textbox', { name: /^Your name/ });
     await name.waitFor({ timeout: 15_000 });
-    assert.equal(await name.inputValue(), ACCOUNT.display_name);
+    assert.equal(await chosenValue(name), ACCOUNT.display_name);
     assert.equal(await page.locator('main').getByRole('img', { name: ACCOUNT.display_name }).count(), 1, 'no avatar beside the name');
 
     await name.fill('   ');
@@ -944,17 +945,17 @@ test('chromium: 1280 px — the workspace screen names the installation\'s defau
   // A language by its name, never its tag (P-12).
   assert.match(text, /The installation's default: Deutsch[^.]*\./);
   assert.doesNotMatch(text, /default: de\./);
-  const languages = await page.getByLabel(/^Fallback language/).locator('option').allTextContents();
+  const languages = await labelsOffered(page.getByLabel(/^Fallback language/));
   assert.ok(languages.some((each) => /English/.test(each)) && !languages.includes('en'), languages.join(', '));
   assert.match(text, /The installation's default: Europe\/Vienna\./);
-  const choices = await weekStart.locator('option').allTextContents();
+  const choices = await labelsOffered(weekStart);
   assert.equal(choices[0], 'As the installation says: Sunday', choices.join(', '));
   // Following the installation, the week start carries the chip that says whose day it is
   // (UC-WRK-32 check 5); no save stands under the untouched form.
   assert.equal(await page.locator('[data-source="INSTANCE"]').count(), 1);
   assert.equal(await page.getByRole('button', { name: 'Save' }).count(), 0);
 
-  await weekStart.selectOption('MONDAY');
+  await choose(weekStart, 'MONDAY');
   await page.getByRole('region', { name: 'Unsaved changes' }).getByText('1 change').waitFor();
   assert.equal(await page.locator('[data-source="INSTANCE"]').count(), 0);
   await page.getByRole('button', { name: 'Save' }).click();
@@ -995,8 +996,8 @@ test('chromium: 1280 px — You: leaving a choice to the workspace names the wor
   // The fixture's workspace speaks English on UTC and decided no week start.
   const zone = page.locator('[data-setting="zone"]');
   await zone.waitFor({ timeout: 15_000 });
-  const optionsOf = (setting) => page.locator(`[data-setting="${setting}"] select option`).allTextContents();
-  await page.waitForFunction(() => [...document.querySelectorAll('option')].some((option) => option.textContent?.includes("Use the workspace's: UTC")));
+  const optionsOf = (setting) => labelsOffered(page.locator(`[data-setting="${setting}"] [role="combobox"]`));
+  await labelsOffered(page.locator('[data-setting="zone"] [role="combobox"]'), { waitFor: "Use the workspace's: UTC" });
   assert.ok((await optionsOf('language')).includes("Use the workspace's: English"), (await optionsOf('language')).join(' | '));
   assert.ok((await optionsOf('week-start')).includes("Use the workspace's"), 'a week start the workspace never decided was named');
   assert.deepEqual(failures, []);

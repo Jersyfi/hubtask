@@ -18,6 +18,7 @@ import { serve } from './serve.mjs';
 import { ACCOUNT, COLLECTION, HUB, OTHER } from './fixture.mjs';
 import { ids, productWalk } from './productwalk.mjs';
 import { chipsOf, describedBy, focused, pick } from './several.mjs';
+import { choose, chosenValue, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -222,7 +223,7 @@ test('chromium: a hub without Goals finds its dashboards under Insight, makes on
   await page.getByRole('button', { name: 'New dashboard' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'New dashboard' });
   await dialog.getByLabel('Name').fill('Sprint review');
-  assert.equal(await dialog.getByLabel('Place').inputValue(), HUB.id, 'the hub\'s Insight does not make the dashboard in the hub');
+  assert.equal(await chosenValue(dialog.getByLabel('Place')), HUB.id, 'the hub\'s Insight does not make the dashboard in the hub');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await page.waitForURL(/\/dashboards\/[0-9a-f-]+$/u, { timeout: 5_000 });
   const made = walk.written.find((each) => each.method === 'POST' && each.path === '/dashboards');
@@ -798,7 +799,7 @@ test('chromium: the widget editor releases an inherited filter and names its fie
   assert.equal(await chip.getAttribute('aria-pressed'), 'true', 'the dashboard\'s condition is inherited');
   await chip.click();
   assert.equal(await chip.getAttribute('aria-pressed'), 'false');
-  const grouping = await editor.getByLabel('Per', { exact: true }).locator('option').allTextContents();
+  const grouping = await labelsOffered(editor.getByLabel('Per', { exact: true }));
   assert.ok(grouping.includes('Column') && !grouping.some((each) => /_|bucket/u.test(each)), `the groupings are words: ${grouping.join(', ')}`);
   await editor.getByRole('button', { name: 'Apply' }).click();
   await page.locator('[data-edit-band]').getByRole('button', { name: 'Done' }).click();
@@ -860,7 +861,7 @@ test('chromium: the widget editor draws the edited widget live, and its line is 
 
   const editor = page.locator('[data-widget-editor]');
   await editor.getByRole('tab', { name: 'Look' }).click();
-  await editor.getByLabel('Drawn as').selectOption('NUMBER');
+  await choose(editor.getByLabel('Drawn as'), 'NUMBER');
   await preview.locator('[data-chart="NUMBER"]').waitFor({ timeout: 5_000 });
   await editor.getByRole('tab', { name: 'Data' }).click();
   const line = editor.locator('[data-widget-line]').first().getByRole('combobox', { name: 'What is seen' });
@@ -936,7 +937,7 @@ for (const locale of ['en', 'de']) {
     await page.getByRole('button', { name: words.new }).first().click({ timeout: 15_000 });
     const dialog = page.getByRole('dialog', { name: words.new });
     await dialog.getByLabel(words.name).fill('Leadership');
-    await dialog.getByLabel(words.who).selectOption('GROUPS');
+    await choose(dialog.getByLabel(words.who), 'GROUPS');
 
     const field = dialog.getByRole('button', { name: new RegExp(`^${words.groups}`, 'u') });
     await field.waitFor({ timeout: 5_000 }).catch(() => {});

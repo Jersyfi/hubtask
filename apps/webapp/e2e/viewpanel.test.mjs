@@ -16,6 +16,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
 import { BUCKETS, COLLECTION, ITEMS, signedIn } from './fixture.mjs';
+import { choose, chosenValue } from './choose.mjs';
 
 const served = await serve(join(dirname(fileURLToPath(import.meta.url)), '..', 'dist'));
 test.after(() => served.close());
@@ -116,7 +117,7 @@ test('chromium 1280: one panel holds layout, the query line, order, fields, boar
   assert.equal(await page.locator('.query-chips li').count(), 2);
 
   // Order, then the fields with the custom one.
-  await panel.getByLabel('Sort by').selectOption('title');
+  await choose(panel.getByLabel('Sort by'), 'title');
   await panel.getByRole('group', { name: 'Direction' }).getByRole('button', { name: 'Descending' }).click();
   // The fields are the design system's ticks, one group named by the section's heading; a field
   // added since the panel was new says so under its name, not in it.
@@ -198,7 +199,7 @@ test('chromium 1280: the calendar places the entries on the days of the date the
   const panel = panelOf(page);
   await panel.locator('[data-layout="CALENDAR"]').click();
   await panel.getByRole('heading', { name: 'Calendar only' }).waitFor({ timeout: 5_000 });
-  assert.equal(await panel.getByLabel('Placed by').inputValue(), 'due_at', 'the calendar is not placed by the due date by default');
+  assert.equal(await chosenValue(panel.getByLabel('Placed by')), 'due_at', 'the calendar is not placed by the due date by default');
   const calendar = page.locator('[data-calendar="due_at"]');
   await calendar.waitFor({ timeout: 10_000 });
 
@@ -223,7 +224,7 @@ test('chromium 1280: a board in lanes by a custom field, each lane a row of the 
   await viewButton(page).click();
   const panel = panelOf(page);
   await panel.locator('[data-layout="KANBAN"]').click();
-  await panel.getByLabel('Lanes by').selectOption('custom_fields.room');
+  await choose(panel.getByLabel('Lanes by'), 'custom_fields.room');
   const board = page.locator('.board[data-lanes]');
   await board.waitFor({ timeout: 10_000 });
 
@@ -297,7 +298,7 @@ test('chromium 390 phone: a board in lanes keeps the phone\'s width, one column 
   await sheet.locator('[data-layout="KANBAN"]').click();
   await sheet.getByRole('button', { name: 'Back' }).click();
   await sheet.locator('[data-view-page="board"]').click();
-  await sheet.getByLabel('Lanes by').selectOption('custom_fields.room');
+  await choose(sheet.getByLabel('Lanes by'), 'custom_fields.room');
   await page.keyboard.press('Escape');
   await page.locator('.board[data-lanes] .lane-row').first().waitFor({ timeout: 10_000 });
   await page.waitForTimeout(300);

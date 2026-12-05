@@ -18,6 +18,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, ARCHIVED, ARCHIVED_ENTRY, ARCHIVED_HUB, COLLECTION, IN_ARCHIVED, ITEMS, UNDER_ARCHIVED, UNDER_ARCHIVED_ENTRY, signedIn, viewBar, openNewCollection } from './fixture.mjs';
 import { unfoldFields } from './reveal.mjs';
+import { choose, offeredOptions } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -337,9 +338,9 @@ test('chromium: 1280 px — a saved view offers sharing only to who may share, a
     assert.equal(await dialog.getByRole('button', { name: 'Save who sees it' }).count(), mayShare ? 1 : 0, `${role}: sharing offered against the role`);
     assert.equal(await dialog.getByText('A public link is not offered').filter({ visible: true }).count(), 0, 'the refusal is a line under the field');
     if (mayShare) {
-      const option = dialog.getByLabel('Who sees it').locator('option', { hasText: 'Anyone with a link' });
-      assert.match(await option.textContent(), /— A public link is not offered/);
-      assert.equal(await option.getAttribute('disabled'), '');
+      const option = (await offeredOptions(dialog.getByLabel('Who sees it'))).find((each) => each.label.startsWith('Anyone with a link'));
+      assert.match(option.label, /— A public link is not offered/);
+      assert.equal(option.isDisabled, true);
     }
     assert.deepEqual(failures, []);
     await context.close();
@@ -368,7 +369,7 @@ for (const width of WIDTHS) {
       await page.getByRole('menuitem', { name: 'Select entries' }).click();
     } else await page.getByRole('button', { name: 'Select entries' }).click();
     await page.getByRole('checkbox', { name: `Select ${ITEMS[0].title}` }).check();
-    await page.getByLabel('Do this').selectOption({ label: 'Give to somebody' });
+    await choose(page.getByLabel('Do this'), { label: 'Give to somebody' });
     const apply = page.getByRole('button', { name: 'Apply', exact: true });
     assert.equal(await apply.getAttribute('aria-disabled'), null, 'Apply is switched off for want of a person');
     await apply.click();

@@ -27,6 +27,7 @@ import { sharedChromium } from './browser.mjs';
 import { ACCOUNT, BUCKETS, HUB, SCRUM_APP, SCRUM_LEVELS } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
 import { PD, PD_PAGES, WEB, served, stubFor } from './kompassstub.mjs';
+import { choose } from './choose.mjs';
 
 test.after(() => served.close());
 
@@ -267,7 +268,7 @@ test('chromium: #s5 at 390×844 - the board laned by epic, its lanes one under t
   await turnTo('show');
   await page.getByRole('radio', { name: 'Stories' }).check();
   await turnTo('board');
-  await page.getByLabel('Lanes by').selectOption({ label: 'Parent (Epic)' });
+  await choose(page.getByLabel('Lanes by'), { label: 'Parent (Epic)' });
   await page.keyboard.press('Escape');
   const lane = (title) => page.locator('[data-lane]').filter({ has: page.getByRole('heading', { name: new RegExp(title) }) });
   await fitsThePhone(page, '#s5', {

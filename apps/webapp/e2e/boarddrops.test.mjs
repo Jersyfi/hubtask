@@ -16,6 +16,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, COLLECTION, LABELS, MANIFEST, OTHER } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -119,7 +120,7 @@ async function board(t, field, { week = { ends_on: '2026-11-27', by: 'WORKSPACE'
   await walk.page.getByText('Order the tiles').first().waitFor({ timeout: 10_000 });
   await walk.page.locator('[data-opener="view"]:visible').click();
   await walk.page.locator('[data-layout="KANBAN"]').click();
-  await walk.page.getByLabel('Columns by').selectOption(field);
+  await choose(walk.page.getByLabel('Columns by'), field);
   await walk.page.locator('[data-opener="view"]:visible').click();
   return { ...walk, rows };
 }

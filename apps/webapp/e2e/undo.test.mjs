@@ -17,6 +17,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { CHILDREN, COLLECTION, ITEMS, LABELS, signedIn, stub, openSettings } from './fixture.mjs';
 import { reveal } from './reveal.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -190,7 +191,7 @@ test('chromium: 1280 px — a selection moved to the trash comes back as one ato
   // Picked child first, so the order back has to be the hierarchy's and not the selection's.
   await page.locator(`[data-row="${child.id}"] a`).first().click({ modifiers: ['ControlOrMeta'] });
   await page.locator(`[data-row="${parent.id}"] a`).first().click({ modifiers: ['ControlOrMeta'] });
-  await page.getByRole('combobox', { name: 'Do this' }).selectOption({ label: 'Move to the trash' });
+  await choose(page.getByRole('combobox', { name: 'Do this' }), { label: 'Move to the trash' });
   // UC-WRK-08 check 2: the bulk trash asks nothing and offers Undo.
   const restored = answered(page, 'POST', '/items:bulk', (body) => body?.operations?.[0]?.op === 'RESTORE_ITEM');
   await undoAfterEightSeconds(page, async () => {

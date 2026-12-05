@@ -18,6 +18,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { ARCHIVED, CHILDREN, COLLECTION, GROCERIES, ITEMS, signedIn, stub, viewLink, chooseView } from './fixture.mjs';
 import { reveal } from './reveal.mjs';
+import { choose, chosenLabel, chosenValue, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -452,12 +453,13 @@ test('chromium: 1280 px — a move elsewhere offers the other open collections a
   await page.getByRole('menuitem', { name: 'Move to another collection' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.waitFor({ timeout: 5_000 });
-  await dialog.locator("select option").nth(1).waitFor({ state: "attached", timeout: 10_000 }).catch(async () => assert.fail(`the dialog reads ${(await dialog.innerHTML()).slice(0, 1500)}`));
-  const offered = (await dialog.locator('select option').allTextContents()).map((each) => each.trim());
+  const into = dialog.getByRole('combobox');
+  await into.waitFor({ timeout: 10_000 });
+  const offered = await labelsOffered(into, { waitFor: GROCERIES.name });
   assert.ok(offered.some((each) => each.endsWith(GROCERIES.name)), `the open collection is not offered: ${offered}`);
   assert.ok(!offered.some((each) => each.endsWith(COLLECTION.name)), `the current collection is offered: ${offered}`);
   assert.ok(!offered.some((each) => each.endsWith(ARCHIVED.name)), `an archived collection is offered: ${offered}`);
-  await dialog.locator('select').selectOption({ label: offered.find((each) => each.endsWith(GROCERIES.name)) });
+  await choose(into, { label: offered.find((each) => each.endsWith(GROCERIES.name)) });
   await dialog.getByRole('button', { name: 'Move', exact: true }).click();
   const left = page.getByText(`Moving ${entry.title} left some things behind:`);
   await left.waitFor({ timeout: 5_000 });
@@ -497,15 +499,16 @@ test('chromium: 1280 px — Duplicate offers a title, the subtree and the hub\'s
   await page.getByRole('menuitem', { name: 'Duplicate' }).click();
   const dialog = page.getByRole('dialog', { name: `Duplicate ${entry.title}` });
   await dialog.waitFor({ timeout: 5_000 });
-  assert.equal(await dialog.getByRole('textbox', { name: 'Title of the copy' }).inputValue(), '');
+  assert.equal(await chosenValue(dialog.getByRole('textbox', { name: 'Title of the copy' })), '');
   await dialog.getByText('The original’s is kept when this is left empty.').waitFor();
   assert.equal(await dialog.getByRole('checkbox', { name: 'Copy everything under it too' }).isChecked(), false);
   const select = dialog.getByRole('combobox', { name: 'Into which collection' });
-  await select.locator('option').nth(2).waitFor({ state: 'attached', timeout: 10_000 });
-  const offered = (await select.locator('option').allTextContents()).map((each) => each.trim());
-  assert.deepEqual(offered, ['Beside the original', COLLECTION.name, GROCERIES.name]);
+  const offered = await labelsOffered(select, { waitFor: GROCERIES.name });
+  // Beside the original is what the field says while nothing is chosen, not an option of its list.
+  assert.equal(await chosenLabel(select), 'Beside the original');
+  assert.deepEqual(offered, [COLLECTION.name, GROCERIES.name]);
   await dialog.getByRole('checkbox', { name: 'Copy everything under it too' }).check();
-  await select.selectOption(GROCERIES.id);
+  await choose(select, GROCERIES.id);
   await dialog.getByRole('button', { name: 'Duplicate', exact: true }).click();
   await dialog.getByText(`The copy of ${entry.title} could not carry these over:`).waitFor({ timeout: 5_000 });
   assert.deepEqual((await dialog.locator('.dropped li strong').allTextContents()).map((each) => each.trim()), ['Label', 'Assignee']);

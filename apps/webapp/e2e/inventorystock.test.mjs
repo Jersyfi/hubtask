@@ -21,6 +21,7 @@ import { sharedChromium } from './browser.mjs';
 import { chooseInRow, rowOffers } from './rowmenu.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, HUB, MANIFEST, OTHER, PAGE, signedIn, stub } from './fixture.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -437,7 +438,7 @@ test('chromium 390 px: rows stack with their meta line, and nothing writes', asy
   assert.equal(await row.locator('td[data-role="status"]').count(), 0, 'the stage stands beside the title as well');
   assert.equal(await page.locator('[data-inventory-tree]').count(), 0, 'the tree takes a column on a phone');
   // The tree folds into one choice.
-  await page.getByLabel('Object type or saved group').selectOption({ label: '· Laptop · 2' });
+  await choose(page.getByLabel('Object type or saved group'), { label: '· Laptop · 2' });
   await rowsAre(page, ['NB-0417', 'NB-0422'], 'the phone\'s choice');
   assert.equal(await page.getByRole('button', { name: 'New object', exact: true }).count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Import', exact: true }).count(), 0);

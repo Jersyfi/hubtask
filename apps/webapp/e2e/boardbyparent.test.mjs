@@ -19,6 +19,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, BUCKETS, MANIFEST, SCRUM_APP, SCRUM_LEVELS, chooseView } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
+import { choose, chosenValue, labelsOffered, offeredOptions } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -179,8 +180,8 @@ async function board(t, { width = 1440, height = 900, isMobile = false, refuse, 
   }
   await turnTo('board');
   const lanesBy = walk.page.getByLabel('Lanes by');
-  assert.ok((await lanesBy.locator('option').allTextContents()).includes('Parent (Epic)'), 'Lanes offers the stories\' parent');
-  await lanesBy.selectOption({ label: 'Parent (Epic)' });
+  assert.ok((await labelsOffered(lanesBy)).includes('Parent (Epic)'), 'Lanes offers the stories\' parent');
+  await choose(lanesBy, { label: 'Parent (Epic)' });
   if (isMobile) await walk.page.keyboard.press('Escape');
   if (!empty) await walk.page.getByRole('heading', { name: /Without Epic/ }).waitFor({ timeout: 5_000 });
   return { ...walk, reads, rows };
@@ -254,9 +255,9 @@ test('chromium: a lane\'s head names its epic\'s status by the workflow its own 
 test('chromium: sub-tasks laned by their epic, a level further up; a drop across those lanes writes no parent and says why (UC-WRK-49 check 2)', async (t) => {
   const { page, reads, written, errors } = await board(t, { height: 1600, show: 'Sub-tasks', lanes: false });
   const lanesBy = page.getByLabel('Lanes by');
-  const offered = await lanesBy.locator('option').allTextContents();
+  const offered = await labelsOffered(lanesBy);
   assert.ok(offered.includes('Parent (Story)') && offered.includes('Epic'), `Lanes offers the parent and the level above it: ${offered}`);
-  await lanesBy.selectOption({ label: 'Epic' });
+  await choose(lanesBy, { label: 'Epic' });
   await page.getByRole('heading', { name: /Without Epic/ }).waitFor({ timeout: 5_000 });
   const asked = reads.find((body) => body.group_by?.field === 'ancestor.epic');
   assert.ok(asked, `the lanes are a read grouped by the epic: ${JSON.stringify(reads.map((body) => body.group_by))}`);
@@ -382,8 +383,8 @@ test('chromium: a board of epics has no columns of its own: grouped by open and 
   await page.getByRole('button', { name: 'Group: Done', exact: true }).click();
   const columnsBy = page.getByRole('combobox', { name: 'Columns by' });
   await columnsBy.waitFor({ timeout: 5_000 });
-  assert.equal(await columnsBy.inputValue(), 'is_completed', 'Columns by names the grouping the board shows');
-  assert.equal(await columnsBy.locator('option[value="bucket_id"]').count(), 0, 'the collection\'s columns are offered on a board of another level');
+  assert.equal(await chosenValue(columnsBy), 'is_completed', 'Columns by names the grouping the board shows');
+  assert.equal((await offeredOptions(columnsBy)).filter((each) => each.value === 'bucket_id').length, 0, 'the collection\'s columns are offered on a board of another level');
   assert.deepEqual(errors(), []);
 });
 

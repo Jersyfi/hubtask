@@ -25,6 +25,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { ACCOUNT, COLLECTION, HUB, ITEMS, MANIFEST, PAGE, PERMISSIONS, signedIn } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -189,7 +190,7 @@ test('chromium: the place is preset from where one stands, a chip one changes, a
   await lineOf(fresh.page).waitFor({ timeout: 5_000 });
   assert.deepEqual(await kindsOf(fresh.page), ['entry', 'time']);
   // Choosing House in the chip brings the hub's kinds.
-  await createOf(fresh.page).getByRole('combobox', { name: 'Where it is made' }).selectOption(`h:${HUB.id}`);
+  await choose(createOf(fresh.page).getByRole('combobox', { name: 'Where it is made' }), `h:${HUB.id}`);
   await createOf(fresh.page).locator('[data-kind="note"]').first().waitFor({ timeout: 5_000 });
   assert.deepEqual(await kindsOf(fresh.page), ['entry', 'note', 'whiteboard', 'goal', 'dashboard', 'asset', 'time', 'collection']);
   assert.match(await createOf(fresh.page).locator('label.place').innerText(), /in House/u);

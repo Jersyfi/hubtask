@@ -17,6 +17,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { COLLECTION, HUB } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
+import { choose, chosenLabel } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -199,7 +200,7 @@ test('chromium: a hub whose ladder came from a template names it as the ladder\'
   const { page, ladderBox, errors } = await place(t, { container: hub, ladder: TEMPLATE_LADDER, templates: [SCRUM_TEMPLATE] });
   await ladderBox.getByText('This hub\'s ladder comes from the template Scrum team. Another hub\'s ladder does not change.').waitFor({ timeout: 5_000 });
   assert.equal(await ladderBox.getByRole('radio', { name: 'From a template' }).isChecked(), true, 'the template\'s start is chosen');
-  assert.equal(await ladderBox.getByRole('combobox', { name: 'From a template' }).evaluate((select) => select.selectedOptions[0]?.textContent.trim()), 'Scrum team');
+  assert.equal(await chosenLabel(ladderBox.getByRole('combobox', { name: 'From a template' })), 'Scrum team');
   assert.equal(await ladderBox.getByText('This hub chose its own ladder.', { exact: false }).count(), 0);
 
   // Story renamed and saved: the ladder is the hub's own now.
@@ -274,7 +275,7 @@ test('chromium: a level taken out moves its entries to a level of its shape, or 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   dialog = page.getByRole('dialog', { name: 'Take the level Story out of this hub?' });
   await dialog.getByRole('radio', { name: 'Move to …' }).check();
-  await dialog.getByRole('combobox', { name: 'The level the entries on Story move to' }).selectOption('task');
+  await choose(dialog.getByRole('combobox', { name: 'The level the entries on Story move to' }), 'task');
   await dialog.getByText('1 entry moves to Task.').waitFor({ timeout: 5_000 });
   await saved(page, () => dialog.getByRole('button', { name: 'Move and save' }).click());
   assert.deepEqual(patches(written, hub.id)[0].body.removed_levels, { story: 'task' });

@@ -17,6 +17,7 @@ import { sharedChromium } from './browser.mjs';
 import { MANIFEST, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 import { chooseInRow } from './rowmenu.mjs';
+import { choose, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -92,7 +93,7 @@ test('chromium: an operator adds a target of the installation behind a fresh pro
   await page.getByRole('main').getByRole('button', { name: 'Add a target of the installation' }).click();
   const adding = page.getByRole('dialog', { name: 'Add a target' });
   await adding.getByLabel('Name').fill('Second exports');
-  await adding.getByLabel('Kind').selectOption('S3');
+  await choose(adding.getByLabel('Kind'), 'S3');
   await adding.getByLabel('Endpoint').fill('https://s3.example.org');
   await adding.getByLabel('Bucket').fill('second-exports');
   await adding.getByLabel('Access key').fill('AKIA');
@@ -125,7 +126,7 @@ test('chromium: the export offers the installation\'s target by name, never wher
   const dialog = page.getByRole('dialog');
   const picker = dialog.getByLabel('Target', { exact: true });
   await picker.waitFor();
-  const offered = await picker.locator('option').allTextContents();
+  const offered = await labelsOffered(picker);
   assert.ok(offered.includes('Provider exports'), `offered ${offered}`);
   assert.ok(!offered.join(' ').includes('installation-exports') && !offered.join(' ').includes('s3.example.org'));
 

@@ -18,6 +18,7 @@ import { sharedChromium } from './browser.mjs';
 import { MANIFEST, WORKSPACE, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 import { chooseInRow, pageOffers, rowMenu, rowOffers } from './rowmenu.mjs';
+import { chosenValue } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -99,7 +100,7 @@ test('chromium: an operator opens the password for one workspace, sees it on the
   // What it does, before the button.
   assert.match(await dialog.textContent() ?? '', /administrators are told when it opens and when it closes/);
   // A day unless said otherwise.
-  assert.equal(await dialog.getByLabel('For how many hours').inputValue(), '24');
+  assert.equal(await chosenValue(dialog.getByLabel('For how many hours')), '24');
 
   // A week and an hour is refused, at the field, and the dialog stays.
   await dialog.getByLabel('For how many hours').fill('169');
