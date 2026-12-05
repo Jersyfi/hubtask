@@ -1424,11 +1424,7 @@
   {#if draft}
     <div class="timing" data-timing={linkId}>
       <p class="label-quiet">{t('app.planning.timing')}</p>
-      <div class="kinds" role="radiogroup" aria-label={t('app.planning.kind_of', { title: name })}>
-        {#each kinds as kind (kind.value)}
-          <button type="button" role="radio" class="kind" aria-checked={draft.kind === kind.value} data-kind={kind.value} onclick={() => (draft.kind = kind.value)}>{kind.label}</button>
-        {/each}
-      </div>
+      <SegmentedControl label={t('app.planning.kind_of', { title: name })} segments={kinds.map((kind) => ({ id: kind.value, label: kind.label }))} selected={draft.kind} idAttribute="kind" onselect={(kind) => (draft.kind = kind as typeof draft.kind)} />
       <Input label={t('app.planning.lag_days')} size="sm" bind:value={draft.lag} inputmode="numeric" hint={t('app.planning.lag_hint')} error={lagErrors[linkId]} />
       <Inline justify="end">
         <Button size="sm" tone="subtle" onclick={() => { timingOpen = undefined; removeDependency(linkId, each.successor_id, each.predecessor_id); }}>{t('app.planning.remove')}</Button>
@@ -1447,11 +1443,7 @@
       <Select label={t('app.planning.new_waited')} placeholder={t('app.planning.choose_entry')} bind:value={newWaited} options={linkable.filter((each) => each.value !== newWaiting)} />
       <!-- The time relation as the chip's popover asks it: the kind as four choices, the lag typed. -->
       <p class="label-quiet">{t('app.planning.timing')}</p>
-      <div class="kinds" role="radiogroup" aria-label={t('app.planning.col_kind')}>
-        {#each kinds as kind (kind.value)}
-          <button type="button" role="radio" class="kind" aria-checked={newKind === kind.value} data-kind={kind.value} onclick={() => (newKind = kind.value)}>{kind.label}</button>
-        {/each}
-      </div>
+      <SegmentedControl label={t('app.planning.col_kind')} segments={kinds.map((kind) => ({ id: kind.value, label: kind.label }))} selected={newKind} idAttribute="kind" onselect={(kind) => (newKind = kind as typeof newKind)} />
       <Input label={t('app.planning.lag_days')} bind:value={newLag} inputmode="numeric" hint={t('app.planning.lag_hint')} error={newLagError} />
     </div>
     {#snippet actions()}<Button tone="secondary" onclick={() => (isAdding = false)}>{t('app.links.cancel')}</Button>{/snippet}
@@ -1566,9 +1558,6 @@
   button.chip { cursor: pointer; }
   .chip[data-broken] { color: var(--status-danger-text); border-color: var(--status-danger-border); background: var(--status-danger-surface); }
   .arrow { display: inline-flex; color: var(--text-subtle); }
-  .kinds { display: flex; flex-wrap: wrap; gap: var(--sp-100); }
-  .kind { min-block-size: var(--layout-target); padding-inline: var(--sp-150); border: var(--bw-hairline) solid var(--border-strong); border-radius: var(--r-md); font: inherit; font-size: var(--fs-075); color: var(--text-primary); background: var(--bg-surface); cursor: pointer; }
-  .kind[aria-checked='true'] { color: var(--text-brand); border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
   .label-quiet { margin: 0; color: var(--text-subtle); font-size: var(--fs-065); font-weight: var(--fw-semibold); text-transform: uppercase; }
   .band-mark { color: var(--text-secondary); }
   .baseline { display: flex; align-items: center; gap: var(--sp-100); }

@@ -6,7 +6,7 @@
   // view as in every collection - the collections' pane: beside the plan from `expanded`, a drawer
   // below it, a sheet on a phone. Tolerance and baselines stay under ⋯ › plan settings.
   // It holds no plan of its own: `setup` is the caller's.
-  import { Button, Drawer, Input, MultiSelect, QueryLine, SegmentedControl, Select, Sheet, Switch, lineText, type QueryToken } from '@hubtask/design-system/components';
+  import { Button, Drawer, FilterChips, Input, MultiSelect, QueryLine, SegmentedControl, Select, Sheet, Switch, lineText, type QueryToken } from '@hubtask/design-system/components';
   import { createCatalogue, type QueryKey } from '@hubtask/query';
 
   import { chooseSeveral } from '../forms/chooseSeveral.ts';
@@ -89,11 +89,12 @@
 {/snippet}
 
 {#snippet chips(label: string, options: readonly Option[], value: string, onpick: (value: string) => void, mark: string)}
-  <div class="chips" role="group" aria-label={label}>
-    {#each options as each (each.value)}
-      <button type="button" class="chip" aria-pressed={value === each.value} data-plan-chip={`${mark}:${each.value}`} onclick={() => onpick(each.value)}>{each.label}</button>
-    {/each}
-  </div>
+  <FilterChips
+    {label}
+    chips={options.map((each) => ({ id: `${mark}:${each.value}`, label: each.label }))}
+    selected={[`${mark}:${value}`]}
+    onchange={([chosen]) => chosen && onpick(chosen.slice(mark.length + 1))}
+  />
 {/snippet}
 
 {#snippet body()}
@@ -217,9 +218,6 @@
   .heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-100); }
   .quiet, .label { margin: 0; font-size: var(--fs-075); color: var(--text-secondary); }
   .label { color: var(--text-primary); }
-  .chips { display: flex; flex-wrap: wrap; gap: var(--sp-100); }
-  .chip { min-block-size: var(--layout-target); padding-inline: var(--sp-150); font-size: var(--fs-075); color: var(--text-primary); background: var(--bg-surface); border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-md); cursor: pointer; }
-  .chip[aria-pressed='true'] { color: var(--text-brand); border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
   .save[data-changed] { background: var(--accent-primary-subtle); border-radius: var(--r-md); padding: var(--sp-200); border: none; }
   .dot { inline-size: var(--sp-100); block-size: var(--sp-100); border-radius: var(--r-full); background: var(--accent-primary); }
   .acts { display: flex; flex-wrap: wrap; gap: var(--sp-100); }

@@ -573,7 +573,7 @@ test('chromium: 1280 px — the plan\'s query line says the release by name over
   // *Filter* opens the panel, which offers Release among the groupings, pressed.
   await page.locator('[data-plan-query]').getByRole('button', { name: 'Filter' }).click();
   const panel = page.locator('[data-plan-view-panel]');
-  assert.equal(await panel.locator('[data-plan-chip="group:release"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await panel.locator('[data-chip="group:release"]').getAttribute('aria-checked'), 'true');
   // Taking the chip away takes the condition out of the line.
   await chips.getByRole('button', { name: 'Remove Release: Spring' }).click();
   assert.equal(await page.locator('[data-plan-query] [data-query-chips]').count(), 0);
