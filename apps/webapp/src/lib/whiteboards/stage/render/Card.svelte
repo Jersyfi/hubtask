@@ -80,8 +80,8 @@
       </g>
     {/if}
     <g class={`state ${status.category}`} data-tone={lozengeLook('category', status.state).tone}>
-      <rect x={e.x + 42} y={e.y + e.height - 33} width={Math.min(e.width - 54, 16 + state.length * 7.5)} height="20" rx="4" />
-      <text x={e.x + 50} y={e.y + e.height - 19}>{state}</text>
+      <rect class="state-fill" x={e.x + 42} y={e.y + e.height - 33} width={Math.min(e.width - 54, 16 + state.length * 7.5)} height="20" rx="4" />
+      <text class="state-word" x={e.x + 50} y={e.y + e.height - 19}>{state}</text>
     </g>
     {#if ctx.isWritable}
       <g
