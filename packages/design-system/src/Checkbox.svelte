@@ -9,6 +9,8 @@
   // take it out of the accessibility tree - it is transparent and on top, so the pointer target is
   // the control itself.
 
+  import { onMount } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import type { HTMLInputAttributes } from 'svelte/elements';
 
   import HelpTip from './HelpTip.svelte';
@@ -97,6 +99,16 @@
     if (!unavailable || !groupReasonId) return;
     return guard([native, labelElement], () => {});
   });
+
+  // The tick springs in when it appears by a change, never on a box drawn checked - a page load, a
+  // view switched, a row drawn again. Read when a mark is made, so no state re-renders the box.
+  let hasMounted = false;
+  onMount(() => {
+    hasMounted = true;
+  });
+  const tickIn: Attachment<HTMLElement> = (node) => {
+    if (hasMounted) node.dataset['new'] = '';
+  };
 </script>
 
 <div class="checkbox">
@@ -119,9 +131,9 @@
         {#if isBusy}
           <Spinner size="sm" />
         {:else if isIndeterminate}
-          <span class="mark"><Icon name="minus" size="sm" /></span>
+          <span class="mark" {@attach tickIn}><Icon name="minus" size="sm" /></span>
         {:else if checked}
-          <span class="mark"><Icon name="check" size="sm" /></span>
+          <span class="mark" {@attach tickIn}><Icon name="check" size="sm" /></span>
         {/if}
       </span>
       {#if busyId}
@@ -213,8 +225,9 @@
 
   .row[data-size='sm'] .box { border-radius: var(--r-xs); }
 
-  /* The tick springs in when it appears; transform and opacity only (rule 6). */
-  .mark { display: inline-flex; animation: tick-in var(--motion-emphasis-duration) var(--motion-emphasis-easing); }
+  /* The tick springs in when a change makes it; transform and opacity only (rule 6). */
+  .mark { display: inline-flex; }
+  .mark[data-new] { animation: tick-in var(--motion-emphasis-duration) var(--motion-emphasis-easing); }
 
   @keyframes tick-in {
     from { opacity: 0; transform: scale(0.5); }
@@ -292,9 +305,9 @@
 
   @media (prefers-reduced-motion: reduce) {
     .box { transition-duration: var(--dur-instant); }
-    .mark { animation: none; }
+    .mark[data-new] { animation: none; }
   }
 
   :global([data-motion='reduced']) .box { transition-duration: var(--dur-instant); }
-  :global([data-motion='reduced']) .mark { animation: none; }
+  :global([data-motion='reduced']) .mark[data-new] { animation: none; }
 </style>
