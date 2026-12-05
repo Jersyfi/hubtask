@@ -78,5 +78,10 @@ export const REACTIONS = [
   { id: 'IDEA', mark: '💡' },
 ] as const;
 
-/** The post's own templates (B-1), in the order the writer is offered them. */
-export const POST_TEMPLATES = [{ id: 'ANNOUNCEMENT' }, { id: 'RELEASE_NOTE' }, { id: 'MONTHLY_REVIEW' }, { id: 'WELCOME' }] as const;
+/** The post's own templates (B-1), in the order the writer is offered them, with their marks. */
+export const POST_TEMPLATES = [
+  { id: 'ANNOUNCEMENT', mark: '📣' },
+  { id: 'RELEASE_NOTE', mark: '🚀' },
+  { id: 'MONTHLY_REVIEW', mark: '📅' },
+  { id: 'WELCOME', mark: '👋' },
+] as const;

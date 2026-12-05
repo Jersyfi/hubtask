@@ -257,6 +257,10 @@ test('a writer writes a post from a template and schedules it, or publishes one 
     const templates = chips.getByRole('group', { name: 'With a template:' });
     assert.deepEqual(await templates.getByRole('button').evaluateAll((each) => each.map((chip) => chip.dataset.chip)),
       ['ANNOUNCEMENT', 'RELEASE_NOTE', 'MONTHLY_REVIEW', 'WELCOME']);
+    // Each carries its mark, drawn and not heard: the name is the template's word alone.
+    assert.deepEqual((await templates.getByRole('button').allInnerTexts()).map((each) => each.replace(/\s+/gu, ' ').trim()),
+      ['📣 Announcement', '🚀 Release note', '📅 Monthly review', '👋 Welcome']);
+    assert.equal(await templates.getByRole('button', { name: 'Release note', exact: true }).count(), 1, 'the mark is heard');
     await templates.getByRole('button', { name: 'Announcement' }).focus();
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft']) await page.keyboard.press(key);
     await page.keyboard.press('Tab');
