@@ -392,6 +392,7 @@ function listsWith(answer: (board: string, cursor: string | undefined, read: num
   const lists = new BoardLists<File>({
     now: () => clock.now,
     wait: async (ms) => { waits.push(ms); clock.now += ms; },
+    random: () => 0,
     readPage: async (board, cursor) => { pages.push(`${board}:${cursor ?? ''}`); return answer(board, cursor, pages.length); },
     keep: (record) => { kept.push(record.id); },
     missed: (ids) => { missed.push([...ids]); },
@@ -444,7 +445,7 @@ test('a list read for boards that were left keeps nothing and calls nobody', asy
   const kept: string[] = [];
   const missed: string[][] = [];
   const late = new BoardLists<File>({
-    now: () => 0, wait: async () => {},
+    now: () => 0, wait: async () => {}, random: () => 0,
     readPage: () => new Promise((done) => { release = done; }),
     keep: (record) => { kept.push(record.id); }, missed: (ids) => { missed.push([...ids]); },
   });
@@ -456,4 +457,21 @@ test('a list read for boards that were left keeps nothing and calls nobody', asy
   assert.deepEqual(kept, []);
   assert.deepEqual(missed, []);
   assert.equal(late.isReading, false);
+  assert.equal(late.wants('a'), false, 'a record asked for again after the boards were left reads its own');
+});
+
+test('lists refused together are asked again apart, never before the answer\'s time', async () => {
+  const waits: number[] = [];
+  for (const random of [0, 0.5, 0.999]) {
+    let asked = 0;
+    const lists = new BoardLists<File>({
+      now: () => 0,
+      wait: async (ms) => { waits.push(ms); },
+      random: () => random,
+      readPage: async () => (asked++ === 0 ? { kind: 'refused', retryAfterMs: 2000 } : { kind: 'page', records: [] }),
+      keep: () => {}, missed: () => {},
+    });
+    await lists.read('board');
+  }
+  assert.deepEqual(waits, [2000, 2500, 2999]);
 });

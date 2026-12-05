@@ -21,6 +21,8 @@
  * bytes it read, which it keeps until the board is left.
  */
 
+import { spreadAbove } from '@hubtask/sync-engine';
+
 import { PICTURE_TYPES } from './place.ts';
 
 /** How many pictures of a board load at once: each is a request the browser makes. */
@@ -395,6 +397,8 @@ export type ListAnswer<R> =
 export interface BoardListsDeps<R> {
   now(): number;
   wait(ms: number): Promise<void>;
+  /** A number in [0, 1) that spreads the wait before a list is asked again. */
+  random(): number;
   /** Reads one page of the board's files, after `cursor`. */
   readPage(boardId: string, cursor: string | undefined): Promise<ListAnswer<R>>;
   /** A file's record arrived with the list, its address with it. */
@@ -407,8 +411,9 @@ export interface BoardListsDeps<R> {
  * A board's files read with their addresses in a few pages, so no picture of it reads its own
  * record (`GET /whiteboards/{id}/media`). While a list is read, a record asked for waits for it;
  * one the list does not bring is read by itself after it. A list refused 429 is asked again after
- * the answer's time, a few times: a page's own reads spend the bearer's budget as it loads, and the
- * list lands among them. An address of a listed file that no longer opens reads the list again,
+ * the answer's time, spread as the sync engine spreads its own (`spreadAbove`) so that tabs refused
+ * together do not ask together, a few times: a page's own reads spend the bearer's budget as it
+ * loads, and the list lands among them. An address of a listed file that no longer opens reads the list again,
  * not its record, unless the list was read a moment ago.
  */
 export class BoardLists<R extends { readonly id: string }> {
@@ -472,7 +477,7 @@ export class BoardLists<R extends { readonly id: string }> {
       do {
         let answer = await this.#deps.readPage(boardId, cursor);
         for (let tries = 1; answer.kind === 'refused' && tries < LIST_TRIES; tries += 1) {
-          await this.#deps.wait(restAfter(tries, answer.retryAfterMs));
+          await this.#deps.wait(spreadAbove(restAfter(tries, answer.retryAfterMs), this.#deps.random));
           if (generation !== this.#generation) return;
           answer = await this.#deps.readPage(boardId, cursor);
         }

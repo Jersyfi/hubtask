@@ -130,6 +130,7 @@ class Media {
   #lists = new BoardLists<MediaObject>({
     now: () => Date.now(),
     wait: (ms) => new Promise((done) => { setTimeout(done, ms); }),
+    random: Math.random,
     readPage: (boardId, cursor) => this.#readList(boardId, cursor),
     keep: (record) => this.#listed(record),
     missed: (ids) => this.#missed(ids),
