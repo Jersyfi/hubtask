@@ -135,8 +135,10 @@
   onDestroy(stopTimers);
   // The board is drawn here while the stage stands: left, the picture reads it queued wait for nobody.
   onDestroy(media.openBoard());
-  // Its files arrive with their addresses in a few pages, not one record read per picture.
-  media.listBoard(untrack(() => store.board.id));
+  // Its files arrive with their addresses in a few pages, not one record read per picture. Asked
+  // here, before the pictures drawn ask for their records, and only for a board holding a file or a
+  // picture: the read leaves without holding up the first draw, and a board of none sends none.
+  if (untrack(() => store.elements.some((e) => e.kind === 'FILE' || e.kind === 'IMAGE'))) media.listBoard(untrack(() => store.board.id));
   function startTimers(event: PointerEvent) {
     stopTimers();
     holdTimer = setTimeout(() => { router = held(router); store.gesture = router.gesture; }, HOLD_MS);
