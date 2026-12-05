@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// One picture per mark (design-system.md §4, wave 1): the tick box and the radio, and the controls
-// that draw them, read without a browser. Their sizes,
+// One picture per mark (design-system.md §4, wave 1): the tick box, the radio, the filter chip, the
+// done mark and the swatch, and the controls that draw them, read without a browser. Their sizes,
 // hover and focus are measured in the built workbench by apps/webapp/e2e/workbench-marks.test.mjs.
 
 import { test } from 'node:test';
@@ -91,4 +91,33 @@ test('Menu and its phone sheet: a choice is a menuitemradio or a menuitemcheckbo
 test('MultiSelect: an option of the open list draws the shared box and hosts it', () => {
   const markup = markupOf(source('MultiSelect.svelte'));
   assert.match(markup, /data-check-host=""\s*bind:this=\{rows\[option\.value\]\}\s*>\s*<span class="box"><CheckMark checked=\{isOn\} isUnavailable=\{isStuck\} \/><\/span>/);
+});
+
+test('FilterChips: one of them is a radio group, several are pressed buttons; a chosen chip carries a tick', () => {
+  const text = source('FilterChips.svelte');
+  const markup = markupOf(text);
+  assert.match(markup, /role=\{isMultiple \? 'group' : 'radiogroup'\}/);
+  assert.match(markup, /role=\{isMultiple \? undefined : 'radio'\}/);
+  assert.match(markup, /aria-pressed=\{isMultiple \? isOn : undefined\}/);
+  assert.match(markup, /\{#if isOn\}<span class="tick" aria-hidden="true"><Icon name="check"/);
+  const style = styleOf(text);
+  assert.match(style, /min-block-size: var\(--density-control-md-min\);/);
+  assert.match(style, /min-block-size: var\(--density-control-sm-min\);/);
+  assert.match(style, /\.chip:focus-visible \{[^}]*border-color: var\(--focus-ring\);\s*box-shadow: inset 0 0 0 var\(--bw-hairline\) var\(--focus-ring\);/);
+});
+
+test('DoneMark: read, never pressed - round, dashed while it waits, the success status when done', () => {
+  const text = source('DoneMark.svelte');
+  assert.doesNotMatch(markupOf(text), /<(input|button)\b|tabindex/);
+  const style = styleOf(text);
+  assert.match(style, /border: var\(--bw-thick\) dashed var\(--border-default\);\s*border-radius: var\(--r-full\);/);
+  assert.match(style, /\.done-mark\[data-done\] \{[^}]*background: var\(--status-success-surface\);/);
+});
+
+test('Swatch: a native radio under the picture, one ring - the hairline edge in the accent - and none dashed', () => {
+  const text = source('Swatch.svelte');
+  assert.match(markupOf(text), /<input type="radio" class="native" \{name\} \{value\} aria-label=\{label\} bind:group \/>/);
+  const style = styleOf(text);
+  assert.match(style, /\.swatch:has\(\.native:checked\) \{ border-style: solid; border-color: var\(--accent-primary\);/);
+  assert.match(style, /\.swatch\[data-none\] \{ border: var\(--bw-hairline\) dashed var\(--border-default\);/);
 });

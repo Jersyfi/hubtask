@@ -6,7 +6,8 @@
 // as a Switch's track at md and the space step under it at sm, whole boxes; focus turns the
 // picture's own edge into the focus colour, from the input and from a row that hosts it; a
 // RadioItem group across a table's rows walks with the arrows; a Menu's choices are heard as
-// radio and checkbox items, a checkbox item leaving the menu open. Chromium only.
+// radio and checkbox items, a checkbox item leaving the menu open; filter chips stand one height
+// per size and a single choice moves with the arrows. Chromium only.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -133,5 +134,23 @@ test('chromium: a menu\'s choices are radio and checkbox items, checked, and a c
     assert.ok(mark > label, 'the mark does not stand after the label');
     await page.keyboard.press('Escape');
     assert.match(await page.locator('.host').innerText(), /Order: name · Labels: bug, design/);
+  });
+});
+
+test('chromium: filter chips stand one height per size; one of them moves with the arrows', { timeout: 2 * 60_000 }, async () => {
+  await withStory('wave-1-forms-filter-chips--states', async (page) => {
+    for (const size of ['md', 'sm']) {
+      const heights = await page.locator('.host').evaluate((host, size) =>
+        [...host.querySelectorAll(`.chips[data-size="${size}"] .chip`)].map((chip) => chip.getBoundingClientRect().height), size);
+      assert.ok(heights.length > 4, `no ${size} chips`);
+      assert.equal(new Set(heights).size, 1, `the ${size} chips differ in height: ${heights}`);
+    }
+  });
+  await withStory('wave-1-forms-filter-chips--single', async (page) => {
+    const group = page.getByRole('radiogroup', { name: 'Kind' });
+    await group.getByRole('radio', { name: /Everything/ }).focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await group.getByRole('radio', { name: /Entries/, checked: true }).count(), 1, 'the arrow did not choose the next chip');
+    assert.equal(await group.getByRole('radio', { checked: true }).count(), 1);
   });
 });

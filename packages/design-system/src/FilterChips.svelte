@@ -1,0 +1,199 @@
+<!-- SPDX-License-Identifier: Apache-2.0
+     Copyright (c) 2026 Jérôme Bastian Winkel -->
+<script lang="ts">
+  // A row of chips that narrows what a page shows: one of them (a kind, a period, a group of
+  // templates) or several (the facets a search keeps). Chips rather than a `SegmentedControl` where
+  // the answers are many, wrap onto a second line, or carry a count; one height per size, so every
+  // such row in the product stands the same.
+  //
+  // One of them is a radio group, as `SegmentedControl` is: one stop, the arrows move and choose.
+  // Several are toggle buttons in a named group, each its own stop and `aria-pressed`. A chosen
+  // chip carries a tick before its label as well as its tint (rule 3: never colour alone).
+
+  import Icon from './Icon.svelte';
+  import Reason from './_Reason.svelte';
+  import type { ControlSize } from './control.ts';
+  import { rovingIndex } from './focus.ts';
+  import type { IconName } from './icons/index.ts';
+
+  /** One chip. The label is resolved text (ADR-0011), never a code. */
+  export interface FilterChip {
+    readonly id: string;
+    readonly label: string;
+    readonly icon?: IconName;
+    /** How many the chip would show, drawn quieter after the label and part of its name. */
+    readonly count?: number;
+    /** Why this chip cannot be chosen here. Present means unavailable. */
+    readonly unavailableReason?: string;
+  }
+
+  interface Props {
+    /** What the chips narrow. A group with no name is a row of words. */
+    label: string;
+    chips: readonly FilterChip[];
+    /** One of them (a radio group) or several (toggle buttons). */
+    isMultiple?: boolean;
+    /** The chosen ids: one at most unless `isMultiple`. */
+    selected?: readonly string[];
+    /** The new choice, after a press or the arrows. */
+    onchange?: (selected: readonly string[]) => void;
+    /** `sm` in a head or a card, `md` beside a form's fields: the scale's control heights. */
+    size?: ControlSize;
+  }
+
+  let { label, chips, isMultiple = false, selected = $bindable([]), onchange, size = 'md' }: Props = $props();
+
+  const instanceId = $props.id();
+  const reasonId = (id: string) => `chips-${instanceId}-reason-${id}`;
+  const elements: (HTMLButtonElement | null)[] = $state([]);
+  let group = $state<HTMLElement | null>(null);
+
+  const chosen = $derived(Math.max(0, chips.findIndex((chip) => selected.includes(chip.id))));
+  /** Where focus is in a single choice: the chosen chip unless the arrows went onto an unavailable one. */
+  let focused = $state<number | null>(null);
+  const stop = $derived(focused ?? chosen);
+
+  function press(chip: FilterChip) {
+    if (chip.unavailableReason !== undefined) return;
+    const next = isMultiple
+      ? selected.includes(chip.id) ? selected.filter((id) => id !== chip.id) : [...selected, chip.id]
+      : [chip.id];
+    selected = next;
+    onchange?.(next);
+  }
+
+  // A single choice walks as a radio group does (APG): the arrows move and choose in one press,
+  // and an unavailable chip takes focus, so a keyboard reader hears why it is off.
+  function onKeydown(event: KeyboardEvent) {
+    if (isMultiple) return;
+    const dir = group !== null && getComputedStyle(group).direction === 'rtl' ? 'rtl' : 'ltr';
+    const moved = rovingIndex(event.key, stop, chips.length, { orientation: 'horizontal', dir });
+    if (moved === null) return;
+    event.preventDefault();
+    const chip = chips[moved];
+    if (!chip) return;
+    focused = moved;
+    press(chip);
+    elements[moved]?.focus();
+  }
+
+  function onFocusout(event: FocusEvent) {
+    if (group && event.relatedTarget instanceof Node && group.contains(event.relatedTarget)) return;
+    focused = null;
+  }
+</script>
+
+<!-- `tabindex="-1"`: the group holds the arrows of a single choice, the chips carry its roving 0. -->
+<div
+  class="chips"
+  data-size={size}
+  role={isMultiple ? 'group' : 'radiogroup'}
+  aria-label={label}
+  tabindex="-1"
+  bind:this={group}
+  onkeydown={onKeydown}
+  onfocusout={onFocusout}
+>
+  {#each chips as chip, position (chip.id)}
+    {@const isOn = selected.includes(chip.id)}
+    {@const isOff = chip.unavailableReason !== undefined}
+    <button
+      type="button"
+      class="chip"
+      role={isMultiple ? undefined : 'radio'}
+      aria-checked={isMultiple ? undefined : isOn}
+      aria-pressed={isMultiple ? isOn : undefined}
+      aria-disabled={isOff ? 'true' : undefined}
+      aria-describedby={isOff ? reasonId(chip.id) : undefined}
+      tabindex={isMultiple ? undefined : position === stop ? 0 : -1}
+      data-chip={chip.id}
+      bind:this={elements[position]}
+      onclick={() => {
+        focused = isMultiple ? null : position;
+        press(chip);
+      }}
+    >
+      {#if isOn}<span class="tick" aria-hidden="true"><Icon name="check" size="sm" /></span>{:else if chip.icon}<Icon name={chip.icon} size="sm" />{/if}
+      <span class="label">{chip.label}</span>
+      {#if chip.count !== undefined}<span class="count">{chip.count}</span>{/if}
+    </button>
+  {/each}
+</div>
+<!-- Outside the group, whose children are its chips; out of the flow wherever they are. -->
+{#each chips as chip, position (chip.id)}
+  {#if chip.unavailableReason !== undefined}
+    <Reason id={reasonId(chip.id)} text={chip.unavailableReason} control={elements[position] ?? null} />
+  {/if}
+{/each}
+
+<style>
+  .chips { display: flex; flex-wrap: wrap; gap: var(--sp-100); }
+  .chips[data-size='sm'] { gap: var(--sp-050); }
+
+  /* A pill as tall as the scale's control of its size, so a row of chips lines up with the fields
+     and buttons beside it; its border is its own, the edge rule 5 turns into the focus colour. */
+  .chip {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-050);
+    min-block-size: var(--density-control-md-min);
+    padding-inline: var(--sp-150);
+    border: var(--bw-hairline) solid var(--border-default);
+    border-radius: var(--r-full);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: var(--fs-090);
+    font-weight: var(--fw-medium);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--motion-state-duration) var(--motion-state-easing),
+      border-color var(--motion-state-duration) var(--motion-state-easing);
+  }
+
+  .chips[data-size='sm'] .chip {
+    min-block-size: var(--density-control-sm-min);
+    padding-inline: var(--sp-100);
+    font-size: var(--fs-075);
+  }
+
+  .chip:hover:not([aria-disabled='true']) { background: var(--bg-surface-hover); color: var(--text-primary); }
+
+  /* Rule 3: the chosen chip carries a tick before its label as well as its tint. */
+  .chip[aria-checked='true'],
+  .chip[aria-pressed='true'] {
+    border-color: var(--accent-primary);
+    background: var(--accent-primary-subtle);
+    color: var(--text-brand);
+  }
+
+  .tick { display: inline-flex; }
+  .count { color: var(--text-subtle); font-variant-numeric: tabular-nums; }
+  .chip[aria-checked='true'] .count,
+  .chip[aria-pressed='true'] .count { color: inherit; }
+
+  /* Rule 5, as a field's: the chip's own border takes the focus colour and doubles inward. The
+     transparent outline draws nothing until forced colours paint it. */
+  .chip:focus-visible {
+    outline: var(--bw-ring) solid transparent;
+    outline-offset: calc(-1 * var(--bw-ring));
+    border-color: var(--focus-ring);
+    box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
+  }
+
+  .chip[aria-disabled='true'] { color: var(--text-subtle); border-style: dashed; cursor: not-allowed; }
+
+  /* A thumb's target (§7). */
+  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
+  @media (pointer: coarse), (width < 600px) {
+    .chip, .chips[data-size='sm'] .chip { min-block-size: var(--layout-target); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chip { transition-duration: var(--dur-instant); }
+  }
+
+  :global([data-motion='reduced']) .chip { transition-duration: var(--dur-instant); }
+</style>

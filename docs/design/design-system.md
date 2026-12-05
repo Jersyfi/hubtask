@@ -220,9 +220,9 @@ attributes selected by a stylesheet, never as an inline `style`:
 [ADR-0028](../adr/ADR-0028-embedded-web-ui.md)'s `style-src 'self'` has no `'unsafe-inline'`, so a
 `style="gap: …"` is refused — silently, in production only. Every component inherits that.
 
-### Wave 1 — nothing works without these (30)
+### Wave 1 — nothing works without these (33)
 Icon · Button · IconButton · Input · CodeField · Textarea · Select · CreatableSelect · Checkbox · CheckboxGroup · MultiSelect · Radio · RadioItem · ChoiceCards · Switch ·
-CheckMark · RadioMark ·
+CheckMark · RadioMark · FilterChips · DoneMark · Swatch ·
 Tooltip · HelpTip · Menu · Popover · Dialog · Toast · Banner · Avatar · AvatarGroup · Badge · Spinner ·
 ProgressBar · Kbd
 
@@ -258,6 +258,23 @@ no fieldset can hold them (a ladder's *In the columns*, a board's *means done*):
 the group's `name` and binds its `group`, and the browser makes them one group with its arrows. Its
 label may be hidden where the row names the answer; unavailable, it stays focusable and says why
 in a bubble, as `Checkbox` does.
+
+`FilterChips` narrows what a page shows by chips: one of them (`radiogroup`, one stop, the arrows
+move and choose, as `SegmentedControl`) or several (`isMultiple`: toggle buttons, each its own stop,
+`aria-pressed`). A chip is a pill of the scale's control height for its size, its own border the
+edge focus turns into the focus colour; chosen, it carries a tick before its label as well as the
+accent's subtle surface (rule 3); a count stands after the label; unavailable, it is dashed and
+says why in a bubble. **Two to five short answers are a `SegmentedControl`; more, a row that wraps
+or answers with counts are `FilterChips`; a list a person scrolls is a `Select` or a `MultiSelect`.**
+
+`DoneMark` says whether a step is done and is never pressed: a setup's first steps. It must not
+look like a control, so it is round where a box is square, a dashed ring while it waits where a
+radio's is solid, and done the success status with its tick where a ticked box is the accent.
+
+`Swatch` is one option of a picker whose answers are pictures - a colour round, a symbol or a cover
+square - a native radio over the tile, the picker's `name` and `group` on each. The chosen one
+carries one ring, its own hairline edge in the accent, inside its box; *none* is dashed. Focus is
+rule 5's ring outside the edge, because the edge is the chosen mark.
 
 `CheckboxGroup` is the fieldset `Radio` is, for several answers: a question that needs at least one
 is wrong as a group, so its error is said once under the group and every box is `aria-invalid`,
@@ -968,8 +985,8 @@ takes the field's size (`apps/webapp/src/lib/coherence.test.ts` fails a row that
 4. **Everything grows by 40 %.** German, Finnish and Russian break any layout measured against
    English. No fixed widths outside genuine exceptions.
 5. **Focus is always visible.** 2 px ring, 2 px offset, `--focus-ring`; a control with a border of
-   its own — a text field, a select, a search field, a checkbox, a radio, a switch's track and a
-   segment of a segmented control — instead turns that border into the 2 px focus colour, the edge
+   its own — a text field, a select, a search field, a checkbox, a radio, a switch's track, a
+   segment of a segmented control and a filter chip — instead turns that border into the 2 px focus colour, the edge
    the person sees, with no ring a gap outside it (the owner's word, feedback round 1; the switch,
    feedback round 2). A ticked box, a chosen radio or a switch that is on, whose border is already
    the accent, shows a ring of the surface inside its fill as well. Each of

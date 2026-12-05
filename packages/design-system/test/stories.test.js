@@ -35,10 +35,11 @@ test('design-system.md §4 still reads as an inventory', () => {
   // that draws a key one way wherever a shortcut is shown, plus the `ChoiceCards` that draws a choice needing
   // a sentence per answer as cards, plus the `MultiSelect` that draws several of many as ticks or as a
   // field (ADR-0110), plus the `HelpTip` that holds a label's *more about* behind an ⓘ, plus the `CreatableSelect` that
-  // names a new option in place of a select beside an input, plus the three shared parts that make every
-  // tick and radio one picture: `CheckMark`, `RadioMark` and `RadioItem`. If this number moves, a component was added or removed in the specification
+  // names a new option in place of a select beside an input, plus the six shared parts that make every
+  // tick, radio, chip, step and swatch one picture: `CheckMark`, `RadioMark`, `RadioItem`, `FilterChips`,
+  // `DoneMark` and `Swatch`. If this number moves, a component was added or removed in the specification
   // and the waves need re-reading.
-  assert.equal(waves.get('Wave 1').length, 30, 'wave 1 is no longer the thirty §4 lists');
+  assert.equal(waves.get('Wave 1').length, 33, 'wave 1 is no longer the thirty-three §4 lists');
 });
 
 test('the axis ids and the statuses are read from the files that declare them', () => {
