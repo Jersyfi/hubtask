@@ -5,9 +5,9 @@ context: whiteboard
 actors: [PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-19]
-state: partial
+state: built
 tasks: []
-checked_by: [core/domain/model/whiteboard/Comment_test.go, core/application/service/whiteboard/Comments_test.go, core/application/service/notification/RecordWhiteboardMention_test.go, test/integration/whiteboard_repository_test.go, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/e2e/whiteboardwork.test.mjs, core/application/service/sync/InitialSyncWhiteboards_test.go, apps/webapp/src/lib/data/live.test.ts, apps/webapp/e2e/livechanges.test.mjs]
+checked_by: [core/domain/model/whiteboard/Comment_test.go, core/application/service/whiteboard/Comments_test.go, core/application/service/notification/RecordWhiteboardMention_test.go, test/integration/whiteboard_repository_test.go, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/e2e/whiteboardwork.test.mjs, core/application/service/sync/InitialSyncWhiteboards_test.go, apps/webapp/src/lib/data/live.test.ts, apps/webapp/e2e/livechanges.test.mjs, apps/webapp/e2e/whiteboardcards.test.mjs]
 ---
 
 # Discuss a whiteboard where it is drawn
@@ -36,6 +36,3 @@ After the retro, Emil pins a comment to the sticky note "Deploys take too long" 
 * At most 1,000 comments of a board are listed, and a comment names at most 20 people.
 * A mention names a person of the workspace; a group or a role is not named.
 
-## Today
-
-* Check 7: not met — the *Whiteboard* screen offers no rewrite of a comment in place; the whiteboard concept builds it in stage H (`docs/backlog/whiteboard/build-plan.md` §4).
