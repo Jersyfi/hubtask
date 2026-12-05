@@ -2000,10 +2000,10 @@ answers with `expand: ["counts"]` - at its start and the people at its end.
 
 **The board's card is the thing you move.** No grip. A press that travels past the threshold drags;
 one that does not opens the entry - anywhere on the card, not only on its title (a touch screen's
-press held still is the card's menu, ADR-0088). The board leaves room round its columns, so the
-dashed outline of the column under a carried card is never cut at the board's edge. The card's slot stays, unseen, and a copy fixed to the window
+press held still is the card's menu, ADR-0088). The board leaves room round its columns. The card's slot stays, unseen, and a copy fixed to the window
 follows the pointer on both axes, above every column and tilted a little, so no column can paint
-over it or cut it; the column under it is marked and grows by the gap. Columns are
+over it or cut it; the column it would land in draws the accent ring inside its edge and grows by
+the gap, and a column it may not enter draws no ring, dimmed and saying why. Columns are
 `layout.board.column` wide; more columns past an edge are said by a fade at that edge, and the last
 column is a dashed *Create column*. A card's *⋯* stands in its corner, drawn on hover and focus. **The cards it passes slide aside by
 its height**, so where it lands is a gap and no card is ever drawn over another; the column it left

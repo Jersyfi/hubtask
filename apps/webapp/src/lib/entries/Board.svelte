@@ -1366,7 +1366,7 @@
         <!-- The column as a drop zone. `elementFromPoint` reads this while a card is being carried
              across the board, which is why it is the whole column rather than the list of cards:
              an empty column is a destination too. -->
-        <div class="zone" data-column-zone={zone} data-over={drag.id !== null && drag.levelKey === zone ? '' : undefined}>
+        <div class="zone" data-column-zone={zone} data-over={drag.id !== null && drag.levelKey === zone ? '' : undefined} data-target={drag.id !== null && drag.levelKey === zone && !refusal ? '' : undefined}>
           {#if isSplit}
             <BucketColumn
               part="cell"
@@ -1846,7 +1846,7 @@
   .card[data-shift='up'] { translate: 0 calc(-1 * var(--drag-gap)); }
 
   /* Rule 6's floor: under a reduced-motion preference nothing travels or slides; the column's
-     outline says where the card goes and the card's shadow which one is held. */
+     ring says where the card goes and the card's shadow which one is held. */
   @media (prefers-reduced-motion: reduce) {
     .card[data-dragging],
     .card[data-shift] { translate: none; rotate: none; transition: none; }
@@ -1858,9 +1858,10 @@
   @media (prefers-reduced-motion: reduce) { .ghost { rotate: none; } }
   :global([data-motion='reduced']) .ghost { rotate: none; }
 
-  /* The column the pointer is over, so that "where would this land" is a place rather than an
-     outline on one card. Rule 3: a border rather than a tint alone. */
-  .zone[data-over] { border-radius: var(--r-lg); outline: var(--bw-hairline) dashed var(--border-default); outline-offset: var(--sp-050); }
+  /* The column the card would land in, so that "where would this land" is a place rather than an
+     outline on one card: the accent ring inside its edge, where its hairline stands. A column the
+     card may not enter draws none - it is dimmed and says why. Rule 3: a border, not a tint alone. */
+  .zone[data-target] > :global(.column) { box-shadow: inset 0 0 0 var(--bw-thick) var(--accent-primary); }
 
   /* The gap the cards open is a translate, so the column grows by it too: the last card slides
      down into room rather than under the column's edge. */

@@ -399,9 +399,24 @@ test('chromium: L1 - a carried card whose type runs a workflow dims the column n
   assert.equal(written.filter((each) => each.path.endsWith(':drop') || each.method === 'PATCH').length, 0, `a refused column was written: ${JSON.stringify(written)}`);
 });
 
+/**
+ * How a column is marked while a card is carried over it: whether its column draws the accent ring
+ * inside its edge, and whether the zone draws an outline of its own (the dashed one with a gap).
+ */
+const dropMark = (zone) => zone.evaluate((element) => {
+  const probe = document.createElement('i');
+  probe.style.color = 'var(--accent-primary)';
+  document.body.append(probe);
+  const accent = getComputedStyle(probe).color;
+  probe.remove();
+  const shadow = getComputedStyle(element.querySelector('.column')).boxShadow;
+  return { accentRing: shadow.includes(accent) && shadow.includes('inset'), outline: getComputedStyle(element).outlineStyle };
+});
+
 // The other columns a carried card may not enter: *Ohne Spalte* on a board whose tasks keep
-// columns, and a column that shows no status under a workflow. Each dims while carried, and a drop
-// there says why and writes nothing.
+// columns, and a column that shows no status under a workflow. Each dims while carried and draws
+// no drop ring, and a drop there says why and writes nothing. The column the card would enter draws
+// the accent ring inside its edge, with no gap.
 for (const { level, reason, into, columns, columnless } of [
   { level: 'COLUMNS', reason: 'Choose a column.', into: 'none', columnless: [ITEMS[3].id] },
   { level: 'WORKFLOW', reason: 'This column shows no status yet.', into: BUCKETS[1].id, columns: [{ ...BUCKETS[0], statuses: ['open'] }, { ...BUCKETS[1], statuses: [] }, { ...BUCKETS[2], statuses: ['done'] }] },
@@ -422,9 +437,17 @@ for (const { level, reason, into, columns, columnless } of [
     // A folded column opens once a card is carried, so the target is measured after the lift.
     const refused = zone.locator('[data-refused]').filter({ hasText: reason });
     await refused.waitFor({ timeout: 5_000 }).catch(() => assert.fail('the column the card may not enter is not dimmed'));
+    if (level === 'COLUMNS') {
+      const open = page.locator(`[data-column-zone="${BUCKETS[1].id}"]`);
+      const over = await open.boundingBox();
+      for (let step = 1; step <= 6; step += 1) await page.mouse.move(start.x + 20 + ((over.x + over.width / 2 - start.x - 20) * step) / 6, start.y);
+      await open.and(page.locator('[data-target]')).waitFor({ timeout: 5_000 }).catch(() => assert.fail('the column under the card is not the target'));
+      assert.deepEqual(await dropMark(open), { accentRing: true, outline: 'none' }, 'the target column draws the accent ring inside its edge, no outline with a gap');
+    }
     await zone.scrollIntoViewIfNeeded();
     const to = await zone.boundingBox();
     for (let step = 1; step <= 12; step += 1) await page.mouse.move(start.x + 20 + ((to.x + to.width / 2 - start.x - 20) * step) / 12, start.y);
+    assert.deepEqual(await dropMark(zone), { accentRing: false, outline: 'none' }, 'a column the card may not enter draws no drop mark');
     await page.mouse.up();
     await page.getByRole('alert').filter({ hasText: reason }).waitFor({ timeout: 5_000 })
       .catch(() => assert.fail('the drop onto the dimmed column does not say why it was refused'));
