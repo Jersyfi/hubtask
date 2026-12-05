@@ -213,6 +213,13 @@ class Containers {
     await engine.refresh<ContainerPage>({ path: HUBS });
   }
 
+  /** Asks again for a container whose read failed: its own read, or the hub level it was looked for in. */
+  async askAgain(id: string): Promise<void> {
+    if (this.find(id)) return;
+    if (this.#single[id]?.status === 'failed') await engine.refresh<Container>({ path: `/containers/${id}` });
+    else if (this.#hubs.status === 'failed') await this.refresh();
+  }
+
   /** One hub's collections read again - what an import that landed under it calls. */
   async refreshLevel(hubId: string): Promise<void> {
     await engine.refresh<ContainerPage>({ path: collectionsPath(hubId) });

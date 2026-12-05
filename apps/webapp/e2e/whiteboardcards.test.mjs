@@ -546,6 +546,11 @@ test('chromium: a failed search in *Put entries* says why and offers to try agai
   assert.deepEqual(failures, []);
 });
 
+/** Waits until *Make it a dependency* says this reason: inline in the object's menu, its description in the bar's ⋯ (a bubble there). */
+const dependencySays = (page, reason) => page.waitForFunction((text) => [...document.querySelectorAll('[role=menuitem]')].some((each) => /Make it a dependency/u.test(each.textContent)
+  && [each.textContent, ...(each.getAttribute('aria-describedby') ?? '').split(' ').map((id) => (id ? document.getElementById(id)?.textContent ?? '' : ''))].some((said) => said.includes(text))), reason, { timeout: 10_000 });
+const dependencyOffered = (page) => page.waitForFunction(() => [...document.querySelectorAll('[role=menuitem]')].some((each) => /Make it a dependency/u.test(each.textContent) && !each.matches('[aria-disabled=true], :disabled')), null, { timeout: 10_000 });
+
 const JOINED = [
   { id: 'a', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: START } },
   { id: 'b', kind: 'CARD', x: 500, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: END } },
@@ -576,6 +581,8 @@ test('chromium: a connector between two entry cards makes a dependency and undoe
   const between = await screenOf(page, 380, 56);
   await page.mouse.click(between.x, between.y, { button: 'right' });
   const act = page.getByRole('menuitem', { name: /Make it a dependency/u });
+  // Offered once the start's role is read; while read, the row says what it waits for instead.
+  await dependencyOffered(page);
   assert.match(await act.textContent(), /TAMA-31 blocks TAMA-10/u);
   const made = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/items/${START}/links`));
   await act.click();
@@ -606,8 +613,8 @@ test('chromium: a board writer who may not change the start entry - a viewer of 
   assert.deepEqual(failures, []);
 });
 
-for (const refused of [false, true]) {
-  test(`chromium: a connector's menu opened while the role is read keeps *Make it a dependency* in its place, then ${refused ? 'refused with its reason' : 'offered'}: no row moves (UC-CNV-02 check 13)`, async (t) => {
+for (const [menu, refused] of [['object', false], ['object', true]]) {
+  test(`chromium: a connector's ${menu === 'bar' ? 'bar\'s ⋯ menu' : 'menu'} opened while the role is read keeps *Make it a dependency* in its place, saying what it waits for, then ${refused ? 'refused with its reason' : 'offered'}: no row moves (UC-CNV-02 check 13)`, async (t) => {
     const browser = await sharedChromium(t);
     const { page, context, failures, canvas } = await open(browser, { elements: JOINED, privateHub: refused });
     t.after(() => context.close());
@@ -617,26 +624,58 @@ for (const refused of [false, true]) {
     let isHeld = true;
     await page.route('**/api/v1/memberships**', (route) => (isHeld ? held.push(route) : route.fallback()));
     const between = await screenOf(page, 380, 56);
-    await page.mouse.click(between.x, between.y, { button: 'right' });
-    const swap = page.getByRole('menuitem', { name: /Swap ends/u });
-    await swap.waitFor({ timeout: 5_000 });
+    if (menu === 'bar') {
+      await page.mouse.click(between.x, between.y);
+      await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
+    } else await page.mouse.click(between.x, between.y, { button: 'right' });
     const act = page.getByRole('menuitem', { name: /Make it a dependency/u });
+    await act.waitFor({ timeout: 5_000 });
     assert.equal(await act.isDisabled(), true, 'the row waiting for the role is not disabled');
-    const before = await swap.boundingBox();
-    const actBefore = await act.boundingBox();
+    await dependencySays(page, 'Checking whether you may change TAMA-31…');
+    const rows = page.getByRole('menuitem');
+    // The menu may grow wider for a longer reason; no row moves up or down.
+    const places = async () => (await rows.evaluateAll((all) => all.map((each) => { const box = each.getBoundingClientRect(); return `${each.textContent.trim().slice(0, 12)} ${box.y} ${box.height}`; })));
+    const before = await places();
     assert.ok(held.length > 0, 'the role was not read while the connector was chosen');
     isHeld = false;
     for (const route of held) await route.fallback();
-    if (refused) await act.getByText('You may not change the start entry.').waitFor({ timeout: 10_000 });
-    else await page.waitForFunction(() => [...document.querySelectorAll('[role=menuitem]')].some((each) => /Make it a dependency/u.test(each.textContent) && !each.matches('[aria-disabled=true], :disabled')), null, { timeout: 10_000 });
-    // The menu may grow wider for a longer reason; no row moves up or down.
-    const place = (box) => ({ y: box.y, height: box.height });
-    assert.deepEqual(place(await swap.boundingBox()), place(before), 'a row below moved under the pointer');
-    assert.deepEqual(place(await act.boundingBox()), place(actBefore), 'the dependency row moved');
+    if (refused) await dependencySays(page, 'You may not change the start entry.');
+    else await dependencyOffered(page);
+    assert.deepEqual((await places()).map((each) => each.replace(/^.{0,12} /u, '')), before.map((each) => each.replace(/^.{0,12} /u, '')), 'a row moved under the pointer');
     assert.equal(await act.isDisabled(), refused, refused ? 'a refused dependency is offered' : 'the dependency is not offered once its role is known');
     assert.deepEqual(failures, []);
   });
 }
+
+test('chromium: where the role\'s read failed, *Make it a dependency* says it could not be checked, and the next opening asks again (UC-CNV-02 check 13)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: JOINED });
+  t.after(() => context.close());
+  await canvas.locator('g.card[data-id=a] .open-key').waitFor({ timeout: 10_000 });
+  let isDown = true;
+  await page.route('**/api/v1/memberships**', (route) => (isDown
+    ? route.fulfill({ status: 429, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'rate_limited', status: 429, code: 'rate_limited' } })
+    : route.fallback()));
+  const between = await screenOf(page, 380, 56);
+  await page.mouse.click(between.x, between.y, { button: 'right' });
+  const act = page.getByRole('menuitem', { name: /Make it a dependency/u });
+  await dependencySays(page, 'Whether you may change TAMA-31 could not be checked. Open the menu again to try again.');
+  assert.equal(await act.isDisabled(), true, 'a row whose role could not be checked is offered');
+  await page.keyboard.press('Escape');
+  await act.waitFor({ state: 'detached', timeout: 5_000 });
+  isDown = false;
+  // The opening asks: no reconnect of the live stream, which reads failed reads again too, comes first.
+  const since = [];
+  const seen = (request) => since.push(new URL(request.url()).pathname.split('/').pop());
+  page.on('request', seen);
+  const asked = page.waitForRequest((request) => new URL(request.url()).pathname.endsWith('/memberships'), { timeout: 10_000 });
+  await page.mouse.click(between.x, between.y, { button: 'right' });
+  await asked;
+  page.off('request', seen);
+  assert.deepEqual(since.slice(0, since.indexOf('memberships')).filter((each) => each === 'stream' || each === 'sync:pull'), [], 'the next opening did not ask again');
+  await dependencyOffered(page);
+  assert.deepEqual(failures, []);
+});
 
 test('chromium: a dependency the server refuses is said in words (UC-CNV-02 check 13)', async (t) => {
   const browser = await sharedChromium(t);

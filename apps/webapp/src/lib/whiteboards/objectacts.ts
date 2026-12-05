@@ -211,8 +211,9 @@ export const DISTRIBUTE_ICONS = { x: 'align-horizontal-distribute-center', y: 'a
 
 /**
  * *Make it a dependency*, its description naming which entry blocks which. Disabled while the
- * reader's role is read, and with its reason where it was refused: the quieter line then is the
- * menu's reason line, of the description's height, so the row and those below keep their places.
+ * reader's role is read, where it could not be checked, and where it was refused, each with its
+ * reason: the quieter line then is the menu's reason line, of the description's height, so the row
+ * and those below keep their places.
  */
 function dependencyActs(store: BoardStore, connector: Element, opening: object | undefined): MenuItem[] {
   const row = store.dependencyRow(connector, opening);
@@ -221,7 +222,8 @@ function dependencyActs(store: BoardStore, connector: Element, opening: object |
   const names = { start: joined?.start.key ?? joined?.start.title ?? '', end: joined?.end.key ?? joined?.end.title ?? '' };
   const act: MenuItem = { id: 'dependency', label: t('app.whiteboards.dependency_make'), icon: 'git-branch', description: t('app.whiteboards.dependency_says', names) };
   if (row === 'offered') return [act];
-  return [{ ...act, description: undefined, disabledReason: row === 'waiting' ? act.description : t('app.whiteboards.dependency_refused') }];
+  const reason = row === 'waiting' ? 'app.whiteboards.dependency_waiting' : row === 'unchecked' ? 'app.whiteboards.dependency_unchecked' : 'app.whiteboards.dependency_refused';
+  return [{ ...act, description: undefined, disabledReason: t(reason, { start: names.start }) }];
 }
 
 /** Runs an act of the list on what is chosen. */

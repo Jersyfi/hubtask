@@ -207,6 +207,18 @@ export function entryPath(
 }
 
 /**
+ * *Make it a dependency*'s row in one opening of a menu, from whether the reader may change the
+ * start entry (unknown while read), whether a read that decides it failed, and whether this opening
+ * already drew the row: offered; waiting or unchecked, each held in its place; refused only where
+ * this opening drew it before, so no row moves under the pointer; else nothing.
+ */
+export function dependencyRowState(may: boolean | undefined, unchecked: boolean, held: boolean): 'offered' | 'waiting' | 'unchecked' | 'refused' | undefined {
+  if (may === true) return 'offered';
+  if (may === false) return held ? 'refused' : undefined;
+  return unchecked ? 'unchecked' : 'waiting';
+}
+
+/**
  * The two entries a connector joins, start and end, where both its ends are entry cards; *Make it
  * a dependency* is offered on no other connector (UC-CNV-02 check 13).
  */

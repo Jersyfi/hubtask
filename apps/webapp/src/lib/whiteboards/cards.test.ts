@@ -8,7 +8,7 @@ import type { Element } from '@hubtask/whiteboard';
 
 import { inChunks } from '../data/links.ts';
 
-import { AskedReferences, cardOfPaste, cardPath, cardReferences, cardState, cardStatus, entryPath, joinedEntries, titleLines, visibleFirst } from './cards.ts';
+import { AskedReferences, cardOfPaste, cardPath, cardReferences, cardState, cardStatus, dependencyRowState, entryPath, joinedEntries, titleLines, visibleFirst } from './cards.ts';
 
 const ORIGIN = 'https://acme.example.org';
 const ID = '01a0e2e0-0000-7000-8000-00000000AB01';
@@ -131,4 +131,13 @@ test('an entry\'s status is worded and toned one way for its card and for *Put e
   // No workflow runs: no category, and the tick says which.
   assert.deepEqual(cardStatus({ status_name: null, status_category: null, completed: false }, t), { label: '<app.whiteboards.card_state_todo>', category: 'todo', state: 'todo' });
   assert.deepEqual(cardStatus({ status_name: null, status_category: null, completed: true }, t), { label: '<app.whiteboards.card_state_done>', category: 'done', state: 'done' });
+});
+
+test('*Make it a dependency* is offered where the reader may, waits or says it could not check while unknown, and is refused only in the opening that drew it (UC-CNV-02 check 13)', () => {
+  assert.equal(dependencyRowState(true, false, false), 'offered');
+  assert.equal(dependencyRowState(undefined, false, false), 'waiting');
+  assert.equal(dependencyRowState(undefined, true, false), 'unchecked', 'a failed read leaves the row waiting for ever');
+  assert.equal(dependencyRowState(undefined, true, true), 'unchecked');
+  assert.equal(dependencyRowState(false, false, true), 'refused', 'a row drawn in this opening moves away');
+  assert.equal(dependencyRowState(false, false, false), undefined, 'a row the reader may never use is drawn');
 });

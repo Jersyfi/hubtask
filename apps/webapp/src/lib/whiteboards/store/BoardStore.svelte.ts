@@ -62,7 +62,7 @@ import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
-import { AskedReferences, CARD_SIZES, cardKind, cardPath, cardReferences, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
+import { AskedReferences, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
@@ -2574,23 +2574,53 @@ export class BoardStore {
 
   /** The connector whose menu drew *Make it a dependency* waiting, in which opening of it. */
   #dependencyHeld: { opening: object; id: string } | undefined;
+  /** The opening of a menu that last asked the start's failed reads again. */
+  #dependencyAsked: object | undefined;
 
   /**
    * *Make it a dependency* as a connector's menu draws it: offered to whoever writes the start's
-   * entry, reads along its collection and sees the end's; waiting while that role is read. A row
-   * drawn waiting keeps its place in that opening of the menu, refused with its reason, so no row
-   * moves under the pointer; the next opening leaves it out. Nothing where it does not apply.
+   * entry, reads along its collection and sees the end's; waiting while that role is read;
+   * unchecked where a read it needs failed, which each opening of a menu asks again. A row drawn
+   * waiting or unchecked keeps its place in that opening of the menu, refused with its reason, so
+   * no row moves under the pointer; the next opening leaves it out. Nothing where it does not apply.
    */
-  dependencyRow(c: Element | undefined, opening: object | undefined): 'offered' | 'waiting' | 'refused' | undefined {
+  dependencyRow(c: Element | undefined, opening: object | undefined): 'offered' | 'waiting' | 'unchecked' | 'refused' | undefined {
     if (!c || !this.writable || !this.dependencyOf(c)) return undefined;
     const path = this.#startPath(c);
     const role = path ? people.roleOf(path, actor.account?.id, roleOrder()) : undefined;
-    if (role === undefined) {
-      if (opening) this.#dependencyHeld = { opening, id: c.id };
-      return 'waiting';
+    const may = role === undefined ? undefined : holds(role ?? undefined, 'WRITE_ITEMS').status === 'permitted';
+    const row = dependencyRowState(may, may === undefined && this.#startUnchecked(c), !!opening && this.#dependencyHeld?.opening === opening && this.#dependencyHeld.id === c.id);
+    if (opening && (row === 'waiting' || row === 'unchecked')) this.#dependencyHeld = { opening, id: c.id };
+    if (row === 'unchecked' && opening && this.#dependencyAsked !== opening) {
+      this.#dependencyAsked = opening;
+      // Outside the menu's drawing, which reads this: the reads' answers change what it draws.
+      queueMicrotask(() => this.#askStartAgain(c));
     }
-    if (holds(role ?? undefined, 'WRITE_ITEMS').status === 'permitted') return 'offered';
-    return opening && this.#dependencyHeld?.opening === opening && this.#dependencyHeld.id === c.id ? 'refused' : undefined;
+    return row;
+  }
+
+  /** Whether a read the start's role needs ended without an answer: its collection, its hub or a scope's memberships. */
+  #startUnchecked(c: Element): boolean {
+    const collection = this.#startCollection(c);
+    if (collection && containers.isSettled(collection) && !containers.find(collection)) return true;
+    const path = this.#startPath(c);
+    if (!path) return false;
+    return (containers.isSettled(path.hubId) && !containers.find(path.hubId)) || people.hasUnansweredAlong(path);
+  }
+
+  #askStartAgain(c: Element): void {
+    const collection = this.#startCollection(c);
+    if (collection) void containers.askAgain(collection);
+    const path = this.#startPath(c);
+    if (path) {
+      void containers.askAgain(path.hubId);
+      void people.askAgain(path);
+    }
+  }
+
+  #startCollection(c: Element | undefined): string | undefined {
+    const start = this.dependencyOf(c)?.start;
+    return start && !start.hub_id ? start.collection_id ?? undefined : undefined;
   }
 
   /** The path along which the start's role is read, while such a connector is chosen. */
@@ -2603,8 +2633,7 @@ export class BoardStore {
    * hold it: the board reads it itself, for its hub.
    */
   get dependencyCollection(): string | undefined {
-    const start = this.dependencyOf(this.chosen)?.start;
-    const id = start && !start.hub_id ? start.collection_id ?? undefined : undefined;
+    const id = this.#startCollection(this.chosen);
     return id && !containers.find(id) ? id : undefined;
   }
 
