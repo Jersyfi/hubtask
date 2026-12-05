@@ -12468,6 +12468,7 @@
   "app.whiteboards.comment_pin": "Kommentar, {count} im Gespräch",
   "app.whiteboards.comment_at_object": "An das gewählte Objekt geheftet ({kind}).",
   "app.whiteboards.comment_at_view": "In die Mitte der Ansicht geheftet. Wähle ein Objekt, um ihn dort anzuheften.",
+  "app.whiteboards.comment_at_click": "Hier geheftet, wo du geklickt hast.",
   "app.whiteboards.no_comments": "Noch keine Kommentare.",
   "app.whiteboards.no_comments_done": "Keine erledigten Kommentare.",
   "app.whiteboards.no_comments_to_me": "Kein Kommentar hier nennt dich.",

@@ -65,6 +65,11 @@ async function open(browser, { elements, writable = true, width = 1280, height =
     const at = new URL(request.url()).pathname;
     if (at.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') return route.fulfill({ json: board(request.postDataJSON().elements ?? elements, writable) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board(elements, writable) });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`) && request.method() === 'POST') {
+      const made = { ...comment(`01a0e2e0-0000-7000-8000-00000000c0d${comments.length}`), element_id: null, ...request.postDataJSON() };
+      comments.push(made);
+      return route.fulfill({ status: 201, json: made });
+    }
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: comments } });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/versions`)) return route.fulfill({ json: { data: versions.map(({ elements: _, ...each }) => each) } });
     const versioned = new RegExp(`/whiteboards/${BOARD_ID}/versions/(\\d+)$`).exec(at);
@@ -507,5 +512,25 @@ test('chromium: a version saved under private mode draws another\'s covered word
   const words = (await drawnWords(page)).join(' | ');
   assert.ok(words.includes('Mine to read'), `one's own covered words are not shown: ${words}`);
   assert.ok(!words.includes('Not for you'), `another's covered words are shown: ${words}`);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a comment pinned with C stands where the board was clicked, and the composer says so (scene comments)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note] });
+  t.after(() => context.close());
+  await canvas.focus();
+  await page.keyboard.press('c');
+  const place = await screenOf(page, 400, 300);
+  await page.mouse.click(place.x, place.y);
+  const pane = page.locator('[data-board-side]');
+  await pane.getByRole('textbox', { name: 'New comment' }).fill('The roadmap goes here');
+  await pane.getByText('Pinned where you clicked.').waitFor({ timeout: 5_000 });
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/whiteboards/${BOARD_ID}/comments`));
+  await pane.getByRole('button', { name: 'Send', exact: true }).click();
+  const body = (await sent).postDataJSON();
+  assert.ok(Math.abs(body.x - 400) <= 2 && Math.abs(body.y - 300) <= 2 && body.element_id === undefined, `the comment is pinned at ${JSON.stringify(body)}`);
+  await pane.locator('[data-board-thread]').getByText('The roadmap goes here').waitFor({ timeout: 10_000 });
   assert.deepEqual(failures, []);
 });

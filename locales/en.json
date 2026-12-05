@@ -12468,6 +12468,7 @@
   "app.whiteboards.comment_pin": "Comment, {count} in the thread",
   "app.whiteboards.comment_at_object": "Pinned to the chosen object ({kind}).",
   "app.whiteboards.comment_at_view": "Pinned in the middle of the view. Choose an object to pin it there.",
+  "app.whiteboards.comment_at_click": "Pinned where you clicked.",
   "app.whiteboards.no_comments": "No comments yet.",
   "app.whiteboards.no_comments_done": "No resolved comments.",
   "app.whiteboards.no_comments_to_me": "No comment here names you.",
