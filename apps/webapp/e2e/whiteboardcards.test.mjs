@@ -823,6 +823,18 @@ test('chromium: under *Open* the pane says none is open while resolved threads s
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a person named in a comment stands as one chip on one line where the name fits one (scene comments)', async (t) => {
+  const browser = await sharedChromium(t);
+  // Words of every length before each chip, so some chip meets a line's end.
+  const chips = Array.from({ length: 24 }, (_, i) => `${'x'.repeat(i + 1)} ${mention(OTHER.id, 'Mara Lind')}`).join(' ');
+  const { context, failures, pane } = await openComments(browser, [comment(THREAD, { author_id: OTHER.id, body: `Please look ${chips}` })]);
+  t.after(() => context.close());
+  const thread = pane.locator(`[data-board-thread="${THREAD}"]`);
+  const broken = await thread.getByText('@Mara Lind', { exact: true }).evaluateAll((all) => all.filter((each) => each.getClientRects().length > 1).length);
+  assert.equal(broken, 0, 'a chip broke inside its name');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a comment rewritten in place shows a person it names as @Name and sends their address back (UC-CNV-09 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };

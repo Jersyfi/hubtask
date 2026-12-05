@@ -250,7 +250,8 @@
   .meta { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
   .name { color: var(--text-primary); font-weight: var(--fw-semibold); }
   .text { margin: 0; font-size: var(--fs-090); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .person { padding: 0 var(--sp-025); border-radius: var(--r-sm); background: var(--accent-primary-subtle); color: var(--text-brand); font-weight: var(--fw-semibold); }
+  /* A chip stays whole on its line where its name fits one. */
+  .person { display: inline-block; max-inline-size: 100%; padding: 0 var(--sp-025); border-radius: var(--r-sm); background: var(--accent-primary-subtle); color: var(--text-brand); font-weight: var(--fw-semibold); }
   .own { display: flex; gap: var(--sp-025); }
   .verbs { display: flex; flex-wrap: wrap; gap: var(--sp-025); margin-inline-start: calc(-1 * var(--sp-050)); }
 </style>
