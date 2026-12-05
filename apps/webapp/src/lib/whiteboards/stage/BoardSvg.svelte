@@ -221,15 +221,15 @@
     .framing { fill: var(--accent-primary-subtle); fill-opacity: 0.3; vector-effect: non-scaling-stroke; pointer-events: none; }
 
     .card-top { fill: var(--accent-primary); }
-    /* A state's surface, named as `background` for the status lint; SVG paints it as the rect's fill. */
-    .state { background: var(--status-neutral-surface); }
-    .state .state-fill { fill: var(--status-neutral-surface); stroke: var(--status-neutral-border); }
+    /* A state's surface is the group's fill, which its rect takes; its word overrides it. */
+    .state { fill: var(--status-neutral-surface); }
+    .state .state-fill { stroke: var(--status-neutral-border); }
     .state .state-word { fill: var(--status-neutral-text); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
-    .state[data-tone='info'] { background: var(--status-info-surface); }
-    .state[data-tone='info'] .state-fill { fill: var(--status-info-surface); stroke: var(--status-info-border); }
+    .state[data-tone='info'] { fill: var(--status-info-surface); }
+    .state[data-tone='info'] .state-fill { stroke: var(--status-info-border); }
     .state[data-tone='info'] .state-word { fill: var(--status-info-text); }
-    .state[data-tone='success'] { background: var(--status-success-surface); }
-    .state[data-tone='success'] .state-fill { fill: var(--status-success-surface); stroke: var(--status-success-border); }
+    .state[data-tone='success'] { fill: var(--status-success-surface); }
+    .state[data-tone='success'] .state-fill { stroke: var(--status-success-border); }
     .state[data-tone='success'] .state-word { fill: var(--status-success-text); }
     .spotlight { fill: var(--bg-canvas); opacity: 0.94; pointer-events: none; }
     .most-voted { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }

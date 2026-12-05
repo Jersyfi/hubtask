@@ -30,3 +30,13 @@ test('a declared pair is a border in its own file and nothing else', () => {
     assert.notDeepEqual(findViolations(file, css(`.a { color: ${variable}; }`)), [], `${file} may not colour text with ${token}`);
   }
 });
+
+test('in SVG a fill with a status surface is the surface under the words drawn in the same group', () => {
+  const svg = (rules) => `<svg></svg>\n<style>\n${rules}\n</style>\n`;
+  const filled = `.state { fill: var(--status-info-surface); }\n.state .word { fill: var(--status-info-text); }`;
+  assert.deepEqual(findViolations('Board.svelte', svg(filled)), [], 'a group filled with the info surface does not count as its surface');
+  const bare = `.state .word { fill: var(--status-info-text); }`;
+  assert.notDeepEqual(findViolations('Board.svelte', svg(bare)), [], 'words in a status colour without any surface pass');
+  const accent = `.state { fill: var(--status-info-accent); }\n.state .word { fill: var(--status-info-text); }`;
+  assert.notDeepEqual(findViolations('Board.svelte', svg(accent)), [], 'an accent fill counts as a surface');
+});
