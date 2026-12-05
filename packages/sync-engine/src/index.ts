@@ -19,6 +19,7 @@ export {
   LIVE_SUBPROTOCOL,
   LIVE_BEARER_PREFIX,
   matchesPath,
+  spreadAbove,
 } from './SyncEngine.ts';
 export type {
   ConnectionPause,

@@ -1188,7 +1188,7 @@ export class SyncEngine {
         pause = refused
           ? // The server's word is the floor; past it the wait grows and spreads, so a full pod is
             // not asked again by every refused tab at the same second, each with a catch-up pull.
-            Math.max(error.retryAfterMs ?? 0, backoff(attempt - 1)) * (1 + 0.5 * (options.random ?? Math.random)())
+            spreadAbove(Math.max(error.retryAfterMs ?? 0, backoff(attempt - 1)), options.random ?? Math.random)
           : spread(error.retryAfterMs ?? backoff(attempt - 1), options.random ?? Math.random);
         isWakeable = error.retryAfterMs === undefined;
         // An attempt failed and the next one is a wait away: the caller is told, once per change,
@@ -1885,12 +1885,20 @@ function recordOf(data: string): ChangeRecord | undefined {
   return record as ChangeRecord;
 }
 
-/** Doubling, to a ceiling. Deterministic, because a test that cannot predict the wait cannot assert it. */
 /** A wait spread over half to one and a half of itself, so waits begun together end apart. */
 function spread(ms: number, random: () => number): number {
   return ms * (0.5 + random());
 }
 
+/**
+ * A wait of at least `ms`, spread over one to one and a half of it: where `ms` is the server's word,
+ * refused callers do not all ask again at the same second, and none asks before it.
+ */
+export function spreadAbove(ms: number, random: () => number): number {
+  return ms * (1 + 0.5 * random());
+}
+
+/** Doubling, to a ceiling. Deterministic, because a test that cannot predict the wait cannot assert it. */
 function backoff(attempt: number): number {
   return Math.min(RECONNECT_BASE_MS * 2 ** attempt, RECONNECT_MAX_MS);
 }
