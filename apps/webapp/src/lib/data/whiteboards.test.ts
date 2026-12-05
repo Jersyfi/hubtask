@@ -8,7 +8,7 @@ import {
   BOARD_COLOURS,
   SWATCH_COLOURS,
   backlinkHref, chipLabel, linkAddress, placeCarried, boardFileName, boardInWords, chipEntries, clockOf, lengthOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
-  openToYou, sceneChange, threadsOf, voterKey,
+  mentionsBack, namesMe, openToYou, rewritable, sceneChange, threadsOf, voterKey,
 } from './whiteboards.ts';
 
 test('a board lives at its own live document', () => {
@@ -115,6 +115,25 @@ test('a person is named by their address and drawn by their name (UC-CNV-09 chec
   assert.equal(body, `Ask [@Bert B](hubtask:person/${id}) today`);
   assert.deepEqual(commentParts(body), [{ text: 'Ask ' }, { person: id, name: 'Bert B' }, { text: ' today' }]);
   assert.deepEqual(commentParts('plain'), [{ text: 'plain' }]);
+});
+
+test('a comment rewritten in its plain field shows each person as @Name and keeps their address (UC-CNV-09 check 7)', () => {
+  const ann = '0190a000-0000-7000-8000-0000000000d1';
+  const annLee = '0190a000-0000-7000-8000-0000000000d2';
+  const body = `${mentionOf(ann, 'Ann')} and ${mentionOf(annLee, 'Ann Lee')}, see ${mentionOf(ann, 'Ann')}`;
+  const { words, named } = rewritable(body);
+  assert.equal(words, '@Ann and @Ann Lee, see @Ann');
+  assert.deepEqual(named, [{ person: ann, name: 'Ann' }, { person: annLee, name: 'Ann Lee' }]);
+  assert.equal(mentionsBack(words, named), body, 'words left as they were come back as they were');
+  assert.equal(mentionsBack('@Ann Lee, by Friday', named), `${mentionOf(annLee, 'Ann Lee')}, by Friday`, 'the longer name is not taken for the shorter');
+  assert.equal(mentionsBack('mail @Bo or ann@x', named), 'mail @Bo or ann@x', 'a name nobody was named by stays words');
+});
+
+test('"only to me" keeps the threads that name the reader in a comment not taken back', () => {
+  const me = '0190a000-0000-7000-8000-0000000000d1';
+  assert.equal(namesMe([{ body: 'hello', deleted: false }, { body: `ask ${mentionOf(me, 'Me')}`, deleted: false }], me.toUpperCase()), true);
+  assert.equal(namesMe([{ body: `ask ${mentionOf(me, 'Me')}`, deleted: true }], me), false);
+  assert.equal(namesMe([{ body: 'hello', deleted: false }], me), false);
 });
 
 test('a board is said in reading order, frame by frame, and then what lies in no frame (SC 1.1.1)', () => {

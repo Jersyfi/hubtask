@@ -267,6 +267,45 @@ export function commentParts(body: string): ({ text: string } | { person: string
   return out;
 }
 
+/**
+ * A comment's words as its author rewrites them in a plain field: each person it names as
+ * `@Name`, and the people so named, so `mentionsBack` writes each back as its address.
+ */
+export function rewritable(body: string): { words: string; named: { person: string; name: string }[] } {
+  const named: { person: string; name: string }[] = [];
+  const words = commentParts(body).map((part) => {
+    if (!('person' in part)) return part.text;
+    if (!named.some((each) => each.person === part.person)) named.push(part);
+    return `@${part.name}`;
+  }).join('');
+  return { words, named };
+}
+
+/** The rewritten words with every `@Name` of a person the comment named as that person's address again. */
+export function mentionsBack(words: string, named: readonly { person: string; name: string }[]): string {
+  // The longest name first, so "@Ann Lee" is not taken for "@Ann".
+  const byLength = [...named].sort((a, b) => b.name.length - a.name.length);
+  let out = '';
+  let at = 0;
+  while (at < words.length) {
+    const found = words[at] === '@' ? byLength.find((each) => words.startsWith(`@${each.name}`, at)) : undefined;
+    if (found) {
+      out += mentionOf(found.person, found.name);
+      at += found.name.length + 1;
+    } else {
+      out += words[at];
+      at += 1;
+    }
+  }
+  return out;
+}
+
+/** Whether a thread names this person in one of its comments that is not taken back: the pane's "only to me". */
+export function namesMe(comments: readonly { readonly body: string; readonly deleted: boolean }[], me: string): boolean {
+  const mine = me.toLowerCase();
+  return comments.some((comment) => !comment.deleted && commentParts(comment.body).some((part) => 'person' in part && part.person === mine));
+}
+
 /** A comment as the whiteboards' home lists it: the words that name the reader, plain. */
 export interface ToYou<C> {
   readonly thread: C;
