@@ -127,6 +127,13 @@
     document.querySelector<HTMLElement>(`[data-board-comment="${id}"] button[data-board-rewrite-open]`)?.focus();
   }
 
+  /** The words selected when a press on a thread began: a press that ends a new selection opens nothing. */
+  let selectedAtPress = '';
+  function selectedByPress(): boolean {
+    const now = getSelection();
+    return !!now && !now.isCollapsed && now.toString() !== selectedAtPress;
+  }
+
   function show(thread: WhiteboardComment) {
     open = thread.id;
     isGone = false;
@@ -159,10 +166,12 @@
     {#each threads as { thread, replies } (thread.id)}
       {@const isOpen = open === thread.id}
       {@const pinned = at(thread)}
-      <!-- A press anywhere on a folded thread opens it, but on a control inside; the keys open it by its head. -->
+      <!-- A press anywhere on a folded thread opens it, but on a control inside or at the end of a
+           text selection; the keys open it by its head. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <li class="thread" class:open={isOpen} class:resolved={thread.resolved} data-board-thread={thread.id}
-        onclick={isOpen ? undefined : (event) => { if (!(event.target instanceof Element && event.target.closest('a, button, input, textarea'))) show(thread); }}>
+        onpointerdown={() => (selectedAtPress = getSelection()?.toString() ?? '')}
+        onclick={isOpen ? undefined : (event) => { if (!(event.target instanceof Element && event.target.closest('a, button, input, textarea')) && !selectedByPress()) show(thread); }}>
         <button type="button" class="at" aria-expanded={isOpen} onclick={() => show(thread)}>
           <Icon name={(pinned && kindIcon(pinned.kind)) || 'message-circle'} size="sm" />
           <span>{pinned ? (pinned.words ? t('app.whiteboards.comment_at_words', { words: pinned.words }) : kindName(pinned.kind)) : t('app.whiteboards.comment_at_place')}</span>

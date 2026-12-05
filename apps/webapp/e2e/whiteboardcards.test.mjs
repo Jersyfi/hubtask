@@ -1001,13 +1001,21 @@ async function openComments(browser, comments) {
   return { ...opened, pane };
 }
 
-test('chromium: a folded thread opens on a press on its first comment\'s words (scene comments)', async (t) => {
+test('chromium: a folded thread opens on a press on its first comment\'s words, not where the words were dragged across to select them (scene comments)', async (t) => {
   const browser = await sharedChromium(t);
-  const { context, failures, pane } = await openComments(browser, [comment(THREAD, { author_id: OTHER.id, body: 'Please look at the lane' })]);
+  const { page, context, failures, pane } = await openComments(browser, [comment(THREAD, { author_id: OTHER.id, body: 'Please look at the lane' })]);
   t.after(() => context.close());
   const thread = pane.locator(`[data-board-thread="${THREAD}"]`);
   assert.equal(await thread.getByRole('button', { name: 'Reply' }).count(), 0);
-  await thread.getByText('Please look at the lane').click();
+  const words = thread.getByText('Please look at the lane');
+  const box = await words.boundingBox();
+  await page.mouse.move(box.x + 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  assert.notEqual(await page.evaluate(() => getSelection().toString()), '', 'the drag selected no words');
+  assert.equal(await thread.getByRole('button', { name: 'Reply' }).count(), 0, 'a drag that selected the words opened the thread');
+  await words.click();
   await thread.getByRole('button', { name: 'Reply' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
