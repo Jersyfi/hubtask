@@ -63,3 +63,24 @@ export function helpName(subject: string): string | undefined {
   follow();
   return helpNameOf?.(subject);
 }
+
+// The words of every `Select`'s filter - its name and what it says when nothing matches - given once
+// by the application in its language, as the close's name is, so that no field hands them down.
+// Without them a long list has no filter, and type-ahead alone finds an option.
+export interface ListWords {
+  readonly filter: string;
+  readonly noMatch: string;
+}
+
+let listWordsNow: ListWords | undefined;
+
+export function setListWords(words: ListWords | undefined): void {
+  if (words?.filter === listWordsNow?.filter && words?.noMatch === listWordsNow?.noMatch) return;
+  listWordsNow = words;
+  notify?.();
+}
+
+export function listWords(): ListWords | undefined {
+  follow();
+  return listWordsNow;
+}

@@ -1,31 +1,47 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // One of a known few. A native `<select>` and not a listbox of our own, deliberately: the native
-  // control is keyboard-operable, screen-reader correct and uses the platform's own picker on a
-  // phone, and none of those is free in a reimplementation. The day a select has to show an icon
-  // per option is the day wave 1b's `Menu` answers it (ADR-0039), not this component.
+  // One of a known many: the WAI-ARIA APG select-only combobox. A closed field in the shell every
+  // text field has, and a listbox that opens under it - at the field on a wide screen, as the
+  // bottom sheet on a phone's width. Our own list rather than the platform's: the platform draws
+  // its popup itself, in none of the tokens, and it can hold no filter (design-system.md §4).
+  //
+  // Focus stays on the field while the list is open and `aria-activedescendant` names the option
+  // the keyboard is on; past ten options a filter stands above the list and takes focus instead,
+  // with the same keys. `Escape` closes the list first and leaves focus on the field, so a second
+  // one reaches the dialog around it (layers.ts).
+  //
+  // A choice reaches the caller as the change event a native select fires: dispatched from a hidden
+  // input that carries the value and the field's `name`, so a form reading `currentTarget.value`
+  // and one listening for `change` or `input` around the field both hear it.
 
-  import type { HTMLSelectAttributes } from 'svelte/elements';
+  import { tick } from 'svelte';
 
   import Field from './_Field.svelte';
   import Icon from './Icon.svelte';
+  import Sheet from './Sheet.svelte';
   import type { ControlSize, Disableable } from './control.ts';
+  import { closeName, isCompactWidth, listWords } from './media.ts';
+  import { openOverlay } from './overlay.ts';
+  import { scrollEdges } from './scrollEdges.ts';
+  import {
+    TYPE_AHEAD_PAUSE,
+    hasFilter,
+    isChoosable,
+    moveIn,
+    opensOn,
+    rowsOf,
+    startOf,
+    typeAhead,
+    type Option,
+    type OptionGroup,
+    type Row,
+  } from './select.ts';
 
-  export interface Option {
-    readonly value: string;
-    /** Display text: a resolved message code, never a sentence written here (ADR-0011). */
-    readonly label: string;
-    readonly disabledReason?: string;
-  }
+  /** What a choice hands the caller: the event, its target carrying the chosen value. */
+  type ChangeHandler = (event: Event & { readonly currentTarget: EventTarget & { readonly value: string } }) => void;
 
-  /** Options under one heading. The native `<optgroup>`, which every platform's picker draws. */
-  export interface OptionGroup {
-    readonly label: string;
-    readonly options: readonly Option[];
-  }
-
-  interface Props extends Omit<HTMLSelectAttributes, 'disabled' | 'size'>, Disableable {
+  interface Props extends Disableable {
     label: string;
     options: readonly Option[];
     /**
@@ -36,15 +52,22 @@
     groups?: readonly OptionGroup[];
     /** Kept for assistive technology and hidden from sight, where a column head already names it. */
     isLabelHidden?: boolean;
+    /** A name drawn elsewhere - a setting row's, a table's column head - instead of `label`'s own. */
+    'aria-labelledby'?: string;
     hint?: string;
     /** More about it on demand, behind an ⓘ beside the label (`HelpTip`): the why, not the how. */
     more?: string;
     error?: string;
     isRequired?: boolean;
     size?: ControlSize;
-    /** Shown first and unselectable, for a field that starts empty. */
+    /** What the closed field says while nothing is chosen. It is not an option. */
     placeholder?: string;
     value?: string;
+    /** The name the value is sent under in a form, as a native select's. */
+    name?: string;
+    onchange?: ChangeHandler;
+    oninput?: ChangeHandler;
+    onclick?: (event: MouseEvent) => void;
     /**
      * How an unavailable option is written in the open list: its label and its reason, joined by
      * the caller from a message code - the separator and the order are a language's, not ours
@@ -52,11 +75,15 @@
      * only as a pointer's tooltip.
      */
     describeUnavailable?: (label: string, reason: string) => string;
+    /** The locale the filter and type-ahead fold case under. */
+    locale?: string;
+    [data: `data-${string}`]: string | boolean | undefined;
   }
 
   let {
     label,
     isLabelHidden = false,
+    'aria-labelledby': labelledBy,
     options,
     hint,
     more,
@@ -67,83 +94,303 @@
     placeholder,
     groups = [],
     value = $bindable(''),
+    name,
+    onchange,
+    oninput,
+    onclick,
     describeUnavailable,
-    ...rest
+    locale,
+    ...data
   }: Props = $props();
 
+  // Svelte's own id, not a random one: unique per instance and the same on every render.
+  const instanceId = $props.id();
+  const uid = `select-${instanceId}`;
+  const listId = `${uid}-list`;
+
   const unavailable = $derived(disabledReason !== undefined);
+  const all = $derived([...options, ...groups.flatMap((group) => group.options)]);
+  const chosen = $derived(all.find((option) => option.value === value));
+  /** What sizes the closed field: every label, never a reason (see the sizer below). */
+  const labels = $derived([...(placeholder ? [placeholder] : []), ...all.map((option) => option.label)]);
+
+  const words = $derived(listWords());
+  const isFilterable = $derived(words !== undefined && hasFilter(all.length));
+
+  let isOpen = $state(false);
+  /** Opened as the bottom sheet: decided at the moment it opens, as a menu's is. */
+  let sheetName = $state<string | undefined>(undefined);
+  let term = $state('');
+  let active = $state(0);
+  let shell = $state<HTMLElement | null>(null);
+  let trigger = $state<HTMLButtonElement | null>(null);
+  let carrier = $state<HTMLInputElement | null>(null);
+  let surface = $state<HTMLElement | null>(null);
+  let list = $state<HTMLElement | null>(null);
+  let filterBox = $state<HTMLInputElement | null>(null);
+
+  const rows = $derived(rowsOf(options, groups, term, locale));
+  /** The rows in runs by their group, each run drawn under its heading. */
+  const runs = $derived(
+    rows.reduce<{ label?: string; at: number; items: { row: Row; index: number }[] }[]>((out, row, index) => {
+      const last = out.at(-1);
+      if (last && last.at === row.section) last.items.push({ row, index });
+      else out.push({ label: row.group, at: row.section, items: [{ row, index }] });
+      return out;
+    }, []),
+  );
+  const optionIdOf = (row: Row) => `${uid}-option-${all.indexOf(row.option)}`;
+  const activeRow = $derived(isOpen ? rows[active] : undefined);
+  const activeId = $derived(activeRow ? optionIdOf(activeRow) : undefined);
 
   /**
-   * What an option says. The option that is chosen says its label alone - the closed control
-   * shows it, and a reason there would read as the value - and the others say their reason where
-   * the person tries them, in the open list.
+   * What an option says. The option that is chosen says its label alone - the closed field shows
+   * it, and a reason there would read as the value - and the others say their reason in the list.
    */
   function textOf(option: Option): string {
     if (option.disabledReason === undefined || option.value === value || !describeUnavailable) return option.label;
     return describeUnavailable(option.label, option.disabledReason);
   }
 
-  const all = $derived([...options, ...groups.flatMap((group) => group.options)]);
-  /**
-   * An unavailable select offers only what it holds: it stays focusable and readable, and a
-   * keyboard or a picker has nothing else to choose (design-system.md §4).
-   */
-  const current = $derived(all.filter((option) => option.value === value));
-  /** What sizes the closed control: every label, never a reason (see the sizer below). */
-  const labels = $derived([...(placeholder ? [placeholder] : []), ...all.map((option) => option.label)]);
+  function open(at: 'chosen' | 'first' | 'last' = 'chosen', seed = ''): void {
+    if (unavailable) return;
+    term = isFilterable ? seed : '';
+    sheetName = closeName();
+    if (sheetName !== undefined && !isCompactWidth()) sheetName = undefined;
+    isOpen = true;
+    // The rows are those of the emptied filter once it has been drawn.
+    void tick().then(() => {
+      active = at === 'first' ? 0 : at === 'last' ? Math.max(0, rows.length - 1) : term ? 0 : startOf(rows, value);
+      if (isFilterable) filterBox?.focus();
+      else if (sheetName !== undefined) list?.focus();
+      if (!isFilterable && seed) find(seed);
+    });
+  }
+
+  function close(returnFocus = true): void {
+    if (!isOpen) return;
+    const wasInside = surface?.contains(document.activeElement) ?? false;
+    isOpen = false;
+    typed = '';
+    if (returnFocus || wasInside) trigger?.focus();
+  }
+
+  function choose(row: Row | undefined): void {
+    if (!row || !isChoosable(row)) return;
+    const next = row.option.value;
+    close();
+    if (next === value) return;
+    value = next;
+    // The event a native select fires, from the element that carries the value.
+    if (!carrier) return;
+    carrier.value = next;
+    carrier.dispatchEvent(new Event('input', { bubbles: true }));
+    carrier.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  // Type-ahead on the field: characters typed in a run find the option that starts with them.
+  let typed = '';
+  let typedAt = 0;
+
+  function find(character: string, at = 0): void {
+    typed = at - typedAt > TYPE_AHEAD_PAUSE ? character : typed + character;
+    typedAt = at;
+    const to = typeAhead(typed, active, rows.map((row) => row.option.label), locale);
+    if (to !== null) active = to;
+  }
+
+  const isPrintable = (event: KeyboardEvent) =>
+    event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && event.key !== ' ';
+
+  function onFieldKeydown(event: KeyboardEvent): void {
+    if (unavailable) return;
+    if (!isOpen) {
+      if (event.altKey && event.key === 'ArrowDown') open();
+      else if (opensOn(event.key)) open(event.key === 'Home' ? 'first' : event.key === 'End' ? 'last' : 'chosen');
+      else if (isPrintable(event)) {
+        open('chosen', event.key);
+        if (!isFilterable) typedAt = event.timeStamp;
+      } else return;
+      event.preventDefault();
+      return;
+    }
+    onListKeydown(event);
+  }
+
+  /** The keys of the open list, from the field, the filter or the sheet's list alike. */
+  function onListKeydown(event: KeyboardEvent): void {
+    const isFilter = event.currentTarget === filterBox;
+    if (event.key === 'Tab') {
+      // Focus goes on from the field, as from a native one; the list closes without choosing.
+      if (isFilter) trigger?.focus();
+      close(false);
+      return;
+    }
+    if (event.altKey && event.key === 'ArrowUp') {
+      event.preventDefault();
+      choose(rows[active]);
+      return;
+    }
+    if (event.key === 'Enter' || (event.key === ' ' && !isFilter && typed === '')) {
+      event.preventDefault();
+      choose(rows[active]);
+      return;
+    }
+    // In the filter, Home and End move its caret, as in any text field.
+    const isCaretKey = isFilter && (event.key === 'Home' || event.key === 'End');
+    const next = isCaretKey ? null : moveIn(event.key, active, rows.length);
+    if (next !== null) {
+      event.preventDefault();
+      active = next;
+      return;
+    }
+    if (!isFilter && (isPrintable(event) || (event.key === ' ' && typed !== ''))) {
+      event.preventDefault();
+      find(event.key, event.timeStamp);
+    }
+  }
+
+  // The option the keyboard is on stays in sight as it moves.
+  $effect(() => {
+    const id = activeId;
+    if (!id || !list) return;
+    list.querySelector<HTMLElement>(`#${CSS.escape(id)}`)?.scrollIntoView({ block: 'nearest' });
+  });
+
+  $effect(() => {
+    if (!isOpen || sheetName !== undefined || !shell || !surface) return;
+    return openOverlay({
+      layer: 'popover',
+      trigger: shell,
+      surface,
+      placement: { side: 'block-end', align: 'start' },
+      onDismiss: () => close(false),
+    });
+  });
+
+  let sheetOpen = $state(false);
+  $effect(() => {
+    sheetOpen = isOpen && sheetName !== undefined;
+  });
 </script>
 
-<!-- An unavailable select refuses the press as well: the platform opens its picker on the press,
-     and a picker opened over a reason is a list with nothing to choose. -->
+{#snippet panel()}
+  <!-- A press inside does not take focus from the field or the filter: the keyboard stays there. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="panel" data-size={size} onpointerdown={(event) => { if (event.target !== filterBox) event.preventDefault(); }}>
+    {#if isFilterable && words}
+      <div class="top">
+        <input
+          class="filter"
+          type="text"
+          role="combobox"
+          aria-label={words.filter}
+          placeholder={words.filter}
+          aria-expanded="true"
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={activeId}
+          autocomplete="off"
+          spellcheck="false"
+          bind:value={term}
+          bind:this={filterBox}
+          oninput={() => (active = 0)}
+          onkeydown={onListKeydown}
+        />
+      </div>
+      <!-- Stands while the list is open, so that the sentence is heard when a filter empties it. -->
+      <div role="status">{#if rows.length === 0}<p class="empty">{words.noMatch}</p>{/if}</div>
+    {/if}
+    <div class="frame">
+      <!-- On a phone the list itself takes focus inside the sheet, and the same keys walk it. -->
+      <div
+        class="list"
+        role="listbox"
+        id={listId}
+        aria-label={label}
+        tabindex={sheetName !== undefined && !isFilterable ? 0 : -1}
+        aria-activedescendant={sheetName !== undefined && !isFilterable ? activeId : undefined}
+        onkeydown={sheetName !== undefined && !isFilterable ? onListKeydown : undefined}
+        bind:this={list}
+        {@attach scrollEdges}
+      >
+        {#each runs as run (run.label ?? `#${run.at}`)}
+          {#if run.label !== undefined}
+            <div class="group" role="group" aria-labelledby={`${uid}-group-${run.at}`}>
+              <span class="heading" id={`${uid}-group-${run.at}`} role="presentation">{run.label}</span>
+              {#each run.items as { row, index } (row.option.value)}{@render line(row, index)}{/each}
+            </div>
+          {:else}
+            {#each run.items as { row, index } (row.option.value)}{@render line(row, index)}{/each}
+          {/if}
+        {/each}
+      </div>
+    </div>
+  </div>
+{/snippet}
+
+{#snippet line(row: Row, index: number)}
+  {@const isChosen = row.option.value === value}
+  <!-- The keys are the field's or the filter's (aria-activedescendant); a row takes the pointer. -->
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <div
+    class="option"
+    role="option"
+    tabindex="-1"
+    id={optionIdOf(row)}
+    data-value={row.option.value}
+    aria-selected={isChosen}
+    aria-disabled={isChoosable(row) ? undefined : 'true'}
+    title={row.option.disabledReason}
+    data-active={index === active ? '' : undefined}
+    onpointermove={() => (active = index)}
+    onclick={() => choose(row)}
+  >
+    <span class="name">{textOf(row.option)}</span>
+    <span class="tick" aria-hidden="true">{#if isChosen}<Icon name="check" size="sm" />{/if}</span>
+  </div>
+{/snippet}
+
+<!-- An unavailable select refuses the press and every key: it offers nothing else to choose, and it
+     stays focusable and readable, its reason in a bubble at the field (design-system.md §4). -->
 <Field {label} {isLabelHidden} {hint} {more} {error} {disabledReason} guardOptions={{ isPressRefused: true, isEveryKeyRefused: true }} {isRequired}>
   {#snippet children({ id, describedBy, invalid })}
-    <div class="shell" data-size={size} data-invalid={invalid ? '' : undefined}>
-      <select
+    <div class="shell" data-size={size} data-invalid={invalid ? '' : undefined} bind:this={shell}>
+      <button
         {id}
-        class="select"
-        bind:value
-        {...rest}
+        type="button"
+        class="trigger"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        aria-controls={listId}
+        aria-activedescendant={isFilterable ? undefined : activeId}
+        aria-labelledby={labelledBy}
         aria-disabled={unavailable ? 'true' : undefined}
-        required={isRequired && !unavailable}
+        aria-required={isRequired && !unavailable ? 'true' : undefined}
         aria-invalid={invalid ? 'true' : undefined}
         aria-describedby={describedBy}
+        {...data}
+        bind:this={trigger}
+        onclick={(event) => {
+          onclick?.(event);
+          if (unavailable) return;
+          if (isOpen) close();
+          else open();
+        }}
+        onkeydown={onFieldKeydown}
+        onblur={(event) => {
+          // Focus leaving for anything but the open list's own filter closes it, as Tab does.
+          const to = event.relatedTarget;
+          if (isOpen && sheetName === undefined && !(to instanceof Node && surface?.contains(to))) close(false);
+        }}
       >
-        {#if unavailable}
-          {#if current.length === 0 && placeholder}
-            <option value="" selected>{placeholder}</option>
-          {/if}
-          {#each current as option (option.value)}
-            <option value={option.value}>{option.label}</option>
-          {/each}
-        {:else}
-          {#if placeholder}
-            <option value="" disabled selected={value === ''}>{placeholder}</option>
-          {/if}
-          {#each options as option (option.value)}
-            <option value={option.value} disabled={option.disabledReason !== undefined} title={option.disabledReason}>
-              {textOf(option)}
-            </option>
-          {/each}
-          {#each groups as group (group.label)}
-            {#if group.options.length > 0}
-              <optgroup label={group.label}>
-                {#each group.options as option (option.value)}
-                  <option value={option.value} disabled={option.disabledReason !== undefined} title={option.disabledReason}>
-                    {textOf(option)}
-                  </option>
-                {/each}
-              </optgroup>
-            {/if}
-          {/each}
-        {/if}
-      </select>
-      <!-- Decoration only: the native control already has its own affordance on some platforms,
-           and this one is `aria-hidden` so it is never announced twice. -->
-      <Icon name="chevron-down" size="sm" />
-      <!-- The closed control's width comes from here, not from its options: a native select is as
-           wide as its longest option, and an option's reason would widen it - a reason moving the
-           page. The labels sit in the select's column, take no height and are never seen; the
-           select is laid over the shell and contributes no width of its own. -->
+        <span class="value" data-empty={chosen ? undefined : ''}>{chosen?.label ?? placeholder ?? ''}</span>
+        <Icon name="chevron-down" size="sm" />
+      </button>
+      <input type="hidden" {name} value={value ?? ''} bind:this={carrier} {onchange} {oninput} />
+      <!-- The closed field's width comes from here: as wide as its longest label, never its
+           reason, so a reason in the list does not move the page. Takes no height and is not seen. -->
       <span class="sizer" aria-hidden="true">
         {#each labels as each, position (position)}<span>{each}</span>{/each}
       </span>
@@ -151,77 +398,236 @@
   {/snippet}
 </Field>
 
+{#if sheetName !== undefined}
+  <Sheet bind:isOpen={sheetOpen} title={label} closeLabel={sheetName} layer="popover" onClose={() => { isOpen = false; sheetName = undefined; }}>
+    {@render panel()}
+  </Sheet>
+{:else if isOpen}
+  <div class="surface" bind:this={surface} data-size={size}>
+    {@render panel()}
+  </div>
+{/if}
+
 <style>
   .shell {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Input's shell: its border, radius, height from the control scale, and its focus. */
+  .trigger {
+    display: flex;
     align-items: center;
-    column-gap: var(--sp-100);
-    padding-inline-end: var(--sp-150);
+    gap: var(--sp-100);
+    inline-size: 100%;
+    min-inline-size: 0;
+    padding-inline: var(--sp-150);
     border: var(--bw-hairline) solid var(--border-default);
     border-radius: var(--r-md);
     background: var(--bg-surface);
-    color: var(--text-subtle);
+    color: var(--text-primary);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
   }
 
-  .shell[data-size='md'] { min-height: var(--density-control-md-min); }
-  .shell[data-size='sm'] { min-height: var(--density-control-sm-min); }
+  .shell[data-size='md'] .trigger {
+    min-block-size: var(--density-control-md-min);
+    padding-block: var(--density-control-md-block);
+  }
 
-  /* Focused, the field's own border takes the focus colour and doubles inward (design-system.md
-     §10): the edge the person sees is the field's, not a second ring a gap outside it. */
-  .shell:has(.select:focus-visible) {
+  .shell[data-size='sm'] .trigger {
+    min-block-size: var(--density-control-sm-min);
+    padding-block: var(--density-control-sm-block);
+    font-size: var(--fs-075);
+  }
+
+  .trigger:hover { border-color: var(--border-strong); }
+
+  /* Focused, or open, the field's own border takes the focus colour and doubles inward
+     (design-system.md §10): the edge the person sees is the field's, not a ring a gap outside it. */
+  .trigger:focus-visible,
+  .trigger[aria-expanded='true'] {
+    outline: none;
     border-color: var(--focus-ring);
     box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
   }
 
-  .shell[data-invalid] { border-color: var(--status-danger-border); border-width: var(--bw-thick); background: var(--status-danger-surface); }
+  .trigger:focus { outline: none; }
 
-  .shell:has(.select[aria-disabled='true']) {
-    background: var(--bg-surface-sunken);
+  .shell[data-invalid] .trigger {
+    border-color: var(--status-danger-border);
+    border-width: var(--bw-thick);
+    background: var(--status-danger-surface);
+  }
+
+  .trigger[aria-disabled='true'] {
     border-color: var(--border-subtle);
+    background: var(--bg-surface-sunken);
+    color: var(--text-subtle);
     cursor: not-allowed;
   }
 
-  .select {
-    flex: 1;
-    min-width: 0;
-    padding-inline-start: var(--sp-150);
-    border: 0;
-    background: transparent;
-    color: var(--text-primary);
-    font: inherit;
-    text-align: start;
-    /* The chevron above replaces the platform's, so the two do not both appear. */
-    appearance: none;
+  .value {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  /* Per size, for the reason Input's is: a flat step made a small field taller than its minimum. */
-  .shell[data-size='md'] .select { padding-block: var(--density-control-md-block); }
-  .shell[data-size='sm'] .select { padding-block: var(--density-control-sm-block); font-size: var(--fs-075); }
+  .value[data-empty] { color: var(--text-subtle); }
 
-  .select:focus { outline: none; }
-  .select[aria-disabled='true'] { color: var(--text-subtle); cursor: not-allowed; }
-
-  /* Laid over the shell rather than in it, so its own width - its longest option, reason
-     included - sizes nothing. It covers the chevron too, which makes the chevron a place to press. */
-  .select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-  }
+  .trigger :global(svg) { flex: none; color: var(--text-subtle); }
 
   .sizer {
-    grid-row: 1;
-    grid-column: 1;
     display: flex;
     flex-direction: column;
     height: 0;
-    padding-inline-start: var(--sp-150);
+    /* The trigger's padding, its gap and its chevron, so the longest label fits beside them. */
+    padding-inline: var(--sp-150) calc(var(--sp-150) + var(--sp-100) + var(--sp-200));
     overflow: hidden;
     visibility: hidden;
     white-space: nowrap;
   }
 
   .shell[data-size='sm'] .sizer { font-size: var(--fs-075); }
+
+  /* As Menu's surface: raised, anchored to the field, at least as wide as it (anchor.ts ties it). */
+  .surface {
+    position: fixed;
+    z-index: var(--z-popover);
+    display: flex;
+    flex-direction: column;
+    inline-size: max-content;
+    min-inline-size: anchor-size(inline);
+    max-inline-size: max(40ch, anchor-size(inline));
+    max-block-size: min(60vh, var(--layout-rail));
+    margin-block: var(--sp-050);
+    padding: var(--sp-050);
+    border: var(--bw-hairline) solid var(--border-subtle);
+    border-radius: var(--r-lg);
+    background: var(--bg-raised);
+    box-shadow: var(--shadow-overlay);
+    color: var(--text-primary);
+    font-weight: var(--fw-regular);
+    animation: open var(--motion-attach-duration) var(--motion-attach-easing) both;
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-050);
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
+
+  /* What holds the panel - the surface, the sheet's body - lets it shrink: the options scroll, the
+     filter stays. */
+  :global(*):has(> .panel) { display: flex; flex-direction: column; min-block-size: 0; }
+
+  .top { flex: none; padding: var(--sp-025); }
+
+  .filter {
+    inline-size: 100%;
+    min-block-size: var(--density-control-sm-min);
+    padding: var(--density-control-sm-block) var(--sp-100);
+    border: var(--bw-hairline) solid var(--border-default);
+    border-radius: var(--r-md);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: var(--fs-075);
+  }
+
+  .filter:focus-visible,
+  .filter:focus {
+    outline: none;
+    border-color: var(--focus-ring);
+    box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
+  }
+
+  .empty { margin: 0; padding: var(--sp-100); color: var(--text-subtle); font-size: var(--fs-075); }
+
+  .frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .list {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: var(--scrollbar-gutter);
+    outline: none;
+  }
+
+  .list:focus-visible {
+    outline: var(--bw-ring) solid var(--focus-ring);
+    outline-offset: var(--sp-025);
+  }
+
+  .group { display: flex; flex-direction: column; }
+  .group + .group,
+  .option + .group { margin-block-start: var(--sp-100); }
+
+  .heading {
+    padding: var(--sp-050) var(--sp-100) var(--sp-025);
+    color: var(--text-secondary);
+    font-size: var(--fs-075);
+    font-weight: var(--fw-semibold);
+  }
+
+  /* A row as a menu's item is set, in the field's own text size: the list belongs to the field.
+     The chosen one carries a check at its end and reads semibold. */
+  .option {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--sp-100);
+    min-block-size: var(--density-control-sm-min);
+    padding: calc(var(--density-row-block) - var(--sp-025)) var(--sp-100);
+    border-radius: var(--r-sm);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .surface[data-size='sm'] .option { font-size: var(--fs-075); }
+
+  .option[data-active] { background: var(--bg-surface-hover); }
+  .option[aria-selected='true'] { font-weight: var(--fw-semibold); }
+  .option[aria-disabled='true'] { color: var(--text-subtle); cursor: not-allowed; }
+
+  .name { flex: 1 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
+
+  .tick {
+    display: inline-flex;
+    flex: none;
+    inline-size: var(--sp-200);
+    color: var(--accent-primary);
+  }
+
+  /* A thumb's target where the list is the bottom sheet (design-system.md §9). */
+  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
+  @media (width < 600px) {
+    .option { min-block-size: var(--layout-target); }
+  }
+
+  /* Opacity alone, for the reason Menu gives: a transform would make the surface a containing
+     block for an overlay opened from inside it. */
+  @keyframes open {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .surface { animation: none; }
+  }
+
+  :global([data-motion='reduced']) .surface { animation: none; }
 </style>

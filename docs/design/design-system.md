@@ -240,6 +240,20 @@ is wrong as a group, so its error is said once under the group and every box is 
 which is where a form moves focus (case 3 below). Its boxes are `MultiSelect`'s inline ticks, so the
 two look and behave alike.
 
+`Select` is one of many: the WAI-ARIA select-only combobox, not the platform's list, whose popup
+follows none of the tokens and holds no filter. The closed field has `Input`'s shell (border, radius,
+the control height of its `size`, its focus), the chosen label or the placeholder, which is not an
+option, and a chevron. The open list is a listbox under the field, at least as wide as it, flipped
+above where there is no room, drawn above a dialog; at a phone's width it is the bottom sheet, rows a
+thumb's height. Focus stays on the field and `aria-activedescendant` names the row the keyboard is
+on: the arrows, Home, End and the page keys move, typed letters find a label, Enter chooses, Tab
+closes without choosing, and `Escape` closes the list first, so a second one reaches the dialog.
+From eleven options a filter stands above the list and takes focus with the same keys; its words are
+the application's, given once (`setListWords`). Groups are named by their heading; an option with a
+`disabledReason` stays in the list and cannot be chosen. A choice reaches the caller as the `change`
+and `input` events a native select fires, from a hidden input that carries the value and the `name`.
+The open list is rows, so that a row of another kind can join it.
+
 `MultiSelect` is several of many, one option list in two presentations
 ([ADR-0110](../adr/ADR-0110-one-multi-select-two-presentations.md)). `inline` is visible ticks that
 wrap, for up to five options; `field` is one closed button that says what is chosen and opens a

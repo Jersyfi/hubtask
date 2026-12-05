@@ -39,7 +39,8 @@ export { default as Menu } from './Menu.svelte';
 export { default as Popover } from './Popover.svelte';
 export { default as Radio } from './Radio.svelte';
 export { default as ChoiceCards, type ChoiceCard, type ChoiceCardGroup } from './ChoiceCards.svelte';
-export { default as Select, type Option as SelectOption, type OptionGroup as SelectOptionGroup } from './Select.svelte';
+export { default as Select } from './Select.svelte';
+export type { Option as SelectOption, OptionGroup as SelectOptionGroup } from './select.ts';
 export { default as Spinner } from './Spinner.svelte';
 export { default as ProgressBar } from './ProgressBar.svelte';
 export { default as RoleBadge } from './RoleBadge.svelte';
@@ -198,7 +199,7 @@ export type { Align, Justify, Space } from './space.ts';
 
 export { anchorTo, positionArea, raiseToTopLayer, type Alignment, type Placement, type Side } from './anchor.ts';
 
-export { isCompactWidth, setCloseLabel, setHelpName } from './media.ts';
+export { isCompactWidth, setCloseLabel, setHelpName, setListWords, type ListWords } from './media.ts';
 export { watchScrollbars } from './scrollbars.ts';
 export { escapeHandler, focusFirst, focusReturn, focusables, rovingIndex, typeAheadIndex } from './focus.ts';
 export { arrive, arrivals, enter, flip, isMotionReduced, leave, reveal } from './motion.ts';

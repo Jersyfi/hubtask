@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// The arithmetic of choosing one of many, kept out of the DOM so that it can be tested
+// (select.test.js), as multiselect.ts is for several. `Select` draws what this answers: which rows
+// the open list holds, which one the keyboard is on, what typing finds, and whether a filter
+// stands above the list (design-system.md §4, wave 1).
+//
+// The open list is rows, not options: an option is one kind of row. A row of another kind - the
+// "Create …" a creatable field puts last when nothing matches - joins `rowsOf` and the keyboard
+// walks it like the rest, without a second list beside the first.
+
+import { filterSections, sectionsOf, type Section } from './multiselect.ts';
+
+export interface Option {
+  readonly value: string;
+  /** Display text: a resolved message code, never a sentence written here (ADR-0011). */
+  readonly label: string;
+  readonly disabledReason?: string;
+}
+
+/** Options under one heading. */
+export interface OptionGroup {
+  readonly label: string;
+  readonly options: readonly Option[];
+}
+
+/**
+ * From this many options the open list has a filter above it. Up to ten a person reads the list
+ * and type-ahead reaches any of them; past it they look for a word.
+ */
+export const FILTER_FROM = 11;
+
+export function hasFilter(count: number): boolean {
+  return count >= FILTER_FROM;
+}
+
+/** One line of the open list: an option, under the heading of its group if it has one. */
+export interface OptionRow {
+  readonly kind: 'option';
+  readonly option: Option;
+  /** The heading of the group it stands in, if any. */
+  readonly group?: string;
+  /** Its section's position among the shown ones: rows of one section are drawn as one run. */
+  readonly section: number;
+}
+
+export type Row = OptionRow;
+
+/** The rows the list shows for a filter term: the ungrouped options first, then each group. */
+export function rowsOf(options: readonly Option[], groups: readonly OptionGroup[], term = '', locale?: string): readonly Row[] {
+  const shown: readonly Section[] = filterSections(sectionsOf(options, groups), term, locale);
+  return shown.flatMap((section, at) =>
+    section.options.map((option): Row => ({ kind: 'option', option, section: at, group: section.label })),
+  );
+}
+
+/** Whether a row can be chosen: an option with a reason stays in reach and says why, but holds. */
+export function isChoosable(row: Row | undefined): boolean {
+  return row !== undefined && row.option.disabledReason === undefined;
+}
+
+/** Where the keyboard starts when the list opens: the chosen option, or the first row. */
+export function startOf(rows: readonly Row[], value: string): number {
+  const at = rows.findIndex((row) => row.option.value === value);
+  return at >= 0 ? at : 0;
+}
+
+/**
+ * Where type-ahead lands: the next row whose label starts with what was typed. A single character
+ * repeated walks the rows that share it; several typed in a run find the label that starts with
+ * all of them, from the row the keyboard is on (WAI-ARIA APG, select-only combobox).
+ */
+export function typeAhead(typed: string, current: number, labels: readonly string[], locale?: string): number | null {
+  const needle = typed.toLocaleLowerCase(locale);
+  if (needle.trim() === '' || labels.length === 0) return null;
+  const isRepeat = [...needle].every((character) => character === needle[0]);
+  const search = isRepeat ? needle[0] ?? '' : needle;
+  // A run of one letter moves on from the current row; a longer word may stay on it.
+  const from = isRepeat ? 1 : 0;
+  for (let step = from; step < labels.length + from; step += 1) {
+    const index = (Math.max(current, 0) + step) % labels.length;
+    if (labels[index]?.trim().toLocaleLowerCase(locale).startsWith(search)) return index;
+  }
+  return null;
+}
+
+/** How long a pause ends a run of typed characters, in milliseconds (APG: about half a second). */
+export const TYPE_AHEAD_PAUSE = 500;
+
+/** A key that opens the closed field, as the APG names them; a printable character opens it too. */
+export function opensOn(key: string): boolean {
+  return key === 'ArrowDown' || key === 'ArrowUp' || key === 'Enter' || key === ' ' || key === 'Home' || key === 'End';
+}
+
+/**
+ * Where the keyboard goes in the open list for a key, or `null` for a key the list does not
+ * answer. It stops at the ends rather than wrapping, as the APG's combobox does: a list that wraps
+ * under a held arrow reads as one that started again.
+ */
+export function moveIn(key: string, current: number, count: number, page = 10): number | null {
+  if (count <= 0) return null;
+  if (key === 'ArrowDown') return Math.min(count - 1, current + 1);
+  if (key === 'ArrowUp') return Math.max(0, current - 1);
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  if (key === 'PageDown') return Math.min(count - 1, current + page);
+  if (key === 'PageUp') return Math.max(0, current - page);
+  return null;
+}

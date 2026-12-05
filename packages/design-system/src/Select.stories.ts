@@ -12,9 +12,36 @@ export default {
 } satisfies StoryMeta;
 
 export const resting: Story = {
-  name: 'One of a known few',
+  name: 'One of a known many',
   about:
-    'A native select, deliberately: the keyboard, the screen reader and the phone picker are the platform’s and none of them is free in a reimplementation. The chevron is ours and is `aria-hidden`, so nothing is announced twice.',
+    'A select-only combobox: the field has the shell of every text field - border, radius, the control height of its size - and opens a listbox under it, flipped above where there is no room below. Focus stays on the field and the arrows, Home, End and typed letters walk the list; Enter chooses, Escape closes it and leaves focus on the field. The chosen option carries a check.',
+};
+
+export const states: Story = {
+  name: 'Every state',
+  about:
+    'Chosen, nothing chosen yet (the placeholder is not an option), required and wrong, unavailable (it opens nothing and says why in a bubble at the field), with a hint. Focused or open, the field’s own border takes the focus colour; there is no ring a gap outside it.',
+  args: { mode: 'states' },
+};
+
+export const sizes: Story = {
+  name: 'In a row, both sizes',
+  about: '`md` in a form, `sm` in a toolbar or a table cell: the select is as high as the field and the button beside it.',
+  args: { mode: 'sizes' },
+};
+
+export const long: Story = {
+  name: 'A long list, filtered',
+  about:
+    'Past ten options a filter stands above the list and takes focus when it opens; the arrows and Enter work from it. A letter typed on the closed field opens the list with that letter in the filter. On a phone’s width the list is the bottom sheet, rows a thumb’s height.',
+  args: { mode: 'long' },
+};
+
+export const inDialog: Story = {
+  name: 'Inside a dialog',
+  about:
+    'The list is drawn above the dialog and flips within the window. The first Escape closes the list and leaves focus on the field; the second reaches the dialog.',
+  args: { mode: 'dialog' },
 };
 
 export const withUnavailableOption: Story = {
@@ -27,7 +54,7 @@ export const withUnavailableOption: Story = {
 export const grouped: Story = {
   name: 'Under headings',
   about:
-    'A list long enough that a person scans by what the entries are about before reading them takes `groups`: the native `<optgroup>`, which every platform’s picker draws and every screen reader names. Forty event types are readable this way and not as one column.',
+    'A list long enough that a person scans by what the entries are about before reading them takes `groups`: each group is named by its heading for a screen reader, and the arrows walk across the groups as one list. Forty event types are readable this way and not as one column.',
   args: { mode: 'grouped' },
 };
 
