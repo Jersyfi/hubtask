@@ -351,6 +351,8 @@ export class BoardStore {
   /** The entries the cards name, resolved for the reader (P-19), by lower-case identifier. */
   cards = $state<Map<string, ReferenceTarget>>(new Map());
   #resolving = 0;
+  /** Rises with each choice of a version or of *Now*: a version's late answer is dropped. */
+  #looks = 0;
 
   /** The board's comments; the thread open in the pane; whether resolved threads are shown. */
   comments = $state<WhiteboardComment[]>([]);
@@ -1367,8 +1369,11 @@ export class BoardStore {
 
   /** Draws a version in place of the board, read-only; the board's own changes go on beneath it. */
   async lookAt(seq: number): Promise<void> {
+    const asked = (this.#looks += 1);
     try {
       const read = await whiteboards.version(this.board.id, seq);
+      // A later choice - *Now*, another version, the board left - came first: this answer is late.
+      if (asked !== this.#looks) return;
       const elements = (read.elements ?? []) as Element[];
       const { elements: _drawn, ...version } = read;
       this.#leaveLooking();
@@ -1385,6 +1390,7 @@ export class BoardStore {
 
   /** *Back to now*: the board as it stands again. */
   backToNow(): void {
+    this.#looks += 1;
     if (!this.looking) return;
     this.#leaveLooking();
     this.selected = [];
@@ -1393,6 +1399,7 @@ export class BoardStore {
   }
 
   #leaveLooking(): void {
+    this.#looks += 1;
     this.looking?.scene.destroy();
     this.looking = undefined;
   }

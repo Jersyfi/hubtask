@@ -549,6 +549,31 @@ test('chromium: a version looked at is drawn read-only with a band across the bo
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a version whose answer arrives after *Now* was chosen is not drawn (UC-CNV-06 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=history]').click();
+  const pane = page.locator('[data-board-side]');
+  // The version's answer is held until *Now* has been chosen.
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const asked = page.waitForRequest((request) => /\/versions\/1$/u.test(new URL(request.url()).pathname));
+  await page.route(/\/versions\/1$/u, async (route) => { await held; await route.fallback(); });
+  await pane.getByRole('radio', { name: /Before the retro/ }).check();
+  await asked;
+  await pane.getByRole('radio', { name: 'Now' }).check();
+  const answered = page.waitForResponse((response) => /\/versions\/1$/u.test(new URL(response.url()).pathname));
+  release();
+  await answered;
+  // The late answer has been handed over; the board, the band and the radios still say *Now*.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await page.getByRole('status').filter({ hasText: 'read only. Nothing here changes the whiteboard.' }).count(), 0, 'the late version reopened');
+  assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of now', 'n2:Added later']);
+  assert.equal(await pane.getByRole('radio', { name: 'Now' }).isChecked(), true);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: back to now, a card resolved before keeps its title while the board\'s cards are read again', async (t) => {
   const browser = await sharedChromium(t);
   const live = [JOINED[0], JOINED[1]];
