@@ -414,9 +414,11 @@
       go(timelinePath(viewAsked));
       return;
     }
-    drawLayout(chosen);
+    // A view opened draws its layout on the screen only: neither the device nor a view's end,
+    // which returns to the layout chosen here, keeps it - as with its arrangement.
+    if (isOpening) layout = chosen;
+    else drawLayout(chosen);
     if (isListLayout(chosen)) lastList = chosen;
-    // A view opened draws its layout and, as with its arrangement, writes none to the device.
     if (!isOpening) rememberLayout(deviceStore(), actor.account?.id, id, chosen);
   }
 

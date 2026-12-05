@@ -196,6 +196,33 @@ test('chromium: a saved board opened by a deep link or a move from another colle
   assert.deepEqual(errors(), []);
 });
 
+// A view shown from the palette while the address opens another draws its layout on the screen
+// only: when the address's view ends, the layout is the one this device opens the list with.
+test('chromium: a view shown over an open saved view leaves the device\'s layout for the view\'s end', async (t) => {
+  const list = { ...heldView(6, 'Shopping round', 'COLLECTION', GROCERIES.id), layout: 'LIST_COLLAPSED' };
+  const board = { ...heldView(7, 'Round by done', 'COLLECTION', GROCERIES.id), grouping: { field: 'is_completed' } };
+  const { page, bar, errors } = await plainList(t, { held: [list, board], columns: columnsServer('NONE') });
+  const open = page.getByRole('region', { name: 'Open', exact: true });
+  await page.goto(`${served.origin}/collections/${GROCERIES.id}?view=${list.id}`);
+  await bar.getByRole('link', { name: 'Shopping round' }).waitFor({ timeout: 10_000 });
+  await page.getByRole('link', { name: 'apples' }).first().waitFor({ timeout: 5_000 });
+  assert.equal(await open.count(), 0, 'the list view drew a board');
+
+  // ⌘K opens the palette, on a desk the bar's search field with its hits in a list under it.
+  await page.keyboard.press('Meta+k');
+  await page.keyboard.type('Show Round by done');
+  await page.locator('#search-menu').getByRole('option', { name: /Show Round by done/u }).first().click();
+  await open.waitFor({ timeout: 5_000 });
+
+  await page.evaluate((path) => {
+    history.pushState(null, '', path);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, `/collections/${GROCERIES.id}`);
+  await page.getByRole('link', { name: 'apples' }).first().waitFor({ timeout: 5_000 });
+  await open.waitFor({ state: 'detached', timeout: 5_000 }).catch(() => assert.fail('the view\'s end kept the layout of the view shown over it'));
+  assert.deepEqual(errors(), []);
+});
+
 /** The ＋ opened: its menu, or a failed assertion where the bar draws no menu at the ＋. */
 async function openAdd(page, bar) {
   const plus = bar.getByRole('button', { name: 'Add a view' });
