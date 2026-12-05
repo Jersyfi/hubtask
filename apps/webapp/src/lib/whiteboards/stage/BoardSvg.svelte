@@ -46,7 +46,7 @@
     /** The objects with the most votes, ringed once a vote has ended. */
     ringed?: ReadonlySet<string>;
     /** Where an object's vote count stands: aside from a pin at the same corner. */
-    voteX: (e: Element) => number;
+    voteX: (e: Element, isChosen?: boolean) => number;
     guides: readonly Guide[];
     /**
      * A choice being moved, with what it carries, and how far it went: what moves is drawn lifted,
@@ -119,7 +119,7 @@
   <!-- Over every object, so a neighbour drawn later does not cover a mark at the corner it shares (scene session). -->
   {#each [...votes] as [id, count] (id)}
     {@const e = ctx.byId.get(id)}
-    {#if e && count > 0}<VoteMark x={voteX(e)} y={box(e).top} zoom={view.zoom} {count} isOwn={votesOwn} isBesideHandle={!!handled?.includes(e.id)} />{/if}
+    {#if e && count > 0}<VoteMark x={voteX(e, !!handled?.includes(e.id))} y={box(e).top} zoom={view.zoom} {count} isOwn={votesOwn} isBesideHandle={!!handled?.includes(e.id)} />{/if}
   {/each}
   {#if spotlight}
     {@const b = box(spotlight)}

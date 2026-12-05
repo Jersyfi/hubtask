@@ -512,7 +512,8 @@
   const pins = $derived(store.pins);
   /** The objects a comment is pinned to: their vote count steps aside from the pin at the same corner. */
   const pinned = $derived(new Set(pins.map((pin) => pin.thread.element_id).filter((id): id is string => !!id)));
-  const voteX = (e: Element) => box(e).right - (pinned.has(e.id) ? 36 / store.view.zoom : 0);
+  // Chosen, the mark stands past the corner, clear of the pin too.
+  const voteX = (e: Element, isChosen = false) => box(e).right - (!isChosen && pinned.has(e.id) ? 36 / store.view.zoom : 0);
 
   const fillOf = (e: Element) =>
     e.color_token && (BOARD_COLOURS as readonly string[]).includes(e.color_token)

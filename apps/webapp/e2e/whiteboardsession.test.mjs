@@ -159,6 +159,16 @@ async function chosenClearOf(page, sessionBarOf) {
   assert.ok(apart, `the selection's bar (${JSON.stringify(a)}) lies on the session bar (${JSON.stringify(b)})`);
 }
 const close = (people) => Promise.all(people.map(({ context }) => context.close()));
+/** The drawn handles of the chosen object - grips, the turn, the quick handles - that lie on the vote mark. */
+const handlesOnMark = (page) => page.evaluate(() => {
+  const mark = document.querySelector('[data-board-votes]')?.getBoundingClientRect();
+  if (!mark) return ['no mark'];
+  const drawn = [...document.querySelectorAll('[data-handle-set] .mark, [data-handle-set] .knob, [data-handle-set] .stem, [data-handle-set] .disc')];
+  return drawn.filter((part) => {
+    const box = part.getBoundingClientRect();
+    return box.left < mark.right && box.right > mark.left && box.top < mark.bottom && box.bottom > mark.top;
+  }).map((part) => part.closest('[data-handle]')?.getAttribute('data-handle'));
+});
 /** The acts, the clock and the bold words of a bar that stand past its edge or are cut short. */
 const cutIn = (bar) => bar.evaluate((element) => {
   const room = element.getBoundingClientRect();
@@ -197,6 +207,17 @@ test('chromium: a vote shown at the end shows each person their own votes and ho
   for (const x of [mark.x + 6, mark.x + mark.width / 2, mark.x + mark.width - 6]) {
     assert.ok(await participant.evaluate(([at, y]) => !!document.elementFromPoint(at, y)?.closest('[data-board-votes]'), [x, mark.y + mark.height / 2]), `something covers the vote mark at ${x}`);
   }
+  assert.deepEqual(await handlesOnMark(participant), [], 'a handle lies on the vote mark');
+  // Zoomed out, a note is narrower than the mark: no grip and not the turn lies on it either.
+  await participant.getByRole('application').focus();
+  const zoomOf = () => participant.evaluate(() => Number.parseInt(document.querySelector('[data-board-zoom]')?.textContent ?? '', 10));
+  while (await zoomOf() > 50) {
+    const before = await zoomOf();
+    await participant.keyboard.press('ControlOrMeta+-');
+    await participant.waitForFunction((was) => Number.parseInt(document.querySelector('[data-board-zoom]')?.textContent ?? '', 10) < was, before, { timeout: 5_000 });
+  }
+  await participant.getByRole('application').locator('g.object.chosen[data-id=s1]').waitFor({ timeout: 5_000 });
+  assert.deepEqual(await handlesOnMark(participant), [], 'zoomed out, a handle lies on the vote mark');
   await sessionBar(participant).getByText('You: 2 of 3 votes left · 1 of 2 voted').waitFor({ timeout: 5_000 });
   // Take back stands where the person voted.
   await bar.getByRole('button', { name: 'Take back' }).click();
@@ -343,6 +364,7 @@ test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and
   const bar = phone.locator('[data-board-bar]');
   await bar.getByRole('button', { name: 'Vote', exact: true }).click();
   await marks(phone, 'mine').getByText('yours').waitFor({ timeout: 5_000 });
+  assert.deepEqual(await handlesOnMark(phone), [], 'on a phone a handle lies on the vote mark');
   assert.deepEqual((await bar.locator('[data-bar]').evaluateAll((parts) => parts.map((part) => part.getAttribute('data-bar')))).slice(0, 2), ['vote.give', 'vote.take'], 'the bar does not start with Vote and Take back');
   await bar.getByRole('button', { name: 'Take back' }).click();
   await marks(phone, 'mine').waitFor({ state: 'detached', timeout: 5_000 });
