@@ -261,6 +261,17 @@ async function walkMoveDialog(page, record, isPhone) {
     const field = dialog.getByRole('button', { name: /^To:\s*IT operations/ });
     assert.equal(await field.getAttribute('aria-expanded'), 'false');
     await field.click();
+    // A press on the hub already chosen folds the list as well.
+    await dialog.getByRole('radio', { name: /^IT operations/ }).click();
+    assert.equal(await field.getAttribute('aria-expanded'), 'false', 'a press on the chosen hub left the list open');
+    await field.click();
+    // A refused press leaves the list open, and the keyboard after it only chooses.
+    await finance.click({ force: true });
+    assert.equal(await field.getAttribute('aria-expanded'), 'true', 'a refused press folded the list');
+    await dialog.getByRole('radio', { name: /^People/ }).focus();
+    await page.keyboard.press('Space');
+    assert.equal(await dialog.getByRole('radio', { name: /^People/ }).isChecked(), true);
+    assert.equal(await dialog.getByRole('button', { name: /^To:\s*People/ }).getAttribute('aria-expanded'), 'true', 'a keyboard choice folded the list');
   }
   await dialog.getByRole('radio', { name: /^People/ }).click();
   await checks.getByText('1 person will no longer see it: Tim Berg.').waitFor();

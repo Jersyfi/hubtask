@@ -54,6 +54,20 @@ test('a board moves to another hub after the pre-check, which says what changes 
   // The pre-check's answer, as the dialog says it: a wait for the response that starts after the
   // click misses an answer that arrives before it.
   await dialog.getByText('You may write in both hubs.').waitFor({ timeout: 5_000 });
+  // A press folds the list into its field, the chosen hub's too; the arrows only choose, even after
+  // a press that chose nothing.
+  const field = dialog.getByRole('button', { name: /^To:/ });
+  assert.equal(await field.getAttribute('aria-expanded'), 'false', 'a press left the list open');
+  await field.click();
+  await dialog.getByRole('radio', { name: PD.name }).click();
+  assert.equal(await field.getAttribute('aria-expanded'), 'false', 'a press on the chosen hub left the list open');
+  await field.click();
+  await dialog.getByRole('radio', { name: PD.name }).focus();
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await field.getAttribute('aria-expanded'), 'true', 'an arrow folded the list');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await dialog.getByRole('radio', { name: PD.name }).isChecked(), true);
+  await dialog.getByText('You may write in both hubs.').waitFor({ timeout: 5_000 });
   await dialog.getByRole('button', { name: 'Move', exact: true }).click();
   await dialog.waitFor({ state: 'hidden', timeout: 5_000 });
   const moves = seen.filter((each) => each.path.endsWith(':move-to-hub'));

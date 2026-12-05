@@ -43,8 +43,6 @@
   let target = $state<string | undefined>(undefined);
   /** The list is open until a hub is chosen, and again from the field. */
   let isPicking = $state(true);
-  /** Whether the press that chose came from a pointer: only a press folds the list, never the arrows. */
-  let isPointerChoice = false;
   let newName = $state('');
   let preview = $state<ContainerMovePreview | undefined>(undefined);
   let isMoving = $state(false);
@@ -132,7 +130,7 @@
   <div role="radiogroup" aria-label={t('app.move.hub')}>
     <ul class="hubs" id="move-hubs" data-touch={viewport.isCompact ? '' : undefined}>
       {#each hubs as row (row.hub.id)}
-        <li onpointerdown={() => (isPointerChoice = true)}>
+        <li>
           <RadioItem
             name="collection-move-target"
             value={row.hub.id}
@@ -140,11 +138,18 @@
             label={row.hub.name}
             layout="row"
             disabledReason={row.reason}
+            onclick={(event) => {
+              // A pointer's click has a count, the click the arrows or Space send none; a refused
+              // row's click never arrives (its guard). It chooses here: the list it folds is gone
+              // before the radio's change.
+              if (event.detail === 0) return;
+              target = row.hub.id;
+              failure = undefined;
+              isPicking = false;
+            }}
             onchange={() => {
               target = row.hub.id;
               failure = undefined;
-              if (isPointerChoice) isPicking = false;
-              isPointerChoice = false;
             }}
           >
             <span class="hub">
