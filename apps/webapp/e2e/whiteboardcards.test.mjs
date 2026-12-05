@@ -230,6 +230,28 @@ for (const width of [1440, 820]) {
   });
 }
 
+for (const width of [1440, 820]) {
+  test(`chromium: at ${width} a kind's name in the list stands on one line beside a long title`, async (t) => {
+    const browser = await sharedChromium(t);
+    const long = 'Roadmap workshop for the coming financial year with every team and all who hold a stake in it';
+    const elements = [
+      { id: 'e1', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: START } },
+      { id: 'b1', kind: 'CARD', x: 320, y: 0, width: 260, height: 76, target: { kind: 'WHITEBOARD', id: OTHER_BOARD } },
+    ];
+    const targets = [entryTarget(START, 'TAMA-18', 'Short'), { ...TARGETS[1], title: long }];
+    const { page, context, failures, canvas } = await open(browser, { elements, width, targets });
+    t.after(() => context.close());
+    await canvas.locator('g.card[data-id=b1] text.count').waitFor({ timeout: 10_000 });
+    await page.locator('[data-board-menu]').click();
+    await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'Show as a list' }).click();
+    const kinds = page.locator('[data-board-list] .kind');
+    await kinds.first().waitFor({ timeout: 5_000 });
+    const heights = await kinds.evaluateAll((all) => all.map((each) => `${each.textContent.trim()}:${Math.round(each.getBoundingClientRect().height)}`));
+    assert.equal(new Set(heights.map((each) => each.split(':')[1])).size, 1, `a kind's name breaks onto two lines: ${heights.join(' ')}`);
+    assert.deepEqual(failures, []);
+  });
+}
+
 test('chromium: *Page or whiteboard* in *Insert* puts a page\'s card; a Hubtask address pasted alone becomes its card (UC-CNV-02 checks 10 and 11)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };

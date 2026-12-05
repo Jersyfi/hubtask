@@ -118,7 +118,7 @@
     min-block-size: var(--density-control-md-min);
     border-block-end: var(--bw-hairline) solid var(--border-subtle);
   }
-  .kind { color: var(--text-subtle); font-size: var(--fs-075); }
+  .kind { flex: none; color: var(--text-subtle); font-size: var(--fs-075); white-space: nowrap; }
   .table-row { flex-wrap: wrap; justify-content: space-between; padding-block: var(--sp-100); }
   .cells-scroll { flex: 1 1 100%; overflow-x: auto; }
   .cells { display: table; border-collapse: collapse; font-size: var(--fs-090); }
