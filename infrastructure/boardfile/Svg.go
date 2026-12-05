@@ -171,7 +171,7 @@ func localName(tag []byte) string {
 // pictureTags scans a board-first SVG's drawing for `image` tags, prefixed or not, whose
 // `data-hubtask-id` names an id wanted, the first of an id, decoding nothing else: comments, sections
 // and instructions are skipped as xmlBudget.take skips them, and nothing else of the drawing is
-// trusted (D-05). A tag is read from its own bytes, so the scan allocates only what it keeps: an
+// trusted (specification.md §2.9). A tag is read from its own bytes, so the scan allocates only what it keeps: an
 // image tag of more than MaxXMLAttributes attributes is refused as walkXML refuses it, and a kept tag
 // longer than a picture of limit bytes can be is refused as dataPicture refuses the picture.
 func pictureTags(ctx context.Context, drawing []byte, wanted map[string]bool, limit int64) (map[string]string, error) {
