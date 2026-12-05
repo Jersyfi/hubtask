@@ -9,7 +9,7 @@ import type { WorkflowList, WorkflowShape } from '@hubtask/sync-engine';
 import {
   addApprovalLevel, addStatus, addStep, changeApproval, changeStatus, changesBetween, moveStatusTo, changeApprovalLevel, checkMessage, completes, layout, moveStatus, removeApprovalLevel,
   chooseWho, notOffered, removeStatus, shippedCopy, standing, startingDraft, stepsFrom, toggleApproval, workflowChoices, workflowCopyKey, workflowFor, workflowsAtHub, boardShapeIn, workflowsIn, whoWhenEmpty,
-  shapesFor, statusNamed, stepNamed, typeLevelIn,
+  shapesFor, standsOnBoardLevel, statusNamed, stepNamed, typeLevelIn,
 } from './workflows.ts';
 
 const shape: WorkflowShape = {
@@ -69,6 +69,15 @@ test('a type the server does not list keeps the collection\'s level on the board
   assert.equal(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'deliverable', true), undefined, 'the collection\'s columns');
   assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'deliverable', false), { mode: 'NONE', workflow: undefined }, 'off the board level a list');
   assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'WORKFLOW', 'issue', true), { mode: 'WORKFLOW', workflow: shape }, 'under the collection\'s workflow its own');
+});
+
+test('an entry without a level stands on its shape\'s system level, as the server reads it', () => {
+  assert.equal(standsOnBoardLevel('story', 'story', 'TASK'), true);
+  assert.equal(standsOnBoardLevel('story', 'epic', 'TASK'), false);
+  assert.equal(standsOnBoardLevel('story', undefined, 'TASK'), false, 'a task without a level stands on the task level, not a custom board level');
+  assert.equal(standsOnBoardLevel('task', null, 'TASK'), true);
+  assert.equal(standsOnBoardLevel('work_package', undefined, 'WORK_PACKAGE'), true);
+  assert.equal(standsOnBoardLevel(undefined, 'epic', 'TASK'), true, 'a ladder without a board level: every entry is on it');
 });
 
 test('places an entry and knows which status completes (D-02)', () => {

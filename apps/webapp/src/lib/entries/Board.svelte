@@ -174,7 +174,7 @@
     /** The Workflows module is off here: a workflow in force is paused, its cards do not move. */
     isWorkflowPaused?: boolean;
     /** An entry type's own level and workflow where it differs from the tasks' (build-plan §5). */
-    levelOfType?: (entryType: string, entryLevel?: string | null) => { readonly mode: StateMode | undefined; readonly workflow: WorkflowShape | undefined } | undefined;
+    levelOfType?: (entryType: string, entryLevel: string | null | undefined, shape: string) => { readonly mode: StateMode | undefined; readonly workflow: WorkflowShape | undefined } | undefined;
     /** The workflow the collection runs, where it runs one: the statuses' names. */
     workflow?: WorkflowShape;
     /** Every workflow a type runs here: a lane's parent runs its own type's, not the cards'. */
@@ -765,7 +765,7 @@
   }
 
   /** A card's own level: its entry type's where that differs from the tasks'. */
-  const levelOfCard = (card: WorkItem) => (card.entry_type ? levelOfType?.(card.entry_type, card.level)?.mode : undefined) ?? level;
+  const levelOfCard = (card: WorkItem) => (card.entry_type ? levelOfType?.(card.entry_type, card.level, card.type)?.mode : undefined) ?? level;
 
   /**
    * Moves a card into a column (build-plan §5). Where no workflow runs (L1) it is the base
@@ -1627,7 +1627,7 @@
                   {/if}
                 {/snippet}
                 {#snippet cardMark()}
-                  {@const own = card.entry_type ? levelOfType?.(card.entry_type, card.level) : undefined}
+                  {@const own = card.entry_type ? levelOfType?.(card.entry_type, card.level, card.type) : undefined}
                   <EntryMark item={card} mark={markOf(own?.mode ?? level, card, isWorkflowPaused ? 'paused' : own?.workflow ?? workflow, chipNames.stepName)} stateLabel={card.status ? statusName(card.status) : ''} isPaused={isWorkflowPaused} disabledReason={stateRefusal(card)} onfailure={(message) => (writeFailure = { message } as never)} />
                 {/snippet}
                 <!-- On a board grouped by a field a card starts with its round mark, as its row does
@@ -1666,7 +1666,7 @@
                     {/if}
                   {/snippet}
                   {#snippet footer()}
-                    {@const own = card.entry_type ? levelOfType?.(card.entry_type, card.level) : undefined}
+                    {@const own = card.entry_type ? levelOfType?.(card.entry_type, card.level, card.type) : undefined}
                     {@const cardChip = card.type === 'TASK' && isBucketBoard ? chipOf(own?.mode ?? level, card, columns, own?.workflow ?? workflow, own?.mode === 'WORKFLOW' ? { ...chipNames, noColumn: t('app.board.unmapped') } : chipNames) : undefined}
                     {#if cardChip}<EntryMark item={card} mark={markOf(own?.mode ?? level, card, isWorkflowPaused ? 'paused' : own?.workflow ?? workflow, chipNames.stepName)} stateLabel={cardChip.label} isPaused={cardChip.pausedReason !== undefined} onopenstate={() => chips[card.id]?.open() ?? false} disabledReason={stateRefusal(card)} onfailure={(message) => (writeFailure = { message } as never)} />{/if}
                     {#if cardChip}<StateChip bind:this={chips[card.id]} item={card} chip={cardChip} disabledReason={stateRefusal(card)} onfailure={(message) => (writeFailure = { message } as never)} />{/if}

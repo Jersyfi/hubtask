@@ -117,7 +117,7 @@
   import HubActivity from '../lib/workspace/HubActivity.svelte';
   import { ownsHub, privacyAction, shutOut } from '../lib/workspace/privacy.ts';
   import { workspace } from '../lib/data/workspace.svelte.ts';
-  import { boardShapeIn, typeLevelIn, workflows, workflowsIn } from '../lib/data/workflows.svelte.ts';
+  import { boardShapeIn, standsOnBoardLevel, typeLevelIn, workflows, workflowsIn } from '../lib/data/workflows.svelte.ts';
   import ItemView from './ItemView.svelte';
 
   import { announcer } from '../lib/announce.svelte.ts';
@@ -316,9 +316,9 @@
   /** The ladder's board level, whose entries stand in the collection's columns. */
   const boardRung = $derived((container?.structure?.settings.ladder ?? []).find((rung) => rung.board)?.key);
   /** An entry type's own level and workflow (build-plan §5): the server answers it per type. */
-  function levelOfType(entryType: string, entryLevel?: string | null) {
+  function levelOfType(entryType: string, entryLevel: string | null | undefined, shape: string) {
     if (!container) return undefined;
-    const isOnBoardLevel = entryLevel === undefined || entryLevel === null || boardRung === undefined || entryLevel === boardRung;
+    const isOnBoardLevel = standsOnBoardLevel(boardRung, entryLevel, shape);
     return typeLevelIn(workflows.list, container.id, container.parent_id ?? undefined, stateModes, stateMode, entryType, isOnBoardLevel);
   }
 

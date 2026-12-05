@@ -226,7 +226,7 @@
      * level is per entry type): a story running a workflow in a collection whose tasks stand in
      * columns shows its status, never *Keine Spalte*.
      */
-    levelOfType?: (entryType: string, entryLevel?: string | null) => { readonly mode: StateMode | undefined; readonly workflow: WorkflowShape | undefined } | undefined;
+    levelOfType?: (entryType: string, entryLevel: string | null | undefined, shape: string) => { readonly mode: StateMode | undefined; readonly workflow: WorkflowShape | undefined } | undefined;
     /** A desk's collection with its module on: a phone's row carries the SLA bar (§7). */
     withSla?: boolean;
     /** The custom fields' names by key, for their columns' heads. */
@@ -318,7 +318,7 @@
   });
   /** A task's level and the workflow it runs: its type's own where it has one, never another type's. */
   function levelFor(entry: WorkItem) {
-    const own = entry.entry_type ? levelOfType?.(entry.entry_type, entry.level) : undefined;
+    const own = entry.entry_type ? levelOfType?.(entry.entry_type, entry.level, entry.type) : undefined;
     return own ? { mode: own.mode, shape: own.workflow } : { mode: stateMode, shape: workflow };
   }
   function stepNameIn(shape: WorkflowShape | undefined) {
