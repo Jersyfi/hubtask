@@ -864,3 +864,20 @@ test('chromium: a person chosen into a new comment or a reply shows as @Name and
   assert.equal((await replied).postDataJSON().body, `Thanks ${mention(OTHER.id, 'Mara Lind')}`);
   assert.deepEqual(failures, []);
 });
+
+test('chromium: a picture exported for others names a card out of the exporter\'s reach without "to you"', async (t) => {
+  const browser = await sharedChromium(t);
+  const hidden = { id: 'h1', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: '01a0e2e0-0000-7000-8000-00000000c0f9' } };
+  const { page, context, failures, canvas } = await open(browser, { elements: [hidden] });
+  t.after(() => context.close());
+  await canvas.getByText('Not available to you').waitFor({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'More on this board' }).click();
+  await page.getByRole('menuitem', { name: 'Export …' }).click();
+  await page.locator('[data-board-side]').getByRole('radio', { name: /^SVG/u }).check();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export SVG' }).click();
+  const svg = await (await (await download).createReadStream()).toArray().then((chunks) => Buffer.concat(chunks).toString('utf8'));
+  assert.ok(svg.includes('>Not available<'), 'the picture does not name the card as not available');
+  assert.ok(!svg.includes('to you'), 'the picture speaks to its reader as "you"');
+  assert.deepEqual(failures, []);
+});

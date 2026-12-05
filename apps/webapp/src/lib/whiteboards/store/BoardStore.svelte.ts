@@ -1117,22 +1117,25 @@ export class BoardStore {
     announcer.say(t(this.history.redo() ? 'app.whiteboards.redone' : 'app.whiteboards.nothing_to_redo'));
   }
 
-  /** The words an object is read and announced by. */
-  wordsOf(e: Element): string {
+  /**
+   * The words an object is read and announced by. `unavailable` names what is out of the reader's
+   * reach; an export, read by others, says it without "to you".
+   */
+  wordsOf(e: Element, unavailable = t('app.whiteboards.card_unavailable')): string {
     if (this.covered.has(e.id)) return t('app.whiteboards.covered');
-    if (e.kind === 'CARD') return this.cardOf(e)?.title ?? t('app.whiteboards.card_unavailable');
+    if (e.kind === 'CARD') return this.cardOf(e)?.title ?? unavailable;
     if (e.kind === 'LINK') return e.url ?? '';
     if (e.kind === 'IMAGE' || e.kind === 'FILE') return e.text || media.fileNameOf(e.media_id) || '';
-    if (e.kind === 'TABLE') return tableText(e, (ref) => this.chipName(ref));
-    return SIZED_KINDS.has(e.kind) ? plainOf(e.text ?? '', (ref) => this.chipName(ref)) : e.text ?? '';
+    if (e.kind === 'TABLE') return tableText(e, (ref) => this.chipName(ref, unavailable));
+    return SIZED_KINDS.has(e.kind) ? plainOf(e.text ?? '', (ref) => this.chipName(ref, unavailable)) : e.text ?? '';
   }
 
   /**
    * A chip's name (§4.3): a person's, else the mention's own label; an entry's as the reader may
    * see it, else the words for one out of reach.
    */
-  chipName(ref: Chip): string {
-    return chipLabel(ref, (id) => this.cards.get(id), (id) => accounts.nameOf(id), t('app.whiteboards.card_unavailable'));
+  chipName(ref: Chip, unavailable = t('app.whiteboards.card_unavailable')): string {
+    return chipLabel(ref, (id) => this.cards.get(id), (id) => accounts.nameOf(id), unavailable);
   }
 
   // --- Cards, resolved for the reader --------------------------------------------------------------

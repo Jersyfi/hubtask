@@ -133,7 +133,7 @@ async function facesOf(parts: readonly Element[]): Promise<string | undefined> {
 /** The picture of a part, its pictures and its faces inside; with `carries`, the board it was drawn from in its metadata. */
 function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pictures: Pictures, fonts: string | undefined, carries = false): string {
   const weights = faceWeights();
-  const chip = (ref: Parameters<BoardStore['chipName']>[0]) => store.chipName(ref);
+  const chip = (ref: Parameters<BoardStore['chipName']>[0]) => store.chipName(ref, t('app.whiteboards.card_unavailable_export'));
   const ids = new Set(part.map((e) => e.id));
   // The board a picture carries is the one it shows: a version looked at, else the live document.
   const drawn = store.looking ? store.elements : store.model.scene();
@@ -145,7 +145,8 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
     isPaperless: choice.background === 'none',
     scale: choice.scale,
     ...(weights ? { weights } : {}),
-    unavailable: t('app.whiteboards.card_unavailable'),
+    // A file is read by others: no "to you".
+    unavailable: t('app.whiteboards.card_unavailable_export'),
     unknown: t('app.whiteboards.kind_unknown'),
     media: (id) => {
       const record = media.recordOf(id);
@@ -395,7 +396,7 @@ async function csvOf(store: BoardStore, what: What): Promise<Blob> {
   const colour = (token?: string | null) => (token && (BOARD_COLOURS as readonly string[]).includes(token) ? t(`app.colour.${token}`) : '');
   const ids = narrowed(store, what);
   tellLeftOut(store, ids ? native.elements.filter((e) => ids.has(e.id)) : native.elements);
-  const rows = notesOf(leftOut(native.elements as Element[], store.covered), ids).map(({ note, frame }) => ({ words: store.wordsOf(note), colour: colour(note.color_token), frame }));
+  const rows = notesOf(leftOut(native.elements as Element[], store.covered), ids).map(({ note, frame }) => ({ words: store.wordsOf(note, t('app.whiteboards.card_unavailable_export')), colour: colour(note.color_token), frame }));
   const head = { words: t('app.whiteboards.export_csv_words'), colour: t('app.whiteboards.export_csv_colour'), frame: t('app.whiteboards.export_csv_frame') };
   return new Blob([notesCsv(head, rows)], { type: 'text/csv;charset=utf-8' });
 }

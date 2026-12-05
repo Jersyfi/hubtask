@@ -12307,6 +12307,7 @@
   "app.whiteboards.kind_link": "Weblink",
   "app.whiteboards.kind_card": "Karte",
   "app.whiteboards.card_unavailable": "Für dich nicht verfügbar",
+  "app.whiteboards.card_unavailable_export": "Nicht verfügbar",
   "app.whiteboards.picture_broken": "Kann nicht angezeigt werden",
   "app.whiteboards.card_open": "„{title}“ öffnen",
   "app.whiteboards.card_tick": "„{title}“ erledigt",
