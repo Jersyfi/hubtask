@@ -1308,8 +1308,8 @@
       {:else if column.id === 'mode'}
         {#if mayWrite && !row.entry.external}
           {@const chosenMode = modeDraft[row.id] ?? row.entry.mode}
-          <!-- Chosen, then applied: a closed native select changes on every arrow key, and
-               each change would write and reschedule the plan (SC 3.2.2). -->
+          <!-- Chosen, then applied: a choice in a row of the plan writes and reschedules the
+               plan, which a person confirms rather than meets on a choice (SC 3.2.2). -->
           <Inline gap="050" align="end">
             <Select
               label={t('app.planning.mode_of', { title: row.title })}
