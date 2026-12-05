@@ -160,7 +160,7 @@
     <div class="controls" role="group" aria-label={t('app.roadmap.chart')}>
       <div class="segments quiet-segments">
         <IconButton size="sm" icon="chevron-left" label={t('app.timeline.previous')} onclick={() => move(-1)} />
-        <button type="button" onclick={() => { anchor = today; shown = undefined; }}>{t('app.timeline.today')}</button>
+        <Button size="sm" tone="subtle" onclick={() => { anchor = today; shown = undefined; }}>{t('app.timeline.today')}</Button>
         <IconButton size="sm" icon="chevron-right" label={t('app.timeline.next')} onclick={() => move(1)} />
       </div>
       <div data-zoom>
@@ -220,7 +220,6 @@
 <style>
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100) var(--sp-150); }
   .segments { display: inline-flex; align-items: center; border-radius: var(--r-md); overflow: hidden; }
-  .segments button { display: inline-flex; align-items: center; min-block-size: var(--layout-target); padding-inline: var(--sp-150); font: inherit; font-size: var(--fs-075); color: var(--text-primary); background: transparent; border: none; cursor: pointer; }
   .quiet-segments { background: var(--bg-surface-sunken); }
   .window { min-width: 0; }
   .block { display: flex; flex-direction: column; gap: var(--sp-100); }

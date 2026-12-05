@@ -1164,7 +1164,7 @@
         {/if}
         <div class="segments quiet-segments">
           <IconButton size="sm" icon="chevron-left" label={t('app.timeline.previous')} onclick={() => move(-1)} />
-          <button type="button" onclick={() => { anchor = today; shown = undefined; }}>{t('app.timeline.today')}</button>
+          <Button size="sm" tone="subtle" onclick={() => { anchor = today; shown = undefined; }}>{t('app.timeline.today')}</Button>
           <IconButton size="sm" icon="chevron-right" label={t('app.timeline.next')} onclick={() => move(1)} />
         </div>
         <div data-zoom>
@@ -1547,7 +1547,6 @@
   .controls[data-fill] { flex: 1 1 auto; }
   .legend { margin-inline-start: auto; }
   .segments { display: inline-flex; align-items: center; border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-md); overflow: hidden; background: var(--bg-surface); }
-  .segments button { display: inline-flex; align-items: center; gap: var(--sp-050); min-block-size: var(--layout-target); padding-inline: var(--sp-150); font: inherit; font-size: var(--fs-075); color: var(--text-primary); background: transparent; border: none; cursor: pointer; }
   .quiet-segments { background: var(--bg-surface-sunken); border-color: transparent; }
   .initials { display: inline-flex; align-items: center; justify-content: center; inline-size: var(--sp-300); block-size: var(--sp-300); border-radius: var(--r-full); font-size: var(--fs-065); font-weight: var(--fw-semibold); color: var(--text-brand); background: var(--accent-primary-subtle); }
   .warn { color: var(--text-danger); }
