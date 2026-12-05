@@ -17,6 +17,8 @@ export interface Peer {
   writes: boolean;
   /** How often this person asked everyone to them (*Bring everyone to me*, §10.4). */
   summon?: number;
+  /** How often this person revealed every covered note (*Reveal*, §10.2). */
+  reveal?: number;
   /** The frame this person presents (§10.3), and their pointer's trail: x and y pairs, oldest first (§10.5). */
   presenting?: string;
   trail?: number[];
@@ -33,14 +35,15 @@ export function peersOf(states: Map<number, unknown>, self: number, someone: str
   const out: Peer[] = [];
   states.forEach((state, id) => {
     if (id === self || !state) return;
-    const s = state as { name?: unknown; cursor?: Point; view?: PeerView; writes?: unknown; summon?: { seq?: unknown }; presenting?: { frame?: unknown }; trail?: unknown };
+    const s = state as { name?: unknown; cursor?: Point; view?: PeerView; writes?: unknown; summon?: { seq?: unknown }; reveal?: { seq?: unknown }; presenting?: { frame?: unknown }; trail?: unknown };
     const summon = typeof s.summon?.seq === 'number' ? s.summon.seq : undefined;
+    const reveal = typeof s.reveal?.seq === 'number' ? s.reveal.seq : undefined;
     const presenting = typeof s.presenting?.frame === 'string' ? s.presenting.frame : undefined;
     // Another client's trail is read only as pairs of numbers within the bound: anything else draws nothing.
     const trail = Array.isArray(s.trail) && s.trail.length <= TRAIL_NUMBERS && s.trail.length % 2 === 0 && s.trail.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (s.trail as number[]) : undefined;
     out.push({
       id, name: typeof s.name === 'string' && s.name ? s.name : someone, cursor: s.cursor, view: s.view, writes: s.writes === 2,
-      ...(summon !== undefined ? { summon } : {}), ...(presenting !== undefined ? { presenting } : {}), ...(trail && trail.length > 0 ? { trail } : {}),
+      ...(summon !== undefined ? { summon } : {}), ...(reveal !== undefined ? { reveal } : {}), ...(presenting !== undefined ? { presenting } : {}), ...(trail && trail.length > 0 ? { trail } : {}),
     });
   });
   return out;
@@ -83,20 +86,34 @@ export function toldState(state: Readonly<Record<string, unknown>> | null, view:
 }
 
 /**
- * The writer whose *Bring everyone to me* rose since it was last seen (§10.4), whom this device
- * then follows; `seen` keeps each person's last count. A count first seen is only noted: one who
- * joins after the call is not brought. A reader's count brings nobody. The highest count seen is
- * kept, so a call that comes back with the caller's state after a gap brings nobody again.
+ * The writer whose count rose since it was last seen; `seen` keeps each person's last count. A
+ * count first seen is only noted: one who comes after the act is not told of it. A reader's count
+ * tells nothing. The highest count seen is kept, so an act that comes back with its person's state
+ * after a gap tells nothing again.
  */
-export function summoner(peers: readonly Peer[], seen: Map<number, number>): Peer | undefined {
-  let caller: Peer | undefined;
+function risen(peers: readonly Peer[], seen: Map<number, number>, count: (peer: Peer) => number | undefined): Peer | undefined {
+  let by: Peer | undefined;
   for (const peer of peers) {
-    const now = peer.summon ?? 0;
+    const now = count(peer) ?? 0;
     const was = seen.get(peer.id);
     seen.set(peer.id, Math.max(was ?? 0, now));
-    if (was !== undefined && now > was && peer.writes) caller = peer;
+    if (was !== undefined && now > was && peer.writes) by = peer;
   }
-  return caller;
+  return by;
+}
+
+/** The writer whose *Bring everyone to me* rose since it was last seen (§10.4), whom this device then follows. */
+export function summoner(peers: readonly Peer[], seen: Map<number, number>): Peer | undefined {
+  return risen(peers, seen, (peer) => peer.summon);
+}
+
+/**
+ * The writer whose *Reveal* rose since it was last seen (§10.2), which this device then says. The
+ * document carries the Reveal itself; its replay at opening is no news, so a page that comes
+ * later says nothing and a page that was there says it once.
+ */
+export function revealer(peers: readonly Peer[], seen: Map<number, number>): Peer | undefined {
+  return risen(peers, seen, (peer) => peer.reveal);
 }
 
 /**

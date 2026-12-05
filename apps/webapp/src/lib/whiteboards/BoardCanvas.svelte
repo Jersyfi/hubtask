@@ -191,7 +191,7 @@
 
   // --- Voting and the timer (research §4.2) --------------------------------------------------------
 
-  const sessionState = new SessionState(session, { isLive: () => store.isLive, isSavedPrivate: () => store.isSavedPrivate });
+  const sessionState = new SessionState(session, { isLive: () => store.isLive, isSavedPrivate: () => store.isSavedPrivate, revealed: () => presence.revealed() });
 
   // --- Comments pinned to objects and places (UC-CNV-09) -----------------------------------------
 

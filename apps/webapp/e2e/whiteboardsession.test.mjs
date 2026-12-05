@@ -554,53 +554,80 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
 
 /**
  * The server's hand-out of a board's history, as it hands out the log after a snapshot: each change
- * an update of its own, then its state vector.
+ * an update of its own, then its state vector. The function it returns hands out the history's first `n` changes,
+ * so a later opening gets the same history grown.
  */
-function logOf(steps) {
+function historyOf(steps) {
   const doc = new Doc();
   const model = new Board(doc);
   const facilitation = new Facilitation(doc);
-  const out = [];
-  let vector = Y.encodeStateVector(doc);
+  const updates = [];
+  const vectors = [Y.encodeStateVector(doc)];
   for (const step of steps) {
     step(model, facilitation);
-    const update = Y.encodeStateAsUpdate(doc, vector);
-    vector = Y.encodeStateVector(doc);
-    out.push(Buffer.from([0, 2, ...varUint(update.length), ...update]));
+    const update = Y.encodeStateAsUpdate(doc, vectors.at(-1));
+    vectors.push(Y.encodeStateVector(doc));
+    updates.push(Buffer.from([0, 2, ...varUint(update.length), ...update]));
   }
-  out.push(Buffer.from([0, 0, ...varUint(vector.length), ...vector]));
-  return out;
+  return (n = steps.length) => [...updates.slice(0, n), Buffer.from([0, 0, ...varUint(vectors[n].length), ...vectors[n]])];
 }
 
-test('chromium: a board opened after a Reveal neither shows nor says it, while private mode is on again; a Reveal seen live still tells everyone (UC-CNV-05 check 6)', async (t) => {
+test('chromium: a board opened after a Reveal neither shows nor says it, to a writer and to a reader, while private mode is on again and once it is off; a Reveal seen live tells everyone once (UC-CNV-05 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan' };
   // Private mode on, a covered note, Reveal, private mode on again: the log replays each change.
-  const drawing = logOf([
+  // Then the Reveal made live, and private mode on once more, for the reader's later openings.
+  const history = historyOf([
     (model) => model.seed(ELEMENTS),
     (model, facilitation) => facilitation.startPrivate(model, OTHER.id, 1),
     (model) => model.add(secret, OTHER.id, true),
     (model, facilitation) => facilitation.reveal(model),
     (model, facilitation) => facilitation.startPrivate(model, OTHER.id, 2),
+    (model, facilitation) => facilitation.reveal(model),
+    (model, facilitation) => facilitation.startPrivate(model, OTHER.id, 3),
   ]);
-  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }], { saved: [...ELEMENTS, secret], drawing, heard: true });
+  let handedOut = history(5);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }, { account: READER, writable: false }], { saved: [...ELEMENTS, secret], drawing: () => handedOut, heard: true });
   t.after(() => close(people));
-  const [moderator, participant] = people.map(({ page }) => page);
+  const [moderator, participant, reader] = people.map(({ page }) => page);
   const revealed = 'Revealed. Every note shows its words.';
-
-  for (const page of [moderator, participant]) {
-    // Live: the bar says private mode is on, and the note revealed before shows its words.
-    await sessionBar(page).getByText('New notes are covered for others until someone reveals them.').waitFor({ timeout: 10_000 });
-    await page.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
+  const covering = (page) => (page === reader ? 'New notes are covered until someone reveals them.' : 'New notes are covered for others until someone reveals them.');
+  /** Neither the toast nor a live region says a Reveal on this page. */
+  const saysNoReveal = async (page) => {
     assert.equal(await page.locator('.toast', { hasText: revealed }).count(), 0, 'an opening shows the toast of a Reveal before it');
     assert.deepEqual((await page.evaluate(() => window.heard)).filter((text) => text.includes(revealed)), [], 'an opening says a Reveal before it');
+  };
+
+  for (const page of [moderator, participant, reader]) {
+    // Live: the bar says private mode is on, and the note revealed before shows its words.
+    await sessionBar(page).getByText(covering(page)).waitFor({ timeout: 10_000 });
+    await page.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
+    await saysNoReveal(page);
   }
 
-  // A Reveal while everyone is here is shown and said to everyone, once.
+  // A Reveal while everyone is here is shown and said to everyone, once: the reader too.
   await sessionBar(moderator).getByRole('button', { name: 'Reveal' }).click();
-  for (const page of [moderator, participant]) {
+  for (const page of [moderator, participant, reader]) {
     await page.locator('.toast', { hasText: revealed }).waitFor({ timeout: 10_000 });
     await page.waitForFunction((text) => window.heard.some((each) => each.includes(text)), revealed, { timeout: 5_000 });
+    assert.equal(await page.locator('.toast', { hasText: revealed }).count(), 1, 'a Reveal is shown twice');
+  }
+
+  // The reader opens the board afresh, as the server holds it after that Reveal and then with
+  // private mode on again: neither opening says the Reveal, though the moderator who made it is here.
+  let readerPage = reader;
+  for (const [upTo, isPrivate] of [[6, false], [7, true]]) {
+    handedOut = history(upTo);
+    const fresh = await people[2].context.newPage();
+    await readerPage.close();
+    readerPage = fresh;
+    await fresh.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+    await fresh.getByRole('application').getByText('Secret plan').waitFor({ timeout: 20_000 });
+    // The moderator's awareness, which carries the Reveal's count, reaches the page after the hand-out.
+    await fresh.waitForFunction((name) => (document.querySelector('[data-board-here]')?.textContent ?? '').includes(name), ACCOUNT.display_name, { timeout: 10_000 });
+    if (isPrivate) await sessionBar(fresh).getByText(covering(reader)).waitFor({ timeout: 10_000 });
+    else assert.equal(await sessionBar(fresh).count(), 0, 'private mode stands after the Reveal');
+    await saysNoReveal(fresh);
   }
   for (const { failures } of people) assert.deepEqual(failures, []);
 });

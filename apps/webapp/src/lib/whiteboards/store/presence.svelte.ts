@@ -12,7 +12,8 @@ import type { Point, Viewport } from '@hubtask/whiteboard';
 
 import { t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
-import { TRAIL_MS, broughtTo, firstName, followedViewport, peersOf, pointsOnTurn, stillFollowing, toldState, trailOf, viewCentre, type Peer, type TrailPoint } from '../peers.ts';
+import { toast } from '../../frame/toasts.svelte.ts';
+import { TRAIL_MS, broughtTo, firstName, followedViewport, peersOf, pointsOnTurn, revealer, stillFollowing, toldState, trailOf, viewCentre, type Peer, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -33,6 +34,9 @@ export class Presence {
   #summons = 0;
   /** Each other person's count of calls, as last seen. */
   readonly #seen = new Map<number, number>();
+  /** How often this device revealed, and each other person's count as last seen (§10.2). */
+  #reveals = 0;
+  readonly #revealsSeen = new Map<number, number>();
   /** While this device presents: the frame, and the pointer's recent positions (§10.3, §10.5). */
   #presenting: string | undefined;
   #points: TrailPoint[] = [];
@@ -64,6 +68,7 @@ export class Presence {
       this.brought += 1;
       announcer.say(t('app.whiteboards.following_note', { name: firstName(caller.name) }));
     }
+    if (revealer(next, this.#revealsSeen)) toast.show({ text: t('app.whiteboards.private_revealed') });
     const { view } = this.#at;
     const centred = followedViewport(next, this.following, view);
     if (centred) this.#at.view = { ...view, ...centred };
@@ -83,6 +88,12 @@ export class Presence {
     live.awareness.setLocalStateField('view', viewCentre(this.#at.view));
     live.awareness.setLocalStateField('summon', { seq: this.#summons });
     announcer.say(t('app.whiteboards.bring_done'));
+  }
+
+  /** Tells the others that this device revealed (§10.2): each of them says it once. */
+  revealed(): void {
+    this.#reveals += 1;
+    this.#live()?.awareness.setLocalStateField('reveal', { seq: this.#reveals });
   }
 
   /** Tells the others which frame this device presents, or that it presents no more. */

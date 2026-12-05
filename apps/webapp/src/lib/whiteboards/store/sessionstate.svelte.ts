@@ -21,10 +21,14 @@ import { TimerSound, isSoundOn, keepSound, soundStorage } from './sound.ts';
 /** How often a running timer is read again, in milliseconds. */
 const TICK = 250;
 
-/** What the session reads of its board: whether the live document is in, and the saved scene's private mode. */
+/**
+ * What the session reads of its board: whether the live document is in, and the saved scene's
+ * private mode; and where it tells the others of a *Reveal*.
+ */
 export interface SessionBoard {
   isLive(): boolean;
   isSavedPrivate(): boolean;
+  revealed(): void;
 }
 
 export class SessionState {
@@ -86,13 +90,8 @@ export class SessionState {
     this.voting = this.session.voting;
     this.results = this.session.results();
     this.timer = this.session.timer;
-    const was = this.privacy;
     this.privacy = this.session.private;
     this.shown = this.session.shownTo(this.myKey());
-    // Revealed: everyone sees it at once, and is told (scene session, panel 9). Only a change that
-    // reaches a document already live: the log the server hands out at opening replays every
-    // earlier Reveal, and none of them is news.
-    if (was && !this.privacy && this.#board.isLive()) toast.show({ text: t('app.whiteboards.private_revealed') });
   };
 
   /**
@@ -150,12 +149,20 @@ export class SessionState {
     this.session.extendTimer(60_000, Date.now());
   }
 
-  /** Switches private mode on, or reveals every covered object and ends it. */
+  /**
+   * Switches private mode on, or reveals every covered object and ends it. Everyone is told of a
+   * *Reveal* (scene session, panel 9): this person by their act, the others through this person's awareness,
+   * never by the document, whose replay at opening holds every earlier Reveal.
+   */
   setPrivate(isOn: boolean, board: Board): void {
     if (isOn) {
       this.session.startPrivate(board, actor.account?.id ?? '', Date.now());
       announcer.say(t('app.whiteboards.private_started'));
-    } else this.session.reveal(board);
+      return;
+    }
+    this.session.reveal(board);
+    this.#board.revealed();
+    toast.show({ text: t('app.whiteboards.private_revealed') });
   }
 
   setSound(isOn: boolean): void {

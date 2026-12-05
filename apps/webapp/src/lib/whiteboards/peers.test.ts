@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, broughtTo, firstName, followedViewport, toldState, peersOf, pointsOnTurn, stillFollowing, summoner, trailOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedViewport, toldState, peersOf, pointsOnTurn, revealer, stillFollowing, summoner, trailOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -61,6 +61,25 @@ test('UC-CNV-05 check 8: a call does not pull a presenting device away, and brin
   assert.equal(broughtTo(at(3), seen, false)?.name, 'Ada');
 });
 
+test('UC-CNV-05 check 6: a Reveal seen made is said once; one made before this device saw its person, or seen again after a gap, is said by nobody', () => {
+  const at = (seq: number | undefined, writes = true) => peersOf(new Map<number, unknown>([[1, {}], [2, { name: 'Ada', writes: writes ? 2 : undefined, reveal: seq === undefined ? undefined : { seq } }]]), 1, 'Someone');
+  const here = new Map<number, number>();
+  assert.equal(revealer(at(undefined), here), undefined);
+  assert.equal(revealer(at(1), here)?.name, 'Ada', 'a Reveal made while this device was here was not said');
+  assert.equal(revealer(at(1), here), undefined, 'a Reveal was said twice');
+  // A device that opens the board later first sees the count the Reveal left behind.
+  const later = new Map<number, number>();
+  assert.equal(revealer(at(2), later), undefined, 'a Reveal made before this device came was said');
+  assert.equal(revealer(at(2), later), undefined);
+  // The person's state goes away and comes back, as after a reconnect.
+  assert.equal(revealer(at(undefined), later), undefined);
+  assert.equal(revealer(at(2), later), undefined, 'a Reveal already seen was said again after a gap');
+  assert.equal(revealer(at(3), later)?.name, 'Ada');
+  assert.equal(revealer(at(4, false), later), undefined, 'a reader\'s count was said');
+  // A Reveal and a call are counted apart: one never tells the other.
+  assert.equal(summoner(at(5), new Map([[2, 0]])), undefined, 'a Reveal brought this device');
+});
+
 test('UC-CNV-05 check 7: the trail is the last 600 ms of the pointer, at most 24 positions, oldest first', () => {
   const points = Array.from({ length: 40 }, (_, i) => ({ x: i + 0.4, y: 2 * i, at: 1000 + i * 10 }));
   const now = 1000 + 39 * 10;
@@ -94,7 +113,7 @@ test('a person is named by the first word of their name, as the session bar name
 
 test('one telling is one state: the view, the cursor and the trail together, the rest of the state kept', () => {
   const view = { x: 10, y: 20, zoom: 1 };
-  assert.deepEqual(toldState({ name: 'Ada', summon: { seq: 2 } }, view, { x: 1.6, y: 2.2 }, [1, 2, 3, 4]), { name: 'Ada', summon: { seq: 2 }, view, cursor: { x: 2, y: 2 }, trail: [1, 2, 3, 4] });
+  assert.deepEqual(toldState({ name: 'Ada', summon: { seq: 2 }, reveal: { seq: 1 } }, view, { x: 1.6, y: 2.2 }, [1, 2, 3, 4]), { name: 'Ada', summon: { seq: 2 }, reveal: { seq: 1 }, view, cursor: { x: 2, y: 2 }, trail: [1, 2, 3, 4] });
   assert.equal(toldState({ trail: [1, 2] }, view, undefined, []).trail, undefined, 'an empty trail stays behind');
   assert.deepEqual(toldState(null, view), { view });
 });
