@@ -93,7 +93,19 @@ test('every interactive component has a visible focus ring', () => {
     if (component.name.startsWith('_')) continue; // a part draws no ring of its own
     const markup = component.source.slice(component.source.indexOf('</script>'));
     const controls = markup.match(/<(button|input|select|textarea|a\s)[^>]*>/g) ?? [];
-    if (!isPicture && /<(CheckMark|RadioMark)\b/.test(markup) && controls.every((tag) => tag.includes('data-check-host'))) continue;
+    if (!isPicture && controls.length > 0 && controls.every((tag) => tag.includes('data-check-host'))) {
+      // The picture answers its host only where its selectors reach: the element right after a
+      // host that holds nothing (an input), or inside a host that holds content (a row).
+      for (const { 0: tag, index } of markup.matchAll(/<(button|input|select|textarea|a\s)[^>]*>/g)) {
+        const after = markup.slice(index + tag.length);
+        const isEmpty = tag.endsWith('/>') || tag.startsWith('<input');
+        const reach = isEmpty
+          ? after.replace(/^(\s|<!--[\s\S]*?-->)*/, '').slice(0, 12)
+          : after.slice(0, after.indexOf(`</${tag.slice(1).match(/^\w+/)[0]}>`));
+        assert.match(reach, isEmpty ? /^<(CheckMark|RadioMark)\b/ : /<(CheckMark|RadioMark)\b/, `${component.relative}: a data-check-host whose CheckMark or RadioMark is neither right after it nor inside it draws no focus`);
+      }
+      continue;
+    }
     const style = styleOf(component.source);
     assert.match(
       style,
