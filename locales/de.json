@@ -12611,7 +12611,7 @@
   "app.whiteboards.history": "Verlauf",
   "app.whiteboards.history_empty": "Noch keine Version - für jede Zeichensitzung wird eine aufbewahrt.",
   "app.whiteboards.history_show": "Verlauf zeigen",
-  "app.whiteboards.history_about": "Eine Version je Sitzung von zehn Minuten. Zurückholen legt eine neue Version an; nichts geht verloren.",
+  "app.whiteboards.history_about": "Eine Version je Sitzung: Speicherungen mit weniger als zehn Minuten Abstand ergeben eine. Zurückholen legt eine neue Version an; nichts geht verloren.",
   "app.whiteboards.history_now": "Jetzt",
   "app.whiteboards.version_name_this": "Version benennen",
   "app.whiteboards.looking_when": "Stand vom {when}",

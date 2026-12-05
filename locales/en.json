@@ -12611,7 +12611,7 @@
   "app.whiteboards.history": "History",
   "app.whiteboards.history_empty": "No version yet - one is kept for each drawing session.",
   "app.whiteboards.history_show": "Show the history",
-  "app.whiteboards.history_about": "One version for each drawing session of ten minutes. Bringing one back adds a new version; nothing is lost.",
+  "app.whiteboards.history_about": "One version for each drawing session: saves less than ten minutes apart make one. Bringing one back adds a new version; nothing is lost.",
   "app.whiteboards.history_now": "Now",
   "app.whiteboards.version_name_this": "Name this version",
   "app.whiteboards.looking_when": "As of {when}",
