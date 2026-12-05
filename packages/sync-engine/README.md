@@ -106,9 +106,9 @@ direct write fails to reach the server — the application's `mutationFor` — t
 `:push` takes, or answers nothing for a write the frame cannot carry. A queued mutation gets an
 `op_id` (UUIDv7, once per intent, §9.2) and a clock per field, is written to the store's `queue` in
 order, and its **prediction** is applied to the replica marked `pending`. `push()` sends batches of
-at most 500 in order, on every reconnect and at once when something is queued while the server
-answers, and applies each result as the server's word: `APPLIED` and `MERGED` write `server_state`
-over the prediction, `CONFLICT` writes the server's state and keeps both values in `conflicts`,
+at most 500 in order, on every reconnect, at `reconnect()` and at once when something is queued
+while the server answers, and applies each result as the server's word: `APPLIED` and `MERGED`
+write `server_state` over the prediction, `CONFLICT` writes the server's state and keeps both values in `conflicts`,
 `REJECTED` keeps the mutation with its code in `rejected` until dismissed. A push that does not
 reach the server leaves the queue as it was; `sync.device_revoked` empties the copy, forgets the
 device and keeps what the queue held as refused. `queue()` publishes the count, the oldest moment,
@@ -135,7 +135,10 @@ browser, whose store is not encrypted — `capture` is refused with `sync.needs_
   silence between chunks. `401` ends the session through the one hook, the two cursor refusals
   recover as above, and a `503` waits the `Retry-After` the server named; a stream refused at the server's cap
   (`sync.stream_unavailable`) waits at least that, growing and spread with each refusal, and
-  `onConnection` says `'refused'` so the client can say "live updates paused".
+  `onConnection` says `'refused'` so the client can say "live updates paused". A stream the
+  server closed is opened again after the `retry` it suggested. `reconnect()` is the client
+  telling the engine its network returned: the queue is pushed at once, and a loop waiting out a
+  `retry` or a backoff opens the stream now; a wait the server named in `Retry-After` is kept.
 * **`Transport.transfer`** is the middle step of the three-step upload (arc42 §8.4): the bytes go
   to a presigned URL with no bearer and `credentials: 'omit'`, under a deadline sized by the bytes,
   with progress reported as they leave. `engine.transfer` invalidates only what the caller names.

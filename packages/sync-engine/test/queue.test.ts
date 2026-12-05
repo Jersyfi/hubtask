@@ -163,6 +163,44 @@ test('§9.5: a write while the transport is down is queued, shown pending, pushe
   assert.equal((await storage.get<{ cursor: string }>('meta', 'position'))?.cursor, 'c-after-push', 'the push\'s cursor advanced the store\'s');
 });
 
+test('a write made offline is sent when the network returns, though the stream last asked to be come back to in an hour', async () => {
+  const { transport, engine, storage } = await synced();
+  // The server closed the stream with its word on when to come back; the loop waits it out.
+  transport.streamSessions({ events: [{ data: '', retryMs: 3_600_000 }] });
+  const waits: number[] = [];
+  const stop = engine.listen({ pathsFor, random: () => 0.5, wait: (ms) => {
+    waits.push(ms);
+    return new Promise<void>(() => {});
+  } });
+  await settle(20);
+  assert.deepEqual(waits, [3_600_000], 'the loop waits the server\'s hour');
+
+  transport.down = true;
+  await engine.mutate('PATCH', `/items/${ITEM}`, { title: 'Buy oat milk' }, { invalidates: ['/items'] });
+  assert.equal(engine.queueState.count, 1);
+
+  transport.down = false;
+  const streams = transport.streams.length;
+  engine.reconnect();
+  await settle(20);
+  stop();
+  assert.equal(transport.pushes.length, 1, 'the waiting write was sent at once');
+  assert.equal(engine.queueState.count, 0);
+  assert.equal((await item(storage))?.document.title, 'from the server');
+  assert.equal(transport.streams.length, streams + 1, 'and the stream was opened again at once');
+});
+
+test('the network returning sends the queue with no stream to reconnect', async () => {
+  const { transport, engine } = await synced();
+  transport.down = true;
+  await engine.mutate('PATCH', `/items/${ITEM}`, { title: 'Buy oat milk' }, { invalidates: ['/items'] });
+  transport.down = false;
+  engine.reconnect();
+  await settle(20);
+  assert.equal(transport.pushes.length, 1);
+  assert.equal(engine.queueState.count, 0);
+});
+
 test('§9.2: the same push sent twice - the transport drops the first answer - applies once', async () => {
   const { transport, engine, storage } = await synced();
   transport.down = true;

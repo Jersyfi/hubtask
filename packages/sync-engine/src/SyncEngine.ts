@@ -285,7 +285,8 @@ export interface ListenOptions {
    * How the engine waits between attempts, injected so a test does not spend the wait.
    *
    * The default is a timer that ends early when the listener is stopped — a tab closing must not
-   * be held open by a thirty-second backoff nobody is waiting for any more.
+   * be held open by a thirty-second backoff nobody is waiting for any more. `reconnect` ends either
+   * early too, unless the server named the wait in `Retry-After`.
    */
   readonly wait?: (ms: number) => Promise<void>;
 }
@@ -434,6 +435,8 @@ export class SyncEngine {
   #hlc: HybridClock | undefined;
   /** Ends the stream connection of each running listen loop, so its next turn catches up at once. */
   readonly #turns = new Set<() => void>();
+  /** Ends the wait of each listen loop waiting to reconnect, where the network returning may end it. */
+  readonly #waits = new Set<() => void>();
 
   constructor(options: SyncEngineOptions) {
     this.#transport = options.transport;
@@ -797,9 +800,9 @@ export class SyncEngine {
   /**
    * Pushes the queue: batches of at most `PUSH_BATCH`, in order, every result applied as the
    * server's word (`Queue.settle`), the push's cursor advancing the store's. Runs on every
-   * reconnect and at once when a mutation is queued while the server answers; a second trigger
-   * while one push is on its way joins it. A push that fails to reach the server leaves the
-   * queue as it was.
+   * reconnect, when the network returns and at once when a mutation is queued while the server
+   * answers; a second trigger while one push is on its way joins it. A push that fails to reach
+   * the server leaves the queue as it was.
    */
   push(): Promise<void> {
     this.#pushing ??= this.#push().finally(() => {
@@ -1076,7 +1079,6 @@ export class SyncEngine {
    *   hammering a server that is already shedding load.
    */
   async #listen(options: ListenOptions, signal: AbortSignal): Promise<void> {
-    const wait = options.wait ?? sleeper(signal);
     const path = options.path ?? '/stream';
     /**
      * The last cursor seen. With a store attached it is the store's, read here and written on
@@ -1090,6 +1092,8 @@ export class SyncEngine {
 
     while (!signal.aborted) {
       let pause: number;
+      /** Whether the network returning ends the wait: not one the server named in `Retry-After`. */
+      let isWakeable = true;
       // This turn's connection, which `resynchronise` ends early so that the next turn catches up
       // at once. Made before the catch-up, so that an end asked for during it is not lost.
       const turn = new AbortController();
@@ -1186,6 +1190,7 @@ export class SyncEngine {
             // not asked again by every refused tab at the same second, each with a catch-up pull.
             Math.max(error.retryAfterMs ?? 0, backoff(attempt - 1)) * (1 + 0.5 * (options.random ?? Math.random)())
           : spread(error.retryAfterMs ?? backoff(attempt - 1), options.random ?? Math.random);
+        isWakeable = error.retryAfterMs === undefined;
         // An attempt failed and the next one is a wait away: the caller is told, once per change,
         // so that what it draws says what is true rather than what last arrived through it.
         options.onConnection?.(false, refused ? 'refused' : undefined);
@@ -1195,8 +1200,36 @@ export class SyncEngine {
       }
 
       if (signal.aborted) return;
-      if (pause > 0) await wait(pause);
+      if (pause > 0) await this.#pause(pause, isWakeable, options.wait, signal);
     }
+  }
+
+  /** The wait before the next turn; `reconnect` ends a wakeable one early. */
+  async #pause(ms: number, isWakeable: boolean, wait: ListenOptions['wait'], signal: AbortSignal): Promise<void> {
+    const woken = new AbortController();
+    const wake = () => woken.abort();
+    if (isWakeable) this.#waits.add(wake);
+    try {
+      if (!wait) return await sleeper(AbortSignal.any([signal, woken.signal]))(ms);
+      await Promise.race([
+        wait(ms),
+        new Promise<void>((resolve) => woken.signal.addEventListener('abort', () => resolve(), { once: true })),
+      ]);
+    } finally {
+      this.#waits.delete(wake);
+    }
+  }
+
+  /**
+   * The network is back - a browser's `online` event: what waited for it goes now. The queue is
+   * pushed at once, whether or not a stream runs, and a listen loop waiting to reconnect stops
+   * waiting, so its next turn catches up, pushes and reads again what failed. A stream's `retry`
+   * hint was the server asking for calm while it was reachable; it does not hold back a device
+   * that was away. A wait the server named in `Retry-After` is kept (offline-sync.md §3.3).
+   */
+  reconnect(): void {
+    void this.push().catch(() => {});
+    for (const wake of this.#waits) wake();
   }
 
   /**
