@@ -98,11 +98,19 @@
       </g>
     {/if}
   {:else if reach === 'pending'}
-    <!-- Not resolved yet, or its read failed: the card's kind without words, never "not available". -->
+    <!-- Not resolved yet, or its read failed: the card's kind without words, never "not available" -
+         its glyph, and quiet bars where its words will stand, as a covered note's words are drawn. -->
     <rect class={`card-top ${kind === 'PAGE' ? 'pages' : kind === 'WHITEBOARD' ? 'boards' : ''}`} x={e.x} y={e.y} width={e.width} height="3" />
     {#if kind !== 'ENTRY'}
       <rect class={`card-tile ${kind === 'PAGE' ? 'pages' : 'boards'}`} x={e.x + 12} y={e.y + 14} width={tile} height={tile} rx="4" />
       <g transform={`translate(${e.x + 12 + tile / 2} ${e.y + 14 + tile / 2})`} class={`card-glyph ${kind === 'PAGE' ? 'pages' : 'boards'}`}><DrawnIcon name={kind === 'PAGE' ? 'book-open' : 'frame'} side="--fs-100" /></g>
+      <rect class="card-placeholder" x={e.x + 20 + tile} y={e.y + 31 - 10.5} width={Math.max(0, (e.width - 24 - tile - 12 - glyph - 8) * 0.7)} height="7" />
+    {:else}
+      <g transform={`translate(${e.x + 12 + glyph / 2} ${e.y + 19})`} class="card-glyph entries"><DrawnIcon name="square-check" side="--fs-100" /></g>
+      <rect class="card-placeholder" x={e.x + 20 + glyph} y={e.y + 24 - 9} width="48" height="6" />
+      {#each [0.85, 0.55].slice(0, Math.max(1, Math.floor((e.height - 76) / 18))) as part, i (i)}
+        <rect class="card-placeholder" x={e.x + 12} y={e.y + 48 + i * 18 - 10.5} width={(e.width - 36) * part} height="7" />
+      {/each}
     {/if}
   {:else}
     <text x={e.x + 12} y={e.y + 30} class="words quiet">{t('app.whiteboards.card_unavailable')}</text>

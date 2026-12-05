@@ -423,6 +423,22 @@ test('chromium: cards past the first hundred read nothing until resolved, a fail
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a card not resolved yet draws its kind\'s glyph and quiet bars where its words will stand (specification-client §8.7)', async (t) => {
+  const browser = await sharedChromium(t);
+  const held = [];
+  const resolving = (route) => held.push(route) > 0;
+  const elements = [...CARDS, { id: 'e1', kind: 'CARD', x: 0, y: 200, width: 260, height: 112, target: { kind: 'ENTRY', id: START } }];
+  const { page, context, failures, canvas } = await open(browser, { elements, writable: false, resolving });
+  t.after(() => context.close());
+  await page.waitForFunction(() => document.querySelectorAll('[role="application"] g.card[data-card-reach="pending"]').length === 3, null, { timeout: 10_000 });
+  for (const id of ['p1', 'b1', 'e1']) {
+    const card = canvas.locator(`g.card[data-id=${id}]`);
+    assert.equal(await card.locator('.card-glyph').count(), 1, `the pending card ${id} draws no glyph of its kind`);
+    assert.ok(await card.locator('.card-placeholder').count() > 0, `the pending card ${id} draws nothing where its words will stand`);
+  }
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a failed search in *Put entries* says why and offers to try again, never that nothing matches (UC-CNV-02 check 2)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
