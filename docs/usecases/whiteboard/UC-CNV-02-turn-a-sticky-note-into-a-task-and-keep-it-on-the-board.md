@@ -5,9 +5,9 @@ context: whiteboard
 actors: [PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-18, P-19]
-state: partial
+state: built
 tasks: []
-checked_by: [packages/whiteboard/test/scene.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/service/work/LinksWhiteboard_test.go, test/integration/whiteboard_repository_test.go, core/domain/model/whiteboard/Scene_test.go, core/application/service/work/Links_test.go, test/integration/entry_link_test.go, apps/webapp/e2e/whiteboardwork.test.mjs]
+checked_by: [packages/whiteboard/test/scene.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/service/work/LinksWhiteboard_test.go, test/integration/whiteboard_repository_test.go, core/domain/model/whiteboard/Scene_test.go, core/application/service/work/Links_test.go, test/integration/entry_link_test.go, apps/webapp/e2e/whiteboardwork.test.mjs, apps/webapp/src/lib/whiteboards/cards.test.ts, apps/webapp/e2e/whiteboardcards.test.mjs]
 ---
 
 # Turn a sticky note into a task and keep it on the board
@@ -47,9 +47,3 @@ At the end of the retro, Anna turns the note "Book the room earlier" into a task
 * A connector between two cards is a line on the board; *Make it a dependency* links the entries,
   and the board draws no dependency of its own.
 
-## Today
-
-* Check 10: not met — a card names an entry only; the whiteboard concept builds it in stage H (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 11: not met — a pasted address does not become a card; the whiteboard concept builds it in stage H (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 12: not met — entries are put one at a time; the whiteboard concept builds it in stage H (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 13: not met — the connector's menu offers no *Make it a dependency*; the whiteboard concept builds it in stage H (`docs/backlog/whiteboard/build-plan.md` §4).

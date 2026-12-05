@@ -1575,6 +1575,19 @@ many objects it holds (`core/application/service/work/LinksWhiteboard.go:118-127
 draws no picture of the board, and no frame's name: the resolver echoes the anchor and looks up no
 frame (`core/application/service/work/Links.go:974-980`). No contract change is made for it.
 
+**As H built it.** `cards.ts` holds the pure part: what a pasted text becomes (`cardOfPaste`, an
+anchor kept for a board only), each kind's size (an entry 260 × 112, a page 260 × 52, a board
+260 × 76), where a card leads and which connector joins two entry cards. The board resolves every
+card by its own kind. A page's card draws its icon (the page's own character where it has one) and
+title, a board's its glyph, title and count, each with an open mark at its top end that leads to
+the page or to the board on its frame; neither has a tick. *Insert* › *Seite oder Whiteboard*
+opens a `Dialog` S: a radio of the kind, then the hub's pages (they come whole) or boards (a page
+at a time), and for a board its frames, *Whole board* first. *Einträge platzieren* is the board's
+own dialog: search answers, a checkbox each, the ticked kept while the words change, its primary
+naming the count; the cards land as one act's grid (§8.1). A press on a card's key or open mark
+starts no gesture: the board's pointer capture took the click, so the key opened nothing for a
+writer.
+
 **As E.1 built it.** `media/place.ts` holds the pure placing: the kind of a file, a picture's box,
 the grid of one act and a PDF's row. The grid is centred on the point, each box centred in its cell
 (columns as wide as their widest box, rows as tall as their tallest). `media/uploads.svelte.ts`
