@@ -31,10 +31,12 @@
     /** The thread opened from its pin on the canvas. */
     open: string | undefined;
     withResolved: boolean;
+    /** The thread the board's address asked for is not among them. */
+    isGone: boolean;
     onshow: (comment: WhiteboardComment) => void;
   }
 
-  let { boardId, writable, comments, at, open = $bindable(), withResolved = $bindable(), onshow }: Props = $props();
+  let { boardId, writable, comments, at, open = $bindable(), withResolved = $bindable(), isGone = $bindable(), onshow }: Props = $props();
 
   const me = $derived(actor.account?.id);
   /** Only the threads that name the reader. */
@@ -99,6 +101,7 @@
 
   function show(thread: WhiteboardComment) {
     open = thread.id;
+    isGone = false;
     onshow(thread);
   }
 
@@ -118,6 +121,7 @@
       selected={withResolved ? 'done' : 'open'} onselect={(id) => (withResolved = id === 'done')} />
     <Button size="sm" tone="subtle" icon="at-sign" aria-pressed={isOnlyMine} onclick={() => (isOnlyMine = !isOnlyMine)}>{t('app.whiteboards.comments_to_me')}</Button>
   </Inline>
+  {#if isGone}<p class="quiet gone" data-board-thread-gone>{t('app.comments.address_gone')}</p>{/if}
   <ol class="threads" aria-label={t('app.whiteboards.comments_list')}>
     {#each threads as { thread, replies } (thread.id)}
       {@const isOpen = open === thread.id}
@@ -191,6 +195,7 @@
 
 <style>
   .quiet { margin: 0; color: var(--text-secondary); }
+  .gone { font-size: var(--fs-090); }
   .none { padding: var(--sp-200) 0; text-align: center; font-size: var(--fs-090); }
   .threads { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-150); }
   .thread { display: grid; gap: var(--sp-100); padding: var(--sp-150); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-lg); background: var(--bg-surface); }

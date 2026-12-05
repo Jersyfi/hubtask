@@ -349,6 +349,10 @@ export class BoardStore {
   openThread = $state<string | undefined>(undefined);
   /** A thread the board's address asked for (`?comment=`), shown once its comments arrive. */
   threadAsked = $state<string | undefined>(undefined);
+  /** The thread the address asked for is not among the board's comments: the pane says so. */
+  isThreadGone = $state(false);
+  /** Whether the board's comments have been read once. */
+  hasComments = $state(false);
   withResolved = $state(false);
   /** Where the comment tool was pressed: the next thread stands there. */
   commentAt = $state<Point | undefined>(undefined);
@@ -1282,6 +1286,21 @@ export class BoardStore {
     if (!e) return undefined;
     const line = this.covered.has(e.id) ? '' : (this.wordsOf(e).split('\n').find((each) => each.trim() !== '') ?? '').trim();
     return { kind: e.kind, words: line.length > THREAD_WORDS ? `${line.slice(0, THREAD_WORDS).trimEnd()} …` : line };
+  }
+
+  /**
+   * The view a board opens with: all it holds, never larger than its own size; a phone's on its
+   * first frame. Beside a pane it opens with (an import's report), in the room the pane leaves.
+   */
+  fitOpening(): void {
+    const { elements } = this;
+    const first = viewport.isCompact ? elements.find((e) => e.kind === 'FRAME') : undefined;
+    if (first) { this.view = fit(this.view, box(first)); return; }
+    const all = bounds(elements);
+    if (!all) return;
+    // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
+    const room = this.pane ? this.room() : { left: 0, top: 0, right: this.view.width, bottom: this.view.height };
+    this.view = fitShown(this.view, all, room);
   }
 
   /** Brings a thread's place into the middle of the view, its object chosen; `stopFollowing` ends a follow. */

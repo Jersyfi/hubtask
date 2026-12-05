@@ -25,6 +25,7 @@
   import { actsOf, runAct } from './objectacts.ts';
   import { palette } from '../palette/palette.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
+  import { announcer } from '../announce.svelte.ts';
   import { BoardStore } from './store/BoardStore.svelte.ts';
   import { viewCentre } from './peers.ts';
   import { Presence } from './store/presence.svelte.ts';
@@ -209,20 +210,30 @@
     const id = board.id;
     return untrack(() =>
       engine.subscribe<WhiteboardCommentList>({ path: boardCommentsPath(id) }, (next) => {
-        if (next.status === 'ready') store.comments = next.data.data;
+        if (next.status !== 'ready') return;
+        store.comments = next.data.data;
+        store.hasComments = true;
       }),
     );
   });
 
   // The thread the address asked for, shown in the room the sheet or the pane leaves, once its
   // comments and the stage's size are known (F-3's open item: at 390 it stood under the sheet).
+  // One the comments do not hold - taken back, or of another board - is said in the pane, and the
+  // board opens as it would without it.
   $effect(() => {
     const asked = store.threadAsked;
     const comment = asked ? store.comments.find((each) => each.id === asked) : undefined;
-    if (!comment || store.view.width <= 1) return;
+    if (!asked || store.view.width <= 1 || (!comment && !store.hasComments)) return;
     untrack(() => {
       store.threadAsked = undefined;
-      void tick().then(() => store.showThread(comment, () => (presence.following = undefined)));
+      if (comment) void tick().then(() => store.showThread(comment, () => (presence.following = undefined)));
+      else {
+        store.openThread = undefined;
+        store.isThreadGone = true;
+        announcer.say(t('app.comments.address_gone'));
+        store.fitOpening();
+      }
     });
   });
 

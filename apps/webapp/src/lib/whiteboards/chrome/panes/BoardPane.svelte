@@ -86,6 +86,7 @@
         at={(comment) => store.threadAt(comment)}
         bind:open={store.openThread}
         bind:withResolved={store.withResolved}
+        bind:isGone={store.isThreadGone}
         onshow={(comment) => store.showThread(comment, () => (presence.following = undefined))}
       />
     {:else if store.pane === 'history'}

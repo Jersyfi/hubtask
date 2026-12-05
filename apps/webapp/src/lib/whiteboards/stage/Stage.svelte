@@ -15,7 +15,7 @@
   import { VisuallyHidden, type HandleId } from '@hubtask/design-system/components';
   import {
     cellAt, htmlTableOf, stepCell, tsvOf, visibleBox,
-    BOX_ONLY_PX, FAR_OUT_PX, routeOf, turnOf, MAX_TEXT_SIZE, MEMBER_DEFAULTS, MIN_TEXT_SIZE, bounds, textSizeOf, box, elementId, fit, paste, readCopied, strokesOf, toBoard,
+    BOX_ONLY_PX, FAR_OUT_PX, routeOf, turnOf, MAX_TEXT_SIZE, MEMBER_DEFAULTS, MIN_TEXT_SIZE, bounds, textSizeOf, box, elementId, paste, readCopied, strokesOf, toBoard,
     type Cell, type Element, type Pen, type Point,
   } from '@hubtask/whiteboard';
 
@@ -33,7 +33,7 @@
   import { cellKeyAct, type CellAct } from '../tablekeys.ts';
   import { clipboardValues } from '../tablepaste.ts';
   import { copiedCount } from '../store/cover.ts';
-  import { fitShown, revealed } from '../store/reveal.ts';
+  import { revealed } from '../store/reveal.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Presence } from '../store/presence.svelte.ts';
   import type { SessionState } from '../store/sessionstate.svelte.ts';
@@ -67,14 +67,7 @@
       isFitted = true;
       // A thread asked for by the address opens the board on it, once the comments arrive (BoardCanvas).
       if (location.hash.length > 1 || store.threadAsked) return;
-      const first = viewport.isCompact ? elements.find((e) => e.kind === 'FRAME') : undefined;
-      if (first) { store.view = fit(store.view, box(first)); return; }
-      const all = bounds(elements);
-      if (!all) return;
-      // Beside a pane it opens with (an import's report), in the room the pane leaves.
-      // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
-      const room = store.pane ? store.room() : { left: 0, top: 0, right: store.view.width, bottom: store.view.height };
-      store.view = fitShown(store.view, all, room);
+      store.fitOpening();
     });
   });
 

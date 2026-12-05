@@ -7,7 +7,7 @@
 // card; several entries put at once side by side; *Make it a dependency* between two entry cards,
 // made and undone, offered to no reader; the entry card's key opening it. A comment rewritten in
 // place by its author, a person it names kept (UC-CNV-09 check 7); a thread asked for by the address
-// shown above a phone's sheet. The comments pane as scene comments draws
+// shown above a phone's sheet, or said not to be found. The comments pane as scene comments draws
 // it: open or resolved, only to me, each thread headed by its object's words unless covered.
 //
 // The realtime socket is played by the test: an empty drawing and its state vector, so a writer
@@ -380,5 +380,20 @@ test('chromium: a thread at a note private mode covers names no words of it to s
   const thread = page.locator(`[data-board-side] [data-board-thread="${THREAD}"]`);
   await thread.getByRole('button', { name: 'Sticky note' }).waitFor({ timeout: 10_000 });
   assert.equal(await page.locator('[data-board-side]').getByText('A secret idea').count(), 0, 'the pane shows the covered words');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a thread asked for that the board does not hold is said not to be found, and the board opens showing what it holds', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 2400, y: 1600, width: 180, height: 150, text: 'Far away', color_token: 'red' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note], comments: [comment(THREAD)], path: `/whiteboards/${BOARD_ID}?comment=${DONE}` });
+  t.after(() => context.close());
+  await page.locator('[data-board-side]').getByText('This comment could not be found, or you may not see it.').waitFor({ timeout: 10_000 });
+  await page.waitForFunction(() => {
+    const at = document.querySelector('[role="application"] g.object[data-id="n1"]')?.getBoundingClientRect();
+    return !!at && at.left >= 0 && at.right <= window.innerWidth && at.top >= 0 && at.bottom <= window.innerHeight;
+  }, null, { timeout: 10_000 }).catch(() => {});
+  const shown = await canvas.locator('g.object[data-id=n1]').boundingBox();
+  assert.ok(shown && shown.x >= 0 && shown.x + shown.width <= 1280 && shown.y >= 0 && shown.y + shown.height <= 860, `the board did not open on what it holds: ${JSON.stringify(shown)}`);
   assert.deepEqual(failures, []);
 });
