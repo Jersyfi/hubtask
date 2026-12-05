@@ -89,7 +89,9 @@
         <strong class="small">{t(voting.anonymous ? (voting.shownAtEnd ? 'app.whiteboards.vote_bar_anonymous_end' : 'app.whiteboards.vote_bar_anonymous') : voting.shownAtEnd ? 'app.whiteboards.vote_bar_end' : 'app.whiteboards.vote_bar')}</strong>
         <span class="quiet small">{writable
           ? t('app.whiteboards.vote_bar_left', { remaining: String(votesLeft), count: String(voting.perPerson), voters: String(results.voters), eligible: String(eligible) })
-          : t('app.whiteboards.voted_of', { voters: String(results.voters), count: String(eligible) })}</span>
+          : eligible > 0 ? t('app.whiteboards.voted_of', { voters: String(results.voters), count: String(eligible) })
+            // Nobody here who may vote: no "0 of 0".
+            : t('app.whiteboards.vote_bar_voters_short', { voters: String(results.voters) })}</span>
       {:else}
         <strong class="small">{t('app.whiteboards.vote_bar_closed', { voters: String(results.voters) })}</strong>
         {#if top && tied > 1}<span class="quiet small">{t('app.whiteboards.vote_bar_tie', { notes: String(tied), count: String(top.count) })}</span>
