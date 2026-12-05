@@ -93,6 +93,7 @@ that fixes its first instance.
 | **A decomposed fixture typed as text arrives composed**: editors normalise what they write, so a normalisation test proves nothing. | write decomposed fixtures as escapes and assert they differ from their composed twin | the editor normalises before any tool reads the file |
 | **A premise in a task can be wrong** — "nothing does X" while the code has done it for months. | check every claim against the code, and name a false one under *Premises* in the description | a claim in prose is checked against the code by reading |
 | **A proposal can promise a lever that does not exist.** | check every capability a proposal names against the code before it reaches the owner | a claim in prose is checked against the code by reading |
+| **A real-server walk with a raised rate limit hides a page load that outgrows it.** `make dev`, the webview walk and the evidence procedure raised `HUBTASK_RATE_LIMIT_BURST` to 600, so a page load of 74 to 104 signed-in requests passed every walk while every real installation, at 60, refused it. | walk on production limits; `make dev` sets none | no walk counts the signed-in requests of a page load yet (`decisions.md` D-40, plan step 6) |
 
 ## Flaky tests
 

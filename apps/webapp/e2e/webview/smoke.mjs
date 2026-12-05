@@ -135,8 +135,6 @@ async function serverUp() {
     HUBTASK_SECRET_KEY: randomBytes(32).toString('base64'),
     HUBTASK_STORAGE_LOCAL_PATH: join(data, 'media'),
     HUBTASK_BACKUP_LOCAL_PATH: join(data, 'backups'),
-    // docs/evidence/README.md, "How to walk": a cold page is a burst of requests.
-    HUBTASK_RATE_LIMIT_BURST: '600',
   };
   // A server that cannot reach its database ends at once (ADR-0015) and its supervisor starts it
   // again; the walk is that supervisor, three times at most.
