@@ -40,11 +40,11 @@ export function workflowFor(
 
 /**
  * Whether an entry stands on the ladder's board level, read as the server reads it: an entry
- * without a level stands on its shape's system level (`EffectiveLevel`). A ladder without a board
- * level has every entry on it.
+ * without a level - none, or the empty one a system level is stored as - stands on its shape's
+ * system level (`EffectiveLevel`). A ladder without a board level has every entry on it.
  */
 export function standsOnBoardLevel(boardRung: string | undefined, entryLevel: string | null | undefined, shape: string): boolean {
-  return boardRung === undefined || (entryLevel ?? shape.toLowerCase()) === boardRung;
+  return boardRung === undefined || (entryLevel || shape.toLowerCase()) === boardRung;
 }
 
 /**

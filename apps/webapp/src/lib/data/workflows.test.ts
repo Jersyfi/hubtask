@@ -77,6 +77,7 @@ test('an entry without a level stands on its shape\'s system level, as the serve
   assert.equal(standsOnBoardLevel('story', undefined, 'TASK'), false, 'a task without a level stands on the task level, not a custom board level');
   assert.equal(standsOnBoardLevel('task', null, 'TASK'), true);
   assert.equal(standsOnBoardLevel('work_package', undefined, 'WORK_PACKAGE'), true);
+  assert.equal(standsOnBoardLevel('task', '', 'TASK'), true, 'an empty level is the stored form of the system level, as no level');
   assert.equal(standsOnBoardLevel(undefined, 'epic', 'TASK'), true, 'a ladder without a board level: every entry is on it');
 });
 
