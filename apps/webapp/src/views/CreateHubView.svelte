@@ -549,6 +549,13 @@
     min-block-size: 0;
   }
 
+  /* From `large` the details take the wider form pane: the template's questions stand in one column
+     with the rest, and the starts keep two tiles a row beside them. */
+  /* design-system-lint-ignore: `primitive.breakpoint.large` (1240px); a media query cannot read a custom property. */
+  @media (width >= 1240px) {
+    .panes { grid-template-columns: var(--layout-pane-wide) minmax(0, 1fr); }
+  }
+
   .details {
     display: flex;
     flex-direction: column;

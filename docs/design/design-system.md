@@ -1683,7 +1683,7 @@ archived container leaves the tree.
 
 **Create hub** is a create page of its own, `/hubs/new` ([ADR-0111](../adr/ADR-0111-creating-a-hub-is-a-page.md),
 [`user-experience.md`](../architecture/user-experience.md) §5.2): `CreatePage` filled, the details
-at `layout.pane.width` - mark and name, *Private* as a bordered box with its switch and sentence,
+at `layout.pane.width`, from `large` at `layout.pane.wide` - mark and name, *Private* as a bordered box with its switch and sentence,
 colour and symbol open (`LookFields`: round swatches, square symbols, "none" dashed), description,
 the start's summary - beside the starts: a heading, a search, the families as pills that are one
 radio group with their counts, the count as a status, and the tiles as `ChoiceCards`, *Empty hub*
