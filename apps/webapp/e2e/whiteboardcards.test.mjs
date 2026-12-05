@@ -887,7 +887,9 @@ test('chromium: back to now, a card resolved before keeps its title while the bo
   const { page, context, failures, canvas } = await open(browser, { elements: live, versions: [version(1, [JOINED[0]], { name: 'Only one card' })] });
   t.after(() => context.close());
   const later = canvas.locator('g.card[data-id=b]');
-  await later.getByText('Offline orders').waitFor({ timeout: 10_000 });
+  // The drawn words, not the card's `<title>`, which holds the same text.
+  const words = later.locator('text.words');
+  await words.filter({ hasText: 'Offline orders' }).first().waitFor({ timeout: 10_000 });
   await page.locator('[data-board-sheet=history]').click();
   await page.locator('[data-board-side]').getByRole('radio', { name: /Only one card/ }).check();
   await later.waitFor({ state: 'detached', timeout: 10_000 });
@@ -896,7 +898,7 @@ test('chromium: back to now, a card resolved before keeps its title while the bo
   await page.route('**/api/v1/references:resolve', (route) => { held.push(route); });
   await page.getByRole('status').getByRole('button', { name: 'Back to now' }).click();
   await later.waitFor({ timeout: 5_000 });
-  assert.match(await later.textContent(), /Offline orders/u, 'the card reads as not available until it is resolved again');
+  assert.match((await words.allTextContents()).join(' '), /Offline orders/u, 'the card reads as not available until it is resolved again');
   assert.ok(held.length > 0, 'the board\'s cards were not read again');
   for (const route of held) await route.fallback();
   assert.deepEqual(failures, []);
