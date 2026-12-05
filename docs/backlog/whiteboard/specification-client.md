@@ -1953,7 +1953,9 @@ awareness state as a clean leave does (§3.5), at `pagehide`, so the others neit
 it among the writers until the awareness timeout; a page back from the browser's cache sets it again. *Reveal* keeps no name, so the
 toast says "Revealed. Every note shows its words." without one. It is raised only by a change that
 reaches a writer's live document after the server's hand-out: the log handed out at opening replays
-every earlier *Reveal*, and none is news (`SessionState.changed`). Before the live document arrives
+every earlier *Reveal*, and none is news (`SessionState.changed`). A reader still sees and hears an earlier
+*Reveal* at opening: the server hands a reader no state vector, so nothing marks where its hand-out
+ends (build-plan §11). Before the live document arrives
 the bar and the pane show private mode as the saved scene says - a cover in it means private mode
 is on: the bar's part without *Reveal*, the pane's switch on and unavailable with *Connecting…*
 written under it. A vote and a timer are in the live document alone, so neither shows before it. The trail goes out with the cursor,
