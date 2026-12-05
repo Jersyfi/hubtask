@@ -719,6 +719,7 @@ test('chromium: a version looked at is drawn read-only with a band across the bo
   await page.keyboard.press('Delete');
   await page.keyboard.press('ControlOrMeta+z');
   await page.keyboard.press('n');
+  await page.keyboard.press('ArrowRight');
   assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of then', 'n3:Gone since'], 'a key changed the version looked at');
   assert.match(await page.locator('[data-board-status]').textContent(), /As of /, 'the title island does not say a version is looked at');
 
@@ -742,8 +743,9 @@ test('chromium: a version looked at is drawn read-only with a band across the bo
   const next = saveWhere(page, (elements) => elements.length > 2);
   await canvas.focus();
   await page.keyboard.press('n');
-  const kept = (await next).postDataJSON().elements.filter((e) => e.id === 'n1' || e.id === 'n2').map((e) => `${e.id}:${e.text}`).sort();
-  assert.deepEqual(kept, ['n1:Words of now', 'n2:Added later'], 'what was done while looking changed the live board');
+  // Where they stand too: a move reaches no drawn word, only the saved place.
+  const kept = (await next).postDataJSON().elements.filter((e) => e.id === 'n1' || e.id === 'n2').map((e) => `${e.id}:${e.text}@${e.x},${e.y}`).sort();
+  assert.deepEqual(kept, ['n1:Words of now@0,0', 'n2:Added later@240,0'], 'what was done while looking changed the live board');
   assert.deepEqual(failures, []);
 });
 
