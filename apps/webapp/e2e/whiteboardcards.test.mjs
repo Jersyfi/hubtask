@@ -1162,7 +1162,10 @@ test('chromium: Ctrl+Z while a version is looked at takes back nothing on the li
   await page.locator('[data-board-sheet=history]').click();
   await page.locator('[data-board-side]').getByRole('radio', { name: /Before the retro/ }).check();
   await looked(page).waitFor({ timeout: 10_000 });
+  // The key is pressed on the board, where its handler is, as after a click on it.
+  await canvas.focus();
   await page.keyboard.press('ControlOrMeta+z');
+  await page.locator('.toast').filter({ hasText: 'Back to now to change the whiteboard.' }).waitFor({ timeout: 5_000 });
   assert.equal(await removed.count(), 0, 'a toast offers an *Undo* that would change the live board unseen');
   await looked(page).getByRole('button', { name: 'Back to now' }).click();
   await looked(page).waitFor({ state: 'detached', timeout: 5_000 });
@@ -1175,10 +1178,14 @@ test('chromium: Ctrl+Z while a version is looked at takes back nothing on the li
   assert.deepEqual(failures, []);
 });
 
-test('chromium: Ctrl+Z and redo on the board while a version is looked at say why once, seen and heard (UC-CNV-06 check 6)', async (t) => {
+test('chromium: Ctrl+Z and redo on the board while a version is looked at say why once, seen and heard, and change nothing (UC-CNV-06 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
   t.after(() => context.close());
+  // A live note removed before looking: there is something to take back.
+  await canvas.locator('g.object[data-id=n2]').click();
+  await page.keyboard.press('Delete');
+  await canvas.locator('g.object[data-id=n2]').waitFor({ state: 'detached', timeout: 5_000 });
   await page.locator('[data-board-sheet=history]').click();
   await page.locator('[data-board-side]').getByRole('radio', { name: /Before the retro/ }).check();
   await looked(page).waitFor({ timeout: 10_000 });
@@ -1192,6 +1199,9 @@ test('chromium: Ctrl+Z and redo on the board while a version is looked at say wh
   await page.keyboard.press('ControlOrMeta+Shift+z');
   await page.keyboard.press('ControlOrMeta+y');
   assert.equal(await reason.count(), 1, 'a second message was added while the first stood');
+  await looked(page).getByRole('button', { name: 'Back to now' }).click();
+  await looked(page).waitFor({ state: 'detached', timeout: 5_000 });
+  assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of now'], 'undo or redo changed the live board while a version was looked at');
   assert.deepEqual(failures, []);
 });
 
