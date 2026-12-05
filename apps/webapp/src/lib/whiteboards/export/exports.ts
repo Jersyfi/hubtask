@@ -316,7 +316,7 @@ async function nativeOf(store: BoardStore, what: What) {
 
 /** Says once that another person's covered objects stay out of what leaves the board (§10.2). */
 function tellLeftOut(store: BoardStore, elements: readonly Pick<Element, 'id'>[]): void {
-  if (elements.some((e) => store.covered.has(e.id))) toast.show({ text: t('app.whiteboards.covered_left_out') });
+  if (elements.some((e) => store.covered.has(e.id))) toast.show({ text: t('app.whiteboards.covered_left_out_export'), tone: 'info' });
 }
 
 /** A package the installation could not read back (`bound.ts`): nothing is saved. */

@@ -16653,6 +16653,7 @@
   "app.whiteboards.private_started": "Privat ist an: Neue Notizen sind für andere verdeckt, bis jemand aufdeckt.",
   "app.whiteboards.covered": "Verdeckt",
   "app.whiteboards.covered_left_out": "Verdeckte Notizen anderer wurden weggelassen. Nach dem Aufdecken erneut kopieren, um sie mitzunehmen.",
+  "app.whiteboards.covered_left_out_export": "Verdeckte Notizen anderer wurden weggelassen. Nach dem Aufdecken erneut exportieren, um sie mitzunehmen.",
   "app.whiteboards.bring": "Alle zu mir",
   "app.whiteboards.bring_hint": "Die Boards aller Anwesenden folgen deinem. Wer das eigene bewegt, folgt nicht mehr.",
   "app.whiteboards.bring_act": "Alle zu mir holen",

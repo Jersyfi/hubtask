@@ -450,6 +450,7 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
     return { markup, carried };
   };
   const covering = await pictured();
+  await moderator.locator('.toast[data-tone=info]', { hasText: 'Export again after Reveal to include them.' }).waitFor({ timeout: 5_000 });
   assert.ok(!covering.markup.includes('Secret plan') && !covering.markup.includes('>Mara<'), 'the picture carries a covered note\'s words or maker');
   assert.ok(covering.carried.includes('Pairing worked') && !covering.carried.includes('█') && !covering.carried.includes('Secret plan'), 'the carried board holds a covered note');
 
