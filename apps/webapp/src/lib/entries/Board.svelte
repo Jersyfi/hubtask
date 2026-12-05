@@ -1048,19 +1048,28 @@
   let edges = $state({ start: false, end: false });
   /** The row of the columns' heads, which a lane's head stands under while the board scrolls. */
   let heads = $state<HTMLElement | null>(null);
-  /** Measured, not designed: the heads' height and the board's visible width, for the sticky lane heads. */
-  let sticky = $state<{ readonly heads: string; readonly view: string; readonly isScrolled: boolean } | undefined>(undefined);
+  /**
+   * Measured, not designed: the heads' and a lane head's height and the board's visible width, for
+   * the sticky lane heads and the room a focused card keeps below them.
+   */
+  let sticky = $state<{ readonly heads: string; readonly lane: string; readonly view: string; readonly isScrolled: boolean } | undefined>(undefined);
 
+  // Runs on every scroll: each is written only when it changed, so a scroll that changes nothing
+  // re-runs nothing that reads them.
   function measureEdges() {
-    sticky = fills && board ? { heads: `${heads?.offsetHeight ?? 0}px`, view: `${board.clientWidth}px`, isScrolled: board.scrollTop > 0 } : undefined;
-    if (!board || isOneColumn) {
-      edges = { start: false, end: false };
-      return;
+    const laneHead = board?.querySelector<HTMLElement>('.parent-lane, .lane-head');
+    const next = fills && board ? { heads: `${heads?.offsetHeight ?? 0}px`, lane: `${laneHead?.offsetHeight ?? 0}px`, view: `${board.clientWidth}px`, isScrolled: board.scrollTop > 0 } : undefined;
+    if (next?.heads !== sticky?.heads || next?.lane !== sticky?.lane || next?.view !== sticky?.view || next?.isScrolled !== sticky?.isScrolled) sticky = next;
+    let start = false;
+    let end = false;
+    if (board && !isOneColumn) {
+      // `scrollLeft` runs negative from zero in a right-to-left board, so its size is what counts.
+      const travelled = Math.abs(board.scrollLeft);
+      const room = board.scrollWidth - board.clientWidth;
+      start = travelled > 1;
+      end = room - travelled > 1;
     }
-    // `scrollLeft` runs negative from zero in a right-to-left board, so its size is what counts.
-    const travelled = Math.abs(board.scrollLeft);
-    const room = board.scrollWidth - board.clientWidth;
-    edges = { start: travelled > 1, end: room - travelled > 1 };
+    if (start !== edges.start || end !== edges.end) edges = { start, end };
   }
 
   $effect(() => {
@@ -1283,7 +1292,7 @@
        so the columns cannot cover it. -->
   <div class="frame" data-fills={fills && !isOneColumn ? '' : undefined} data-more-start={edges.start ? '' : undefined} data-more-end={edges.end ? '' : undefined}>
   <!-- design-system-lint-ignore: the gap is the carried card's measured height, not a design value. -->
-  <div class="board" data-one-column={isOneColumn ? '' : undefined} data-lanes={isSplit ? '' : undefined} data-one-row={isSplit && !lanesBy ? '' : undefined} data-scrolled={sticky?.isScrolled ? '' : undefined} bind:this={board} onscroll={measureEdges} style:--drag-gap={dragGap} style:--board-heads={sticky?.heads} style:--board-view={sticky?.view}>
+  <div class="board" data-one-column={isOneColumn ? '' : undefined} data-lanes={isSplit ? '' : undefined} data-one-row={isSplit && !lanesBy ? '' : undefined} data-scrolled={sticky?.isScrolled ? '' : undefined} bind:this={board} onscroll={measureEdges} style:--drag-gap={dragGap} style:--board-heads={sticky?.heads} style:--board-lane={sticky?.lane} style:--board-view={sticky?.view}>
     {#if isSplit}
       <!-- In lanes the columns' heads stand once above the lanes, and each lane holds only cells
            (scene #s5); the grid gives every column an equal share, so a head stands over its cells. -->
@@ -1922,11 +1931,12 @@
   .add-column:hover { border-color: var(--accent-primary); color: var(--text-brand); }
   .add-column:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
 
-  /* The board that takes the rest of the page (F25, research §5) is its one scroller both ways, so
-     what sticks sticks to it and never has to know the app bar's height. In lanes a column keeps
-     the board column's width and the board scrolls sideways rather than squeezing the cards. */
+  /* The board that takes the rest of the page is its one scroller both ways, so what sticks sticks
+     to it and never has to know the app bar's height. In lanes a column keeps the board column's
+     width and the board scrolls sideways rather than squeezing the cards. A card scrolled to by
+     focus stops below the columns' and its lane's heads, never under them (WCAG 2.4.11). */
   .frame[data-fills] { display: flex; flex-direction: column; flex: 1; min-block-size: 0; }
-  .frame[data-fills] > .board { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
+  .frame[data-fills] > .board { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; scroll-padding-block-start: calc(var(--board-heads, var(--sp-100)) + var(--board-lane, var(--sp-100))); }
   .frame[data-fills] .board[data-lanes]:not([data-one-row]) :is(.lanes-head, .lane-columns, .lane-counts) { grid-auto-columns: minmax(var(--layout-board-column), 1fr); }
   .frame[data-fills] .board[data-lanes]:not([data-one-row]) > * { min-inline-size: min-content; }
   /* The columns' heads stay at the top, opaque over the cards passing under them, raised once the

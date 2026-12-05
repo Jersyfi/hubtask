@@ -555,6 +555,27 @@ test('chromium: 1024 × 768, laned by epic — the columns\' heads stay at the t
   assert.deepEqual(errors(), []);
 });
 
+test('chromium: 1024 × 768, laned by epic — a card that takes focus stops below the columns\' and its lane\'s heads (WCAG 2.4.11)', async (t) => {
+  const { page, errors } = await board(t, { epics: 12, width: 1024, height: 768 });
+  await page.keyboard.press('Escape');
+  // A card of a lane further down, scrolled until it stands just under the columns' heads: in
+  // sight, so focus by Tab or Shift+Tab would leave it where the heads cover it.
+  const card = page.locator('[data-lane]').filter({ hasText: 'Epic number 5' }).locator('[data-card]').first();
+  await card.evaluate((element) => {
+    const board = element.closest('.board');
+    board.scrollTop += element.getBoundingClientRect().top - board.getBoundingClientRect().top - 20;
+  });
+  await settled(page);
+  await card.getByRole('link').first().focus();
+  await settled(page);
+  const at = await card.evaluate((element) => {
+    const lane = element.closest('[data-lane]').querySelector('.parent-lane').getBoundingClientRect();
+    return { card: Math.round(element.getBoundingClientRect().top), heads: Math.round(document.querySelector('.heads').getBoundingClientRect().bottom), lane: Math.round(lane.bottom) };
+  });
+  assert.ok(at.card >= at.heads && at.card >= at.lane - 1, `the focused card stands below the heads: ${JSON.stringify(at)}`);
+  assert.deepEqual(errors(), []);
+});
+
 test('chromium: 640 × 360 (1280 × 720 at 200 %), laned by epic — the page is not bounded: its head and the board scroll with it (WCAG 1.4.10)', async (t) => {
   const { page, errors } = await board(t, { epics: 3, width: 640, height: 360 });
   await page.keyboard.press('Escape');
