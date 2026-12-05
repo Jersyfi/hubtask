@@ -603,7 +603,10 @@
     const offered = listOffer;
     return untrack(() => (offered ? openingArrangement({ store: deviceStore(), accountId: account, collectionId: wanted, offer: offered }) : undefined));
   });
-  /** What the person arranged in the open view: no new offer replaces it, and opening a view starts without it. */
+  /**
+   * What the person arranged in the open view, or a view applied from the menu where the address
+   * names none: no new offer replaces it, and opening a view starts without it.
+   */
   let viewArranged = $derived.by((): ListArrangement | undefined => {
     void viewKey;
     return undefined;
@@ -612,12 +615,12 @@
    * The arrangement in force: a saved view's while the address opens one, else the device's. A
    * view's is its own, never written to the device, so its end gives the device's back.
    */
-  let arrangement = $derived.by(() => {
-    if (viewKey === '') return deviceArrangement;
+  const arrangement = $derived.by(() => {
     // What the person changed in the open view stands; else the view's own over the device's,
     // taken again while the offer completes (a desk's types arrive after its first answer), and
     // never on a fresh read of the same view.
     if (viewArranged) return viewArranged;
+    if (viewKey === '') return deviceArrangement;
     const held = deviceArrangement;
     return untrack(() => (currentView ? arrangementOfView(held, currentView.layout, currentView.visible_fields ?? undefined, currentView.grouping as Record<string, unknown>) : held));
   });
@@ -625,11 +628,11 @@
     if (container?.type === 'COLLECTION') return untrack(() => buckets.open(container.id));
   });
   function arrange(next: ListArrangement) {
-    arrangement = next;
     if (currentView) {
       viewArranged = next;
       return;
     }
+    viewArranged = undefined;
     deviceArrangement = next;
     rememberArrangement(deviceStore(), actor.account?.id, id, next);
   }
@@ -1155,7 +1158,7 @@
     dateField = state.dateField;
     showsLimits = state.showsLimits;
     chooseLayout(appliedLayout, true);
-    arrangement = arrangementOfView(arrangement, appliedLayout, visible, grouping);
+    viewArranged = arrangementOfView(arrangement, appliedLayout, visible, grouping);
     announcer.say(t('app.views.layout_applied', { name, layout: t(`app.view.${appliedLayout}`) }));
     baseSetup = viewTaken = setup;
   }
