@@ -5,6 +5,7 @@
   // hub - a frame of it, *Whole board* first - put as its card where things land. The lists are the
   // hub's, a page at a time (no page numbers); a board's frames are read from its saved objects, as
   // the page's "/" › *Whiteboard* reads them (`specification-client.md` §8.7, As E.1 built it).
+  // The board itself is not offered: a card of a board on itself leads nowhere new.
   import { Button, Dialog, LoadMore, Radio, Stack } from '@hubtask/design-system/components';
   import type { PageList, WhiteboardList, WhiteboardRead } from '@hubtask/sync-engine';
   import type { Element as BoardElement } from '@hubtask/whiteboard';
@@ -36,7 +37,9 @@
     const state = list.state;
     if (state.status === 'failed') return [];
     if (state.status !== 'ready') return undefined;
-    return (state.data.data as readonly { id: string; title: string }[]).map((each) => ({ value: each.id, label: each.title || t('app.whiteboards.card_untitled') }));
+    return (state.data.data as readonly { id: string; title: string }[])
+      .filter((each) => each.id !== store.board.id)
+      .map((each) => ({ value: each.id, label: each.title || t('app.whiteboards.card_untitled') }));
   });
   // A hub's pages come whole; its boards a page at a time.
   const hasMore = $derived(kind === 'WHITEBOARD' && boards.state.status === 'ready' && (boards.state.data.page?.has_more ?? false));

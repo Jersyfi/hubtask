@@ -220,6 +220,21 @@ test('chromium: *Page or whiteboard* in *Insert* puts a page\'s card; a Hubtask 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: *Page or whiteboard* offers no card of the board on itself (UC-CNV-02 check 10)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
+  const { page, context, failures } = await open(browser, { elements: [note] });
+  t.after(() => context.close());
+  await page.route(`**/api/v1/hubs/${HUB.id}/whiteboards*`, (route) => route.fulfill({ json: { data: [board([]), { ...board([]), id: OTHER_BOARD, title: 'Roadmap 2027' }], page: { next_cursor: null, has_more: false } } }));
+  await page.getByRole('button', { name: 'Insert' }).click();
+  await page.getByRole('menuitem', { name: 'Page or whiteboard' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Page or whiteboard' });
+  await dialog.getByRole('radio', { name: 'Whiteboard' }).check();
+  await dialog.getByRole('radio', { name: 'Roadmap 2027' }).waitFor({ timeout: 5_000 });
+  assert.equal(await dialog.getByRole('radio', { name: 'Retro', exact: true }).count(), 0, 'the board itself is offered as its own card');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: *Put entries* puts several ticked entries at once as cards side by side, chosen from what search answers (UC-CNV-02 checks 2 and 12)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
