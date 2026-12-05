@@ -29,3 +29,16 @@ export const headed: Story = {
     'Where a panel already asks the question as a section heading, `labelledBy` names the group by it and no legend is drawn, so every section keeps one heading style. An answer of another kind carries a symbol before its label; the chosen answer reads in bold.',
   args: { mode: 'headed' },
 };
+
+export const states: Story = {
+  name: 'Every state, both sizes',
+  about:
+    'md and sm (a dense panel\'s or a table cell\'s); more about the question behind an ⓘ beside its name; the name hidden where the place around it asks; busy (the chosen ring turns, nothing else can be chosen); unavailable as a whole and per answer; wrong. The ring is the radio mark: border-box, as tall as a Checkbox\'s box and a Switch\'s track.',
+  args: { mode: 'states' },
+};
+
+export const busy: Story = {
+  name: 'Saving the answer',
+  about: 'Choose another answer: while it saves, the spinner turns in its ring and no other answer can be chosen.',
+  args: { mode: 'busy' },
+};

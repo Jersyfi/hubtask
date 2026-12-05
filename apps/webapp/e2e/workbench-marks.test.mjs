@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// No use case check: one picture per mark (design-system.md §4, wave 1), walked in the built
+// workbench under the product's `style-src 'self'`. A Checkbox's box and a Radio's ring are as tall
+// as a Switch's track at md and the space step under it at sm, whole boxes; focus turns the
+// picture's own edge into the focus colour, from the input and from a row that hosts it; a
+// RadioItem group across a table's rows walks with the arrows. Chromium only.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+import { chromium } from 'playwright';
+
+import { serve } from './serve.mjs';
+
+const WORKBENCH = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'design-system', 'dist', 'workbench');
+
+async function withStory(story, walk) {
+  assert.ok(existsSync(join(WORKBENCH, 'index.html')), 'no built workbench: run `make workbench-build` first');
+  const server = await serve(WORKBENCH, { headers: { 'content-security-policy': "style-src 'self'" } });
+  const browser = await chromium.launch().catch(async (error) => { await server.close(); throw error; });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(`${server.origin}/?story=${story}`);
+    await walk(page);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+}
+
+/** The picture drawn beside an input: its box and its edge. */
+const pictureOf = (control) => control.evaluate((input) => {
+  const mark = input.parentElement.querySelector('.check-mark, .radio-mark');
+  const box = mark.getBoundingClientRect();
+  const style = getComputedStyle(mark);
+  return { width: box.width, height: box.height, edge: style.borderTopColor, inset: style.boxShadow, sizing: style.boxSizing };
+});
+
+/** The focus colour, resolved as the browser paints it. */
+const focusColour = (page) => page.evaluate(() => {
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--focus-ring)';
+  document.querySelector('.host')?.append(probe);
+  const colour = getComputedStyle(probe).color;
+  probe.remove();
+  return colour;
+});
+
+const settled = (page) => page.waitForFunction(() => document.getAnimations().filter((each) => each instanceof CSSTransition).every((each) => each.playState !== 'running'));
+
+test('chromium: a box and a radio are whole boxes as tall as a switch\'s track at md, the space step at sm', { timeout: 2 * 60_000 }, async () => {
+  await withStory('wave-1-forms-checkbox--every', async (page) => {
+    const track = await page.getByRole('switch', { name: 'A switch' }).evaluate((input) => input.parentElement.querySelector('.track').getBoundingClientRect().height);
+    const md = await pictureOf(page.getByRole('checkbox', { name: 'A box' }));
+    assert.equal(md.sizing, 'border-box');
+    assert.deepEqual([md.width, md.height], [track, track], `the md box is ${md.width}×${md.height}, the track ${track} tall`);
+    const sm = await pictureOf(page.getByRole('checkbox', { name: 'Off', exact: true }).nth(1));
+    assert.deepEqual([sm.width, sm.height], [16, 16], `the sm box is ${sm.width}×${sm.height}`);
+  });
+  await withStory('wave-1-forms-radio--states', async (page) => {
+    const md = await pictureOf(page.getByRole('group', { name: 'Repeat (md)' }).getByRole('radio').first());
+    const sm = await pictureOf(page.getByRole('group', { name: 'Repeat (sm)' }).getByRole('radio').first());
+    assert.deepEqual([md.width, md.height, sm.width, sm.height], [20, 20, 16, 16], `the rings are ${JSON.stringify({ md, sm })}`);
+  });
+});
+
+test('chromium: focus turns the picture\'s own edge into the focus colour, from the input and from a hosting row', { timeout: 2 * 60_000 }, async () => {
+  await withStory('wave-1-forms-checkbox--every', async (page) => {
+    const ring = await focusColour(page);
+    const box = page.getByRole('checkbox', { name: 'On', exact: true }).first();
+    await page.getByRole('checkbox', { name: 'Off', exact: true }).first().focus();
+    await page.keyboard.press('Tab');
+    await settled(page);
+    const focused = await pictureOf(box);
+    assert.equal(focused.edge, ring, 'a ticked box\'s edge is not the focus colour');
+    assert.match(focused.inset, /inset/, 'a ticked box shows no surface ring inside its fill');
+  });
+  await withStory('wave-1-forms-check-mark--rows', async (page) => {
+    const ring = await focusColour(page);
+    const row = page.getByRole('option', { name: 'Bath' });
+    await page.getByRole('option', { name: 'Kitchen' }).focus();
+    await page.keyboard.press('Tab');
+    await settled(page);
+    const edge = await row.evaluate((node) => getComputedStyle(node.querySelector('.check-mark')).borderTopColor);
+    assert.equal(edge, ring, 'the box does not answer its row\'s focus');
+    await page.keyboard.press('Space');
+    assert.equal(await row.getAttribute('aria-selected'), 'true');
+  });
+});
+
+test('chromium: one radio group across a table\'s rows walks with the arrows; an unavailable row is not chosen', { timeout: 2 * 60_000 }, async () => {
+  await withStory('wave-1-forms-radio-item--table', async (page) => {
+    const radios = page.locator('.host input[type="radio"][name="board-level"]');
+    assert.equal(await radios.count(), 4);
+    await radios.nth(1).focus();
+    assert.equal(await radios.nth(1).isChecked(), true, 'the chosen row is not the second');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await radios.nth(2).isChecked(), true, 'the arrow did not choose the next row');
+    assert.equal(await radios.nth(1).isChecked(), false, 'two rows are chosen at once');
+    await page.keyboard.press('ArrowDown');
+    // The unavailable row takes focus and says why; the choice stays where it was.
+    assert.equal(await radios.nth(3).evaluate((node) => node === document.activeElement), true);
+    assert.equal(await radios.nth(3).isChecked(), false, 'the unavailable row was chosen');
+    assert.equal(await radios.nth(2).isChecked(), true);
+  });
+});

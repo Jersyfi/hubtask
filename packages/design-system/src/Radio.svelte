@@ -7,10 +7,13 @@
   // and the browser only gives arrow-key navigation to a named group. The `name` is generated when
   // the caller does not give one, so two groups on one page cannot silently become one.
 
-  import type { Disableable } from './control.ts';
+  import type { Busyable, Disableable } from './control.ts';
+  import HelpTip from './HelpTip.svelte';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons/index.ts';
-  import { sharedReason } from './reason.ts';
+  import RadioMark from './RadioMark.svelte';
+  import VisuallyHidden from './VisuallyHidden.svelte';
+  import { guard, sharedReason } from './reason.ts';
 
   export interface RadioOption {
     readonly value: string;
@@ -22,7 +25,7 @@
     readonly disabledReason?: string;
   }
 
-  interface Props extends Disableable {
+  interface Props extends Disableable, Busyable {
     /** The question the options answer. Rendered as the group's legend and accessible name. */
     label?: string;
     /**
@@ -30,6 +33,14 @@
      * group is named by it and draws no legend, so a panel's sections keep one heading style.
      */
     labelledBy?: string;
+    /** Announced but not drawn: the legend names the group, where the place around it already asks. */
+    isLabelHidden?: boolean;
+    /** More about the question on demand, behind an ⓘ beside the legend (`HelpTip`). */
+    more?: string;
+    /** `sm` for a dense panel or a table's cell: the small ring on the smaller line. */
+    density?: 'sm' | 'md';
+    /** What it is doing while busy, said to a reader: the present participle (voice-and-tone.md §2.4). */
+    busyLabel?: string;
     options: readonly RadioOption[];
     hint?: string;
     error?: string;
@@ -44,6 +55,11 @@
   let {
     label,
     labelledBy,
+    isLabelHidden = false,
+    more,
+    density = 'md',
+    isBusy = false,
+    busyLabel,
     options,
     hint,
     error,
@@ -60,13 +76,35 @@
   const shared = sharedReason();
   const groupReasonId = $derived(shared(disabledReason));
   const reasonId = $derived(disabledReason ? (groupReasonId ?? `${uid}-reason`) : undefined);
-  const describedBy = $derived([errorId, reasonId, hintId].filter(Boolean).join(' ') || undefined);
+  const busyId = $derived(isBusy && busyLabel ? `${uid}-busy` : undefined);
+  const describedBy = $derived([errorId, reasonId, busyId, hintId].filter(Boolean).join(' ') || undefined);
+  /** The name drawn beside its ⓘ: then a line of its own, not a legend, which cannot share one. */
+  const nameId = `${uid}-name`;
+  const isNamedBeside = $derived(!labelledBy && more !== undefined && !isLabelHidden);
+
+  // Busy, the chosen answer turns and no other can be chosen: refused as `Checkbox` refuses, without
+  // a reason - it is not unavailable, it is saving the answer just given.
+  let group = $state<HTMLFieldSetElement | null>(null);
+  $effect(() => {
+    if (!isBusy || !group) return;
+    return guard([...group.querySelectorAll<HTMLElement>('input, label')], () => {});
+  });
 </script>
 
 <!-- No `aria-invalid`: a fieldset's implicit `group` role does not support it, so the error is
      carried by `aria-describedby` and by the message below, which is where a person reads it. -->
-<fieldset class="group" aria-labelledby={labelledBy} aria-describedby={describedBy}>
-  {#if !labelledBy}<legend class="legend">{label}</legend>{/if}
+<fieldset
+  class="group"
+  data-size={density}
+  aria-labelledby={labelledBy ?? (isNamedBeside ? nameId : undefined)}
+  aria-describedby={describedBy}
+  aria-busy={isBusy ? 'true' : undefined}
+  bind:this={group}
+>
+  {#if isNamedBeside}
+    <!-- Beside the name, not in it: inside, its name would join the group's. -->
+    <div class="name-line"><span class="legend" id={nameId}>{label}</span><HelpTip subject={label ?? ''} text={more ?? ''} /></div>
+  {:else if !labelledBy}<legend class="legend" class:is-hidden={isLabelHidden}>{label}</legend>{/if}
 
   {#each options as option (option.value)}
     {@const optionId = `${uid}-${option.value}`}
@@ -82,8 +120,9 @@
           bind:group={value}
           disabled={off}
           aria-describedby={option.disabledReason ? `${optionId}-reason` : option.hint ? `${optionId}-hint` : undefined}
+          data-check-host=""
         />
-        <span class="dot" aria-hidden="true"></span>
+        <RadioMark checked={value === option.value} {density} isBusy={isBusy && value === option.value} isUnavailable={off} />
       </span>
       <label class="label" class:marked={option.icon !== undefined} for={optionId}>{#if option.icon}<Icon name={option.icon} size="sm" />{/if}{option.label}</label>
       {#if option.disabledReason}
@@ -103,6 +142,7 @@
   {#if hint}
     <p id={hintId} class="message">{hint}</p>
   {/if}
+  {#if busyId}<span id={busyId}><VisuallyHidden>{busyLabel}</VisuallyHidden></span>{/if}
 </fieldset>
 
 <style>
@@ -132,11 +172,30 @@
     font-size: var(--fs-100);
   }
 
+  /* The option's line and the ring's side per size: `sm` a dense panel's or a table cell's. */
+  .group { --ring: var(--layout-switch-height); }
+  .group[data-size='sm'] { --ring: var(--sp-200); }
+  .group[data-size='sm'] .row,
+  .group[data-size='sm'] .label { font-size: var(--fs-075); }
+
+  /* Announced but not drawn - never `display: none`, which would take the group's name away. */
+  .legend.is-hidden {
+    position: absolute;
+    inline-size: var(--sp-025);
+    block-size: var(--sp-025);
+    margin: calc(var(--sp-025) * -1);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .name-line { display: flex; align-items: center; gap: var(--sp-050); }
+
   /* Centred on the option's first line, as the checkbox is. */
   .control {
     position: relative;
     display: inline-flex;
-    margin-block-start: calc((1lh - var(--sp-250)) / 2);
+    margin-block-start: calc((1lh - var(--ring)) / 2);
   }
 
   .native {
@@ -150,45 +209,11 @@
   }
 
   .native:disabled { cursor: not-allowed; }
+  .group[aria-busy='true'] .native { cursor: progress; }
 
   /* A picture of the control, never the control: the transparent input above it takes every
      click (the failure is worked through in Switch.svelte). */
-  .dot {
-    pointer-events: none;
-    display: inline-block;
-    width: var(--sp-250);
-    height: var(--sp-250);
-    border: var(--bw-thick) solid var(--border-default);
-    border-radius: var(--r-full);
-    background: var(--bg-surface);
-    transition: box-shadow var(--motion-state-duration) var(--motion-state-easing);
-  }
-
-  /* The filled centre is an inset ring rather than a child element, so there is nothing to
-     mis-centre when the box grows with the type scale. */
-  .native:checked + .dot {
-    border-color: var(--accent-primary);
-    box-shadow: inset 0 0 0 var(--sp-050) var(--accent-primary);
-  }
-
-  /* Rule 5, as a field's: the dot's own border takes the focus colour, no ring a gap outside it;
-     chosen, a ring of the surface parts the border from the fill, since the focus colour hardly
-     changes an accent border. The transparent outline draws nothing - until forced colours paint
-     it, where border and shadow no longer tell focus apart. */
-  .native:focus-visible + .dot {
-    outline: var(--bw-ring) solid transparent;
-    border-color: var(--focus-ring);
-    box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
-  }
-
-  .native:focus-visible:checked + .dot {
-    box-shadow: inset 0 0 0 var(--bw-thick) var(--bg-surface), inset 0 0 0 var(--sp-050) var(--accent-primary);
-  }
-
-  .native:hover:not(:disabled) + .dot { border-color: var(--accent-primary); }
-
-  .native:disabled + .dot { background: var(--bg-surface-sunken); border-color: var(--border-subtle); }
-  .native:disabled:checked + .dot { box-shadow: inset 0 0 0 var(--sp-050) var(--border-default); border-color: var(--border-default); }
+  .native + :global(.radio-mark) { pointer-events: none; }
 
   .label {
     color: var(--text-primary);
@@ -219,10 +244,4 @@
   }
 
   .message.error { grid-column: auto; color: var(--text-danger); }
-
-  @media (prefers-reduced-motion: reduce) {
-    .dot { transition-duration: var(--dur-instant); }
-  }
-
-  :global([data-motion='reduced']) .dot { transition-duration: var(--dur-instant); }
 </style>

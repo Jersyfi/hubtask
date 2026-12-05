@@ -78,7 +78,7 @@ for (const dir of ['ltr', 'rtl']) {
 test('chromium: the track is as tall as a checkbox\'s box, and focus turns its own edge into the focus colour', { timeout: 2 * 60_000 }, async () => {
   await withStory({}, async (page) => {
     const track = await geometry(page.getByRole('switch', { name: 'A switch' }));
-    const box = await page.getByRole('checkbox', { name: 'A box' }).evaluate((input) => input.parentElement.querySelector('.box').getBoundingClientRect().height);
+    const box = await page.getByRole('checkbox', { name: 'A box' }).evaluate((input) => input.parentElement.querySelector('.check-mark').getBoundingClientRect().height);
     assert.equal(track.height, Math.round(box * 100) / 100, `the track is ${track.height} px tall, the box ${box} px`);
     assert.ok(track.width > track.height * 1.5 && track.width < track.height * 2.1, `the track's proportion ${track.width}×${track.height} is not a switch's`);
 

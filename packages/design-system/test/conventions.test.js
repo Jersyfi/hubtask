@@ -84,9 +84,16 @@ test('no component writes a physical inline side', () => {
 test('every interactive component has a visible focus ring', () => {
   // Rule 5: "the app is fully operable by keyboard or it is not". One control out of eight with no
   // ring is the failure this catches, and it is the one nobody notices with a mouse.
+  // A box or a radio is drawn by its picture, CheckMark or RadioMark, which answers the focus of
+  // the control that carries `data-check-host`: the ring is the picture's, held to rule 5 here.
+  const PICTURES = ['CheckMark.svelte', 'RadioMark.svelte'];
   for (const component of ALL) {
-    if (!INTERACTIVE.test(component.source)) continue;
+    const isPicture = PICTURES.includes(component.name);
+    if (!INTERACTIVE.test(component.source) && !isPicture) continue;
     if (component.name.startsWith('_')) continue; // a part draws no ring of its own
+    const markup = component.source.slice(component.source.indexOf('</script>'));
+    const controls = markup.match(/<(button|input|select|textarea|a\s)[^>]*>/g) ?? [];
+    if (!isPicture && /<(CheckMark|RadioMark)\b/.test(markup) && controls.every((tag) => tag.includes('data-check-host'))) continue;
     const style = styleOf(component.source);
     assert.match(
       style,

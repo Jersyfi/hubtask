@@ -220,8 +220,9 @@ attributes selected by a stylesheet, never as an inline `style`:
 [ADR-0028](../adr/ADR-0028-embedded-web-ui.md)'s `style-src 'self'` has no `'unsafe-inline'`, so a
 `style="gap: …"` is refused — silently, in production only. Every component inherits that.
 
-### Wave 1 — nothing works without these (27)
-Icon · Button · IconButton · Input · CodeField · Textarea · Select · CreatableSelect · Checkbox · CheckboxGroup · MultiSelect · Radio · ChoiceCards · Switch ·
+### Wave 1 — nothing works without these (30)
+Icon · Button · IconButton · Input · CodeField · Textarea · Select · CreatableSelect · Checkbox · CheckboxGroup · MultiSelect · Radio · RadioItem · ChoiceCards · Switch ·
+CheckMark · RadioMark ·
 Tooltip · HelpTip · Menu · Popover · Dialog · Toast · Banner · Avatar · AvatarGroup · Badge · Spinner ·
 ProgressBar · Kbd
 
@@ -229,11 +230,34 @@ ProgressBar · Kbd
 controls, one after it (`iconEnd`): the chevron after *Options*. Both are decoration; the label says
 what happens and `aria-expanded` says whether it is open.
 
+**One picture per mark.** Every tick box in the product is `CheckMark` and every radio
+`RadioMark`: a box or a ring and nothing else - no input, no name, no click. Each is `border-box`,
+`md` as tall as a Switch's track (`layout.switch.height`), so a box, a radio and a switch stand
+level in a row, and `sm` the space step under it; the tick, the bar of *partly*, the dot, the
+spinner of *busy*, *invalid* and *unavailable* are drawn there once. Pointer and keyboard states are
+the control's (§5): the control carries `data-check-host` - the input just before the picture, or a
+row around it - and the picture answers its hover with the accent edge and its focus with its own
+edge in the focus colour (rule 5). `Checkbox`, `Radio`, `RadioItem`, `MultiSelect`'s list and a
+`Menu`'s checkable item draw them.
+
+`Checkbox` is a native input over a `CheckMark`. `isControlAtEnd` puts the box at the end of the
+first line, the label, its ⓘ and its hint at the start, as `Switch`'s does: a settings panel's
+column of boxes and switches shares one edge.
+
 `Radio` is one of a few answers, all visible, as a fieldset of native radios of one name. Its
 legend asks the question; where a panel already asks it as a section heading, `labelledBy` names
-the group by that heading and no legend is drawn, so the panel keeps one heading style. An answer
+the group by that heading and no legend is drawn, so the panel keeps one heading style; where the
+place around it asks, `isLabelHidden` keeps the legend as the name and draws it nowhere. `more`
+puts the question's *more about* behind an ⓘ beside it. `density="sm"` is a dense panel's or a
+table cell's. Busy, the chosen answer's ring turns and no other can be chosen. An answer
 of another kind than its neighbours (*Everything as a tree* below the levels) carries a symbol
 before its label. The chosen answer reads in semibold, not only by its dot.
+
+`RadioItem` is one radio of a group whose answers stand in a table's rows or a list's cards, where
+no fieldset can hold them (a ladder's *In the columns*, a board's *means done*): every item takes
+the group's `name` and binds its `group`, and the browser makes them one group with its arrows. Its
+label may be hidden where the row names the answer; unavailable, it stays focusable and says why
+in a bubble, as `Checkbox` does.
 
 `CheckboxGroup` is the fieldset `Radio` is, for several answers: a question that needs at least one
 is wrong as a group, so its error is said once under the group and every box is `aria-invalid`,
@@ -283,6 +307,8 @@ and from eight options a filter, *All* and *None* (which act on what the filter 
 It is as tall as its rows up to one height, `layout.rail`, in the popover and the sheet alike;
 past it the filter stays at the top and *All*, *None* and the count at the foot, and only the
 options scroll.
+An option's tick is a `CheckMark`; the option is its host, so focus on an option turns the box's
+edge into the focus colour and the row takes the hover's surface, as an inline tick's box does.
 An option with a `disabledReason` cannot change: ticked it is locked on, drawn with a lock and
 first among the chips; unticked it is refused; either way it stays focusable, an ⓘ at its end,
 and its reason is a bubble beside it (case 2 below). The whole control locked still opens, read-only. At a phone's width the list is
@@ -945,6 +971,9 @@ takes the field's size (`apps/webapp/src/lib/coherence.test.ts` fails a row that
    feedback round 2). A ticked box, a chosen radio or a switch that is on, whose border is already
    the accent, shows a ring of the surface inside its fill as well. Each of
    them also carries a transparent outline, which draws nothing until forced colours paint it.
+   A box's and a radio's focus is drawn by its picture, `CheckMark` or `RadioMark`, from the
+   control that hosts it (§4, one picture per mark); `test/conventions.test.js` holds both
+   pictures to this rule.
    The app is fully operable by keyboard. A box sized in percent is `border-box`, and a scroll container keeps a gutter no
    narrower than the focus ring, or the container cuts the ring.
 6. **Motion only in `opacity` and `transform`.** Layout is never animated. A component animates

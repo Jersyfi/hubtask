@@ -16,8 +16,9 @@ const markup = source.slice(source.lastIndexOf('</script>'), source.indexOf('<st
 const style = source.slice(source.indexOf('<style>'));
 
 test('a heading already on the page names the group, and then no legend is drawn', () => {
-  assert.match(markup, /<fieldset class="group" aria-labelledby=\{labelledBy\}/);
-  assert.match(markup, /\{#if !labelledBy\}<legend class="legend">\{label\}<\/legend>\{\/if\}/);
+  assert.match(markup, /aria-labelledby=\{labelledBy \?\? \(isNamedBeside \? nameId : undefined\)\}/);
+  assert.match(markup, /\{:else if !labelledBy\}<legend class="legend" class:is-hidden=\{isLabelHidden\}>\{label\}<\/legend>\{\/if\}/);
+  assert.match(source, /const isNamedBeside = \$derived\(!labelledBy && /);
 });
 
 test('an answer may carry a symbol before its label, hidden from a reader', () => {

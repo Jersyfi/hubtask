@@ -69,3 +69,17 @@ export const more: Story = {
     'What ticking it does stays the hint under the label; the why stands behind the ⓘ beside it (`more`, design-system.md §4, "Help text"). A press on the ⓘ opens it and never ticks the box.',
   args: { mode: 'more' },
 };
+
+export const every: Story = {
+  name: 'Every state, both sizes, beside a switch and a field',
+  about:
+    'Off, on, partly, unavailable either way, busy, invalid and with more about it, at md and sm; then at the end of its row; then beside a Switch and a Select. The box is the check mark: border-box, md as tall as the switch\'s track, sm the space step under it. Focus turns the box\'s own edge into the focus colour (rule 5).',
+  args: { mode: 'every' },
+};
+
+export const atEnd: Story = {
+  name: 'At the end of its row',
+  about:
+    '`isControlAtEnd`, as `Switch` has it: the label, its ⓘ and its hint at the start, the box at the end of the first line - a settings panel\'s column of boxes and switches shares one edge.',
+  args: { mode: 'atEnd' },
+};

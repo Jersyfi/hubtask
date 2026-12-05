@@ -9,14 +9,11 @@
   // take it out of the accessibility tree - it is transparent and on top, so the pointer target is
   // the control itself.
 
-  import { onMount } from 'svelte';
-  import type { Attachment } from 'svelte/attachments';
   import type { HTMLInputAttributes } from 'svelte/elements';
 
+  import CheckMark from './CheckMark.svelte';
   import HelpTip from './HelpTip.svelte';
-  import Icon from './Icon.svelte';
   import Reason from './_Reason.svelte';
-  import Spinner from './Spinner.svelte';
   import VisuallyHidden from './VisuallyHidden.svelte';
   import type { Busyable, Disableable } from './control.ts';
   import { guard, sharedReason } from './reason.ts';
@@ -48,6 +45,8 @@
     /** `sm` for a quiet option at a form's foot - *Keep capturing* - the box centred on the smaller line. */
     density?: 'sm' | 'md';
     checked?: boolean;
+    /** The box after the label and its hint, as a settings panel draws it - the same as `Switch`'s. */
+    isControlAtEnd?: boolean;
   }
 
   let {
@@ -62,6 +61,7 @@
     isBusy = false,
     busyLabel,
     checked = $bindable(false),
+    isControlAtEnd = false,
     class: extra, ...rest
   }: Props = $props();
 
@@ -99,19 +99,9 @@
     if (!unavailable || !groupReasonId) return;
     return guard([native, labelElement], () => {});
   });
-
-  // The tick springs in when it appears by a change, never on a box drawn checked - a page load, a
-  // view switched, a row drawn again. Read when a mark is made, so no state re-renders the box.
-  let hasMounted = false;
-  onMount(() => {
-    hasMounted = true;
-  });
-  const tickIn: Attachment<HTMLElement> = (node) => {
-    if (hasMounted) node.dataset['new'] = '';
-  };
 </script>
 
-<div class="checkbox">
+<div class="checkbox" class:at-end={isControlAtEnd}>
   <div class="row" data-size={density}>
     <span class="control">
       <input
@@ -124,18 +114,11 @@
         aria-busy={isBusy ? 'true' : undefined}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={describedBy}
+        data-check-host=""
         bind:this={native}
         {...rest}
       />
-      <span class="box" aria-hidden="true">
-        {#if isBusy}
-          <Spinner size="sm" />
-        {:else if isIndeterminate}
-          <span class="mark" {@attach tickIn}><Icon name="minus" size="sm" /></span>
-        {:else if checked}
-          <span class="mark" {@attach tickIn}><Icon name="check" size="sm" /></span>
-        {/if}
-      </span>
+      <CheckMark {checked} {isIndeterminate} {density} {isBusy} isInvalid={Boolean(error)} isUnavailable={unavailable} />
       {#if busyId}
         <!-- Inside the box's own span, which is positioned: a hidden sentence there is no flex
              item of the column and adds no gap. -->
@@ -177,8 +160,9 @@
     white-space: nowrap;
   }
 
-  /* The box's side per size: md the field's companion, sm a quiet option at a form's foot. */
-  .checkbox { --box: var(--sp-250); }
+  /* The box's side per size, as CheckMark draws it: md the Switch's track height, sm a quiet
+     option at a form's foot. */
+  .checkbox { --box: var(--layout-switch-height); }
   .checkbox:has(> .row[data-size='sm']) { --box: var(--sp-200); }
 
   .control {
@@ -204,69 +188,9 @@
 
   .native[aria-disabled='true'] { cursor: not-allowed; }
 
-  /* The input above is the control; this is a picture of it, and a picture never takes the click
-     (the failure is worked through in Switch.svelte, where a moved knob did). */
-  .box {
-    pointer-events: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--box);
-    height: var(--box);
-    /* The default border, not the strong one: an empty box is an offer, not a wall. */
-    border: var(--bw-thick) solid var(--border-default);
-    border-radius: var(--r-sm);
-    background: var(--bg-surface);
-    color: var(--text-inverse);
-    transition:
-      background-color var(--motion-state-duration) var(--motion-state-easing),
-      border-color var(--motion-state-duration) var(--motion-state-easing);
-  }
-
-  .row[data-size='sm'] .box { border-radius: var(--r-xs); }
-
-  /* The tick springs in when a change makes it; transform and opacity only (rule 6). */
-  .mark { display: inline-flex; }
-  .mark[data-new] { animation: tick-in var(--motion-emphasis-duration) var(--motion-emphasis-easing); }
-
-  @keyframes tick-in {
-    from { opacity: 0; transform: scale(0.5); }
-    to { opacity: 1; transform: scale(1); }
-  }
-
-  .native:checked + .box,
-  .native:indeterminate + .box {
-    background: var(--accent-primary);
-    border-color: var(--accent-primary);
-  }
-
-  /* Rule 5, as a field's: the box's own border takes the focus colour and doubles inward - no
-     ring a gap outside it. On the painted box, because the input it belongs to is invisible. The
-     transparent outline draws nothing - until forced colours paint it, where border and shadow
-     no longer tell focus apart. */
-  .native:focus-visible + .box {
-    outline: var(--bw-ring) solid transparent;
-    border-color: var(--focus-ring);
-    box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
-  }
-
-  /* A ticked box's border is already the accent, which the focus colour hardly changes: a ring of
-     the surface inside the fill is the signal. */
-  .native:focus-visible:checked + .box,
-  .native:focus-visible:indeterminate + .box {
-    box-shadow: inset 0 0 0 var(--bw-thick) var(--bg-surface);
-  }
-
-  .native:hover:not([aria-disabled='true']) + .box { border-color: var(--accent-primary); }
-
-  .native[aria-disabled='true'] + .box {
-    background: var(--bg-surface-sunken);
-    border-color: var(--border-subtle);
-    color: var(--text-subtle);
-  }
-
-  .native[aria-disabled='true']:checked + .box,
-  .native[aria-disabled='true']:indeterminate + .box { background: var(--border-default); border-color: var(--border-default); }
+  /* The input above is the control; the box is a picture of it, and a picture never takes the
+     click (the failure is worked through in Switch.svelte, where a moved knob did). */
+  .native + :global(.check-mark) { pointer-events: none; }
 
   .label {
     color: var(--text-primary);
@@ -292,7 +216,10 @@
 
   .message.error { color: var(--text-danger); }
 
-  .native[aria-invalid='true'] + .box { border-color: var(--status-danger-border); background: var(--status-danger-surface); }
+  /* The box at the end of its row, as a settings panel draws it and as `Switch` does: the label
+     and its ⓘ at the start, the hint under them, the box pushed to the end of the first line. */
+  .at-end .control { order: 1; margin-inline-start: auto; }
+  .at-end .message { margin-inline: 0 calc(var(--box) + var(--sp-150)); }
 
   /* A thumb's target (§7): the row is a target tall and the transparent input spans it, reaching
      past the painted box sideways only. It never reaches over a row above or below - a tap there
@@ -303,11 +230,4 @@
     .native { inset: 0 calc((var(--box) - var(--layout-target)) / 2); width: auto; height: auto; }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .box { transition-duration: var(--dur-instant); }
-    .mark[data-new] { animation: none; }
-  }
-
-  :global([data-motion='reduced']) .box { transition-duration: var(--dur-instant); }
-  :global([data-motion='reduced']) .mark[data-new] { animation: none; }
 </style>
