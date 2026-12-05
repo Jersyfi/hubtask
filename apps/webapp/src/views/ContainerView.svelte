@@ -591,6 +591,7 @@
   });
   /** What the device kept for this collection, else the template's. */
   let deviceArrangement = $state<ListArrangement | undefined>(undefined);
+  const hasDeviceArrangement = $derived(deviceArrangement !== undefined);
   $effect(() => {
     const wanted = id;
     const account = actor.account?.id;
@@ -604,9 +605,11 @@
    * view's is its own, never written to the device, so its end gives the device's back.
    */
   let arrangement = $derived.by(() => {
-    void viewKey;
-    const held = deviceArrangement;
-    return untrack(() => (currentView ? arrangementOfView(held, currentView.layout, currentView.visible_fields ?? undefined, currentView.grouping as Record<string, unknown>) : held));
+    if (viewKey === '') return deviceArrangement;
+    // An open view's arrangement is taken once the device's is there, and a later re-read of the
+    // device's offer keeps what the person changed in the view.
+    void hasDeviceArrangement;
+    return untrack(() => (currentView ? arrangementOfView(deviceArrangement, currentView.layout, currentView.visible_fields ?? undefined, currentView.grouping as Record<string, unknown>) : deviceArrangement));
   });
   $effect(() => {
     if (container?.type === 'COLLECTION') return untrack(() => buckets.open(container.id));
@@ -1056,12 +1059,13 @@
 
   /**
    * The saved view the address opens (the bar's view, §3), once it is read, and what of it decides
-   * the screen: a fresh read of the same view keeps what the person changed in it. Everything the
+   * the screen: by its id alone, so a fresh read of the same view - a teammate saved it - keeps what
+   * the person changed in it until they open it again. Everything the
    * view sets is derived from it - leaving it for a layout's own tab gives back that layout's own
    * state - so no effect writes the view's state while a board is torn down.
    */
   const currentView = $derived(viewAsked ? heldViews.find((each) => each.id === viewAsked) : undefined);
-  const viewKey = $derived(currentView ? JSON.stringify([currentView.id, currentView.layout, currentView.query, currentView.grouping, currentView.visible_fields]) : '');
+  const viewKey = $derived(currentView?.id ?? '');
   const viewState = $derived.by(() => {
     void viewKey;
     return untrack(() => (currentView ? stateOfView(queryOf(currentView.query as Record<string, unknown>, currentView.grouping as Record<string, unknown>), currentView.grouping as Record<string, unknown>) : stateOfView({}, undefined)));
