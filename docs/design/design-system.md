@@ -332,8 +332,8 @@ attribute; it has an indeterminate case for a job that answers `progress: null`.
 **`Switch` sits with `Checkbox` and `Select`.** Its track is `layout.switch.width` by
 `layout.switch.height` — as tall as a checkbox's box, 1.8 times as long — and its knob
 `layout.switch.knob`, standing as far from the track's outer edge on every side, off and on; the
-knob alone travels, by `translate` (rule 6), not at all under reduced motion. Measured against the
-switches of three current design systems — 26 × 14 with the checkbox's own height, 32 × 16 and
+knob alone travels, by `translate` (rule 6), not at all under reduced motion. Measured against four
+switch sizes of current design systems — 26 × 14 with the checkbox's own height, 32 × 16 and
 40 × 20 with a knob 4 px short of the track, 52 × 32 — it takes the checkbox's height and a
 proportion between theirs. Under a thumb its target is `layout.target` tall and wide.
 
