@@ -89,7 +89,7 @@
       <ul class="rows" aria-label={t('app.whiteboards.put_entries')}>
         {#each rows as item (item.id)}
           {@const on = picked.some((each) => each.id === item.id)}
-          {@const tile = tileOf({ kind: 'ENTRY', state: item.completion?.is_completed ? 'DONE' : undefined })}
+          {@const tile = tileOf({ kind: 'ENTRY', state: item.completion?.is_completed ? 'DONE' : null, on: null })}
           {@const status = statusOf(item)}
           <li class="row" class:on data-entry-row={item.id}>
             <span class="lead"><Checkbox label={item.title} checked={on} onchange={(event) => toggle(item, (event.currentTarget as HTMLInputElement).checked)} /></span>
