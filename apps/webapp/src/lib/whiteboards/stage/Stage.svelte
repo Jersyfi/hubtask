@@ -67,8 +67,8 @@
     untrack(() => {
       isFitted = true;
       // A thread asked for by the address opens the board on it, once the comments arrive (BoardCanvas).
-      if (store.threadAsked) return;
-      if (!store.fitNamedFrame(decodeURIComponent(location.hash.slice(1)))) store.fitOpening();
+      if (!store.threadAsked && !store.fitNamedFrame(decodeURIComponent(location.hash.slice(1)))) store.fitOpening();
+      store.isOpened = true;
     });
   });
 

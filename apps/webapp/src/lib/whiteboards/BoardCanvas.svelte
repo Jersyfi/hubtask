@@ -169,7 +169,8 @@
   const referenced = $derived(JSON.stringify(store.references()));
   $effect(() => {
     const refs = JSON.parse(referenced) as ReturnType<BoardStore['references']>;
-    if (refs.length === 0) return;
+    // After the opening view is taken, so the first request holds the cards it shows.
+    if (refs.length === 0 || !store.isOpened) return;
     untrack(() => void store.resolveCards(refs));
   });
 

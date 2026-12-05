@@ -379,6 +379,23 @@ test('chromium: a card\'s title is broken again when the fonts arrive, as the bo
   assert.deepEqual(failures, []);
 });
 
+test('chromium: on a phone the first request of a board\'s cards holds those the opening view shows (UC-CNV-02 check 3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const many = Array.from({ length: 150 }, (_, at) => `01a0e2e0-0000-7000-8000-0000000d${String(at).padStart(4, '0')}`);
+  const elements = many.map((id, at) => ({ id: `c${at}`, kind: 'CARD', x: (at % 15) * 300, y: Math.floor(at / 15) * 150, width: 260, height: 112, target: { kind: 'ENTRY', id } }));
+  const { page, context, failures, canvas, asked } = await open(browser, { width: 390, height: 844, elements, writable: false, targets: many.map((id, at) => entryTarget(id, `TAMA-${at + 100}`, `Entry ${at}`)) });
+  t.after(() => context.close());
+  await page.waitForFunction(() => document.querySelectorAll('[role="application"] g.card .open-key').length === 150, null, { timeout: 15_000 });
+  const shown = await canvas.locator('g.card').evaluateAll((all) => all.filter((g) => {
+    const at = g.getBoundingClientRect();
+    return at.right > 0 && at.bottom > 0 && at.left < innerWidth && at.top < innerHeight;
+  }).map((g) => g.dataset.id));
+  const first = new Set(asked[0].map((ref) => ref.id));
+  const inFirst = shown.filter((id) => first.has(many[Number(id.slice(1))]));
+  assert.equal(inFirst.length, Math.min(100, shown.length), `the first request held ${inFirst.length} of the ${shown.length} cards the opening shows`);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: cards past the first hundred read nothing until resolved, a failed read is said once and leaves them so, and *Try again* names them (UC-CNV-02 check 3)', async (t) => {
   const browser = await sharedChromium(t);
   const many = Array.from({ length: 112 }, (_, at) => `01a0e2e0-0000-7000-8000-0000000d${String(at).padStart(4, '0')}`);

@@ -354,6 +354,8 @@ export class BoardStore {
 
   /** The entries the cards name, resolved for the reader (P-19), by lower-case identifier. */
   cards = $state<Map<string, ReferenceTarget>>(new Map());
+  /** Whether the stage took its opening view: the cards in it are resolved first, so they wait for it. */
+  isOpened = $state(false);
   readonly #asked = new AskedReferences();
   /** The toast that says the cards' read failed: said once, however many requests failed. */
   #resolveFailed: ToastHandle | undefined;
