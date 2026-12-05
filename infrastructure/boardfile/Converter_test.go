@@ -302,12 +302,16 @@ func TestAPrefixedPictureTagIsRead(t *testing.T) {
 // An escaped id and address are read as the decoder reads them; a tag that is not well formed is
 // passed over, as a drawing's damage is.
 func TestAPictureTagIsReadAsXML(t *testing.T) {
-	png := base64.StdEncoding.EncodeToString(fixture(t, "small.png"))
+	broken := base64.StdEncoding.EncodeToString(fixture(t, "small.png"))
+	wellFormed := fixture(t, "picture.png")
 	converted := convert(t, source(boardFirstSvg(pictureBoard,
-		`<image href="data:image/png;base64,`+png+`" data-hubtask-id="p" broken/>`+
-			`<image href='&#x64;ata:image/png;base64,`+png+`' data-hubtask-id = '&#112;'/>`)))
-	if len(converted.Pictures) != 1 {
+		`<image href="data:image/png;base64,`+broken+`" data-hubtask-id="p" broken/>`+
+			`<image href='&#x64;ata:image/png;base64,`+base64.StdEncoding.EncodeToString(wellFormed)+`' data-hubtask-id = '&#112;'/>`)))
+	if len(converted.Pictures) != 1 || !bytes.Equal(converted.Pictures[0].Bytes, wellFormed) {
 		t.Fatalf("the second, well-formed tag gives the picture: %+v", converted.Pictures)
+	}
+	if byID(converted.Scene)["p"].Media != shared.ID(converted.Pictures[0].Ref) {
+		t.Fatalf("the picture belongs to the id written with a reference: %+v", byID(converted.Scene)["p"])
 	}
 }
 
