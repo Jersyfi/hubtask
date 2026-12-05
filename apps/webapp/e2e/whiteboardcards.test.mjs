@@ -631,6 +631,20 @@ test('chromium: a writer whose save fails learns it while a version is looked at
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a writer looking at a version still counts among those who may vote (UC-CNV-06 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=session]').click();
+  await page.locator('[data-board-part=session]').getByRole('button', { name: 'Start a vote' }).click();
+  await page.locator('[data-board-session]').waitFor({ timeout: 10_000 });
+  await page.locator('[data-board-sheet=history]').click();
+  await page.locator('[data-board-side]').getByRole('radio', { name: /Before the retro/ }).check();
+  await looked(page).waitFor({ timeout: 10_000 });
+  await page.locator('[data-board-session]').getByText('0\u00a0of\u00a01 voted').waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a version whose answer arrives after *Now* was chosen is not drawn (UC-CNV-06 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
