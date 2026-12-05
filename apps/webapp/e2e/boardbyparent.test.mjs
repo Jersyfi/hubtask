@@ -526,7 +526,7 @@ for (const [name, field, expected] of [['Board by parent', 'parent', [CHECKOUT.i
 // A saved board grouped by status with lanes by the epic (a template's *Board by epic*): from it the
 // Board opens with its own columns and no failure, and back on the view the Board's *Create column*
 // is gone again — a view's board is a board of its own, nothing of the other is kept.
-test('chromium: from a board by status in lanes by epic, the Board opens without an error, and the view again has no Create column (UC-WRK-49 check 2)', async (t) => {
+const byEpicBoard = (t, size = {}) => {
   const shape = (statuses) => ({ statuses: statuses.map(([key, name, category]) => ({ key, name, category, color_token: 'label-blue' })), steps: [] });
   const workflows = {
     data: [{ key: 'story_flow', system: false, name: 'Story flow', published: shape([['todo', 'To do', 'TODO'], ['doing', 'Doing', 'IN_PROGRESS'], ['done', 'Done', 'DONE']]), draft: null, published_at: null, version: 1 }],
@@ -534,7 +534,10 @@ test('chromium: from a board by status in lanes by epic, the Board opens without
   };
   const typed = { ...APP, structure: { ...APP.structure, settings: { ...APP.structure.settings, ladder: APP.structure.settings.ladder.map((rung) => ({ ...rung, entry_types: [rung.key] })) } } };
   const byEpic = { ...savedBoard(3, 'Board by epic', 'status'), grouping: { field: 'status', lanes_by: 'ancestor.epic' } };
-  const { page, errors } = await board(t, { views: [byEpic], place: typed, workflows, atAddress: true, show: null, lanes: false });
+  return board(t, { views: [byEpic], place: typed, workflows, atAddress: true, show: null, lanes: false, ...size });
+};
+test('chromium: from a board by status in lanes by epic, the Board opens without an error, and the view again has no Create column (UC-WRK-49 check 2)', async (t) => {
+  const { page, errors } = await byEpicBoard(t);
   const createColumn = page.getByRole('button', { name: 'Create column', exact: true });
   const laned = async () => {
     await chooseView(page, 'Board by epic');
@@ -557,6 +560,18 @@ test('chromium: from a board by status in lanes by epic, the Board opens without
   await plain();
   await laned();
   assert.equal(await page.getByRole('heading', { level: 3, name: 'To do' }).count(), 1, 'one head per column, none of the Board\'s left over');
+  assert.deepEqual(errors(), []);
+});
+
+// Wider than the content's measure, a board in lanes fills the page from its own edges; the page
+// stands as wide and where it stands in every other view.
+test('chromium: 1920 × 1080, the board in lanes stands as wide as the plain board, at the same place', async (t) => {
+  const { page, errors } = await byEpicBoard(t, { width: 1920, height: 1080 });
+  const bar = () => page.locator('[data-tour="layouts"]').evaluate((element) => { const rect = element.getBoundingClientRect(); return { start: Math.round(rect.left), width: Math.round(rect.width) }; });
+  const plain = await bar();
+  await chooseView(page, 'Board by epic');
+  await page.getByRole('heading', { name: /Without Epic/ }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(await bar(), plain, 'the same width and start as the plain board');
   assert.deepEqual(errors(), []);
 });
 

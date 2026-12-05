@@ -2180,11 +2180,12 @@
   .entries { flex: 1; min-width: 0; }
 
   /* A filled page (`page.fill`) draws its own edges: the frame's padding and measure, here, and
-     a column down to the board, which takes what is left and scrolls on its own. */
+     a column down to the board, which takes what is left and scrolls on its own. The measure is
+     the content's, the padding outside it, so the page stands as wide as in every other view. */
   .beside-pane[data-fills] {
     box-sizing: border-box;
     block-size: 100%;
-    max-inline-size: var(--layout-content-max);
+    max-inline-size: calc(var(--layout-content-max) + var(--sp-300) + var(--sp-300));
     margin-inline: auto;
     padding: var(--sp-300);
     align-items: stretch;
