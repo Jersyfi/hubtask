@@ -788,6 +788,7 @@
       <FilterChips
         label={t('app.search.facet_kind')}
         size="sm"
+        isOneLine
         chips={scopes.map((scope) => ({ id: scope.id, label: `${t('app.palette.scope', { kind: wordKind(scope.id, wikiOn) })} ${scope.count}${scope.more ? '+' : ''}` }))}
         selected={[shownKind]}
         onchange={([id]) => { chosenKind = id as 'ALL' | Kind; chosenHub = undefined; chosenAuthor = undefined; }}

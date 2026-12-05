@@ -869,6 +869,11 @@ for (const [width, scheme] of [[1280, 'dark'], [375, 'light']]) {
     // facets on a wide window, the phone's row of kind chips (a radio group) on a narrow one.
     const facets = page.locator('main nav [data-facet]:visible, main [role=radiogroup][aria-label="Kind"] [data-chip]:visible');
     assert.deepEqual(await facets.evaluateAll((all) => all.map((facet) => facet.dataset.facet ?? facet.dataset.chip)), ['ALL', 'PAGE', 'WHITEBOARD']);
+    // The phone's kinds stay one line above the hits and scroll sideways, never wrapping down.
+    if (width < 600) {
+      const row = await page.locator('main [role=radiogroup][aria-label="Kind"]').evaluate((node) => { const style = getComputedStyle(node); return [style.flexWrap, style.overflowX]; });
+      assert.deepEqual(row, ['nowrap', 'auto'], 'the phone\'s kinds wrap');
+    }
     await page.locator('main nav [data-facet="WHITEBOARD"]:visible, main [role=radiogroup][aria-label="Kind"] [data-chip="WHITEBOARD"]:visible').click();
     await pageHit.waitFor({ state: 'detached', timeout: 5_000 });
     assert.equal(await boardHit.count(), 1);
