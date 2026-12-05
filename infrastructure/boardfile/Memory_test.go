@@ -494,7 +494,12 @@ func TestEveryXMLReaderStaysWithinItsMemory(t *testing.T) {
 	const most, middle = 24 << 20, 8 << 20
 	for _, x := range xmlShapes() {
 		t.Run(x.name, func(t *testing.T) {
-			if withinParts(x.content(most), false) != nil {
+			// A board-first SVG's drawing is only scanned (D-05): the bounds hold the board alone.
+			bounded := x.content(most)
+			if end := boardFirst(bounded); end > 0 {
+				bounded = bounded[:end]
+			}
+			if withinParts(bounded, false) != nil {
 				holdsItsMemory(t, source(x.content(mostLetThrough(x.content, most))), 0, x.code)
 				total, got := allocated(source(x.content(most)))
 				if got == nil || got.DetailCode != "whiteboards.convert_too_many_parts" || total > 1<<20 {
