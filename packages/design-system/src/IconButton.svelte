@@ -27,7 +27,7 @@
     size?: ControlSize;
     /**
      * Where it leads: drawn as a link with the same face - a product's settings behind a gear. A
-     * place to go is a link, so it can be opened in a new tab and says so to a screen reader.
+     * place to go is a link, so it can be opened in a new tab and a screen reader announces it as one.
      */
     href?: string;
   }
