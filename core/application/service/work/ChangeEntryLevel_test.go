@@ -343,6 +343,11 @@ func TestAChangeOfLevelRePlacesTheColumn(t *testing.T) {
 	if _, held := h.changes.recorded[0].Payload[domain.FieldBucketID]; !held {
 		t.Errorf("the change for offline clients does not carry the column: %v", h.changes.recorded[0].Payload)
 	}
+	// The entry's history names the column it left by its id, beside the level (rule 10).
+	left, _ := h.history.only(t).ChangeSet[domain.FieldBucketID].(map[string]any)
+	if left["from"] != doingColumn.String() || left["to"] != nil {
+		t.Errorf("the history kept the column as %+v, want from %s to none", h.history.only(t).ChangeSet, doingColumn)
+	}
 	on, err := h.change(targetTaskID, "task")
 	if err != nil {
 		t.Fatalf("refused: %v", err)

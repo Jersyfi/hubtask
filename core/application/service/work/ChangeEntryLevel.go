@@ -218,9 +218,8 @@ func (h ChangeEntryLevel) write(
 	}); err != nil {
 		return domain.WorkItem{}, err
 	}
-	if err := h.Activity.record(ctx, actor, next, activity.ItemLevelChanged, activity.ChangeSet(activity.Full,
-		activity.Field{Name: "level", Detail: activity.WithValues, From: from, To: to},
-	), now); err != nil {
+	// The history keeps what the event says: the level and, where it moved, the column, by key and id.
+	if err := h.Activity.record(ctx, actor, next, activity.ItemLevelChanged, activity.ChangeSet(activity.Full, historyFields(changes)...), now); err != nil {
 		return domain.WorkItem{}, err
 	}
 	return next, h.Audit.Append(ctx, audit.Entry{
