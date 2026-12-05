@@ -769,6 +769,26 @@ for (const width of [1440, 820, 390]) {
   });
 }
 
+test('chromium: *Comment* in a chosen note\'s bar keeps the note in the room beside the pane (scene comments)', async (t) => {
+  const browser = await sharedChromium(t);
+  const near = { id: 'n0', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Near', color_token: 'yellow' };
+  const note = { id: 'n1', kind: 'STICKY', x: 1100, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [near, note], width: 1280 });
+  t.after(() => context.close());
+  await canvas.locator('g.object[data-id=n1]').click();
+  await page.locator('[data-board-bar]').getByRole('button', { name: 'Comment', exact: true }).click();
+  const pane = page.locator('[data-board-side]');
+  await pane.getByRole('textbox', { name: 'New comment' }).waitFor({ timeout: 5_000 });
+  const beside = () => {
+    const at = document.querySelector('[role="application"] g.object[data-id="n1"]')?.getBoundingClientRect();
+    const side = document.querySelector('[data-board-side]')?.getBoundingClientRect();
+    return !!at && !!side && at.left >= 0 && at.right <= side.left;
+  };
+  await page.waitForFunction(beside, null, { timeout: 5_000 }).catch(() => {});
+  assert.equal(await page.evaluate(beside), true, 'the note commented on lies under the pane');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a comment rewritten in place shows a person it names as @Name and sends their address back (UC-CNV-09 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };

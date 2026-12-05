@@ -213,7 +213,7 @@
   }
 
   function run(act: string) {
-    if (act === 'comment') store.commentHere();
+    if (act === 'comment') void store.commentHere();
     else if (act === 'lock') store.lockAll(chosenAll);
     else if (act === 'task.make') store.isMakingTask = true;
     else if (act === 'file.open' && chosen) void store.openFile(chosen.media_id);

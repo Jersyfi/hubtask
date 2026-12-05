@@ -70,7 +70,7 @@ import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
 import { landAside, landingPoint, placed } from './placing.ts';
 import { beforeLive, coveredFor, savedCovers, type Covers } from './cover.ts';
-import { fitShown } from './reveal.ts';
+import { fitShown, revealed } from './reveal.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
 import { shortWords } from './votes.ts';
@@ -1387,11 +1387,17 @@ export class BoardStore {
     return true;
   }
 
-  /** Opens the comments for a new thread, at the chosen object or the view. */
-  commentHere(): void {
+  /**
+   * Opens the comments for a new thread, at the chosen object or the view; an object the pane now
+   * covers is brought into the room beside it, as a thread shown is.
+   */
+  async commentHere(): Promise<void> {
     this.dropPendingPin();
     this.openThread = undefined;
-    void this.openPane('comments');
+    await this.openPane('comments');
+    await tick();
+    const { chosen } = this;
+    if (chosen && revealed(this.view, box(chosen), this.room())) this.showInRoom({ x: chosen.x + chosen.width / 2, y: chosen.y + chosen.height / 2 });
   }
 
   /** A new thread stands at the chosen object's corner, or in the middle of the view. */
