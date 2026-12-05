@@ -31,7 +31,7 @@ const (
 )
 
 // ListWhiteboardMedia reads a board's files a page at a time, each READY one with its download
-// target, so a client draws a board's pictures without reading each record (decisions.md D-01).
+// target, so a client draws a board's pictures without reading each record.
 type ListWhiteboardMedia struct {
 	Studio    Studio
 	Files     mediarepo.BoardFiles
