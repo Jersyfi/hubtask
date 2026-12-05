@@ -55,7 +55,7 @@ import { formatFileSize } from '../../i18n/bytes.ts';
 import { formatDateTime } from '../../i18n/datetime.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { formatCount } from '../../i18n/number.ts';
-import { renderProblem } from '../../problem.ts';
+import { renderProblem, type RenderedProblem } from '../../problem.ts';
 import { keyboardTool } from '../keys.ts';
 import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
@@ -363,6 +363,8 @@ export class BoardStore {
   isThreadGone = $state(false);
   /** Whether the board's comments have been read once. */
   hasComments = $state(false);
+  /** The comments' read failed, in words: said in the pane, and a thread asked for opens the board as without it. */
+  commentsFailed = $state<RenderedProblem | undefined>(undefined);
   withResolved = $state(false);
   /** Where the comment tool was pressed: the next thread stands there. */
   commentAt = $state<Point | undefined>(undefined);

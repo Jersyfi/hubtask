@@ -19,7 +19,8 @@
   import { toast } from '../frame/toasts.svelte.ts';
   import { formatDateTime, formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
-  import { renderProblem } from '../problem.ts';
+  import FailureNote from '../frame/FailureNote.svelte';
+  import { renderProblem, type RenderedProblem } from '../problem.ts';
   import { kindIcon } from './import/kinds.ts';
 
   interface Props {
@@ -33,10 +34,12 @@
     withResolved: boolean;
     /** The thread the board's address asked for is not among them. */
     isGone: boolean;
+    /** The comments' read failed, in words. */
+    failed?: RenderedProblem;
     onshow: (comment: WhiteboardComment) => void;
   }
 
-  let { boardId, writable, comments, at, open = $bindable(), withResolved = $bindable(), isGone = $bindable(), onshow }: Props = $props();
+  let { boardId, writable, comments, at, open = $bindable(), withResolved = $bindable(), isGone = $bindable(), failed, onshow }: Props = $props();
 
   const me = $derived(actor.account?.id);
   /** Only the threads that name the reader. */
@@ -122,6 +125,7 @@
       selected={withResolved ? 'done' : 'open'} onselect={(id) => (withResolved = id === 'done')} />
     <Button size="sm" tone="subtle" icon="at-sign" aria-pressed={isOnlyMine} onclick={() => (isOnlyMine = !isOnlyMine)}>{t('app.whiteboards.comments_to_me')}</Button>
   </Inline>
+  {#if failed}<FailureNote problem={failed} />{/if}
   {#if isGone}<p class="quiet gone" data-board-thread-gone>{t('app.comments.address_gone')}</p>{/if}
   <ol class="threads" aria-label={t('app.whiteboards.comments_list')}>
     {#each threads as { thread, replies } (thread.id)}
@@ -189,7 +193,8 @@
         {/if}
       </li>
     {:else}
-      <li class="quiet none">{isOnlyMine ? t('app.whiteboards.no_comments_to_me') : withResolved ? t('app.whiteboards.no_comments_done') : t('app.whiteboards.no_comments')}</li>
+      <!-- A failed read is no empty board: its failure stands above, alone. -->
+      {#if !failed}<li class="quiet none">{isOnlyMine ? t('app.whiteboards.no_comments_to_me') : withResolved ? t('app.whiteboards.no_comments_done') : t('app.whiteboards.no_comments')}</li>{/if}
     {/each}
   </ol>
 </Stack>

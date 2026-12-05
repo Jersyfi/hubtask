@@ -58,7 +58,7 @@ const TARGETS = [
 // vector, which a writer answers and so turns live, seeding the saved scene.
 const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
 
-async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false }) {
+async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false }) {
   const { page, context, failures } = await signedIn(browser, width, height);
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { for (const message of EMPTY_DRAWING) ws.send(message); });
   const asked = [];
@@ -72,6 +72,9 @@ async function open(browser, { elements, writable = true, width = 1280, height =
       const made = { ...comment(`01a0e2e0-0000-7000-8000-00000000c0d${comments.length}`), element_id: null, ...request.postDataJSON() };
       comments.push(made);
       return route.fulfill({ status: 201, json: made });
+    }
+    if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`) && failComments) {
+      return route.fulfill({ status: 500, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'internal', status: 500, code: 'internal', request_id: 'req-1' } });
     }
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: comments } });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/versions`)) return route.fulfill({ json: { data: versions.map(({ elements: _, ...each }) => each) } });
@@ -483,6 +486,22 @@ test('chromium: a thread asked for that the board does not hold is said not to b
   const { page, context, failures, canvas } = await open(browser, { elements: [note], comments: [comment(THREAD)], path: `/whiteboards/${BOARD_ID}?comment=${DONE}` });
   t.after(() => context.close());
   await page.locator('[data-board-side]').getByText('This comment could not be found, or you may not see it.').waitFor({ timeout: 10_000 });
+  await page.waitForFunction(() => {
+    const at = document.querySelector('[role="application"] g.object[data-id="n1"]')?.getBoundingClientRect();
+    return !!at && at.left >= 0 && at.right <= window.innerWidth && at.top >= 0 && at.bottom <= window.innerHeight;
+  }, null, { timeout: 10_000 }).catch(() => {});
+  const shown = await canvas.locator('g.object[data-id=n1]').boundingBox();
+  assert.ok(shown && shown.x >= 0 && shown.x + shown.width <= 1280 && shown.y >= 0 && shown.y + shown.height <= 860, `the board did not open on what it holds: ${JSON.stringify(shown)}`);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a thread asked for whose comments cannot be read: the pane says so, and the board opens showing what it holds', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 2400, y: 1600, width: 180, height: 150, text: 'Far away', color_token: 'red' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note], writable: false, path: `/whiteboards/${BOARD_ID}?comment=${THREAD}`, failComments: true });
+  t.after(() => context.close());
+  await page.locator('[data-board-side]').getByText(/^Something went wrong\./u).first().waitFor({ timeout: 10_000 });
+  assert.equal(await page.locator('[data-board-side]').getByText('No comments yet.').count(), 0, 'a failed read reads as a board without comments');
   await page.waitForFunction(() => {
     const at = document.querySelector('[role="application"] g.object[data-id="n1"]')?.getBoundingClientRect();
     return !!at && at.left >= 0 && at.right <= window.innerWidth && at.top >= 0 && at.bottom <= window.innerHeight;

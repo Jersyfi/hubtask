@@ -24,7 +24,8 @@
   import { boardRows, menuActs, offeredActs } from './commands.ts';
   import { actsOf, runAct } from './objectacts.ts';
   import { palette } from '../palette/palette.svelte.ts';
-  import { t } from '../i18n/i18n.svelte.ts';
+  import { messages, t } from '../i18n/i18n.svelte.ts';
+  import { renderProblem } from '../problem.ts';
   import { announcer } from '../announce.svelte.ts';
   import { BoardStore } from './store/BoardStore.svelte.ts';
   import { viewCentre } from './peers.ts';
@@ -205,9 +206,11 @@
     const id = board.id;
     return untrack(() =>
       engine.subscribe<WhiteboardCommentList>({ path: boardCommentsPath(id) }, (next) => {
+        if (next.status === 'failed') store.commentsFailed = renderProblem(next.error as never, messages);
         if (next.status !== 'ready') return;
         store.comments = next.data.data;
         store.hasComments = true;
+        store.commentsFailed = undefined;
       }),
     );
   });
@@ -219,10 +222,12 @@
   $effect(() => {
     const asked = store.threadAsked;
     const comment = asked ? store.comments.find((each) => each.id === asked) : undefined;
-    if (!asked || store.view.width <= 1 || (!comment && !store.hasComments)) return;
+    if (!asked || store.view.width <= 1 || (!comment && !store.hasComments && !store.commentsFailed)) return;
     untrack(() => {
       store.threadAsked = undefined;
       if (comment) void tick().then(() => store.showThread(comment, () => (presence.following = undefined)));
+      // The comments could not be read: the pane says so, and the board opens as it would without the thread.
+      else if (!store.hasComments) store.fitOpening();
       else {
         store.openThread = undefined;
         store.isThreadGone = true;
