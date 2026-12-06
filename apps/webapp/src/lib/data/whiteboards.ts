@@ -284,6 +284,12 @@ export type WordFor = (person: string, stored: string) => string;
 const asStored: WordFor = (_person, stored) => stored;
 
 /**
+ * How every screen words a stored mention: the reader's own name for the person first, else the
+ * name the comment stores, else the reader's word for somebody unnamed.
+ */
+export const mentionWord = (nameOf: (person: string) => string | undefined, unnamed: string): WordFor => (person, stored) => nameOf(person) ?? (stored || unnamed);
+
+/**
  * A comment's words as its author rewrites them in a plain field: each person it names as
  * `@<word>`, and the people so named, so `mentionsBack` writes each back as its address.
  */

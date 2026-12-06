@@ -15,7 +15,7 @@
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
   import { engine } from '../data/engine.ts';
-  import { openToYou, type ToYou } from '../data/whiteboards.ts';
+  import { mentionWord, openToYou, type ToYou } from '../data/whiteboards.ts';
   import { boardCommentsPath, boardPath } from '../data/whiteboards.svelte.ts';
   import { formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
@@ -58,7 +58,7 @@
   const me = $derived(actor.account?.id ?? '');
   const toYou = $derived(
     me
-      ? boards.flatMap((board) => openToYou(commentsAt[board.id] ?? [], me, (person, stored) => stored || (accounts.nameOf(person) ?? t('app.people.unnamed'))).map((each) => ({ ...each, board }))).sort((a, b) => (a.said.created_at < b.said.created_at ? 1 : -1))
+      ? boards.flatMap((board) => openToYou(commentsAt[board.id] ?? [], me, mentionWord((person) => accounts.nameOf(person), t('app.people.unnamed'))).map((each) => ({ ...each, board }))).sort((a, b) => (a.said.created_at < b.said.created_at ? 1 : -1))
       : ([] as (ToYou<Comment> & { board: Whiteboard })[]),
   );
   $effect(() => oncomments?.(toYou.length));

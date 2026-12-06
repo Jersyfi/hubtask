@@ -572,6 +572,15 @@ of the operation is not changed (no contract change, as decided). Tests: `whiteb
 Not looked at on `make dev`: a device that does not know a chosen person's name could not be made
 there without taking the accounts read away.
 
+**Fixed after J4's review.** The note above said the home prefers the stored name; plan step 3 asks
+it to word a mention as the pane does, and step 2's rule puts the reader's own name for the person
+first. Both now take one rule, `mentionWord` in `whiteboards.ts`: the reader's app's name, else the
+stored name, else `app.people.unnamed` (`whiteboards.test.ts`; the home and the pane word one body
+alike). That the composer and the reply store an empty name was not walked; `whiteboardcards`, "a
+person this device cannot name, chosen into a new comment or a reply, is stored as @ alone …", now
+chooses a person whose account read fails on the network and asserts `[@](hubtask:person/<id>)` in
+both sent bodies.
+
 ## D-10 Design-system components changed inside this concept
 
 **Decision.** The owner accepts the design-system changes this concept made, by kind: everything

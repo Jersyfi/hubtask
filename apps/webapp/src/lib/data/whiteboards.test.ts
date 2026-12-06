@@ -8,7 +8,7 @@ import {
   BOARD_COLOURS,
   SWATCH_COLOURS,
   backlinkHref, chipLabel, linkAddress, placeCarried, boardFileName, boardInWords, chipEntries, clockOf, lengthOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
-  mentionsBack, namesMe, openToYou, rewritable, sceneChange, threadsOf, voterKey,
+  mentionWord, mentionsBack, namesMe, openToYou, rewritable, sceneChange, threadsOf, voterKey,
 } from './whiteboards.ts';
 
 test('a board lives at its own live document', () => {
@@ -238,6 +238,25 @@ test('the home lists the open threads in which someone else names you, the newes
   assert.equal(listed[1]?.words, 'Hi @Ann, can you book it?');
   const nameless = [{ ...base, id: 't5', parent_id: null, author_id: other, body: `Ask [@](hubtask:person/${a1})`, created_at: at(6) }];
   assert.equal(openToYou(nameless, me, (_person, stored) => stored || 'Somebody')[0]?.words, 'Ask @Somebody', 'a nameless mention is worded by the reader\'s app');
+});
+
+test('a stored mention is worded by the reader\'s own name for the person first, then the stored name, then the word for somebody unnamed', () => {
+  const known = '0192f000-0000-7000-8000-0000000000a1';
+  const unknown = '0192f000-0000-7000-8000-0000000000b2';
+  const word = mentionWord((person) => (person === known ? 'Ann Berg' : undefined), 'Somebody');
+  const cases: [string, string, string][] = [
+    [known, 'Ann', 'Ann Berg'],
+    [known, '', 'Ann Berg'],
+    [unknown, 'Bob', 'Bob'],
+    [unknown, '', 'Somebody'],
+  ];
+  for (const [person, stored, want] of cases) assert.equal(word(person, stored), want, `${person} ${JSON.stringify(stored)}`);
+  // The home and the comments pane word the same body the same way.
+  const me = '0192f000-0000-7000-8000-0000000000c3';
+  const body = `[@Ann](hubtask:person/${known}) and [@](hubtask:person/${unknown}) for [@Me](hubtask:person/${me})`;
+  const said = { id: 't', parent_id: null, author_id: known, body, created_at: '2026-11-11T09:00:00Z', element_id: null, x: 0, y: 0, resolved: false, deleted: false };
+  assert.equal(openToYou([said], me, word)[0]?.words, rewritable(body, word).words);
+  assert.equal(rewritable(body, word).words, '@Ann Berg and @Somebody for @Me');
 });
 
 test('the colour popover lays out the ten label colours once each, warm to cool, slate last (scene select)', () => {

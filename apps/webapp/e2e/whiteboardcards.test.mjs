@@ -58,7 +58,7 @@ const TARGETS = [
 // vector, which a writer answers and so turns live, seeding the saved scene.
 const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
 
-async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false, connecting = false, resolving, unlisted = false, holdFonts }) {
+async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false, connecting = false, resolving, unlisted = false, holdFonts, nameless = [] }) {
   const { page, context, failures } = await signedIn(browser, width, height);
   if (holdFonts) await context.route(/\.woff2$/u, (route) => (holdFonts.isOpen ? route.fallback() : holdFonts.held.push(route)));
   // Connecting: the socket opens and the server hands nothing out, so the board stays read from its saved scene.
@@ -112,6 +112,8 @@ async function open(browser, { elements, writable = true, width = 1280, height =
     if (unlisted && at.endsWith(`/containers/${COLLECTION.id}`)) return route.fulfill({ json: COLLECTION });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    // A person this device cannot name: the read of their account fails on the network, as offline.
+    if (nameless.some((id) => at.endsWith(`/accounts/${id}`))) return route.abort('internetdisconnected');
     return stub(route);
   });
   await page.goto(`${served.origin}${path}`);
@@ -1828,6 +1830,43 @@ test('chromium: a person chosen into a new comment or a reply shows as @Name and
   const replied = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/whiteboards/${BOARD_ID}/comments`));
   await thread.getByRole('button', { name: 'Send', exact: true }).click();
   assert.equal((await replied).postDataJSON().body, `Thanks ${mention(OTHER.id, 'Mara Lind')}`);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a person this device cannot name, chosen into a new comment or a reply, is stored as @ alone with their address (UC-CNV-09)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note], comments: [comment(THREAD)], nameless: [OTHER.id] });
+  t.after(() => context.close());
+  await canvas.focus();
+  await page.keyboard.press('c');
+  const place = await screenOf(page, 400, 300);
+  await page.mouse.click(place.x, place.y);
+  const pane = page.locator('[data-board-side]');
+  const field = pane.getByRole('textbox', { name: 'New comment' });
+  await field.fill('Ask');
+  const composer = pane.locator('[data-board-composer]');
+  await composer.getByRole('button', { name: /Name someone/u }).click();
+  await page.getByRole('option', { name: /Somebody in this workspace/u }).click();
+  // The field shows this device's word for the person; the comment stores none.
+  assert.equal(await field.inputValue(), 'Ask @Somebody in this workspace ');
+  await field.fill(`${await field.inputValue()}about the lane`);
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/whiteboards/${BOARD_ID}/comments`));
+  await pane.getByRole('button', { name: 'Send', exact: true }).click();
+  assert.equal((await sent).postDataJSON().body, `Ask [@](hubtask:person/${OTHER.id}) about the lane`);
+
+  // A reply, the same way.
+  const thread = pane.locator(`[data-board-thread="${THREAD}"]`);
+  await thread.getByRole('button', { name: 'on “Flaky tests”' }).click();
+  await thread.getByRole('button', { name: 'Reply' }).click();
+  const reply = thread.getByRole('textbox', { name: 'Reply' });
+  await reply.fill('Thanks');
+  await thread.getByRole('button', { name: /Name someone/u }).click();
+  await page.getByRole('option', { name: /Somebody in this workspace/u }).click();
+  assert.equal(await reply.inputValue(), 'Thanks @Somebody in this workspace ');
+  const replied = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/whiteboards/${BOARD_ID}/comments`));
+  await thread.getByRole('button', { name: 'Send', exact: true }).click();
+  assert.equal((await replied).postDataJSON().body, `Thanks [@](hubtask:person/${OTHER.id})`);
   assert.deepEqual(failures, []);
 });
 
