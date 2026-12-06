@@ -10,9 +10,10 @@ They are the rows of `build-plan.md` §11 and one point found that day (D-40). E
 researched one point at a time against the code of this branch. It was proven by probes on the
 repository's code, by prototypes, and for seven decisions (D-01, D-16, D-32, D-33, D-34, D-38,
 D-39) by a trial change in the running app. Where a trial changed a proposal, the section says so,
-and the trial's result is what the owner accepted.
+and the trial's result is what the owner accepted. The owner accepted one more point on 2026-12-06,
+D-41, found by J2's screen review and proven by a trial in the running app.
 
-**Inside this concept** means the decision is built on this branch, in one of the four steps below,
+**Inside this concept** means the decision is built on this branch, in one of the steps below,
 before the presentation. **A follow-up task** means nothing of it is built in this concept. Its
 section holds the plan for the task, and an issue is opened for it when the concept's pull request
 is opened. **Recorded** means the decision needs no build: its section and the build plan say what
@@ -23,6 +24,7 @@ holds.
 | J1 Decisions: server, files and limits | The server's limits, the conversion's refusals and readers, imported words and colours | D-01, D-02, D-03, D-04, D-05, D-06, D-17 (the grey bound), D-40 (the token's depth and the walks on production limits) |
 | J2 Decisions: patterns across the product | Patterns every screen shares: a refusal's reference, a message's *Undo*, the words for removing, a read refused for a moment | D-11, D-16, D-18, D-40 (the app's retry and its message) |
 | J3 Decisions: sessions | Private mode, presenting, the people present, the timer, versions brought back, a newer object, a slow connection | D-19, D-21, D-22, D-23, D-24, D-25, D-26, D-28, D-29, D-30 (the clear sign) |
+| J3a Decision: a write the limiter refused | A change refused by the server's rate limiter, sent again by the engine in the order made | D-41 |
 | J4 Decisions: the board on the screen | Comments' mentions, a large import on a tablet, cards in an export, pasted web addresses, a card's open mark, the board's focus and Tab | D-09, D-32, D-35, D-36, D-37, D-38, D-39 |
 | Recorded, nothing to build | What the owner accepted as it stands, with the honest sentence where one was missing | D-10, D-15, D-20 (the risk, written now), D-27, D-31 |
 | Follow-up tasks | Each a task of its own after this concept | D-07, D-08, D-12, D-13, D-14, D-33, D-34; the later parts of D-17 (the two hue boundaries), D-20 (the server's relay rule), D-30 (the live board kept on the device) and D-40 (fewer reads per hub) |
@@ -3409,3 +3411,126 @@ it keeps a request whose server process died, so `idempotency.in_progress` does 
 *Cancel* and *Close* stop a confirmation asked again (`flow.test.ts`). Whether the app may itself
 send again a write the limiter refused before it ran is put to the owner as a new point
 (`build-plan.md` §11).
+
+## D-41 A change made right after a page load is refused as too many requests
+
+**Decision.** The web app's sync engine sends a change - a `mutate` that is not a declared read -
+again by itself only when the server's rate limiter refused it: status 429 with the limiter's own
+detail code `access.rate_limit_exceeded`. It follows the read's rule (D-40): it waits the time the
+server names, at least 1 s and at most 5 s, spread up to twice that; six refusals in a row, or a
+longer named wait, are thrown to the caller as before. It does so while the caller awaits the change
+and until the caller's signal stops it. A change made while an earlier one waits is sent after it,
+so changes reach the server in the order they were made. The request is sent again unchanged, with
+the same `Idempotency-Key` where it carries one. Every other 429 - a use case's own:
+`auth.sign_in_locked`, `accounts.address_requested_recently`, `public_forms.requester_limit`,
+`backup.download_window`, `agents.budget_spent` -, a sign-in or a token exchange, and every other
+failure are thrown at once, as before. The owner accepted it on 2026-12-06 as proposed, and a trial
+in the running app confirmed it.
+
+**Why.** D-40 made the engine ask a refused read again, never a write. Right after two page loads
+close together the person's bucket (200 at once, then 10 a second) stays empty for several seconds
+while those reads are asked again, and a change made then is refused on screen. J2's second screen
+review measured it on `make dev` (production limits, the demo workspace of 13 hubs): an import
+chosen 6 to 8 s after sign-in had `POST /media` or `POST /media/{id}:confirm` refused in 2 of 3
+runs, and the dialog said "Too many requests at once. Try again in a moment.".
+
+The limiter's refusal is safe to send again because nothing of the request ran. `Limited`
+(`presentation/rest/RateLimit.go`) answers the 429 and never calls the next handler. In
+`cmd/server/main.go` every limiter level stands outside the idempotency guard (`rest.Idempotent`,
+the innermost) and outside every handler, and only wraps the body (`Bounded`); the levels `token` and
+`tenant` run after `Authenticated`, which reads the token, never the change.
+`TestAnExhaustedBudgetIs429WithRetryAfter` asserts that the handler is not reached. So no
+idempotency record is stored, and a repeat under the same key runs as a first request. RFC 9110
+§9.2.2 lets a client repeat a request that is not idempotent when it knows the first was never
+applied; RFC 6585 §4 lets a 429 name the wait. The refusal is told apart by its code: a use case
+answers 429 with a code of its own, after its handler decided, and that refusal is the person's to
+read. The web app already reasons so once: a session refresh refused 429 was never spent
+(`isUnspent` in `apps/webapp/src/lib/data/engine.ts`).
+
+Order matters. A probe with the package's fake transport, sending again without keeping the order,
+sent `older, newer, older`: change A waited, change B was answered, and A's older value landed last.
+
+Other ways were weighed. A *Try again* on every place that can be refused costs every dialog, form
+and sheet that shows a write's failure, and still shows the refusal. Separate budgets for reads and
+writes on the server need the server to tell a read sent as `POST` from a write, and change
+`security.md` §9. A deeper bucket alone fixes 13 hubs and not 40. Fewer reads per page load (D-40's
+follow-up) removes the cause for reads; this decision makes writes safe while the bucket is busy,
+which the follow-up alone does not. Holding back the engine's read retries while a write waits
+helped only from about 40 hubs in a model, where reads fail anyway, and is not part of it.
+
+The trial (a throwaway change in the working tree, `make dev` on production limits, 13 hubs, 65 s
+idle before each run): an import chosen as soon as the dialog stood, about 5 to 7 s after sign-in.
+
+| | Without the change, 10 runs | With it, 10 runs |
+|---|---|---|
+| Refusal on screen | 4 | 0 |
+| Runs where a write met the limiter | 4 | 8, at most 3 refusals of one write |
+| Sent again with the same key | - | every refused write |
+| Extra wait from file to preview | - | 3.0 to 6.6 s where a write met the limiter |
+| Boards and import files made | 10 boards, 9 files (3 left `PENDING`) | 10 boards, 10 files, all `READY` |
+
+A second scenario, 5 runs: sign-in, an empty board opened by its address, a note placed and the
+board renamed, then an entry's child marked done or open 2 to 4 s after a full load. The child's
+write was refused in 3 of 5 runs (1 or 2 refusals), sent again with the same key and answered 1.5 to
+3.8 s after the click; nothing showed a refusal, nothing was stored twice or out of order.
+
+**Where.** The engine (`packages/sync-engine`) and the web app's import dialog, its walk and the
+documents. Step J3a, after J3 and before J4.
+
+**Plan.** No contract change, no server change, no migration, no new setting, no message code.
+
+1. **The engine** (`packages/sync-engine/src/SyncEngine.ts`). A direct write refused by the
+   limiter is sent again unchanged by the read's rule while its caller awaits it, and the stop of
+   its signal ends the wait at once. While one waits, a direct write made after it waits until it is
+   answered or thrown. The declared read and the write share one rule, not two copies. The comment
+   of `MutateOptions.read` stops saying that a write is never repeated.
+2. **The engine's tests** (`packages/sync-engine/test/engine.test.ts`), one per clause (see *Tests*).
+   The tests `a write the limiter refused is not repeated` and `a write refused by the limiter is
+   never repeated, though it is a POST like a declared read` assert the old rule and are rewritten.
+3. **The web app.** The import dialog's *Try again* stays for every failure that passes and is not
+   the limiter's within the rule (a longer wait, a sixth refusal, a server fault, no answer). Its
+   walk of a refused confirmation shows the import going through by itself.
+4. **Documents**: `packages/sync-engine/README.md`, `docs/architecture/offline-sync.md` §1, D-40's
+   notes, `build-plan.md` §4 and §11.
+
+**Rules that change.**
+
+- `decisions.md` D-40, plan step 1: "Only reads: `mutate` is untouched, since a write is never
+  repeated behind the person's back." The owner's decided sentence stands; a note under D-40 says
+  what holds since D-41. Its "As J2 built it" note, "and every write stay undeclared and are never
+  repeated", gets the same pointer.
+- `docs/architecture/offline-sync.md` §1: "A request to the AI provider (`/query:ask`,
+  `/items:duplicates`) is not declared and, like a write, never repeated." A write, and such a
+  request, is sent again after the limiter's refusal only.
+- `packages/sync-engine/README.md`, "Reading": "Nothing else sent through `mutate` is ever repeated:
+  a write is not asked again behind the person's back."
+- No change to `AGENTS.md`, `api-guidelines.md` (its idempotency is relied on, unchanged),
+  `security.md` §9, a use case or the contract. No released specification text states the old rule.
+
+**Tests.**
+
+- `packages/sync-engine/test/engine.test.ts`: a write the limiter refused is sent again and answered;
+  the repeat carries the same body, `Idempotency-Key` and `If-Match`; a 429 with each of the five use
+  cases' codes is thrown after one call; the sign-in level and a request without a bearer are thrown
+  at once; a 503 is thrown at once; a named wait over 5 s is thrown at once; six refusals are thrown
+  after five waits; three writes keep their order when the first waits; a write stopped during its
+  wait ends at once; a declared read is asked again as before.
+- `packages/sync-engine/test/queue.test.ts`: with a queue attached, a write the limiter refused is
+  sent again directly and never queued.
+- The walk `whiteboardimport`: a confirmation the limiter refused goes through by itself with
+  nothing pressed and nothing on screen; one refused with a use case's 429 says its sentence at
+  once; a confirmation refused past the rule offers *Try again*.
+
+**Open.**
+
+- 40 and 60 hubs were modelled, not run. The model, a worst case, still refuses a write 1 s after a
+  heavy second load in 37 to 52 % of runs there. Holding back the engine's read retries while a write
+  waits removed those in the model; it is the measured next step if workspaces of 40 to 60 hubs need
+  it, and fewer reads per page load (D-40's follow-up) is the remedy for the cause.
+- A queued change refused at `:push` stays queued until the next trigger (a new change or a
+  reconnect), as before; how often that happens after a reconnect was not measured.
+- The bytes of an upload (`transfer`) were not looked at under the limiter: with filesystem storage
+  `PUT /media/{id}:content` carries no bearer and counts against the address's bucket of 60.
+- A refusal by the load shedder (503, `capacity.shed`) is also answered before any work, and stays
+  thrown at once: it is not part of this decision.
+- Single mode, the installed apps and two browser tabs were not run.
