@@ -742,7 +742,7 @@ for (const width of [1280, 390]) {
     page.on('framenavigated', (frame) => frame === page.mainFrame() && passed.push(new URL(frame.url()).pathname));
     await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
     await page.getByRole('button', { name: 'More on this board' }).click();
-    await page.getByRole('menuitem', { name: 'Put in the trash' }).click();
+    await page.getByRole('menuitem', { name: 'Move to the trash' }).click();
     await page.getByText('“Retro” is in the trash.').first().waitFor({ timeout: 10_000 });
     await page.waitForURL(`**/hubs/${HUB.id}/contents?kind=whiteboards`, { timeout: 10_000 });
     await page.getByRole('heading', { name: 'All contents' }).first().waitFor({ timeout: 10_000 });

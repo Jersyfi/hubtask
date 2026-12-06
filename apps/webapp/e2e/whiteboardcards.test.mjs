@@ -1329,7 +1329,7 @@ test('chromium: while a version is looked at, nothing offered acts on the board 
   assert.equal(await pin.count(), 0, 'today\'s comment pin is drawn over the version');
   // d: the board's own verbs wait, with their reason.
   await page.getByRole('button', { name: 'More on this board' }).click();
-  for (const name of ['Rename', 'Put in the trash']) assert.equal(await page.getByRole('menuitem', { name }).getAttribute('aria-disabled'), 'true', `${name} is offered on a version looked at`);
+  for (const name of ['Rename', 'Move to the trash']) assert.equal(await page.getByRole('menuitem', { name }).getAttribute('aria-disabled'), 'true', `${name} is offered on a version looked at`);
   await page.getByText('Back to now to change the whiteboard.').first().waitFor({ state: 'attached', timeout: 5_000 });
   await page.keyboard.press('Escape');
   // b: the export pane says what a picture holds; what the server builds from the live board waits.

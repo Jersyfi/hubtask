@@ -133,7 +133,7 @@ test('a full space opens on its home page: the path on top, the title once, the 
     const reading = page.locator('[data-page-reading]');
     await reading.getByLabel('Title').waitFor({ timeout: 10_000 });
     assert.equal(await head.getByLabel('Title').count(), 0, 'the top row holds only the path and the people');
-    assert.equal(await page.getByRole('button', { name: 'Put in the trash' }).count(), 0, 'the trash is not a button in the head');
+    assert.equal(await page.getByRole('button', { name: 'Move to the trash' }).count(), 0, 'the trash is not a button in the head');
     await reading.locator('[data-trust-line]').waitFor();
     // From 1240 px the comments stand beside the reading column, writing at their foot.
     const margin = page.locator('[data-page-margin]');
@@ -147,7 +147,7 @@ test('a full space opens on its home page: the path on top, the title once, the 
     // The filters wait behind one control.
     assert.equal(await page.getByLabel('Only pages I wrote').count(), 0);
     await head.getByRole('button', { name: 'More for this page' }).click();
-    await page.getByRole('menuitem', { name: 'Put in the trash' }).waitFor();
+    await page.getByRole('menuitem', { name: 'Move to the trash' }).waitFor();
     assert.deepEqual(failures, []);
     await close();
   } finally {
@@ -196,7 +196,7 @@ for (const width of [1280, 390]) {
         await head.getByRole('button', { name: 'More for this page' }).click({ timeout: 15_000 });
         const passed = [];
         page.on('framenavigated', (frame) => frame === page.mainFrame() && passed.push(new URL(frame.url()).pathname));
-        await page.getByRole('menuitem', { name: 'Put in the trash' }).click();
+        await page.getByRole('menuitem', { name: 'Move to the trash' }).click();
         await page.getByText('1 page went into the trash.').first().waitFor({ timeout: 10_000 });
         await page.waitForURL(`**/hubs/${HUB.id}/contents?kind=pages`, { timeout: 10_000 });
         await page.getByRole('heading', { name: 'All contents' }).first().waitFor({ timeout: 10_000 });
