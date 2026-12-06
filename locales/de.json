@@ -7234,7 +7234,7 @@
   "app.retention.write_note": "Eine neue Regel wird ausgeschaltet geschrieben und dir zuerst gezeigt. Sie wirkt auf nichts, bis du sie einschaltest.",
   "app.retention.kind": "Worauf sie sich bezieht",
   "app.retention.choose_kind": "Wählen",
-  "app.retention.kind_not_swept": "Diese Installation nennt diese Datenklasse, aber keine Regel wirkt auf sie, darum würde eine Regel dafür abgelehnt.",
+  "app.retention.kind_not_swept": "Diese Installation nennt diese Datenklasse, kann aber nicht auf sie wirken, darum würde eine Regel dafür abgelehnt.",
   "app.retention.kind.COMPLETED_ITEM": "Erledigte Aufgaben, Arbeitspakete und Aktivitäten",
   "app.retention.kind.OPEN_ITEM_STALE": "Offene Arbeit, die lange niemand geändert hat",
   "app.retention.kind.ARCHIVED_ITEM": "Archivierte Arbeit",

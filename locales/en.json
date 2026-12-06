@@ -7234,7 +7234,7 @@
   "app.retention.write_note": "A new rule is written switched off and shown to you first. It acts on nothing until you switch it on.",
   "app.retention.kind": "What it applies to",
   "app.retention.choose_kind": "Choose",
-  "app.retention.kind_not_swept": "This installation names that class of data but no rule acts on it, so a rule for it would be refused.",
+  "app.retention.kind_not_swept": "This installation names that class of data but cannot act on it, so a rule for it would be refused.",
   "app.retention.kind.COMPLETED_ITEM": "Completed tasks, work packages and activities",
   "app.retention.kind.OPEN_ITEM_STALE": "Open work nobody has changed for a long time",
   "app.retention.kind.ARCHIVED_ITEM": "Archived work",

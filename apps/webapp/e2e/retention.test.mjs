@@ -165,6 +165,7 @@ test('chromium: the rules and the form name each class of data in words', async 
     const kinds = [
       { data_kind: 'COMPLETED_ITEM', anchor: 'completed_at', actions: ['ARCHIVE', 'TRASH', 'NOTIFY_ONLY'] },
       { data_kind: 'AI_SUGGESTION', anchor: 'created_at', actions: ['HARD_DELETE'] },
+      { data_kind: 'AUDIT', anchor: 'created_at', actions: [] },
     ];
     const policies = [{
       id: '01a0e2e0-0000-7000-8000-0000000003b1', scope: { kind: 'TENANT' }, data_kind: 'AI_SUGGESTION',
@@ -177,6 +178,10 @@ test('chromium: the rules and the form name each class of data in words', async 
     const options = await page.getByRole('dialog', { name: 'Write a rule' }).getByLabel('What it applies to').locator('option').allTextContents();
     assert.ok(options.includes('Completed tasks, work packages and activities'), options.join(' | '));
     assert.ok(options.includes('AI suggestions'), options.join(' | '));
+    // A class the installation names but has no act for: the form says why a rule would be refused.
+    const form = page.getByRole('dialog', { name: 'Write a rule' });
+    await form.getByLabel('What it applies to').selectOption({ label: 'The audit trail' });
+    await form.getByText('This installation names that class of data but cannot act on it, so a rule for it would be refused.', { exact: true }).waitFor();
     for (const key of ['AI_SUGGESTION', 'COMPLETED_ITEM']) assert.ok(!text.includes(key), `${key} is on the screen`);
     assert.deepEqual(failures, []);
     await close();
