@@ -42,6 +42,14 @@ export interface Colours {
   edge?: string;
   /** A card's edge (`border.default`); the line where it is not given. */
   border?: string;
+  /** A page's or a board's colours (`product.pages`, `product.whiteboards`): its card's band, tile and glyph. */
+  product?: (kind: 'PAGE' | 'WHITEBOARD') => { surface: string; ink: string };
+  /** An entry card's band (`accent.primary`); the line where it is not given. */
+  accent?: string;
+  /** The person on an entry card: the circle (`accent.primary-subtle`) and the initials (`text.brand`). */
+  person?: { surface: string; ink: string };
+  /** A card's quiet words, its key and a board's count (`text.subtle`); the line where it is not given. */
+  subtle?: string;
   /** A file card's field above its name (`bg.recess`), its kind's mark (`bg.emphasis`) and the mark's words (`text.inverse`). */
   recess?: string;
   emphasis?: string;
@@ -57,8 +65,22 @@ export const FRAME_FILL_OPACITY = 0.6;
 /** The weights the words were measured at (`specification-client.md` §4.2), written so a picture draws them so. */
 export interface Weights { text: string; bold: string }
 
-/** What a card shows in a picture: the entry as the reader sees it. */
-export interface CardWords { title: string; key?: string | null; completed?: boolean }
+/** What a card shows in a picture: what it names as the reader sees it, its data and none of its controls. */
+export interface CardWords {
+  title: string;
+  key?: string | null;
+  completed?: boolean;
+  /** What the card names; an entry where it is not given. */
+  kind?: 'ENTRY' | 'PAGE' | 'WHITEBOARD';
+  /** A page's own icon, a character; the pages' glyph where it has none. */
+  icon?: string | null;
+  /** A board's count of objects, in words ("38 objects"). */
+  count?: string;
+  /** The initials of the person an entry is on. */
+  person?: string;
+  /** An entry's status in the words of its workflow, in its tone's colours. */
+  status?: { label: string; bg: string; fg: string; border?: string };
+}
 
 /** An icon drawn into a picture: its elements in a 24 box, its side and air in board units, its stroke. */
 export interface Glyph { inner: string; side: number; air: number; stroke: number }
@@ -79,8 +101,11 @@ export interface PictureOptions {
   media?: (mediaId: string) => { href?: string; name?: string; page?: string; mark?: string; line?: string } | undefined;
   /** The first name of a note's maker, drawn at its foot as the screen draws it; none where it is not given. */
   maker?: (e: Element) => string;
-  /** The frame's glyph before its name: the icon's elements in a 24 box, its side and air in board units, its stroke. */
-  glyph?: Glyph;
+  /**
+   * The glyphs drawn as the screen draws them: a frame's before its name, and a page's and a board's
+   * card on its tile - the icon's elements in a 24 box, its side and air in board units, its stroke.
+   */
+  glyphs?: { frame?: Glyph; page?: Glyph; board?: Glyph };
   /**
    * The word for the foot of an object whose words are covered for the reader ("Covered"); none
    * where they are not. Such an object is drawn as the screen draws it (§4.7, §10.2): a bar per
@@ -151,6 +176,16 @@ function words(text: string, x: number, y: number, width: number, size: number, 
     .join('');
 }
 
+/** The tile a page's or a board's card draws its icon on, and the icon's side, in board units (`--sp-300`, `--fs-100`). */
+const CARD_TILE = 24;
+const CARD_GLYPH = 14;
+
+/** A line of words cut to a width with an ellipsis where it runs past it. */
+const cut = (text: string, width: number, size: number, most: number): string[] => {
+  const rows = lines(text, width, size);
+  return rows.length > most ? [...rows.slice(0, most - 1), `${rows[most - 1]}…`] : rows;
+};
+
 /** Counts characters, for a picture made where nothing measures. */
 const COUNTED: Measurer = { epoch: 0, width: (text, font) => [...text].length * font.size * (font.bold ? 0.6 : 0.55) };
 
@@ -217,6 +252,48 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
     return ` stroke-width="${n1(width ?? options.widths[look.width])}"${dash}`;
   };
   /** A glyph whose middle stands at `side / 3` above the baseline `y`, as the screen's `CoverMark` places it. */
+  /** A glyph centred on a point, in its own ink, as `DrawnIcon` draws it on the board. */
+  const glyphCentred = (glyph: Glyph, x: number, y: number, ink: string) =>
+    `<svg x="${n1(x - CARD_GLYPH / 2)}" y="${n1(y - CARD_GLYPH / 2)}" width="${CARD_GLYPH}" height="${CARD_GLYPH}" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${n1(glyph.stroke)}" stroke-linecap="round" stroke-linejoin="round">${glyph.inner}</svg>`;
+  /** A card's data as the board draws it (`render/Card.svelte`); its open mark, the tick's empty box and its press areas left out. */
+  const cardOf = (e: Element, shown: CardWords): string => {
+    const out: string[] = [];
+    const bold = options.weights ? ` font-weight="${escape(options.weights.bold)}"` : ' font-weight="600"';
+    const subtle = colours.subtle ?? colours.line;
+    if (shown.kind === 'PAGE' || shown.kind === 'WHITEBOARD') {
+      const tone = colours.product?.(shown.kind) ?? { surface: colours.surface, ink: colours.line };
+      out.push(`<rect x="${n1(e.x)}" y="${n1(e.y)}" width="${n1(e.width)}" height="3" fill="${tone.ink}"/>`);
+      out.push(`<rect x="${n1(e.x + 12)}" y="${n1(e.y + 14)}" width="${CARD_TILE}" height="${CARD_TILE}" rx="4" fill="${tone.surface}"/>`);
+      const glyph = shown.kind === 'PAGE' ? options.glyphs?.page : options.glyphs?.board;
+      if (shown.kind === 'PAGE' && shown.icon) out.push(`<text x="${n1(e.x + 12 + CARD_TILE / 2)}" y="${n1(e.y + 14 + CARD_TILE / 2 + 5)}" font-size="${CARD_GLYPH}" text-anchor="middle">${escape(shown.icon)}</text>`);
+      else if (glyph) out.push(glyphCentred(glyph, e.x + 12 + CARD_TILE / 2, e.y + 14 + CARD_TILE / 2, tone.ink));
+      const title = cut(shown.title, e.width - 24 - CARD_TILE - 12 - CARD_GLYPH - 8, 14, 1)[0] ?? '';
+      out.push(`<text x="${n1(e.x + 20 + CARD_TILE)}" y="${n1(e.y + 31)}" font-size="14"${bold} fill="${colours.ink}">${escape(title)}</text>`);
+      if (shown.kind === 'WHITEBOARD' && shown.count) out.push(`<text x="${n1(e.x + 20 + CARD_TILE)}" y="${n1(e.y + 56)}" font-size="12" fill="${subtle}">${escape(shown.count)}</text>`);
+      return out.join('');
+    }
+    out.push(`<rect x="${n1(e.x)}" y="${n1(e.y)}" width="${n1(e.width)}" height="3" fill="${colours.accent ?? colours.line}"/>`);
+    if (shown.key) out.push(`<text x="${n1(e.x + 12)}" y="${n1(e.y + 24)}" font-size="12" fill="${subtle}">${escape(shown.key)}</text>`);
+    const rows = cut(shown.title, e.width - 36, 14, Math.max(1, Math.floor((e.height - 76) / 18)));
+    const done = shown.completed ? ` text-decoration="line-through"` : '';
+    rows.forEach((row, i) => out.push(`<text x="${n1(e.x + 12)}" y="${n1(e.y + 48 + i * 18)}" font-size="14" fill="${shown.completed ? subtle : colours.ink}"${done}>${escape(row)}</text>`));
+    if (shown.person) {
+      const person = colours.person ?? { surface: colours.surface, ink: colours.ink };
+      out.push(`<circle cx="${n1(e.x + e.width - 22)}" cy="${n1(e.y + 19)}" r="10" fill="${person.surface}" stroke="${colours.surface}"/>`);
+      out.push(`<text x="${n1(e.x + e.width - 22)}" y="${n1(e.y + 22.5)}" font-size="10.5"${bold} fill="${person.ink}" text-anchor="middle">${escape(shown.person)}</text>`);
+    }
+    if (shown.status) {
+      const { label, bg, fg, border } = shown.status;
+      out.push(`<rect x="${n1(e.x + 42)}" y="${n1(e.y + e.height - 33)}" width="${n1(Math.min(e.width - 54, 16 + label.length * 7.5))}" height="20" rx="4" fill="${bg}"${border ? ` stroke="${border}"` : ''}/>`);
+      out.push(`<text x="${n1(e.x + 50)}" y="${n1(e.y + e.height - 19)}" font-size="12"${bold} fill="${fg}">${escape(label)}</text>`);
+    }
+    // A ticked card keeps its tick; the empty box is a control and stays out of the picture.
+    if (shown.completed) {
+      out.push(`<rect x="${n1(e.x + 12)}" y="${n1(e.y + e.height - 34)}" width="22" height="22" rx="4" fill="${colours.paper}" stroke="${colours.ink}"/>`);
+      out.push(`<text x="${n1(e.x + 23)}" y="${n1(e.y + e.height - 17)}" font-size="14" fill="${colours.ink}" text-anchor="middle">✓</text>`);
+    }
+    return out.join('');
+  };
   const glyphAt = (glyph: Glyph, x: number, y: number) =>
     `<svg x="${n1(x)}" y="${n1(y - glyph.side / 3 - glyph.side / 2)}" width="${n1(glyph.side)}" height="${n1(glyph.side)}" viewBox="0 0 24 24" fill="none" stroke="${colours.line}" stroke-width="${n1(glyph.stroke)}" stroke-linecap="round" stroke-linejoin="round">${glyph.inner}</svg>`;
   /** The cover's mark at a board point, with the word after it where `isWorded`. */
@@ -264,7 +341,7 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         // name above in the secondary tone after the frame's glyph.
         parts.push(`<path d="${outlinePath(e)}" fill="${colours.canvas ?? 'none'}"${colours.canvas ? ` fill-opacity="${FRAME_FILL_OPACITY}"` : ''} stroke="${(e.color_token && colours.labelInk?.(e.color_token)) || colours.edge || colours.line}"${lineOf(e)}/>`);
         if (!e.text) break;
-        const glyph = options.glyph;
+        const glyph = options.glyphs?.frame;
         if (glyph) parts.push(glyphAt(glyph, e.x, e.y - 8));
         parts.push(`<text x="${n1(glyph ? e.x + glyph.side + glyph.air : e.x)}" y="${n1(e.y - 8)}" font-size="14"${options.weights ? ` font-weight="${escape(options.weights.bold)}"` : ' font-weight="600"'} fill="${colours.line}" xml:space="preserve">${escape(e.text)}</text>`);
         break;
@@ -303,15 +380,12 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
       }
       case 'CARD': {
         const shown = e.target ? options.card?.(e.target.id) : undefined;
-        parts.push(`<path d="${outlinePath(e)}" fill="${colours.surface}" stroke="${colours.line}"/>`);
-        const head = shown ? [shown.key, shown.completed ? '✓' : ''].filter(Boolean).join(' ') : '';
-        if (head) parts.push(words(head, e.x + 12, e.y + 4, e.width - 24, 12, colours.line));
-        // Only the lines the card holds, the last cut with an ellipsis: no word drawn outside its card.
-        const top = head ? 22 : 8;
-        const most = Math.max(1, Math.floor((e.height - top - 8) / (14 * 1.25)));
-        const rows = lines(shown?.title ?? options.unavailable, e.width - 24, 14);
-        const kept = rows.length > most ? [...rows.slice(0, most - 1), `${rows[most - 1]}…`] : rows;
-        parts.push(words(kept.join('\n'), e.x + 12, e.y + top, e.width - 24, 14, colours.ink));
+        parts.push(`<path d="${outlinePath(e)}" fill="${colours.surface}" stroke="${colours.border ?? colours.line}"/>`);
+        if (!shown) {
+          parts.push(words(lines(options.unavailable, e.width - 24, 14)[0] ?? '', e.x + 12, e.y + 8, e.width - 24, 14, colours.ink));
+          break;
+        }
+        parts.push(cardOf(e, shown));
         break;
       }
       case 'STROKE': {

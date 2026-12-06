@@ -92,7 +92,7 @@ const recordOf = (id, name, size, type = 'image/png') => ({
  * the walk calls `release`; after `refuseSaves` every save is refused as too large. The server's
  * export answers the scene last saved; a file named `GONE` has no record.
  */
-async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900, limits = {} } = {}) {
+async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900, limits = {}, routes } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   const asked = [];
   let refusesSave = false;
@@ -149,6 +149,8 @@ async function open(browser, { elements = ELEMENTS, lost = [], held = [], width 
     }
     return stub(route);
   });
+  // A walk's own answers, asked before the shared ones.
+  if (routes) await routes(page);
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
   const canvas = page.getByRole('application');
   await canvas.waitFor({ timeout: 20_000 });
@@ -271,6 +273,34 @@ test('chromium: an SVG, a PNG and a PDF of the board carry its picture in its ow
   const drawn = await pixelOf(browser, 'image/jpeg', pages[0], [[132 / 964, 532 / 664]]);
   assert.ok(isRed(drawn.at[0]), `the picture is drawn in the PDF: ${drawn.at[0]}`);
   assert.equal(await pane.getByRole('alert').count(), 0, 'nothing said where every picture went in');
+  assert.deepEqual(failures, []);
+});
+
+// decisions.md D-35: a page's and a board's card in a picture are drawn as the board draws them.
+test('chromium: an SVG draws a page\'s card with its glyph and a board\'s with its glyph and how many objects it holds, without the open mark (UC-CNV-03 check 2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const PAGE = '01a0e2e0-0000-7000-8000-00000000e0a2';
+  const OTHER_BOARD = '01a0e2e0-0000-7000-8000-00000000e0a3';
+  const cards = [
+    { id: 'cp', kind: 'CARD', x: 0, y: 0, width: 260, height: 52, target: { kind: 'PAGE', id: PAGE } },
+    { id: 'cb', kind: 'CARD', x: 320, y: 0, width: 260, height: 76, target: { kind: 'WHITEBOARD', id: OTHER_BOARD } },
+  ];
+  const { page, context, failures } = await open(browser, { elements: cards, routes: async (ctx) => {
+    await ctx.route('**/api/v1/references:resolve', (route) => route.fulfill({ json: { data: [
+      { kind: 'PAGE', id: PAGE, anchor: null, available: true, title: 'Team rituals', icon: null, hub_id: HUB.id },
+      { kind: 'WHITEBOARD', id: OTHER_BOARD, anchor: null, available: true, title: 'Roadmap 2027', element_count: 38, hub_id: HUB.id },
+    ] } }));
+  } });
+  t.after(() => context.close());
+  await page.getByRole('application').locator('g.card[data-id="cb"] text.count').filter({ hasText: '38 objects' }).waitFor({ timeout: 10_000 });
+  const pane = await openPane(page);
+  const svg = (await save(page, pane, { what: 'The whole whiteboard', format: 'SVG', scale: '1×', background: 'Light' })).bytes.toString('utf8');
+  assert.match(svg, />Team rituals<\/text>/u);
+  assert.match(svg, />Roadmap 2027<\/text>/u);
+  assert.match(svg, />38 objects<\/text>/u, 'the board\'s card counts its objects');
+  // The pages' and the boards' glyphs on their tiles, as their icons' own elements.
+  assert.equal((svg.match(/<svg x="[\d.-]+" y="[\d.-]+" width="14" height="14" viewBox="0 0 24 24"/gu) ?? []).length, 2, 'a glyph on each card\'s tile');
+  assert.doesNotMatch(svg, /<a[\s>]/u, 'a link in the picture');
   assert.deepEqual(failures, []);
 });
 

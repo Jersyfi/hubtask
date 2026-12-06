@@ -47,6 +47,10 @@ export function pictureColours(theme: 'light' | 'dark' = 'light'): Colours {
     recess: mode.bg.recess,
     emphasis: mode.bg.emphasis,
     inverse: mode.text.inverse,
+    subtle: mode.text.subtle,
+    accent: mode.accent.primary,
+    person: { surface: mode.accent.primarySubtle, ink: mode.text.brand },
+    product: (kind) => (kind === 'PAGE' ? mode.product.pages : mode.product.whiteboards),
     label: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? mode.label[token as LabelName].bg : undefined,
     labelInk: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? mode.label[token as LabelName].fg : undefined,
   };

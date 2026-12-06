@@ -2957,6 +2957,19 @@ case changes: the change meets UC-CNV-03 check 2 as written.
 font, as an emoji text object is today; not tried on other systems. The prototype's status colours
 were approximated; the build takes them from the tokens.
 
+**As J4 built it.** As planned, with these differences. `CardWords.count` is the count in words
+("38 objects", `app.whiteboards.objects`), not a number, since `packages/whiteboard` holds no
+sentence. `PictureOptions.glyph` became `glyphs: { frame, page, board }`. `Colours` gained
+`product`, and, to draw the entry card as the board does, `accent` (its band), `person` (the
+initials' circle and ink) and `subtle` (the key and the count); the status carries its tone's
+`border` too, as the board's lozenge has one. A ticked entry card keeps its ticked box, its words
+struck through; only the empty box stays out. A card the reader cannot see keeps "Not available".
+Tests: `geometry.test.ts`, "a page's, a board's and an entry's card are drawn with their data …";
+the first SVG test asserted the key and the tick as one head, "trv-12 ✓", which the card no longer
+draws, and now asserts the key and the tick apart; the frame glyph's test passes `glyphs.frame`.
+`whiteboardexport`, "an SVG draws a page's card with its glyph and a board's …": failed on the
+build with the old `svg.ts` (no count), passes now.
+
 ## D-36 A web address pasted alone becomes a sticky note
 
 **Decision.** A text that is only a web address, pasted onto the board, became a sticky note with

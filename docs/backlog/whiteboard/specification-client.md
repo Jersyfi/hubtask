@@ -1818,7 +1818,8 @@ a toast would cover its foot): "2 pictures could not be included: photo.jpg, pla
 
 **L-2, as acceptance:** an export holds the pictures, the first page of a PDF's card, the makers'
 names at the foot of the notes, the marker in the colour the screen draws (the label's `fg`, at the
-marker's opacity), frames drawn as the screen draws them (fill and line, not dashed), and the
+marker's opacity), frames drawn as the screen draws them (fill and line, not dashed), cards as
+the board draws them, without their open mark, the tick's empty box and their press areas, and the
 objects in the screen's order (§3.3), pins, votes and handles left out.
 
 ### 9.3 Options

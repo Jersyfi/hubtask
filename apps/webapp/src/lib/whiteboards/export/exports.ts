@@ -8,13 +8,16 @@
  * frame, the selection or every frame, at a scale and on a background kept on the device.
  */
 
-import { tokenLength } from '@hubtask/design-system/components';
+import { values } from '@hubtask/design-system';
+import { lozengeLook, tokenLength } from '@hubtask/design-system/components';
 import { ICONS } from '@hubtask/design-system/icons';
 import {
   PICTURE_MARGIN, ZIP_LIMIT, ZipTooLargeError, bounds, carriedBoard, cellLayout, layoutOf, notesCsv, notesOf, packageEntries, pdfOfPages, runsOf, toSvg, withinFrame, zipStore, type Element, type PackedFile, type PdfPage,
 } from '@hubtask/whiteboard';
 
+import { accounts } from '../../data/accounts.svelte.ts';
 import { manifest } from '../../data/capabilities.svelte.ts';
+import { initialsOf } from '../../data/grants.ts';
 import { media } from '../../data/media.svelte.ts';
 import { BOARD_COLOURS, boardFileName, pictureColours, whiteboards } from '../../data/whiteboards.svelte.ts';
 import { markOf } from '../../files/viewing.ts';
@@ -24,6 +27,7 @@ import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { formatCount } from '../../i18n/number.ts';
 import { platform } from '../../platform/index.ts';
 import { renderProblem } from '../../problem.ts';
+import { cardStatus } from '../cards.ts';
 import { faceWeights, measurer } from '../stage/measure.ts';
 import type { BoardStore } from '../store/BoardStore.svelte.ts';
 import { leftOut } from '../store/cover.ts';
@@ -110,9 +114,10 @@ export function partOf(store: BoardStore, what: What): Element[] {
 
 /**
  * An icon as the screen draws it on the board: the frame's before a frame's name
- * (`render/Frame.svelte`), the cover's `eye-off` at a covered object (`render/CoverMark.svelte`).
+ * (`render/Frame.svelte`) and on a board's card, a page's on its card (`render/Card.svelte`), the
+ * cover's `eye-off` at a covered object (`render/CoverMark.svelte`).
  */
-function glyph(name: 'frame' | 'eye-off', side: '--fs-100' | '--fs-075') {
+function glyph(name: 'frame' | 'eye-off' | 'book-open', side: '--fs-100' | '--fs-075') {
   const attribute = (value: unknown) => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;');
   const inner = (ICONS[name] ?? []).map(([tag, attributes]) => `<${tag} ${Object.entries(attributes).map(([k, v]) => `${k}="${attribute(v)}"`).join(' ')}/>`).join('');
   return { inner, side: tokenLength(side), air: tokenLength('--sp-050'), stroke: tokenLength('--bw-ring') };
@@ -139,9 +144,10 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
   // The board a picture carries is the one it shows: a version looked at, else the live document.
   const drawn = store.looking ? store.elements : store.model.scene();
   const board = carries ? carriedBoard(store.board.title, new Date().toISOString(), leftOut(drawn.filter((e) => ids.has(e.id)), store.covered)) : undefined;
+  const theme = choice.background === 'dark' ? 'dark' : 'light';
   return toSvg(part, {
     title: store.board.title,
-    colours: pictureColours(choice.background === 'dark' ? 'dark' : 'light'),
+    colours: pictureColours(theme),
     isPaperless: choice.background === 'none',
     scale: choice.scale,
     ...(weights ? { weights } : {}),
@@ -157,7 +163,7 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
     },
     // A covered note is drawn as on this person's screen: without its maker's name (§10.2).
     maker: (e) => (store.covered.has(e.id) ? '' : store.makerName(e)),
-    glyph: glyph('frame', '--fs-100'),
+    glyphs: { frame: glyph('frame', '--fs-100'), page: glyph('book-open', '--fs-100'), board: glyph('frame', '--fs-100') },
     covered: (e) => (store.covered.has(e.id) ? t('app.whiteboards.covered') : undefined),
     coverGlyph: glyph('eye-off', '--fs-075'),
     // The screen's lines (`specification-client.md` §4.6): laid out by the measurer the board draws with.
@@ -167,9 +173,24 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
     ...(fonts ? { fonts } : {}),
     // The lines' widths the board draws (`layout.line.*`), read from the page's tokens.
     widths: { THIN: tokenLength('--layout-line-thin'), MEDIUM: tokenLength('--layout-line-medium'), THICK: tokenLength('--layout-line-thick') },
+    // A card as the screen draws it, at the moment of the picture: what it names, with its count, person and status.
     card: (id) => {
       const target = store.cards.get(id.toLowerCase());
-      return target?.available ? { title: target.title ?? '', key: target.key ?? null, completed: target.completed ?? false } : undefined;
+      if (!target?.available) return undefined;
+      const kind: 'ENTRY' | 'PAGE' | 'WHITEBOARD' = target.kind === 'PAGE' || target.kind === 'WHITEBOARD' ? target.kind : 'ENTRY';
+      const words = { title: target.title ?? '', key: target.key ?? null, completed: target.completed ?? false, kind };
+      if (kind === 'PAGE') return { ...words, icon: target.icon ?? null };
+      if (kind === 'WHITEBOARD') return { ...words, count: t('app.whiteboards.objects', { count: String(target.element_count ?? 0) }) };
+      const status = cardStatus(target, t);
+      // The board draws the category's tone, and a tone with no status colours as neutral.
+      const tones = values[theme].status;
+      const look = lozengeLook('category', status.state).tone;
+      const tone = look in tones ? tones[look as keyof typeof tones] : tones.neutral;
+      return {
+        ...words,
+        ...(target.assignee_id ? { person: initialsOf(accounts.nameOf(target.assignee_id) ?? '') } : {}),
+        status: { label: status.label, bg: tone.surface, fg: tone.text, border: tone.border },
+      };
     },
     ...(board ? { board } : {}),
   });

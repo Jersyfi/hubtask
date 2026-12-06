@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CONNECTOR_REACH, connectorPath, connectorPoints, culled, ends, fit, hit, layoutOf, toSvg, withinFrame, wordsBox, wordsTop, zoomAt, type Element, type Measurer } from '../src/index.ts';
+import { type CardWords, CONNECTOR_REACH, connectorPath, connectorPoints, culled, ends, fit, hit, layoutOf, toSvg, withinFrame, wordsBox, wordsTop, zoomAt, type Element, type Measurer } from '../src/index.ts';
 
 const a: Element = { id: 'a', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100 };
 const b: Element = { id: 'b', kind: 'SHAPE', x: 300, y: 0, width: 100, height: 100 };
@@ -72,7 +72,8 @@ test('a board, a frame or a selection is drawn as an SVG document with its words
   assert.match(svg, />Fish &amp; <\/tspan><\/text>.*>&lt;chips&gt;</, 'each line is its own text, its runs spans');
   assert.match(svg, /fill="amber-colour"/);
   assert.match(svg, /Book the train/);
-  assert.match(svg, /trv-12 ✓/);
+  assert.match(svg, />trv-12</, 'the key');
+  assert.match(svg, />✓</, 'a ticked card keeps its tick');
   // One marker per head kind and colour, the same the board draws (specification-client.md §6.3).
   assert.match(svg, /marker-end="url\(#wb-head-arrow-ink\)"/);
   assert.match(svg, /<marker id="wb-head-arrow-ink" [^>]*orient="auto-start-reverse"/);
@@ -234,7 +235,7 @@ test('the export holds what the screen draws (L-2): frames filled and solid unde
     colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', canvas: 'canvas', edge: 'edge', border: 'border', recess: 'recess', emphasis: 'emphasis', inverse: 'inverse', label: (token) => `${token}-bg`, labelInk: (token) => `${token}-fg` },
     maker: (e) => (e.id === 'n' ? 'Jana' : ''),
     media: (id) => (id === 'm1' ? { href: 'data:image/jpeg;base64,/9j/' } : { name: 'plan.pdf', page: 'data:image/png;base64,iVBO', mark: 'PDF', line: '3 pages · 1 MB' }),
-    glyph: { inner: '<rect x="3" y="3" width="18" height="18"/>', side: 14, air: 4, stroke: 2 },
+    glyphs: { frame: { inner: '<rect x="3" y="3" width="18" height="18"/>', side: 14, air: 4, stroke: 2 } },
   });
   assert.ok(svg.indexOf('fill="canvas"') < svg.indexOf('Idee'), 'a frame listed after what it holds is drawn under it, as on the screen');
   assert.match(svg, /<path d="[^"]+" fill="canvas" fill-opacity="0.6" stroke="edge" stroke-width="1.5"\/>/u, 'a frame filled, its edge solid');
@@ -271,6 +272,50 @@ test('the export carries its board, its faces, its scale and, on request, no pap
   assert.match(svg, /<rect x="0" y="0" width="100" height="50" fill="paper"\/>/u);
   assert.match(svg, /<tspan x="[\d.]+" textLength="[\d.]+" font-weight="600">fett<\/tspan>/u, 'a bold run held to its measured width');
   assert.doesNotMatch(toSvg([note], { ...options, isPaperless: true }), /fill="paper"/u, 'no paper behind a transparent picture');
+});
+
+// decisions.md D-35: a card in a picture is drawn as the board draws it, without its controls.
+test('a page\'s, a board\'s and an entry\'s card are drawn with their data as on the screen, and no open mark (UC-CNV-03 check 2)', () => {
+  const glyph = (name: string) => ({ inner: `<path d="${name}"/>`, side: 14, air: 4, stroke: 2 });
+  const cards: Element[] = [
+    { id: 'p', kind: 'CARD', x: 0, y: 0, width: 260, height: 52, target: { kind: 'PAGE', id: 'page' } },
+    { id: 'q', kind: 'CARD', x: 0, y: 60, width: 260, height: 52, target: { kind: 'PAGE', id: 'emoji' } },
+    { id: 'b', kind: 'CARD', x: 0, y: 120, width: 260, height: 76, target: { kind: 'WHITEBOARD', id: 'board' } },
+    { id: 'e', kind: 'CARD', x: 0, y: 220, width: 260, height: 112, target: { kind: 'ENTRY', id: 'entry' } },
+  ];
+  const shown: Record<string, CardWords> = {
+    page: { kind: 'PAGE', title: 'Team rituals', icon: null },
+    emoji: { kind: 'PAGE', title: 'Handbook', icon: '📘' },
+    board: { kind: 'WHITEBOARD', title: 'Roadmap 2027', count: '38 objects' },
+    entry: { kind: 'ENTRY', title: 'Offline orders', key: 'TAMA-10', person: 'MN', status: { label: 'In progress', bg: 'info-bg', fg: 'info-fg', border: 'info-border' } },
+  };
+  const svg = toSvg(cards, {
+    title: 't', unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
+    colours: {
+      paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => undefined, accent: 'accent', subtle: 'subtle',
+      person: { surface: 'person-bg', ink: 'person-fg' },
+      product: (kind) => (kind === 'PAGE' ? { surface: 'pages-bg', ink: 'pages-ink' } : { surface: 'boards-bg', ink: 'boards-ink' }),
+    },
+    glyphs: { page: glyph('book-open'), board: glyph('frame'), frame: glyph('frame-name') },
+    card: (id) => shown[id],
+  });
+  // A page's card: its band and tile in the pages' colours, the pages' glyph or its own icon, its title.
+  assert.match(svg, /<rect x="0" y="0" width="260" height="3" fill="pages-ink"\/>/u);
+  assert.match(svg, /<rect x="12" y="14" width="24" height="24" rx="4" fill="pages-bg"\/>/u);
+  assert.match(svg, /stroke="pages-ink"[^>]*><path d="book-open"\/><\/svg>/u);
+  assert.match(svg, />📘<\/text>/u);
+  assert.match(svg, /font-weight="600" fill="ink">Team rituals</u);
+  // A board's card: its glyph in the boards' ink and how many objects it holds.
+  assert.match(svg, /stroke="boards-ink"[^>]*><path d="frame"\/><\/svg>/u);
+  assert.match(svg, /fill="subtle">38 objects</u);
+  // An entry's card: its key, the person's initials and the status as a lozenge in its tone.
+  assert.match(svg, /fill="subtle">TAMA-10</u);
+  assert.match(svg, /<circle cx="238" cy="239" r="10" fill="person-bg"/u);
+  assert.match(svg, /fill="person-fg" text-anchor="middle">MN</u);
+  assert.match(svg, /<rect x="42" y="299" width="[\d.]+" height="20" rx="4" fill="info-bg" stroke="info-border"\/>/u);
+  assert.match(svg, /fill="info-fg">In progress</u);
+  // No control: no link, no open mark's glyph, no empty tick box.
+  assert.doesNotMatch(svg, /<a[\s>]|external-link|width="22" height="22"/u);
 });
 
 test('a card\'s words in the export stay inside the card, the last line cut with an ellipsis', () => {
