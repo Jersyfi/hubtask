@@ -58,6 +58,8 @@ test('chromium: the trash counts down to the day the automatic removal may take 
   await page.getByText(entry.title).first().waitFor({ timeout: 15_000 });
   await page.getByText('Days left before it is deleted permanently: 80.').waitFor({ timeout: 5_000 });
   assert.equal(await page.getByText('Days left before it is deleted permanently: 20.').count(), 0, 'the trash counted from the period alone');
+  // The column of days to come is headed as a time to come, not as something done.
+  assert.equal(await page.getByRole('columnheader', { name: 'When it is deleted permanently' }).count(), 1);
 });
 
 test('chromium: a deletion a legal hold keeps says so, and counts no days', async (t) => {

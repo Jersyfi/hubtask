@@ -259,7 +259,7 @@
     { id: 'kept', label: t('app.trash.column_kept'), priority: 3 },
   ]);
 
-  /** Delete for good is destructive, so it lives in the row's ⋯ only (PS-6). */
+  /** Delete permanently is destructive, so it lives in the row's ⋯ only (PS-6). */
   function rowMenu(row: TrashEntry): DataRowMenu {
     return {
       label: t('app.page.more_for', { name: row.title }),

@@ -7182,7 +7182,7 @@
   "app.trash.search": "Search the trash",
   "app.trash.column_title": "Deleted",
   "app.trash.column_deleted": "When and by whom",
-  "app.trash.column_kept": "Deleted permanently",
+  "app.trash.column_kept": "When it is deleted permanently",
   "app.trash.more": "More for the trash",
   "app.trash.filtered_title": "Nothing in the trash matches",
   "app.retention.title": "Retention and holds",

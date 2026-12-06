@@ -7182,7 +7182,7 @@
   "app.trash.search": "Papierkorb durchsuchen",
   "app.trash.column_title": "Gelöscht",
   "app.trash.column_deleted": "Wann und von wem",
-  "app.trash.column_kept": "Endgültig gelöscht",
+  "app.trash.column_kept": "Wann es endgültig weg ist",
   "app.trash.more": "Mehr zum Papierkorb",
   "app.trash.filtered_title": "Nichts im Papierkorb passt",
   "app.retention.title": "Aufbewahrung und Sperren",
