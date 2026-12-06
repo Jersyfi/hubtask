@@ -1882,7 +1882,11 @@ export class SyncEngine {
         }
       }
       // Awaited only for the limiter's refusal: any other failure is published in this turn.
-      const again = error.status === 429 ? await this.#asksAgain(error, entry, refusals + 1) : 'no';
+      const again = error.status === 429 ? await this.#asksAgain(error, entry, refusals + 1, session) : 'no';
+      if (again === 'ended') {
+        this.#publish(entry, { status: 'failed', error: sessionEnded(session) });
+        return;
+      }
       if (again === 'asked') return this.#read(request, entry, refusals + 1, session);
       if (again === 'unheard') {
         // The refusal would greet the next screen without a question asked; it asks instead.
@@ -1905,14 +1909,22 @@ export class SyncEngine {
    * and only while a screen listens or a `refresh` awaits it - before and after the wait. Nothing is published meanwhile,
    * so the screen keeps `loading` or its data. A longer wait is the screen's to say, so the read
    * fails at once with it, listened to or not. A screen that closed during the wait leaves the read
-   * `unheard`; any other refusal nobody listens to is `unshown`.
+   * `unheard`; any other refusal nobody listens to is `unshown`. The end of `session` ends the
+   * wait at once, as `ended`.
    */
-  async #asksAgain<T>(error: TransportError, entry: ResourceEntry<T>, refusals: number): Promise<'asked' | 'unheard' | 'unshown' | 'no'> {
+  async #asksAgain<T>(
+    error: TransportError, entry: ResourceEntry<T>, refusals: number, session: AbortSignal,
+  ): Promise<'asked' | 'unheard' | 'unshown' | 'ended' | 'no'> {
     const named = askAgainAfter(error, refusals);
     if (named === undefined) return 'no';
     const listened = () => entry.listeners.size > 0 || (entry.awaited ?? 0) > 0;
     if (!listened()) return 'unshown';
-    await this.#wait(named * (1 + this.#random()));
+    try {
+      await this.#untilStopped(() => this.#wait(named * (1 + this.#random())), session);
+    } catch (cause) {
+      if (session.aborted) return 'ended';
+      throw cause;
+    }
     return listened() ? 'asked' : 'unheard';
   }
 

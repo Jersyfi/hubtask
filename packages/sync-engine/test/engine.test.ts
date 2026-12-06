@@ -1259,6 +1259,22 @@ test('a resource read awaited at reset is not asked again under the next session
   assert.ok(state.status === 'failed' && ended(state.error));
 });
 
+test('a resource read awaited at reset ends at once, not when its wait ends', { timeout: 2_000 }, async () => {
+  const transport = new FakeTransport().answerEach(ME.path, [limited(1_000), { id: 'bob' }]);
+  const { engine, release, sent } = signedIn(transport);
+
+  const read = engine.refresh<{ id: string }>(ME);
+  await settle();
+  void engine.reset();
+  // The wait is never released before the read is looked at.
+  const state = await Promise.race([read, settle(30).then(() => undefined)]);
+  release();
+
+  assert.ok(state, 'the read ended before its wait did');
+  assert.ok(state.status === 'failed' && ended(state.error));
+  assert.deepEqual(sent(), [[ME.path, 'alice']]);
+});
+
 test('a write whose exchange ends after reset is not sent again under the next session\'s token', { timeout: 2_000 }, async () => {
   const transport = new FakeTransport().failOnce('/items/i1', new TransportError('problem', { status: 401, code: 'unauthenticated' })).answer('/items/i1', {});
   const session = { token: 'alice' as string | undefined };
