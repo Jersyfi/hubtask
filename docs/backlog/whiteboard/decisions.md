@@ -578,8 +578,8 @@ first. Both now take one rule, `mentionWord` in `whiteboards.ts`: the reader's a
 stored name, else `app.people.unnamed` (`whiteboards.test.ts`; the home and the pane word one body
 alike). That the composer and the reply store an empty name was not walked; `whiteboardcards`, "a
 person this device cannot name, chosen into a new comment or a reply, is stored as @ alone …", now
-chooses a person whose account read fails on the network and asserts `[@](hubtask:person/<id>)` in
-both sent bodies.
+chooses a person whose account read fails on the network and asserts in both sent bodies a link
+labelled `@` alone to `hubtask:person/<id>`.
 
 ## D-10 Design-system components changed inside this concept
 
