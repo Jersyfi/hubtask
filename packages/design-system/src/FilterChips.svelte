@@ -147,7 +147,8 @@
   .chips[data-size='sm'] { gap: var(--sp-050); }
   /* One line that scrolls: the chips keep their width, and a focused chip scrolls into view. Its
      focus ring is inset, so the scrolling box clips none of it. */
-  .chips[data-one-line] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  /* The product's one thin scrollbar stays (scrollbar.css): a mouse without a sideways wheel drags it. */
+  .chips[data-one-line] { flex-wrap: nowrap; overflow-x: auto; }
   .chips[data-one-line] .chip { flex: none; }
 
   /* A pill as tall as the scale's control of its size, so a row of chips lines up with the fields

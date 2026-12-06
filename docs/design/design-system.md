@@ -270,7 +270,8 @@ scale's control height for its size, its own border the edge focus turns into th
 chosen, it carries a tick before its label as well as the accent's subtle surface (rule 3); a
 template's emoji is a `mark` before the label, drawn and never heard; a count stands after the
 label; unavailable, it is dashed and says why in a bubble. A row above a phone's results keeps one
-line and scrolls sideways (`isOneLine`). **Two to five short answers are a `SegmentedControl`; more,
+line and scrolls sideways (`isOneLine`), with the product's thin scrollbar, so a mouse reaches its end
+too. **Two to five short answers are a `SegmentedControl`; more,
 a row that wraps or answers with counts are `FilterChips`; a list a person scrolls is a `Select` or
 a `MultiSelect`.**
 
