@@ -1824,11 +1824,11 @@ export class BoardStore {
    * The warning as the object stands: gone, with *Put back*; back without the words typed, with
    * *Add my words*. Raised again beside a refusal, it is not said again: the refusal is the news.
    */
-  #offerBack(offer: Offer, state: 'gone' | 'back', isQuiet = false): void {
+  #offerBack(offer: Offer, state: 'gone' | 'back', isUnsaid = false): void {
     this.#closeOffer();
     const said = state === 'gone'
-      ? toast.show({ text: t('app.whiteboards.editing_gone'), tone: 'warning', isQuiet, action: { label: t('app.whiteboards.editing_put_back'), run: () => this.#putBack(offer) } })
-      : toast.show({ text: t(backCode(offer.kept.kind)), tone: 'warning', isQuiet, action: { label: t('app.whiteboards.editing_add_words'), run: () => this.#putBack(offer) } });
+      ? toast.show({ text: t('app.whiteboards.editing_gone'), tone: 'warning', isUnsaid, action: { label: t('app.whiteboards.editing_put_back'), run: () => this.#putBack(offer) } })
+      : toast.show({ text: t(backCode(offer.kept.kind)), tone: 'warning', isUnsaid, action: { label: t('app.whiteboards.editing_add_words'), run: () => this.#putBack(offer) } });
     this.#goneOffer = { offer, said, state };
   }
 

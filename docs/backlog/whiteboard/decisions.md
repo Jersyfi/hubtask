@@ -2222,7 +2222,7 @@ opened with, as stored or as read, only the rest goes after them (`typedBeyond`)
 was typed in the middle, the whole field, as before; where only whitespace was typed beyond them,
 nothing, and the offer closes. The bound counts what is written. The refusals were never heard: the
 refusal's toast and the warning raised again were said in one tick, and the announcer keeps the
-last. The warning raised again for a refusal is now shown without being said (a toast's `isQuiet`),
+last. The warning raised again for a refusal is now shown without being said (a toast's `isUnsaid`),
 so "Back to now to change the whiteboard." and the bound's refusal reach the live region; while
 connecting the wait note is the only news. The bound's sentence told the person to cut another
 person's words, and the warning that would add hers runs out after 8 s, long before such a note is

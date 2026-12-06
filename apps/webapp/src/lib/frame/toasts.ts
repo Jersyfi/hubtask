@@ -50,7 +50,7 @@ export interface ToastSpec {
    * Shown and not said: a message raised again beside a sentence that is the news. The announcer
    * keeps only the last sentence said in one tick, so saying both would lose one of them.
    */
-  readonly isQuiet?: boolean;
+  readonly isUnsaid?: boolean;
 }
 
 export interface ToastEntry extends ToastSpec {
