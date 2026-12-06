@@ -130,6 +130,48 @@ test('undo takes back only this device\'s changes, never another participant\'s'
   assert.equal(history.undo(), false);
 });
 
+test('a step undone by name goes alone, later steps stay, and redo brings both back', () => {
+  const [anna, bert] = pair();
+  const history = anna.history();
+  const before = history.size;
+  history.stopCapturing();
+  anna.add(sticky('imported'));
+  anna.add(sticky('also', 300));
+  history.stopCapturing();
+  const put = history.mark(before);
+  assert.ok(put, 'the put added a step');
+  anna.add(sticky('mine', 600));
+  history.stopCapturing();
+  anna.update('mine', { text: 'typed words' });
+  history.stopCapturing();
+
+  assert.equal(history.undoStep(put), true);
+  assert.deepEqual(bert.elements().map((e) => e.id), ['mine'], 'everyone sees the put gone');
+  assert.equal(anna.get('mine')?.text, 'typed words', 'the later words stay');
+  assert.equal(history.holds(put), false);
+  assert.equal(history.undoStep(put), false, 'a step undone is not undone again');
+
+  // Ctrl+Z goes on with the newest step that is left: the typed words.
+  assert.equal(history.undo(), true);
+  assert.equal(anna.get('mine')?.text, 'mine');
+  assert.equal(history.redo(), true);
+  assert.equal(history.redo(), true);
+  assert.deepEqual(anna.elements().map((e) => e.id).sort(), ['also', 'imported', 'mine']);
+  assert.equal(anna.get('mine')?.text, 'typed words');
+});
+
+test('an act that added no step is marked as none, so no message names an older one', () => {
+  const board = new Board(new Y.Doc());
+  const history = board.history();
+  board.add(sticky('a'));
+  history.stopCapturing();
+  const before = history.size;
+  board.remove([]);
+  history.stopCapturing();
+  assert.equal(history.mark(before), undefined);
+  assert.ok(history.mark(0), 'the earlier step is there to name');
+});
+
 test('a version brought back is undone in one step', () => {
   const board = new Board(new Y.Doc());
   const history = board.history();

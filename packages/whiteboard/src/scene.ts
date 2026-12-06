@@ -247,6 +247,9 @@ function coverOf(e: Element): string | undefined {
 /** Changes this close together are one step to undo: a drag or a typed word, not every frame of it. */
 const CAPTURE_MS = 500;
 
+/** One step in a board's history, as `BoardHistory.mark` hands it: opaque to its holder. */
+export type HistoryStep = { readonly __step: unique symbol };
+
 /** Undo and redo of one device's changes to a board. */
 export class BoardHistory {
   readonly #manager: Y.UndoManager;
@@ -270,6 +273,39 @@ export class BoardHistory {
 
   redo(): boolean {
     return this.#manager.redo() !== null;
+  }
+
+  /** How many steps there are to undo: taken before an act, for `mark`. */
+  get size(): number {
+    return this.#manager.undoStack.length;
+  }
+
+  /**
+   * The step an act just added, read after its closing `stopCapturing`, or nothing where the act
+   * added none - `before` is `size` taken before it. Without the check a message would name an
+   * older step.
+   */
+  mark(before: number): HistoryStep | undefined {
+    const stack = this.#manager.undoStack;
+    return stack.length > before ? (stack[stack.length - 1] as unknown as HistoryStep) : undefined;
+  }
+
+  /** Whether the step is still there to undo. */
+  holds(step: HistoryStep): boolean {
+    return this.#manager.undoStack.includes(step as never);
+  }
+
+  /**
+   * Undoes the one step, wherever it stands, and keeps the later ones: it is moved to the top and
+   * undone. Answers false when it is no longer there to undo.
+   */
+  undoStep(step: HistoryStep): boolean {
+    const stack = this.#manager.undoStack;
+    const at = stack.indexOf(step as never);
+    if (at < 0) return false;
+    stack.splice(at, 1);
+    stack.push(step as never);
+    return this.#manager.undo() !== null;
   }
 
   /** Ends the step being captured, so the next change is a step of its own. */

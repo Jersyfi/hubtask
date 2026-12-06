@@ -11,7 +11,7 @@ export { Doc } from 'yjs';
 export {
   Board, BoardHistory, DEFAULT_SIZE, KNOWN_KINDS, MAX_ELEMENTS, MAX_SIZE, MEMBER_DEFAULTS, ROUTES, SCENE_VERSION, SHAPES, elementId, isDefaultMember, isKnownKind, lineLook, wire,
 } from './scene.ts';
-export type { Element, ElementKind, Head, Pen, Route, Shape, StrokeStyle, StrokeWidth } from './scene.ts';
+export type { Element, ElementKind, Head, HistoryStep, Pen, Route, Shape, StrokeStyle, StrokeWidth } from './scene.ts';
 export { normalised, normaliseMembers } from './normal.ts';
 export type { Members } from './normal.ts';
 export { OUTLINES, OUTLINE_GROUPS, edgeOf, innerBox, outlineName, outlinePath, polygonOf, shapeOf, shapePath } from './shapes.ts';
