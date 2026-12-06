@@ -250,6 +250,27 @@ test('a session ending while its push publishes that it is pushing leaves no pus
   assert.equal(engine.queueState.pushing, false, 'the next account is shown the last one\'s push');
 });
 
+test('a push answer landing after the session ended holds no cursor in the kept store', { timeout: 5_000 }, async () => {
+  const session = { token: 'alice' };
+  const storage = new MemoryStorage();
+  const { transport, engine } = await synced(storage, undefined, { token: () => session.token });
+  transport.down = true;
+  await engine.mutate('PATCH', `/items/${ITEM}`, { title: 'alice 1' });
+  transport.down = false;
+  let answer = () => {};
+  transport.held = new Promise<void>((resolve) => { answer = resolve; });
+  const pushing = engine.push();
+  await settle();
+  assert.equal(transport.pushes.length, 1, 'the push is on its way');
+
+  assert.equal(await engine.release(), 1);
+  answer();
+  await pushing;
+  await settle();
+  // A cursor without the copy would make the same account's next sign-in pull only a delta.
+  assert.equal(await storage.get('meta', 'position'), undefined, 'a cursor was held in the emptied store');
+});
+
 test('§9.5: a write while the transport is down is queued, shown pending, pushed on reconnect and overwritten by the server', async () => {
   const { transport, engine, storage } = await synced();
   transport.down = true;

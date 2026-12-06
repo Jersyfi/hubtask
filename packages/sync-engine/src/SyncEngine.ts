@@ -1080,7 +1080,9 @@ export class SyncEngine {
         await queue.settle(mutation, result, at);
         stale.push(...(mutation.invalidates ?? []));
       }
-      if (answer.cursor) await replica.hold({ ...(await replica.position()), cursor: answer.cursor });
+      // After a release the store holds no copy: a cursor alone would make the next sign-in
+      // pull only a delta.
+      if (answer.cursor && !session.aborted) await replica.hold({ ...(await replica.position()), cursor: answer.cursor });
       await this.#publishQueue({ pushing: false });
       this.#invalidate(stale.length > 0 ? [...new Set(stale)] : undefined);
     }
