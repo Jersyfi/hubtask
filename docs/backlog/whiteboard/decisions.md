@@ -3363,7 +3363,7 @@ read of the web app passes a signal today, so a search overtaken by a newer one 
 until it is answered or fails, and its answer is then dropped. Exports,
 uploads, a sign-in's options, a request to the AI provider (a query line's question, `/query:ask`,
 and the look-alike titles, `/items:duplicates`) and every write stay undeclared and are never
-repeated. Measured on `make dev` (production limits, the demo workspace of 13 hubs, as
+repeated (changed by D-41, below). Measured on `make dev` (production limits, the demo workspace of 13 hubs, as
 its owner, one machine and Chromium), the same 23 scenarios twice before and once after: sign-in with the
 board, its reload, the trash and an entry each about 4 s after the last; home, a hub, an entry,
 the board list, a board and a search by in-app navigation; and each of those six opened and
@@ -3394,8 +3394,8 @@ stay as decided, and a time budget of 30-60 s is the alternative named for the o
 The second look of J2's screen review measured an import 6 to 8 s after sign-in on `make dev`: in
 2 of 3 runs `POST /media` or `POST /media/{id}:confirm` was refused with 429 (77 to 108 refusals a
 run, almost all of them reads asked again unseen), and the import dialog showed the refusal,
-"Too many requests …", with *Choose another file* and *Close* only. The engine repeats no write, so
-the dialog now offers *Try again* for every failure the engine calls passing (`isRetryable`: a
+"Too many requests …", with *Choose another file* and *Close* only. The engine repeats no write
+(changed by D-41, below), so the dialog now offers *Try again* for every failure the engine calls passing (`isRetryable`: a
 429, a server fault, no answer) beside the reading's own two. It takes the upload up at the step
 that failed. A staging refused is sent again under the same idempotency key: the limiter and the
 load shedder stand outside the idempotency guard and a server fault is not stored, so a staging
@@ -3411,6 +3411,15 @@ it keeps a request whose server process died, so `idempotency.in_progress` does 
 *Cancel* and *Close* stop a confirmation asked again (`flow.test.ts`). Whether the app may itself
 send again a write the limiter refused before it ran is put to the owner as a new point
 (`build-plan.md` §11).
+
+**Changed by D-41 (2026-12-06).** Plan step 1's "Only reads: `mutate` is untouched, since a write is
+never repeated behind the person's back" no longer holds. A write - and a request to the AI provider,
+which stays undeclared - is sent again by the engine after the limiter's own refusal of a signed-in
+caller (`access.rate_limit_exceeded` at the level `credential`, `token` or `tenant`), unchanged and
+by the read's rule, in the order the writes were made. Every other 429 and every other failure of a
+write is thrown at once, as this section built it. The import dialog's *Try again* stays for every
+failure that passes and that the engine does not send again: a longer wait, a sixth refusal, a server
+fault, no answer.
 
 ## D-41 A change made right after a page load is refused as too many requests
 

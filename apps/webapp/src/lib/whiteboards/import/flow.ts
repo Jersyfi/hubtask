@@ -65,9 +65,10 @@ export const isTableTooLarge = (error: unknown) => (error as { detailCode?: stri
 const PASSING = new Set(['whiteboards.convert_busy', 'whiteboards.convert_timeout']);
 
 /**
- * Whether trying again can pass: the engine's own answer (`TransportError.isRetryable`: the
- * limiter's 429, a server fault, no answer) or a reading refused for now. The engine repeats no
- * write, so *Try again* is the person's.
+ * Whether trying again can pass: the engine's own answer (`TransportError.isRetryable`: a 429, a
+ * server fault, no answer) or a reading refused for now. The engine sends a write again by itself
+ * only after the limiter's short refusal, up to six times; what passes and reaches the dialog is the
+ * person's to try again.
  */
 export function passes(error: unknown): boolean {
   const failure = error as { detailCode?: string; isRetryable?: boolean } | undefined;

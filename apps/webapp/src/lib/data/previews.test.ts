@@ -43,8 +43,8 @@ test('every preview through the engine is declared a read or names the reads it 
   assert.deepEqual(missing, []);
 });
 
-// A request to the AI provider is never asked again behind the person's back: it is not declared a
-// read, though it changes nothing the client holds.
+// A request to the AI provider is sent again only after the limiter's refusal, as a write is: it is
+// not declared a read, though it changes nothing the client holds.
 test('the requests that ask the AI provider are not declared reads', () => {
   const asks = [
     { file: `${dir}everything.ts`, path: "'/query:ask'" },

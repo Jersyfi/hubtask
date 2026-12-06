@@ -39,7 +39,7 @@
           timeoutMs: LOOKALIKE_TIMEOUT_MS,
           signal,
           // Nothing it answers makes anything the client holds stale. Not declared a read: it asks
-          // the AI provider, which is not asked again behind the person's back.
+          // the AI provider, so like a write it is sent again only after the limiter's refusal.
           invalidates: [],
         })
       ).items ?? [],

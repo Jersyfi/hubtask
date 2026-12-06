@@ -17,7 +17,8 @@ export function searchAll(body: { q: string; kinds: readonly string[]; hub_id?: 
 
 /**
  * `POST /query:ask`: the question written as a query, which nothing runs (Q-6). It asks the AI
- * provider, so it is not declared a read: a refusal is not asked again behind the person's back.
+ * provider, so it is not declared a read: like a write, it is sent again only after the limiter's
+ * refusal, which reached no provider.
  */
 export async function askQuery(question: string): Promise<string> {
   const answer = await engine.mutate<{ query: string }>('POST', '/query:ask', { question: question.trim().slice(0, 500) }, { invalidates: [] });

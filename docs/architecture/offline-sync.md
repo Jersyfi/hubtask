@@ -64,8 +64,8 @@ caller's signal ends a wait at once: the web app declares the searches (`/search
 scheme, a step tried (`:try`) and the instance settings' plan (`settings:plan`). None of these passes
 a signal today, so a search overtaken by a newer one is still asked again until it is answered or
 fails, and its answer is then dropped. A request to the
-AI provider (`/query:ask`, `/items:duplicates`) is not declared and, like a write, never
-repeated.
+AI provider (`/query:ask`, `/items:duplicates`) is not declared: like a write, it is sent again only
+after the limiter's own refusal, which reached no provider.
 
 **How a first-party client writes.** Directly to the route (with `Idempotency-Key` and `If-Match`)
 while the queue is empty and the server answers. Otherwise — server unreachable, or something
@@ -73,6 +73,16 @@ already queued, which keeps the device's ordering (§3.2) — a write the push f
 queued as a pending prediction and pushed in order later; one it cannot carry is refused with
 `sync.needs_connection` where the person made it. Never both, and never rolled back: a rejected
 mutation stays visible with its code until dismissed (§9 rule 5).
+
+A direct write the rate limiter refused - `429` with the detail code `access.rate_limit_exceeded` at
+the level `credential`, `token` or `tenant`, for a request that carried a bearer - is sent again
+unchanged, its `Idempotency-Key` and `If-Match` included, by the read's rule while its caller awaits
+it and its signal has not stopped it. The limiter answers before anything reads or stores the
+request, the idempotency guard included, so the write never ran (RFC 9110 §9.2.2). A write made
+while one waits is sent after it, so writes reach the server in the order they were made; one
+already on its way when an earlier one is refused is not held back. Every other `429` - a use case's
+own code, the limit of a sign-in or a public form - and every other failure reach the caller at
+once. A queued write is not sent again so: a refused push stays queued until the next trigger.
 
 **The browser offers offline exactly what the push frame carries** (§3.2): entries created, edited,
 completed, moved, sorted and trashed; labels, members and attachments added or removed (bytes
