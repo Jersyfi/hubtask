@@ -209,7 +209,7 @@ test('chromium: a rule whose condition failed is shown as failing, with the reas
     // The reason is said above the table, for the failing rule alone (UC-LIF-04 check 10).
     assert.equal(await page.locator('[data-failing]').count(), 1);
     const said = await page.locator('[data-failing="01a0e2e0-0000-7000-8000-0000000003c1"]').innerText();
-    assert.ok(said.includes('announces and removes nothing until a pass evaluates it again'), said);
+    assert.ok(said.includes('announces nothing and acts on nothing until a pass evaluates it again'), said);
     assert.ok(said.includes('failed on the values it was given'), said);
     assert.ok(!said.includes('expression.evaluation_failed'), 'the code is on the screen');
     const clean = rows.filter({ hasText: '90 days' });
