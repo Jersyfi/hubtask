@@ -21,7 +21,7 @@
   const results = $derived(sessionState.results);
   const remaining = $derived(sessionState.remaining);
   const resultsShown = $derived(topResults(results.counts, store.byId));
-  const eligible = $derived(eligibleVoters(results.voters, presence.peers.filter((peer) => peer.writes).length + 1));
+  const eligible = $derived(eligibleVoters(results.voters, presence.people.filter((person) => person.writes).length + 1));
   /** Before the live document arrives nothing is started: each start says why it waits (§3). */
   const waits = $derived(store.connectingReason ? t(store.connectingReason) : undefined);
   const timerWord = $derived(!remaining ? '' : remaining.running ? 'running' : remaining.left === 0 ? 'up' : 'paused');

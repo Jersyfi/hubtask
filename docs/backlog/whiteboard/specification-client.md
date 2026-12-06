@@ -754,6 +754,7 @@ own step wherever it stands; Ctrl+Z takes the newest.
 
 | Field | Value | Bound | Sent |
 |---|---|---|---|
+| `account` | the account's id | 64 characters | at connect, and when it becomes known |
 | `name` | display name | 120 characters | at connect |
 | `view` | `{ x, y, zoom }` | — | as today, every 50 ms at most |
 | `cursor` | `{ x, y }` integers | — | as today |
@@ -776,7 +777,11 @@ message that carries a device's own state is not answered, so a device that open
 opening alone and each one present answers it once. The server's relay holds
 16 messages per connection and drops what comes past them (`presentation/realtime/Relay.go`): with
 more people opening at once than that, an answer can be lost, and the device is heard at its next
-renewal, about 15 seconds later.
+renewal, about 15 seconds later. Since J3 (D-22) the island of who is here, its accessible list, its
+count and the vote's count of writers list people, one per account however many tabs or devices
+they have, one's own other tabs left out (`peopleOf`, `peers.ts`); a state without an account is a
+person of its own. *Follow* follows a person to the view that presents, else the one this device
+last saw move; the name, when it arrives after the live document, is sent with the account.
 
 ---
 

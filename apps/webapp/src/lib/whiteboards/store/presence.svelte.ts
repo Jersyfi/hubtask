@@ -10,10 +10,11 @@
 import type { LiveDocument } from '@hubtask/editor';
 import type { Point, Viewport } from '@hubtask/whiteboard';
 
+import { actor } from '../../data/account.svelte.ts';
 import { t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
-import { TRAIL_MS, broughtTo, firstName, followedViewport, peersOf, pointsOnTurn, revealer, stillFollowing, toldState, trailOf, viewCentre, type Peer, type TrailPoint } from '../peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, peersOf, peopleOf, personKey, pointsOnTurn, revealer, toldState, trailOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -22,14 +23,20 @@ const CURSOR_EVERY = 50;
 export interface ViewHolder { view: Viewport }
 
 export class Presence {
+  /** The others' views, one per tab or device: their cursors. */
   peers = $state<Peer[]>([]);
-  following = $state<number | undefined>(undefined);
+  /** The others as people, each once however many views they have (D-22): the island and the counts. */
+  people = $derived<Person[]>(peopleOf(this.peers, actor.account?.id, (id) => this.#moved.get(id)?.at ?? 0));
+  /** The person followed, by `personKey`. */
+  following = $state<string | undefined>(undefined);
   /** How often another person brought this device to them: the follow bar takes the focus each time. */
   brought = $state(0);
   readonly #live: () => LiveDocument | undefined;
   readonly #self: number;
   readonly #at: ViewHolder;
   #told = 0;
+  /** When each view was last seen to move, and where it looked then: a person is followed to the view that moved last. */
+  readonly #moved = new Map<number, { at: number; view: string }>();
   /** How often this device asked everyone to it. */
   #summons = 0;
   /** Each other person's count of calls, as last seen. */
@@ -50,9 +57,10 @@ export class Presence {
     this.#at = at;
   }
 
-  /** The person followed, while they are on the board. */
+  /** The view of the person followed, while any of theirs is on the board. */
   get followed(): Peer | undefined {
-    return this.following === undefined ? undefined : this.peers.find((peer) => peer.id === this.following);
+    const person = this.following === undefined ? undefined : this.people.find((each) => each.key === this.following);
+    return person ? followedView(person) : undefined;
   }
 
   /** Reads the others again; the view follows the one followed. */
@@ -60,23 +68,29 @@ export class Presence {
     const live = this.#live();
     if (!live) return;
     const next = peersOf(live.awareness.getStates(), this.#self, t('app.whiteboards.someone'));
+    const now = performance.now();
+    for (const id of this.#moved.keys()) if (!next.some((peer) => peer.id === id)) this.#moved.delete(id);
+    for (const peer of next) {
+      const view = JSON.stringify(peer.view ?? null);
+      if (this.#moved.get(peer.id)?.view !== view) this.#moved.set(peer.id, { at: now, view });
+    }
     this.peers = next;
-    this.following = stillFollowing(next, this.following);
+    if (this.following !== undefined && !this.people.some((person) => person.key === this.following)) this.following = undefined;
     const caller = broughtTo(next, this.#seen, !!this.#presenting);
     if (caller) {
-      this.following = caller.id;
+      this.following = personKey(caller);
       this.brought += 1;
       announcer.say(t('app.whiteboards.following_note', { name: firstName(caller.name) }));
     }
     if (revealer(next, this.#revealsSeen)) toast.show({ text: t('app.whiteboards.private_revealed') });
     const { view } = this.#at;
-    const centred = followedViewport(next, this.following, view);
+    const centred = followedViewport(next, this.followed?.id, view);
     if (centred) this.#at.view = { ...view, ...centred };
   };
 
   /** Follows a person, or stops following them. */
-  follow(id: number): void {
-    this.following = this.following === id ? undefined : id;
+  follow(key: string): void {
+    this.following = this.following === key ? undefined : key;
     this.changed();
   }
 

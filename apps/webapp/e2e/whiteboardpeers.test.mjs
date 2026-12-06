@@ -3,8 +3,9 @@
 
 // Who else is on a board (UC-CNV-05 check 3): a reader who may not write sees another person's
 // cursor with their name and the list of who is there, follows their view, and stops following
-// once they move the board themselves. The realtime socket is played by the test, speaking the
-// editors' framing: a sync step 2 with an empty drawing, then one awareness update for Ada.
+// once they move the board themselves; one person with two tabs is listed once, and followed to
+// the view that moved last. The realtime socket is played by the test, speaking the editors'
+// framing: a sync step 2 with an empty drawing, then awareness updates for Ada's views.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,12 +38,31 @@ function varUint(n) {
 }
 const varBytes = (bytes) => [...varUint(bytes.length), ...bytes];
 
-/** One awareness message for Ada at a clock, in y-protocols' encoding inside the editors' frame. */
-function awareness(clock, state) {
-  const update = [...varUint(1), ...varUint(ADA), ...varUint(clock), ...varBytes([...Buffer.from(JSON.stringify(state))])];
+/** One awareness message for one of Ada's views at a clock, in y-protocols' encoding inside the editors' frame. */
+function awareness(clock, state, client = ADA) {
+  const update = [...varUint(1), ...varUint(client), ...varUint(clock), ...varBytes([...Buffer.from(JSON.stringify(state))])];
   return Buffer.from([...varUint(1), ...varBytes(update)]);
 }
 const EMPTY_DRAWING = Buffer.from([0, 1, ...varBytes([0, 0])]);
+
+/** The reader on the board, the socket played by `opened`: it gets the empty drawing and whatever `opened` sends. */
+async function onBoard(browser, opened) {
+  const { page, context, failures } = await signedIn(browser, 1280, 900);
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    ws.send(EMPTY_DRAWING);
+    opened(ws);
+  });
+  await context.unroute('**/api/v1/**');
+  await context.route('**/api/v1/**', (route) => {
+    const at = new URL(route.request().url()).pathname;
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: BOARD });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [] } });
+    return stub(route);
+  });
+  await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  return { page, context, failures };
+}
 
 /** The middle of what the canvas shows, read from its viewBox. */
 async function centreOf(page) {
@@ -106,5 +126,43 @@ test('chromium: a reader sees who is there, follows them, and stops when they mo
   await page.waitForTimeout(300);
   const after = await centreOf(page);
   assert.ok(Math.abs(after.x - centre.x) < 2 && Math.abs(after.y - centre.y) < 2, 'the view still followed after the reader moved it');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: one person with two tabs is one face and one row, and is followed to the view that moved last (D-22)', async (t) => {
+  const browser = await sharedChromium(t);
+  let socket;
+  const ada = { account: '01a0e2e0-0000-7000-8000-0000000000ad', name: 'Ada Lovelace' };
+  const { page, context, failures } = await onBoard(browser, (ws) => {
+    socket = ws;
+    ws.send(awareness(1, { ...ada, cursor: { x: 120, y: 80 }, view: { x: 2000, y: 1500, zoom: 1 } }, ADA));
+    ws.send(awareness(1, { ...ada, cursor: { x: 60, y: 60 }, view: { x: -800, y: -600, zoom: 1 } }, ADA + 1));
+  });
+  t.after(() => context.close());
+  const here = page.locator('[data-board-here]');
+  await here.waitFor({ timeout: 15_000 });
+  // Both views have arrived: each draws its cursor, while the island lists the person once.
+  await page.waitForFunction(() => document.querySelectorAll('[role="application"] g.peer').length === 2, null, { timeout: 10_000 });
+  assert.equal((await here.textContent()).match(/Ada Lovelace/gu)?.length, 1, 'one person in two tabs is named twice to a screen reader');
+  assert.equal(await here.locator('.avatar').count(), 1, 'one person in two tabs shows two faces');
+  await here.click();
+  await page.locator('[data-board-people]').getByText('Here now · 2').waitFor({ timeout: 5_000 });
+  assert.equal(await page.locator('[data-board-people]').getByRole('button', { name: 'Follow', exact: true }).count(), 1, 'one person in two tabs has two rows');
+
+  // The second view moves: following Ada goes there, not to the view that stood still.
+  socket.send(awareness(2, { ...ada, view: { x: 600, y: 400, zoom: 1 } }, ADA + 1));
+  await page.getByRole('button', { name: 'Follow', exact: true }).click();
+  await page.waitForFunction(() => {
+    const [x, , w] = document.querySelector('[role="application"]').getAttribute('viewBox').split(/\s+/).map(Number);
+    return Math.abs(x + w / 2 - 600) < 2;
+  }, null, { timeout: 5_000 });
+  // The view that moved goes away: Ada is still here, and still followed, to her other view.
+  socket.send(Buffer.from([...varUint(1), ...varBytes([...varUint(1), ...varUint(ADA + 1), ...varUint(3), ...varBytes([...Buffer.from('null')])])]));
+  socket.send(awareness(2, { ...ada, view: { x: 2100, y: 1500, zoom: 1 } }, ADA));
+  await page.waitForFunction(() => {
+    const [x, , w] = document.querySelector('[role="application"]').getAttribute('viewBox').split(/\s+/).map(Number);
+    return Math.abs(x + w / 2 - 2100) < 2;
+  }, null, { timeout: 5_000 });
+  await page.locator('[data-board-following]').getByText('You follow Ada').waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });

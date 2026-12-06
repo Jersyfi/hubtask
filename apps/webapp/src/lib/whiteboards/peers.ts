@@ -11,6 +11,8 @@ export interface PeerView { x: number; y: number; zoom: number }
 
 export interface Peer {
   id: number;
+  /** The account this view belongs to (§3.7): one person's tabs and devices share it (D-22). */
+  account?: string;
   name: string;
   cursor?: Point;
   view?: PeerView;
@@ -27,6 +29,9 @@ export interface Peer {
 /** The most a trail holds: 24 positions, as x and y (§3.7). */
 export const TRAIL_NUMBERS = 48;
 
+/** The longest account id read from another client's awareness (§3.7). */
+const ACCOUNT_LENGTH = 64;
+
 /**
  * The others on the board, the reader's own state left out. A state without a name reads as
  * `someone`, so a person is never listed blank.
@@ -35,18 +40,63 @@ export function peersOf(states: Map<number, unknown>, self: number, someone: str
   const out: Peer[] = [];
   states.forEach((state, id) => {
     if (id === self || !state) return;
-    const s = state as { name?: unknown; cursor?: Point; view?: PeerView; writes?: unknown; summon?: { seq?: unknown }; reveal?: { seq?: unknown }; presenting?: { frame?: unknown }; trail?: unknown };
+    const s = state as { account?: unknown; name?: unknown; cursor?: Point; view?: PeerView; writes?: unknown; summon?: { seq?: unknown }; reveal?: { seq?: unknown }; presenting?: { frame?: unknown }; trail?: unknown };
     const summon = typeof s.summon?.seq === 'number' ? s.summon.seq : undefined;
     const reveal = typeof s.reveal?.seq === 'number' ? s.reveal.seq : undefined;
     const presenting = typeof s.presenting?.frame === 'string' ? s.presenting.frame : undefined;
     // Another client's trail is read only as pairs of numbers within the bound: anything else draws nothing.
     const trail = Array.isArray(s.trail) && s.trail.length <= TRAIL_NUMBERS && s.trail.length % 2 === 0 && s.trail.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (s.trail as number[]) : undefined;
+    const account = typeof s.account === 'string' && s.account !== '' && s.account.length <= ACCOUNT_LENGTH ? s.account : undefined;
     out.push({
-      id, name: typeof s.name === 'string' && s.name ? s.name : someone, cursor: s.cursor, view: s.view, writes: s.writes === 2,
+      id, ...(account !== undefined ? { account } : {}), name: typeof s.name === 'string' && s.name ? s.name : someone, cursor: s.cursor, view: s.view, writes: s.writes === 2,
       ...(summon !== undefined ? { summon } : {}), ...(reveal !== undefined ? { reveal } : {}), ...(presenting !== undefined ? { presenting } : {}), ...(trail && trail.length > 0 ? { trail } : {}),
     });
   });
   return out;
+}
+
+/**
+ * One person on the board however many tabs or devices they have open (D-22): the views of one
+ * account, or a view that names no account by itself. Named by their newest view.
+ */
+export interface Person {
+  /** The account, or `client:<id>` for a view without one. */
+  key: string;
+  account?: string;
+  name: string;
+  /** Whether any of their views may write. */
+  writes: boolean;
+  /** Their views, the one that moved last first. */
+  views: Peer[];
+}
+
+/** Whose a view is: its account, else the view itself. */
+export function personKey(peer: Pick<Peer, 'id' | 'account'>): string {
+  return peer.account ?? `client:${peer.id}`;
+}
+
+/**
+ * The people behind the others' views, each once, in the order they were first listed; this
+ * person's own other tabs left out. `movedAt` says when a view last moved: a person is named by,
+ * and followed to, the view that moved last. A merge by name would join two people of one name.
+ */
+export function peopleOf(peers: readonly Peer[], ownAccount: string | undefined, movedAt: (id: number) => number = () => 0): Person[] {
+  const byKey = new Map<string, Peer[]>();
+  for (const peer of peers) {
+    if (ownAccount !== undefined && peer.account === ownAccount) continue;
+    const key = personKey(peer);
+    byKey.set(key, [...(byKey.get(key) ?? []), peer]);
+  }
+  return [...byKey].map(([key, views]) => {
+    const newest = [...views].sort((a, b) => movedAt(b.id) - movedAt(a.id));
+    const first = newest[0] as Peer;
+    return { key, ...(first.account !== undefined ? { account: first.account } : {}), name: first.name, writes: views.some((view) => view.writes), views: newest };
+  });
+}
+
+/** The view a person is followed to: one that presents, else the one that moved last and said where it looks. */
+export function followedView(person: Person): Peer | undefined {
+  return person.views.find((view) => view.presenting !== undefined && view.view) ?? person.views.find((view) => view.view) ?? person.views[0];
 }
 
 /**

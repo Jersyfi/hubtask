@@ -18,7 +18,7 @@
   const { store, presence }: { store: BoardStore; presence: Presence } = $props();
 
   const chosen = $derived(store.looking?.version.seq);
-  const here = $derived(presence.peers.map((peer) => firstName(peer.name)).filter((name) => name !== '').join(', '));
+  const here = $derived(presence.people.map((person) => firstName(person.name)).filter((name) => name !== '').join(', '));
   const nameOf = (id: string | null) => (id ? (accounts.nameOf(id) ?? t('app.people.unnamed')) : t('app.people.unnamed'));
 
   $effect(() => {

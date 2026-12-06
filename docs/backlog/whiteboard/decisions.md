@@ -1569,6 +1569,19 @@ gains the row `account`, an additive change; the owner accepted it with this dec
 awareness (D-20), a changed client can claim another account and be merged with that person; its own
 name still shows, and it can do as much today with a name alone.
 
+**As J3 built it.** A premise was false: the awareness clock (`awareness.meta.get(id).clock`) is a
+counter of each client's own, and every client renews its state about every 15 seconds without a
+move, so two tabs' clocks say nothing about which moved last. The presence instead notes when this
+device last saw each view's `view` change (`#moved`, `performance.now()`), and `peopleOf` takes that
+as its third argument; following prefers a view that presents (D-21), then that one. `Presence.following`
+holds the person's key, not a client id; `followed` answers the view. `stillFollowing` lost its use
+and left in a commit of its own. The account arriving after the live document is set with
+`setLocalStateField('account', …)`, and the name with it, which was sent empty at connect before.
+The history pane's line of who is here lists people too. `whiteboardpeers` holds one account in two
+views: one face, one name in the accessible list, "Here now · 2", one *Follow*; followed to the
+view that moved, and to the other once that one leaves. The three contexts of one account the plan's
+walk names are played by the test's socket, two views of one account seen by a third.
+
 ## D-23 The timer's sound can come late in a background tab
 
 **Decision.** The timer's three tones are put ahead on the sound system's own clock whenever the timer

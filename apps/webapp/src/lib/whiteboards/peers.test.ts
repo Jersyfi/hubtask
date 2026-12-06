@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, broughtTo, firstName, followedViewport, toldState, peersOf, pointsOnTurn, revealer, stillFollowing, summoner, trailOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, toldState, peersOf, peopleOf, pointsOnTurn, revealer, summoner, trailOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -20,12 +20,36 @@ test('UC-CNV-05 check 3: the others are listed with their names and cursors, nev
   assert.deepEqual(peers.map((p) => p.writes), [true, false], 'who may write is read from `writes: 2` alone');
 });
 
-test('UC-CNV-05 check 3: following centres on the person\'s view until they leave', () => {
+test('UC-CNV-05 check 3: following centres on the person\'s view', () => {
   const peers = peersOf(states, 1, 'Someone');
   assert.deepEqual(followedViewport(peers, 2, { width: 800, height: 400 }), { zoom: 2, x: 300, y: 200 });
   assert.equal(followedViewport(peers, 3, { width: 800, height: 400 }), undefined, 'no view said yet, nothing moves');
-  assert.equal(stillFollowing(peers, 2), 2);
-  assert.equal(stillFollowing(peersOf(new Map([[1, {}]]), 1, 'Someone'), 2), undefined, 'a person who left is followed no more');
+});
+
+test('D-22: one account in two tabs is one person, two accounts of one name stay two, one\'s own other tab is left out, a view without an account is a person', () => {
+  const peers = peersOf(new Map<number, unknown>([
+    [1, { account: 'me', name: 'Me' }],
+    [2, { account: 'amelia', name: 'Amelia Hughes', view: { x: 0, y: 0, zoom: 1 }, writes: 2 }],
+    [3, { account: 'amelia', name: 'Amelia Hughes', view: { x: 9, y: 9, zoom: 1 } }],
+    [4, { account: 'other-amelia', name: 'Amelia Hughes', writes: 2 }],
+    [5, { account: 'me', name: 'Me', writes: 2 }],
+    [6, { name: 'Sven Roth' }],
+  ]), 1, 'Someone');
+  const people = peopleOf(peers, 'me', (id) => (id === 3 ? 2 : 1));
+  assert.deepEqual(people.map((p) => [p.key, p.name]), [['amelia', 'Amelia Hughes'], ['other-amelia', 'Amelia Hughes'], ['client:6', 'Sven Roth']]);
+  assert.deepEqual(people[0]?.views.map((v) => v.id), [3, 2], 'the view that moved last is not first');
+  assert.equal(people[0]?.writes, true, 'a person writes when any of their views writes');
+  assert.equal(people.filter((p) => p.writes).length, 2, 'the writers are counted by view, or one\'s own tab counts');
+  assert.equal(followedView(people[0]!)?.id, 3, 'a person is not followed to the view that moved last');
+  assert.equal(peopleOf(peers, undefined).length, 4, 'before one\'s account is known, one\'s own other tab is a person');
+});
+
+test('D-22: an account is read as a string of at most 64 characters, otherwise none', () => {
+  const read = (account: unknown) => peersOf(new Map<number, unknown>([[2, { account, name: 'Ada' }]]), 1, 'Someone')[0]?.account;
+  assert.equal(read('a'.repeat(64)), 'a'.repeat(64));
+  assert.equal(read('a'.repeat(65)), undefined);
+  assert.equal(read(7), undefined);
+  assert.equal(read(''), undefined);
 });
 
 test('UC-CNV-05 check 3: the view told is its middle on the board, which a follower centres on again', () => {

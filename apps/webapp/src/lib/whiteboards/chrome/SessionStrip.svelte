@@ -51,7 +51,7 @@
   const votesLeft = $derived(sessionState.votesLeft);
   const isPrivate = $derived(sessionState.isPrivate);
   const isPhone = $derived(viewport.isCompact);
-  const eligible = $derived(eligibleVoters(results.voters, presence.peers.filter((peer) => peer.writes).length + (store.mayWrite ? 1 : 0)));
+  const eligible = $derived(eligibleVoters(results.voters, presence.people.filter((person) => person.writes).length + (store.mayWrite ? 1 : 0)));
   const top = $derived(voting && !voting.open ? topResults(results.counts, store.byId)[0] : undefined);
   const tied = $derived(sharingTheMost(results.counts, store.byId));
 </script>

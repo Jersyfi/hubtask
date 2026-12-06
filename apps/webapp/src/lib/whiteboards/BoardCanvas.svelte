@@ -156,7 +156,8 @@
     return untrack(() => {
       const stopSession = session.observe(sessionState.changed);
       const disconnect = store.connect({
-        awareness: { name: actor.account?.display_name ?? '', view: viewCentre(store.view) },
+        // The account lists one person once however many tabs they have (D-22); it may come later.
+        awareness: { ...(actor.account ? { account: actor.account.id } : {}), name: actor.account?.display_name ?? '', view: viewCentre(store.view) },
         onPeers: presence.changed,
       });
       return () => {
@@ -170,6 +171,17 @@
   // --- Who else is here (research §4.1: cursors, presence, follow) ---------------------------------
 
   const presence = new Presence(() => store.connection, doc.clientID, store);
+  // An account that arrives after the live document is told then, its name with it.
+  $effect(() => {
+    const account = actor.account;
+    if (!account) return;
+    untrack(() => {
+      const awareness = store.connection?.awareness;
+      if (!awareness || awareness.getLocalState()?.account === account.id) return;
+      awareness.setLocalStateField('account', account.id);
+      awareness.setLocalStateField('name', account.display_name ?? '');
+    });
+  });
   const presenting = new Presenting(store, presence);
   let boardElement = $state<HTMLElement | null>(null);
   $effect(() => () => presenting.end());

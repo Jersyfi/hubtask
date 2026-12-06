@@ -20,23 +20,23 @@
 </script>
 
 <CanvasIsland corner="top-end" class="island top-right" label={t('app.whiteboards.island_people')} data-board-island="people" bind:element={store.islands.people} bind:width={store.islands.peopleWidth}>
-  {#if presence.peers.length > 0}
+  {#if presence.people.length > 0}
     <Popover label={t('app.whiteboards.here_now')} bind:isOpen={isPeopleOpen} placement={{ side: 'block-end', align: 'end' }}>
       {#snippet trigger(props)}
         <button type="button" class="faces" data-board-here {...props}>
-          <AvatarGroup people={presence.peers.map((peer) => ({ name: peer.name }))} max={3} size="sm" overflowLabel={t('app.whiteboards.here_more', { count: Math.max(0, presence.peers.length - 3) })} />
-          <VisuallyHidden>{t('app.whiteboards.here_now')}: {presence.peers.map((peer) => peer.name).join(', ')}</VisuallyHidden>
+          <AvatarGroup people={presence.people.map((person) => ({ name: person.name }))} max={3} size="sm" overflowLabel={t('app.whiteboards.here_more', { count: Math.max(0, presence.people.length - 3) })} />
+          <VisuallyHidden>{t('app.whiteboards.here_now')}: {presence.people.map((person) => person.name).join(', ')}</VisuallyHidden>
         </button>
       {/snippet}
       <div class="people" data-board-people>
-        <p class="people-title">{t('app.whiteboards.here_count', { count: String(presence.peers.length + 1) })}</p>
-        {#each presence.peers as peer (peer.id)}
+        <p class="people-title">{t('app.whiteboards.here_count', { count: String(presence.people.length + 1) })}</p>
+        {#each presence.people as person (person.key)}
           <div class="person">
-            <Avatar name={peer.name} size="sm" />
-            <span class="person-name">{peer.name}</span>
-            {#if peer.view}
-              <Button size="sm" tone="subtle" aria-pressed={presence.following === peer.id} onclick={() => presence.follow(peer.id)}>
-                {t(presence.following === peer.id ? 'app.whiteboards.following_you' : 'app.whiteboards.follow')}
+            <Avatar name={person.name} size="sm" />
+            <span class="person-name">{person.name}</span>
+            {#if person.views.some((view) => view.view)}
+              <Button size="sm" tone="subtle" aria-pressed={presence.following === person.key} onclick={() => presence.follow(person.key)}>
+                {t(presence.following === person.key ? 'app.whiteboards.following_you' : 'app.whiteboards.follow')}
               </Button>
             {/if}
           </div>
