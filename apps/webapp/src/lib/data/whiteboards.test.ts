@@ -123,7 +123,7 @@ test('a comment rewritten in its plain field shows each person as @Name and keep
   const body = `${mentionOf(ann, 'Ann')} and ${mentionOf(annLee, 'Ann Lee')}, see ${mentionOf(ann, 'Ann')}`;
   const { words, named } = rewritable(body);
   assert.equal(words, '@Ann and @Ann Lee, see @Ann');
-  assert.deepEqual(named, [{ person: ann, name: 'Ann' }, { person: annLee, name: 'Ann Lee' }]);
+  assert.deepEqual(named, [{ person: ann, name: 'Ann', stored: 'Ann' }, { person: annLee, name: 'Ann Lee', stored: 'Ann Lee' }]);
   assert.equal(mentionsBack(words, named), body, 'words left as they were come back as they were');
   assert.equal(mentionsBack('@Ann Lee, by Friday', named), `${mentionOf(annLee, 'Ann Lee')}, by Friday`, 'the longer name is not taken for the shorter');
   assert.equal(mentionsBack('mail @Bo or ann@x', named), 'mail @Bo or ann@x', 'a name nobody was named by stays words');
@@ -138,6 +138,25 @@ test('a name counts only whole, a nameless person is never found in words, and p
   assert.equal(mentionsBack('@ write to x@y.de', [{ person: a, name: '' }]), '@ write to x@y.de');
   assert.equal(mentionsBack('@Ann Lee and @Ann Lee', [{ person: a, name: 'Ann Lee' }, { person: b, name: 'Ann Lee' }]), `${mentionOf(a, 'Ann Lee')} and ${mentionOf(b, 'Ann Lee')}`);
   assert.equal(mentionsBack('@Ann [x] hi', [{ person: a, name: 'Ann [x]' }]), `${mentionOf(a, 'Ann [x]')} hi`, 'brackets in a name');
+});
+
+test('a person whose name the writer\'s device does not know is stored as a bare @, and a rewrite keeps the address', () => {
+  const a = '0190a000-0000-7000-8000-0000000000d1';
+  const b = '0190a000-0000-7000-8000-0000000000d2';
+  const bob = '0190a000-0000-7000-8000-0000000000d3';
+  // The composer shows the reader's word for the nameless person and stores nothing as the name.
+  assert.equal(mentionsBack('Ask @Somebody today', [{ person: a, name: 'Somebody', stored: '' }]), `Ask ${mentionOf(a, '')} today`);
+  assert.equal(mentionOf(a, ''), `[@](hubtask:person/${a})`);
+  const body = `Look ${mentionOf(a, '')} and ${mentionOf(bob, 'Bob')}`;
+  const wordFor = (person: string, stored: string) => (person === bob ? 'Bob' : stored || 'Somebody');
+  const { words, named } = rewritable(body, wordFor);
+  assert.equal(words, 'Look @Somebody and @Bob', 'the field shows the reader\'s word for the nameless mention');
+  assert.equal(mentionsBack(words, named), body, 'the nameless mention comes back as its address');
+  const two = `${mentionOf(a, '')} then ${mentionOf(b, '')}`;
+  const again = rewritable(two, (_person, stored) => stored || 'Somebody');
+  assert.equal(again.words, '@Somebody then @Somebody');
+  assert.equal(mentionsBack(again.words, again.named), two, 'two nameless people come back in their order');
+  assert.equal(namesMe([{ body: two, deleted: false }], b), true, 'a nameless mention still names its person');
 });
 
 test('"only to me" keeps the threads that name the reader in a comment not taken back', () => {
@@ -217,6 +236,8 @@ test('the home lists the open threads in which someone else names you, the newes
   const listed = openToYou(comments, me);
   assert.deepEqual(listed.map((each) => [each.thread.id, each.said.id]), [['t2', 'r2'], ['t1', 't1']]);
   assert.equal(listed[1]?.words, 'Hi @Ann, can you book it?');
+  const nameless = [{ ...base, id: 't5', parent_id: null, author_id: other, body: `Ask [@](hubtask:person/${a1})`, created_at: at(6) }];
+  assert.equal(openToYou(nameless, me, (_person, stored) => stored || 'Somebody')[0]?.words, 'Ask @Somebody', 'a nameless mention is worded by the reader\'s app');
 });
 
 test('the colour popover lays out the ten label colours once each, warm to cool, slate last (scene select)', () => {

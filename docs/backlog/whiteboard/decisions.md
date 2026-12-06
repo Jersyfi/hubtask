@@ -561,6 +561,17 @@ No contract, server rule or migration changes: the server already reads the addr
 measured; the picker lists people whose names are still being read (`PersonPicker.svelte`), and
 offline is the case that was read.
 
+**As J4 built it.** As planned. `rewritable(body, wordFor)` and `mentionsBack` carry a `Named` of
+the shown word and the stored name; a `stored` left out stands for the shown word, so callers that
+know every name pass none. A premise was short: the pane drew a stored mention as
+`accounts.nameOf(person) ?? part.name`, so a person the reader's app does not know either would have
+read as a bare "@"; it now falls back to `app.people.unnamed`, as the whiteboards' home does through
+`openToYou`'s `wordFor`. The home prefers the stored name and asks the app only for an empty one.
+The descriptor of `AddWhiteboardComment` says the name may be empty; the contract's own description
+of the operation is not changed (no contract change, as decided). Tests: `whiteboards.test.ts`.
+Not looked at on `make dev`: a device that does not know a chosen person's name could not be made
+there without taking the accounts read away.
+
 ## D-10 Design-system components changed inside this concept
 
 **Decision.** The owner accepts the design-system changes this concept made, by kind: everything

@@ -267,16 +267,31 @@ export function commentParts(body: string): ({ text: string } | { person: string
   return out;
 }
 
+/** A person named in a field: the word the field shows, and the name the comment stores (empty where the writer's device knew none; the shown word where not given). */
+export interface Named {
+  readonly person: string;
+  readonly name: string;
+  readonly stored?: string;
+}
+
+/** How a mention is worded for this reader: the stored name as it stands, unless the app knows better. */
+export type WordFor = (person: string, stored: string) => string;
+
+const asStored: WordFor = (_person, stored) => stored;
+
 /**
  * A comment's words as its author rewrites them in a plain field: each person it names as
- * `@Name`, and the people so named, so `mentionsBack` writes each back as its address.
+ * `@<word>`, and the people so named, so `mentionsBack` writes each back as its address.
  */
-export function rewritable(body: string): { words: string; named: { person: string; name: string }[] } {
-  const named: { person: string; name: string }[] = [];
+export function rewritable(body: string, wordFor: WordFor = asStored): { words: string; named: Named[] } {
+  const named: Named[] = [];
   const words = commentParts(body).map((part) => {
     if (!('person' in part)) return part.text;
-    if (!named.some((each) => each.person === part.person)) named.push(part);
-    return `@${part.name}`;
+    const known = named.find((each) => each.person === part.person);
+    if (known) return `@${known.name}`;
+    const shown = { person: part.person, name: wordFor(part.person, part.name), stored: part.name };
+    named.push(shown);
+    return `@${shown.name}`;
   }).join('');
   return { words, named };
 }
@@ -284,12 +299,13 @@ export function rewritable(body: string): { words: string; named: { person: stri
 const WORD_CHARACTER = /[\p{L}\p{N}_]/u;
 
 /**
- * The rewritten words with every `@Name` of a person the comment named as that person's address
- * again. A name counts only whole - "@Ann Leeds" is not Ann Lee - and a person without a name is
- * never found in words. People of one name are found in the order they were chosen.
+ * The rewritten words with every `@<word>` of a person the comment named as that person's address
+ * again, under the name it stores - empty for a person the writer's device could not name, so each
+ * reader's app words that mention itself. A word counts only whole - "@Ann Leeds" is not Ann Lee -
+ * and people shown by one word are found in the order they were chosen.
  */
-export function mentionsBack(words: string, named: readonly { person: string; name: string }[]): string {
-  // The longest name first, so "@Ann Lee" is not taken for "@Ann"; the sort keeps the order of choice.
+export function mentionsBack(words: string, named: readonly Named[]): string {
+  // The longest word first, so "@Ann Lee" is not taken for "@Ann"; the sort keeps the order of choice.
   const byLength = named.filter((each) => each.name !== '').sort((a, b) => b.name.length - a.name.length);
   const used = new Map<string, number>();
   const whole = (name: string, at: number) => words.startsWith(`@${name}`, at) && !WORD_CHARACTER.test(words[at + name.length + 1] ?? '');
@@ -302,7 +318,7 @@ export function mentionsBack(words: string, named: readonly { person: string; na
       const nth = used.get(first.name) ?? 0;
       used.set(first.name, nth + 1);
       const found = same[Math.min(nth, same.length - 1)] ?? first;
-      out += mentionOf(found.person, found.name);
+      out += mentionOf(found.person, found.stored ?? found.name);
       at += found.name.length + 1;
     } else {
       out += words[at];
@@ -334,6 +350,7 @@ export interface ToYou<C> {
 export function openToYou<C extends Pinned & { readonly author_id: string | null; readonly body: string; readonly created_at: string }>(
   comments: readonly C[],
   me: string,
+  wordFor: WordFor = asStored,
 ): ToYou<C>[] {
   const mine = me.toLowerCase();
   const names = (comment: C) =>
@@ -341,7 +358,7 @@ export function openToYou<C extends Pinned & { readonly author_id: string | null
   return threadsOf(comments, false)
     .flatMap(({ thread, replies }) => {
       const said = [thread, ...replies].filter(names).at(-1);
-      return said ? [{ thread, said, words: commentParts(said.body).map((part) => ('person' in part ? `@${part.name}` : part.text)).join('').trim() }] : [];
+      return said ? [{ thread, said, words: commentParts(said.body).map((part) => ('person' in part ? `@${wordFor(part.person, part.name)}` : part.text)).join('').trim() }] : [];
     })
     .sort((a, b) => (a.said.created_at < b.said.created_at ? 1 : a.said.created_at > b.said.created_at ? -1 : 0));
 }

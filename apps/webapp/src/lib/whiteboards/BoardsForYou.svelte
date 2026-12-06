@@ -58,7 +58,7 @@
   const me = $derived(actor.account?.id ?? '');
   const toYou = $derived(
     me
-      ? boards.flatMap((board) => openToYou(commentsAt[board.id] ?? [], me).map((each) => ({ ...each, board }))).sort((a, b) => (a.said.created_at < b.said.created_at ? 1 : -1))
+      ? boards.flatMap((board) => openToYou(commentsAt[board.id] ?? [], me, (person, stored) => stored || (accounts.nameOf(person) ?? t('app.people.unnamed'))).map((each) => ({ ...each, board }))).sort((a, b) => (a.said.created_at < b.said.created_at ? 1 : -1))
       : ([] as (ToYou<Comment> & { board: Whiteboard })[]),
   );
   $effect(() => oncomments?.(toYou.length));

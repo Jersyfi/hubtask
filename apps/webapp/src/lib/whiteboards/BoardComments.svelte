@@ -16,6 +16,7 @@
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
   import { commentParts, mentionsBack, namesMe, rewritable, threadsOf, whiteboards } from '../data/whiteboards.svelte.ts';
+  import type { Named } from '../data/whiteboards.ts';
   import { toast } from '../frame/toasts.svelte.ts';
   import { formatDateTime, formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
@@ -53,9 +54,9 @@
   let replyDraft = $state('');
   let namingReply = $state('');
   /** The people chosen into the reply, shown as @Name and sent as their address, as a rewrite is. */
-  let replyNamed = $state<{ person: string; name: string }[]>([]);
+  let replyNamed = $state<Named[]>([]);
   /** The comment its author rewrites in place, its words with each person as @Name, and who it names (UC-CNV-09 check 7). */
-  let rewriting = $state<{ id: string; named: { person: string; name: string }[] } | undefined>(undefined);
+  let rewriting = $state<{ id: string; named: Named[] } | undefined>(undefined);
   let rewriteDraft = $state('');
   let namingRewrite = $state('');
 
@@ -68,10 +69,11 @@
     const person = namingReply;
     if (!person) return;
     untrack(() => {
-      // A person without a name is named as the app names one elsewhere, never as a bare "@".
+      // The field shows a word for a person this device cannot name yet; the comment stores no name
+      // for them, so each reader's app words it in its own language.
       const name = accounts.nameOf(person) || t('app.people.unnamed');
       replyDraft = `${replyDraft}${replyDraft && !replyDraft.endsWith(' ') ? ' ' : ''}@${name} `;
-      replyNamed = [...replyNamed.filter((each) => each.person !== person), { person, name }];
+      replyNamed = [...replyNamed.filter((each) => each.person !== person), { person, name, stored: accounts.nameOf(person) ?? '' }];
       namingReply = '';
     });
   });
@@ -83,7 +85,7 @@
     untrack(() => {
       const name = accounts.nameOf(person) || t('app.people.unnamed');
       rewriteDraft = `${rewriteDraft}${rewriteDraft && !rewriteDraft.endsWith(' ') ? ' ' : ''}@${name} `;
-      if (rewriting) rewriting = { ...rewriting, named: [...rewriting.named.filter((each) => each.person !== person), { person, name }] };
+      if (rewriting) rewriting = { ...rewriting, named: [...rewriting.named.filter((each) => each.person !== person), { person, name, stored: accounts.nameOf(person) ?? '' }] };
       namingRewrite = '';
     });
   });
@@ -108,7 +110,7 @@
   }
 
   function startRewrite(comment: WhiteboardComment) {
-    const { words, named } = rewritable(comment.body);
+    const { words, named } = rewritable(comment.body, (person, stored) => accounts.nameOf(person) ?? (stored || t('app.people.unnamed')));
     rewriting = { id: comment.id, named };
     rewriteDraft = words;
   }
@@ -197,7 +199,7 @@
                     {t('app.whiteboards.comment_removed')}
                   {:else}
                     {#each commentParts(comment.body) as part, i (i)}
-                      {#if 'person' in part}<span class="person">@{accounts.nameOf(part.person) ?? part.name}</span>{:else}{part.text}{/if}
+                      {#if 'person' in part}<span class="person">@{accounts.nameOf(part.person) ?? (part.name || t('app.people.unnamed'))}</span>{:else}{part.text}{/if}
                     {/each}
                   {/if}
                 </p>

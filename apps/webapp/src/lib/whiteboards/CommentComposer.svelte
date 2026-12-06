@@ -11,6 +11,7 @@
   import PersonPicker from '../people/PersonPicker.svelte';
   import { accounts } from '../data/accounts.svelte.ts';
   import { mentionsBack, whiteboards } from '../data/whiteboards.svelte.ts';
+  import type { Named } from '../data/whiteboards.ts';
   import { toast } from '../frame/toasts.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
@@ -38,16 +39,17 @@
   let draft = $state('');
   let naming = $state('');
   /** The people chosen into the draft, each shown as @Name and sent as their address (as a rewrite is). */
-  let named = $state<{ person: string; name: string }[]>([]);
+  let named = $state<Named[]>([]);
 
   $effect(() => {
     const person = naming;
     if (!person) return;
     untrack(() => {
-      // A person without a name is named as the app names one elsewhere, never as a bare "@".
+      // The field shows a word for a person this device cannot name yet; the comment stores no name
+      // for them, so each reader's app words it in its own language.
       const name = accounts.nameOf(person) || t('app.people.unnamed');
       draft = `${draft}${draft && !draft.endsWith(' ') ? ' ' : ''}@${name} `;
-      named = [...named.filter((each) => each.person !== person), { person, name }];
+      named = [...named.filter((each) => each.person !== person), { person, name, stored: accounts.nameOf(person) ?? '' }];
       naming = '';
     });
   });
