@@ -3563,6 +3563,11 @@ documents. Step J3a, after J3 and before J4.
   PDF pages (`uploads.svelte.ts`, two), the attachment panel, the cover panel, and the board's import
   dialog, which also passes it to `media.confirm`. Cancelling now also aborts the staging and the
   confirmation in flight; a staged object left `PENDING` goes to the server's reconciliation.
+- Read in the code and not reproduced, left for a follow-up: the upload of an attachment inside a
+  push (installed apps only) checks no session before its confirmation.
+- Read in the code and not reproduced, left for a follow-up: a push the next account starts while
+  the last account's push still awaits its answer joins that push, and the next account's queue
+  waits for the next trigger.
 
 **As J3a built it.** As planned, with these points settled in the build.
 
@@ -3611,9 +3616,12 @@ documents. Step J3a, after J3 and before J4.
   be asked again fail at once with `timeout`, the failure a stopped request has, and none is sent
   again or queued. A resource read answers the caller still awaiting it with that failure, never with
   the next session's data or copy. A reload asks no further page once its session ended, and a push
-  sends no further batch of the queue it started with; the queue stays in the account's store for
-  its next sign-in. A direct write on its way at sign-out that then fails to reach the server is
-  thrown, not queued into the next account's store. In the web app nothing else of the same kind survives a sign-out:
+  sends no further batch of the queue it started with; at `release` the queue stays in the account's
+  store for its next sign-in. A push that stops because its session ended publishes that it is no
+  longer pushing, and its answer landing after `release` holds no cursor in the emptied store, so
+  that the same account's next sign-in pulls the whole copy (`queue.test.ts`). A direct write on its
+  way at sign-out that then fails to reach the server is thrown, not queued into the next account's
+  store. In the web app nothing else of the same kind survives a sign-out:
   the board's scene save is cancelled as the board closes and its leave save goes without a bearer,
   and the import dialog closes its flow as it unmounts (`Dialog`'s teardown calls `onClose`), which
   stops its upload.
