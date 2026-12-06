@@ -215,6 +215,15 @@ Seen in J3's reviews and left for the coherence stage:
   message is lost, across the product. J3 kept the board's *Put back* from it (a toast's `isUnsaid`).
 - The phone's vote strip lacks the "of N" the desktop shows.
 
+Seen in J4's build and left for the coherence stage:
+
+- An entry card's key is a link drawn in board units like a card's open mark; whether a finger's
+  tap beside it at a phone's fitted zoom opens the entry was not measured (D-37 measured the mark).
+- Under a finger a card's open mark without its link leaves a screen reader's list of links at
+  small zooms; the board's links in that list were not tried with a screen reader (D-37, D-39).
+- A web link's drawing carries no `data-id`, unlike the other objects, so a walk finds it only by
+  its link's name.
+
 ## 5. A family's checkpoint
 
 1. `make check`.
