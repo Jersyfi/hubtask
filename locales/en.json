@@ -309,7 +309,7 @@
   "access.tenant_mismatch": "The token belongs to a different workspace than the one requested.",
   "access.rate_limit_exceeded": "Too many requests {level}. Try again {retry_at}.",
   "app.retry_soon": "in a moment",
-  "app.limit_level.credential": "with this access key",
+  "app.limit_level.credential": "at once",
   "app.limit_level.auth": "to sign in",
   "app.limit_level.feed": "for this calendar feed",
   "app.limit_level.public_form": "to this form",

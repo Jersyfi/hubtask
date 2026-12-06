@@ -596,7 +596,7 @@
   "access.tenant_mismatch": "Das Token gehört zu einem anderen Workspace als dem angefragten.",
   "access.rate_limit_exceeded": "Zu viele Anfragen {level}. Versuche es {retry_at} noch einmal.",
   "app.retry_soon": "gleich",
-  "app.limit_level.credential": "mit diesem Zugangsschlüssel",
+  "app.limit_level.credential": "auf einmal",
   "app.limit_level.auth": "zur Anmeldung",
   "app.limit_level.feed": "für diesen Kalender-Feed",
   "app.limit_level.public_form": "an dieses Formular",

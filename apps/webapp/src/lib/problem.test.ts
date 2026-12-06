@@ -311,6 +311,8 @@ test('a rate limit says what it guards and when to try again', () => {
     messages,
   );
   assert.ok(brief.message.includes(`Try again ${messages.t('app.retry_soon')}.`), brief.message);
+  // A person in the browser holds no access key: the signed-in bucket is named by what it is.
+  assert.equal(brief.message, 'Too many requests at once. Try again in a moment.');
 
   // A numeric level - an approval's step - is not a limit and stays a number.
   const step = renderProblem(
