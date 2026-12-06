@@ -27,6 +27,11 @@ const stop = engine.subscribe<Account>({ path: '/accounts/me' }, (state) => {
   publishing it while the next answer is on its way: `loading` is published for the first read and
   for a retry after a failure, never over `ready`, so a reload neither collapses a list to its
   skeleton nor takes the keyboard focus with it.
+* **A read the limiter refused** (`429`) is asked again after `Retry-After`, at least a second,
+  spread up to twice that, while a screen listens: up to six refusals in a row before the screen
+  is told. Meanwhile the screen keeps `loading` or its data. A read nobody listens to is answered
+  at once, and a write is never repeated. `SyncEngineOptions.wait` and `random` let a test hold
+  the wait.
 * **`If-Match`.** The engine holds the `ETag` each read carried and hands it to the caller as
   `state.etag`; the caller passes it back through `mutate`'s `ifMatch`. It is not applied behind
   the caller's back, because a write's path and a read's path are only usually the same. A stale

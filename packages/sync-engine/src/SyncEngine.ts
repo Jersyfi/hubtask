@@ -40,6 +40,8 @@ export const DEFAULT_IDLE_TIMEOUT_MS = 45_000;
 export const RECONNECT_BASE_MS = 1_000;
 /** The longest the engine waits between attempts. A tab left open overnight still comes back. */
 export const RECONNECT_MAX_MS = 30_000;
+/** How many refusals by the limiter in a row a read meets before the screen is told it failed. */
+const REFUSED_READ_TRIES = 6;
 /** The server's code for a stream refused at a cap: the server is up and busy. */
 const STREAM_REFUSED = 'sync.stream_unavailable';
 /** Why the stream is not attached, where it is known: refused at the server's cap. */
@@ -381,6 +383,13 @@ export interface SyncEngineOptions {
    * apps walk pages: their copy is the offline promise, and a phone is cut short more often.
    */
   readonly firstSynchronisation?: 'snapshot' | 'pages';
+  /**
+   * A number in [0, 1) that spreads the wait before a read the limiter refused is asked again,
+   * injected so a test can fix it. The default is `Math.random`: it schedules, it identifies nothing.
+   */
+  readonly random?: () => number;
+  /** How the engine waits before asking a refused read again, injected so a test does not spend the wait. */
+  readonly wait?: (ms: number) => Promise<void>;
 }
 
 /** The subprotocol the server answers a live document with, and the prefix that carries a bearer. */
@@ -417,6 +426,8 @@ export class SyncEngine {
   #scope: HeldScope | undefined;
   readonly #holdsFiles: boolean;
   readonly #snapshotFirst: boolean;
+  readonly #random: () => number;
+  readonly #wait: (ms: number) => Promise<void>;
   /** The queue, once a store is attached. */
   #queue: Queue | undefined;
   /** Whether the last call reached the server: the other half of offline-sync.md §1's write rule. */
@@ -452,6 +463,8 @@ export class SyncEngine {
     this.#bound = options.bound;
     this.#holdsFiles = options.holdsFiles === true;
     this.#snapshotFirst = options.firstSynchronisation !== 'pages';
+    this.#random = options.random ?? Math.random;
+    this.#wait = options.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
   /**
@@ -1599,13 +1612,13 @@ export class SyncEngine {
     return entry.loading;
   }
 
-  async #read<T>(request: ResourceRequest, entry: ResourceEntry<T>): Promise<void> {
+  async #read<T>(request: ResourceRequest, entry: ResourceEntry<T>, refusals = 0): Promise<void> {
     // A screen that holds data keeps it while the next answer is on its way. Publishing
     // `loading` over a `ready` state tore every list down to its skeleton after every write - and
     // took the keyboard's focus to `body` with it, so a reorder by menu cost the reader the whole
     // tab order back to the row. Only the first read, and a retry after a failure, show `loading`;
     // a reload is invisible until it lands, and lands as `ready` like the first.
-    if (entry.state.status !== 'ready') this.#publish(entry, { status: 'loading' });
+    if (entry.state.status !== 'ready' && refusals === 0) this.#publish(entry, { status: 'loading' });
     const held = request.revalidate && entry.state.status === 'ready' && entry.state.source === 'server' &&
       entry.state.etag !== undefined && (entry.pages ?? 1) === 1
       ? entry.state
@@ -1652,10 +1665,23 @@ export class SyncEngine {
           return;
         }
       }
+      if (await this.#asksAgain(error, entry, refusals + 1)) return this.#read(request, entry, refusals + 1);
       // The refusal itself was already reported by `#attempt`, which is the one place that sees
       // a 401 - here it only becomes a state a screen can render.
       this.#publish(entry, { status: 'failed', error: this.#needsConnection(error) });
     }
+  }
+
+  /**
+   * Whether a read the limiter refused (`429`) is asked again: after the server's `Retry-After`,
+   * at least a second, spread up to twice that so reads refused together do not return together,
+   * and only while a screen listens - before and after the wait. Nothing is published meanwhile,
+   * so the screen keeps `loading` or its data. A write is never repeated behind the person's back.
+   */
+  async #asksAgain<T>(error: TransportError, entry: ResourceEntry<T>, refusals: number): Promise<boolean> {
+    if (error.status !== 429 || refusals >= REFUSED_READ_TRIES || entry.listeners.size === 0) return false;
+    await this.#wait(Math.max(error.retryAfterMs ?? 0, 1_000) * (1 + this.#random()));
+    return entry.listeners.size > 0;
   }
 
   /**
