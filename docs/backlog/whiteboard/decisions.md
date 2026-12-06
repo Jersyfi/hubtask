@@ -3143,6 +3143,14 @@ the mark is 22 units and the rule read for every pointer would take the link awa
 desktop (`build-plan.md` §10). Open: an entry card's key is a link of the same kind and was not
 measured; a screen reader's list of links loses the mark where it is drawn without its link.
 
+**Fixed after J4's review.** `Card.svelte` read the pointer by a `matchMedia` nobody watched; it
+now asks the app's `viewport.isSpacious`, the same question (a coarse pointer or below `medium`)
+kept up to date. The walk's ten taps said each chose the card while about half landed on the empty
+board; they now land on the card beside the mark - from straight below it round to its left, each
+6 to 12 px from its centre and outside it, each after a tap that chooses the far note - and each is
+asserted to choose the card (0 of 10 opened the page). §8.7's "As H built it" note names the
+finger's case.
+
 ## D-38 A freshly opened board does not take keyboard shortcuts
 
 **Decision.** A board that opened did not have the keyboard focus, so its keys and a paste did

@@ -174,7 +174,7 @@ export function longPressed(s: RouterState, world: World): Step<RouterState> {
   return { state: s, effects: [] };
 }
 
-/** A double click with select: on the empty board, a frame's body included, a note there; on a picture or a file the viewer, on any other object its words. */
+/** A double click with select: on the empty board, a frame's body included, a note there; on a picture or a file the viewer, on a card what it names, on any other object its words. */
 export function doubleClicked(pointer: PointerInfo, world: World): readonly Effect[] {
   if (world.tool !== 'select') return [];
   const hitTarget = world.hitAt(pointer.at);

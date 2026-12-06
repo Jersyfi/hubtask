@@ -1650,8 +1650,10 @@ is measured with the board's one measurer, again once when the fonts arrive, bro
 and a word wider than a line between graphemes, and cut with an ellipsis at the lines its kind
 holds - an entry's two, a page's and a board's one -; the whole title is the card's `<title>`. A page's card draws its
 icon (the page's own character where it has one) and title, a board's its glyph, title and count,
-each with an open mark at its top end that leads to the page or to the board on its frame; neither
-has a tick. A press on a card's key or open mark starts no gesture: the board's pointer capture
+each with an open mark at its top end that leads to the page or to the board on its frame (since
+J4, under a finger - a coarse pointer or a phone width - the mark is a link only where it stands at
+least 24 px on the screen; smaller, a tap there chooses the card, and a double click or tap on any
+card opens it, D-37); neither has a tick. A press on a card's key or open mark starts no gesture: the board's pointer capture
 took the click, so the key opened nothing for a writer. Enter on a card's link that holds the
 focus follows that link, never the card the board has chosen. *Insert* › *Seite oder Whiteboard*
 opens a `Dialog` S: a radio of the kind, then the hub's pages (they come whole), each with its icon

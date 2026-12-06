@@ -34,8 +34,7 @@
    * (WCAG 2.5.8): smaller, a tap beside it was taken for it, so a tap there chooses the card, whose
    * bar's *Open*, Enter and a double tap open it. A mouse keeps the link at every zoom.
    */
-  const isCoarse = $derived((typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || viewport.isCompact);
-  const isMarkLink = $derived(ctx.isInteractive !== false && (!isCoarse || (glyph + 8) * (ctx.zoom?.() ?? 1) >= tokenLength('--sp-300')));
+  const isMarkLink = $derived(ctx.isInteractive !== false && (!viewport.isSpacious || (glyph + 8) * (ctx.zoom?.() ?? 1) >= tokenLength('--sp-300')));
   /** A page's icon is its own character where it has one; else the pages' glyph. */
   const pageIcon = $derived(kind === 'PAGE' && target?.icon ? target.icon : undefined);
 </script>

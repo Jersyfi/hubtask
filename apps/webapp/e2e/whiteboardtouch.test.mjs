@@ -174,25 +174,31 @@ test('chromium 390 px: a double tap on a page\'s card opens the page; taps near 
   t.diagnostic(`fitted at ${Math.round(zoom * 100)} %, the open mark ${area.width.toFixed(1)} x ${area.height.toFixed(1)} px`);
   assert.ok(area.width < 24, `the mark is ${area.width} px, so this walk does not measure a small mark`);
 
-  // Ten taps a finger's width beside the mark, each 6 to 12 px from its centre and outside it: each chooses the card.
+  // Ten taps a finger's width beside the mark on the card, each 6 to 12 px from its centre and outside it: each chooses the card.
+  const box = await canvas.locator('g.card[data-id="c1"]').boundingBox();
+  const chosen = canvas.locator('g.card.chosen[data-id="c1"]');
   const opened = [];
   for (let i = 0; i < 10; i += 1) {
-    const angle = (i / 10) * 2 * Math.PI;
+    // Towards the card's inside: from straight left round to straight down, kept a pixel within the card.
+    const angle = Math.PI / 2 + (i / 9) * Math.PI / 2;
     const far = 6 + (i % 4) * 2;
-    const [x, y] = [cx + Math.cos(angle) * far, cy + Math.sin(angle) * far];
-    // A tap far away on the empty board first, so two probe taps never make a double tap.
-    const [ex, ey] = await screenOf(canvas, 500, 400);
+    const x = Math.max(box.x + 1, cx + Math.cos(angle) * far);
+    const y = Math.min(box.y + box.height - 1, Math.max(box.y + 1, cy + Math.sin(angle) * far));
+    assert.ok(Math.hypot(x - cx, y - cy) >= 6 && (x < area.x || x > area.x + area.width || y < area.y || y > area.y + area.height), `tap ${i} lands on the mark`);
+    // A tap on the far note first chooses it instead, so two probe taps never make a double tap.
+    const [ex, ey] = await screenOf(canvas, 920, 70);
     await touch('touchStart', [[ex, ey]]);
     await touch('touchEnd', []);
+    await chosen.waitFor({ state: 'detached', timeout: 5_000 });
     await touch('touchStart', [[x, y]]);
     await touch('touchEnd', []);
-    // A second tap would be a double tap: the clock of the page is not moved, so the walk waits for the choice alone.
-    await canvas.locator('g.card.chosen, g.object.chosen').first().waitFor({ timeout: 5_000 }).catch(() => undefined);
     if (new URL(page.url()).pathname !== `/whiteboards/${BOARD_ID}`) {
       opened.push(i);
       await page.goBack();
       await mark.waitFor({ timeout: 10_000 });
+      continue;
     }
+    await chosen.waitFor({ timeout: 5_000 });
   }
   t.diagnostic(`taps beside the mark that opened the page: ${opened.length} of 10`);
   assert.deepEqual(opened, [], 'a tap beside the small mark opened the page instead of choosing the card');
