@@ -872,13 +872,19 @@ export class BoardStore {
     if (next !== this.heldSaver) this.heldSaver = next;
   }
 
-  /** Chooses the object a newer Hubtask's content holds the save for, and moves the view the least way to show it. */
+  /**
+   * Chooses the object a newer Hubtask's content holds the save for and shows it whole, with air,
+   * in the room the note leaves below it: moved the least way, it stood at the stage's edge.
+   */
   showHeld(): void {
     const object = this.heldByNewer?.id === undefined ? undefined : this.byId.get(this.heldByNewer.id);
     if (!object) return;
     this.choose([object.id]);
-    const shown = revealed(this.view, box(object), this.room());
-    if (shown) this.view = shown;
+    const room = this.room();
+    const surface = this.parts.surface?.getBoundingClientRect();
+    const note = document.querySelector<HTMLElement>('[data-board-held]')?.getBoundingClientRect();
+    if (surface && note && note.height > 0) room.top = Math.max(room.top, note.bottom - surface.top);
+    this.view = fitShown(this.view, box(object), room);
   }
 
   /** Whether this device saves now. */

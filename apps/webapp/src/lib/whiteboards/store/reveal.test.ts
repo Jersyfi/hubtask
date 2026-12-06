@@ -111,3 +111,15 @@ test('a room lower than two margins still shows one object large enough to read,
   const at = onStage(fitted, ONE);
   assert.ok(at.top >= room.top - 0.5 && at.bottom <= room.bottom + 0.5 && at.left >= room.left && at.right <= room.right, `${JSON.stringify(at)} inside ${JSON.stringify(room)}`);
 });
+
+// D-29: *Show the object* on a phone shows the object whole, with air, in the room below the note,
+// where moving the least way left it at the stage's edge.
+test('at 390 an object at the stage\'s edge is shown whole and away from it in the room below a note', () => {
+  const view = { x: 0, y: 0, zoom: 1, width: 390, height: 796 };
+  const room = { left: 0, top: 249, right: 390, bottom: 730 };
+  const object = { left: 900, top: 200, right: 1060, bottom: 320 };
+  const least = revealed({ ...view, x: 600 }, object, room);
+  assert.equal(least && onStage(least, object).right, 390, 'the least move leaves the object at the edge');
+  const at = onStage(fitShown({ ...view, x: 600 }, object, room), object);
+  assert.ok(at.left > room.left && at.right < room.right && at.top > room.top && at.bottom < room.bottom, `${JSON.stringify(at)} inside ${JSON.stringify(room)}`);
+});

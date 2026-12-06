@@ -899,6 +899,24 @@ test('chromium: an object from a newer Hubtask has its bar and its menu and no h
   assert.deepEqual(failures, []);
 });
 
+test('chromium 390 px: Show the object brings the whole object from a newer Hubtask into the room the note leaves (D-29)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: KINDS, drawing: drawingOf([...KINDS, ...NEWER]), clock: true, width: 390, height: 844 });
+  t.after(() => context.close());
+  await page.clock.runFor(2_000);
+  const note = page.locator('[data-board-held]');
+  await note.waitFor({ timeout: 10_000 });
+  await note.getByRole('button', { name: 'Show the object' }).click();
+  const shown = await page.evaluate(() => {
+    const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
+    return { object: box(document.querySelector('g.unknown.chosen[data-unknown-kind=HOLOGRAM]')), note: box(document.querySelector('[data-board-held]')), stage: box(document.querySelector('[role=application]')) };
+  });
+  // Whole, with air on every side: its chosen ring is drawn outside its box.
+  assert.ok(shown.object.left > shown.stage.left && shown.object.right < shown.stage.right, `the object stands at a side: ${JSON.stringify(shown)}`);
+  assert.ok(shown.object.top > shown.note.bottom && shown.object.bottom < shown.stage.bottom, `the object is under the note or below the stage: ${JSON.stringify(shown)}`);
+  assert.deepEqual(failures, []);
+});
+
 // While a writer of the newer version is present, the note names who saves; where the app has heard
 // a newer build named on three answers in a row, the note offers *Reload* (D-29).
 test('chromium: the note of an object from a newer Hubtask names the newer writer who saves it, and offers Reload once a newer build is out (§3.5)', async (t) => {
