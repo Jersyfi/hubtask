@@ -2257,7 +2257,9 @@ present ones; the other survivor, deleting the stored-form shortcut, now changes
 mapped cut answers the same. `whiteboardsession` runs the page's clock a minute
 past the warning, walks the new note beside the other's (her words on both screens, the other's
 note unchanged, both saved) in place of the refusal's walk, and hears the second refusal; each
-failed before.
+failed before. Where a full board takes no object, *Put back* and the new note beside raise the
+offer again beside the board's reason instead of dropping it; no walk reaches a board of 5,000
+objects in a session, so this is held by reading the code only.
 
 *Open:* whoever wrote in the note meanwhile is told nothing when the words come back, written over
 the words it left with or added after theirs; added words stand after an empty line.
