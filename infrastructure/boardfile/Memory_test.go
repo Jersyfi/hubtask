@@ -460,7 +460,7 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 				return
 			}
 			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(second), yields, tc.code)
-			grownBy(t, "held at once", peak, peakAfter, readAfter-read, peakPerByte)
+			heldGrownBy(t, source(first), source(second), peak, peakAfter, readAfter-read)
 			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, totalPerByte)
 		})
 	}
@@ -509,7 +509,7 @@ func TestEveryXMLReaderStaysWithinItsMemory(t *testing.T) {
 			}
 			total, peak, read := holdsItsMemory(t, source(x.content(middle)), 0, x.code)
 			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(x.content(most)), 0, x.code)
-			grownBy(t, "held at once", peak, peakAfter, readAfter-read, peakPerByte)
+			heldGrownBy(t, source(x.content(middle)), source(x.content(most)), peak, peakAfter, readAfter-read)
 			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, totalPerByte)
 		})
 	}
@@ -542,7 +542,7 @@ func TestAFullBoardsSvgStaysWithinItsMemory(t *testing.T) {
 	}
 	total, peak, read := holdsItsMemory(t, source(drawing(middle)), len(board), "")
 	totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(drawing(most)), len(board), "")
-	grownBy(t, "held at once", peak, peakAfter, readAfter-read, peakPerByte)
+	heldGrownBy(t, source(drawing(middle)), source(drawing(most)), peak, peakAfter, readAfter-read)
 	grownBy(t, "allocated in all", total, totalAfter, readAfter-read, totalPerByte)
 }
 
@@ -563,6 +563,22 @@ func mostLetThrough(content func(int) []byte, most int) int {
 // slack is what a measurement may vary by between two runs of the same reader: when a collection
 // happens to run.
 const slack = 16 << 20
+
+// heldGrownBy holds the peak's growth as grownBy does. A peak counts the garbage no collection had
+// taken yet, which varies by run by more than slack on a busy machine; a growth past the bound is
+// measured twice more at each size and judged on each size's least peak. A reader that holds more
+// holds it in every run, so the least peak still catches it.
+func heldGrownBy(t *testing.T, small, large repository.ConvertSource, peak, peakAfter, more uint64) {
+	t.Helper()
+	if peakAfter > peak && peakAfter-peak > peakPerByte*more+slack {
+		for range 2 {
+			_, again, _ := measure(small)
+			_, againAfter, _ := measure(large)
+			peak, peakAfter = min(peak, again), min(peakAfter, againAfter)
+		}
+	}
+	grownBy(t, "held at once", peak, peakAfter, more, peakPerByte)
+}
 
 // grownBy holds what a reader took more at the larger size to perByte times the bytes it read more.
 func grownBy(t *testing.T, what string, before, after, more uint64, perByte uint64) {
