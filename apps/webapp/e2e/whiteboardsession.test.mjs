@@ -1083,9 +1083,9 @@ test('chromium: a reader with no writer here reads how many voted, never "0 of 0
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: words typed into a note another person removes meanwhile are offered back, and put back with them (D-28)', async (t) => {
+test('chromium: words typed into a note another person removes meanwhile are offered back until answered, and put back with them (D-28)', async (t) => {
   const browser = await sharedChromium(t);
-  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }], { clock: true });
   t.after(() => close(people));
   const [remover, writer] = people.map(({ page }) => page);
   // The writer opens the note's field and types; the words are in the field alone until it closes.
@@ -1101,6 +1101,9 @@ test('chromium: words typed into a note another person removes meanwhile are off
   const told = writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' });
   await told.waitFor({ timeout: 5_000 });
   assert.equal(await writer.getByRole('textbox', { name: 'Words' }).count(), 0, 'the field stays open on nothing');
+  // The warning holds the only copy of the words: it does not run out, long past an offer's dwell.
+  await writer.clock.runFor(60_000);
+  assert.equal(await told.count(), 1, 'the words ran out with the warning');
   await told.getByRole('button', { name: 'Put back' }).click();
   await writer.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 5_000 });
   await remover.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 10_000 });
