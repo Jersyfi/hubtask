@@ -53,7 +53,7 @@ export interface UploadOptions {
   readonly idempotencyKey: string;
   /** Bytes as they leave, and once more at the end. */
   readonly onProgress?: (sent: number, total: number) => void;
-  /** How the person abandons it. */
+  /** How the person abandons it: each of the three steps, a wait to send one again included. */
   readonly signal?: AbortSignal;
   /** Told the staged object as soon as there is one, so a cancel can say what it left behind. */
   readonly onStaged?: (object: MediaObject) => void;
@@ -301,7 +301,7 @@ class Media {
         size: file.size,
         usage,
       },
-      { idempotencyKey: options.idempotencyKey, invalidates: options.invalidates },
+      { idempotencyKey: options.idempotencyKey, invalidates: options.invalidates, signal: options.signal },
     );
     options.onStaged?.(staged);
 
@@ -322,7 +322,7 @@ class Media {
       onProgress: options.onProgress,
     });
     options.onSent?.(staged);
-    return this.confirm(staged.id, { idempotencyKey: options.idempotencyKey, invalidates: options.invalidates });
+    return this.confirm(staged.id, { idempotencyKey: options.idempotencyKey, invalidates: options.invalidates, signal: options.signal });
   }
 
   /**

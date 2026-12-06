@@ -9,17 +9,17 @@
 // step one undo takes back, the report kept in the pane; a picture and a PDF leave for the board's
 // own placing; values read again as one note per row; a busy server said with Try again, which
 // reads the upload again without sending its bytes; a confirmation the limiter refused for a second
-// sent again by itself under its key with nothing said; one refused for longer than the app waits
-// said with Try again, which asks the confirmation again under a new key without staging or sending
-// again; a use case's own 429 said at once; a refusal said in the board's words; a file past the
-// open board's room offers no *Bring in* and is made a new board; a file past what any board holds
-// is refused with its numbers as the reader writes them; a reader is offered no *Import …*. A
-// picture the file carried is placed before the put and drawn, on this board and on a new one;
-// values past a table's bounds are offered as notes; the report stays until its own pane is closed,
-// and *Take back* says when nothing of the import is left. The files are the converter's own test
-// files; what the server answers for them is stubbed, as every walk's answer is (e2e/AGENTS.md),
-// and the conversion itself is proven against the server by
-// test/integration/whiteboard_convert_test.go. Mouse and keyboard; Chromium.
+// sent again by itself under its key with nothing said, and Cancel stopping it while it waits; one
+// refused for longer than the app waits said with Try again, which asks the confirmation again
+// under a new key without staging or sending again; a use case's own 429 said at once; a refusal
+// said in the board's words; a file past the open board's room offers no *Bring in* and is made a
+// new board; a file past what any board holds is refused with its numbers as the reader writes
+// them; a reader is offered no *Import …*. A picture the file carried is placed before the put and
+// drawn, on this board and on a new one; values past a table's bounds are offered as notes; the
+// report stays until its own pane is closed, and *Take back* says when nothing of the import is
+// left. The files are the converter's own test files; what the server answers for them is stubbed,
+// as every walk's answer is (e2e/AGENTS.md), and the conversion itself is proven against the server
+// by test/integration/whiteboard_convert_test.go. Mouse and keyboard; Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -601,6 +601,21 @@ test('chromium: a confirmation the limiter refused for a second is sent again by
   assert.equal(server.keys[1], server.keys[0], 'the confirmation was sent again under another key');
   assert.deepEqual(await steps(), ['converting', 'preview'], 'the refusal was shown');
   assert.doesNotMatch(await dialog.textContent(), /Too many requests/u);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: Cancel while a confirmation the limiter refused waits stops it: it is not sent again, and the file step stands', async (t) => {
+  const server = serverOf({ 'flow.drawio': [DRAWIO] }, { refusing: 1 });
+  const { page, context, failures } = await open(await sharedChromium(t), { server, clock: true });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  const refused = page.waitForResponse((response) => response.url().endsWith(':confirm') && response.status() === 429);
+  await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
+  await refused;
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await dialog.locator('[data-board-import="file"]').waitFor({ timeout: 5_000 });
+  await page.clock.runFor(3_000);
+  assert.deepEqual(server.sent.map(([what]) => what), ['stage', 'bytes', 'refused'], 'the stopped confirmation was sent again');
   assert.deepEqual(failures, []);
 });
 
