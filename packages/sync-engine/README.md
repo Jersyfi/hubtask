@@ -44,7 +44,9 @@ const stop = engine.subscribe<Account>({ path: '/accounts/me' }, (state) => {
   no request to the AI provider. Another method with `read: true` is refused before it is sent. Such
   a read is never queued, makes nothing stale, and a `429` is asked again by the same rule while its
   caller awaits it and its `signal` has not stopped it - a stop ends a wait at once, thrown as a
-  stopped request is (`timeout`); the sixth refusal or a longer wait is thrown. Nothing else sent
+  stopped request is (`timeout`); the sixth refusal or a longer wait is thrown. No such read of the
+  web app passes a `signal` today: a search overtaken by a newer one is asked again until answered or
+  failed, and its answer dropped. Nothing else sent
   through `mutate` is ever repeated: a write is not asked again behind the person's back.
   `SyncEngineOptions.wait` and `random` let a test hold the wait.
 * **`If-Match`.** The engine holds the `ETag` each read carried and hands it to the caller as

@@ -61,7 +61,9 @@ declared one (a `POST` only) and asked again by the same rule while its caller a
 caller's signal ends a wait at once: the web app declares the searches (`/search`,
 `/search:all`), a query line's count (`/items:aggregate`), an entry form's evaluation
 (`form:evaluate`), the previews of a structure, a policy, a workflow's publishing and the workflow
-scheme, a step tried (`:try`) and the instance settings' plan (`settings:plan`). A request to the
+scheme, a step tried (`:try`) and the instance settings' plan (`settings:plan`). None of these passes
+a signal today, so a search overtaken by a newer one is still asked again until it is answered or
+fails, and its answer is then dropped. A request to the
 AI provider (`/query:ask`, `/items:duplicates`) is not declared and, like a write, never
 repeated.
 

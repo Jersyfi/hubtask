@@ -2882,7 +2882,9 @@ nothing and asks no AI provider: the search and the search over everything (`/se
 (`form:evaluate`), a structure, policy, workflow-publishing or workflow-scheme preview, a step tried
 (`:try`) and the instance settings' plan (`settings:plan`). Such a call is never queued, makes
 nothing stale, and a 429 is asked again by the read's rule while its caller awaits it and its
-`signal` has not stopped it; the sixth refusal or a longer wait is thrown to the caller. Exports,
+`signal` has not stopped it; the sixth refusal or a longer wait is thrown to the caller. No declared
+read of the web app passes a signal today, so a search overtaken by a newer one is still asked again
+until it is answered or fails, and its answer is then dropped. Exports,
 uploads, a sign-in's options, a request to the AI provider (a query line's question, `/query:ask`,
 and the look-alike titles, `/items:duplicates`) and every write stay undeclared and are never
 repeated. Measured on `make dev` (production limits, the demo workspace of 13 hubs, as
@@ -2890,8 +2892,8 @@ its owner, one machine and Chromium), the same 23 scenarios twice before and onc
 board, its reload, the trash and an entry each about 4 s after the last; home, a hub, an entry,
 the board list, a board and a search by in-app navigation; and each of those six opened and
 reloaded about 4 s apart. A scenario sent 0 to 174 signed-in requests: three by in-app navigation
-(the board list, a board, a search) 0 to 34, the other twenty 76 to 174. That outruns a bucket that
-refills 40 in 4 s, so the refusals stay about as many (0 to 127 a scenario before, 0 to 132 after):
+(the board list, a board, a search) 0 to 34. The other twenty sent 76 to 174 and outrun a bucket
+that refills 40 in 4 s, so the refusals stay about as many (0 to 127 a scenario before, 0 to 132 after):
 a refusal is asked again, not avoided. Before, one scenario of the first run showed a refusal on
 screen (a search's reload, "Too many requests …", from `/search:all`) and none of the second;
 after, none did. That is what the measurement shows: no refusal on screen, not complete screens.
