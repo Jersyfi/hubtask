@@ -1874,7 +1874,7 @@ export class BoardStore {
       const add = { ...act.beside.add, x: at.x, y: at.y };
       let put = false;
       this.#step(() => { put = this.model.add(add, handing(), this.isPrivate); });
-      if (!put) { toast.show({ text: this.fullText(), tone: 'danger' }); return; }
+      if (!put) { this.#fullKeeps(offer, back); return; }
       this.choose([add.id]);
       toast.show({ text: t(besideCode(add.kind), { maximum }), tone: 'info' });
       return;
@@ -1888,8 +1888,14 @@ export class BoardStore {
     }
     let put = false;
     this.#step(() => { put = this.model.add(act.add, handing(), this.isPrivate); });
-    if (!put) { toast.show({ text: this.fullText(), tone: 'danger' }); return; }
+    if (!put) { this.#fullKeeps(offer, back); return; }
     this.choose([act.add.id]);
+  }
+
+  /** A full board takes no object: the words stay offered, beside the reason, which is the news. */
+  #fullKeeps(offer: Offer, back: Element | undefined): void {
+    toast.show({ text: this.fullText(), tone: 'danger' });
+    this.#offerBack(offer, back ? 'back' : 'gone', true);
   }
 
   /** The object as drawn, or a writer's just put, which the next frame draws: its field opens at once. */
