@@ -3543,3 +3543,62 @@ documents. Step J3a, after J3 and before J4.
 - A refusal by the load shedder (503, `capacity.shed`) is also answered before any work, and stays
   thrown at once: it is not part of this decision.
 - Single mode, the installed apps and two browser tabs were not run.
+
+**As J3a built it.** As planned, with these points settled in the build.
+
+- **What counts as the limiter's refusal.** A 429 with `access.rate_limit_exceeded` at the level
+  `credential`, `token` or `tenant`, for a request that carried a bearer. The bearer was added: a
+  sign-in, an invitation redeemed and a password reset go through `mutate` without one
+  (`apps/webapp/src/lib/session.svelte.ts`, `password.svelte.ts`), and the limiter counts them in
+  the address's bucket at the level `credential` (`CredentialBucket`), so the level alone would
+  have sent a refused sign-in again. `auth`, `public_form` and `public_network` are anonymous
+  budgets against guessing; `feed`, `capability` and `media` count downloads, never a write. The
+  token exchanges (`/auth/sessions:refresh`, `/oauth/token`) go through the transport, not
+  `mutate`, and never met this rule.
+- **The order.** A direct write made while one waits waits for it. A write stopped while it waits
+  its turn ends at once and still holds the writes after it behind the first. A write already on its
+  way when an earlier one is refused is not held back: it left within one round trip of the other.
+  Read in the callers: the board's scene save is spaced by its own timer, seconds apart, and a save
+  made while one waits goes after it; a form's save ignores a second press while it is busy
+  (`BucketDialog.svelte`); no caller was found that sends two writes of the same thing within one
+  round trip. Holding every write until the one before is answered was not built.
+- **The queue** is unchanged: a direct write the limiter refused is sent again directly and never
+  queued (`queue.test.ts`); a push the limiter refused stays queued until the next trigger. A write
+  queued while a direct one waits - only when the server stopped answering meanwhile - is not held
+  behind it; nothing showed that case.
+- **One rule.** The declared read and the write share one loop (`#sendWhileRefused`) and one limit
+  (`askAgainAfter`), which a resource's read uses too. A declared read still asks again after any
+  429, as before.
+- **The bound.** At most five waits of up to 10 s, about 50 s besides the six asks, then the refusal
+  is thrown. Meanwhile the import dialog stays at its uploading or reading step with *Cancel* and
+  nothing else to press; a form keeps its primary busy; the board's title island keeps its state.
+- **A stop.** An upload handed its signal to its bytes only (`media.svelte.ts`), so *Cancel* in the
+  import dialog left a refused confirmation waiting, sent after the dialog had moved on. The staging
+  and the confirmation now take the signal, and a stop ends the wait at once (a walk holds it).
+- **The walk `whiteboardimport`.** Its walk of a confirmation the limiter refused offered *Try
+  again*; the refusal's stub carried no detail code. The limiter's refusal for a second now goes
+  through by itself, with nothing pressed, no refusal shown and the same key; a refusal for a minute,
+  longer than the engine waits, offers *Try again*, which confirms under a new key; a use case's own
+  429 is said at once and not sent again; *Cancel* during the wait sends nothing more.
+- The server test that a refused write's body is never read (the dossier's plan) was not added:
+  this step changes no server code, and `TestAnExhaustedBudgetIs429WithRetryAfter` holds that the
+  handler is not reached.
+
+Measured at the commits of this step on `make dev` (production limits, the demo workspace of 13 hubs,
+one machine, Chromium, 65 s idle before each run), the trial's scripts unchanged:
+
+| | 10 imports | 5 runs of the second scenario |
+|---|---|---|
+| Refusal on screen from a write | 0 | 0 |
+| Runs where a write met the limiter | 4: 8 refusals, at most 3 of one write (`:confirm`) | 1 of 4 that ran through: the child's `:reopen`, 1 refusal |
+| Sent again with the same key | every refused write | yes |
+| Extra wait | 1.5 to 4.1 s from file to preview in those 4 runs; the longest write 4.1 s | answered 1.6 s after the click |
+| Left on the server | 10 boards (3 to 13), 10 import files all `READY`, 10 pictures the conversions stored | the child's version 2 to 6 for 4 toggles, its state the last one made |
+
+Every refused write was the limiter's (`access.rate_limit_exceeded`, level `credential`). Read
+refusals were 77 to 131 a run in the imports and 167 to 196 in the second scenario, asked again
+unseen. Two things were seen that no write caused. In the second scenario's first run "Too many
+requests at once. Try again in a moment." stood on the entry page 0.4 s after the child's toggle,
+whose write was answered at once; it was gone 15 s later, and which read it came from was not
+established. In its fourth run the child's toggle stayed disabled for 20 s after the entry page
+loaded, so that run made no toggle; the cause was not established.
