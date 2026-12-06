@@ -173,6 +173,7 @@ test('chromium: the rules and the form name each class of data in words', async 
     }];
     const { page, failures, close } = await open(browser, 'OWNER', { policies, kinds, section: 'rules', ready: 'AI suggestions' });
     await page.locator('.name', { hasText: 'AI suggestions' }).waitFor();
+    assert.equal(await page.getByText('Rules that archive, anonymise or delete on their own what is old enough — and the instructions that stop them.', { exact: true }).count(), 1);
     const text = await page.locator('main').innerText();
     await page.getByRole('button', { name: 'Write a rule' }).click();
     const options = await page.getByRole('dialog', { name: 'Write a rule' }).getByLabel('What it applies to').locator('option').allTextContents();
