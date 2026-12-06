@@ -340,6 +340,55 @@ for (const [what, first, second] of [
   });
 }
 
+// The manager passes a step whose every key holds a later value: the step is known as gone
+// before anybody presses its message's Undo, and Ctrl+Z is not offered for it alone.
+for (const [what, first, second] of [
+  ['a version brought back twice', (b: Board) => b.replace([sticky('A', 1), sticky('X')]), (b: Board) => b.replace([sticky('A', 2), sticky('X')])],
+  ['a colour changed twice', (b: Board) => b.update('A', { color_token: 'red' }), (b: Board) => b.update('A', { color_token: 'blue' })],
+  ['an object moved twice', (b: Board) => b.move(['A'], 100, 0), (b: Board) => b.move(['A'], 100, 0)],
+] as const) {
+  test(`${what}: the first step is no longer held once the second stands, and Ctrl+Z still takes the second`, () => {
+    const board = new Board(new Y.Doc());
+    const history = board.history();
+    board.add(sticky('A'));
+    board.add(sticky('X'));
+    history.stopCapturing();
+    const before = history.size;
+    first(board);
+    history.stopCapturing();
+    const step = history.mark(before);
+    assert.ok(step);
+    assert.equal(history.holds(step), true, 'held while nothing later stands on its keys');
+    second(board);
+    history.stopCapturing();
+
+    assert.equal(history.holds(step), false);
+    assert.equal(history.canUndo, true, 'the later step and the put still change the board');
+    const last = board.get('A');
+    assert.equal(history.undo(), true);
+    assert.notDeepEqual(board.get('A'), last, 'Ctrl+Z takes the second step back');
+    assert.equal(history.holds(step), true, 'with the second step undone, the first changes the board again');
+  });
+}
+
+test('a step another person changed over is no longer held, and Ctrl+Z is not offered for it', () => {
+  const [anna, bert] = pair();
+  const history = anna.history();
+  bert.add(sticky('A'));
+  const before = history.size;
+  anna.update('A', { color_token: 'red' });
+  history.stopCapturing();
+  const step = history.mark(before);
+  assert.ok(step);
+  assert.equal(history.canUndo, true);
+  bert.update('A', { color_token: 'blue' });
+
+  assert.equal(history.holds(step), false);
+  assert.equal(history.canUndo, false, 'the only step changes nothing');
+  assert.equal(history.undo(), false);
+  assert.equal(anna.get('A')?.color_token, 'blue');
+});
+
 test('a message\'s Undo of a version another brought back over it changes nothing and keeps the other steps', () => {
   const [anna, bert] = pair();
   const history = anna.history();

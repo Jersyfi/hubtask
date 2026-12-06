@@ -247,6 +247,8 @@ function coverOf(e: Element): string | undefined {
 /** Changes this close together are one step to undo: a drag or a typed word, not every frame of it. */
 const CAPTURE_MS = 500;
 
+type StackItem = Y.UndoManager['undoStack'][number];
+
 /** One step in a board's history, as `BoardHistory.mark` hands it: opaque to its holder. */
 export type HistoryStep = { readonly __step: unique symbol };
 
@@ -268,7 +270,7 @@ export class BoardHistory {
   /** Whether a step is there whose undo changes the board: Ctrl+Z goes past those that would not. */
   get canUndo(): boolean {
     const stack = this.#manager.undoStack;
-    for (let at = stack.length - 1; at >= 0; at -= 1) if (this.#changes(stack[at]!)) return true;
+    for (let at = stack.length - 1; at >= 0; at -= 1) if (this.#changes(stack[at]!, stack.slice(0, at))) return true;
     return false;
   }
 
@@ -300,9 +302,9 @@ export class BoardHistory {
     return stack.length > before ? (stack[stack.length - 1] as unknown as HistoryStep) : undefined;
   }
 
-  /** Whether the step is still there to undo. */
+  /** Whether the step is still there and its undo by `undoStep` would change the board. */
   holds(step: HistoryStep): boolean {
-    return this.#manager.undoStack.includes(step as never);
+    return this.#manager.undoStack.includes(step as never) && this.#changes(step as unknown as StackItem, []);
   }
 
   /**
@@ -333,13 +335,15 @@ export class BoardHistory {
   }
 
   /**
-   * Whether undoing the step may change the document, read without changing it: one of its
-   * insertions still stands, or one of its deletions has a parent that stands to put it back in.
-   * It does not see a later change of the same key, own or another's, which holds the manager's
-   * undo back: `canUndo` can offer such a step, and Ctrl+Z then passes it.
+   * Whether undoing the step changes the document, read without changing it, by the manager's own
+   * rule (`popStackItem` and `redoItem`, yjs 13.6): one of its insertions still stands, or one of
+   * its deletions can be put back - its parent stands or is put back with it, and no later value
+   * on its key stands that the manager would not pass. `below` is the undo stack the manager sees
+   * while it undoes the step: the steps under it for Ctrl+Z, none for `undoStep`.
    */
-  #changes(step: Y.UndoManager['undoStack'][number]): boolean {
+  #changes(step: StackItem, below: readonly StackItem[]): boolean {
     const store = this.#manager.doc.store;
+    const redo = this.#manager.redoStack;
     const any = (set: typeof step.insertions, holds: (item: Y.Item) => boolean): boolean => {
       for (const [client, ranges] of set.clients) {
         const structs = store.clients.get(client);
@@ -358,12 +362,26 @@ export class BoardHistory {
       while (current instanceof Y.Item && current.redone !== null) current = Y.getItem(store, current.redone);
       return current instanceof Y.Item && !current.deleted;
     };
-    return any(step.insertions, stands) || any(step.deletions, (item) => {
-      if (!item.deleted || Y.isDeleted(step.insertions, item.id)) return false;
+    // A later value the manager passes: put back already, taken away by this step, or taken away by
+    // a step it still holds. One that stands was taken away by none, so the stacks are read last.
+    const deletedBy = (stack: readonly StackItem[], id: Y.ID) => stack.some((each) => Y.isDeleted(each.deletions, id));
+    const passes = (later: Y.Item): boolean => later.redone !== null || Y.isDeleted(step.insertions, later.id) ||
+      (later.deleted && (deletedBy(below, later.id) || deletedBy(redo, later.id)));
+    const putBack = (item: Y.Item): boolean => {
       if (item.redone !== null) return true;
       const parent = (item.parent as Y.AbstractType<unknown>)._item;
-      return parent === null || !parent.deleted || parent.redone !== null;
-    });
+      if (parent !== null && parent.deleted && parent.redone === null &&
+        (!Y.isDeleted(step.deletions, parent.id) || Y.isDeleted(step.insertions, parent.id) || !putBack(parent))) return false;
+      if (item.parentSub === null) return true;
+      let left = item;
+      while (left.right !== null && passes(left.right)) {
+        left = left.right;
+        while (left.redone !== null) left = Y.getItem(store, left.redone) as Y.Item;
+      }
+      return left.right === null;
+    };
+    return any(step.insertions, stands) ||
+      any(step.deletions, (item) => item.deleted && !Y.isDeleted(step.insertions, item.id) && putBack(item));
   }
 
   /** Ends the step being captured, so the next change is a step of its own. */

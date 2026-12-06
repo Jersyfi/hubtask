@@ -611,12 +611,13 @@ export class BoardStore {
     const { board, mayWrite: writable, model, history } = this;
     const stop = model.observe((ids, _structural, own) => {
       if (own) this.#ownAt = Date.now();
-      // Another writer's change can leave this device's steps with nothing to undo. Read once a
-      // turn and only while true: with every step dead it scans them all, tens of milliseconds.
-      else if (this.canUndo && !this.#undoUnread) {
+      // Another writer's change can leave this device's steps with nothing to undo, and a message's
+      // Undo with nothing to take back. Read once a turn and only while one is offered.
+      else if ((this.canUndo || this.#steps.size > 0) && !this.#undoUnread) {
         this.#undoUnread = true;
         queueMicrotask(() => {
           this.#undoUnread = false;
+          this.#stepsGone();
           this.canUndo = history.canUndo;
         });
       }
