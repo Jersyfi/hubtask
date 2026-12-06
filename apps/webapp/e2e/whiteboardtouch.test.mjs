@@ -33,11 +33,18 @@ const board = {
   updated_by: OTHER.id, updated_at: '2026-11-29T09:00:00Z', version: 1, scene_version: 2,
 };
 
-async function open(browser, { width = 820, height = 1100, writable = true, elements = ELEMENTS } = {}) {
+async function open(browser, { width = 820, height = 1100, writable = true, elements = ELEMENTS, isConnecting = false } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height, { hasTouch: true });
+  // `isConnecting`: the live document never arrives, and the page's clock moves only when the walk moves it.
+  if (isConnecting) await page.clock.install();
   const saved = [];
   const boardOf = (all) => ({ ...board, elements: all, element_count: all.length, scene_bytes: JSON.stringify(all).length, writable });
-  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0])); });
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    ws.onMessage(() => {});
+    if (isConnecting) return;
+    ws.send(Buffer.from([0, 1, 2, 0, 0]));
+    ws.send(Buffer.from([0, 0, 1, 0]));
+  });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const at = new URL(route.request().url()).pathname;
@@ -142,6 +149,32 @@ test('chromium: a long press on an object opens its menu; on the empty board it 
   assert.equal(await canvas.locator('[data-board-marquee]').count(), 1, 'the long press did not start a selection box');
   await touch('touchEnd', []);
   assert.equal(await canvas.locator('g.chosen').count(), 2, 'the box did not choose the two notes');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: while the board connects, a finger held on a note and dragged says the board waits; a plain drag moves the board and says nothing (D-30)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas, touch } = await open(browser, { isConnecting: true });
+  t.after(() => context.close());
+  // The clock stands from here: the note's own 2 s fallback does not come.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 50));
+  const waits = page.locator('[data-board-waits]');
+  assert.equal(await waits.count(), 0, 'the note stands before any act');
+  // A plain drag on the note moves the board, by design: nothing is refused.
+  const [nx, ny] = await screenOf(canvas, 80, 70);
+  await touch('touchStart', [[nx, ny]]);
+  await touch('touchMove', [[nx + 30, ny + 10]]);
+  await touch('touchMove', [[nx + 60, ny + 20]]);
+  await touch('touchEnd', []);
+  assert.equal(await waits.count(), 0, 'a plain drag on a note was refused');
+  // Held past the hold and dragged: the finger meant the note, and the board says why it stays.
+  const [hx, hy] = await screenOf(canvas, 80, 70);
+  await touch('touchStart', [[hx, hy]]);
+  await page.clock.runFor(350);
+  await touch('touchMove', [[hx + 30, hy + 10]]);
+  await touch('touchMove', [[hx + 60, hy + 20]]);
+  await waits.getByText('The whiteboard is still connecting.', { exact: false }).waitFor({ timeout: 5_000 });
+  await touch('touchEnd', []);
   assert.deepEqual(failures, []);
 });
 

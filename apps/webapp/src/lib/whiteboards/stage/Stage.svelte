@@ -41,7 +41,7 @@
   import type { Presenting } from '../store/presenting.svelte.ts';
   import { mostVoted } from '../store/votes.ts';
   import { wheeled } from '../tools/hand.ts';
-  import { HOLD_MS, LONG_PRESS_MS, STILL_REACH } from '../tools/select.ts';
+  import { HOLD_MS, LONG_PRESS_MS, STILL_REACH, pressedAt, wouldMove } from '../tools/select.ts';
   import { IDLE, doubleClicked, handleDown, held, longPressed, pointerCancel, pointerDown, pointerMove, pointerUp, type LineHandle, type RouterState } from '../tools/router.ts';
   import { HANDLE_SIDE, boardSide, draftOf } from '../tools/ends.ts';
   import type { CommandEffect, PointerInfo, Step, World } from '../tools/types.ts';
@@ -117,9 +117,10 @@
   }
 
   // Before the live document arrives a writer's press only chooses and moves the view, as a reader's (§3).
+  // While connecting the live document is empty and the board draws the saved scene: a press finds its objects there (D-30).
   const world = (): World => ({
     tool: store.tool, isWritable: store.writable && !store.isConnecting, spaceHeld: store.spaceHeld, isGridOn: store.isGridOn, view: store.view, selected: store.selected, shown,
-    hitAt: (at) => store.hitAt(at), get: (id) => store.model.get(id), all: () => store.elements, carried: (ids) => store.carried(ids),
+    hitAt: (at) => store.hitAt(at), get: (id) => store.model.get(id) ?? (store.isConnecting ? store.byId.get(id) : undefined), all: () => store.elements, carried: (ids) => store.carried(ids),
   });
 
   // A finger held still: after the hold a drag moves the choice, after the long press the box starts or the menu opens.
@@ -166,6 +167,7 @@
       case 'select.set': store.selected = [...effect.args.ids]; break;
       case 'move.by': store.model.move(effect.args.ids, effect.args.dx, effect.args.dy); break;
       case 'locked.refused': store.refuse(); break;
+      case 'waiting.refused': store.refuseConnecting(); break;
       case 'resize.boxes': store.placeBoxes(effect.args.boxes.map(({ isTurned: _, ...placed }) => placed)); break;
       case 'rotate.to':
         store.model.doc.transact(() => {
@@ -240,10 +242,12 @@
     }
     // A press that would put or draw while the live document has not arrived: the board says it waits (D-30).
     if (store.isConnecting && store.writable && store.tool !== 'select' && store.tool !== 'HAND' && store.tool !== 'COMMENT' && !store.spaceHeld && event.button === 0) store.refuseConnecting();
-    run(pointerDown(router, pointer, world()), event);
-    // A press on an object with select while connecting moves nothing: said once it drags, not at a click that only chooses (D-30).
-    const pressed = event.target instanceof Element ? event.target.closest('g.object') : null;
-    waitingDrag = store.isConnecting && store.writable && store.tool === 'select' && !store.spaceHeld && event.button === 0 && event.pointerType !== 'touch' && !router.gesture && pressed
+    const pressedIn = world();
+    run(pointerDown(router, pointer, pressedIn), event);
+    // A press on an object with select while connecting moves nothing: said once it drags, not at a click that only
+    // chooses, and not for what would not move once connected (D-30). A finger's drag moves the board: the router says its hold.
+    const pressed = store.isConnecting && store.writable && store.tool === 'select' && !store.spaceHeld && event.button === 0 && event.pointerType !== 'touch' && !router.gesture ? pressedAt(pointer.at, pressedIn) : undefined;
+    waitingDrag = pressed && wouldMove(pressed, pressedIn)
       ? { pointer: event.pointerId, x: event.clientX, y: event.clientY }
       : undefined;
     if (router.gesture && (router.gesture.kind === 'press' || (router.gesture.kind === 'pan' && router.gesture.still))) startTimers(event);

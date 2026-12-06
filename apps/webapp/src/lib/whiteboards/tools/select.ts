@@ -51,9 +51,22 @@ export function frameAt(world: World, at: Point): Element | undefined {
   return undefined;
 }
 
+/** What a press with select takes: the object under it; a frame only by its name or its edge band. */
+export function pressedAt(at: Point, world: World, hitTarget: Element | undefined = world.hitAt(at)): Element | undefined {
+  return hitTarget?.kind === 'FRAME' ? frameAt(world, at) : hitTarget ?? frameAt(world, at);
+}
+
+/**
+ * Whether a drag would move the object on a board that takes changes: never a locked one, and a
+ * connector only where both its ends are free, as it follows the objects it joins (§6.5).
+ */
+export function wouldMove(target: Element, world: World): boolean {
+  return !target.locked && (target.kind !== 'CONNECTOR' || isFreeLine(target, world));
+}
+
 export function down(pointer: PointerInfo, world: World, hitTarget: Element | undefined): Step<Gesture | undefined> {
   const { selected } = world;
-  const target = hitTarget?.kind === 'FRAME' ? frameAt(world, pointer.at) : hitTarget ?? frameAt(world, pointer.at);
+  const target = pressedAt(pointer.at, world, hitTarget);
   if (target && pointer.type === 'touch') {
     // A tap chooses; whether the finger then moves the board or the choice waits for the hold.
     const effects = selected.includes(target.id) ? [] : [command('select.choose', { ids: [target.id] })];

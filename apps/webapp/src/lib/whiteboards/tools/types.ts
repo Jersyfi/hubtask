@@ -119,6 +119,8 @@ export interface CommandArgs {
   'move.by': { ids: readonly string[]; dx: number; dy: number };
   /** A drag on a locked object: nothing moves, and the person is told (W-10, §5.4). */
   'locked.refused': Record<string, never>;
+  /** A finger held on an object and dragged where the board takes no change: said where it waits for its live document (D-30). */
+  'waiting.refused': Record<string, never>;
   /** The chosen objects' boxes after a grip's drag, written as one step. */
   'resize.boxes': { boxes: readonly Placed[] };
   /** The chosen objects' places and turns after the turn's drag; no `rotation` where an object does not turn. */

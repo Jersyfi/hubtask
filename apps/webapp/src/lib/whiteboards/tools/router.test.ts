@@ -8,6 +8,7 @@ import { hit, type Element, type Point } from '@hubtask/whiteboard';
 
 import { wheeled } from './hand.ts';
 import { IDLE, doubleClicked, handleDown, held, longPressed, pointerCancel, pointerDown, pointerMove, pointerUp, type RouterState } from './router.ts';
+import { pressedAt, wouldMove } from './select.ts';
 import type { Effect, PointerInfo, Tool, World } from './types.ts';
 
 const NOTE: Element = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'One' };
@@ -316,4 +317,35 @@ test('a finger on a frame\'s name pans when it drags at once, and moves the fram
   assert.deepEqual(ids(pointerMove(down.state, touch({ x: 60, y: -60 }), w).effects), ['view'], 'a drag at once did not pan');
   const moved = pointerMove(held(down.state), touch({ x: 60, y: -60 }), w);
   assert.deepEqual(moved.effects.find((e) => e.kind === 'command'), { kind: 'command', id: 'move.by', args: { ids: ['f1', 'n1'], dx: 50, dy: 0 } });
+});
+
+test('D-30: a finger held on an object and dragged while the board takes no change says it waits and moves the board; a plain drag, a locked object and a connector say nothing', () => {
+  const touch = (at: Point) => pointer(at, { type: 'touch' });
+  const waiting = world('select', { isWritable: false, hitAt: () => NOTE, selected: ['n1'] });
+  const held_ = held(pointerDown(IDLE, touch({ x: 50, y: 50 }), waiting).state);
+  const dragged = pointerMove(held_, touch({ x: 90, y: 50 }), waiting);
+  assert.deepEqual(ids(dragged.effects), ['waiting.refused', 'view'], 'a held drag while connecting falls through to a pan with no sign');
+  assert.equal(dragged.state.gesture?.kind, 'pan');
+  assert.deepEqual(ids(pointerMove(dragged.state, touch({ x: 120, y: 50 }), waiting).effects), ['view'], 'the wait is said again at each step');
+  // A plain drag on an object moves the board by design: nothing is refused.
+  const plain = pointerMove(pointerDown(IDLE, touch({ x: 50, y: 50 }), waiting).state, touch({ x: 90, y: 50 }), waiting);
+  assert.deepEqual(ids(plain.effects), ['view']);
+  // What would not move once connected is not said to wait.
+  const lockedNote: Element = { ...NOTE, locked: true };
+  const line: Element = { id: 'c1', kind: 'CONNECTOR', x: 0, y: 0, width: 0, height: 0, from: 'n1', to: 'n2' };
+  for (const target of [lockedNote, line]) {
+    const w = world('select', { isWritable: false, hitAt: () => target, get: (id) => (id === target.id ? target : undefined), selected: [target.id] });
+    const step = pointerMove(held(pointerDown(IDLE, touch({ x: 50, y: 50 }), w).state), touch({ x: 90, y: 50 }), w);
+    assert.deepEqual(ids(step.effects), ['view'], `a held drag on a ${target.kind} that would not move says the board waits`);
+  }
+});
+
+test('D-30: what a mouse press would drag is the object pressed, a frame by its name or edge; a locked object and a connector between two objects would not move', () => {
+  const w = world('select', { isWritable: false });
+  assert.equal(pressedAt({ x: 50, y: 50 }, w)?.id, 'n1');
+  assert.equal(pressedAt({ x: 10, y: -60 }, w)?.id, 'f1', 'a frame\'s name is not what is pressed');
+  assert.equal(pressedAt({ x: 200, y: 200 }, w), undefined, 'a frame\'s body is what is pressed');
+  assert.equal(wouldMove(NOTE, w), true);
+  assert.equal(wouldMove({ ...NOTE, locked: true }, w), false, 'a locked note would move');
+  assert.equal(wouldMove({ id: 'c1', kind: 'CONNECTOR', x: 0, y: 0, width: 0, height: 0, from: 'n1', to: 'n2' }, w), false, 'a joined connector would move by its middle');
 });

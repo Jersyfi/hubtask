@@ -107,7 +107,9 @@ export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World)
         return { state: { ...s, gesture: step.state }, effects: step.effects };
       }
       const pan = panFrom({ ...pointer, client: { x: g.startX, y: g.startY } }, world.view);
-      return { state: { ...s, gesture: pan }, effects: [{ kind: 'view', view: panned(pan, pointer, world.view) }] };
+      // Held, the finger meant to move the object: where the board takes no change it says why, and moves the board.
+      const refused: Effect[] = g.isArmed && target && !world.isWritable && target.kind !== 'CONNECTOR' && select.wouldMove(target, world) ? [command('waiting.refused', {})] : [];
+      return { state: { ...s, gesture: pan }, effects: [...refused, { kind: 'view', view: panned(pan, pointer, world.view) }] };
     }
     case 'box':
       return { state: { ...s, gesture: { ...g, to: at } }, effects: [] };
