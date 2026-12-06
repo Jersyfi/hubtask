@@ -17,7 +17,12 @@ test('UC-CNV-05 check 3: the others are listed with their names and cursors, nev
   const peers = peersOf(states, 1, 'Someone');
   assert.deepEqual(peers.map((p) => p.name), ['Ada', 'Someone']);
   assert.deepEqual(peers[0]?.cursor, { x: 10, y: 20 });
-  assert.deepEqual(peers.map((p) => p.writes), [true, false], 'who may write is read from `writes: 2` alone');
+  assert.deepEqual(peers.map((p) => p.writes), [true, false], 'who may write is read from `writes` alone');
+});
+
+test('a writer of a newer scene version is a writer, so its Reveal and its call reach this release (D-29)', () => {
+  const read = (writes: unknown) => peersOf(new Map<number, unknown>([[1, {}], [2, { name: 'Ada', writes }]]), 1, 'Someone')[0]?.writes;
+  assert.deepEqual([read(2), read(3), read(1), read('3'), read(undefined)], [true, true, false, false, false]);
 });
 
 test('UC-CNV-05 check 3: following centres on the person\'s view', () => {

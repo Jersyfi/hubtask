@@ -675,9 +675,10 @@ member ship in stage F2 (`build-plan.md` §4), before any stage writes a version
 ### 3.5 Who saves (A-4)
 
 * **The saver** is the writer whose live document connection is up and whose awareness client
-  identifier (`Y.Doc.clientID`, the key of `awareness.getStates()`) is the lowest among the states
-  that say `writes: 2`. A writer announces `writes: 2` in its awareness at connect; a reader
-  announces nothing of the kind. `isSaver(states, self)` is that test, pure.
+  identifier (`Y.Doc.clientID`, the key of `awareness.getStates()`) is the lowest among the writers
+  of the highest scene version announced (`writes`). A writer announces in `writes` the scene
+  version it saves, 2 in this release; a reader announces nothing of the kind. `isSaver(states,
+  self)` is that test, pure.
 * **When:** the saver waits for a pause after the last change. The pause grows with the scene's
   size: 1,200 ms (as today) up to 1 MiB, then evenly up to 10 s at 4 MiB — `1.2 s + 8.8 s ×
   (size − 1 MiB) / 3 MiB`. It saves **at the latest 10 seconds after the first unsaved change**,
@@ -720,12 +721,18 @@ member ship in stage F2 (`build-plan.md` §4), before any stage writes a version
   as one update, which can pass the server's 1 MiB bound; that case is not built against.
 * **Offline:** a client whose connection is down is not a saver; its changes reach the saver when
   it reconnects. It never sends a save while its live document's status is not `connected`.
+* **A newer writer** - a client of a later release, announcing a higher `writes` - saves before
+  every writer of this release from its first change, since only it can save the kinds a writer of
+  this release is refused for (`whiteboards.element_kind_unknown`). A writer counts only where
+  `writes` is a whole number from 2 (`isSaver`; `peersOf` reads a writer as one where it is a number
+  from 2).
 * **An old client** (§1.4) announces nothing and saves as today. Over a board whose saved scene
   holds anything of version 2 its saves are refused (`specification.md` §2.10) and store nothing;
-  over a board of version 1 they store what it knows, which is all the board holds.
+  over a board of version 1 they store what it knows, which is all the board holds. A writer of
+  this release meets the same on a board that holds an object of a newer kind: its save is refused
+  for that kind, or `whiteboards.scene_version_old` where a newer release refuses version 2.
 * **A saver whose saves fail** (a session that ran out while the socket stayed up, a server
-  error) stops announcing `writes: 2` after its second failure in a row, so the next lowest writer
-  saves; it announces it again after its next successful save. While no other writer announces, it
+  error) announces `saves: false` after its second failure in a row, so the next writer saves; it announces it again after its next successful save. While no other writer announces, it
   still saves, or nobody would. This keeps the work of everyone present from waiting on one
   failing client. A failed save is said once, in the note below the title island with the
   server's reason where it refused (scene `states`), until a save succeeds; no toast repeats it.
@@ -758,7 +765,7 @@ own step wherever it stands; Ctrl+Z takes the newest.
 | `name` | display name | 120 characters | at connect |
 | `view` | `{ x, y, zoom }` | — | as today, every 50 ms at most |
 | `cursor` | `{ x, y }` integers | — | as today |
-| `writes` | `2` for a writer | — | at connect |
+| `writes` | the scene version the writer saves, 2 in this release | — | at connect |
 | `editing` | object id, or the table's id and `cell` | 64 + 16 characters | at open and close of the field |
 | `presenting` | `{ frame: id }` while presenting | 64 characters | at each frame |
 | `trail` | `number[]`, x and y pairs, the pointer's last 24 positions in the last 600 ms, while presenting | 48 numbers | with the cursor, every 50 ms at most |
@@ -2440,7 +2447,7 @@ of their start, rotation and lock said in each row's meta, covered words said as
 | `…/route.test.ts` | every case of §6.2 | the segment lists of the table; today's ELBOW unchanged for automatic sides |
 | `…/rotation.test.ts` | hits and boxes turned objects | a point in a turned corner; `worldBox`; resize keeps the opposite corner |
 | `…/arrange.test.ts`, `…/tree.test.ts` | align, distribute, equal gaps; tidy as tree | deterministic layouts in three directions; a cycle and a node reached twice placed once |
-| `…/saver.test.ts` | one saver | lowest `writes: 2`; a reader never; one writer; the saver leaves; a saver failing twice stops announcing |
+| `…/saver.test.ts` | one saver | lowest among the writers of the highest `writes`; a newer writer first; `writes` a whole number from 2; a reader never; one writer; the saver leaves; a saver failing twice stops announcing |
 | | the pause grows with the size | `pauseFor` is 1,200 up to 1 MiB, 10,000 at 4 MiB and evenly between; the longest wait is 10 s at every size |
 | `apps/webapp/src/lib/whiteboards/store/size.test.ts` | the size is a sum kept up to date | after random adds, changes and removals the sum equals `JSON.stringify` of the whole scene's length; a change re-measures only its object |
 | `…/facilitation.test.ts` (extended) | shown at the end; private | counts hidden from others while open; reveal clears every `covered` in one transaction |

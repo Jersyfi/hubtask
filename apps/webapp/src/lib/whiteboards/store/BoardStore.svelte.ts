@@ -6,8 +6,8 @@
  * connection, the save beside it, what is chosen, and the commands that put, choose, remove, undo
  * and redo. The canvas draws what this holds and calls its commands; nothing here draws.
  *
- * **One client saves** (A-4, §3.5): among the writers connected, the one with the lowest client
- * identifier (`isSaver`); the others save only when they leave with a change of their own made in
+ * **One client saves** (A-4, §3.5): among the writers connected of the highest scene version, the
+ * one with the lowest client identifier (`isSaver`); the others save only when they leave with a change of their own made in
  * the last ten seconds. A disconnected client is not a saver: its changes reach the saver when it
  * reconnects.
  */

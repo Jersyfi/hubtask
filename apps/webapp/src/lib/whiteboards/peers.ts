@@ -53,7 +53,7 @@ export function peersOf(states: Map<number, unknown>, self: number, someone: str
     const trail = Array.isArray(s.trail) && s.trail.length <= TRAIL_NUMBERS && s.trail.length % 2 === 0 && s.trail.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (s.trail as number[]) : undefined;
     const account = typeof s.account === 'string' && s.account !== '' && s.account.length <= ACCOUNT_LENGTH ? s.account : undefined;
     out.push({
-      id, ...(account !== undefined ? { account } : {}), name: typeof s.name === 'string' && s.name ? s.name : someone, cursor: s.cursor, view: s.view, writes: s.writes === 2,
+      id, ...(account !== undefined ? { account } : {}), name: typeof s.name === 'string' && s.name ? s.name : someone, cursor: s.cursor, view: s.view, writes: typeof s.writes === 'number' && s.writes >= 2,
       ...(summon !== undefined ? { summon } : {}), ...(reveal !== undefined ? { reveal } : {}), ...(restore !== undefined ? { restore } : {}), ...(presenting !== undefined ? { presenting } : {}), ...(trail && trail.length > 0 ? { trail } : {}),
     });
   });

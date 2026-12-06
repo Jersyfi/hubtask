@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { LONGEST_WAIT_MS, isSaver, owesSave, pauseFor, seedLeft, waitFor } from '../src/index.ts';
+import { LONGEST_WAIT_MS, isSaver, newerSaver, owesSave, pauseFor, seedLeft, waitFor } from '../src/index.ts';
 
 const writer = { name: 'A writer', writes: 2 };
 const reader = { name: 'A reader' };
@@ -48,6 +48,39 @@ test('a writer that says nothing of saving saves as it writes, as a client from 
   const states = new Map<number, unknown>([[10, writer], [20, { ...writer, saves: true }]]);
   assert.equal(isSaver(states, 10), true);
   assert.equal(isSaver(states, 20), false);
+});
+
+test('a writer of a newer scene version saves from the first change, before the older writers, whatever their ids (D-29)', () => {
+  const newer = { name: 'Newer', writes: 3 };
+  const states = new Map<number, unknown>([[10, writer], [20, newer], [30, writer]]);
+  assert.equal(isSaver(states, 20), true);
+  assert.equal(isSaver(states, 10), false, 'the older writer with the lowest id still saves beside the newer');
+  assert.equal(isSaver(states, 30), false);
+  // Among writers of one newer version the lowest id saves.
+  const two = new Map<number, unknown>([[40, newer], [20, newer], [10, writer]]);
+  assert.deepEqual([isSaver(two, 20), isSaver(two, 40), isSaver(two, 10)], [true, false, false]);
+});
+
+test('an older writer alone still saves, and an older writer silenced by refusals leaves the save to the newer (D-29)', () => {
+  assert.equal(isSaver(new Map([[10, writer], [5, reader]]), 10), true);
+  const refused = { ...writer, saves: false };
+  const states = new Map<number, unknown>([[10, refused], [20, { writes: 3 }]]);
+  assert.equal(isSaver(states, 10, true), false);
+  assert.equal(isSaver(states, 20), true);
+});
+
+test('the newer writer that saves is named; none where only writers of this release or a silenced newer one are present (D-29)', () => {
+  assert.equal(newerSaver(new Map<number, unknown>([[10, writer], [30, { writes: 3 }], [20, { writes: 3 }]])), 20);
+  assert.equal(newerSaver(new Map<number, unknown>([[10, writer], [20, writer]])), undefined);
+  assert.equal(newerSaver(new Map<number, unknown>([[10, writer], [20, { writes: 3, saves: false }]])), undefined);
+});
+
+test('only a whole number from 2 announces writing: 1, a fraction, a string or nothing is a reader (D-29)', () => {
+  for (const writes of [1, 2.5, '3', null, Number.NaN, Number.POSITIVE_INFINITY]) {
+    const states = new Map<number, unknown>([[1, { writes }], [5, writer]]);
+    assert.equal(isSaver(states, 1), false, String(writes));
+    assert.equal(isSaver(states, 5), true, String(writes));
+  }
 });
 
 test('a client whose own state is gone - destroyed, or never set - is not a saver', () => {

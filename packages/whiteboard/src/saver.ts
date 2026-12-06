@@ -3,13 +3,14 @@
 
 /**
  * Who saves a board (`specification-client.md` §3.5, A-4): among the writers present that take
- * part in saving, the one whose live document client identifier is the lowest. A writer says it
- * writes in its awareness state (`writes: 2`); a reader says nothing of the kind. A writer whose
- * saves failed says it saves no more (`saves: false`) and still writes. Every client reads the
- * same states, so no election is needed: the lowest identifier is a fact of them.
+ * part in saving, one of the highest scene version announced, and among those the one whose live
+ * document client identifier is the lowest. A writer announces in its awareness state the scene
+ * version it saves (`writes`); a reader says nothing of the kind. A writer whose saves failed says
+ * it saves no more (`saves: false`) and still writes. Every client reads the same states, so no
+ * election is needed: the saver is a fact of them.
  */
 
-/** The awareness field a writer announces, and its value. */
+/** The awareness field a writer announces, and the scene version this client saves: 2 in this release. */
 export const WRITES_FIELD = 'writes';
 export const WRITES = 2;
 /** The field a writer silenced by failed saves announces as `false`; absent, it saves as it writes. */
@@ -21,26 +22,39 @@ export const LEAVE_SAVE_MS = 10_000;
 /** A saver whose saves fail this many times in a row says it saves no more, so the next writer saves. */
 export const FAILURES_BEFORE_SILENCE = 2;
 
-/** Whether a state takes part in saving: it writes, and does not say it saves no more. */
-function saves(state: unknown): boolean {
-  if (typeof state !== 'object' || state === null) return false;
+/** The scene version a state saves where it takes part in saving: it writes, and does not say it saves no more. */
+function saves(state: unknown): number | undefined {
+  if (typeof state !== 'object' || state === null) return undefined;
   const fields = state as Record<string, unknown>;
-  return fields[WRITES_FIELD] === WRITES && fields[SAVES_FIELD] !== false;
+  const version = fields[WRITES_FIELD];
+  return Number.isInteger(version) && (version as number) >= WRITES && fields[SAVES_FIELD] !== false ? (version as number) : undefined;
 }
 
 /**
- * Whether `self` saves: it takes part in saving, and no writer present that does has a lower
- * identifier. A writer `silenced` by failed saves says it saves no more, and still saves while no
- * other writer takes part - or nobody would.
+ * Whether `self` saves: it takes part in saving, and no writer present that does saves a higher
+ * version or the same with a lower identifier. A newer writer saves first because only it can
+ * save the kinds an older one is refused for (D-29); the older one cannot learn this later, so the
+ * rule ships before any newer release. A writer `silenced` by failed saves says it saves no more,
+ * and still saves while no other writer takes part - or nobody would.
  */
 export function isSaver(states: ReadonlyMap<number, unknown>, self: number, silenced = false): boolean {
   if (silenced) {
-    for (const [id, state] of states) if (id !== self && saves(state)) return false;
+    for (const [id, state] of states) if (id !== self && saves(state) !== undefined) return false;
     return states.has(self);
   }
-  if (!saves(states.get(self))) return false;
-  for (const [id, state] of states) if (id < self && saves(state)) return false;
+  const own = saves(states.get(self));
+  if (own === undefined) return false;
+  for (const [id, state] of states) {
+    const version = saves(state);
+    if (version !== undefined && id !== self && (version > own || (version === own && id < self))) return false;
+  }
   return true;
+}
+
+/** The writer of a scene version newer than this client's that saves among `states`, or undefined (D-29). */
+export function newerSaver(states: ReadonlyMap<number, unknown>): number | undefined {
+  for (const [id, state] of states) if ((saves(state) ?? 0) > WRITES && isSaver(states, id)) return id;
+  return undefined;
 }
 
 /**
