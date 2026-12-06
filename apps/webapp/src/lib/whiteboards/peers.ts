@@ -101,8 +101,7 @@ export function peopleOf(peers: readonly Peer[], ownAccount: string | undefined,
 
 /**
  * The views of other people: one's own other tabs and devices are left out (D-22), so they draw no
- * pointer and no face. Their call still brings this view, and this view still follows them, as
- * `broughtTo` and `presentingStarts` read every view. Before one's account is known every view is another's.
+ * pointer and no face. Their call still brings this view, as `broughtTo` reads every view. Before one's account is known every view is another's.
  */
 export function othersOf(peers: readonly Peer[], ownAccount: string | undefined): Peer[] {
   return ownAccount === undefined ? [...peers] : peers.filter((peer) => peer.account !== ownAccount);
@@ -110,9 +109,9 @@ export function othersOf(peers: readonly Peer[], ownAccount: string | undefined)
 
 /**
  * The views that started presenting since last seen (`startedPresenting`), by whose they are
- * (D-22): another person's start is said; one's own other view's is followed, as a second screen
- * of one person shows what they present. Until one's own account is known no view can be told
- * apart, so nothing starts and `seen` stays as it was.
+ * (D-22): another person's start is said; one's own other view's is neither said nor followed
+ * (D-21 adds no request to follow). Until one's own account is known no view can be told apart,
+ * so nothing starts and `seen` stays as it was.
  */
 export function presentingStarts(peers: readonly Peer[], ownAccount: string | undefined, seen: Set<number>): { others: Peer[]; own: Peer[] } {
   if (ownAccount === undefined) return { others: [], own: [] };

@@ -124,15 +124,12 @@ export class Presence {
     }
     const starts = presentingStarts(all, actor.account?.id, this.#presentingSeen);
     for (const peer of starts.others) announcer.say(t('app.whiteboards.presents_note', { name: firstName(peer.name) }));
-    // One's own other view presenting has no face to follow it by: this view follows it as it starts.
-    const own = starts.own[0];
-    if (own && !caller && !this.#presenting) this.#bringTo(own);
     const { view } = this.#at;
     const centred = followedViewport(all, this.followed?.id, view);
     if (centred) this.#at.view = { ...view, ...centred };
   };
 
-  /** Follows a view that called this one or started presenting; the follow bar takes the focus. */
+  /** Follows a view that called this one; the follow bar takes the focus. */
   #bringTo(view: Peer): void {
     this.following = personKey(view);
     this.brought += 1;

@@ -1658,16 +1658,17 @@ out of everything, *Bring everyone to me* included, against this decision's "sti
 tab". A presenter's second tab on a projector was not brought, could not follow and drew no
 trail, and "Everyone here now follows your whiteboard." was untrue for it. Now `othersOf` feeds the
 faces, the people list and its counts and the pointers only; the presence keeps every view
-(`Presence.views`): a call from one's own other view brings this one (`broughtTo` over every view),
-and a start of presenting there is followed, as an own view has no face to follow it by
-(`presentingStarts`, which says "{name} presents." for another person only). While following one's
-own other view the follow bar says "This screen follows your other one" ("Dieser Bildschirm folgt
-deinem anderen", `following_own_note`) and its trail is drawn (`trailedOf`). No start of presenting
-is said or followed before one's own account is known; once it arrives, the live-document
-library's own change event on `setLocalStateField('account', …)` reads the views again, so no
-second call was added. `peers.test.ts` holds each set; `whiteboardpeers` walks one's own second
-view brought, followed with its trail, without a face or a "presents", and an account answered
-after the board.
+(`Presence.views`): a call from one's own other view brings this one (`broughtTo` over every view).
+While following one's own other view the follow bar says "This screen follows your other one"
+("Dieser Bildschirm folgt deinem anderen", `following_own_note`) and its trail is drawn
+(`trailedOf`). A start of presenting there is neither said nor followed (`presentingStarts` says
+"{name} presents." for another person only): this decision moves every tab on a call only, and
+D-21 adds no request to follow. No start of presenting is said before one's own account is known;
+once it arrives, the live-document library's own change event on `setLocalStateField('account',
+…)` reads the views again, so no second call was added. `peers.test.ts` holds each set;
+`whiteboardpeers` walks one's own second view not followed as it starts presenting, then brought by
+its call and followed with its trail, without a face or a "presents", and an account answered after
+the board.
 
 ## D-23 The timer's sound can come late in a background tab
 

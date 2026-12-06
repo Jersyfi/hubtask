@@ -804,14 +804,15 @@ more people opening at once than that, an answer can be lost, and the device is 
 renewal, about 15 seconds later. Since J3 (D-22) the island of who is here, its accessible list, its
 count and the vote's count of writers list people, one per account however many tabs or devices
 they have, one's own other tabs left out (`peopleOf`, `peers.ts`); a state without an account is a
-person of its own. One's own other tabs draw no pointer and are not said to present, yet their
-*Bring everyone to me* brings this tab, a start of presenting there is followed, with its trail,
-and the follow bar says "This screen follows your other one" (`othersOf`, `presentingStarts`). *Follow* follows a person to the view that presents, else the one this device
-last saw move; the name, when it arrives after the live document, is sent with the account. A
-version brought back (UC-CNV-06 check 3) is told to the others once, as a *Reveal* is (§10.6):
-the restorer raises `restore.seq`, and each device that saw that writer before says "{name} brought
-back the version of {when}; what stood before is kept in the history." with *History*; a device that
-opens the board later says nothing (D-28, `restorer` in `peers.ts`).
+person of its own. One's own other tabs draw no pointer, and their start of presenting is neither
+said nor followed (`othersOf`, `presentingStarts`); their *Bring everyone to me* still brings this
+tab, which then draws their trail, and the follow bar says "This screen follows your other one".
+*Follow* follows a person to the view that presents, else the one this device last saw move; the
+name, when it arrives after the live document, is sent with the account. A version brought back
+(UC-CNV-06 check 3) is told to the others once, as a *Reveal* is (§10.6): the restorer raises
+`restore.seq`, and each device that saw that writer before says "{name} brought back the version of
+{when}; what stood before is kept in the history." with *History*; a device that opens the board
+later says nothing (D-28, `restorer` in `peers.ts`).
 
 ---
 

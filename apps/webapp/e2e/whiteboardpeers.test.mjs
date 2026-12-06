@@ -281,7 +281,7 @@ test('chromium 390 px: the phone\'s sheet of who is here says the count once in 
   assert.deepEqual(failures, []);
 });
 
-test('chromium: one\'s own other view has no face and is not said to present, yet its presenting and its call bring this view, which follows it with the presenter\'s trail (D-22)', async (t) => {
+test('chromium: one\'s own other view has no face, and its start of presenting is neither said nor followed; its call brings this view, which follows it with its trail (D-22)', async (t) => {
   const browser = await sharedChromium(t);
   let socket;
   const ada = { account: '01a0e2e0-0000-7000-8000-0000000000ad', name: 'Ada Lovelace', cursor: { x: 120, y: 80 }, view: { x: 2000, y: 1500, zoom: 1 } };
@@ -298,46 +298,56 @@ test('chromium: one\'s own other view has no face and is not said to present, ye
   assert.equal(await here.locator('.avatar').count(), 1, 'one\'s own other view has a face');
   assert.equal(await canvas.locator('g.peer', { hasText: 'Jérôme' }).count(), 0, 'one\'s own other view draws a pointer with one\'s name');
 
-  // The other view starts presenting: this view follows it, says so truthfully, and draws its trail.
-  socket.send(awareness(2, { ...own, presenting: { frame: 'f1' }, trail: [-920, -710, -900, -700] }, ADA + 2));
+  // The other view starts presenting: nothing is said, and this view stays where it is (D-21, D-22).
+  const presenting = { ...own, presenting: { frame: 'f1' }, trail: [-920, -710, -900, -700] };
+  socket.send(awareness(2, presenting, ADA + 2));
+  // Ada's pointer moves after it: once it is drawn there, the start has been read.
+  socket.send(awareness(2, { ...ada, cursor: { x: 300, y: 200 } }, ADA));
+  await canvas.locator('g.peer[transform^="translate(300 200)"]').waitFor({ timeout: 5_000 });
   const bar = page.locator('[data-board-following]');
-  await bar.getByText('This screen follows your other one', { exact: true }).waitFor({ timeout: 5_000 });
-  await page.waitForFunction(() => {
-    const [x, , w] = document.querySelector('[role="application"]').getAttribute('viewBox').split(/\s+/).map(Number);
-    return Math.abs(x + w / 2 + 900) < 2;
-  }, null, { timeout: 5_000 });
-  await canvas.locator('[data-board-trail]').waitFor({ timeout: 5_000 });
+  assert.equal(await bar.count(), 0, 'one\'s own other view was followed as it started presenting');
+  assert.equal(await canvas.locator('[data-board-trail]').count(), 0, 'the trail of a view nobody follows is drawn');
   assert.equal(await here.locator('[data-board-presenter]').count(), 0, 'one\'s own other view is marked as presenting');
-  assert.equal(await canvas.locator('g.peer', { hasText: 'Jérôme' }).count(), 0, 'the followed own view draws a pointer with one\'s name');
-  await bar.getByRole('button', { name: 'Stop', exact: true }).click();
-  await bar.waitFor({ state: 'detached', timeout: 5_000 });
 
-  // It stops presenting and calls everyone: this view is brought to it as every other one.
-  socket.send(awareness(3, { ...own, view: { x: 1500, y: 1200, zoom: 1 }, summon: { seq: 1 } }, ADA + 2));
+  // It calls everyone while presenting: this view is brought to it as every other one, says so
+  // truthfully, and draws its trail.
+  socket.send(awareness(3, { ...presenting, view: { x: 1500, y: 1200, zoom: 1 }, summon: { seq: 1 } }, ADA + 2));
   await bar.getByText('This screen follows your other one', { exact: true }).waitFor({ timeout: 5_000 });
   await page.waitForFunction(() => {
     const [x, , w] = document.querySelector('[role="application"]').getAttribute('viewBox').split(/\s+/).map(Number);
     return Math.abs(x + w / 2 - 1500) < 2;
   }, null, { timeout: 5_000 });
+  await canvas.locator('[data-board-trail]').waitFor({ timeout: 5_000 });
+  assert.equal(await here.locator('[data-board-presenter]').count(), 0, 'one\'s own other view is marked as presenting');
+  assert.equal(await canvas.locator('g.peer', { hasText: 'Jérôme' }).count(), 0, 'the followed own view draws a pointer with one\'s name');
   const heard = await page.evaluate(() => window.heard);
   assert.equal(heard.filter((text) => text.includes('presents.')).length, 0, `one's own other view was said to present: ${JSON.stringify(heard)}`);
-  assert.ok(heard.filter((text) => text.includes('This screen follows your other one')).length >= 2, `following one's own other view was not said: ${JSON.stringify(heard)}`);
+  assert.equal(heard.filter((text) => text.includes('This screen follows your other one')).length, 1, `following one's own other view was not said once: ${JSON.stringify(heard)}`);
   assert.deepEqual(failures, []);
 });
 
-test('chromium: where one\'s own account is known only after the board, a view of it that presents is followed then and never said to present (D-22)', async (t) => {
+test('chromium: where one\'s own account is known only after the board, a view of it that presents is neither followed nor said to present (D-22)', async (t) => {
   const browser = await sharedChromium(t);
   let settle;
   const account = new Promise((resolve) => { settle = resolve; });
+  let socket;
   const ada = { account: '01a0e2e0-0000-7000-8000-0000000000ad', name: 'Ada Lovelace', cursor: { x: 120, y: 80 }, view: { x: 2000, y: 1500, zoom: 1 } };
   const { page, context, failures } = await onBoard(browser, (ws) => {
+    socket = ws;
     ws.send(awareness(1, { account: ACCOUNT.id, name: ACCOUNT.display_name, writes: 2, view: { x: -900, y: -700, zoom: 1 }, presenting: { frame: 'f1' } }, ADA + 2));
     ws.send(awareness(1, ada, ADA));
   }, { heard: true, account });
   t.after(() => context.close());
-  await page.getByRole('application').locator('g.peer').getByText('Ada Lovelace', { exact: true }).waitFor({ timeout: 15_000 });
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.peer').getByText('Ada Lovelace', { exact: true }).waitFor({ timeout: 15_000 });
+  // Until then nothing tells one's own other view apart: it stands in the island as another person's.
+  assert.ok((await page.locator('[data-board-here]').textContent()).includes('Jérôme'), 'one\'s own other view is told apart before the account is known');
   settle();
-  await page.locator('[data-board-following]').getByText('This screen follows your other one', { exact: true }).waitFor({ timeout: 5_000 });
+  // The account is known once one's own other view leaves the island; Ada's pointer moves after it.
+  await page.waitForFunction(() => !(document.querySelector('[data-board-here]')?.textContent ?? '').includes('Jérôme'), null, { timeout: 5_000 });
+  socket.send(awareness(2, { ...ada, cursor: { x: 300, y: 200 } }, ADA));
+  await canvas.locator('g.peer[transform^="translate(300 200)"]').waitFor({ timeout: 5_000 });
+  assert.equal(await page.locator('[data-board-following]').count(), 0, 'one\'s own other view was followed once the account was known');
   const heard = await page.evaluate(() => window.heard);
   assert.equal(heard.filter((text) => text.includes('presents.')).length, 0, `one's own other view was said to present: ${JSON.stringify(heard)}`);
   assert.deepEqual(failures, []);
