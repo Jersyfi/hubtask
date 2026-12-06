@@ -103,7 +103,10 @@
         tone={entry.tone ?? 'success'}
         isAnnounced={false}
         dismissLabel={t('app.dismiss')}
-        onDismiss={() => close(entry, elements.get(entry.id) ?? null)}
+        onDismiss={() => {
+          close(entry, elements.get(entry.id) ?? null);
+          entry.ondismiss?.();
+        }}
       >
         {#snippet action()}
           {#if entry.link}

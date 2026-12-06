@@ -1840,7 +1840,13 @@ export class BoardStore {
       : state === 'back'
         ? [t(backCode(kind)), t('app.whiteboards.editing_add_words')]
         : [t(changedCode(kind)), t('app.whiteboards.editing_put_beside')];
-    const said = toast.show({ text, tone: 'warning', isUnsaid, isLasting: true, action: { label, run } });
+    // Dismissed, the words go with the warning, their only copy: said once, never silently (P-03).
+    const ondismiss = () => {
+      if (this.#wordsOffered.get(offer.kept.id)?.offer !== offer) return;
+      this.#wordsOffered.delete(offer.kept.id);
+      toast.show({ text: t('app.whiteboards.editing_not_kept'), tone: 'info' });
+    };
+    const said = toast.show({ text, tone: 'warning', isUnsaid, isLasting: true, action: { label, run }, ondismiss });
     this.#wordsOffered.set(offer.kept.id, { offer, said, state });
   }
 

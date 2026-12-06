@@ -50,6 +50,12 @@ export interface ToastSpec {
    */
   readonly onleave?: () => void;
   /**
+   * Done when the person closes the message with its *Dismiss*, and only then: not when its act
+   * runs, it runs out or its caller takes it away. A message that held a person's words says
+   * through it that they are gone.
+   */
+  readonly ondismiss?: () => void;
+  /**
    * Shown and not said: a message raised again beside a sentence that is the news. The announcer
    * keeps only the last sentence said in one tick, so saying both would lose one of them.
    */

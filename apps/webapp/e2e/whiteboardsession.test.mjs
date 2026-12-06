@@ -1273,6 +1273,39 @@ test('chromium: two notes removed in turn while typed in keep two warnings, and 
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: a warning dismissed says once that the words were not kept, and one answered says nothing of the kind (D-28)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
+  t.after(() => close(people));
+  const [remover, writer] = people.map(({ page }) => page);
+  const gone = writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' });
+  const unkept = writer.locator('.toast', { hasText: 'Your words were not kept.' });
+  for (const [id, typed] of [['s2', ' before Friday'], ['s3', ' twice a week']]) {
+    await chooseNote(writer, id);
+    await writer.keyboard.press('Enter');
+    await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+    await writer.keyboard.press('End');
+    await writer.keyboard.type(typed);
+    await chooseNote(remover, id);
+    await remover.keyboard.press('Delete');
+    await writer.getByRole('application').locator(`g.object[data-id=${id}]`).waitFor({ state: 'detached', timeout: 10_000 });
+  }
+  await gone.nth(1).waitFor({ timeout: 5_000 });
+  const heard = await hearing(writer);
+  // The first is answered: its words are on the board, and nothing says they were lost.
+  await gone.first().getByRole('button', { name: 'Put back' }).click();
+  await writer.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 5_000 });
+  assert.equal(await unkept.count(), 0, 'words put back were said not kept');
+  // The second is dismissed: the board says so, once.
+  await gone.first().getByRole('button', { name: 'Dismiss' }).click();
+  await unkept.waitFor({ timeout: 5_000 });
+  await heard.waitFor('Your words were not kept.');
+  assert.equal(await gone.count(), 0);
+  assert.equal(await unkept.count(), 1);
+  assert.equal(await writer.getByRole('application').getByText('Short standups twice a week').count(), 0, 'dismissed words were put');
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: Put back while a version is looked at changes nothing, keeps the warning and says to go back to now (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const version = (seq, elements, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });

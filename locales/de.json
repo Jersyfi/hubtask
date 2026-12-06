@@ -12635,6 +12635,7 @@
   "app.whiteboards.editing_beside_shape": "Deine Worte stehen in einer neuen Form daneben.",
   "app.whiteboards.editing_beside_text": "Deine Worte stehen in einem neuen Text daneben.",
   "app.whiteboards.editing_too_long": "Deine Worte haben mehr als {maximum} Zeichen, deshalb lassen sie sich nicht auf das Whiteboard legen.",
+  "app.whiteboards.editing_not_kept": "Deine Worte wurden nicht behalten.",
   "app.whiteboards.table_row_lost": "Die hinzugefügte Zeile ist nicht geblieben: Eine andere Person hat im selben Moment eine hinzugefügt, und eine Tabelle fasst höchstens {maximum} Zeilen.",
   "app.whiteboards.table_col_lost": "Die hinzugefügte Spalte ist nicht geblieben: Eine andere Person hat im selben Moment eine hinzugefügt, und eine Tabelle fasst höchstens {maximum} Spalten.",
   "app.whiteboards.paste_heading": "Eingefügt: {rows_past, select, true {mehr als {rows, plural, one {# Zeile} other {# Zeilen}}} other {{rows, plural, one {# Zeile} other {# Zeilen}}}} × {cols_past, select, true {mehr als {cols, plural, one {# Spalte} other {# Spalten}}} other {{cols, plural, one {# Spalte} other {# Spalten}}}}",
