@@ -53,10 +53,12 @@ anything administrative) fails with `sync.needs_connection`. The replica is neve
 the server answers: two sources of truth on one screen is how a stale row survives. A read the
 limiter refused (`429`) is asked again by the engine only while a screen listens or a caller awaits
 it, and only when the server names a wait of at most 5 s (at least 1 s, none named counts as 1 s),
-spread up to twice that; six refusals in a row, or a longer wait, publish the failure. A screen
-closed during the wait leaves the read to the next one, and so does a refusal within those limits
+spread up to twice that; six refusals in a row, or a longer wait, publish the failure. A read is
+so reported failed after at most five waits of up to 10 s each, about 50 s, besides the time its
+six asks take. A screen closed during the wait leaves the read to the next one, and so does a refusal within those limits
 that lands after its screen closed, which is published at once. A read sent as a `POST` is
-declared one and asked again by the same rule: the web app declares the searches (`/search`,
+declared one (a `POST` only) and asked again by the same rule while its caller awaits it, and its
+caller's signal ends a wait at once: the web app declares the searches (`/search`,
 `/search:all`), a query line's count (`/items:aggregate`), an entry form's evaluation
 (`form:evaluate`), the previews of a structure, a policy, a workflow's publishing and the workflow
 scheme, a step tried (`:try`) and the instance settings' plan (`settings:plan`). A request to the

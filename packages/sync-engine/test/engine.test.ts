@@ -869,8 +869,25 @@ test('a declared read its caller stopped during the wait is not asked again', as
   const stopped = new AbortController();
   const engine = new SyncEngine({ transport, random: () => 0, wait: async () => stopped.abort() });
 
-  await assert.rejects(engine.mutate('POST', SEARCH, { q: 'x' }, { read: true, signal: stopped.signal }), (error: TransportError) => error.status === 429);
+  // Stopped, as a request its caller stopped ends: not with the refusal before the stop.
+  await assert.rejects(engine.mutate('POST', SEARCH, { q: 'x' }, { read: true, signal: stopped.signal }), (error: TransportError) => error.kind === 'timeout');
 
+  assert.equal(transport.calls.length, 1);
+});
+
+test('a declared read stopped during the wait ends at once, not when the wait is over', { timeout: 2_000 }, async () => {
+  const transport = new FakeTransport().answerEach(SEARCH, [limited(5_000), { data: [] }]);
+  const stopped = new AbortController();
+  let waiting = 0;
+  // A wait that does not end by itself: only the stop can end the read.
+  const engine = new SyncEngine({ transport, random: () => 0.999, wait: () => new Promise(() => void (waiting += 1)) });
+
+  const asked = engine.mutate('POST', SEARCH, { q: 'x' }, { read: true, signal: stopped.signal });
+  await settle();
+  assert.equal(waiting, 1);
+  stopped.abort();
+
+  await assert.rejects(asked, (error: TransportError) => error instanceof TransportError && error.kind === 'timeout');
   assert.equal(transport.calls.length, 1);
 });
 

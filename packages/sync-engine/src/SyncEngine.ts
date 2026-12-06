@@ -748,10 +748,30 @@ export class SyncEngine {
         if (!(cause instanceof TransportError) || cause.status !== 429 || options.signal?.aborted) throw cause;
         const named = refusedWait(cause);
         if (named > REFUSED_READ_LONGEST_WAIT_MS || refusals >= REFUSED_READ_TRIES) throw cause;
-        await this.#wait(named * (1 + this.#random()));
-        if (options.signal?.aborted) throw cause;
+        await this.#waitUnlessStopped(named * (1 + this.#random()), options.signal);
       }
     }
+  }
+
+  /**
+   * The wait before a declared read is asked again, ended at once by its caller's `signal` with the
+   * failure a stopped request has (`timeout`): the injected `wait` does not know the signal.
+   */
+  async #waitUnlessStopped(ms: number, signal: AbortSignal | undefined): Promise<void> {
+    const failure = () => new TransportError('timeout', { cause: signal?.reason });
+    if (!signal) return this.#wait(ms);
+    if (signal.aborted) throw failure();
+    let stop = () => {};
+    const stopped = new Promise<never>((_, reject) => {
+      stop = () => reject(failure());
+      signal.addEventListener('abort', stop, { once: true });
+    });
+    try {
+      await Promise.race([this.#wait(ms), stopped]);
+    } finally {
+      signal.removeEventListener('abort', stop);
+    }
+    if (signal.aborted) throw failure();
   }
 
   /**
