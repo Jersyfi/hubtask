@@ -38,8 +38,9 @@
         await engine.mutate<{ items?: readonly Lookalike[] }>('POST', '/items:duplicates', { title: words }, {
           timeoutMs: LOOKALIKE_TIMEOUT_MS,
           signal,
-          // A read: nothing it answers makes anything the client holds stale.
-          read: true,
+          // Nothing it answers makes anything the client holds stale. Not declared a read: it asks
+          // the AI provider, which is not asked again behind the person's back.
+          invalidates: [],
         })
       ).items ?? [],
     (next) => (found = next),

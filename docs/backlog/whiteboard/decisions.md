@@ -2865,14 +2865,15 @@ through `refresh`), and the trash showed the refusal over the whole page (its li
 `refresh`). J2's fourth fix round built the follow-up in the engine. A `refresh()` listens as a
 screen does while its caller awaits it, unless the caller paces itself (`{ paced: true }`: the
 board's picture reads and its file list). `mutate` takes `read: true` for a call that changes
-nothing: the search and the search over everything (`/search`, `/search:all`), a query line's
-count and question (`/items:aggregate`, `/query:ask`), an entry form's evaluation
-(`form:evaluate`), the look-alike titles (`/items:duplicates`), a structure, policy, workflow or
-scheme preview, a step tried (`:try`) and the instance settings' plan (`settings:plan`). Such a call
-is never queued, makes nothing stale, and a 429 is asked again by the read's rule while its caller
-awaits it and its `signal` has not stopped it; the sixth refusal or a longer wait is thrown to the
-caller. Exports, uploads, a sign-in's options, an AI request and every write stay undeclared and
-are never repeated. Measured on `make dev` (production limits, the demo workspace of 13 hubs, as
+nothing and asks no AI provider: the search and the search over everything (`/search`,
+`/search:all`), a query line's count (`/items:aggregate`), an entry form's evaluation
+(`form:evaluate`), a structure, policy, workflow-publishing or workflow-scheme preview, a step tried
+(`:try`) and the instance settings' plan (`settings:plan`). Such a call is never queued, makes
+nothing stale, and a 429 is asked again by the read's rule while its caller awaits it and its
+`signal` has not stopped it; the sixth refusal or a longer wait is thrown to the caller. Exports,
+uploads, a sign-in's options, a request to the AI provider (a query line's question, `/query:ask`,
+and the look-alike titles, `/items:duplicates`) and every write stay undeclared and are never
+repeated. Measured on `make dev` (production limits, the demo workspace of 13 hubs, as
 its owner, one machine and Chromium), the same 23 scenarios twice before and once after: sign-in with the
 board, its reload, the trash and an entry each about 4 s after the last; home, a hub, an entry,
 the board list, a board and a search by in-app navigation; and each of those six opened and

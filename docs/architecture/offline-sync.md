@@ -55,8 +55,12 @@ limiter refused (`429`) is asked again by the engine only while a screen listens
 it, and only when the server names a wait of at most 5 s (at least 1 s, none named counts as 1 s),
 spread up to twice that; six refusals in a row, or a longer wait, publish the failure. A screen
 closed during the wait leaves the read to the next one, and so does a refusal within those limits
-that lands after its screen closed, which is published at once. A read sent as a `POST` (a search,
-a preview, an evaluation) is declared one and asked again by the same rule. A write is never
+that lands after its screen closed, which is published at once. A read sent as a `POST` is
+declared one and asked again by the same rule: the web app declares the searches (`/search`,
+`/search:all`), a query line's count (`/items:aggregate`), an entry form's evaluation
+(`form:evaluate`), the previews of a structure, a policy, a workflow's publishing and the workflow
+scheme, a step tried (`:try`) and the instance settings' plan (`settings:plan`). A request to the
+AI provider (`/query:ask`, `/items:duplicates`) is not declared and, like a write, never
 repeated.
 
 **How a first-party client writes.** Directly to the route (with `Idempotency-Key` and `If-Match`)

@@ -42,3 +42,18 @@ test('every preview through the engine is declared a read or names the reads it 
   assert.ok(previews >= 4, `found only ${previews} previews; the scan no longer reads the stores`);
   assert.deepEqual(missing, []);
 });
+
+// A request to the AI provider is never asked again behind the person's back: it is not declared a
+// read, though it changes nothing the client holds.
+test('the requests that ask the AI provider are not declared reads', () => {
+  const asks = [
+    { file: `${dir}everything.ts`, path: "'/query:ask'" },
+    { file: `${dir}../entries/Lookalikes.svelte`, path: "'/items:duplicates'" },
+  ];
+  for (const { file, path } of asks) {
+    const calls = mutateCalls(readFileSync(file, 'utf8')).filter((call) => call.includes(path));
+    assert.equal(calls.length, 1, `${path} is no longer sent from ${file}`);
+    assert.doesNotMatch(calls[0]!, /read:\s*true/u, `${path} is declared a read`);
+    assert.match(calls[0]!, /invalidates:\s*\[\s*\]/u, `${path} would make everything stale`);
+  }
+});
