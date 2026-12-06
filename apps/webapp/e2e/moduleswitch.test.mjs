@@ -343,8 +343,9 @@ test('chromium: a private hub whose memberships fail to read is left out, and th
   const walk = await productWalk(browser, {
     modules: shared.on,
     answer: (method, path, query, body) => {
+      // A refusal the engine does not ask again: a 429 is asked again up to six times first.
       if (path === '/memberships' && method === 'GET' && query.get('scope_id') === secret.id) {
-        return { status: 429, contentType: 'application/problem+json', json: { title: 'Too many requests', status: 429, code: 'rate_limited' } };
+        return { status: 403, contentType: 'application/problem+json', json: { title: 'Forbidden', status: 403, code: 'forbidden' } };
       }
       return shared.answer(method, path, query, body);
     },
