@@ -909,7 +909,7 @@ test('chromium: the note of an object from a newer Hubtask names the newer write
   const note = page.locator('[data-board-held]');
   await note.waitFor({ timeout: 10_000 });
   assert.equal(await note.getByRole('button', { name: 'Reload' }).count(), 1, 'no Reload with a newer build out');
-  assert.equal((await note.textContent()).replace(/\s+/gu, ' ').trim(), 'A newer version is available. Reload to get it. Show the object Reload');
+  assert.equal((await note.textContent()).replace(/\s+/gu, ' ').trim(), 'This whiteboard holds an object from a newer version of Hubtask, which this version cannot save. Reload to get the newer version. Show the object Reload');
 
   // Ada opens the board with the newer version: she saves it, and this writer sends no save of its own.
   socket.send(awareness(7, 1, { name: 'Ada', writes: 3 }));

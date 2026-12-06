@@ -2298,10 +2298,11 @@ board names a kind, and `whiteboardchoose` hears it.
 **Fixed after J3's second recheck.** With *Reload* offered the note ran to three or four sentences
 and said twice that the whiteboard saves, spelled two ways. The note now says one state, in at most
 two sentences: a newer writer present, "… {name} has the newer version open; it saves the
-whiteboard with your changes."; else, with a newer build due, "A newer version is available.
-Reload to get it." ("Eine neuere Version ist da. Lade neu, um sie zu bekommen."), as the code only
+whiteboard with your changes."; else, with a newer build due, the cause and the step: "This
+whiteboard holds an object from a newer version of Hubtask, which this version cannot save. Reload
+to get the newer version." ("… Lade neu, um die neuere Version zu bekommen."), as the code only
 knows that a newer build is served; else the decided sentence, two sentences of about twenty words
-each. *Reload* stays offered while a newer writer saves. `whiteboardchoose` asserts each note's
+each. Each of the three states opens with the cause in the decided words, so they read as one family. *Reload* stays offered while a newer writer saves. `whiteboardchoose` asserts each note's
 whole text. Inside a sentence the unknown object is "an object from a newer Hubtask"
 (`kind_unknown_in_sentence`), and the three places that repeated `kindCode`'s rule call it.
 
