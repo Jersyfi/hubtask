@@ -131,6 +131,8 @@ export interface CommandArgs {
   'choice.copy': { ids: readonly string[] };
   /** A double click on a picture or a file: the viewer on its file. */
   'file.open': { mediaId: string };
+  /** A double click on a card: what it names opened. */
+  'card.open': { id: string };
   /** A double click on any other object: its words edited. */
   'object.edit': { id: string };
   /** An object of a kind put at a board point, its words then edited; `box` where it was drawn by dragging. */

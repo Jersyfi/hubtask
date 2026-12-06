@@ -261,12 +261,12 @@ test('a double click on the empty board puts a note there; on an object it edits
   assert.deepEqual(doubleClicked(pointer({ x: 2000, y: 2000 }), world('STROKE')), [], 'a pen put a note');
 });
 
-test('a double click on each kind: a file and a picture open the viewer, every other object its words (§5.3)', () => {
+test('a double click on each kind: a file and a picture open the viewer, a card what it names, every other object its words (§5.3)', () => {
   const kinds: readonly [Element, Effect[]][] = [
     [{ id: 'd1', kind: 'FILE', x: 0, y: 0, width: 100, height: 100, media_id: 'm1' }, [{ kind: 'command', id: 'file.open', args: { mediaId: 'm1' } }]],
     [{ id: 'p1', kind: 'IMAGE', x: 0, y: 0, width: 100, height: 100, media_id: 'm2' }, [{ kind: 'command', id: 'file.open', args: { mediaId: 'm2' } }]],
     [{ id: 'd2', kind: 'FILE', x: 0, y: 0, width: 100, height: 100 }, []],
-    [{ id: 'c1', kind: 'CARD', x: 0, y: 0, width: 100, height: 100 }, [{ kind: 'command', id: 'object.edit', args: { id: 'c1' } }]],
+    [{ id: 'c1', kind: 'CARD', x: 0, y: 0, width: 100, height: 100 }, [{ kind: 'command', id: 'card.open', args: { id: 'c1' } }]],
     [{ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100 }, [{ kind: 'command', id: 'object.edit', args: { id: 'n1' } }]],
     [{ id: 's1', kind: 'SHAPE', x: 0, y: 0, width: 100, height: 100 }, [{ kind: 'command', id: 'object.edit', args: { id: 's1' } }]],
     [{ id: 't1', kind: 'TEXT', x: 0, y: 0, width: 100, height: 100 }, [{ kind: 'command', id: 'object.edit', args: { id: 't1' } }]],

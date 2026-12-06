@@ -181,6 +181,8 @@ export function doubleClicked(pointer: PointerInfo, world: World): readonly Effe
   const target = hitTarget?.kind === 'FRAME' ? select.frameAt(world, pointer.at) : hitTarget ?? select.frameAt(world, pointer.at);
   // Decided on the object drawn: before the live document holds anything, it is the saved scene's.
   if (target?.kind === 'FILE' || target?.kind === 'IMAGE') return target.media_id ? [command('file.open', { mediaId: target.media_id })] : [];
+  // A card opens what it names, as a file opens: a double tap's target is the whole card (WCAG 2.5.8).
+  if (target?.kind === 'CARD') return [command('card.open', { id: target.id })];
   if (target) return [command('object.edit', { id: target.id })];
   return world.isWritable ? [command('object.put', { kind: 'STICKY', at: pointer.at })] : [];
 }

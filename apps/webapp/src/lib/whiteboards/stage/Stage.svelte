@@ -188,6 +188,7 @@
         break;
       }
       case 'file.open': store.openFile(effect.args.mediaId); break;
+      case 'card.open': { const card = byId.get(effect.args.id); if (card) store.openCard(card); break; }
       case 'object.edit': store.edit(effect.args.id); break;
       case 'object.put': {
         const id = store.put(effect.args.kind, effect.args.at, effect.args.box ?? {});
