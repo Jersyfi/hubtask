@@ -2926,14 +2926,18 @@ The second look of J2's screen review measured an import 6 to 8 s after sign-in 
 run, almost all of them reads asked again unseen), and the import dialog showed the refusal,
 "Too many requests …", with *Choose another file* and *Close* only. The engine repeats no write, so
 the dialog now offers *Try again* for every failure the engine calls passing (`isRetryable`: a
-429, a server fault, no answer) beside the reading's own two and a repeat refused as
-`idempotency.in_progress`. It takes the upload up at the step that failed. A staging refused is
-sent again under the same idempotency key: the limiter and the load shedder stand outside the
-idempotency guard and a server fault is not stored, so a staging refused before it ran is staged
-once, and one that ran unanswered is answered from its record. Bytes not accepted are sent again
-from a new staging under a new key, since the record keeps the first answer for a day and its
-address lives 15 minutes (`UploadWindow`); the first object, pending, is left to the
-reconciliation. Bytes accepted are not sent again: the confirmation is asked again under the
-key, which answers a confirmation that finished from its record and refuses one still running as
-`idempotency.in_progress`, said with *Try again* (`flow.test.ts`). Whether the app may itself send again a write the limiter refused before it ran
-is put to the owner as a new point (`build-plan.md` §11).
+429, a server fault, no answer) beside the reading's own two. It takes the upload up at the step
+that failed. A staging refused is sent again under the same idempotency key: the limiter and the
+load shedder stand outside the idempotency guard and a server fault is not stored, so a staging
+refused before it ran is staged once, and one that ran unanswered is answered from its record.
+Bytes not accepted after the staging always offer *Try again*, a store's refusal of an expired
+address too, and are sent again from a new staging under a new key, since the record keeps the
+first answer for a day and its address lives 15 minutes (`UploadWindow`); each object whose bytes
+were not accepted stays pending until the reconciliation. Bytes accepted are not sent again: the
+confirmation alone is asked again, under a fresh key. It holds by the object's state
+(`ConfirmMediaUpload`): a sealed object is answered as it is, and two seals at once are one
+object. Under the upload's key the record would refuse the repeat as in progress for as long as
+it keeps a request whose server process died, so `idempotency.in_progress` does not pass.
+*Cancel* and *Close* stop a confirmation asked again (`flow.test.ts`). Whether the app may itself
+send again a write the limiter refused before it ran is put to the owner as a new point
+(`build-plan.md` §11).
