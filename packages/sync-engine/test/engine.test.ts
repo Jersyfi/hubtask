@@ -1055,3 +1055,104 @@ test('a write stopped while it waits behind another ends at once; the one after 
   await Promise.all([first, third]);
   assert.deepEqual(transport.calls.map((c) => (c.body as { scene: string }).scene), ['first', 'first', 'third']);
 });
+
+// A session's waiting requests end with it: after `reset` or `release` the token may be the next
+// person's, and what the last one asked must never go out under it.
+
+/** An engine whose waits end only when released, and whose token the test changes as a sign-in would. */
+function signedIn(transport: FakeTransport) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  const session = { token: 'alice' as string | undefined };
+  const engine = new SyncEngine({ transport, token: () => session.token, wait: () => held, random: () => 0 });
+  const sent = () => transport.calls.map((c) => [c.path, c.options.token]);
+  return { engine, session, release: () => release(), sent };
+}
+
+const ended = (error: unknown) => error instanceof TransportError && error.kind === 'timeout';
+
+test('a write the limiter refused that waits at reset ends at once and is never sent under the next session', { timeout: 2_000 }, async () => {
+  const transport = new FakeTransport().failOnce('/items/i1', limiter()).answer('/items/i1', {}).answer('/items/i2', {});
+  const { engine, session, release, sent } = signedIn(transport);
+
+  const alice = engine.mutate('PATCH', '/items/i1', { title: 'alice wrote' });
+  await settle();
+  const reset = engine.reset();
+  await assert.rejects(alice, ended);
+  await reset;
+
+  session.token = 'bob';
+  const bob = engine.mutate('PATCH', '/items/i2', { title: 'bob wrote' });
+  await settle();
+  // Bob's write is not held behind Alice's.
+  assert.deepEqual(sent(), [['/items/i1', 'alice'], ['/items/i2', 'bob']]);
+  release();
+  await bob;
+  await settle();
+  assert.deepEqual(sent(), [['/items/i1', 'alice'], ['/items/i2', 'bob']]);
+});
+
+test('a write held behind a refused one at reset ends at once and is never sent', { timeout: 2_000 }, async () => {
+  const transport = new FakeTransport().failOnce('/whiteboards/b', limiter()).answer('/whiteboards/b', {});
+  const { engine, session, release, sent } = signedIn(transport);
+
+  const first = engine.mutate('PATCH', '/whiteboards/b', { scene: 'first' });
+  await settle();
+  const second = engine.mutate('PATCH', '/whiteboards/b', { scene: 'second' });
+  await settle();
+  void engine.reset();
+  await assert.rejects(first, ended);
+  await assert.rejects(second, ended);
+
+  session.token = 'bob';
+  release();
+  await settle();
+  assert.deepEqual(sent(), [['/whiteboards/b', 'alice']]);
+});
+
+test('a write the limiter refused that waits at release ends too: the kept queue is the account\'s, not the waiting write', { timeout: 2_000 }, async () => {
+  const transport = new FakeTransport().failOnce('/items/i1', limiter()).answer('/items/i1', {});
+  const { engine, session, release, sent } = signedIn(transport);
+
+  const alice = engine.mutate('PATCH', '/items/i1', { title: 'alice wrote' });
+  await settle();
+  void engine.release();
+  await assert.rejects(alice, ended);
+
+  session.token = 'bob';
+  release();
+  await settle();
+  assert.deepEqual(sent(), [['/items/i1', 'alice']]);
+});
+
+test('a declared read waiting at reset ends at once and is never asked under the next session', { timeout: 2_000 }, async () => {
+  const transport = new FakeTransport().answerEach(SEARCH, [limited(1_000), { data: [] }]);
+  const { engine, session, release, sent } = signedIn(transport);
+
+  const asked = engine.mutate('POST', SEARCH, { q: 'x' }, { read: true });
+  await settle();
+  void engine.reset();
+  await assert.rejects(asked, ended);
+
+  session.token = 'bob';
+  release();
+  await settle();
+  assert.deepEqual(sent(), [[SEARCH, 'alice']]);
+});
+
+test('a resource read awaited at reset is not asked again under the next session', { timeout: 2_000 }, async () => {
+  const transport = new FakeTransport().answerEach(ME.path, [limited(1_000), { id: 'bob' }]);
+  const { engine, session, release, sent } = signedIn(transport);
+
+  const read = engine.refresh<{ id: string }>(ME);
+  await settle();
+  void engine.reset();
+  session.token = 'bob';
+  release();
+  const state = await read;
+  await settle();
+
+  assert.deepEqual(sent(), [[ME.path, 'alice']]);
+  assert.equal(state.status, 'failed');
+  assert.ok(state.status === 'failed' && ended(state.error));
+});

@@ -54,6 +54,14 @@ const askAgainAfter = (error: TransportError, refusals: number): number | undefi
   const named = refusedWait(error);
   return named > REFUSED_LONGEST_WAIT_MS || refusals >= REFUSED_TRIES ? undefined : named;
 };
+/**
+ * What a request of a session that ended fails with: the failure of a stopped request. After
+ * `reset` or `release` the token may be the next person's, so nothing the last one asked goes out.
+ */
+const sessionEnded = (session: AbortSignal): TransportError => new TransportError('timeout', { cause: session.reason });
+/** The caller's signal and its session's, as one. */
+const stopOf = (signal: AbortSignal | undefined, session: AbortSignal): AbortSignal =>
+  signal ? AbortSignal.any([signal, session]) : session;
 /** The limiter's levels that count a signed-in caller: its token, its workspace's ceiling, its workspace. */
 const SIGNED_IN_LEVELS: ReadonlySet<string> = new Set(['credential', 'token', 'tenant']);
 /**
@@ -476,6 +484,8 @@ export class SyncEngine {
   #reachable = true;
   /** Settles once every direct write held behind a limiter's refusal is answered or thrown. */
   #writesHeld: Promise<void> | undefined;
+  /** Stopped at `reset` and `release`: what the session that ended still waits to send ends with it. */
+  #session = new AbortController();
   /** The push in flight, so that a second trigger joins it rather than racing it. */
   #pushing: Promise<void> | undefined;
   /** What the queue's subscribers were last told, and who they are. */
@@ -722,11 +732,12 @@ export class SyncEngine {
     body: unknown,
     options: MutateOptions = {},
   ): Promise<T> {
+    const session = this.#session.signal;
     if (options.read) {
       // A PATCH, PUT or DELETE changes something by its method: taken as a read, it would be asked
       // again after a 429 a use case answered.
       if (method !== 'POST') throw new TypeError(`read: true is taken on a POST only, not on a ${method}`);
-      return this.#ask<T>(path, body, options);
+      return this.#ask<T>(path, body, options, session);
     }
     // offline-sync.md §1: direct while the queue is empty and the last call reached the server, queued
     // otherwise - and a direct write that fails to reach the server is queued too, where the
@@ -741,12 +752,12 @@ export class SyncEngine {
       }
     }
     try {
-      const answer = await this.#write<T>(method, path, body, options);
+      const answer = await this.#write<T>(method, path, body, options, session);
       this.#invalidate(options.invalidates);
       return answer.body;
     } catch (cause) {
-      // Stopped by its caller: nothing to queue - the caller no longer wants it sent.
-      if (options.signal?.aborted) throw cause;
+      // Stopped by its caller or its session: nothing to queue - nobody wants it sent any more.
+      if (options.signal?.aborted || session.aborted) throw cause;
       if (!(cause instanceof TransportError) || !unreachable(cause) || !queue || !this.#mutationFor) throw cause;
       const queued = await this.#enqueue(method, path, body, options);
       if (!queued) throw cause;
@@ -759,11 +770,12 @@ export class SyncEngine {
    * after the limiter's refusal by the rule `#asksAgain` keeps for a resource, its caller standing
    * in for the screen until its `signal` stops it.
    */
-  async #ask<T>(path: string, body: unknown, options: MutateOptions): Promise<T> {
+  async #ask<T>(path: string, body: unknown, options: MutateOptions, session: AbortSignal): Promise<T> {
     const answer = await this.#sendWhileRefused(
       () => this.#transport.send<T>('POST', path, body, this.#options(options)),
       (cause) => cause instanceof TransportError && cause.status === 429,
       options.signal,
+      session,
     );
     return answer.body;
   }
@@ -775,7 +787,9 @@ export class SyncEngine {
    * its way when an earlier one is refused is not held back: it left within one round trip of the
    * other, and a caller whose writes depend on each other awaits the first.
    */
-  async #write<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body: unknown, options: MutateOptions): Promise<Response<T>> {
+  async #write<T>(
+    method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body: unknown, options: MutateOptions, session: AbortSignal,
+  ): Promise<Response<T>> {
     let answered = () => {};
     const own = new Promise<void>((resolve) => { answered = resolve; });
     let isHeld = false;
@@ -793,7 +807,7 @@ export class SyncEngine {
     const before = this.#writesHeld;
     if (before) hold();
     try {
-      if (before) await this.#untilStopped(() => before, options.signal);
+      if (before) await this.#untilStopped(() => before, stopOf(options.signal, session));
       let bearer: string | undefined;
       return await this.#sendWhileRefused(
         () => {
@@ -803,6 +817,7 @@ export class SyncEngine {
         },
         (cause) => refusedByLimiter(cause, bearer),
         options.signal,
+        session,
         () => { if (!isHeld) hold(); },
       );
     } finally {
@@ -814,22 +829,29 @@ export class SyncEngine {
    * Sends a request and, after a refusal `again` names, sends it again while its caller awaits it:
    * after the wait the server names, at least a second, spread up to twice that, and up to six
    * refusals in a row; a longer wait or the sixth refusal is thrown. `refused` is told before each wait.
+   * Nothing is sent once `session` ended, and its end ends the wait at once.
    */
   async #sendWhileRefused<T>(
     send: () => Promise<Response<T>>,
     again: (cause: unknown) => boolean,
     signal: AbortSignal | undefined,
+    session: AbortSignal,
     refused?: () => void,
   ): Promise<Response<T>> {
+    const stop = stopOf(signal, session);
+    const sendInSession = () => {
+      if (session.aborted) throw sessionEnded(session);
+      return send();
+    };
     for (let refusals = 1; ; refusals += 1) {
       try {
-        return await this.#attempt(send, signal);
+        return await this.#attempt(sendInSession, stop);
       } catch (cause) {
-        if (!again(cause) || signal?.aborted) throw cause;
+        if (!again(cause) || stop.aborted) throw cause;
         const named = askAgainAfter(cause as TransportError, refusals);
         if (named === undefined) throw cause;
         refused?.();
-        await this.#untilStopped(() => this.#wait(named * (1 + this.#random())), signal);
+        await this.#untilStopped(() => this.#wait(named * (1 + this.#random())), stop);
       }
     }
   }
@@ -1409,6 +1431,7 @@ export class SyncEngine {
    * (`offline-sync.md` §9.6).
    */
   async reset(): Promise<void> {
+    this.#endSession();
     for (const entry of this.#resources.values()) entry.listeners.clear();
     this.#resources.clear();
     const replica = this.#replica;
@@ -1430,6 +1453,7 @@ export class SyncEngine {
    * kept.
    */
   async release(): Promise<number> {
+    this.#endSession();
     const { count, rejected, conflicts } = this.#queueState;
     const owed = count + rejected.length + conflicts.length;
     const replica = this.#replica;
@@ -1447,6 +1471,16 @@ export class SyncEngine {
     this.#queueState = { count: 0, pushing: false, rejected: [], conflicts: [] };
     await replica.empty();
     return owed;
+  }
+
+  /**
+   * Ends what the session still waits to send: a write or a read waiting after the limiter's
+   * refusal, and every write held behind one, fail at once and are never sent under the next token.
+   */
+  #endSession(): void {
+    this.#session.abort();
+    this.#session = new AbortController();
+    this.#writesHeld = undefined;
   }
 
   /**
@@ -1770,7 +1804,7 @@ export class SyncEngine {
     return entry.loading;
   }
 
-  async #read<T>(request: ResourceRequest, entry: ResourceEntry<T>, refusals = 0): Promise<void> {
+  async #read<T>(request: ResourceRequest, entry: ResourceEntry<T>, refusals = 0, session = this.#session.signal): Promise<void> {
     // A screen that holds data keeps it while the next answer is on its way. Publishing
     // `loading` over a `ready` state tore every list down to its skeleton after every write - and
     // took the keyboard's focus to `body` with it, so a reorder by menu cost the reader the whole
@@ -1787,11 +1821,13 @@ export class SyncEngine {
       // is dropped here, because a read that invalidated would make a board reload itself. The
       // options are taken inside the call, so the retry after an exchange carries the new bearer.
       const answer = await this.#attempt(() => {
+        // A read asked again after `reset` would answer the last session's caller with the next one's data.
+        if (session.aborted) throw sessionEnded(session);
         const options = { ...this.#options(request), ifNoneMatch: held?.etag };
         return request.body === undefined
           ? this.#transport.get<T>(request.path, options)
           : this.#transport.send<T>('POST', request.path, request.body, options);
-      });
+      }, session);
       if (answer.status === 304) {
         if (!held) throw new TransportError('malformed', { status: 304 });
         const etag = answer.etag ?? held.etag;
@@ -1814,6 +1850,11 @@ export class SyncEngine {
       const error = cause instanceof TransportError
         ? cause
         : new TransportError('malformed', { cause });
+      if (session.aborted) {
+        // Neither the next session's copy nor a wait: the caller still awaiting it is the last session's.
+        this.#publish(entry, { status: 'failed', error: sessionEnded(session) });
+        return;
+      }
       // A read that did not reach the server is answered from the replica where one is attached
       // and can answer it: `ready` as of the store's last synchronisation, with no etag.
       // A refusal the server answered is the server's answer and is never replaced by the copy.
@@ -1826,7 +1867,7 @@ export class SyncEngine {
       }
       // Awaited only for the limiter's refusal: any other failure is published in this turn.
       const again = error.status === 429 ? await this.#asksAgain(error, entry, refusals + 1) : 'no';
-      if (again === 'asked') return this.#read(request, entry, refusals + 1);
+      if (again === 'asked') return this.#read(request, entry, refusals + 1, session);
       if (again === 'unheard') {
         // The refusal would greet the next screen without a question asked; it asks instead.
         if (entry.state.status === 'ready') entry.unasked = true;
