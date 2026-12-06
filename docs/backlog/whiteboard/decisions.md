@@ -1122,7 +1122,13 @@ changes nothing, and `undo` and `undoStep` answer false, drop it, go on past it 
 that changes nothing, and tell the listeners; before, both the reads and the undo threw, and the
 bar kept its last state. Three scene tests on that sequence fail without it; a replay of 1,000
 random sequences of 22 acts by two devices, offline stretches among them, finds no throw and no
-difference between what `holds` and `canUndo` answer and what the manager does.
+difference between what `holds` and `canUndo` answer and what the manager does. A replay of 3,000
+sequences of 30 acts finds no throw and 5 sequences with a difference, all from two prefixes, of 26
+and 29 acts, in which both devices edit, undo and redo apart and then sync: Ctrl+Z is offered and
+the press changes nothing, or a message's step is held and its *Undo* changes nothing. The same
+5 appear with the build without the catch for a step the manager cannot undo. The gap is left: it
+needs long stretches of undo and redo by two people apart, and its effect is one press that does
+nothing.
 
 ## D-17 Ten imported colours land on the wrong label colour
 
