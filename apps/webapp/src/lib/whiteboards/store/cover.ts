@@ -2,18 +2,11 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 /**
- * Private mode's cover in what leaves the screen (`specification-client.md` §10.2): an export or a
- * copy by someone who did not make a covered object carries its words as blocks, one per
- * character, so the shape of the words stays and the words do not.
+ * Private mode's cover (`specification-client.md` §10.2): who sees which object's words, and what
+ * leaves the board without another person's covered objects.
  */
 
 import type { Element } from '@hubtask/whiteboard';
-
-const BLOCK = '█';
-
-export function coverWords(text: string): string {
-  return text.replace(/\S/gu, BLOCK);
-}
 
 /** Which objects are covered, and who made each: the live document (`Board`), or a saved scene (`savedCovers`). */
 export interface Covers {
@@ -70,7 +63,7 @@ export function shownWords(object: Pick<Element, 'id' | 'text' | 'covered_by'> |
 /**
  * What leaves the board as objects - the clipboard's words, a package, an SVG's carried board, a
  * CSV: the objects covered for this person left out with the connectors attached to them, and no
- * object's cover, so no block ever becomes another board's words.
+ * object's cover, so a cover never travels to another board.
  */
 export function leftOut<T extends Pick<Element, 'id' | 'kind' | 'from' | 'to' | 'covered_by'>>(elements: readonly T[], covered: ReadonlySet<string>): T[] {
   return elements.filter((e) => !isLeftOut(e, covered)).map((e) => {
@@ -89,9 +82,4 @@ function isLeftOut(e: Pick<Element, 'id' | 'kind' | 'from' | 'to'>, covered: Rea
 /** How many chosen objects a copy carries, those `leftOut` drops not counted: what the copy announces. */
 export function copiedCount(chosen: readonly Pick<Element, 'id' | 'kind' | 'from' | 'to'>[], covered: ReadonlySet<string>): number {
   return chosen.filter((e) => !isLeftOut(e, covered)).length;
-}
-
-/** The objects with the covered ones' words as blocks, for a picture drawn as the screen draws them. */
-export function coveredOut<T extends Pick<Element, 'id' | 'text'>>(elements: readonly T[], covered: ReadonlySet<string>): T[] {
-  return elements.map((e) => (covered.has(e.id) && e.text ? { ...e, text: coverWords(e.text) } : e));
 }

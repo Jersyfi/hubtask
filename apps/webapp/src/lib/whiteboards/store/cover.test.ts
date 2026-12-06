@@ -6,13 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { beforeLive, copiedCount, coverWords, coveredFor, coveredOut, leftOut, savedCovers, shownWords } from './cover.ts';
-
-test('UC-CNV-05 check 6: a covered object\'s words leave as blocks, the others as they are', () => {
-  assert.equal(coverWords('Flaky **tests**\nnow'), '█████ █████████\n███');
-  const out = coveredOut([{ id: 'a', text: 'mine' }, { id: 'b', text: 'yours' }, { id: 'c' }], new Set(['b', 'c']));
-  assert.deepEqual(out, [{ id: 'a', text: 'mine' }, { id: 'b', text: '█████' }, { id: 'c' }]);
-});
+import { beforeLive, copiedCount, coveredFor, leftOut, savedCovers, shownWords } from './cover.ts';
 
 test('UC-CNV-05 check 6: another person\'s covered object is covered, the own one not, and every one before the account is known', () => {
   const board = { isCovered: (id: string) => id !== 'plain', makerOf: (id: string) => ({ mine: 'me', theirs: 'ada', plain: 'ada' })[id], mayCover: true };
