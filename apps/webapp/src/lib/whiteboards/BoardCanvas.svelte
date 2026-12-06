@@ -171,7 +171,7 @@
   // --- Who else is here (research §4.1: cursors, presence, follow) ---------------------------------
 
   // The act of the message that another person brought a version back: the history, opened.
-  const presence = new Presence(() => store.connection, doc.clientID, store, () => { if (store.pane !== 'history') void store.togglePane('history'); });
+  const presence = new Presence(() => store.connection, doc.clientID, store, () => { if (store.pane !== 'history') void store.togglePane('history'); }, (at) => store.versionNamed(at));
   store.onRestored = (at) => presence.restored(at);
   // An account that arrives after the live document is told then, its name with it.
   $effect(() => {

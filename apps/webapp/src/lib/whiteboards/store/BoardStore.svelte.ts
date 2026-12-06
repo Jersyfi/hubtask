@@ -1607,6 +1607,19 @@ export class BoardStore {
     }
   }
 
+  /**
+   * The name of the version saved at `at`, read from the history, where it has one: the message that
+   * another person brought it back names it (D-28). None where the history cannot be read.
+   */
+  async versionNamed(at: string): Promise<string | undefined> {
+    try {
+      this.versions = await whiteboards.versions(this.board.id);
+      return this.versions.find((version) => version.created_at === at)?.name ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   /** Draws a version in place of the board, read-only; the board's own changes go on beneath it. */
   async lookAt(seq: number): Promise<void> {
     const asked = (this.#looks += 1);

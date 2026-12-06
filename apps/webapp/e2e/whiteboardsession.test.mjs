@@ -1122,8 +1122,8 @@ test('chromium: words offered back for a removed note go into it once the remove
 test('chromium: a version brought back is told once to the others with History, and words typed into a note it lacks are offered back (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const older = ELEMENTS.filter((e) => e.id !== 's2');
-  const version = (seq, elements) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name: null, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });
-  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }], { versions: [version(2, ELEMENTS), version(1, older)] });
+  const version = (seq, elements, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }], { versions: [version(2, ELEMENTS), version(1, older, 'Before the retro')] });
   t.after(() => close(people));
   const [restorer, writer] = people.map(({ page }) => page);
   // The writer types into the note the older version lacks.
@@ -1139,8 +1139,8 @@ test('chromium: a version brought back is told once to the others with History, 
   await restorer.getByRole('menuitem', { name: 'Bring back' }).click();
   await restorer.getByRole('dialog', { name: 'Bring this version back for everyone?' }).getByRole('button', { name: 'Bring it back' }).click();
   await restorer.locator('.toast', { hasText: 'is back on the whiteboard' }).waitFor({ timeout: 10_000 });
-  // The writer is told who brought which version back, once, with History; the restorer by their own act only.
-  const told = writer.locator('.toast', { hasText: /Jérôme brought back the version of .+; what stood before is kept in the history\./u });
+  // The writer is told who brought which version back, by its name, once, with History; the restorer by their own act only.
+  const told = writer.locator('.toast', { hasText: /Jérôme brought back the version “Before the retro”; what stood before is kept in the history\./u });
   await told.waitFor({ timeout: 10_000 });
   assert.equal(await restorer.locator('.toast', { hasText: 'brought back the version' }).count(), 0, 'the restorer is told of their own act by the others\' message');
   // The note being written in is gone: its words are offered back.

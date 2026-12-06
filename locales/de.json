@@ -12430,6 +12430,7 @@
   "app.whiteboards.unvoted": "Die Stimme ist zurückgenommen.",
   "app.whiteboards.version_back": "Die Version vom {when} liegt wieder auf dem Whiteboard; was vorher stand, bleibt im Verlauf.",
   "app.whiteboards.version_back_by": "{name} hat die Version vom {when} zurückgeholt; was vorher stand, bleibt im Verlauf.",
+  "app.whiteboards.version_back_by_named": "{name} hat die Version „{version}“ zurückgeholt; was vorher stand, bleibt im Verlauf.",
   "app.whiteboards.version_already": "Das Whiteboard zeigt bereits die Version vom {when}. Nichts wurde geändert.",
   "app.whiteboards.version_name": "Name",
   "app.whiteboards.version_name_save": "Namen speichern",

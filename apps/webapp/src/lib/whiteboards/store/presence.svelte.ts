@@ -60,13 +60,18 @@ export class Presence {
   ownTrail = $state<number[]>([]);
 
   readonly #onHistory: () => void;
+  readonly #versionName: (at: string) => Promise<string | undefined>;
 
-  /** `onHistory` opens the board's history, the act of the message that another person brought a version back. */
-  constructor(live: () => LiveDocument | undefined, self: number, at: ViewHolder, onHistory: () => void = () => undefined) {
+  /**
+   * `onHistory` opens the board's history, the act of the message that another person brought a
+   * version back; `versionName` reads that version's name from the board's history, where it has one.
+   */
+  constructor(live: () => LiveDocument | undefined, self: number, at: ViewHolder, onHistory: () => void = () => undefined, versionName: (at: string) => Promise<string | undefined> = () => Promise.resolve(undefined)) {
     this.#live = live;
     this.#self = self;
     this.#at = at;
     this.#onHistory = onHistory;
+    this.#versionName = versionName;
   }
 
   /** The view of the person followed, while any of theirs is on the board. */
@@ -98,8 +103,13 @@ export class Presence {
     if (revealer(all, this.#revealsSeen)) toast.show({ text: t('app.whiteboards.private_revealed') });
     const restoring = restorer(all, this.#restoresSeen);
     if (restoring?.restore && !Number.isNaN(Date.parse(restoring.restore.at))) {
-      const when = formatDateTime(restoring.restore.at, messages.locale);
-      toast.show({ text: t('app.whiteboards.version_back_by', { name: firstName(restoring.name), when }), action: { label: t('app.whiteboards.history'), run: this.#onHistory } });
+      const { at } = restoring.restore;
+      const name = firstName(restoring.name);
+      // The name is read from the history, not sent through awareness: a version's name is the board's content.
+      void this.#versionName(at).then((version) => toast.show({
+        text: version ? t('app.whiteboards.version_back_by_named', { name, version }) : t('app.whiteboards.version_back_by', { name, when: formatDateTime(at, messages.locale) }),
+        action: { label: t('app.whiteboards.history'), run: this.#onHistory },
+      }));
     }
     for (const peer of startedPresenting(next, this.#presentingSeen)) announcer.say(t('app.whiteboards.presents_note', { name: firstName(peer.name) }));
     const { view } = this.#at;

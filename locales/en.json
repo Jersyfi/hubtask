@@ -12430,6 +12430,7 @@
   "app.whiteboards.unvoted": "The vote is taken back.",
   "app.whiteboards.version_back": "The version of {when} is back on the whiteboard; what stood before is kept in the history.",
   "app.whiteboards.version_back_by": "{name} brought back the version of {when}; what stood before is kept in the history.",
+  "app.whiteboards.version_back_by_named": "{name} brought back the version “{version}”; what stood before is kept in the history.",
   "app.whiteboards.version_already": "The whiteboard already shows the version of {when}. Nothing changed.",
   "app.whiteboards.version_name": "Name",
   "app.whiteboards.version_name_save": "Save the name",
