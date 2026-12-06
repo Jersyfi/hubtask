@@ -322,7 +322,7 @@ class Media {
       onProgress: options.onProgress,
     });
     options.onSent?.(staged);
-    return this.confirm(staged.id, options);
+    return this.confirm(staged.id, { idempotencyKey: options.idempotencyKey, invalidates: options.invalidates });
   }
 
   /**
@@ -330,12 +330,12 @@ class Media {
    * confirming is idempotent by the object's state — a second confirmation of a sealed object
    * answers with what is there, and two at once seal it once.
    */
-  async confirm(mediaId: string, options: Pick<UploadOptions, 'idempotencyKey' | 'invalidates'>): Promise<MediaObject> {
+  async confirm(mediaId: string, options: Pick<UploadOptions, 'idempotencyKey' | 'invalidates' | 'signal'>): Promise<MediaObject> {
     const sealed = await engine.mutate<MediaObject>(
       'POST',
       `${mediaPath(mediaId)}:confirm`,
       undefined,
-      { idempotencyKey: options.idempotencyKey, invalidates: options.invalidates },
+      { idempotencyKey: options.idempotencyKey, invalidates: options.invalidates, signal: options.signal },
     );
     this.#keep(sealed.id, sealed);
     return sealed;

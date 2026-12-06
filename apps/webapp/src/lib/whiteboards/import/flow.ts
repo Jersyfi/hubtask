@@ -167,8 +167,8 @@ export interface FlowHost {
    * key: a staging sent again under it is answered from its record, with no second object.
    */
   upload(file: File, key: string, signal: AbortSignal, progress: (sent: number, total: number) => void, passed: (step: UploadStep, mediaId: string) => void): Promise<Uploaded>;
-  /** The confirmation of bytes already sent, asked again under a key of its own. */
-  confirm(mediaId: string, key: string): Promise<Uploaded>;
+  /** The confirmation of bytes already sent, asked again under a key of its own; `signal` stops it. */
+  confirm(mediaId: string, key: string, signal: AbortSignal): Promise<Uploaded>;
   convert(mediaId: string, valuesAs: ValuesAs | undefined, signal: AbortSignal): Promise<WhiteboardConversion>;
   /** Pictures and a PDF handed to the board's placing. */
   place(files: File[]): void;
@@ -264,7 +264,7 @@ export class ImportFlow {
     try {
       if (!this.#upload) {
         const sent = this.#passed?.step === 'sent' ? this.#passed.mediaId : undefined;
-        this.#upload = sent !== undefined ? await this.#host.confirm(sent, this.#key) : await this.#host.upload(file, this.#key, controller.signal,
+        this.#upload = sent !== undefined ? await this.#host.confirm(sent, this.#key, controller.signal) : await this.#host.upload(file, this.#key, controller.signal,
           (done, total) => { if (run === this.#run) this.#set({ sent: done, total }); },
           (step, mediaId) => { if (run === this.#run) this.#passed = { step, mediaId }; });
       }

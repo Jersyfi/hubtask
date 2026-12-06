@@ -357,6 +357,22 @@ test('Cancel stops the upload or the reading, and an answer that arrives later i
   assert.equal(flow.state.failure, undefined);
 });
 
+test('Cancel and Close stop a confirmation asked again', async () => {
+  for (const stop of ['cancel', 'close'] as const) {
+    const signals: AbortSignal[] = [];
+    const { host } = confirmingHost(transport(undefined, 'timeout'), []);
+    host.confirm = (_id, _key, signal) => new Promise((_done, fail) => { signals.push(signal); signal.addEventListener('abort', () => fail(new Error('aborted'))); });
+    const flow = new ImportFlow(host);
+    flow.choose(file('flow.drawio'));
+    await settled();
+    flow.retry();
+    await settled();
+    assert.equal(signals.length, 1);
+    flow[stop]();
+    assert.equal(signals[0]?.aborted, true, `${stop} left the confirmation running`);
+  }
+});
+
 test('a result past the target\'s room offers no Put: nothing is cut, and a new board may still take it', async () => {
   const { host, asked } = hostOf({ convert: async () => conversion(11) });
   const flow = new ImportFlow(host);
