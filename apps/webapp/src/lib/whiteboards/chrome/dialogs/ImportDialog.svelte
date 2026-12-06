@@ -20,7 +20,7 @@
   import FailureNote from '../../../frame/FailureNote.svelte';
   import { viewport } from '../../../frame/viewport.svelte.ts';
   import { renderProblem } from '../../../problem.ts';
-  import { FORMAT_TILES, ImportFlow, TOOL_TILES, isTableTooLarge, isValues, reportOf, titleOf, tooManyOf, type FlowState, type Tile, type ValuesAs } from '../../import/flow.ts';
+  import { FORMAT_TILES, ImportFlow, TOOL_TILES, isTableTooLarge, isValues, passes, reportOf, titleOf, tooManyOf, type FlowState, type Tile, type ValuesAs } from '../../import/flow.ts';
   import { kindIcon, kindWords } from '../../import/kinds.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
   import { limitsOf } from '../../store/size.ts';
@@ -31,8 +31,6 @@
 
   const size = (bytes: number) => formatFileSize(bytes, messages.locale, (code, params) => messages.t(code, params));
   const limit = $derived(uploadLimitOf(manifest.value));
-  /** Failures that pass when tried again: a busy server, a read cut short, a connection gone. */
-  const RETRIED = new Set(['whiteboards.convert_busy', 'whiteboards.convert_timeout']);
 
   const flow: ImportFlow = new ImportFlow({
       fileLimit: () => uploadLimitOf(manifest.value),
@@ -45,18 +43,17 @@
       // The conversion knows a file by its content (`specification.md` §6.2); a type the system
       // gives an ending such as .xmind is refused as not the bytes'. Only an SVG claims its type:
       // passed through as a picture, it is stored as what it claims, and its bytes sniff as text.
-      upload: (file, signal, progress) => media.upload(file.type === 'image/svg+xml' ? file : new File([file], file.name), 'IMPORT', { idempotencyKey: crypto.randomUUID(), signal, invalidates: [], onProgress: progress }),
+      upload: (file, key, signal, progress) => media.upload(file.type === 'image/svg+xml' ? file : new File([file], file.name), 'IMPORT', { idempotencyKey: key, signal, invalidates: [], onProgress: progress }),
       convert: (id, valuesAs, signal) => whiteboards.convert(store.board.hub_id, { media_id: id, ...(valuesAs ? { values_as: valuesAs } : {}) }, signal),
       place: (files) => store.putFiles(files),
       put: (conversion, target, name, placed) => store.putImport(conversion, target, name, placed),
       failure: (error) => {
         const rendered = renderProblem(error as never, messages);
-        const e = error as { detailCode?: string; kind?: string; status?: number };
         const tooMany = tooManyOf(error);
         return {
           text: rendered.message,
           problem: rendered,
-          canRetry: RETRIED.has(e.detailCode ?? '') || (e.kind !== undefined && e.kind !== 'problem') || (e.status ?? 0) >= 500,
+          canRetry: passes(error),
           ...(tooMany ? { tooMany } : {}),
           ...(isTableTooLarge(error) ? { asNotes: true } : {}),
         };
@@ -144,6 +141,8 @@
         : shown.step === 'failed' ? { label: t('app.whiteboards.import_close'), onclick: (): void => { store.isImporting = false; } }
           : undefined,
   );
+  /** A failure whose primary is another way on keeps *Close* beside *Choose another file*. */
+  const closesToo = $derived(shown.step === 'failed' && (shown.failure?.canRetry === true || shown.failure?.asNotes === true));
 </script>
 
 <Dialog size="l" bind:isOpen={store.isImporting} title={tooMany ? t('app.whiteboards.import_too_big_title') : t('app.whiteboards.import_title')} dismissLabel={t('app.links.cancel')} onClose={() => flow.close()} {primary}>
@@ -205,12 +204,14 @@
       <div class="back">
         {#if shown.step === 'preview'}<span class="quiet">{t('app.whiteboards.import_nothing_yet')}</span>{/if}
         <Button tone="secondary" onclick={secondary.onclick}>{secondary.label}</Button>
+        {#if closesToo}<Button tone="secondary" onclick={() => { store.isImporting = false; }}>{t('app.whiteboards.import_close')}</Button>{/if}
       </div>
     {/if}
   </div>
   {#snippet actions()}
     {#if shown.step === 'preview'}<span class="quiet grow">{t('app.whiteboards.import_nothing_yet')}</span>{/if}
     <Button tone="secondary" onclick={secondary.onclick}>{secondary.label}</Button>
+    {#if closesToo}<Button tone="secondary" onclick={() => { store.isImporting = false; }}>{t('app.whiteboards.import_close')}</Button>{/if}
   {/snippet}
 </Dialog>
 

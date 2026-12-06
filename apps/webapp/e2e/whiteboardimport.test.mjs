@@ -9,7 +9,8 @@
 // before anything is made; *Bring in* puts them on the open board as one step one undo takes back,
 // the report kept in the pane; a picture and a PDF leave for the board's own placing; values read
 // again as one note per row; a busy server said with Try again, which reads the upload again
-// without sending its bytes; a refusal said in the board's words; a file past the open board's
+// without sending its bytes; a confirmation the limiter refused said with Try again, which sends
+// the upload again under its key; a refusal said in the board's words; a file past the open board's
 // room offers no *Bring in* and is made a new board; a file past what any board holds is refused
 // with its numbers as the reader writes them; a reader is offered no *Import …*. A picture the file
 // carried is placed before the put and drawn, on this board and on a new one; values past a table's
@@ -95,11 +96,16 @@ const PICTURED = {
 /**
  * The walk's server: uploads staged and confirmed, conversions answered by the file's name, the
  * board's placing and a board made. `convert` is the list of answers for each name, the last
- * repeated; every request that matters is written down in `sent`.
+ * repeated; every request that matters is written down in `sent`. A staging sent again under its
+ * key answers the first one, as the server's idempotency record does; `refusing` answers the first
+ * confirmations with the limiter's refusal.
  */
-function serverOf(convert = {}, { placing } = {}) {
+function serverOf(convert = {}, { placing, refusing = 0 } = {}) {
   const sent = [];
   const objects = new Map();
+  /** The staging answered for each idempotency key. */
+  const staged = new Map();
+  let refused = 0;
   const served = new Map();
   let next = 0;
   /** The picture a conversion stored as the caller's upload, made the first time an answer names it. */
@@ -123,17 +129,26 @@ function serverOf(convert = {}, { placing } = {}) {
       const request = route.request();
       if (path === '/media' && method === 'POST') {
         const body = request.postDataJSON();
+        const key = request.headers()['idempotency-key'];
+        if (staged.has(key)) { sent.push(['staged again', body.file_name]); return route.fulfill({ status: 201, json: staged.get(key) }); }
         next += 1;
         const id = `01a0e2e0-0000-7000-8000-${String(next).padStart(12, '0')}`;
         objects.set(id, { name: body.file_name, type: body.content_type ?? 'application/octet-stream', size: body.size, usage: body.usage });
         sent.push(['stage', body.file_name, body.usage, ...(body.usage === 'IMPORT' ? [body.content_type] : [])]);
-        return route.fulfill({ status: 201, json: { ...recordOf(id), status: 'PENDING', upload: { url: `${served.origin}/api/v1/media/${id}:content?token=up`, method: 'PUT', expires_at: later } } });
+        const answer = { ...recordOf(id), status: 'PENDING', upload: { url: `${served.origin}/api/v1/media/${id}:content?token=up`, method: 'PUT', expires_at: later } };
+        if (key) staged.set(key, answer);
+        return route.fulfill({ status: 201, json: answer });
       }
       const bytes = /^\/media\/([^/:]+):content$/.exec(path);
       if (bytes && method === 'PUT') { sent.push(['bytes', objects.get(bytes[1])?.name]); return route.fulfill({ status: 204 }); }
       if (bytes) return route.fulfill({ status: 200, contentType: 'image/png', body: readFileSync(join(TESTDATA, 'small.png')) });
       const confirm = /^\/media\/([^/:]+):confirm$/.exec(path);
-      if (confirm) return route.fulfill({ json: recordOf(confirm[1]) });
+      if (confirm && refused < refusing) {
+        refused += 1;
+        sent.push(['refused', objects.get(confirm[1])?.name]);
+        return route.fulfill({ status: 429, headers: { 'Retry-After': '1' }, contentType: 'application/problem+json', body: JSON.stringify({ title: 'Too many requests', status: 429, code: 'rate_limited' }) });
+      }
+      if (confirm) { sent.push(['confirm', objects.get(confirm[1])?.name]); return route.fulfill({ json: recordOf(confirm[1]) }); }
       const one = /^\/media\/([^/:]+)$/.exec(path);
       if (one && objects.has(one[1])) return route.fulfill({ json: { ...recordOf(one[1]), download: { url: `${served.origin}/api/v1/media/${one[1]}:content?token=down`, method: 'GET', expires_at: later } } });
       if (path === `/hubs/${HUB.id}/whiteboards:convert` && method === 'POST') {
@@ -534,6 +549,25 @@ test('chromium: a busy server is said with Try again, which reads the upload aga
   await help.getByRole('button', { name: 'Copy details' }).click();
   await page.getByText('Details copied').first().waitFor({ timeout: 5_000 });
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^References: .*req-unsafe-1/mu);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a confirmation the limiter refused offers Try again beside Choose another file and Close; the same upload is sent again and read', async (t) => {
+  const server = serverOf({ 'flow.drawio': [DRAWIO] }, { refusing: 1 });
+  const { page, context, failures } = await open(await sharedChromium(t), { server });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
+  await dialog.locator('[data-board-import="failed"]').waitFor({ timeout: 10_000 });
+  assert.match(await dialog.textContent(), /flow\.drawio could not be brought in.*Too many requests/u);
+  // The ✕ in the bar, then the foot: the ways out stay beside the way on.
+  const offered = await dialog.getByRole('button').evaluateAll((all) => all.filter((b) => b.checkVisibility()).map((b) => b.getAttribute('aria-label') ?? b.textContent.trim()));
+  assert.deepEqual(offered, ['Close', 'Choose another file', 'Close', 'Try again']);
+  assert.deepEqual(server.sent, [['stage', 'flow.drawio', 'IMPORT', null], ['bytes', 'flow.drawio'], ['refused', 'flow.drawio']], 'something was sent again by itself');
+  await dialog.getByRole('button', { name: 'Try again' }).click();
+  await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });
+  // Under the same key the staging is answered again, not made twice: one stored file.
+  assert.deepEqual(server.sent.slice(3).map(([what]) => what), ['staged again', 'bytes', 'confirm', 'convert']);
   assert.deepEqual(failures, []);
 });
 

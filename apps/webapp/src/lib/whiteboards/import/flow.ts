@@ -61,6 +61,19 @@ export interface Failure {
 /** Whether a refusal is of values past a table's bounds, which one note per row reads (`specification.md` §6.4.8). */
 export const isTableTooLarge = (error: unknown) => (error as { detailCode?: string } | undefined)?.detailCode === 'whiteboards.convert_table_too_large';
 
+/** The reading's own refusals that pass: a busy server, a reading cut short. */
+const PASSING = new Set(['whiteboards.convert_busy', 'whiteboards.convert_timeout']);
+
+/**
+ * Whether trying again can pass: the engine's own answer (`TransportError.isRetryable`: the
+ * limiter's 429, a server fault, no answer) or a reading refused for now. The engine repeats no
+ * write, so *Try again* is the person's.
+ */
+export function passes(error: unknown): boolean {
+  const failure = error as { detailCode?: string; isRetryable?: boolean } | undefined;
+  return failure?.isRetryable === true || PASSING.has(failure?.detailCode ?? '');
+}
+
 /** Whether a refusal is of the caller's own upload the installation's scanner still holds. */
 const isHeld = (error: unknown) => (error as { detailCode?: string } | undefined)?.detailCode === 'whiteboards.convert_file_held';
 
@@ -147,7 +160,8 @@ export interface FlowHost {
   fileLimit(): number | undefined;
   /** What the target can still take. */
   room(target: Target): Room;
-  upload(file: File, signal: AbortSignal, progress: (sent: number, total: number) => void): Promise<Uploaded>;
+  /** `key` is the upload's one idempotency key: sent again under it, the server stages no second object. */
+  upload(file: File, key: string, signal: AbortSignal, progress: (sent: number, total: number) => void): Promise<Uploaded>;
   convert(mediaId: string, valuesAs: ValuesAs | undefined, signal: AbortSignal): Promise<WhiteboardConversion>;
   /** Pictures and a PDF handed to the board's placing. */
   place(files: File[]): void;
@@ -183,6 +197,8 @@ export class ImportFlow {
   readonly state: FlowState;
   readonly #host: FlowHost;
   #upload: Uploaded | undefined;
+  /** The chosen file's upload key, kept by *Try again* and new with each file chosen. */
+  #key = '';
   #controller: AbortController | undefined;
   /** The run under way; an answer of an earlier run is let fall. */
   #run = 0;
@@ -216,6 +232,7 @@ export class ImportFlow {
     const limit = this.#host.fileLimit();
     const refused = file.size === 0 ? this.#host.words.empty : limit !== undefined && file.size > limit ? this.#host.words.tooLarge(limit) : undefined;
     this.#upload = undefined;
+    this.#key = crypto.randomUUID();
     if (refused) {
       this.#set({ file, step: 'failed', conversion: undefined, failure: { text: refused, canRetry: false } });
       return;
@@ -233,7 +250,7 @@ export class ImportFlow {
     this.#controller = controller;
     try {
       if (!this.#upload) {
-        this.#upload = await this.#host.upload(file, controller.signal, (sent, total) => { if (run === this.#run) this.#set({ sent, total }); });
+        this.#upload = await this.#host.upload(file, this.#key, controller.signal, (sent, total) => { if (run === this.#run) this.#set({ sent, total }); });
       }
       if (run !== this.#run) return;
       this.#set({ phase: 'read' });
@@ -253,7 +270,10 @@ export class ImportFlow {
     }
   }
 
-  /** *Try again*: a busy server's or a held file's conversion asked again; the bytes are not sent again. */
+  /**
+   * *Try again*: a refused upload sent again under its key, from its start, or a busy server's or a
+   * held file's conversion asked again without sending the bytes again.
+   */
   retry(): void {
     if (!this.state.file) return;
     this.#set({ step: 'converting', phase: this.#upload ? 'read' : 'upload', failure: undefined });

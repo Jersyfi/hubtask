@@ -130,10 +130,11 @@ test('every dialog whose acts are more than one names one of them its primary', 
   const found = [];
   for (const file of sveltesUnder(SRC)) {
     const source = fs.readFileSync(file, 'utf8');
+    // A dialog handed its act as `primary` draws it as the primary beside the snippet's buttons.
     const dialogs = [...source.matchAll(/<(Dialog|PanelOrDialog)\b/g)]
-      .map(({ index, 1: name }) => [index, source.indexOf(`</${name}>`, index)]);
+      .map(({ index, 1: name }) => [index, source.indexOf(`</${name}>`, index), /\{primary\}|\sprimary=/.test(source.slice(index, source.indexOf('>\n', index)))]);
     for (const match of source.matchAll(/\{#snippet actions\(\)\}([\s\S]*?)\{\/snippet\}/g)) {
-      if (!dialogs.some(([start, end]) => match.index > start && match.index < end)) continue;
+      if (!dialogs.some(([start, end, hasPrimary]) => match.index > start && match.index < end && !hasPrimary)) continue;
       const tags = buttonsOf(match[1]).map(({ tag }) => tag);
       if (tags.length < 2 || tags.some((tag) => /\btone=("(primary|danger)"|\{)/.test(tag))) continue;
       found.push(`${path.relative(SRC, file)}:${source.slice(0, match.index).split('\n').length}`);
