@@ -673,6 +673,7 @@
     openThread={store.openThread}
     onpin={(id) => { store.openThread = id; store.pane = 'comments'; }}
     peers={presence.peers}
+    trailed={presence.trailed}
     spotlight={presenting.at === undefined ? undefined : store.frames[presenting.at]}
     ownTrail={presenting.isOn ? { points: presence.ownTrail, colour: tokens.label[peerColour(store.doc.clientID)].fg } : undefined}
     {edges}

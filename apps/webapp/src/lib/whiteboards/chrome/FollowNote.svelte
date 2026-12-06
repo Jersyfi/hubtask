@@ -56,7 +56,7 @@
 {#if presence.followed}
   <CanvasIsland corner="top-center" class={['follow-bar', isAfterSession && 'after-session']} label={t('app.whiteboards.following_label')} bind:element={note} data-board-following>
     <Avatar name={presence.followed.name} size="sm" />
-    <span class="words">{t('app.whiteboards.following_note', { name: firstName(presence.followed.name) })}</span>
+    <span class="words">{presence.followsOwn ? t('app.whiteboards.following_own_note') : t('app.whiteboards.following_note', { name: firstName(presence.followed.name) })}</span>
     <span class="stop" bind:this={stop}><Button size="sm" onclick={stopFollowing}>{t('app.whiteboards.follow_stop')}</Button></span>
   </CanvasIsland>
 {/if}

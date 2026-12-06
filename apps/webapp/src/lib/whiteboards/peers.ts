@@ -101,11 +101,28 @@ export function peopleOf(peers: readonly Peer[], ownAccount: string | undefined,
 
 /**
  * The views of other people: one's own other tabs and devices are left out (D-22), so they draw no
- * pointer, their presenting is not said and their call brings nobody. Before one's account is known
- * every view is another's.
+ * pointer and no face. Their call still brings this view, and this view still follows them, as
+ * `broughtTo` and `presentingStarts` read every view. Before one's account is known every view is another's.
  */
 export function othersOf(peers: readonly Peer[], ownAccount: string | undefined): Peer[] {
   return ownAccount === undefined ? [...peers] : peers.filter((peer) => peer.account !== ownAccount);
+}
+
+/**
+ * The views that started presenting since last seen (`startedPresenting`), by whose they are
+ * (D-22): another person's start is said; one's own other view's is followed, as a second screen
+ * of one person shows what they present. Until one's own account is known no view can be told
+ * apart, so nothing starts and `seen` stays as it was.
+ */
+export function presentingStarts(peers: readonly Peer[], ownAccount: string | undefined, seen: Set<number>): { others: Peer[]; own: Peer[] } {
+  if (ownAccount === undefined) return { others: [], own: [] };
+  const started = startedPresenting(peers, seen);
+  return { others: started.filter((peer) => peer.account !== ownAccount), own: started.filter((peer) => peer.account === ownAccount) };
+}
+
+/** The views whose trail is drawn: the others' and, while it is followed, one's own other view (D-22). */
+export function trailedOf(others: readonly Peer[], followed: Peer | undefined, ownAccount: string | undefined): Peer[] {
+  return followed && ownAccount !== undefined && followed.account === ownAccount ? [...others, followed] : [...others];
 }
 
 /** The view a person is followed to: one that presents, else the one that moved last and said where it looks. */
@@ -200,7 +217,7 @@ export function restorer(peers: readonly Peer[], seen: Map<number, number>): Pee
 /**
  * Whom a call brings this device to: the `summoner`, unless this device presents, which no call
  * pulls from its own presentation (§10.4). The call is noted all the same, so it brings nobody
- * once presenting ends.
+ * once presenting ends. Read over every view: a call from one's own other tab brings this one too (D-22).
  */
 export function broughtTo(peers: readonly Peer[], seen: Map<number, number>, isPresenting: boolean): Peer | undefined {
   const caller = summoner(peers, seen);

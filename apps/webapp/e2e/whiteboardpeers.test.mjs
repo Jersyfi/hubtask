@@ -46,7 +46,7 @@ function awareness(clock, state, client = ADA) {
 const EMPTY_DRAWING = Buffer.from([0, 1, ...varBytes([0, 0])]);
 
 /** The reader on the board, the socket played by `opened`: it gets the empty drawing and whatever `opened` sends. */
-async function onBoard(browser, opened, { heard = false, width = 1280, height = 900 } = {}) {
+async function onBoard(browser, opened, { heard = false, width = 1280, height = 900, account } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   // `heard`: every text a live region takes, from the first paint on, in `window.heard`.
   if (heard) await context.addInitScript(() => {
@@ -64,11 +64,13 @@ async function onBoard(browser, opened, { heard = false, width = 1280, height = 
     opened(ws);
   });
   await context.unroute('**/api/v1/**');
-  await context.route('**/api/v1/**', (route) => {
+  await context.route('**/api/v1/**', async (route) => {
     const at = new URL(route.request().url()).pathname;
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: BOARD });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
     if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [] } });
+    // `account`: the reader's own account is answered once it settles, so the board can be there before it.
+    if (account && at.endsWith('/accounts/me')) await account;
     return stub(route);
   });
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
@@ -148,8 +150,8 @@ test('chromium: one person with two tabs is one face and one row, and is followe
     socket = ws;
     ws.send(awareness(1, { ...ada, cursor: { x: 120, y: 80 }, view: { x: 2000, y: 1500, zoom: 1 } }, ADA));
     ws.send(awareness(1, { ...ada, cursor: { x: 60, y: 60 }, view: { x: -800, y: -600, zoom: 1 } }, ADA + 1));
-    // This person's own other tab, presenting: no pointer, no face, no row.
-    ws.send(awareness(1, { account: ACCOUNT.id, name: 'Own other tab', cursor: { x: 90, y: 90 }, view: { x: 0, y: 0, zoom: 1 }, presenting: { frame: 'f1' } }, ADA + 2));
+    // This person's own other tab: no pointer, no face, no row.
+    ws.send(awareness(1, { account: ACCOUNT.id, name: 'Own other tab', cursor: { x: 90, y: 90 }, view: { x: 0, y: 0, zoom: 1 } }, ADA + 2));
   });
   t.after(() => context.close());
   const here = page.locator('[data-board-here]');
@@ -178,7 +180,6 @@ test('chromium: one person with two tabs is one face and one row, and is followe
   }, null, { timeout: 5_000 });
   await page.locator('[data-board-following]').getByText('You follow Ada').waitFor({ timeout: 5_000 });
   assert.equal(await page.locator('[role="application"] g.peer', { hasText: 'Own' }).count(), 0, 'one\'s own other tab draws a pointer');
-  assert.equal(await here.locator('[data-board-presenter]').count(), 0, 'one\'s own other tab is marked as presenting');
   // Her last view leaves: she is followed no more, and the follow bar goes.
   socket.send(Buffer.from([...varUint(1), ...varBytes([...varUint(1), ...varUint(ADA), ...varUint(3), ...varBytes([...Buffer.from('null')])])]));
   await page.locator('[data-board-following]').waitFor({ state: 'detached', timeout: 5_000 });
@@ -276,5 +277,67 @@ test('chromium 390 px: the phone\'s sheet of who is here says the count once in 
   // The rows and their acts keep the title's inset on both sides; the presenter's primary Follow too.
   for (const row of sizes.rows) assert.deepEqual([row.left, row.right], [sizes.title.left, sizes.width - sizes.title.left], `a row runs past the title's inset: ${JSON.stringify(sizes)}`);
   for (const right of sizes.acts) assert.ok(right <= sizes.width - sizes.title.left, `an act runs to ${right} of ${sizes.width}`);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: one\'s own other view has no face and is not said to present, yet its presenting and its call bring this view, which follows it with the presenter\'s trail (D-22)', async (t) => {
+  const browser = await sharedChromium(t);
+  let socket;
+  const ada = { account: '01a0e2e0-0000-7000-8000-0000000000ad', name: 'Ada Lovelace', cursor: { x: 120, y: 80 }, view: { x: 2000, y: 1500, zoom: 1 } };
+  const own = { account: ACCOUNT.id, name: ACCOUNT.display_name, writes: 2, cursor: { x: 90, y: 90 }, view: { x: -900, y: -700, zoom: 1 } };
+  const { page, context, failures } = await onBoard(browser, (ws) => {
+    socket = ws;
+    ws.send(awareness(1, own, ADA + 2));
+    ws.send(awareness(1, ada, ADA));
+  }, { heard: true });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.peer').getByText('Ada Lovelace', { exact: true }).waitFor({ timeout: 15_000 });
+  const here = page.locator('[data-board-here]');
+  assert.equal(await here.locator('.avatar').count(), 1, 'one\'s own other view has a face');
+  assert.equal(await canvas.locator('g.peer', { hasText: 'Jérôme' }).count(), 0, 'one\'s own other view draws a pointer with one\'s name');
+
+  // The other view starts presenting: this view follows it, says so truthfully, and draws its trail.
+  socket.send(awareness(2, { ...own, presenting: { frame: 'f1' }, trail: [-920, -710, -900, -700] }, ADA + 2));
+  const bar = page.locator('[data-board-following]');
+  await bar.getByText('This screen follows your other one', { exact: true }).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => {
+    const [x, , w] = document.querySelector('[role="application"]').getAttribute('viewBox').split(/\s+/).map(Number);
+    return Math.abs(x + w / 2 + 900) < 2;
+  }, null, { timeout: 5_000 });
+  await canvas.locator('[data-board-trail]').waitFor({ timeout: 5_000 });
+  assert.equal(await here.locator('[data-board-presenter]').count(), 0, 'one\'s own other view is marked as presenting');
+  assert.equal(await canvas.locator('g.peer', { hasText: 'Jérôme' }).count(), 0, 'the followed own view draws a pointer with one\'s name');
+  await bar.getByRole('button', { name: 'Stop', exact: true }).click();
+  await bar.waitFor({ state: 'detached', timeout: 5_000 });
+
+  // It stops presenting and calls everyone: this view is brought to it as every other one.
+  socket.send(awareness(3, { ...own, view: { x: 1500, y: 1200, zoom: 1 }, summon: { seq: 1 } }, ADA + 2));
+  await bar.getByText('This screen follows your other one', { exact: true }).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => {
+    const [x, , w] = document.querySelector('[role="application"]').getAttribute('viewBox').split(/\s+/).map(Number);
+    return Math.abs(x + w / 2 - 1500) < 2;
+  }, null, { timeout: 5_000 });
+  const heard = await page.evaluate(() => window.heard);
+  assert.equal(heard.filter((text) => text.includes('presents.')).length, 0, `one's own other view was said to present: ${JSON.stringify(heard)}`);
+  assert.ok(heard.filter((text) => text.includes('This screen follows your other one')).length >= 2, `following one's own other view was not said: ${JSON.stringify(heard)}`);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: where one\'s own account is known only after the board, a view of it that presents is followed then and never said to present (D-22)', async (t) => {
+  const browser = await sharedChromium(t);
+  let settle;
+  const account = new Promise((resolve) => { settle = resolve; });
+  const ada = { account: '01a0e2e0-0000-7000-8000-0000000000ad', name: 'Ada Lovelace', cursor: { x: 120, y: 80 }, view: { x: 2000, y: 1500, zoom: 1 } };
+  const { page, context, failures } = await onBoard(browser, (ws) => {
+    ws.send(awareness(1, { account: ACCOUNT.id, name: ACCOUNT.display_name, writes: 2, view: { x: -900, y: -700, zoom: 1 }, presenting: { frame: 'f1' } }, ADA + 2));
+    ws.send(awareness(1, ada, ADA));
+  }, { heard: true, account });
+  t.after(() => context.close());
+  await page.getByRole('application').locator('g.peer').getByText('Ada Lovelace', { exact: true }).waitFor({ timeout: 15_000 });
+  settle();
+  await page.locator('[data-board-following]').getByText('This screen follows your other one', { exact: true }).waitFor({ timeout: 5_000 });
+  const heard = await page.evaluate(() => window.heard);
+  assert.equal(heard.filter((text) => text.includes('presents.')).length, 0, `one's own other view was said to present: ${JSON.stringify(heard)}`);
   assert.deepEqual(failures, []);
 });

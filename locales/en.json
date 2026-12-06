@@ -16660,6 +16660,7 @@
   "app.whiteboards.you": "You",
   "app.whiteboards.follow_ends": "Following ends as soon as you move the whiteboard yourself.",
   "app.whiteboards.following_note": "You follow {name}",
+  "app.whiteboards.following_own_note": "This screen follows your other one",
   "app.whiteboards.moderate": "Moderate",
   "app.whiteboards.frame_previous": "Previous frame",
   "app.whiteboards.frame_next": "Next frame",

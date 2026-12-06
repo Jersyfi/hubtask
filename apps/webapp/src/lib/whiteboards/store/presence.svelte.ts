@@ -15,7 +15,7 @@ import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
 import { formatDateTime } from '../../i18n/datetime.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, restorer, revealer, startedPresenting, toldState, trailOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, presentingStarts, restorer, revealer, toldState, trailOf, trailedOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -24,10 +24,14 @@ const CURSOR_EVERY = 50;
 export interface ViewHolder { view: Viewport }
 
 export class Presence {
-  /** The other people's views, one per tab or device, one's own other ones left out (D-22): their pointers. */
-  peers = $state<Peer[]>([]);
+  /** Every other view, one per tab or device, one's own other ones included: a call and following read them (D-22). */
+  views = $state<Peer[]>([]);
+  /** The other people's views, one's own other ones left out (D-22): their pointers. */
+  peers = $derived<Peer[]>(othersOf(this.views, actor.account?.id));
   /** The others as people, each once however many views they have (D-22): the island and the counts. */
   people = $derived<Person[]>(peopleOf(this.peers, actor.account?.id, (id) => this.#moved.get(id)?.at ?? 0));
+  /** Everyone whose view this one can follow, oneself with one's other views included. */
+  #followable = $derived<Person[]>(peopleOf(this.views, undefined, (id) => this.#moved.get(id)?.at ?? 0));
   /** The person who presents, shown first in the island (D-21). */
   presenter = $derived<Person | undefined>(presenterOf(this.people));
   /** The person followed, by `personKey`. */
@@ -76,8 +80,19 @@ export class Presence {
 
   /** The view of the person followed, while any of theirs is on the board. */
   get followed(): Peer | undefined {
-    const person = this.following === undefined ? undefined : this.people.find((each) => each.key === this.following);
+    const person = this.following === undefined ? undefined : this.#followable.find((each) => each.key === this.following);
     return person ? followedView(person) : undefined;
+  }
+
+  /** Whether this view follows one of the person's own other views: the follow bar names no person then. */
+  get followsOwn(): boolean {
+    const own = actor.account?.id;
+    return own !== undefined && this.following === own;
+  }
+
+  /** The views whose trail is drawn: the others', and one's own other view while it is followed. */
+  get trailed(): Peer[] {
+    return trailedOf(this.peers, this.followed, actor.account?.id);
   }
 
   /** Reads the others again; the view follows the one followed. */
@@ -85,21 +100,17 @@ export class Presence {
     const live = this.#live();
     if (!live) return;
     const all = peersOf(live.awareness.getStates(), this.#self, t('app.whiteboards.someone'));
-    const next = othersOf(all, actor.account?.id);
     const now = performance.now();
-    for (const id of this.#moved.keys()) if (!next.some((peer) => peer.id === id)) this.#moved.delete(id);
-    for (const peer of next) {
+    for (const id of this.#moved.keys()) if (!all.some((peer) => peer.id === id)) this.#moved.delete(id);
+    for (const peer of all) {
       const view = JSON.stringify(peer.view ?? null);
       if (this.#moved.get(peer.id)?.view !== view) this.#moved.set(peer.id, { at: now, view });
     }
-    this.peers = next;
-    if (this.following !== undefined && !this.people.some((person) => person.key === this.following)) this.following = undefined;
-    const caller = broughtTo(next, this.#seen, !!this.#presenting);
-    if (caller) {
-      this.following = personKey(caller);
-      this.brought += 1;
-      announcer.say(t('app.whiteboards.following_note', { name: firstName(caller.name) }));
-    }
+    this.views = all;
+    if (this.following !== undefined && !this.#followable.some((person) => person.key === this.following)) this.following = undefined;
+    // *Bring everyone to me* moves every view, one's own other ones too (D-22).
+    const caller = broughtTo(all, this.#seen, !!this.#presenting);
+    if (caller) this.#bringTo(caller);
     if (revealer(all, this.#revealsSeen)) toast.show({ text: t('app.whiteboards.private_revealed') });
     const restoring = restorer(all, this.#restoresSeen);
     if (restoring?.restore && !Number.isNaN(Date.parse(restoring.restore.at))) {
@@ -111,11 +122,22 @@ export class Presence {
         action: { label: t('app.whiteboards.history'), run: this.#onHistory },
       }));
     }
-    for (const peer of startedPresenting(next, this.#presentingSeen)) announcer.say(t('app.whiteboards.presents_note', { name: firstName(peer.name) }));
+    const starts = presentingStarts(all, actor.account?.id, this.#presentingSeen);
+    for (const peer of starts.others) announcer.say(t('app.whiteboards.presents_note', { name: firstName(peer.name) }));
+    // One's own other view presenting has no face to follow it by: this view follows it as it starts.
+    const own = starts.own[0];
+    if (own && !caller && !this.#presenting) this.#bringTo(own);
     const { view } = this.#at;
-    const centred = followedViewport(next, this.followed?.id, view);
+    const centred = followedViewport(all, this.followed?.id, view);
     if (centred) this.#at.view = { ...view, ...centred };
   };
+
+  /** Follows a view that called this one or started presenting; the follow bar takes the focus. */
+  #bringTo(view: Peer): void {
+    this.following = personKey(view);
+    this.brought += 1;
+    announcer.say(this.followsOwn ? t('app.whiteboards.following_own_note') : t('app.whiteboards.following_note', { name: firstName(view.name) }));
+  }
 
   /** Follows a person, or stops following them. */
   follow(key: string): void {

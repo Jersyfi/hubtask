@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, restorer, revealer, startedPresenting, summoner, trailOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, presentingStarts, restorer, revealer, startedPresenting, summoner, trailOf, trailedOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -197,16 +197,36 @@ test('D-28: a version brought back is told once to whoever saw its person before
   assert.equal(read({ seq: '1', at: 'x' }), undefined);
 });
 
-test('D-22: one\'s own other views are left out of the others: their start of presenting, their call and their pointer', () => {
-  const at = (seq: number) => peersOf(new Map<number, unknown>([
+test('D-22: one\'s own other views draw no pointer and no face and are not said to present; their call brings this view, their start of presenting is followed, and their trail is drawn while followed', () => {
+  const at = (seq: number, presenting?: string) => peersOf(new Map<number, unknown>([
     [1, { account: 'me', name: 'Me' }],
-    [2, { account: 'me', name: 'Me', writes: 2, cursor: { x: 1, y: 1 }, presenting: { frame: 'f1' }, summon: { seq } }],
-    [3, { account: 'ada', name: 'Ada', writes: 2, cursor: { x: 2, y: 2 } }],
+    [2, { account: 'me', name: 'Me', writes: 2, cursor: { x: 1, y: 1 }, view: { x: 0, y: 0, zoom: 1 }, summon: { seq }, trail: [1, 1, 2, 2], ...(presenting ? { presenting: { frame: presenting } } : {}) }],
+    [3, { account: 'ada', name: 'Ada', writes: 2, cursor: { x: 2, y: 2 }, presenting: { frame: 'f9' } }],
   ]), 1, 'Someone');
-  assert.deepEqual(othersOf(at(1), 'me').map((p) => p.id), [3], 'one\'s own other view is drawn as another person');
-  assert.deepEqual(startedPresenting(othersOf(at(1), 'me'), new Set()), [], 'one\'s own other tab presenting is said');
-  const seen = new Map<number, number>();
-  broughtTo(othersOf(at(1), 'me'), seen, false);
-  assert.equal(broughtTo(othersOf(at(2), 'me'), seen, false), undefined, 'one\'s own call from another tab brings this one');
-  assert.deepEqual(othersOf(at(1), undefined).map((p) => p.id), [2, 3], 'before one\'s account is known every view is another\'s');
+  // The pointers, the faces, the people list and its counts.
+  const others = othersOf(at(1, 'f1'), 'me');
+  assert.deepEqual(others.map((p) => p.id), [3], 'one\'s own other view is drawn as another person');
+  assert.deepEqual(peopleOf(others, 'me').map((p) => p.key), ['ada'], 'one\'s own other view has a face');
+  // "{name} presents." is said for another person only; one's own other view presenting is followed.
+  const seen = new Set<number>();
+  assert.deepEqual(presentingStarts(at(1, 'f1'), 'me', seen), { others: [at(1, 'f1')[1]], own: [at(1, 'f1')[0]] });
+  assert.deepEqual(presentingStarts(at(1, 'f2'), 'me', seen), { others: [], own: [] }, 'a frame turned is a new start');
+  // A call from one's own other tab brings this one: *Bring everyone to me* moves every tab.
+  const calls = new Map<number, number>();
+  broughtTo(at(1), calls, false);
+  assert.equal(broughtTo(at(2), calls, false)?.id, 2, 'one\'s own call from another tab brings this one nowhere');
+  // The trail: the others', and one's own other view's while this view follows it.
+  const own = at(1, 'f1')[0];
+  assert.deepEqual(trailedOf(others, own, 'me').map((p) => p.id), [3, 2], 'the followed own view draws no trail');
+  assert.deepEqual(trailedOf(others, undefined, 'me').map((p) => p.id), [3]);
+  assert.deepEqual(trailedOf(others, others[0], 'me').map((p) => p.id), [3], 'a followed person\'s view is drawn twice');
+});
+
+test('D-22: before one\'s account is known every view is another\'s, and no start of presenting is said or followed until it is', () => {
+  const views = peersOf(new Map<number, unknown>([[1, {}], [2, { account: 'me', name: 'Me', presenting: { frame: 'f1' } }]]), 1, 'Someone');
+  assert.deepEqual(othersOf(views, undefined).map((p) => p.id), [2]);
+  const seen = new Set<number>();
+  assert.deepEqual(presentingStarts(views, undefined, seen), { others: [], own: [] }, '"{own name} presents." is said before the account is known');
+  assert.equal(seen.size, 0, 'a start is noted before it can be told apart');
+  assert.deepEqual(presentingStarts(views, 'me', seen).own.map((p) => p.id), [2], 'once the account is known, one\'s own presenting view is not followed');
 });
