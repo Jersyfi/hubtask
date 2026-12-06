@@ -2243,12 +2243,12 @@ their content - a note, a shape, a text - are offered back, each warning naming 
   touched.
 - The object put back and the new one beside are brought into view where they would lie outside
   it.
-- One warning stands for each field's words: a second object removed while typed in no longer
-  takes the first one's words with it, nor does the same object removed again after it came back
-  and was typed in once more; each warning puts its own words. A warning has no end of its own: it goes when it is
-  answered, when its object holds the words, when the board is left, or when the person dismisses
-  it - then the board says once "Your words were not kept." (a toast's `ondismiss`, done only on
-  *Dismiss*).
+- One warning stands for each field's words: a second object removed while typed in no longer takes
+  the first one's words with it, nor does the same object removed again after it came back and was
+  typed in once more; each warning puts its own words. A warning has no end of its own: it goes when
+  it is answered, when its object holds the words, when the board is left, or when the person
+  dismisses it - then the board says once "Your words were discarded." (a toast's `ondismiss`, done
+  only on *Dismiss*).
 - A frame removed while its name is typed is not put back: *Put back* put a whole new frame of
   that size over whatever stands there now. The board says "The frame you were naming is no longer
   on the board, so its new name was not kept." and offers nothing; a connector's label and another

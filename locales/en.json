@@ -12635,7 +12635,7 @@
   "app.whiteboards.editing_beside_shape": "Your words stand in a new shape beside it.",
   "app.whiteboards.editing_beside_text": "Your words stand in a new text beside it.",
   "app.whiteboards.editing_too_long": "Your words pass {maximum} characters, so they cannot be put on the whiteboard.",
-  "app.whiteboards.editing_not_kept": "Your words were not kept.",
+  "app.whiteboards.editing_not_kept": "Your words were discarded.",
   "app.whiteboards.table_row_lost": "The row you added did not stay: another person added one at the same moment, and a table holds at most {maximum} rows.",
   "app.whiteboards.table_col_lost": "The column you added did not stay: another person added one at the same moment, and a table holds at most {maximum} columns.",
   "app.whiteboards.paste_heading": "Pasted: {rows_past, select, true {more than {rows, plural, one {# row} other {# rows}}} other {{rows, plural, one {# row} other {# rows}}}} × {cols_past, select, true {more than {cols, plural, one {# column} other {# columns}}} other {{cols, plural, one {# column} other {# columns}}}}",

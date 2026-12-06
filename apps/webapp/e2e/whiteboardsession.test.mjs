@@ -1345,13 +1345,13 @@ test('chromium: Add my words on a note locked meanwhile says it is locked and ke
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: a warning dismissed says once that the words were not kept, and one answered says nothing of the kind (D-28)', async (t) => {
+test('chromium: a warning dismissed says once that the words were discarded, and one answered says nothing of the kind (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
   t.after(() => close(people));
   const [remover, writer] = people.map(({ page }) => page);
   const gone = writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' });
-  const unkept = writer.locator('.toast', { hasText: 'Your words were not kept.' });
+  const unkept = writer.locator('.toast', { hasText: 'Your words were discarded.' });
   for (const [id, typed] of [['s2', ' before Friday'], ['s3', ' twice a week']]) {
     await chooseNote(writer, id);
     await writer.keyboard.press('Enter');
@@ -1367,11 +1367,11 @@ test('chromium: a warning dismissed says once that the words were not kept, and 
   // The first is answered: its words are on the board, and nothing says they were lost.
   await gone.first().getByRole('button', { name: 'Put back' }).click();
   await writer.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 5_000 });
-  assert.equal(await unkept.count(), 0, 'words put back were said not kept');
+  assert.equal(await unkept.count(), 0, 'words put back were said discarded');
   // The second is dismissed: the board says so, once.
   await gone.first().getByRole('button', { name: 'Dismiss' }).click();
   await unkept.waitFor({ timeout: 5_000 });
-  await heard.waitFor('Your words were not kept.');
+  await heard.waitFor('Your words were discarded.');
   assert.equal(await gone.count(), 0);
   assert.equal(await unkept.count(), 1);
   assert.equal(await writer.getByRole('application').getByText('Short standups twice a week').count(), 0, 'dismissed words were put');
