@@ -40,12 +40,28 @@ export function isOwed(offer: Offer, back: Element | undefined): boolean {
   return !back || !readAlike(offer.text, back.text ?? '');
 }
 
+/** What the warning says: the object is gone, or back without the words typed; nothing once it reads them. */
+export function offerState(offer: Offer, back: Element | undefined): 'gone' | 'back' | undefined {
+  if (!back) return 'gone';
+  return isOwed(offer, back) ? 'back' : undefined;
+}
+
+/** The warning's words for an object that is back, by what the person calls it. */
+export function backCode(kind: string): string {
+  return BACK_CODES[kind] ?? 'app.whiteboards.editing_back';
+}
+const BACK_CODES: Readonly<Record<string, string>> = { STICKY: 'app.whiteboards.editing_back_note', SHAPE: 'app.whiteboards.editing_back_shape', TEXT: 'app.whiteboards.editing_back_text' };
+
 /**
- * What *Put back* does: the object under a fresh id while it is gone; once it is back, the words
- * written into it, never a second object; nothing where it reads them already.
+ * What the warning's act does: the object under a fresh id while it is gone. Once it is back, the
+ * words typed are written into it where it holds the words it left with; where someone changed
+ * them meanwhile, they are kept and the words typed go after them (`isAfter`), never over them.
+ * Nothing where it reads the words typed already.
  */
-export function putBackOf(offer: Offer, back: Element | undefined, newId: () => string): { add: Element } | { write: { id: string; text: string } } | undefined {
+export function putBackOf(offer: Offer, back: Element | undefined, newId: () => string): { add: Element } | { write: { id: string; text: string; isAfter: boolean } } | undefined {
   if (!back) return { add: { ...offer.kept, id: newId(), text: offer.text } };
   if (!isOwed(offer, back)) return undefined;
-  return { write: { id: back.id, text: offer.text } };
+  const present = back.text ?? '';
+  if (readAlike(present, offer.kept.text ?? '')) return { write: { id: back.id, text: offer.text, isAfter: false } };
+  return { write: { id: back.id, text: `${present}\n\n${offer.text}`, isAfter: true } };
 }

@@ -1091,7 +1091,7 @@ test('chromium: words typed into a note another person removes meanwhile are off
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: words offered back for a removed note go into it once the remover undoes, and no second note is put (D-28)', async (t) => {
+test('chromium: words offered back for a removed note are offered as added once the remover undoes, go into it, and no second note is put (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
   t.after(() => close(people));
@@ -1107,15 +1107,49 @@ test('chromium: words offered back for a removed note go into it once the remove
   await remover.keyboard.press('Delete');
   const told = writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' });
   await told.waitFor({ timeout: 10_000 });
-  // The remover's undo brings the note back without the words typed: the offer stands.
+  // The remover's undo brings the note back without the words typed: the warning says so, and its act adds them.
   await remover.keyboard.press('ControlOrMeta+z');
   await writer.getByRole('application').locator('g.object[data-id=s2]').waitFor({ timeout: 10_000 });
-  assert.equal(await told.count(), 1, 'the offer went though the words typed are not on the note');
-  await told.getByRole('button', { name: 'Put back' }).click();
+  const back = writer.locator('.toast', { hasText: 'The note you were writing in is back, without your words.' });
+  await back.waitFor({ timeout: 5_000 });
+  assert.equal(await told.count(), 0, 'the warning still says the note is no longer on the board');
+  await back.getByRole('button', { name: 'Add my words' }).click();
   await writer.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 5_000 });
   await remover.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 10_000 });
   assert.equal(await objects.count(), drawn, 'Put back put a second note');
   assert.equal(await writer.getByRole('application').locator('g.object[data-id=s2]').count(), 1);
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+test('chromium: words offered back for a note that came back with words written meanwhile go after those words, never over them (D-28)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
+  t.after(() => close(people));
+  const [remover, writer] = people.map(({ page }) => page);
+  await chooseNote(writer, 's2');
+  await writer.keyboard.press('Enter');
+  await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await writer.keyboard.press('End');
+  await writer.keyboard.type(' before Friday');
+  await chooseNote(remover, 's2');
+  await remover.keyboard.press('Delete');
+  await writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' }).waitFor({ timeout: 10_000 });
+  // The remover undoes, then writes into the note that is back.
+  await remover.keyboard.press('ControlOrMeta+z');
+  await chooseNote(remover, 's2');
+  await remover.keyboard.press('Enter');
+  await remover.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await remover.keyboard.press('End');
+  await remover.keyboard.type(' with Ada');
+  await remover.keyboard.press('Escape');
+  await writer.getByRole('application').getByText('Review earlier with Ada').waitFor({ timeout: 10_000 });
+  const back = writer.locator('.toast', { hasText: 'The note you were writing in is back, without your words.' });
+  await back.getByRole('button', { name: 'Add my words' }).click();
+  // Both stand, the words written meanwhile first, on both screens.
+  for (const page of [writer, remover]) {
+    await page.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 10_000 });
+    assert.equal(await page.getByRole('application').getByText('Review earlier with Ada').count(), 1, 'the words written meanwhile were overwritten');
+  }
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 

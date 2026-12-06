@@ -62,7 +62,7 @@ import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
-import { isOwed, putBackOf, wordsLeft, type Offer } from '../editgone.ts';
+import { backCode, offerState, putBackOf, wordsLeft, type Offer } from '../editgone.ts';
 import { kindCode } from '../bars.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { sceneKey } from '../scene.ts';
@@ -237,8 +237,8 @@ export class BoardStore {
   onRestored: ((at: string) => void) | undefined;
   /** The object written in, as it was when its field opened: offered back with the field's words if it leaves the board (D-28). */
   #editedKept: Element | undefined;
-  /** Words offered back and the warning that offers them: it goes once the object is back with them (D-28). */
-  #goneOffer: { offer: Offer; said: ToastHandle } | undefined;
+  /** Words offered back, the warning that offers them and what it says: it goes once the object is back with them (D-28). */
+  #goneOffer: { offer: Offer; said: ToastHandle; state: 'gone' | 'back' } | undefined;
   /**
    * With `editing` a table: the cell whose words stand in the field (§7.3), by its row's and its
    * column's ids, so a row another person puts in or takes out meanwhile moves it with its words.
@@ -811,7 +811,12 @@ export class BoardStore {
     this.#placesToIds();
     if (this.editingRef || this.tableMenu) this.#keepCells();
     if (this.editing && !this.editingRef && !this.model.get(this.editing)) this.#editingGone();
-    if (this.#goneOffer && !isOwed(this.#goneOffer.offer, this.model.get(this.#goneOffer.offer.kept.id))) this.#closeOffer();
+    if (this.#goneOffer) {
+      const { offer, state } = this.#goneOffer;
+      const now = offerState(offer, this.model.get(offer.kept.id));
+      if (!now) this.#closeOffer();
+      else if (now !== state) this.#offerBack(offer, now);
+    }
     if (this.heldByNewer?.id !== undefined && !this.model.get(this.heldByNewer.id)) { this.heldByNewer = undefined; this.heldSaver = undefined; }
     this.makers = new Map(scene.elements.flatMap((e) => {
       const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
@@ -1804,13 +1809,16 @@ export class BoardStore {
     this.editing = undefined;
     this.#editedKept = undefined;
     if (!kept || !offered) return;
-    this.#offerBack({ kept, text: offered.text ?? '' });
+    this.#offerBack({ kept, text: offered.text ?? '' }, 'gone');
   }
 
-  #offerBack(offer: Offer): void {
+  /** The warning as the object stands: gone, with *Put back*; back without the words typed, with *Add my words*. */
+  #offerBack(offer: Offer, state: 'gone' | 'back'): void {
     this.#closeOffer();
-    const said = toast.show({ text: t('app.whiteboards.editing_gone'), tone: 'warning', action: { label: t('app.whiteboards.editing_put_back'), run: () => this.#putBack(offer) } });
-    this.#goneOffer = { offer, said };
+    const said = state === 'gone'
+      ? toast.show({ text: t('app.whiteboards.editing_gone'), tone: 'warning', action: { label: t('app.whiteboards.editing_put_back'), run: () => this.#putBack(offer) } })
+      : toast.show({ text: t(backCode(offer.kept.kind)), tone: 'warning', action: { label: t('app.whiteboards.editing_add_words'), run: () => this.#putBack(offer) } });
+    this.#goneOffer = { offer, said, state };
   }
 
   #closeOffer(): void {
@@ -1820,16 +1828,16 @@ export class BoardStore {
 
   /**
    * The words offered back, put as one step and chosen: under a fresh id while the object is gone,
-   * into the object where it came back meanwhile. While the board takes no change - connecting, a
-   * version looked at - the words stay offered.
+   * into the object where it came back meanwhile, after words written there since (`putBackOf`).
+   * While the board takes no change - connecting, a version looked at - the words stay offered.
    */
   #putBack(offer: Offer): void {
+    const back = this.model.get(offer.kept.id);
     if (this.isConnecting || !this.writable) {
       this.refuseConnecting();
-      this.#offerBack(offer);
+      this.#offerBack(offer, back ? 'back' : 'gone');
       return;
     }
-    const back = this.model.get(offer.kept.id);
     const act = putBackOf(offer, back, elementId);
     if (this.#goneOffer?.offer === offer) this.#goneOffer = undefined;
     if (!act) return;
@@ -1837,6 +1845,7 @@ export class BoardStore {
       const e = this.byId.get(act.write.id) ?? back;
       if (e) this.#step(() => this.#write(e, { text: act.write.text }));
       this.choose([act.write.id]);
+      if (act.write.isAfter) announcer.say(t('app.whiteboards.editing_added_after'));
       return;
     }
     let put = false;
