@@ -205,7 +205,7 @@ func droppedOptions(base, theirs any) any {
 	if len(before) == 0 {
 		return theirs
 	}
-	out := make(map[string]any, len(before)+len(after))
+	out := make(map[string]any, len(before))
 	for key := range before {
 		out[key] = nil
 	}

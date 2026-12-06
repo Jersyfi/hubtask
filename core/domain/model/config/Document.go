@@ -126,7 +126,7 @@ func mergedOptions(held, named any) any {
 		return named
 	}
 	had, _ := held.(map[string]any)
-	out := make(map[string]any, len(had)+len(asked))
+	out := make(map[string]any, len(had))
 	for key, value := range had {
 		out[key] = value
 	}
