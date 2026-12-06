@@ -2816,6 +2816,16 @@ export class BoardStore {
     this.put('LINK', this.linkAt ?? this.landing(), { url }, this.isLinkAside || !this.linkAt);
   }
 
+  /** Web addresses pasted alone, one web link each, as one act's grid where things land, in one step (§8.2). */
+  putLinks(urls: readonly string[]): void {
+    if (urls.length === 0 || this.isConnecting) return;
+    const at = this.landing();
+    const made = urls.map((url) => placed('LINK', at, { shape: this.shape, isGridOn: false, frameName: '' }, { url }));
+    const centres = actGrid(made, at);
+    const links = made.map((link, i) => ({ ...link, x: Math.round(centres[i]!.x - link.width / 2), y: Math.round(centres[i]!.y - link.height / 2) }));
+    this.putAll(links, t('app.whiteboards.links_pasted', { count: String(links.length) }), true);
+  }
+
   /** An emoji alone from *Insert*: a text of that character at size 48 where things land (§4.5). */
   putEmoji(emoji: string): void {
     this.isPickingEmoji = false;

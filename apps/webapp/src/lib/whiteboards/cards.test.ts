@@ -8,7 +8,7 @@ import type { Element } from '@hubtask/whiteboard';
 
 import { inChunks } from '../data/links.ts';
 
-import { AskedReferences, UnresolvedCards, cardOfPaste, cardPath, cardReferences, cardState, cardStatus, dependencyRowState, entryPath, joinedEntries, titleLines, visibleFirst } from './cards.ts';
+import { AskedReferences, UnresolvedCards, cardOfPaste, webLinksOfPaste, cardPath, cardReferences, cardState, cardStatus, dependencyRowState, entryPath, joinedEntries, titleLines, visibleFirst } from './cards.ts';
 
 const ORIGIN = 'https://acme.example.org';
 const ID = '01a0e2e0-0000-7000-8000-00000000AB01';
@@ -153,4 +153,18 @@ test('a failed read of cards is said by one message while any of its cards waits
   unresolved.reset();
   assert.equal(unresolved.resolved([]), false);
   assert.equal(unresolved.failed(['e']), true, 'a failure after *Try again* is not said');
+});
+
+test('a web address pasted alone, or one per line, becomes a web link each; anything else stays words', () => {
+  assert.deepEqual(webLinksOfPaste('https://example.org/plan'), ['https://example.org/plan']);
+  assert.deepEqual(webLinksOfPaste('  HTTP://Example.org/a?b=1#c  '), ['http://example.org/a?b=1#c'], 'an upper-case scheme and spaces around');
+  assert.deepEqual(webLinksOfPaste('https://example.org/a\r\n\nhttp://example.com/b.png\n'), ['https://example.org/a', 'http://example.com/b.png'], 'one per line, blank lines skipped');
+  assert.deepEqual(webLinksOfPaste('https://bücher.example/'), ['https://xn--bcher-kva.example/'], 'an international host');
+  assert.deepEqual(webLinksOfPaste('https://example.org/\u202Eabc'), ['https://example.org/%E2%80%AEabc'], 'a hidden character in the path is written out');
+  const long = `https://example.org/${'a'.repeat(2048 - 'https://example.org/'.length)}`;
+  assert.deepEqual(webLinksOfPaste(long), [long], 'an address of 2,048 characters');
+  for (const text of [
+    '', 'see https://example.org', 'https://example.org and more', 'example.org/plan', 'v1.2', 'notes.txt', 'mailto:a@example.org',
+    'javascript:alert(1)', 'ftp://example.org/file', 'https://exa mple.org', `${long}b`, 'https://example.org\nplain words', 'https://',
+  ]) assert.equal(webLinksOfPaste(text), undefined, JSON.stringify(text.slice(0, 40)));
 });

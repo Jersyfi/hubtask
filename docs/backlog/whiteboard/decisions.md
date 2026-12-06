@@ -3006,6 +3006,17 @@ changes; UC-CNV-01 check 8 (web links) holds as written.
 common use, not measured. Several lines were not run in the probe; the rule is the same check per
 line. On a freshly opened board a paste does anything only once D-38 is built.
 
+**As J4 built it.** As planned, with one premise corrected: notes from a text are laid out by
+`gridOf` of `media/place.ts` (`actGrid` in the store), as several entries are, not by `actLayout`,
+which lays out files; `putLinks` takes the same grid. `webLinksOfPaste` takes at most as many lines
+as a board holds (`MAX_ELEMENTS`); past that the text goes on to the plain paste, which refuses it
+with its own sentence. A web link's drawing carries no `data-id`, so the walk finds a link by its
+name ("Open example.org in a new tab"). Tests: `cards.test.ts` (the probe's cases, a column of
+addresses, an IDN host, a hidden character written out, 2,048 characters and one more);
+`whiteboardcards`, "web addresses pasted alone become web links …": one address, then two lines,
+then Ctrl/⌘ Z taking the two back in one step; it failed on the build without the paste's branch
+(no link saved) and passes with it.
+
 ## D-37 On a phone a card's open mark is 8 px small
 
 **Decision.** A page's or board's card has a small open mark that shrinks with the board: 8 × 8 px

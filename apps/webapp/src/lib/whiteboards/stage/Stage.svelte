@@ -46,7 +46,7 @@
   import { HANDLE_SIDE, boardSide, draftOf } from '../tools/ends.ts';
   import type { CommandEffect, PointerInfo, Step, World } from '../tools/types.ts';
   import BoardSvg from './BoardSvg.svelte';
-  import { cardOfPaste } from '../cards.ts';
+  import { cardOfPaste, webLinksOfPaste } from '../cards.ts';
   import { Layouts, measurer } from './measure.ts';
   import { drawnTable, type RenderContext } from './render/context.ts';
 
@@ -478,6 +478,12 @@
     if (card) {
       event.preventDefault();
       store.putCard(card);
+      return;
+    }
+    const links = webLinksOfPaste(plain);
+    if (links) {
+      event.preventDefault();
+      store.putLinks(links);
       return;
     }
     const what = readCopied(plain);

@@ -8,7 +8,7 @@
  */
 
 import { parseAddress } from '@hubtask/editor';
-import { box, type Box, type Element, type FontKey, type Measurer } from '@hubtask/whiteboard';
+import { box, MAX_ELEMENTS, type Box, type Element, type FontKey, type Measurer } from '@hubtask/whiteboard';
 
 export type CardKind = 'ENTRY' | 'PAGE' | 'WHITEBOARD';
 
@@ -54,6 +54,29 @@ export function cardOfPaste(text: string, origin: string): CardTarget | undefine
     return target(kind, id, FRAME.test(frame) ? frame : undefined);
   }
   return undefined;
+}
+
+/** The longest address a web link holds, the server's `MaxURLLength`. */
+const MAX_WEB_ADDRESS = 2048;
+
+/**
+ * The web links a pasted text becomes, where it is only web addresses, one per line
+ * (`specification-client.md` §8.2): each written with http or https, a host and no space, at most
+ * as long as a link holds and as many as a board holds. Stricter than typing an address, so a word
+ * like `notes.txt` stays a note. Nothing where one line is anything else.
+ */
+export function webLinksOfPaste(text: string): string[] | undefined {
+  const links: string[] = [];
+  for (const raw of text.split(/\r\n|\r|\n/u)) {
+    const line = raw.trim();
+    if (line === '') continue;
+    if (links.length >= MAX_ELEMENTS || !/^https?:\/\//iu.test(line) || /\s/u.test(line)) return undefined;
+    let url: URL;
+    try { url = new URL(line); } catch { return undefined; }
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.hostname === '' || url.href.length > MAX_WEB_ADDRESS) return undefined;
+    links.push(url.href);
+  }
+  return links.length > 0 ? links : undefined;
 }
 
 /** The size a card is put at: an entry's holds key, title, status and tick; a page's one line; a board's two. */

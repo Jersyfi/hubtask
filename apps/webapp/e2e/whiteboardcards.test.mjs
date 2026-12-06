@@ -294,6 +294,39 @@ test('chromium: *Page or whiteboard* in *Insert* puts a page\'s card; a Hubtask 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: web addresses pasted alone become web links, one per line, and Ctrl/⌘ Z takes them back in one step (UC-CNV-01 check 8)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note] });
+  t.after(() => context.close());
+  const pasteText = (text) => page.evaluate((words) => {
+    const transfer = new DataTransfer();
+    transfer.setData('text/plain', words);
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+  }, text);
+  await canvas.focus();
+  const putOne = saveWhere(page, (elements) => elements.some((e) => e.kind === 'LINK'));
+  await pasteText('https://example.org/plan');
+  const one = (await putOne).postDataJSON().elements.filter((e) => e.kind === 'LINK');
+  assert.deepEqual(one.map((e) => e.url), ['https://example.org/plan']);
+  assert.equal((await putOne).postDataJSON().elements.some((e) => e.kind === 'STICKY' && e.text?.includes('example.org')), false, 'no note of the address');
+  await canvas.getByRole('link', { name: 'Open example.org in a new tab' }).waitFor({ timeout: 10_000 });
+
+  const putTwo = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'LINK').length === 3);
+  await pasteText('https://example.com/a\nhttp://example.net/b\n');
+  const three = (await putTwo).postDataJSON().elements.filter((e) => e.kind === 'LINK');
+  assert.deepEqual(three.map((e) => e.url).sort(), ['http://example.net/b', 'https://example.com/a', 'https://example.org/plan']);
+  await page.waitForFunction(() => [...document.querySelectorAll('[aria-live]')].some((region) => region.textContent.includes('2 web links put')), null, { timeout: 5_000 });
+
+  // One step: the column of addresses goes back at once, the first link stays.
+  const undone = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'LINK').length === 1);
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.deepEqual((await undone).postDataJSON().elements.filter((e) => e.kind === 'LINK').map((e) => e.url), ['https://example.org/plan']);
+  await canvas.getByRole('link', { name: 'Open example.com in a new tab' }).waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await canvas.getByRole('link', { name: 'Open example.org in a new tab' }).count(), 1);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: *Page or whiteboard* offers each page with its icon and the page it stands under, narrowed by its words (UC-CNV-02 check 10)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };

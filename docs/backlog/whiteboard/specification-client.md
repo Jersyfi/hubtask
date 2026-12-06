@@ -1526,7 +1526,7 @@ twelve dropped at 100 % left the board at 20 %, the twelve placeholders on each 
 | Way | Events | Read |
 |---|---|---|
 | drop | `dragover` on the stage: `preventDefault` when `dataTransfer.types` includes `Files`, the stage draws a drop outline; `drop`: `dataTransfer.files` | every file |
-| paste | the window's `paste` (`CANVAS:1532`) while the board has focus: `clipboardData.files` first; then the board's own format (`readCopied`, `PKG/clipboard.ts:59`); then a Hubtask address alone (§8.7); then a spreadsheet (§7.5); then plain text: one note per line | |
+| paste | the window's `paste` (`CANVAS:1532`) while the board has focus: `clipboardData.files` first; then the board's own format (`readCopied`, `PKG/clipboard.ts:59`); then a Hubtask address alone (§8.7); then web addresses alone, one per line, written with http or https, each a web link; then a spreadsheet (§7.5); then plain text: one note per line | |
 | choose | *Insert* › *Picture or file* opens the platform's chooser with `multiple` (`CANVAS:1371-1373` today without it), no `accept`, so a phone offers the camera and the photos | |
 
 A file of a picture type (`image/png`, `jpeg`, `gif`, `webp`, `svg+xml`, `CANVAS:857`) becomes an
@@ -1630,7 +1630,7 @@ draws no picture of the board, and no frame's name: the resolver echoes the anch
 frame (`core/application/service/work/Links.go:974-980`). No contract change is made for it.
 
 **As H built it.** `cards.ts` holds the pure part: what a pasted text becomes (`cardOfPaste`, an
-anchor kept for a board only), each kind's size (an entry 260 × 112, a page 260 × 52, a board
+anchor kept for a board only; since J4, web addresses alone become web links by `webLinksOfPaste`), each kind's size (an entry 260 × 112, a page 260 × 52, a board
 260 × 76), where a card leads, which connector joins two entry cards, the path a start entry's role
 is read along and a card's title in its lines (`titleLines`). The board resolves every card by its
 own kind, a hundred references a request (`links.ts`, `inChunks`), those in the opening view first
