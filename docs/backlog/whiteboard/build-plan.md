@@ -192,6 +192,10 @@ outgrows it is handed over at a commit, with the next step named in this file's 
 
 Seen in J3's reviews and left for the coherence stage:
 
+- Most urgent: on a phone the lasting editing warning covers rows of an open sheet - a History
+  row after *History* from the restore message - until it is answered. Answering it first is the
+  way around; dismissing it gives the words up. A message with its act beside the sentence runs to
+  five to seven lines in German; below 600 px the act belongs under the sentence.
 - A phone cannot present: the acts are hidden on compact screens, and scene `present` has no phone
   size.
 - At a phone's fitted zoom the maker's own "Covered for others" is not drawn, as notes are bars
@@ -199,10 +203,6 @@ Seen in J3's reviews and left for the coherence stage:
 - Following outlasts the end of presenting, and ends without a word when the person leaves.
 - A person who never pressed the board hears no timer tone while the bell shows on (the browsers'
   rule on a gesture): an unprimed state is owed.
-- On a phone a message lies over an open sheet: the history's rows could not be pressed under it,
-  and after *History* from the restore message the editing warning hid a version row. A message
-  with its act beside the sentence runs to five to seven lines in German; below 600 px the act
-  belongs under the sentence.
 - Two held writers of one release both keep trying to save.
 - The pressed follow toggle changes its name ("Follow" to "Following") while `aria-pressed` is set;
   a toggle keeps one name. Older than J3.
