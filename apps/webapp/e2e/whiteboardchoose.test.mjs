@@ -909,12 +909,13 @@ test('chromium: the note of an object from a newer Hubtask names the newer write
   const note = page.locator('[data-board-held]');
   await note.waitFor({ timeout: 10_000 });
   assert.equal(await note.getByRole('button', { name: 'Reload' }).count(), 1, 'no Reload with a newer build out');
-  assert.match((await note.textContent()).replace(/\s+/gu, ' '), /A newer version is available: reloading gets it, and it saves the whiteboard with your changes\./u);
+  assert.equal((await note.textContent()).replace(/\s+/gu, ' ').trim(), 'A newer version is available. Reload to get it. Show the object Reload');
 
   // Ada opens the board with the newer version: she saves it, and this writer sends no save of its own.
   socket.send(awareness(7, 1, { name: 'Ada', writes: 3 }));
   await page.waitForFunction(() => document.querySelector('[data-board-held]')?.textContent.includes('Ada'), null, { timeout: 10_000 });
-  assert.match((await note.textContent()).replace(/\s+/gu, ' '), /This whiteboard holds an object from a newer version of Hubtask\. Ada has the newer version open; it saves the whiteboard, with your changes\./u);
+  // One state at a time: the newer writer's, which says once that the whiteboard is saved; Reload stays offered.
+  assert.equal((await note.textContent()).replace(/\s+/gu, ' ').trim(), 'This whiteboard holds an object from a newer version of Hubtask. Ada has the newer version open; it saves the whiteboard with your changes. Show the object Reload');
   const before = saved.length;
   await clickFor(page)(80, 70, undefined, 'the note');
   await page.keyboard.press('ArrowRight');

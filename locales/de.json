@@ -12294,7 +12294,7 @@
   "app.whiteboards.save_retry": "Erneut versuchen",
   "app.whiteboards.held_by_newer": "Dieses Whiteboard enthält ein Objekt aus einer neueren Hubtask-Version, das diese Version nicht speichern kann. Deine Änderungen erreichen die anderen live und werden gespeichert, sobald jemand mit der neueren Version das Whiteboard offen hat.",
   "app.whiteboards.held_by_newer_saving": "Dieses Whiteboard enthält ein Objekt aus einer neueren Hubtask-Version. {name} hat die neuere Version offen; sie speichert das Whiteboard mit deinen Änderungen.",
-  "app.whiteboards.held_by_newer_reload": "Eine neuere Version ist da: Neu laden holt sie, und sie speichert das Whiteboard mit deinen Änderungen.",
+  "app.whiteboards.held_by_newer_reload": "Eine neuere Version ist da. Lade neu, um sie zu bekommen.",
   "app.whiteboards.show_object": "Objekt zeigen",
   "app.whiteboards.reload": "Neu laden",
   "app.whiteboards.wait_connecting": "Das Whiteboard verbindet sich noch. Ansehen und kommentieren geht schon; ändern kannst du, sobald die Verbindung steht.",

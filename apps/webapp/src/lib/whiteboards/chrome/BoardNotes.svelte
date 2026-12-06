@@ -42,7 +42,8 @@
     {#if held}
       <div class="note" data-board-held>
         <Banner tone="info">
-          {store.heldSaver ? t('app.whiteboards.held_by_newer_saving', { name: store.heldSaver }) : t('app.whiteboards.held_by_newer')}{isDue ? ` ${t('app.whiteboards.held_by_newer_reload')}` : ''}
+          <!-- One state, at most two short sentences: a newer writer saves; else a newer build to reload; else the wait (D-29). -->
+          {store.heldSaver ? t('app.whiteboards.held_by_newer_saving', { name: store.heldSaver }) : isDue ? t('app.whiteboards.held_by_newer_reload') : t('app.whiteboards.held_by_newer')}
           {#snippet action()}
             {#if held.id !== undefined}<Button size="sm" tone="secondary" onclick={() => store.showHeld()}>{t('app.whiteboards.show_object')}</Button>{/if}
             {#if isDue}<Button size="sm" tone="secondary" onclick={() => location.reload()}>{t('app.whiteboards.reload')}</Button>{/if}
