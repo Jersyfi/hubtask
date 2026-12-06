@@ -9,8 +9,8 @@
 // before anything is made; *Bring in* puts them on the open board as one step one undo takes back,
 // the report kept in the pane; a picture and a PDF leave for the board's own placing; values read
 // again as one note per row; a busy server said with Try again, which reads the upload again
-// without sending its bytes; a confirmation the limiter refused said with Try again, which sends
-// the upload again under its key; a refusal said in the board's words; a file past the open board's
+// without sending its bytes; a confirmation the limiter refused said with Try again, which asks
+// the confirmation again under its key without staging or sending again; a refusal said in the board's words; a file past the open board's
 // room offers no *Bring in* and is made a new board; a file past what any board holds is refused
 // with its numbers as the reader writes them; a reader is offered no *Import …*. A picture the file
 // carried is placed before the put and drawn, on this board and on a new one; values past a table's
@@ -98,7 +98,8 @@ const PICTURED = {
  * board's placing and a board made. `convert` is the list of answers for each name, the last
  * repeated; every request that matters is written down in `sent`. A staging sent again under its
  * key answers the first one, as the server's idempotency record does; `refusing` answers the first
- * confirmations with the limiter's refusal.
+ * confirmations with the limiter's refusal. Bytes sent to a confirmed object are refused as the
+ * server refuses them (`media.already_confirmed`).
  */
 function serverOf(convert = {}, { placing, refusing = 0 } = {}) {
   const sent = [];
@@ -106,6 +107,7 @@ function serverOf(convert = {}, { placing, refusing = 0 } = {}) {
   /** The staging answered for each idempotency key. */
   const staged = new Map();
   let refused = 0;
+  const confirmed = new Set();
   const served = new Map();
   let next = 0;
   /** The picture a conversion stored as the caller's upload, made the first time an answer names it. */
@@ -140,6 +142,7 @@ function serverOf(convert = {}, { placing, refusing = 0 } = {}) {
         return route.fulfill({ status: 201, json: answer });
       }
       const bytes = /^\/media\/([^/:]+):content$/.exec(path);
+      if (bytes && method === 'PUT' && confirmed.has(bytes[1])) { sent.push(['bytes refused', objects.get(bytes[1])?.name]); return route.fulfill({ status: 409, contentType: 'application/problem+json', body: JSON.stringify({ status: 409, code: 'conflict', detail_code: 'media.already_confirmed' }) }); }
       if (bytes && method === 'PUT') { sent.push(['bytes', objects.get(bytes[1])?.name]); return route.fulfill({ status: 204 }); }
       if (bytes) return route.fulfill({ status: 200, contentType: 'image/png', body: readFileSync(join(TESTDATA, 'small.png')) });
       const confirm = /^\/media\/([^/:]+):confirm$/.exec(path);
@@ -148,7 +151,7 @@ function serverOf(convert = {}, { placing, refusing = 0 } = {}) {
         sent.push(['refused', objects.get(confirm[1])?.name]);
         return route.fulfill({ status: 429, headers: { 'Retry-After': '1' }, contentType: 'application/problem+json', body: JSON.stringify({ title: 'Too many requests', status: 429, code: 'rate_limited' }) });
       }
-      if (confirm) { sent.push(['confirm', objects.get(confirm[1])?.name]); return route.fulfill({ json: recordOf(confirm[1]) }); }
+      if (confirm) { confirmed.add(confirm[1]); sent.push(['confirm', objects.get(confirm[1])?.name]); return route.fulfill({ json: recordOf(confirm[1]) }); }
       const one = /^\/media\/([^/:]+)$/.exec(path);
       if (one && objects.has(one[1])) return route.fulfill({ json: { ...recordOf(one[1]), download: { url: `${served.origin}/api/v1/media/${one[1]}:content?token=down`, method: 'GET', expires_at: later } } });
       if (path === `/hubs/${HUB.id}/whiteboards:convert` && method === 'POST') {
@@ -552,7 +555,7 @@ test('chromium: a busy server is said with Try again, which reads the upload aga
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a confirmation the limiter refused offers Try again beside Choose another file and Close; the same upload is sent again and read', async (t) => {
+test('chromium: a confirmation the limiter refused offers Try again beside Choose another file and Close; the same upload is confirmed again and read', async (t) => {
   const server = serverOf({ 'flow.drawio': [DRAWIO] }, { refusing: 1 });
   const { page, context, failures } = await open(await sharedChromium(t), { server });
   t.after(() => context.close());
@@ -566,8 +569,8 @@ test('chromium: a confirmation the limiter refused offers Try again beside Choos
   assert.deepEqual(server.sent, [['stage', 'flow.drawio', 'IMPORT', null], ['bytes', 'flow.drawio'], ['refused', 'flow.drawio']], 'something was sent again by itself');
   await dialog.getByRole('button', { name: 'Try again' }).click();
   await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });
-  // Under the same key the staging is answered again, not made twice: one stored file.
-  assert.deepEqual(server.sent.slice(3).map(([what]) => what), ['staged again', 'bytes', 'confirm', 'convert']);
+  // The bytes were accepted: only the confirmation is asked again, under the upload's key.
+  assert.deepEqual(server.sent.slice(3).map(([what]) => what), ['confirm', 'convert']);
   assert.deepEqual(failures, []);
 });
 

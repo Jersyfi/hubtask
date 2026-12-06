@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { WhiteboardConversion } from '@hubtask/sync-engine';
+import { TransportError, type WhiteboardConversion } from '@hubtask/sync-engine';
 import type { Element } from '@hubtask/whiteboard';
 
 import { ImportFlow, bringIn, isTableTooLarge, overflowOf, passes, placedAt, placesItself, reportOf, titleOf, tooManyOf, type FlowHost, type Target, type ValuesAs } from './flow.ts';
@@ -23,7 +23,8 @@ function hostOf(over: Partial<FlowHost> = {}) {
   const host: FlowHost = {
     fileLimit: () => 1000,
     room: (target: Target) => (target === 'this' ? { objects: 10, files: 1 } : { objects: 5000, files: 500 }),
-    upload: async (file) => { asked.push(`upload ${file.name}`); return { id: 'm1', status: 'READY' }; },
+    upload: async (file, _key, _signal, _progress, passed) => { asked.push(`upload ${file.name}`); passed('staged', 'm1'); passed('sent', 'm1'); return { id: 'm1', status: 'READY' }; },
+    confirm: async (id) => { asked.push(`confirm ${id}`); return { id, status: 'READY' }; },
     convert: async (id, valuesAs?: ValuesAs) => { asked.push(`convert ${id}${valuesAs ? ` ${valuesAs}` : ''}`); return conversion(3); },
     place: (files) => placed.push(...files.map((f) => f.name)),
     put: async (_c, target) => { asked.push(`put ${target}`); return true; },
@@ -117,11 +118,11 @@ test('a file the scanner holds is said held by its refusal; Try again converts i
 });
 
 /** A failure as the engine hands it over, with its own answer to whether trying again can pass. */
-const transport = (status: number | undefined, kind = 'problem', detailCode?: string) =>
-  Object.assign(new Error(`${kind} ${status ?? ''}`), { kind, status, detailCode, isRetryable: kind === 'timeout' || kind === 'offline' || status === 429 || (status ?? 0) >= 500 });
+const transport = (status: number | undefined, kind: 'problem' | 'timeout' | 'offline' | 'malformed' = 'problem', detailCode?: string) =>
+  new TransportError(kind, { status, detailCode });
 
-test('a failure passes when the engine says trying again can pass, or the reading slot was busy or cut short', () => {
-  for (const error of [transport(429), transport(503), transport(500), transport(undefined, 'offline'), transport(undefined, 'timeout'), { detailCode: 'whiteboards.convert_busy' }, { detailCode: 'whiteboards.convert_timeout' }]) {
+test('a failure passes when the engine says trying again can pass, the reading slot was busy or cut short, or the same request still runs', () => {
+  for (const error of [transport(429), transport(503), transport(500), transport(undefined, 'offline'), transport(undefined, 'timeout'), { detailCode: 'whiteboards.convert_busy' }, { detailCode: 'whiteboards.convert_timeout' }, transport(409, 'problem', 'idempotency.in_progress')]) {
     assert.equal(passes(error), true, JSON.stringify(error) + String((error as Error).message));
   }
   for (const error of [transport(422, 'problem', 'whiteboards.convert_file_unsafe'), transport(403), transport(undefined, 'malformed'), new Error('thrown by the screen'), undefined]) {
@@ -129,7 +130,7 @@ test('a failure passes when the engine says trying again can pass, or the readin
   }
 });
 
-test('an upload the limiter refused is sent again by Try again under the same key, so the server makes no second staging', async () => {
+test('a staging the limiter refused is sent again by Try again under the same key, so the server makes no second staging', async () => {
   let refused = true;
   const keys: string[] = [];
   const { host, asked } = hostOf({
@@ -159,6 +160,89 @@ test('an upload the limiter refused is sent again by Try again under the same ke
   flow.choose(file('other.drawio'));
   await settled();
   assert.notEqual(keys[2], keys[0]);
+});
+
+/**
+ * A host whose upload stages m1 and sends its bytes, then fails its confirmation as `confirming`
+ * says; the confirmation asked again answers `again` in turn.
+ */
+function confirmingHost(confirming: TransportError, again: (TransportError | 'READY')[]) {
+  const keys: string[] = [];
+  const confirmed: string[] = [];
+  const hosted = hostOf({
+    upload: async (f, key, _signal, _progress, passed) => {
+      hosted.asked.push(`upload ${f.name}`);
+      keys.push(key);
+      passed('staged', 'm1');
+      passed('sent', 'm1');
+      throw confirming;
+    },
+    confirm: async (id, key) => {
+      hosted.asked.push(`confirm ${id}`);
+      confirmed.push(key);
+      const answer = again.shift();
+      if (answer instanceof TransportError) throw answer;
+      return { id, status: 'READY' };
+    },
+    failure: (error) => ({ text: String((error as Error).message), canRetry: passes(error) }),
+  });
+  return { ...hosted, keys, confirmed };
+}
+
+test('a confirmation that timed out while the server still reads the file is asked again under its key: said still running with Try again, then read; nothing sent twice', async () => {
+  const { host, asked, keys, confirmed } = confirmingHost(transport(undefined, 'timeout'), [transport(409, 'problem', 'idempotency.in_progress'), 'READY']);
+  const flow = new ImportFlow(host);
+  flow.choose(file('flow.drawio'));
+  await settled();
+  assert.equal(flow.state.failure?.canRetry, true);
+  flow.retry();
+  await settled();
+  assert.equal(flow.state.step, 'failed', 'the confirmation still runs');
+  assert.equal(flow.state.failure?.canRetry, true);
+  flow.retry();
+  await settled();
+  assert.equal(flow.state.step, 'preview');
+  assert.deepEqual(asked, ['upload flow.drawio', 'confirm m1', 'confirm m1', 'convert m1'], 'no second staging and no bytes sent again');
+  assert.deepEqual(confirmed, [keys[0], keys[0]]);
+});
+
+test('a confirmation that timed out and finished is answered by Try again from its record, under its key; nothing sent twice', async () => {
+  const { host, asked, keys, confirmed } = confirmingHost(transport(undefined, 'timeout'), ['READY']);
+  const flow = new ImportFlow(host);
+  flow.choose(file('flow.drawio'));
+  await settled();
+  flow.retry();
+  await settled();
+  assert.equal(flow.state.step, 'preview');
+  assert.deepEqual(asked, ['upload flow.drawio', 'confirm m1', 'convert m1']);
+  assert.deepEqual(confirmed, [keys[0]]);
+});
+
+test('bytes that could not be sent are sent again by Try again under a new key, so an address past its window is not handed back', async () => {
+  let failing = true;
+  const keys: string[] = [];
+  const hosted = hostOf({
+    upload: async (f, key, _signal, _progress, passed) => {
+      hosted.asked.push(`upload ${f.name}`);
+      keys.push(key);
+      const id = failing ? 'm1' : 'm2';
+      passed('staged', id);
+      if (failing) { failing = false; throw transport(undefined, 'offline'); }
+      passed('sent', id);
+      return { id, status: 'READY' };
+    },
+    failure: (error) => ({ text: String((error as Error).message), canRetry: passes(error) }),
+  });
+  const flow = new ImportFlow(hosted.host);
+  flow.choose(file('flow.drawio'));
+  await settled();
+  assert.equal(flow.state.failure?.canRetry, true);
+  flow.retry();
+  assert.equal(flow.state.phase, 'upload');
+  await settled();
+  assert.equal(flow.state.step, 'preview');
+  assert.deepEqual(hosted.asked, ['upload flow.drawio', 'upload flow.drawio', 'convert m2']);
+  assert.notEqual(keys[1], keys[0]);
 });
 
 test('a refusal of the server is the failed state with its words; Choose another file goes back to the file', async () => {

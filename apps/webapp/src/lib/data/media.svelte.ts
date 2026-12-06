@@ -57,6 +57,8 @@ export interface UploadOptions {
   readonly signal?: AbortSignal;
   /** Told the staged object as soon as there is one, so a cancel can say what it left behind. */
   readonly onStaged?: (object: MediaObject) => void;
+  /** Told the staged object once its bytes were accepted, so a retry can confirm it alone (`confirm`). */
+  readonly onSent?: (object: MediaObject) => void;
   /**
    * The type to claim instead of the file's own. An import claims the kind's type: what
    * a browser guesses for a `.csv` differs by platform, and the server judges the bytes anyway.
@@ -319,12 +321,19 @@ class Media {
       signal: options.signal,
       onProgress: options.onProgress,
     });
+    options.onSent?.(staged);
+    return this.confirm(staged.id, options);
+  }
 
-    // The same key: the idempotency record is per endpoint, and confirming is idempotent by state
-    // anyway — a second confirmation of a READY object answers with what is there.
+  /**
+   * The third step alone, for bytes already sent. The upload's key: the idempotency record is per
+   * endpoint, and confirming is idempotent by state anyway — a second confirmation of a READY
+   * object answers with what is there.
+   */
+  async confirm(mediaId: string, options: Pick<UploadOptions, 'idempotencyKey' | 'invalidates'>): Promise<MediaObject> {
     const sealed = await engine.mutate<MediaObject>(
       'POST',
-      `${mediaPath(staged.id)}:confirm`,
+      `${mediaPath(mediaId)}:confirm`,
       undefined,
       { idempotencyKey: options.idempotencyKey, invalidates: options.invalidates },
     );

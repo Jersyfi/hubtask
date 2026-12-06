@@ -43,7 +43,10 @@
       // The conversion knows a file by its content (`specification.md` §6.2); a type the system
       // gives an ending such as .xmind is refused as not the bytes'. Only an SVG claims its type:
       // passed through as a picture, it is stored as what it claims, and its bytes sniff as text.
-      upload: (file, key, signal, progress) => media.upload(file.type === 'image/svg+xml' ? file : new File([file], file.name), 'IMPORT', { idempotencyKey: key, signal, invalidates: [], onProgress: progress }),
+      upload: (file, key, signal, progress, passed) => media.upload(file.type === 'image/svg+xml' ? file : new File([file], file.name), 'IMPORT', {
+        idempotencyKey: key, signal, invalidates: [], onProgress: progress, onStaged: (object) => passed('staged', object.id), onSent: (object) => passed('sent', object.id),
+      }),
+      confirm: (id, key) => media.confirm(id, { idempotencyKey: key, invalidates: [] }),
       convert: (id, valuesAs, signal) => whiteboards.convert(store.board.hub_id, { media_id: id, ...(valuesAs ? { values_as: valuesAs } : {}) }, signal),
       place: (files) => store.putFiles(files),
       put: (conversion, target, name, placed) => store.putImport(conversion, target, name, placed),
