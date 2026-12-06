@@ -2880,12 +2880,16 @@ repeated. Measured on `make dev` (production limits, the demo workspace of 13 hu
 its owner, one machine and Chromium), the same 23 scenarios twice before and once after: sign-in with the
 board, its reload, the trash and an entry each about 4 s after the last; home, a hub, an entry,
 the board list, a board and a search by in-app navigation; and each of those six opened and
-reloaded about 4 s apart. A load of 76 to 174 signed-in requests every 4 s outruns a bucket that
-refills 40 in that time, so the refusals stay about as many (0 to 127 a scenario before, 0 to 132
-after): a refusal is asked again, not avoided. Before, one scenario of the first run showed a
-refusal on screen (a search's reload, "Too many requests …", from `/search:all`) and none of the
-second; after, none did. Each look lasted 4 s, so a skeleton older than that was not seen either
-way, and the last answer of most scenarios came at the end of the look. The board's cards
+reloaded about 4 s apart. A scenario sent 0 to 174 signed-in requests: three by in-app navigation
+(the board list, a board, a search) 0 to 34, the other twenty 76 to 174. That outruns a bucket that
+refills 40 in 4 s, so the refusals stay about as many (0 to 127 a scenario before, 0 to 132 after):
+a refusal is asked again, not avoided. Before, one scenario of the first run showed a refusal on
+screen (a search's reload, "Too many requests …", from `/search:all`) and none of the second;
+after, none did. That is what the measurement shows: no refusal on screen, not complete screens.
+After, 17 of the 23 scenarios ended their look with reads whose last answer was still a refusal
+(489 reads), which the engine asks again while a screen listens, and 5 still showed a skeleton at
+3.8 to 3.9 s. Each look lasted 4 s, so a skeleton older than that was not seen either way, and the
+last answer of most scenarios came at the end of the look. The board's cards
 were not refused in either run, so the review's case was not met again on `make dev`; the walk
 `pageload` refuses the cards' first read and holds it. With 15 s between the board after sign-in
 (204 requests), its reload and the trash, nothing was refused and the last read was answered
