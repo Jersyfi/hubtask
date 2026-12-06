@@ -713,6 +713,12 @@ cannot word; *Help › Copy details* holds the last five."
 known; no use case says so. A probe without parameters rendered a literal `{format}` for
 `convert_format_unsupported`; whether the server always sends `format` was not checked.
 
+**As J2 built it.** As planned. The walk's stubbed 422 is in the test "a busy server is said with
+Try again …" of `whiteboardimport`, which also opens *Help* and finds the id under *References* in
+*Copy details*. By the rule of step 1 a 400 or a 404 with a detail code this build cannot word now
+carries its reference in the sentence too, as a 409 does. A `grep` of the walks for "Reference:"
+and "Referenz:" finds only `crashboundary` (a client crash, unchanged).
+
 ## D-12 Tab in a dialog stops once on nothing per round
 
 **Decision.** The design system's modal dialogs, `Dialog`, `Sheet` and `Drawer`, wrap Tab and
@@ -1071,6 +1077,15 @@ no *Undo*. After this, the import's message (*Undo*) and the pane's *Take back* 
 thing; they keep their words (D-18): one lives for the message's seconds, the other as long as the
 pane.
 
+**As J2 built it.** A premise was false: `placing.test.ts` tests the pure placing functions, and no
+unit test drives `BoardStore`. The store's part is proven by a walk of `whiteboardimport` instead:
+the import, a note put by `N` with words typed, the put's *Undo* (the nine objects gone, the typed
+note kept), then a removal's message closed by Ctrl+Z; both parts fail on the build without the
+change. `BoardHistory` gains `size`, the length `mark(before)` compares with. `#importGone` stays
+beside the steps: after the pane's *Take back* the put's step is still in the history, and its
+message, whose *Undo* would change nothing to be seen, still goes as before. §9.1's released
+sentence is not rewritten; `build-plan.md` §10 names it, and §3.6 gains its sentence.
+
 ## D-17 Ten imported colours land on the wrong label colour
 
 **Decision.** Two changes, in two places. Inside this concept, an imported colour is a grey only below the muted label colour's paper chroma (0.016, already in `LabelHues.gen.go`), not below the constant 0.04, so pale default fills keep their colour. In a design-system task of its own, each label colour gets the hue where its reading range starts, stored in the design system's tokens; today's midpoints stay but two: red to magenta moves from 5.9° to 12° (pinks become magenta) and amber to lime from 101.3° to 116° (yellows become amber).
@@ -1197,6 +1212,11 @@ an object off the board; under the vocabulary that act is *Entfernen* / *Remove*
 draw *Löschen* (`docs/backlog/whiteboard/mockups/scenes-objects.js`, `scenes-reach.js`). The
 decision did not settle this one label: it stays *Löschen*, the Delete key's word and the scene's,
 until the owner says otherwise.
+
+**As J2 built it.** As planned. One walk more than the plan names found the trash by "Put in the
+trash": `whiteboardwork` (a board put in the trash from its menu); it says "Move to the trash"
+now. The design system's workbench demo (`_PageHeaderDemo.svelte`) keeps "In den Papierkorb": no
+design-system file changes in this step.
 
 ## D-19 Private mode hides words on the screen only
 
@@ -2760,3 +2780,23 @@ A misused token stays held: ten reads in flight in a loop for 70 s were served 7
 - The follow-up's exact reads and contract additions are sketched, not designed.
 
 **As J1 built it.** The token's depth (plan step 4), `make dev`, the webview walk and `docs/evidence/README.md` on production limits (step 5) and the documents and comments of step 7 that are J1's are built. The `TenantDepth` test of fifty cold pages of 24 requests became fifteen page loads of 95. The walk `pageload` (step 6) stands on the navigation workspace's stubs (`kompassstub.mjs`), its hub list and replica answered with thirty hubs; it counts the requests that carry a bearer until the screen's content is drawn and the network falls idle (Playwright's `networkidle`). The plan's "Today's code fails it at 30 hubs" was false: at 30 hubs the six screens sent 150 to 173 signed-in requests and the walk passes; at 40 hubs home sent 224 and the entry over 200, and it fails, so it fails from about 36 hubs. The trap left `known-traps.md`, as the walk now holds it. A first load is 18 reads of the frame, 4 per hub the reader sees (its collections, its people, its modules and, where the knowledge module is on, its pages) and the screen's own: 6 to 34 more, and on home one more per hub. Counted against the walk `pageload`'s stubs with every module on, a screen sent 94 to 108 at 14 hubs, 149 to 174 at 30 and 189 to 224 at 40 (counted request by request after J1's re-review). The depth of 200 therefore covers a first load up to about 35 hubs; past that some reads are refused for a second until the app's own retry (J2) asks them again. `HUBTASK_RATE_LIMIT_TOKEN_PER_MINUTE` raises the depth, which is `max(TokenPerMinute / 3, Burst)` in whole numbers (`RateLimitConfig.TokenDepth`): 600 gives 200, 720 gives 240 (about 43 hubs), 6,000 (single mode) 2,000. `deployment.md` §6's rate-limit row says so to operators, and `known-traps.md` keeps what the walk does not hold. `OverrideBucket` does not take `TokenDepth()` as plan step 4 says: a workspace's lower ceiling of 60 a minute would then pass 200 at once (2,000 in single mode). Its depth is `RateLimitConfig.OverrideDepth`, `TokenDepth`'s rule applied to the ceiling and never deeper than `TokenDepth`: `min(TokenDepth, max(ceiling / 3, Burst))`, so a ceiling of 60 passes 60 at once and refuses the 61st (`TestALowerCeilingIsShallowerToo`).
+
+**As J2 built it.** The sync engine asks a read refused with 429 again, as plan step 1 says, with
+two differences. The refusals are counted along the read's own chain of asks, not on
+`ResourceEntry`: six refusals in a row publish `failed`, so a read is asked five times again. A
+read whose screen closed during the wait publishes `failed`, as before the change, so a later
+subscriber starts from that state as it did. A one-off `refresh()` nobody shows is answered at
+once, so the board's own list and media reads (`media.svelte.ts`, D-01), which call `refresh` and
+pace themselves, are unchanged. The message says "in a moment" for a wait under a minute, the true
+time from a minute on. The walk `pageload` gains six walks at 40 hubs: each screen's first load is
+answered through a bucket of the token's depth that refills ten a second and refuses as the server
+does (429, `Retry-After: 1`); every refused read must be asked again and answered, and no screen
+may show the refusal. In three runs at the checkpoint home sent 243 signed-in requests and 19 were
+refused, an entry 218 to 219 and 6 to 7, a collection 208 and 1; a hub, a page and a board were
+refused nothing. The copy's catch-up and the stream are not refused there: a premise of the note above
+was only partly true. Without the engine's retry, a refused catch-up is asked again by the
+stream's loop, and its next turn reads every failed read again (`#recover`), so where the catch-up
+itself was refused the screen's refused reads came back too. With the catch-up spared, the walk
+fails without the retry (home, a collection and an entry) and passes with it. `moduleswitch`'s walk
+of UC-INS-21 check 13 answers the private hub's memberships 403 instead of 429: a 429 is now asked
+again for several seconds before the read fails.
