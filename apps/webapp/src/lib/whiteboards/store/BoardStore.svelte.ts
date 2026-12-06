@@ -443,6 +443,8 @@ export class BoardStore {
   readonly #savedCovers: Covers;
   /** When this device's person last changed the board, for the save on leaving. */
   #ownAt = Number.NEGATIVE_INFINITY;
+  /** Whether `canUndo` is to be read again after the remote changes of this turn. */
+  #undoUnread = false;
   /** The tables whose rows or columns past the limits the toast has said (§3.2). */
   #pastLimit = new Set<string>();
   /** The row or column this device put in last that brought its table to the limit, until it is known to stand. */
@@ -609,8 +611,15 @@ export class BoardStore {
     const { board, mayWrite: writable, model, history } = this;
     const stop = model.observe((ids, _structural, own) => {
       if (own) this.#ownAt = Date.now();
-      // Another writer's change can leave this device's steps with nothing to undo.
-      else this.canUndo = history.canUndo;
+      // Another writer's change can leave this device's steps with nothing to undo. Read once a
+      // turn and only while true: with every step dead it scans them all, tens of milliseconds.
+      else if (this.canUndo && !this.#undoUnread) {
+        this.#undoUnread = true;
+        queueMicrotask(() => {
+          this.#undoUnread = false;
+          this.canUndo = history.canUndo;
+        });
+      }
       this.#changed(ids);
       // Another writer's change can leave a table past its limits or a cell without its row (§3.2).
       if (!own && writable) queueMicrotask(() => this.#settleTables(ids));
