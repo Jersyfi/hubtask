@@ -7,7 +7,7 @@
  * words until it is committed, and a committed field finds no object to write into.
  */
 
-import { docOfText, storedText, textOfDoc, type Element } from '@hubtask/whiteboard';
+import { MAX_TEXT_RUNES, docOfText, runeCount, storedText, textOfDoc, type Element } from '@hubtask/whiteboard';
 
 /**
  * The object to put back with the field's words: the one written in as it was when its field
@@ -56,12 +56,21 @@ const BACK_CODES: Readonly<Record<string, string>> = { STICKY: 'app.whiteboards.
  * What the warning's act does: the object under a fresh id while it is gone. Once it is back, the
  * words typed are written into it where it holds the words it left with; where someone changed
  * them meanwhile, they are kept and the words typed go after them (`isAfter`), never over them.
- * Nothing where it reads the words typed already.
+ * Nothing where it reads the words typed already. Words past the server's bound, and longer than
+ * the object held, are `tooLong`, as every other write of words: the server would refuse each
+ * save of the board.
  */
-export function putBackOf(offer: Offer, back: Element | undefined, newId: () => string): { add: Element } | { write: { id: string; text: string; isAfter: boolean } } | undefined {
-  if (!back) return { add: { ...offer.kept, id: newId(), text: offer.text } };
+export function putBackOf(offer: Offer, back: Element | undefined, newId: () => string): { add: Element } | { write: { id: string; text: string; isAfter: boolean } } | { tooLong: { isAfter: boolean } } | undefined {
+  const held = offer.kept.text ?? '';
+  if (!back) return isTooLong(offer.text, held) ? { tooLong: { isAfter: false } } : { add: { ...offer.kept, id: newId(), text: offer.text } };
   if (!isOwed(offer, back)) return undefined;
   const present = back.text ?? '';
-  if (readAlike(present, offer.kept.text ?? '')) return { write: { id: back.id, text: offer.text, isAfter: false } };
-  return { write: { id: back.id, text: `${present}\n\n${offer.text}`, isAfter: true } };
+  const isAfter = !readAlike(present, held);
+  const text = isAfter ? `${present}\n\n${offer.text}` : offer.text;
+  return isTooLong(text, present) ? { tooLong: { isAfter } } : { write: { id: back.id, text, isAfter } };
+}
+
+/** Words past the server's bound that are longer than those they replace (§4.5). */
+function isTooLong(text: string, was: string): boolean {
+  return runeCount(text) > MAX_TEXT_RUNES && runeCount(text) > runeCount(was);
 }

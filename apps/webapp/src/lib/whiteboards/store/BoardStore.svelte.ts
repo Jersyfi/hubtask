@@ -1845,6 +1845,13 @@ export class BoardStore {
     const act = putBackOf(offer, back, elementId);
     if (this.#goneOffer?.offer === offer) this.#goneOffer = undefined;
     if (!act) return;
+    if ('tooLong' in act) {
+      // The server would refuse every save of the board: the words stay offered, and the board says why.
+      if (act.tooLong.isAfter) toast.show({ text: t('app.whiteboards.editing_add_too_long', { maximum: formatCount(MAX_TEXT_RUNES, messages.locale) }), tone: 'warning' });
+      else this.refuseLength();
+      this.#offerBack(offer, back ? 'back' : 'gone');
+      return;
+    }
     if ('write' in act) {
       const e = this.byId.get(act.write.id) ?? back;
       if (e) this.#step(() => this.#write(e, { text: act.write.text }));

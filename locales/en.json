@@ -12627,6 +12627,7 @@
   "app.whiteboards.editing_back_text": "The text you were writing in is back, without your words.",
   "app.whiteboards.editing_add_words": "Add my words",
   "app.whiteboards.editing_added_after": "Your words now stand after the words written there meanwhile.",
+  "app.whiteboards.editing_add_too_long": "Your words and the words there now pass {maximum} characters together. Shorten the words there, then add yours again.",
   "app.whiteboards.table_row_lost": "The row you added did not stay: another person added one at the same moment, and a table holds at most {maximum} rows.",
   "app.whiteboards.table_col_lost": "The column you added did not stay: another person added one at the same moment, and a table holds at most {maximum} columns.",
   "app.whiteboards.paste_heading": "Pasted: {rows_past, select, true {more than {rows, plural, one {# row} other {# rows}}} other {{rows, plural, one {# row} other {# rows}}}} × {cols_past, select, true {more than {cols, plural, one {# column} other {# columns}}} other {{cols, plural, one {# column} other {# columns}}}}",
