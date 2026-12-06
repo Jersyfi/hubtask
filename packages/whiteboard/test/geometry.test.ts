@@ -318,6 +318,55 @@ test('a page\'s, a board\'s and an entry\'s card are drawn with their data as on
   assert.doesNotMatch(svg, /<a[\s>]|external-link|width="22" height="22"/u);
 });
 
+test('a card\'s title is drawn in the lines the screen breaks it into where they are given, a long word broken and the last line cut', () => {
+  const cards: Element[] = [
+    { id: 'p', kind: 'CARD', x: 0, y: 0, width: 260, height: 52, target: { kind: 'PAGE', id: 'page' } },
+    { id: 'e', kind: 'CARD', x: 0, y: 60, width: 260, height: 112, target: { kind: 'ENTRY', id: 'entry' } },
+  ];
+  const asked: [number, number, boolean][] = [];
+  // Twenty characters to a line, as a measurer would break a word wider than the line.
+  const titleLines = (title: string, width: number, most: number, isBold: boolean) => {
+    asked.push([width, most, isBold]);
+    const rows = title.match(/.{1,20}/gu) ?? [];
+    return rows.length > most ? [...rows.slice(0, most - 1), `${rows[most - 1]?.slice(0, 19)}…`] : rows;
+  };
+  const word = 'A'.repeat(200);
+  const svg = toSvg(cards, {
+    title: 't', unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
+    colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined },
+    card: (id) => (id === 'page' ? { kind: 'PAGE', title: word } : { kind: 'ENTRY', title: word, key: 'TAMA-1' }),
+    titleLines,
+  });
+  assert.deepEqual(asked, [[178, 1, true], [224, 2, false]], 'the widths, the most lines and the weight the board breaks each kind\'s title at');
+  const drawn = [...svg.matchAll(/>(A+…?)<\/text>/gu)].map((m) => m[1]);
+  assert.deepEqual(drawn, [`${'A'.repeat(19)}…`, 'A'.repeat(20), `${'A'.repeat(19)}…`], 'the page\'s one line and the entry\'s two, each last one cut');
+});
+
+test('a page\'s and a board\'s glyph on a card\'s tile is drawn at the side it is given', () => {
+  const card: Element = { id: 'b', kind: 'CARD', x: 0, y: 0, width: 260, height: 76, target: { kind: 'WHITEBOARD', id: 'board' } };
+  const svg = toSvg([card], {
+    title: 't', unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
+    colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined },
+    glyphs: { board: { inner: '<path d="frame"/>', side: 16, air: 4, stroke: 2 } },
+    card: () => ({ kind: 'WHITEBOARD', title: 'Roadmap', count: '3 objects' }),
+  });
+  assert.match(svg, /<svg x="16" y="18" width="16" height="16" viewBox="0 0 24 24"[^>]*><path d="frame"\/><\/svg>/u);
+});
+
+test('a ticked card without its tick, as a reader\'s board draws it, keeps its words struck through and draws no tick', () => {
+  const card: Element = { id: 'e', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: 'entry' } };
+  const options = (tick?: boolean) => ({
+    title: 't', unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
+    colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined },
+    card: (): CardWords => ({ kind: 'ENTRY', title: 'Book the room', key: 'TAMA-8', completed: true, ...(tick === undefined ? {} : { tick }) }),
+  });
+  const reader = toSvg([card], options(false));
+  assert.match(reader, /text-decoration="line-through">Book the room</u);
+  assert.doesNotMatch(reader, />✓</u);
+  assert.match(toSvg([card], options(true)), />✓</u);
+  assert.match(toSvg([card], options()), />✓</u, 'drawn where not said');
+});
+
 test('a card\'s words in the export stay inside the card, the last line cut with an ellipsis', () => {
   const card: Element = { id: 'c', kind: 'CARD', x: 0, y: 0, width: 240, height: 80, target: { kind: 'ENTRY', id: 'e1' } };
   const svg = toSvg([card], {

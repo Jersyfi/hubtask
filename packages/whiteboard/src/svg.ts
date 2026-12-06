@@ -70,6 +70,8 @@ export interface CardWords {
   title: string;
   key?: string | null;
   completed?: boolean;
+  /** Whether a ticked card draws its tick, as the board does only for a person who may tick it; drawn where not given. */
+  tick?: boolean;
   /** What the card names; an entry where it is not given. */
   kind?: 'ENTRY' | 'PAGE' | 'WHITEBOARD';
   /** A page's own icon, a character; the pages' glyph where it has none. */
@@ -92,6 +94,12 @@ export interface PictureOptions {
   title: string;
   /** The words a card shows; a card the reader cannot see is drawn without them. */
   card?: (entryId: string) => CardWords | undefined;
+  /**
+   * A card's title in at most `most` lines of a width, broken and cut as the screen breaks it, at
+   * 14 and bold where asked. Without it, words are broken by counted characters and a word longer
+   * than a line is not broken.
+   */
+  titleLines?: (title: string, width: number, most: number, isBold: boolean) => string[];
   /** What a card shows of an entry out of reach. */
   unavailable: string;
   /**
@@ -251,10 +259,10 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
     const dash = look.style === 'DASHED' ? ` stroke-dasharray="${n1(4 * step)} ${n1(3 * step)}"` : look.style === 'DOTTED' ? ` stroke-dasharray="0 ${n1(3 * step)}" stroke-linecap="round"` : '';
     return ` stroke-width="${n1(width ?? options.widths[look.width])}"${dash}`;
   };
-  /** A glyph whose middle stands at `side / 3` above the baseline `y`, as the screen's `CoverMark` places it. */
   /** A glyph centred on a point, in its own ink, as `DrawnIcon` draws it on the board. */
   const glyphCentred = (glyph: Glyph, x: number, y: number, ink: string) =>
-    `<svg x="${n1(x - CARD_GLYPH / 2)}" y="${n1(y - CARD_GLYPH / 2)}" width="${CARD_GLYPH}" height="${CARD_GLYPH}" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${n1(glyph.stroke)}" stroke-linecap="round" stroke-linejoin="round">${glyph.inner}</svg>`;
+    `<svg x="${n1(x - glyph.side / 2)}" y="${n1(y - glyph.side / 2)}" width="${n1(glyph.side)}" height="${n1(glyph.side)}" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="${n1(glyph.stroke)}" stroke-linecap="round" stroke-linejoin="round">${glyph.inner}</svg>`;
+  const titled = (title: string, width: number, most: number, isBold: boolean) => options.titleLines?.(title, width, most, isBold) ?? cut(title, width, 14, most);
   /** A card's data as the board draws it (`render/Card.svelte`); its open mark, the tick's empty box and its press areas left out. */
   const cardOf = (e: Element, shown: CardWords): string => {
     const out: string[] = [];
@@ -267,14 +275,14 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
       const glyph = shown.kind === 'PAGE' ? options.glyphs?.page : options.glyphs?.board;
       if (shown.kind === 'PAGE' && shown.icon) out.push(`<text x="${n1(e.x + 12 + CARD_TILE / 2)}" y="${n1(e.y + 14 + CARD_TILE / 2 + 5)}" font-size="${CARD_GLYPH}" text-anchor="middle">${escape(shown.icon)}</text>`);
       else if (glyph) out.push(glyphCentred(glyph, e.x + 12 + CARD_TILE / 2, e.y + 14 + CARD_TILE / 2, tone.ink));
-      const title = cut(shown.title, e.width - 24 - CARD_TILE - 12 - CARD_GLYPH - 8, 14, 1)[0] ?? '';
+      const title = titled(shown.title, e.width - 24 - CARD_TILE - 12 - CARD_GLYPH - 8, 1, true)[0] ?? '';
       out.push(`<text x="${n1(e.x + 20 + CARD_TILE)}" y="${n1(e.y + 31)}" font-size="14"${bold} fill="${colours.ink}">${escape(title)}</text>`);
       if (shown.kind === 'WHITEBOARD' && shown.count) out.push(`<text x="${n1(e.x + 20 + CARD_TILE)}" y="${n1(e.y + 56)}" font-size="12" fill="${subtle}">${escape(shown.count)}</text>`);
       return out.join('');
     }
     out.push(`<rect x="${n1(e.x)}" y="${n1(e.y)}" width="${n1(e.width)}" height="3" fill="${colours.accent ?? colours.line}"/>`);
     if (shown.key) out.push(`<text x="${n1(e.x + 12)}" y="${n1(e.y + 24)}" font-size="12" fill="${subtle}">${escape(shown.key)}</text>`);
-    const rows = cut(shown.title, e.width - 36, 14, Math.max(1, Math.floor((e.height - 76) / 18)));
+    const rows = titled(shown.title, e.width - 36, Math.max(1, Math.floor((e.height - 76) / 18)), false);
     const done = shown.completed ? ` text-decoration="line-through"` : '';
     rows.forEach((row, i) => out.push(`<text x="${n1(e.x + 12)}" y="${n1(e.y + 48 + i * 18)}" font-size="14" fill="${shown.completed ? subtle : colours.ink}"${done}>${escape(row)}</text>`));
     if (shown.person) {
@@ -288,12 +296,13 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
       out.push(`<text x="${n1(e.x + 50)}" y="${n1(e.y + e.height - 19)}" font-size="12"${bold} fill="${fg}">${escape(label)}</text>`);
     }
     // A ticked card keeps its tick; the empty box is a control and stays out of the picture.
-    if (shown.completed) {
+    if (shown.completed && shown.tick !== false) {
       out.push(`<rect x="${n1(e.x + 12)}" y="${n1(e.y + e.height - 34)}" width="22" height="22" rx="4" fill="${colours.paper}" stroke="${colours.ink}"/>`);
       out.push(`<text x="${n1(e.x + 23)}" y="${n1(e.y + e.height - 17)}" font-size="14" fill="${colours.ink}" text-anchor="middle">✓</text>`);
     }
     return out.join('');
   };
+  /** A glyph whose middle stands at `side / 3` above the baseline `y`, as the screen's `CoverMark` places it. */
   const glyphAt = (glyph: Glyph, x: number, y: number) =>
     `<svg x="${n1(x)}" y="${n1(y - glyph.side / 3 - glyph.side / 2)}" width="${n1(glyph.side)}" height="${n1(glyph.side)}" viewBox="0 0 24 24" fill="none" stroke="${colours.line}" stroke-width="${n1(glyph.stroke)}" stroke-linecap="round" stroke-linejoin="round">${glyph.inner}</svg>`;
   /** The cover's mark at a board point, with the word after it where `isWorded`. */

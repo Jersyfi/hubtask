@@ -75,8 +75,8 @@ const NOTE_B = { id: 'nb', kind: 'STICKY', x: 520, y: 20, width: 360, height: 26
 const PICTURE = { id: 'p1', kind: 'IMAGE', x: 0, y: 400, width: 200, height: 200, media_id: RED };
 const ELEMENTS = [FRAME_A, NOTE_A, FRAME_B, NOTE_B, PICTURE];
 
-const boardOf = (elements) => ({
-  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: elements.length, elements, writable: true, trashed_at: null,
+const boardOf = (elements, writable = true) => ({
+  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: elements.length, elements, writable, trashed_at: null,
   scene_bytes: JSON.stringify(elements).length, file_count: 1, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z',
   updated_by: OTHER.id, updated_at: '2026-12-02T09:00:00Z', version: 1, scene_version: 2,
 });
@@ -87,12 +87,12 @@ const recordOf = (id, name, size, type = 'image/png') => ({
 });
 
 /**
- * The board open in a writer's tab; `lost` names uploads whose bytes never arrive, as a storage
+ * The board open in a writer's tab, a reader's where `writable` is false; `lost` names uploads whose bytes never arrive, as a storage
  * that refuses the page's read (a walk may delete from it); `held` holds an upload's bytes until
  * the walk calls `release`; after `refuseSaves` every save is refused as too large. The server's
  * export answers the scene last saved; a file named `GONE` has no record.
  */
-async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900, limits = {}, routes } = {}) {
+async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900, limits = {}, routes, writable = true } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   const asked = [];
   let refusesSave = false;
@@ -129,7 +129,7 @@ async function open(browser, { elements = ELEMENTS, lost = [], held = [], width 
       saved = request.postDataJSON().elements ?? saved;
       return route.fulfill({ json: boardOf(saved) });
     }
-    if (path === `/whiteboards/${BOARD_ID}`) return route.fulfill({ json: boardOf(elements) });
+    if (path === `/whiteboards/${BOARD_ID}`) return route.fulfill({ json: boardOf(elements, writable) });
     if (path === `/whiteboards/${BOARD_ID}/comments`) return route.fulfill({ json: { data: [] } });
     if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, limits: { ...MANIFEST.limits, ...limits }, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(path)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -154,7 +154,7 @@ async function open(browser, { elements = ELEMENTS, lost = [], held = [], width 
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
   const canvas = page.getByRole('application');
   await canvas.waitFor({ timeout: 20_000 });
-  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), undefined, { timeout: 10_000 });
+  await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), writable ? 'Saved' : 'Read only', { timeout: 10_000 });
   return { page, context, failures, canvas, asked, release, refuseSaves: () => { refusesSave = true; } };
 }
 
@@ -302,6 +302,70 @@ test('chromium: an SVG draws a page\'s card with its glyph and a board\'s with i
   assert.equal((svg.match(/<svg x="[\d.-]+" y="[\d.-]+" width="14" height="14" viewBox="0 0 24 24"/gu) ?? []).length, 2, 'a glyph on each card\'s tile');
   assert.doesNotMatch(svg, /<a[\s>]/u, 'a link in the picture');
   assert.deepEqual(failures, []);
+});
+
+test('chromium: an SVG breaks a card\'s long word as the board does: no card\'s words run past its edge (UC-CNV-03 check 2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const PAGE = '01a0e2e0-0000-7000-8000-00000000e0a4';
+  const ENTRY = '01a0e2e0-0000-7000-8000-00000000e0a5';
+  const word = 'A'.repeat(200);
+  const cards = [
+    { id: 'cp', kind: 'CARD', x: 0, y: 0, width: 260, height: 52, target: { kind: 'PAGE', id: PAGE } },
+    { id: 'ce', kind: 'CARD', x: 0, y: 100, width: 260, height: 112, target: { kind: 'ENTRY', id: ENTRY } },
+  ];
+  const { page, context, failures } = await open(browser, { elements: cards, routes: async (ctx) => {
+    await ctx.route('**/api/v1/references:resolve', (route) => route.fulfill({ json: { data: [
+      { kind: 'PAGE', id: PAGE, anchor: null, available: true, title: word, icon: null, hub_id: HUB.id },
+      {
+        kind: 'ENTRY', id: ENTRY, anchor: null, available: true, title: word, key: 'TAMA-7', number: 7, level: 'TASK', entry_type: 'task', completed: false,
+        archived: false, collection_id: HUB.id, status_name: 'Open', status_category: 'TODO', start_at: null, due_at: null,
+      },
+    ] } }));
+  } });
+  t.after(() => context.close());
+  await page.getByRole('application').locator('g.card[data-id="ce"]').getByText('TAMA-7').waitFor({ timeout: 10_000 });
+  const pane = await openPane(page);
+  const svg = (await save(page, pane, { what: 'The whole whiteboard', format: 'SVG', scale: '1×', background: 'Light' })).bytes.toString('utf8');
+  // The picture drawn in this page, each of its words measured where it stands on the board.
+  const ends = await page.evaluate((source) => {
+    const holder = document.createElement('div');
+    holder.append(new DOMParser().parseFromString(source, 'image/svg+xml').documentElement);
+    document.body.append(holder);
+    const found = [...holder.querySelectorAll('text')].filter((text) => /A{3}/u.test(text.textContent ?? '')).map((text) => {
+      const box = text.getBBox();
+      return { words: text.textContent, right: box.x + box.width };
+    });
+    holder.remove();
+    return found;
+  }, svg);
+  assert.ok(ends.length >= 2, `the cards' titles are drawn: ${JSON.stringify(ends)}`);
+  for (const end of ends) assert.ok(end.right <= 260, `words run past the card's edge to ${end.right}: ${end.words.slice(0, 12)}…`);
+  assert.ok(ends.every((end) => end.words.length < 200) && ends.some((end) => end.words.endsWith('…')), 'the long word is broken and cut with an ellipsis');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a ticked entry card keeps its tick in a writer\'s picture and has none in a reader\'s, as their boards draw it (UC-CNV-03 check 2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const ENTRY = '01a0e2e0-0000-7000-8000-00000000e0a6';
+  const cards = [{ id: 'ce', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: ENTRY } }];
+  const routes = async (ctx) => {
+    await ctx.route('**/api/v1/references:resolve', (route) => route.fulfill({ json: { data: [{
+      kind: 'ENTRY', id: ENTRY, anchor: null, available: true, title: 'Book the room', key: 'TAMA-8', number: 8, level: 'TASK', entry_type: 'task', completed: true,
+      archived: false, collection_id: HUB.id, status_name: 'Done', status_category: 'DONE', start_at: null, due_at: null,
+    }] } }));
+  };
+  for (const writable of [true, false]) {
+    const { page, context, failures } = await open(browser, { elements: cards, routes, writable });
+    const card = page.getByRole('application').locator('g.card[data-id="ce"]');
+    await card.getByText('TAMA-8').waitFor({ timeout: 10_000 });
+    assert.equal(await card.getByRole('checkbox').count(), writable ? 1 : 0, 'the board draws the tick only for a writer');
+    const pane = await openPane(page);
+    const svg = (await save(page, pane, { what: 'The whole whiteboard', format: 'SVG', scale: '1×', background: 'Light' })).bytes.toString('utf8');
+    assert.match(svg, /text-decoration="line-through"[^>]*>Book the room</u, 'the ticked card\'s words are struck through for both');
+    assert.equal(/>✓<\/text>/u.test(svg), writable, writable ? 'the writer\'s picture lost the tick' : 'the reader\'s picture draws a tick the board does not');
+    assert.deepEqual(failures, []);
+    await context.close();
+  }
 });
 
 test('chromium: a picture whose bytes cannot be read is named in the open pane, not in a toast over it, and drawn as its place and name; the pane holds its fullest state without scrolling (UC-CNV-03 check 7)', async (t) => {

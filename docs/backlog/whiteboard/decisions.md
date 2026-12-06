@@ -2970,6 +2970,20 @@ draws, and now asserts the key and the tick apart; the frame glyph's test passes
 `whiteboardexport`, "an SVG draws a page's card with its glyph and a board's …": failed on the
 build with the old `svg.ts` (no count), passes now.
 
+**Fixed after J4's review.** The sentence above that a ticked entry card keeps its ticked box held
+for a writer only: the board draws the tick where the person may tick (`Card.svelte`, `ctx.isWritable`),
+so a reader's picture drew a tick the reader's board does not. `CardWords.tick` now says whether
+the tick is drawn, and the export passes it only where the board is writable for this person; the
+words stay struck through for everyone, as on the board. A card's title was cut by counted
+characters, so a word longer than a line ran out of the card (200 × "A" on a page card drew one text
+about 2,800 units wide); `PictureOptions.titleLines` now breaks it as the board does, which the
+export answers with `titleLines` of `cards.ts` and the board's measurer, and `svg.ts` keeps the
+counted fallback without it. The tile's glyph is drawn at the side it is given, not at a constant 14.
+Tests: `geometry.test.ts`, "a card's title is drawn in the lines the screen breaks it into …" and "a
+page's and a board's glyph on a card's tile is drawn at the side it is given", both failed on the
+`svg.ts` before; `whiteboardexport`, "an SVG breaks a card's long word as the board does …" and "a
+ticked entry card keeps its tick in a writer's picture and has none in a reader's …".
+
 ## D-36 A web address pasted alone becomes a sticky note
 
 **Decision.** A text that is only a web address, pasted onto the board, became a sticky note with

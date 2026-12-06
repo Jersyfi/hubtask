@@ -27,7 +27,7 @@ import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { formatCount } from '../../i18n/number.ts';
 import { platform } from '../../platform/index.ts';
 import { renderProblem } from '../../problem.ts';
-import { cardStatus } from '../cards.ts';
+import { cardStatus, titleLines } from '../cards.ts';
 import { faceWeights, measurer } from '../stage/measure.ts';
 import type { BoardStore } from '../store/BoardStore.svelte.ts';
 import { leftOut } from '../store/cover.ts';
@@ -173,12 +173,15 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
     ...(fonts ? { fonts } : {}),
     // The lines' widths the board draws (`layout.line.*`), read from the page's tokens.
     widths: { THIN: tokenLength('--layout-line-thin'), MEDIUM: tokenLength('--layout-line-medium'), THICK: tokenLength('--layout-line-thick') },
+    // A card's title in the lines the board breaks it into, measured as the board measures (`render/Card.svelte`).
+    titleLines: (title, width, most, isBold) => titleLines(title, width, most, isBold ? { size: 14, bold: true } : { size: 14 }, measurer),
     // A card as the screen draws it, at the moment of the picture: what it names, with its count, person and status.
     card: (id) => {
       const target = store.cards.get(id.toLowerCase());
       if (!target?.available) return undefined;
       const kind: 'ENTRY' | 'PAGE' | 'WHITEBOARD' = target.kind === 'PAGE' || target.kind === 'WHITEBOARD' ? target.kind : 'ENTRY';
-      const words = { title: target.title ?? '', key: target.key ?? null, completed: target.completed ?? false, kind };
+      // The board draws the tick only for a person who may tick it; the words are struck through for everyone.
+      const words = { title: target.title ?? '', key: target.key ?? null, completed: target.completed ?? false, tick: store.writable, kind };
       if (kind === 'PAGE') return { ...words, icon: target.icon ?? null };
       if (kind === 'WHITEBOARD') return { ...words, count: t('app.whiteboards.objects', { count: String(target.element_count ?? 0) }) };
       const status = cardStatus(target, t);
