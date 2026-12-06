@@ -69,5 +69,6 @@
   }
   /* Under the session bar as it is drawn, one row or stacked (`--session-end`, the board's). */
   :global(.canvas-island.follow-bar.after-session[data-board-following]) { inset-block-start: calc(var(--session-end, calc(2 * (var(--sp-200) + var(--density-control-md-min)))) + var(--sp-200)); }
-  .words { font-size: var(--fs-090); font-weight: var(--fw-semibold); }
+  /* The island keeps its content on one line; a sentence too long for a phone wraps instead of running under *Stop*. */
+  .words { font-size: var(--fs-090); font-weight: var(--fw-semibold); white-space: normal; min-inline-size: 0; }
 </style>

@@ -46,7 +46,7 @@ function awareness(clock, state, client = ADA) {
 const EMPTY_DRAWING = Buffer.from([0, 1, ...varBytes([0, 0])]);
 
 /** The reader on the board, the socket played by `opened`: it gets the empty drawing and whatever `opened` sends. */
-async function onBoard(browser, opened, { heard = false, width = 1280, height = 900, account, refused = false } = {}) {
+async function onBoard(browser, opened, { heard = false, width = 1280, height = 900, account, refused = false, locale = 'en' } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   // `heard`: every text a live region takes, from the first paint on, in `window.heard`.
   if (heard) await context.addInitScript(() => {
@@ -73,6 +73,7 @@ async function onBoard(browser, opened, { heard = false, width = 1280, height = 
     if (account && at.endsWith('/accounts/me')) await account;
     // `refused`: the read of the reader's own account ends without one, once `account` settles.
     if (refused && at.endsWith('/accounts/me')) return route.fulfill({ status: 403, contentType: 'application/problem+json', body: JSON.stringify({ status: 403, code: 'forbidden' }) });
+    if (locale !== 'en' && at.endsWith('/accounts/me')) return route.fulfill({ json: { ...ACCOUNT, locale } });
     return stub(route);
   });
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
@@ -325,6 +326,28 @@ test('chromium: one\'s own other view has no face, and its start of presenting i
   const heard = await page.evaluate(() => window.heard);
   assert.equal(heard.filter((text) => text.includes('presents.')).length, 0, `one's own other view was said to present: ${JSON.stringify(heard)}`);
   assert.equal(heard.filter((text) => text.includes('This screen follows your other one')).length, 1, `following one's own other view was not said once: ${JSON.stringify(heard)}`);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium 390 px in German: the follow bar\'s sentence for one\'s own other view wraps instead of running under Stop (D-22)', async (t) => {
+  const browser = await sharedChromium(t);
+  let socket;
+  const own = { account: ACCOUNT.id, name: ACCOUNT.display_name, writes: 2, cursor: { x: 90, y: 90 }, view: { x: -900, y: -700, zoom: 1 }, presenting: { frame: 'f1' } };
+  const { page, context, failures } = await onBoard(browser, (ws) => {
+    socket = ws;
+    ws.send(awareness(1, own, ADA + 2));
+  }, { width: 390, height: 844, locale: 'de' });
+  t.after(() => context.close());
+  await page.getByRole('application').waitFor({ timeout: 15_000 });
+  await page.locator('html[lang="de"]').waitFor({ timeout: 10_000 });
+  socket.send(awareness(2, { ...own, view: { x: 1500, y: 1200, zoom: 1 }, summon: { seq: 1 } }, ADA + 2));
+  const bar = page.locator('[data-board-following]');
+  const words = bar.getByText('Dieser Bildschirm folgt deinem anderen', { exact: true });
+  await words.waitFor({ timeout: 5_000 });
+  const box = await words.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth, right: el.getBoundingClientRect().right, stop: el.parentElement.querySelector('button').getBoundingClientRect().left }));
+  assert.ok(box.scroll <= box.client, `the sentence is cut: ${JSON.stringify(box)}`);
+  assert.ok(box.right <= box.stop, `the sentence runs under Stop: ${JSON.stringify(box)}`);
+  await bar.getByRole('button', { name: 'Stopp' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 
