@@ -964,17 +964,17 @@ width; the height follows the layout.
 * **An object that leaves the board while its field is open** - a version brought back, another
   person's removal - closes the field (D-28, `editgone.ts`). Where its words differ from what a
   note, a shape or a text stored, a warning says "The object you were writing in is no longer on the
-  board." with *Put back*, which puts the object as it was with the whole field as its words under
-  a fresh id, as one step. Once the object is back with the words it left with, or empty, the
-  warning says "The note you were writing in is back, without your words." with *Add my words*,
-  which writes the whole field into it; back with other words, "The note you were writing in is
-  back, with other words." with *Put mine beside it*, which puts the whole field into a new object
-  of the same kind beside it and says "Your words stand in a new note beside it.". No one's words
-  are cut or joined. What is put is chosen and brought into view. Each field's words have their own
-  warning; it holds the only copy of the words, so it has no end of its own: it goes when it is answered,
-  when the object holds the words, or when the board is left, and dismissed it says "Your words
-  were not kept.". A frame's name or another kind's words are not offered back: the board says they
-  were not kept.
+  board." with *Put back*, which puts the object as it was with the whole field as its words under a
+  fresh id, as one step. Once the object is back with the words it left with, or empty, the warning
+  says "The note you were writing in is back, without your words." with *Add my words*, which writes
+  the whole field into it (a note locked meanwhile refuses, and the warning stays); back with other
+  words, "The note you were writing in is back, with other words." with *Put mine beside it*, which
+  puts the whole field into a new object of the same kind beside it and says "Your words stand in a
+  new note beside it.". No one's words are cut or joined. What is put is chosen and brought into
+  view. Each field's words have their own warning; it holds the only copy of the words, so it has no
+  end of its own: it goes when it is answered, when the object holds the words, or when the board is
+  left, and dismissed it says "Your words were not kept.". A frame's name or another kind's words
+  are not offered back: the board says they were not kept.
 
 ### 4.6 The export draws the same lines
 

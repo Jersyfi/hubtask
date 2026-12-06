@@ -1310,6 +1310,41 @@ test('chromium: one note removed twice while typed in keeps both fields\' words 
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: Add my words on a note locked meanwhile says it is locked and keeps the words offered, and adds them once it is unlocked (D-28)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
+  t.after(() => close(people));
+  const [remover, writer] = people.map(({ page }) => page);
+  await chooseNote(writer, 's2');
+  await writer.keyboard.press('Enter');
+  await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await writer.keyboard.press('End');
+  await writer.keyboard.type(' before Friday');
+  await chooseNote(remover, 's2');
+  await remover.keyboard.press('Delete');
+  await writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' }).waitFor({ timeout: 10_000 });
+  // The remover undoes and locks the note that is back.
+  await remover.keyboard.press('ControlOrMeta+z');
+  await chooseNote(remover, 's2');
+  await remover.keyboard.press('ControlOrMeta+Shift+L');
+  await writer.getByRole('application').getByRole('img', { name: 'Locked' }).waitFor({ timeout: 10_000 });
+  const back = writer.locator('.toast', { hasText: 'The note you were writing in is back, without your words.' });
+  await back.waitFor({ timeout: 5_000 });
+  const heard = await hearing(writer);
+  await back.getByRole('button', { name: 'Add my words' }).click();
+  await writer.locator('.toast', { hasText: 'Locked: unlock it first to change it.' }).waitFor({ timeout: 5_000 });
+  await heard.waitFor('Locked: unlock it first to change it.');
+  await back.waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await back.count(), 1, 'the words went with the refused act');
+  assert.equal(await writer.getByRole('application').getByText('Review earlier before Friday').count(), 0);
+  // Unlocked, the same act adds them.
+  await remover.keyboard.press('ControlOrMeta+Shift+L');
+  await writer.getByRole('application').getByRole('img', { name: 'Locked' }).waitFor({ state: 'detached', timeout: 10_000 });
+  await back.getByRole('button', { name: 'Add my words' }).click();
+  for (const page of [writer, remover]) await page.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 10_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: a warning dismissed says once that the words were not kept, and one answered says nothing of the kind (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);

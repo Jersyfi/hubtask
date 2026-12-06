@@ -1885,7 +1885,10 @@ export class BoardStore {
     }
     if ('write' in act) {
       const e = this.byId.get(act.write.id) ?? back;
-      if (e) this.#step(() => this.#write(e, { text: act.write.text }));
+      let written = false;
+      if (e) this.#step(() => { written = this.#write(e, { text: act.write.text }); });
+      // Locked meanwhile, it takes no words: they stay offered beside the refusal, which is the news.
+      if (!written) { this.refuse(); this.#offerBack(offer, state, true); return; }
       this.choose([act.write.id]);
       return;
     }
@@ -1917,13 +1920,16 @@ export class BoardStore {
     return this.byId.get(id) ?? (this.writable ? this.model.get(id) : undefined);
   }
 
-  /** Writes words, a size or an alignment, and the height that holds every line then. */
-  #write(e: Element, patch: Pick<Partial<Element>, 'text' | 'text_size' | 'text_align' | 'width'>): void {
+  /**
+   * Writes words, a size or an alignment, and the height that holds every line then; answers
+   * whether it was written, which a locked object refuses.
+   */
+  #write(e: Element, patch: Pick<Partial<Element>, 'text' | 'text_size' | 'text_align' | 'width'>): boolean {
     const next = { ...e, ...patch };
     const height = SIZED_KINDS.has(e.kind) ? grownHeight(next, (at) => layoutOf(at, this.#measure, (ref) => this.chipName(ref)), e.kind === 'STICKY' && !!this.makerName(e)) : e.height;
     // Drawn taller than stored where its words need it (`fitWords`): the first change stores that height.
     const stored = this.scene.stored(e.id)?.height ?? e.height;
-    this.model.update(e.id, { ...patch, ...(height !== stored ? { height } : {}) });
+    return this.model.update(e.id, { ...patch, ...(height !== stored ? { height } : {}) });
   }
 
   /**

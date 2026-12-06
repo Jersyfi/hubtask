@@ -2234,7 +2234,8 @@ their content - a note, a shape, a text - are offered back, each warning naming 
   the object as it was, with the whole field as its words, under a fresh id, as one step.
 - Back with the words it left with, as stored or as read, or empty: "The note you were writing in
   is back, without your words." with *Add my words*, which writes the whole field into it as one
-  step.
+  step. Locked meanwhile, it takes none: the board says "Locked: unlock it first to change it." and
+  the warning stays.
 - Back with other words - someone wrote in it meanwhile: "The note you were writing in is back,
   with other words." with *Put mine beside it*, which puts the whole field into a new object of the
   same kind beside it, under a fresh id, as one step, chosen and covered as the person's in private
