@@ -1962,8 +1962,12 @@ and says "You follow Ada" with *Stop*. A participant leaves by moving their boar
 ### 10.5 The trail
 
 While presenting, the presenter's pointer positions of the last 600 ms (at most 24) go out as
-`trail`; every client draws them as a line from old to new, its opacity falling with age, in the
-presenter's colour (`peerColour`); under reduced motion it is the last point only.
+`trail`; every client draws them as a solid line from old to new, thin where old and wide where
+new, in the presenter's colour (`peerColour`); under reduced motion it is the last point only.
+
+**As J3 built it.** The line runs from 2 screen pixels (`--sp-025`) at the oldest segment to 6
+(`--sp-050` + `--sp-025`) at the newest, with round ends; the point's radius is 6
+(`stage/render/Trail.svelte`, `trail.ts`). It was faded by age before D-26 (`build-plan.md` §10).
 
 ### 10.6 The timer's sound
 

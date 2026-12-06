@@ -1803,6 +1803,13 @@ long and drawn only while the pointer moves (§10.5), so a solid line covers lit
 **Open.** The trail was not looked at on a real board; the look at 1440 in dark is to be confirmed on
 `make dev`. The evidence is the prototype, built from the same tokens and widths.
 
+**As J3 built it.** As planned: `TrailSegment` has no `opacity`, the width runs from `--sp-025`
+(2 px) at the oldest segment to `--sp-050` + `--sp-025` (6 px) at the newest, the ends are round.
+`trail.test.ts`'s first test asserts widths 1, 2, 3 at zoom 2 and no opacity, a change of the
+asserted behaviour on purpose; its second asserts that two positions draw one segment at the newest,
+wide width. `specification-client.md` §10.5 carries the decided sentence and an "As J3 built it"
+note; `build-plan.md` §10 holds what it said and the scene's departure.
+
 ## D-27 An old version shows covered words to every reader
 
 **Decision.** Nothing changes in how versions keep covered notes. A version shows a note covered
