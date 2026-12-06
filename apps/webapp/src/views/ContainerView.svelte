@@ -111,7 +111,7 @@
   import { collectionViews } from '../lib/workspace/placeViews.ts';
   import CollectionHead from '../lib/workspace/CollectionHead.svelte';
   import AddViewMenu from '../lib/workspace/AddViewMenu.svelte';
-  import { freeName, isOwnPage, layoutOfView, newViewOf, viewOfLayout, viewsOfPlace } from '../lib/workspace/placeViews.ts';
+  import { freeName, isInBar, isOwnPage, layoutOfView, newViewOf, viewOfLayout, viewsOfPlace } from '../lib/workspace/placeViews.ts';
   import CollectionCards from '../lib/workspace/CollectionCards.svelte';
   import HubProductLines from '../lib/workspace/HubProductLines.svelte';
   import HubActivity from '../lib/workspace/HubActivity.svelte';
@@ -1062,14 +1062,16 @@
   );
 
   /**
-   * The *Views* menu (ux-inventory.md §E4): the saved views that apply here, each opened by its
+   * The *Views* menu (ux-inventory.md §E4): the saved views of the bar, each opened by its
    * row, then saving what is on screen, changing a view, exporting the list as it is filtered and
    * the calendar subscriptions.
    */
   const heldViews = $derived(container?.type === 'COLLECTION' ? viewsOfPlace(savedViews.of(container.id), container.id, container.parent_id) : []);
+  /** The saved views the bar shows, which the menu opens; Manage and `?view=` reach the others. */
+  const barViews = $derived(heldViews.filter((view) => isInBar(view, placeOptions, (container?.structure?.settings.ladder ?? []).map((rung) => rung.key))));
   const viewsMenu = $derived<MenuItem[]>(container?.type !== 'COLLECTION' ? [] : [
-    ...heldViews.map((view) => ({ id: `open:${view.id}`, label: t('app.views.open_named', { name: view.name }), icon: 'saved-view' as const })),
-    { id: 'save', label: t('app.views.menu_save'), icon: 'star' as const, hasSeparatorBefore: heldViews.length > 0 },
+    ...barViews.map((view) => ({ id: `open:${view.id}`, label: t('app.views.open_named', { name: view.name }), icon: 'saved-view' as const })),
+    { id: 'save', label: t('app.views.menu_save'), icon: 'star' as const, hasSeparatorBefore: barViews.length > 0 },
     ...(heldViews.length > 0 ? [{ id: 'manage', label: t('app.views.menu_manage'), icon: 'pencil' as const }] : []),
     { id: 'export', label: t('app.views.menu_export'), icon: 'file-text' as const, hasSeparatorBefore: true },
     { id: 'feeds', label: t('app.views.menu_feeds'), icon: 'calendar' as const },

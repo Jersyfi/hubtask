@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ADDABLE_LAYOUTS, collectionViews, freeName, viewsOfPlace, hubPlaceOf, hubPlaces, layoutOfView, newViewOf, toolViews, viewOfLayout } from './placeViews.ts';
+import { ADDABLE_LAYOUTS, collectionViews, freeName, isInBar, viewsOfPlace, hubPlaceOf, hubPlaces, layoutOfView, newViewOf, toolViews, viewOfLayout } from './placeViews.ts';
 import { placeMenu } from './placeMenu.ts';
 import { HUB_TOOLS } from '../navigation.ts';
 import { OPTION_GATES } from '../product/optionGates.ts';
@@ -114,6 +114,8 @@ test('a saved view that can show no entry of the collection\'s levels is not in 
   assert.deepEqual(ids(collectionViews({ id: 'c', modulesOn: [], layouts: ['LIST_COLLAPSED'], levels: ['task', 'work_package', 'activity', 'log_entry'], saved })).length, 8);
   // Where the levels are not known, nothing is left out.
   assert.equal(ids(collectionViews({ id: 'c', modulesOn: [], layouts: ['LIST_COLLAPSED'], saved })).length, 8);
+  // The views menu opens the same views the bar shows: the phases' views stay in Manage alone.
+  assert.deepEqual(saved.filter((view) => isInBar(view, [], ['log_entry'])).map((view) => view.id), ['risks', 'mine', 'any', 'all']);
 });
 
 test('a collection\'s bar holds the views of the collection, its hub and the workspace, not the reader\'s own views of other places; the reader\'s own view saved here stays', () => {

@@ -119,11 +119,18 @@ function collectionTabs(input: CollectionInput): readonly CollectionView[] {
       ]
     : [];
   const time: CollectionView[] = on('TIME') ? [{ id: 'time', code: 'app.nav.view_time', icon: 'clock', href: `${base}/time` }] : [];
-  const saved: CollectionView[] = (input.saved ?? []).filter((view) => isViewUnlocked(view, input.optionsOn) && showsALevelOf(view, input.levels)).map((view) => ({ id: `view:${view.id}`, name: view.name, icon: iconOfLayout(view.layout), href: `${base}?view=${view.id}` }));
+  const saved: CollectionView[] = (input.saved ?? []).filter((view) => isInBar(view, input.optionsOn, input.levels)).map((view) => ({ id: `view:${view.id}`, name: view.name, icon: iconOfLayout(view.layout), href: `${base}?view=${view.id}` }));
   if (input.isDesk && on('SERVICE_DESK')) return [list, ...board, ...saved];
   if (sprint.length > 0) return [...board, ...sprint, list, ...timeline, ...time, ...saved];
   return [list, ...board, ...timeline, ...time, ...saved];
 }
+
+/**
+ * Whether a saved view stands in a collection's bar: its options are in use and it can show an
+ * entry of the collection's levels. The views menu opens the same views; Manage keeps the others.
+ */
+export const isInBar = (view: GatedView, optionsOn: readonly string[] | undefined, levels: readonly string[] | undefined): boolean =>
+  isViewUnlocked(view, optionsOn) && showsALevelOf(view, levels);
 
 interface FilterNode {
   readonly field?: string;

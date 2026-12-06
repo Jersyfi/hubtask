@@ -512,6 +512,15 @@ test('chromium: L2 - a RAID log of the log level alone offers its list, not the 
   for (const phases of ['Phase plan', 'By phase', 'Tree with numbers']) assert.equal(names.includes(phases), false, `${phases} shows no entry of the log level: ${names.join(', ')}`);
   assert.equal(new Set(names).size, names.length, `a name twice in the bar: ${names.join(', ')}`);
   assert.equal(await page.locator('[data-collection-workflows]').getAttribute('data-collection-workflows'), RISKS.key, 'the head names a workflow of the hub\'s phases');
+  // The views menu, as the palette lists it, opens the views the bar shows and no other.
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: 'Search everything' }).fill('Show');
+  const offered = page.locator('#search-menu').getByRole('option');
+  await offered.filter({ hasText: 'Show Open risks' }).first().waitFor({ timeout: 15_000 });
+  const rows = (await offered.allTextContents()).join(' | ');
+  for (const phases of ['Phase plan', 'By phase', 'Tree with numbers']) assert.equal(rows.includes(`Show ${phases}`), false, `the views menu opens ${phases}: ${rows}`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
   for (const item of ITEMS.slice(0, 3)) {
     const chip = page.locator(`[data-row="${item.id}"] [data-state-chip]`);
     await chip.waitFor({ timeout: 15_000 });
