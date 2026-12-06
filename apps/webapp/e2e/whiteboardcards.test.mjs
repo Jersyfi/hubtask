@@ -1281,6 +1281,36 @@ test('chromium: Ctrl+Z while a version is looked at takes back nothing on the li
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a version brought back over another closes the first one\'s message, whose *Undo* could change nothing; the second\'s *Undo* takes it back', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
+  t.after(() => context.close());
+  const pane = page.locator('[data-board-side]');
+  // From a version's own menu, without looking at it: looking would close every message itself.
+  // The pane lists the newest first: version 2 (as the board stands), then version 1.
+  const bringBack = async (row) => {
+    await pane.getByRole('button', { name: 'More for this version' }).nth(row).click();
+    await page.getByRole('menuitem', { name: 'Bring back' }).click();
+    await page.getByRole('dialog', { name: 'Bring this version back for everyone?' }).getByRole('button', { name: 'Bring it back' }).click();
+  };
+  const said = page.locator('.toast').filter({ hasText: 'is back on the whiteboard' });
+  await page.locator('[data-board-sheet=history]').click();
+  await bringBack(1);
+  await said.getByRole('button', { name: 'Undo' }).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n3"]'), null, { timeout: 5_000 });
+  assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of then', 'n3:Gone since']);
+
+  // The other version over it: every object the first one changed holds a later value.
+  await bringBack(0);
+  await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n2"]'), null, { timeout: 5_000 });
+  await said.nth(1).waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {});
+  assert.equal(await said.count(), 1, 'the first version\'s message still offers an *Undo* that changes nothing');
+  await said.getByRole('button', { name: 'Undo' }).click();
+  await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n3"]'), null, { timeout: 5_000 });
+  assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of then', 'n3:Gone since'], 'the second version\'s *Undo* did not take it back');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: Ctrl+Z and redo on the board while a version is looked at say why once, seen and heard, and change nothing (UC-CNV-06 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
