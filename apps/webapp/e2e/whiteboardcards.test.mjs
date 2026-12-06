@@ -787,17 +787,24 @@ test('chromium: a writer\'s press on an entry card\'s key opens the entry', asyn
 });
 
 for (const writable of [true, false]) {
-  test(`chromium: Enter on a card's link that holds the focus opens that card's entry, not the one chosen (${writable ? 'a writer' : 'a reader'})`, async (t) => {
+  // D-39: a card's link takes no Tab stop; a press on it opens its own card's entry, whichever is chosen.
+  test(`chromium: a press on a card's link opens that card's entry, not the one chosen, and Tab never stops on it (${writable ? 'a writer' : 'a reader'})`, async (t) => {
     const browser = await sharedChromium(t);
     const { page, context, failures, canvas } = await open(browser, { elements: JOINED, writable });
     t.after(() => context.close());
     await canvas.getByRole('link', { name: 'Open “Offline orders”' }).waitFor({ timeout: 10_000 });
-    // Tab chooses the objects in turn - the second card last -, then leaves them for the cards' links: the first card's.
+    // Tab chooses the objects in turn - the second card last - and never holds a link drawn on the board.
     await canvas.focus();
-    const label = 'Open “Move the UI tests to quarantine”';
-    for (let at = 0; at < 12 && (await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) !== label; at += 1) await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), label, 'Tab did not reach the first card\'s link');
-    await page.keyboard.press('Enter');
+    for (let at = 0; at < 12; at += 1) {
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => !!document.activeElement?.closest('[role="application"] a[href]')), false, 'Tab stopped on a link inside the board');
+    }
+    await canvas.focus();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    assert.match(await canvas.locator(`g.card[data-id="${JOINED[1].id}"]`).getAttribute('class'), /\bchosen\b/u, 'Tab did not choose the second card');
+    await canvas.getByRole('link', { name: 'Open “Move the UI tests to quarantine”' }).click();
     await page.waitForFunction((path) => location.pathname === path, `/items/${START}`, { timeout: 10_000 });
     assert.deepEqual(failures, []);
   });

@@ -159,11 +159,11 @@ test('Ctrl or ⌘ with + − 0 zoom, Shift+1 and Shift+2 fit by the key\'s place
   assert.equal(act(key('1', { code: 'Digit1' })), undefined);
 });
 
-test('Shift+F10 and the context-menu key open a writer\'s menu of the choice', () => {
+test('Shift+F10 and the context-menu key open the menu of the choice, a reader\'s too', () => {
   assert.deepEqual(act(key('F10', { shift: true })), { id: 'menu.open' });
   assert.deepEqual(act(key('ContextMenu')), { id: 'menu.open' });
   assert.equal(act(key('F10', { shift: true }), board({ selected: [], chosen: undefined })), undefined);
-  assert.equal(act(key('F10', { shift: true }), board({ isWritable: false })), undefined, 'a reader has no menu of acts');
+  assert.deepEqual(act(key('F10', { shift: true }), board({ isWritable: false })), { id: 'menu.open' }, 'a reader\'s menu holds the acts that look');
 });
 
 test('the guard on a letter with a modifier refuses letters only, never another character key', () => {
@@ -236,4 +236,9 @@ test('a chosen cell: the arrows go to the next cell and with Shift stretch a ran
 test('Enter on a chosen table chooses its first cell, by the board\'s edit (§11.4)', () => {
   const act = keyAct({ key: 'Enter', shift: false, ctrl: false, meta: false, alt: false }, { isWritable: true, isEditing: false, order: ['t'], selected: ['t'], chosen: 'TABLE', tool: 'select', isVoting: false });
   assert.equal(act?.act.id, 'edit');
+});
+
+test('Enter on a chosen web link opens its address, for a reader too', () => {
+  assert.deepEqual(act(key('Enter'), board({ chosen: 'LINK' })), { id: 'link.open' });
+  assert.deepEqual(act(key('Enter'), board({ chosen: 'LINK', isWritable: false })), { id: 'link.open' });
 });

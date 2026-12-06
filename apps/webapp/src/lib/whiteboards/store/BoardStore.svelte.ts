@@ -2568,6 +2568,11 @@ export class BoardStore {
 
   // --- What the bar and the keys do to the chosen objects (W-4) ------------------------------------
 
+  /** Opens a web address in a new tab, as a link drawn on the board does (`noopener`). */
+  openAddress(url: string): void {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
   /** Opens what a card names: its entry, its page, or its board on the frame it names. */
   openCard(e: Element): void {
     const path = this.cardOf(e)?.available ? cardPath(e) : undefined;

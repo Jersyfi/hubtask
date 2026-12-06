@@ -9,7 +9,7 @@
   // asks for it.
   import { untrack } from 'svelte';
   import { Button, FloatingToolbar, Icon, IconButton, Menu, Popover, SwatchGroup, Tooltip, type MenuItem } from '@hubtask/design-system/components';
-  import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, lineLook, outlineName, tableShape, textAlignOf, textSizeOf, type Element, type TextAlign } from '@hubtask/whiteboard';
+  import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, lineLook, linkHost, outlineName, tableShape, textAlignOf, textSizeOf, type Element, type TextAlign } from '@hubtask/whiteboard';
 
   import { entryTypes } from '../../data/entrytypes.svelte.ts';
   import { SWATCH_COLOURS } from '../../data/whiteboards.svelte.ts';
@@ -184,7 +184,7 @@
     'text.bold': 'app.whiteboards.text_bold', 'text.italic': 'app.whiteboards.text_italic', 'text.list': 'app.whiteboards.text_list', 'shape.outline': 'app.whiteboards.shape',
     'connector.route': 'app.whiteboards.route', 'line.style': 'app.whiteboards.line', 'connector.head.start': 'app.whiteboards.connector_head_start',
     'connector.head.end': 'app.whiteboards.connector_head_end', 'connector.label': 'app.whiteboards.connector_label_edit', 'task.make': 'app.whiteboards.make_entry', 'file.open': 'app.whiteboards.file_open_button',
-    'link.address': 'app.whiteboards.link_address', 'card.open': 'app.whiteboards.card_open_entry', 'arrange.align': 'app.whiteboards.align',
+    'link.open': 'app.whiteboards.link_open_button', 'link.address': 'app.whiteboards.link_address', 'card.open': 'app.whiteboards.card_open_entry', 'arrange.align': 'app.whiteboards.align',
     'arrange.distribute': 'app.whiteboards.distribute',
     'table.head': 'app.whiteboards.table_head', 'table.row.add': 'app.whiteboards.table_row_add', 'table.col.add': 'app.whiteboards.table_col_add',
     group: 'app.whiteboards.group', comment: 'app.whiteboards.comment_here', lock: 'app.whiteboards.lock', 'several.count': 'app.whiteboards.several',
@@ -220,6 +220,7 @@
     else if (act === 'lock') store.lockAll(chosenAll);
     else if (act === 'task.make') store.isMakingTask = true;
     else if (act === 'file.open' && chosen) void store.openFile(chosen.media_id);
+    else if (act === 'link.open' && chosen?.url) store.openAddress(chosen.url);
     else if (act === 'link.address') runAct(store, 'address');
     else if (act === 'card.open' && chosen) store.openCard(chosen);
     else if (act === 'group') runAct(store, chosenAll.some((e) => !!e.group) ? 'ungroup' : 'group');
@@ -359,6 +360,10 @@
     {:else if id === 'file.open' || id === 'card.open'}
       <!-- The scene's word alone; the name keeps the object it opens, beginning with that word. -->
       <Button size="sm" tone="subtle" icon="external-link" aria-label={(id === 'file.open' ? t('app.whiteboards.file_open_button') : cardOpenLabel)} onclick={() => run(id)}>{t('app.whiteboards.open')}</Button>
+    {:else if id === 'link.open' && isFoot}
+      <IconButton size="sm" icon="external-link" label={t('app.whiteboards.link_open', { host: linkHost(chosen?.url ?? '') })} onclick={() => run(id)} />
+    {:else if id === 'link.open'}
+      <Button size="sm" tone="subtle" icon="external-link" aria-label={t('app.whiteboards.link_open', { host: linkHost(chosen?.url ?? '') })} onclick={() => run(id)}>{t('app.whiteboards.link_open_button')}</Button>
     {:else if id === 'link.address' && isFoot}
       <IconButton size="sm" disabledReason={waits} icon="link" label={t('app.whiteboards.link_address')} onclick={() => run(id)} />
     {:else if id === 'link.address'}

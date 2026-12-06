@@ -40,6 +40,10 @@ const CARD_TARGET = {
   status_name: 'To do', status_category: 'TODO', start_at: null, due_at: null,
 };
 
+// A page's card beside the task's, for the walks of the links drawn on the board.
+const PAGE_ID = '01a0e2e0-0000-7000-8000-00000000b0fa';
+const PAGE_TARGET = { kind: 'PAGE', id: PAGE_ID, anchor: null, available: true, title: 'Team rituals', icon: null, hub_id: HUB.id };
+
 /**
  * The board opened and live, as a person sees it: drawn, and its title says it is saved (or read only).
  * `held`: the socket answers only once it settles, and the walk goes on while the board says it is connecting;
@@ -68,7 +72,10 @@ async function open(browser, { writable = true, elements = ELEMENTS, held = unde
       return boardHeld ? boardHeld.then(answer) : answer();
     }
     if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [{ ...board, writable, elements, element_count: elements.length, scene_bytes: JSON.stringify(elements).length }] } });
-    if (at.endsWith('/references:resolve')) return route.fulfill({ json: { data: elements.some((e) => e.kind === 'CARD') ? [CARD_TARGET] : [] } });
+    if (at.endsWith('/references:resolve')) {
+      const refs = route.request().postDataJSON().references;
+      return route.fulfill({ json: { data: refs.map((ref) => [CARD_TARGET, PAGE_TARGET].find((target) => target.id === ref.id) ?? { kind: ref.kind, id: ref.id, anchor: null, available: false }) } });
+    }
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -270,6 +277,82 @@ test('chromium: a board opened beneath the command palette leaves the focus in t
   assert.equal(await field.evaluate((input) => input === document.activeElement), true, 'the board took the focus from the palette');
   assert.deepEqual(failures, []);
 });
+
+// decisions.md D-39: the board is one Tab stop; the links drawn on it are reached from their object.
+const LINKED = [
+  { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' },
+  { ...CARD, x: 220, y: 0 },
+  { id: 'c2', kind: 'CARD', x: 0, y: 200, width: 260, height: 52, target: { kind: 'PAGE', id: PAGE_ID } },
+  { id: 'l1', kind: 'LINK', x: 300, y: 200, width: 320, height: 64, url: 'https://example.org/plan' },
+  { id: 'n2', kind: 'STICKY', x: 0, y: 300, width: 220, height: 150, text: 'See [the plan](https://example.com/plan) first', color_token: 'amber' },
+];
+
+/** What holds the focus: a link or a quick grip inside the canvas, the canvas, the bar, or another place. */
+const holder = (page) => page.evaluate(() => {
+  const at = document.activeElement;
+  const canvas = document.querySelector('[role="application"]');
+  if (at === canvas) return 'canvas';
+  if (at?.closest('[data-board-bar]')) return 'bar';
+  if (canvas?.contains(at)) return at.closest('a[href]') ? 'link' : at.closest('[data-handle]') ? `grip ${at.closest('[data-handle]').getAttribute('data-handle')}` : `inside ${at.tagName}`;
+  return `outside ${at?.tagName}`;
+});
+const chosenIds = (page) => page.getByRole('application').evaluate((svg) => [...svg.querySelectorAll('.chosen[data-id]')].map((each) => each.getAttribute('data-id')));
+
+test('chromium: Tab chooses each object and then leaves the board for the chosen object\'s bar, never stopping on a link or a grip drawn inside it (D-39, §13 2.4.3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { elements: LINKED });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.card[data-id="c2"] text.title').waitFor({ timeout: 10_000 });
+  await canvas.focus();
+  const held = [];
+  for (let i = 0; i < 5; i += 1) {
+    await page.keyboard.press('Tab');
+    held.push(await holder(page));
+  }
+  assert.deepEqual(held, ['canvas', 'canvas', 'canvas', 'canvas', 'canvas'], 'Tab left the canvas before the last object');
+  assert.deepEqual(await chosenIds(page), ['n2'], 'Tab did not choose the objects in drawing order up to the last');
+  await page.keyboard.press('Tab');
+  assert.equal(await holder(page), 'bar', 'the Tab after the last object did not land in the chosen object\'s bar');
+  assert.deepEqual(await chosenIds(page), ['n2'], 'the last object is no longer chosen');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await holder(page), 'canvas');
+  assert.deepEqual(await chosenIds(page), ['n2'], 'Shift+Tab back changed the choice');
+  assert.deepEqual(failures, []);
+});
+
+for (const writable of [true, false]) {
+  test(`chromium: Enter on a chosen web link opens its address; Shift+F10 on a note lists the links in its words (D-39, ${writable ? 'a writer' : 'a reader'})`, async (t) => {
+    const browser = await sharedChromium(t);
+    const { page, context, failures } = await open(browser, { elements: LINKED, writable });
+    t.after(() => context.close());
+    const canvas = page.getByRole('application');
+    await canvas.locator('g.card[data-id="c2"] text.title').waitFor({ timeout: 10_000 });
+    // Opening a tab is answered by the walk: no request leaves for the address.
+    await context.route(/^https:\/\/example\.(org|com)\//u, (route) => route.fulfill({ body: 'away' }));
+    await canvas.focus();
+    for (let i = 0; i < 4; i += 1) await page.keyboard.press('Tab');
+    assert.deepEqual(await chosenIds(page).catch(() => []), [], 'a web link is drawn without an id');
+    const opened = context.waitForEvent('page', { timeout: 5_000 });
+    await page.keyboard.press('Enter');
+    assert.equal((await opened).url(), 'https://example.org/plan');
+    await page.bringToFront();
+    // The next object, the note whose words hold a link: its menu lists it.
+    await canvas.focus();
+    await page.keyboard.press('Tab');
+    assert.deepEqual(await chosenIds(page), ['n2']);
+    await page.keyboard.press('Shift+F10');
+    const menu = page.getByRole('menu');
+    await menu.waitFor({ timeout: 5_000 });
+    const row = menu.getByRole('menuitem', { name: 'Open example.com' });
+    await row.waitFor({ timeout: 5_000 });
+    if (!writable) assert.deepEqual(await menu.getByRole('menuitem').allInnerTexts().then((all) => all.map((each) => each.trim())), ['Open example.com'], 'a reader\'s menu holds more than the acts that look');
+    const second = context.waitForEvent('page', { timeout: 5_000 });
+    await row.click();
+    assert.equal((await second).url(), 'https://example.com/plan');
+    assert.deepEqual(failures, []);
+  });
+}
 
 test('chromium: Help and shortcuts lists the board\'s keys by where they act, from ? and from the corner (W-12)', async (t) => {
   const browser = await sharedChromium(t);

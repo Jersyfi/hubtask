@@ -44,7 +44,7 @@
     <text class="words laid" y={top + line.baseline} style:font-size={`${size}px`} style:fill={ink}>
       {#each line.runs as run, k (k)}
         {#if run.run.href && isLive}
-          <a href={run.run.href} target="_blank" rel="noopener noreferrer" onclick={follow}><title>{run.run.href}</title><tspan x={left + run.x} class="link" class:bold={run.run.bold} class:italic={run.run.italic} class:strike={run.run.strike}>{run.text}</tspan></a>
+          <a href={run.run.href} target="_blank" rel="noopener noreferrer" tabindex="-1" onclick={follow}><title>{run.run.href}</title><tspan x={left + run.x} class="link" class:bold={run.run.bold} class:italic={run.run.italic} class:strike={run.run.strike}>{run.text}</tspan></a>
         {:else}
           <tspan
             x={left + run.x + (run.run.chip ? CHIP_INSET * size : 0)}

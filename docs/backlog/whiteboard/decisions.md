@@ -3324,6 +3324,28 @@ links, which was not tested. How many links a note holds in practice, and so whe
 rows suffice, was not measured. In the trial the reader's Enter on a chosen entry card was not
 reached the same way in either run, so it is not established for a reader.
 
+**As J4 built it.** As planned. The quick handle that took the focus is the `g.quick` group itself
+in `HandleSet.svelte`, which now carries `tabindex="-1"` (the one design-system change of J4; its
+other groups were never reached by Tab). Three premises were short: the object's menu of a reader
+was held closed by `ObjectMenu.svelte` (`store.writable`) as well as by `openMenu`, both now open it
+where the reader's acts are not empty; the *Open* rows of a card and a file stood inside the writer's
+groups and are now one list, `openActs`, that a reader's menu is made of; and the store opens an
+address by `openAddress` (`window.open` with `noopener,noreferrer`) for Enter, the bar and the menu.
+A note's links are read by `wordLinks` (`runsOf`, each address once, five at most) and none is
+listed for words covered to this person. Tests: `keymap.test.ts` (Enter on a web link for a writer
+and a reader; the reader's Shift+F10, which asserted "a reader has no menu of acts" and now asserts
+the menu, a behaviour changed on purpose), `bars.test.ts`; `whiteboardkeys`: Tab chooses five
+objects in drawing order with the focus on the canvas, the sixth lands in the bar with the last
+object still chosen, Shift+Tab returns to the canvas with it chosen; Enter on the chosen web link
+opens its address and Shift+F10 on the note lists "Open example.com", which opens it, for a writer
+and a reader (a reader's menu holds only that row). On the build before all three failed: the
+sixth Tab landed on a link inside the board, and after the links were taken out on `g.quick`. The
+walk of `whiteboardcards` that tabbed to a card's link (a writer and a reader) asserted the removed
+Tab stop; it now asserts that twelve Tabs never stop on a link inside the board and that a press on
+the first card's link opens its entry while the second is chosen. `whiteboardkeys` 22 of 22,
+`whiteboardcards` 78 of 78, `whiteboardchoose` 27 of 27 and the design system's tests 330 of 330
+passed after it. A screen reader's list of links was not tried.
+
 ## D-40 With production limits, screens fail to open on their first load
 
 **Decision.** A refused page load is fixed in two parts together. The sync engine asks a read refused with 429 again by itself after the server's `Retry-After`, spread, up to six times, before a screen shows the refusal. A signed-in token's bucket takes a whole page load at once: a depth of a third of its minute (200 in multi mode, 2,000 in single mode), while addresses, sign-in, public forms and feeds keep 60. The sidebar's four reads per hub, the cause of the growth, become reads that do not grow with the workspace in a follow-up task of its own.

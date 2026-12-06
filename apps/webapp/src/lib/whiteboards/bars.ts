@@ -25,7 +25,7 @@ export const BARS: Record<BarKind, readonly BarItem[]> = {
   TABLE: ['table.head', 'text.size', 'table.row.add', 'table.col.add', '|', 'comment', 'lock', 'more'],
   IMAGE: ['picture.replace', 'picture.caption', '|', 'comment', 'lock', 'more'],
   FILE: ['file.open', 'file.caption', '|', 'comment', 'lock', 'more'],
-  LINK: ['link.address', '|', 'comment', 'lock', 'more'],
+  LINK: ['link.open', 'link.address', '|', 'comment', 'lock', 'more'],
   CARD: ['card.open', '|', 'comment', 'lock', 'more'],
   STROKE: ['colour', 'line.style', '|', 'comment', 'lock', 'more'],
   SEVERAL: ['several.count', 'colour', 'arrange.align', 'arrange.distribute', 'group', 'task.make', '|', 'comment', 'lock', 'more'],
@@ -41,7 +41,7 @@ export const VOTING: readonly BarItem[] = ['vote.give', 'vote.take'];
  */
 export const BUILT: ReadonlySet<BarItem> = new Set([
   'colour', 'text.size', 'text.bold', 'text.italic', 'text.list', 'text.align', 'shape.outline', 'shape.fill', 'line.style', 'connector.route', 'connector.head.start',
-  'connector.head.end', 'connector.label', 'task.make', 'file.open', 'link.address', 'card.open',
+  'connector.head.end', 'connector.label', 'task.make', 'file.open', 'link.open', 'link.address', 'card.open',
   'several.count', 'arrange.align', 'arrange.distribute', 'group', 'comment', 'lock', 'more', 'table.head', 'table.row.add', 'table.col.add',
 ]);
 

@@ -59,6 +59,7 @@ export type KeyAct =
   | { id: 'choose.all' }
   | { id: 'card.open' }
   | { id: 'file.open' }
+  | { id: 'link.open' }
   | { id: 'history.undo' }
   | { id: 'history.redo' }
   | { id: 'duplicate' }
@@ -121,7 +122,7 @@ function actOf(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: boolean } 
   if (key.shift && !mod && !key.alt && key.code === 'Digit1') return does({ id: 'view.fit' });
   if (key.shift && !mod && !key.alt && key.code === 'Digit2' && s.selected.length > 0) return does({ id: 'view.fit_chosen' });
   if ((key.key === 'F10' && key.shift && !mod && !key.alt) || key.key === 'ContextMenu') {
-    return s.isWritable && s.selected.length > 0 ? does({ id: 'menu.open' }) : undefined;
+    return s.selected.length > 0 ? does({ id: 'menu.open' }) : undefined;
   }
   const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const arrow = arrows[key.key];
@@ -131,6 +132,7 @@ function actOf(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: boolean } 
   }
   if (key.key === 'Enter' && s.chosen === 'CARD') return does({ id: 'card.open' });
   if (key.key === 'Enter' && s.chosen === 'FILE') return does({ id: 'file.open' });
+  if (key.key === 'Enter' && s.chosen === 'LINK') return does({ id: 'link.open' });
   if (!s.isWritable) {
     if (s.isLooking && command('z')) return does({ id: 'history.undo' });
     if (s.isLooking && (command('z', true) || command('y'))) return does({ id: 'history.redo' });

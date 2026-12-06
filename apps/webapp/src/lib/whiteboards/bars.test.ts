@@ -18,6 +18,7 @@ test('each kind\'s bar is §11.3\'s row, in its order, as far as its commands ar
   assert.deepEqual(barOf('TABLE', all), ['table.head', 'text.size', 'table.row.add', 'table.col.add', '|', 'comment', 'lock', 'more']);
   assert.deepEqual(barOf('SEVERAL', all), ['several.count', 'colour', 'arrange.align', 'arrange.distribute', 'group', 'task.make', '|', 'comment', 'lock', 'more']);
   assert.deepEqual(barOf('IMAGE', all), ['comment', 'lock', 'more'], 'a seam stands before nothing');
+  assert.deepEqual(barOf('LINK', all), ['link.open', 'link.address', '|', 'comment', 'lock', 'more'], '*Open* stands first in a web link\'s bar');
   for (const row of Object.values(BARS)) assert.equal(row.at(-1), 'more', 'a bar does not end with ⋯');
 });
 

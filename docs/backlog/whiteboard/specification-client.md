@@ -2218,7 +2218,7 @@ field outside it holds it, and when an act of *Insert* put something on it. A si
 | Space held | the board | the hand while held | kept |
 | Escape | the board | ends a gesture where it stands, closes the field, the select tool | kept, extended |
 | Tab / Shift+Tab | the board | walk the objects; past the ends, leave the board | kept |
-| Enter | a chosen object | edit its words; open a card or a file; a table's first cell; a connector's label | extended |
+| Enter | a chosen object | edit its words; open a card, a file or a web link; a table's first cell; a connector's label | extended |
 | Delete, Backspace | chosen objects | remove what is not locked | changed (W-10) |
 | Ctrl/⌘ A, C, X, V, D | the board | choose all, copy, cut, paste, duplicate | kept |
 | Ctrl/⌘ Z; Ctrl/⌘ Shift+Z, Ctrl/⌘ Y | the board | undo; redo | kept |
@@ -2230,7 +2230,7 @@ field outside it holds it, and when an act of *Insert* put something on it. A si
 | Ctrl/⌘ G; Ctrl/⌘ Shift+G | chosen objects | group; ungroup | new |
 | Ctrl/⌘ Shift+L | chosen objects | lock or unlock | new |
 | + ; − | a chosen object while a vote runs | give a vote; take one back (§10.2) | new; V votes today (`CANVAS:697`) |
-| Shift+F10, the context-menu key | a chosen object | the object's menu | new |
+| Shift+F10, the context-menu key | a chosen object | the object's menu; for a reader, a menu of its *Open* rows only | new |
 | Ctrl/⌘ F | the board | find on the board (§12.4) | new |
 | Enter; Shift+Enter; Escape | the find field | next hit; previous hit; close | new |
 | arrows; Shift+arrows; Tab, Shift+Tab; Enter; Delete, Backspace; Escape | a chosen table cell | next cell; a range; next and previous cell, Tab in the last cell adds a row; edit; clear the range; back to the table (§7.3) | new |
@@ -2420,7 +2420,7 @@ modules on at the container (the `/containers/{id}/modules` read the walks stub,
 | Criterion | How the board meets it | Proven by |
 |---|---|---|
 | 2.1.1 Keyboard | every act is a command with a key or an entry of the object's menu (§11.3–§11.4); objects walked by Tab; the selection box's equivalent is Ctrl/⌘ A and *Add to the choice…*; drawing by hand is the criterion's exception | `keymap.test.ts` (every command reachable); walk `whiteboardkeys` |
-| 2.4.3 Focus order | Tab walks objects in drawing order (kept); a dialog returns focus to its opener; one that put something on the board returns it to the board with that chosen (WAI-ARIA APG modal dialog, the work-flow exception); the field returns focus to the board with the object chosen | walk `whiteboardkeys` |
+| 2.4.3 Focus order | Tab walks objects in drawing order (kept); past the last object the focus goes to the chosen object's bar, for a reader to the next island; links drawn on the board are reached from their object (Enter, the object's menu), not by Tab; a dialog returns focus to its opener; one that put something on the board returns it to the board with that chosen (WAI-ARIA APG modal dialog, the work-flow exception); the field returns focus to the board with the object chosen | walk `whiteboardkeys` |
 | 2.4.7 Focus visible | the canvas's ring (`CANVAS:2600`); the chosen object's outline is drawn in `accent.primary` 2 px with an offset (a text's box too, L-11), distinct from the focus ring | walk measures the outline on a chosen text |
 | 2.4.11 Focus not obscured | when focus or choice moves to an object under an island, the bar, the pane or the dock, the view moves so its world box lies inside the room (§11.2) | walk: Tab to an object under the dock, its box lies inside the room |
 | 2.5.7 Dragging | move: arrows; resize: Alt+arrows; rotate: *Rotate by 90°* in the menu; connect: *Connect to…*; order: keys; column width: Alt+←/→ on a chosen cell; the frames' order: *Move up*, *Move down* and Alt+↑/↓ in the frames pane; pan: arrows, map; a frame's content: carried by keys too | `keymap.test.ts`; walk |

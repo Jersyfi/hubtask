@@ -61,6 +61,7 @@
     {#snippet mark()}<g transform={`translate(${e.x + e.width - 12 - glyph / 2} ${e.y + 14 + tile / 2})`} class="open-mark"><rect x={-glyph / 2 - 4} y={-glyph / 2 - 4} width={glyph + 8} height={glyph + 8} class="open-hit" /><DrawnIcon name="external-link" side="--fs-100" /></g>{/snippet}
     {#if isMarkLink}<a
       href={cardPath(e)}
+      tabindex="-1"
       onpointerdown={(event) => event.stopPropagation()}
       onclick={(event) => { event.preventDefault(); ctx.openCard(e); }}
       aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}
@@ -74,6 +75,7 @@
     <rect class="card-top" x={e.x} y={e.y} width={e.width} height="3" />
     {#if ctx.isInteractive !== false}<a
       href={cardPath(e)}
+      tabindex="-1"
       onpointerdown={(event) => event.stopPropagation()}
       onclick={(event) => { event.preventDefault(); ctx.openCard(e); }}
       aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}

@@ -8,7 +8,7 @@
  */
 
 import type { MenuItem } from '@hubtask/design-system/components';
-import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, TURNING, hasHead, isKnownKind, tableShape, type Align, type Element, type Order, type TreeDirection } from '@hubtask/whiteboard';
+import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, TURNING, hasHead, isKnownKind, linkHost, runsOf, tableShape, type Align, type Element, type Order, type TreeDirection } from '@hubtask/whiteboard';
 
 /** A route's glyph in the object's menu. */
 const ROUTE_GLYPHS = { STRAIGHT: 'move-up-right', ELBOW: 'corner-down-right', CURVED: 'spline' } as const;
@@ -59,10 +59,12 @@ export function coveredLeftOut(store: BoardStore): number {
  */
 /** `opening`: the menu's opening that draws them, so a waiting row keeps its place in it. */
 export function actsOf(store: BoardStore, opening?: object): MenuItem[] {
+  // A reader's menu holds only the acts that look.
+  if (!store.writable) return openActs(store);
   const reason = store.connectingReason;
   const acts = allActsOf(store, opening);
   // Before the live document arrives every act that would change the board says why it waits (§3).
-  return reason ? acts.map((item) => (LOOKS.has(item.id) ? item : { ...item, disabledReason: t(reason) })) : acts;
+  return reason ? acts.map((item) => (LOOKS.has(item.id) || item.id.startsWith('wordlink:') ? item : { ...item, disabledReason: t(reason) })) : acts;
 }
 
 /**
@@ -77,7 +79,30 @@ export function waitingOnce(acts: readonly MenuItem[], reason: string | undefine
 }
 
 /** The acts that change nothing on the board: they stay while the live document is awaited. */
-const LOOKS: ReadonlySet<string> = new Set(['copy', 'comment', 'add', 'open', 'file']);
+const LOOKS: ReadonlySet<string> = new Set(['copy', 'comment', 'add', 'open', 'file', 'link']);
+
+/** The most links of an object's words its menu lists, the first in reading order. */
+const WORD_LINKS_LISTED = 5;
+
+/** The addresses of the links in an object's words, each once, in reading order. */
+export function wordLinks(text: string | undefined): string[] {
+  const out: string[] = [];
+  for (const paragraph of runsOf(text ?? '')) for (const run of paragraph.runs) if (run.href && !out.includes(run.href)) out.push(run.href);
+  return out.slice(0, WORD_LINKS_LISTED);
+}
+
+/** The acts that only look: a card, a file or a web link opened, and the links in its words. */
+function openActs(store: BoardStore): MenuItem[] {
+  const { chosen } = store;
+  if (!chosen || store.selected.length !== 1) return [];
+  return [
+    ...(chosen.kind === 'CARD' && store.cardOf(chosen)?.available ? [{ id: 'open', label: cardKind(chosen) === 'ENTRY' ? t('app.whiteboards.card_open_entry') : t('app.whiteboards.card_open', { title: store.cardOf(chosen)?.title ?? '' }), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
+    ...(chosen.kind === 'FILE' ? [{ id: 'file', label: t('app.whiteboards.file_open_button'), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
+    ...(chosen.kind === 'LINK' && chosen.url ? [{ id: 'link', label: t('app.whiteboards.link_open_button'), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
+    // Covered words name no link to this person (§10.2).
+    ...(store.covered.has(chosen.id) ? [] : wordLinks(chosen.text).map((href, i) => ({ id: `wordlink:${i}`, label: t('app.whiteboards.words_link_open', { host: linkHost(href) }), icon: 'external-link' as const }))),
+  ];
+}
 
 function allActsOf(store: BoardStore, opening: object | undefined): MenuItem[] {
   const { chosen, byId } = store;
@@ -112,8 +137,7 @@ function allActsOf(store: BoardStore, opening: object | undefined): MenuItem[] {
     [
       ...(chosen && chosen.kind !== 'CARD' && chosen.kind !== 'STROKE' && chosen.kind !== 'LINK' && isKnown(chosen)
         ? [{ id: 'edit', label: t(chosen.kind === 'CONNECTOR' ? 'app.whiteboards.connector_label_edit' : 'app.whiteboards.edit_words'), icon: 'pencil' as const, shortcut: keys('edit') }] : []),
-      ...(chosen?.kind === 'CARD' && store.cardOf(chosen)?.available ? [{ id: 'open', label: cardKind(chosen) === 'ENTRY' ? t('app.whiteboards.card_open_entry') : t('app.whiteboards.card_open', { title: store.cardOf(chosen)?.title ?? '' }), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
-      ...(chosen?.kind === 'FILE' ? [{ id: 'file', label: t('app.whiteboards.file_open_button'), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
+      ...openActs(store),
       ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
       // The twenty outlines are pictures in the bar's popover (L-8): the menu opens it rather than listing them.
       ...(chosen?.kind === 'SHAPE' ? [{ id: 'outline', label: t('app.whiteboards.outline_pick'), icon: 'shapes' as const }] : []),
@@ -238,6 +262,8 @@ export function runAct(store: BoardStore, id: string): void {
   else if (id === 'edit' && one) store.edit(one.id);
   else if (id === 'open' && one) store.openCard(one);
   else if (id === 'file' && one) void store.openFile(one.media_id);
+  else if (id === 'link' && one?.url) store.openAddress(one.url);
+  else if (id.startsWith('wordlink:') && one) { const href = wordLinks(one.text)[Number(id.slice(9))]; if (href) store.openAddress(href); }
   else if (id === 'outline') store.asked = 'shape.outline';
   else if (id.startsWith('route:') && one) store.restyle({ route: id.slice(6) as Element['route'] });
   else if (id === 'sides.auto') store.restyle({ from_side: null, to_side: null });

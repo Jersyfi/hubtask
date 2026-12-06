@@ -20,7 +20,7 @@
     : t(kindCode(chosen?.kind ?? '')));
 </script>
 
-<ContextMenu {label} {items} point={store.menu?.at ?? { x: 0, y: 0 }} isByKeyboard={!!store.menu?.isByKeyboard} isOpen={!!store.menu && store.writable && store.selected.length > 0} {room}
+<ContextMenu {label} {items} point={store.menu?.at ?? { x: 0, y: 0 }} isByKeyboard={!!store.menu?.isByKeyboard} isOpen={!!store.menu && (store.writable || items.length > 0) && store.selected.length > 0} {room}
   onselect={(id) => runAct(store, id)} onClose={() => (store.menu = undefined)} />
 
 <style>

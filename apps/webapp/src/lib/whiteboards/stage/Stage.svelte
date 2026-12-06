@@ -48,6 +48,7 @@
   import type { CommandEffect, PointerInfo, Step, World } from '../tools/types.ts';
   import BoardSvg from './BoardSvg.svelte';
   import { cardOfPaste, webLinksOfPaste } from '../cards.ts';
+  import { actsOf } from '../objectacts.ts';
   import { Layouts, measurer } from './measure.ts';
   import { drawnTable, type RenderContext } from './render/context.ts';
 
@@ -328,7 +329,8 @@
   /** The object's menu at a point of the window: at the pointer, or at the chosen object's top end corner. */
   function openMenu(at: Point, target?: string, isByKeyboard = false) {
     if (target && !store.selected.includes(target)) store.choose([target]);
-    if (store.selected.length === 0 || !store.writable) return;
+    // A reader's menu holds the acts that look; one with none opens nothing.
+    if (store.selected.length === 0 || (!store.writable && actsOf(store).length === 0)) return;
     store.menu = { at, isByKeyboard };
   }
 
@@ -364,6 +366,8 @@
     if (presenting.isOn) return;
     // A link holding the focus - a card's key or open mark - follows itself on Enter, not the board's choice.
     if (event.key === 'Enter' && event.target instanceof Element && event.target.closest('a[href]')) return;
+    // Tab from an element inside the canvas is the browser's: only the canvas walks its objects.
+    if (event.key === 'Tab' && event.target !== store.parts.surface) return;
     const cells = store.editing ? undefined : store.chosenCells;
     const asCell = cells ? cellKeyAct({ key: event.key, code: event.code, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey }, store.writable && !store.isConnecting) : undefined;
     if (cells && asCell) {
@@ -403,6 +407,7 @@
         break;
       case 'card.open': if (chosen) store.openCard(chosen); break;
       case 'file.open': if (chosen) void store.openFile(chosen.media_id); break;
+      case 'link.open': if (chosen?.url) store.openAddress(chosen.url); break;
       case 'history.undo': store.undo(); break;
       case 'history.redo': store.redo(); break;
       case 'duplicate': store.duplicate(); break;
