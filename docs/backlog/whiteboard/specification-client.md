@@ -970,11 +970,12 @@ width; the height follows the layout.
   the whole field into it (a note locked meanwhile refuses, and the warning stays); back with other
   words, "The note you were writing in is back, with other words." with *Put mine beside it*, which
   puts the whole field into a new object of the same kind beside it and says "Your words stand in a
-  new note beside it.". No one's words are cut or joined. What is put is chosen and brought into
-  view. Each field's words have their own warning; it holds the only copy of the words, so it has no
-  end of its own: it goes when it is answered, when the object holds the words, or when the board is
-  left, and dismissed it says "Your words were discarded.". A frame's name or another kind's words
-  are not offered back: the board says they were not kept.
+  new note beside it.". No one's words are cut or joined. What is put is chosen; the object put back
+  and the new one beside are brought into view where they would lie outside it. Each field's words
+  have their own warning; it holds the only copy of the words, so it has no end of its own: it goes
+  when it is answered, when the object holds the words, or when the board is left, and dismissed it
+  says "Your words were discarded.". A frame's name or another kind's words are not offered back:
+  the board says they were not kept.
 
 ### 4.6 The export draws the same lines
 

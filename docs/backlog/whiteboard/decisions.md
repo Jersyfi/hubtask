@@ -2231,7 +2231,9 @@ goes somewhere whole (`editgone.ts`, `offerState`, `putBackOf`). Only the kinds 
 their content - a note, a shape, a text - are offered back, each warning naming its kind:
 
 - Gone: "The object you were writing in is no longer on the board." with *Put back*, which puts
-  the object as it was, with the whole field as its words, under a fresh id, as one step.
+  the object as it was, with the whole field as its words, under a fresh id, as one step. It is not
+  restored exactly: the person who typed becomes its maker, it lies on top of the others, and in
+  private mode it is covered as theirs.
 - Back with the words it left with, as stored or as read, or empty: "The note you were writing in
   is back, without your words." with *Add my words*, which writes the whole field into it as one
   step. Locked meanwhile, it takes none: the board says "Locked: unlock it first to change it." and
@@ -2261,9 +2263,10 @@ untouched, both saved, the new note in view - it failed without the reveal), two
 turn, a dismissal, and a frame. The walk of words passing the bound together with the other's
 was deleted with the behaviour.
 
-*Open:* words past 2,000 characters cannot stand in any object: only an object that held more
-already lets a field reach them, and they are refused with "Your words pass 2,000 characters, so
-they cannot be put on the whiteboard." while the warning stays, with no fix to offer.
+*Open:* words past 2,000 characters are refused where they are longer than the words they replace or
+go into a new object: only an object that held more already lets a field reach them, and they are
+refused with "Your words pass 2,000 characters, so they cannot be put on the whiteboard." while the
+warning stays, with no fix to offer.
 
 ## D-29 A board with an object from a newer Hubtask says "Saving failed" for ever
 
