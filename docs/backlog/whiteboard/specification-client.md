@@ -804,7 +804,9 @@ more people opening at once than that, an answer can be lost, and the device is 
 renewal, about 15 seconds later. Since J3 (D-22) the island of who is here, its accessible list, its
 count and the vote's count of writers list people, one per account however many tabs or devices
 they have, one's own other tabs left out (`peopleOf`, `peers.ts`); a state without an account is a
-person of its own. *Follow* follows a person to the view that presents, else the one this device
+person of its own. One's own other tabs draw no pointer and are not said to present, yet their
+*Bring everyone to me* brings this tab, a start of presenting there is followed, with its trail,
+and the follow bar says "This screen follows your other one" (`othersOf`, `presentingStarts`). *Follow* follows a person to the view that presents, else the one this device
 last saw move; the name, when it arrives after the live document, is sent with the account. A
 version brought back (UC-CNV-06 check 3) is told to the others once, as a *Reveal* is (§10.6):
 the restorer raises `restore.seq`, and each device that saw that writer before says "{name} brought
@@ -960,7 +962,9 @@ width; the height follows the layout.
   person's removal - closes the field; where its words differ from what the object stored, a
   warning says "The object you were writing in is no longer on the board." with *Put back*, which
   puts the object as it was with those words under a fresh id, as one step (D-28,
-  `editgone.ts`).
+  `editgone.ts`). Once the object is back without those words, the warning says "The note you
+  were writing in is back, without your words." with *Add my words*, which writes them into it,
+  after any words written there meanwhile. Leaving the board closes the warning.
 
 ### 4.6 The export draws the same lines
 
