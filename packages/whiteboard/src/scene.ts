@@ -258,15 +258,18 @@ export class BoardHistory {
     this.#manager = manager;
   }
 
+  /** Whether a step is there whose undo changes the board: Ctrl+Z goes past those that would not. */
   get canUndo(): boolean {
-    return this.#manager.canUndo();
+    const stack = this.#manager.undoStack;
+    for (let at = stack.length - 1; at >= 0; at -= 1) if (this.#changes(stack[at]!)) return true;
+    return false;
   }
 
   get canRedo(): boolean {
     return this.#manager.canRedo();
   }
 
-  /** Answers whether there was a step to undo. */
+  /** Answers whether a step changed the board; one that changes nothing is passed and dropped. */
   undo(): boolean {
     return this.#manager.undo() !== null;
   }
@@ -297,15 +300,50 @@ export class BoardHistory {
 
   /**
    * Undoes the one step, wherever it stands, and keeps the later ones: it is moved to the top and
-   * undone. Answers false when it is no longer there to undo.
+   * undone. Answers false when it is no longer there to undo or would change nothing, and is then
+   * dropped - undone from the top, the manager would go on to an older step in its place.
    */
   undoStep(step: HistoryStep): boolean {
     const stack = this.#manager.undoStack;
     const at = stack.indexOf(step as never);
     if (at < 0) return false;
     stack.splice(at, 1);
+    if (!this.#changes(step as unknown as Y.UndoManager['undoStack'][number])) return false;
     stack.push(step as never);
     return this.#manager.undo() !== null;
+  }
+
+  /**
+   * Whether undoing the step would change the document, read without changing it: one of its
+   * insertions still stands, or one of its deletions has a parent that stands to put it back in.
+   * The manager's own test, less a remote overwrite of the same key, which it also leaves alone.
+   */
+  #changes(step: Y.UndoManager['undoStack'][number]): boolean {
+    const store = this.#manager.doc.store;
+    const any = (set: typeof step.insertions, holds: (item: Y.Item) => boolean): boolean => {
+      for (const [client, ranges] of set.clients) {
+        const structs = store.clients.get(client);
+        if (!structs) continue;
+        for (const { clock, len } of ranges) {
+          for (let at = Y.findIndexSS(structs, clock); at < structs.length && structs[at]!.id.clock < clock + len; at += 1) {
+            const struct = structs[at];
+            if (struct instanceof Y.Item && holds(struct)) return true;
+          }
+        }
+      }
+      return false;
+    };
+    const stands = (item: Y.Item): boolean => {
+      let current: Y.Item | Y.GC = item;
+      while (current instanceof Y.Item && current.redone !== null) current = Y.getItem(store, current.redone);
+      return current instanceof Y.Item && !current.deleted;
+    };
+    return any(step.insertions, stands) || any(step.deletions, (item) => {
+      if (!item.deleted || Y.isDeleted(step.insertions, item.id)) return false;
+      if (item.redone !== null) return true;
+      const parent = (item.parent as Y.AbstractType<unknown>)._item;
+      return parent === null || !parent.deleted || parent.redone !== null;
+    });
   }
 
   /** Ends the step being captured, so the next change is a step of its own. */

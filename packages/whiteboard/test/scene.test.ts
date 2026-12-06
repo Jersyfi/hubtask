@@ -160,6 +160,109 @@ test('a step undone by name goes alone, later steps stay, and redo brings both b
   assert.equal(anna.get('mine')?.text, 'typed words');
 });
 
+// After a message's Undo, a later step that only touched what it took away changes nothing:
+// Undo is not offered for it, and Redo still brings the later change back with the put.
+test('a later step on what a step undone by name took away offers no undo, and redo brings it back', () => {
+  const board = new Board(new Y.Doc());
+  const history = board.history();
+  const before = history.size;
+  board.add(sticky('A'));
+  history.stopCapturing();
+  const put = history.mark(before);
+  assert.ok(put);
+  board.update('A', { text: 'edited' });
+  history.stopCapturing();
+
+  assert.equal(history.undoStep(put), true);
+  assert.deepEqual(board.elements(), []);
+  assert.equal(history.canUndo, false, 'Undo is not offered where Ctrl+Z would change nothing');
+  assert.equal(history.undo(), false);
+  assert.equal(history.redo(), true);
+  assert.equal(board.get('A')?.text, 'edited', 'the words come back with the put');
+});
+
+test('Ctrl+Z after a message\'s Undo goes past a step that changes nothing to the one that does', () => {
+  const board = new Board(new Y.Doc());
+  const history = board.history();
+  board.add(sticky('X'));
+  history.stopCapturing();
+  const before = history.size;
+  board.add(sticky('A'));
+  history.stopCapturing();
+  const put = history.mark(before);
+  assert.ok(put);
+  board.update('A', { text: 'edited' });
+  history.stopCapturing();
+
+  history.undoStep(put);
+  assert.equal(history.canUndo, true, 'the older step still changes something');
+  assert.equal(history.undo(), true);
+  assert.deepEqual(board.elements(), []);
+  assert.equal(history.canUndo, false);
+  assert.equal(history.redo(), true);
+  assert.equal(history.redo(), true);
+  assert.deepEqual(board.elements().map((e) => `${e.id}:${e.text}`).sort(), ['A:edited', 'X:X']);
+});
+
+test('an import undone by name after a move offers no undo, and redo brings the move back', () => {
+  const board = new Board(new Y.Doc());
+  const history = board.history();
+  const before = history.size;
+  board.addAll(Array.from({ length: 17 }, (_, i) => sticky(`i${i}`, i * 10)));
+  history.stopCapturing();
+  const put = history.mark(before);
+  assert.ok(put);
+  board.move(['i3'], 500, 0);
+  history.stopCapturing();
+
+  history.undoStep(put);
+  assert.equal(board.elements().length, 0);
+  assert.equal(history.canUndo, false);
+  assert.equal(history.redo(), true);
+  assert.equal(board.elements().length, 17);
+  assert.equal(board.get('i3')?.x, 530, 'the move comes back with the put');
+});
+
+test('a step undone by name keeps another\'s words on its objects for redo, and the later step stays undoable', () => {
+  const [anna, bert] = pair();
+  const history = anna.history();
+  const before = history.size;
+  anna.add(sticky('A'));
+  anna.add(sticky('B', 300));
+  history.stopCapturing();
+  const put = history.mark(before);
+  assert.ok(put);
+  bert.update('A', { text: 'Bert wrote' });
+  anna.add(sticky('C', 600));
+  history.stopCapturing();
+
+  history.undoStep(put);
+  assert.deepEqual(bert.elements().map((e) => e.id), ['C']);
+  assert.equal(history.canUndo, true);
+  assert.equal(history.undo(), true);
+  assert.deepEqual(anna.elements(), []);
+  assert.equal(history.redo(), true);
+  assert.equal(history.redo(), true);
+  assert.deepEqual(bert.elements().map((e) => `${e.id}:${e.text}`).sort(), ['A:Bert wrote', 'B:B', 'C:C']);
+});
+
+test('a step undone by name that another took away already undoes nothing older', () => {
+  const [anna, bert] = pair();
+  const history = anna.history();
+  anna.add(sticky('older'));
+  history.stopCapturing();
+  const before = history.size;
+  anna.add(sticky('A'));
+  history.stopCapturing();
+  const put = history.mark(before);
+  assert.ok(put);
+  bert.remove(['A']);
+
+  assert.equal(history.undoStep(put), false);
+  assert.deepEqual(anna.elements().map((e) => e.id), ['older'], 'the older step is not taken back in its place');
+  assert.equal(history.holds(put), false);
+});
+
 test('an act that added no step is marked as none, so no message names an older one', () => {
   const board = new Board(new Y.Doc());
   const history = board.history();
