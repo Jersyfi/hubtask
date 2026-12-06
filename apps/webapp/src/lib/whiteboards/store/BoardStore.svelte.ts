@@ -447,7 +447,7 @@ export class BoardStore {
   backlinks = $state<WhiteboardBacklinkList['data'] | undefined>(undefined);
 
   /** The elements the screen's parts are placed by or hand the focus to. */
-  parts = $state<{ surface?: SVGSVGElement; tools: HTMLElement | null; zoombar: HTMLElement | null; editor?: HTMLElement }>({ tools: null, zoombar: null });
+  parts = $state<{ surface?: SVGSVGElement; tools: HTMLElement | null; zoombar: HTMLElement | null; editor?: HTMLElement; held?: HTMLElement }>({ tools: null, zoombar: null });
   /** What a layout measures with: the screen's measurer, which the export shares (§4.2). */
   readonly #measure: Measurer;
   /** Rises when a chip's name may have changed: the resolved entries came. */
@@ -882,7 +882,7 @@ export class BoardStore {
     this.choose([object.id]);
     const room = this.room();
     const surface = this.parts.surface?.getBoundingClientRect();
-    const note = document.querySelector<HTMLElement>('[data-board-held]')?.getBoundingClientRect();
+    const note = this.parts.held?.getBoundingClientRect();
     if (surface && note && note.height > 0) room.top = Math.max(room.top, note.bottom - surface.top);
     this.view = fitShown(this.view, box(object), room);
   }

@@ -40,7 +40,7 @@
       <!-- Both statuses stand mounted, empty and unseen, and take their sentence when it comes: a status
            inserted with its words already set is not read by every screen reader (D-29, D-30). -->
       <div class="note" class:unsaid={!waits} data-board-wait-region data-board-waits={waits ? '' : undefined}><Banner tone="info">{waits ?? ''}</Banner></div>
-      <div class="note" class:unsaid={!held} data-board-held-region data-board-held={held ? '' : undefined}>
+      <div class="note" class:unsaid={!held} data-board-held-region data-board-held={held ? '' : undefined} bind:this={store.parts.held}>
         <Banner tone="info">
           <!-- One state, at most two short sentences: a newer writer saves; else a newer build to reload; else the wait (D-29). -->
           {#if held}{store.heldSaver ? t('app.whiteboards.held_by_newer_saving', { name: store.heldSaver }) : isDue ? t('app.whiteboards.held_by_newer_reload') : t('app.whiteboards.held_by_newer')}{/if}
