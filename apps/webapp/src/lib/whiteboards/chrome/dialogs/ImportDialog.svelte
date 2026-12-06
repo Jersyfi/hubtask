@@ -55,6 +55,7 @@
         const tooMany = tooManyOf(error);
         return {
           text: rendered.message,
+          problem: rendered,
           canRetry: RETRIED.has(e.detailCode ?? '') || (e.kind !== undefined && e.kind !== 'problem') || (e.status ?? 0) >= 500,
           ...(tooMany ? { tooMany } : {}),
           ...(isTableTooLarge(error) ? { asNotes: true } : {}),
@@ -187,7 +188,7 @@
             <ViewSwitcher label={t('app.whiteboards.import_target')} views={targets} selected={shown.target} onselect={(id) => flow.target(id as 'this' | 'new')} />
             {#if shown.target === 'new'}<span class="quiet">{t('app.whiteboards.import_target_new_where', { hub: containers.find(store.board.hub_id)?.name ?? '', title: titleOf(conversion.title, shown.file?.name ?? '') })}</span>{/if}</div>
           {#if overflowWords}<FailureNote problem={`${overflowWords} ${t('app.whiteboards.import_nothing_cut')}`} />{/if}
-          {#if shown.failure}<FailureNote problem={shown.failure.text} />{/if}
+          {#if shown.failure}<FailureNote problem={shown.failure.problem ?? shown.failure.text} />{/if}
         </div>
         <ImportReport {report} />
       </div>
@@ -196,7 +197,7 @@
       <p class="quiet">{t('app.whiteboards.import_too_big_hint')}</p>
     {:else if shown.step === 'failed' && shown.failure}
       <p class="name" dir="auto">{t('app.whiteboards.import_failed', { name: shown.file?.name ?? '' })}</p>
-      <FailureNote problem={shown.failure.text} />
+      <FailureNote problem={shown.failure.problem ?? shown.failure.text} />
     {/if}
     {#if shown.step !== 'source'}
       <!-- A full-screen dialog has no foot (below `medium`): the way back of the step stands here,

@@ -14,6 +14,7 @@ import type { WhiteboardConversion, WhiteboardReportRow } from '@hubtask/sync-en
 
 import { placeCarried } from '../../data/whiteboards.ts';
 import { PICTURE_TYPES } from '../media/place.ts';
+import type { RenderedProblem } from '../../problem.ts';
 
 export type Step = 'source' | 'file' | 'converting' | 'preview' | 'failed';
 export type ValuesAs = 'TABLE' | 'NOTE_PER_ROW' | 'NOTE_PER_CELL';
@@ -46,8 +47,16 @@ export const isValues = (format: string | undefined) => format === 'CSV' || form
 /**
  * A failure as the dialog says it; `tooMany` where the file makes more objects than a board holds,
  * `asNotes` where its values make a table past a table's bounds and can be read as notes instead.
+ * `problem` is the server's refusal rendered, whose reference folds behind *Details for support*
+ * (user-experience.md §5.8); the flow's own refusals are `text` alone.
  */
-export interface Failure { text: string; canRetry: boolean; tooMany?: { found: number; room: number }; asNotes?: boolean }
+export interface Failure {
+  text: string;
+  canRetry: boolean;
+  tooMany?: { found: number; room: number };
+  asNotes?: boolean;
+  problem?: Pick<RenderedProblem, 'message' | 'sentence' | 'code' | 'reference' | 'requestId'>;
+}
 
 /** Whether a refusal is of values past a table's bounds, which one note per row reads (`specification.md` §6.4.8). */
 export const isTableTooLarge = (error: unknown) => (error as { detailCode?: string } | undefined)?.detailCode === 'whiteboards.convert_table_too_large';

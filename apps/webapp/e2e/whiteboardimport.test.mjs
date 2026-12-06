@@ -78,7 +78,7 @@ const TABLE = {
   elements: [{ id: 'cv1', kind: 'TABLE', x: 0, y: 0, width: 320, height: 120, rows: 2, cols: 2, cells: [['name', 'votes'], ['Retro', '3']], col_widths: [160, 160], head: true }],
   counts: [{ kind: 'TABLE', count: 1 }], report: { approximated: [], left_out: [] },
 };
-const problem = (status, code, params = {}) => ({ status, contentType: 'application/problem+json', body: JSON.stringify({ status, code: status === 503 ? 'dependency_unavailable' : 'validation_failed', detail_code: code, params }) });
+const problem = (status, code, params = {}, requestId) => ({ status, contentType: 'application/problem+json', body: JSON.stringify({ status, code: status === 503 ? 'dependency_unavailable' : 'validation_failed', detail_code: code, params, ...(requestId ? { request_id: requestId } : {}) }) });
 /** The server's answer while every reading slot stays taken (`ConvertWhiteboardFile.slot`). */
 const BUSY = problem(503, 'whiteboards.convert_busy', { retry_after_seconds: '5' });
 /** What the server answers for an Excalidraw drawing with one picture: the IMAGE names its stored upload. */
@@ -423,13 +423,14 @@ test('chromium: values are read again as one note per row from the same upload',
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a busy server is said with Try again, which reads the upload again; a refusal is said in the board\'s words', async (t) => {
+test('chromium: a busy server is said with Try again, which reads the upload again; a refusal is said in the board\'s words, its reference folded', async (t) => {
   const server = serverOf({
     'flow.drawio': [BUSY, DRAWIO],
-    'doctype.opml': [problem(422, 'whiteboards.convert_file_unsafe')],
+    'doctype.opml': [problem(422, 'whiteboards.convert_file_unsafe', {}, 'req-unsafe-1')],
   });
   const { page, context, failures } = await open(await sharedChromium(t), { server });
   t.after(() => context.close());
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
   const dialog = await openImport(page);
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
   await dialog.locator('[data-board-import="failed"]').waitFor({ timeout: 10_000 });
@@ -444,8 +445,21 @@ test('chromium: a busy server is said with Try again, which reads the upload aga
   await dialog.locator('[data-board-import="failed"]').waitFor({ timeout: 10_000 });
   assert.match(await dialog.textContent(), /doctype\.opml could not be brought in.*declares a document type or entities/u);
   assert.equal(await dialog.getByRole('button', { name: 'Try again' }).count(), 0);
+  // The person's own file refused: the sentence says what to do, the reference is behind the fold
+  // (decisions.md D-11, user-experience.md §5.8) and in Help's details.
+  const unsafe = dialog.locator('[data-board-import="failed"]');
+  assert.doesNotMatch(await unsafe.innerText(), /Referen[cz]|req-unsafe-1/u);
+  await unsafe.getByRole('button', { name: 'Details for support' }).click();
+  assert.match(await unsafe.getByRole('region', { name: 'Details for support' }).innerText(), /req-unsafe-1/u);
   await dialog.getByRole('button', { name: 'Choose another file' }).click();
   await dialog.getByRole('button', { name: 'Choose a file' }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.getByRole('button', { name: 'Help' }).first().click();
+  const help = page.getByRole('dialog', { name: 'Help and shortcuts' });
+  await help.getByRole('button', { name: 'Copy details' }).click();
+  await page.getByText('Details copied').first().waitFor({ timeout: 5_000 });
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^References: .*req-unsafe-1/mu);
   assert.deepEqual(failures, []);
 });
 
