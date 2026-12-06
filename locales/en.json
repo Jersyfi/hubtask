@@ -12692,6 +12692,7 @@
   "app.whiteboards.export_save_png": "Save as PNG",
   "app.whiteboards.export_saving": "Exporting …",
   "app.whiteboards.export_copied": "The picture is on the clipboard.",
+  "app.whiteboards.export_copied_covered": "The picture is on the clipboard. Covered notes of others show without their words; copy again after Reveal to include them.",
   "app.whiteboards.export_copy_failed": "The picture could not be copied to the clipboard.",
   "app.whiteboards.export_pictures_unread": "{kind, select, page {{count, plural, one {# file could not be read:} other {# files could not be read:}}} other {{count, plural, one {# picture could not be included:} other {# pictures could not be included:}}}}",
   "app.whiteboards.export_pictures_unread_names": "{names}. {kind, select, page {{count, plural, one {Its card stands without its first page.} other {Their cards stand without their first pages.}}} other {{count, plural, one {Its place and name stand where it was.} other {Their places and names stand where they were.}}}}",

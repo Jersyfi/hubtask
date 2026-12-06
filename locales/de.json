@@ -12692,6 +12692,7 @@
   "app.whiteboards.export_save_png": "Als PNG speichern",
   "app.whiteboards.export_saving": "Wird exportiert …",
   "app.whiteboards.export_copied": "Das Bild liegt in der Zwischenablage.",
+  "app.whiteboards.export_copied_covered": "Das Bild liegt in der Zwischenablage. Verdeckte Notizen anderer erscheinen ohne ihre Worte; nach dem Aufdecken erneut kopieren, um sie mitzunehmen.",
   "app.whiteboards.export_copy_failed": "Das Bild konnte nicht in die Zwischenablage kopiert werden.",
   "app.whiteboards.export_pictures_unread": "{kind, select, page {{count, plural, one {# Datei konnte nicht gelesen werden:} other {# Dateien konnten nicht gelesen werden:}}} other {{count, plural, one {# Bild konnte nicht mitgenommen werden:} other {# Bilder konnten nicht mitgenommen werden:}}}}",
   "app.whiteboards.export_pictures_unread_names": "{names}. {kind, select, page {{count, plural, one {Ihre Karte steht ohne ihre erste Seite.} other {Ihre Karten stehen ohne ihre ersten Seiten.}}} other {{count, plural, one {An seiner Stelle stehen sein Platz und sein Name.} other {An ihrer Stelle stehen ihr Platz und ihr Name.}}}}",

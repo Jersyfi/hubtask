@@ -488,7 +488,8 @@ test('chromium: copy as picture puts the board as a PNG on the clipboard and cha
 test('chromium: copy as picture says that another person\'s covered note shows without its words, and says nothing of one\'s own (D-24)', async (t) => {
   const browser = await sharedChromium(t);
   const covered = (by) => ({ id: 'nc', kind: 'STICKY', x: 520, y: 400, width: 200, height: 160, text: 'Geheim', color_token: 'green', covered_by: by });
-  const sentence = 'Covered notes of others show without their words. Export again after Reveal to include them.';
+  const sentence = 'The picture is on the clipboard. Covered notes of others show without their words; copy again after Reveal to include them.';
+  const announced = (page) => page.locator('.announcement[role="status"]');
   const copy = async (by) => {
     const opened = await open(browser, { elements: [...ELEMENTS, covered(by)] });
     await opened.context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
@@ -498,11 +499,13 @@ test('chromium: copy as picture says that another person\'s covered note shows w
     return opened;
   };
 
-  // Another person's note: the sentence follows the copy, and stands in the place of "The picture
-  // is on the clipboard.", as a plain message replaces the plain one before it.
+  // Another person's note: one message confirms the copy and says what covering does to it, shown
+  // and heard whole.
   const other = await copy(OTHER.id);
   t.after(() => other.context.close());
-  await other.page.getByText(sentence).first().waitFor();
+  await other.page.locator('.toast', { hasText: sentence }).waitFor();
+  await announced(other.page).getByText(sentence, { exact: true }).waitFor();
+  assert.equal(await other.page.locator('.toast', { hasText: 'Export again after Reveal' }).count(), 0, 'the export\'s sentence was said for a copy');
   const types = await other.page.evaluate(async () => (await navigator.clipboard.read())[0].types);
   assert.deepEqual(types, ['image/png'], 'the picture is not on the clipboard');
   assert.deepEqual(other.failures, []);
@@ -510,8 +513,7 @@ test('chromium: copy as picture says that another person\'s covered note shows w
   // One's own covered note shows its words to oneself: the copy says nothing of it.
   const own = await copy(ACCOUNT.id);
   t.after(() => own.context.close());
-  await own.page.getByText('The picture is on the clipboard.').first().waitFor();
-  // Both would be raised in the same turn, once the clipboard took the picture.
+  await announced(own.page).getByText('The picture is on the clipboard.', { exact: true }).waitFor();
   assert.equal(await own.page.getByText(sentence).count(), 0, 'one\'s own covered note was said to show without its words');
   assert.deepEqual(own.failures, []);
 });

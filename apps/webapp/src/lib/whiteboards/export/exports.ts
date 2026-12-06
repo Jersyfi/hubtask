@@ -481,8 +481,8 @@ export function copyPicture(store: BoardStore, choice: Choice, onLeft: (left: Le
     return;
   }
   navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(async () => {
-    toast.show({ text: t('app.whiteboards.export_copied') });
-    tellShown(store, part, false);
+    // One message: a second one said in the same turn would take the confirmation's place.
+    toast.show({ text: t(part.some((e) => store.covered.has(e.id)) ? 'app.whiteboards.export_copied_covered' : 'app.whiteboards.export_copied') });
     onLeft(said(store, await read, 'app.whiteboards.export_pictures_unread', (await drawn).isFaceless));
   }, refused);
 }
