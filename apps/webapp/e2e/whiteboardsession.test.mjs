@@ -1243,6 +1243,36 @@ test('chromium: words offered back are offered on their board only: leaving it c
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: two notes removed in turn while typed in keep two warnings, and each puts its own words back (D-28)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
+  t.after(() => close(people));
+  const [remover, writer] = people.map(({ page }) => page);
+  const gone = writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' });
+  for (const [id, typed] of [['s2', ' before Friday'], ['s3', ' twice a week']]) {
+    await chooseNote(writer, id);
+    await writer.keyboard.press('Enter');
+    await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+    await writer.keyboard.press('End');
+    await writer.keyboard.type(typed);
+    await chooseNote(remover, id);
+    await remover.keyboard.press('Delete');
+    await writer.getByRole('application').locator(`g.object[data-id=${id}]`).waitFor({ state: 'detached', timeout: 10_000 });
+  }
+  await gone.nth(1).waitFor({ timeout: 5_000 });
+  assert.equal(await gone.count(), 2, 'the second removal took the first one\'s words with it');
+  await gone.first().getByRole('button', { name: 'Put back' }).click();
+  await writer.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 5_000 });
+  assert.equal(await gone.count(), 1, 'the answered warning stands, or the other one went with it');
+  await gone.first().getByRole('button', { name: 'Put back' }).click();
+  for (const page of [writer, remover]) {
+    await page.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 10_000 });
+    await page.getByRole('application').getByText('Short standups twice a week').waitFor({ timeout: 10_000 });
+  }
+  assert.equal(await gone.count(), 0);
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: Put back while a version is looked at changes nothing, keeps the warning and says to go back to now (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const version = (seq, elements, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });

@@ -237,8 +237,11 @@ export class BoardStore {
   onRestored: ((at: string) => void) | undefined;
   /** The object written in, as it was when its field opened: offered back with the field's words if it leaves the board (D-28). */
   #editedKept: Element | undefined;
-  /** Words offered back, the warning that offers them and what it says: it goes once the object is back with them (D-28). */
-  #goneOffer: { offer: Offer; said: ToastHandle; state: OfferState } | undefined;
+  /**
+   * Words offered back by the object's id, each with the warning that offers them and what it says:
+   * one goes once its object holds them, and never takes another's words with it (D-28).
+   */
+  #wordsOffered = new Map<string, { offer: Offer; said: ToastHandle; state: OfferState }>();
   /**
    * With `editing` a table: the cell whose words stand in the field (§7.3), by its row's and its
    * column's ids, so a row another person puts in or takes out meanwhile moves it with its words.
@@ -713,8 +716,8 @@ export class BoardStore {
       this.connection = undefined;
       this.#leaveLooking();
       this.scene.destroy();
-      // Words offered back belong to this board: its warning does not outlive it.
-      this.#closeOffer();
+      // Words offered back belong to this board: their warnings do not outlive it.
+      for (const id of [...this.#wordsOffered.keys()]) this.#closeOffer(id);
       this.#isLeft = true;
       this.#closeResolveFailed();
     };
@@ -813,10 +816,9 @@ export class BoardStore {
     this.#placesToIds();
     if (this.editingRef || this.tableMenu) this.#keepCells();
     if (this.editing && !this.editingRef && !this.model.get(this.editing)) this.#editingGone();
-    if (this.#goneOffer) {
-      const { offer, state } = this.#goneOffer;
-      const now = offerState(offer, this.model.get(offer.kept.id));
-      if (!now) this.#closeOffer();
+    for (const [id, { offer, state }] of [...this.#wordsOffered]) {
+      const now = offerState(offer, this.model.get(id));
+      if (!now) this.#closeOffer(id);
       else if (now !== state) this.#offerBack(offer, now);
     }
     if (this.heldByNewer?.id !== undefined && !this.model.get(this.heldByNewer.id)) { this.heldByNewer = undefined; this.heldSaver = undefined; }
@@ -1830,7 +1832,7 @@ export class BoardStore {
    * beside a refusal, it is not said again: the refusal is the news.
    */
   #offerBack(offer: Offer, state: OfferState, isUnsaid = false): void {
-    this.#closeOffer();
+    this.#closeOffer(offer.kept.id);
     const run = () => this.#putBack(offer);
     const { kind } = offer.kept;
     const [text, label] = state === 'gone'
@@ -1839,12 +1841,12 @@ export class BoardStore {
         ? [t(backCode(kind)), t('app.whiteboards.editing_add_words')]
         : [t(changedCode(kind)), t('app.whiteboards.editing_put_beside')];
     const said = toast.show({ text, tone: 'warning', isUnsaid, isLasting: true, action: { label, run } });
-    this.#goneOffer = { offer, said, state };
+    this.#wordsOffered.set(offer.kept.id, { offer, said, state });
   }
 
-  #closeOffer(): void {
-    this.#goneOffer?.said.dismiss();
-    this.#goneOffer = undefined;
+  #closeOffer(id: string): void {
+    this.#wordsOffered.get(id)?.said.dismiss();
+    this.#wordsOffered.delete(id);
   }
 
   /**
@@ -1864,7 +1866,7 @@ export class BoardStore {
       return;
     }
     const act = putBackOf(offer, back, elementId);
-    if (this.#goneOffer?.offer === offer) this.#goneOffer = undefined;
+    if (this.#wordsOffered.get(offer.kept.id)?.offer === offer) this.#wordsOffered.delete(offer.kept.id);
     if (!act || !state) return;
     if ('tooLong' in act) {
       // The server would refuse every save of the board: the words stay offered, and the board says
