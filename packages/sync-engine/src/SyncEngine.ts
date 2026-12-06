@@ -1668,7 +1668,8 @@ export class SyncEngine {
           return;
         }
       }
-      const again = await this.#asksAgain(error, entry, refusals + 1);
+      // Awaited only for the limiter's refusal: any other failure is published in this turn.
+      const again = error.status === 429 ? await this.#asksAgain(error, entry, refusals + 1) : 'no';
       if (again === 'asked') return this.#read(request, entry, refusals + 1);
       if (again === 'unheard') {
         // The refusal would greet the next screen without a question asked; it asks instead.
@@ -1692,7 +1693,7 @@ export class SyncEngine {
    */
   async #asksAgain<T>(error: TransportError, entry: ResourceEntry<T>, refusals: number): Promise<'asked' | 'unheard' | 'no'> {
     const named = Math.max(error.retryAfterMs ?? 0, 1_000);
-    if (error.status !== 429 || named > REFUSED_READ_LONGEST_WAIT_MS) return 'no';
+    if (named > REFUSED_READ_LONGEST_WAIT_MS) return 'no';
     if (refusals >= REFUSED_READ_TRIES || entry.listeners.size === 0) return 'no';
     await this.#wait(named * (1 + this.#random()));
     return entry.listeners.size > 0 ? 'asked' : 'unheard';

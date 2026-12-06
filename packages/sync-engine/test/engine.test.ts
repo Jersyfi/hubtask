@@ -666,6 +666,23 @@ test('a refused reload keeps the data on screen until the answer', async () => {
   assert.deepEqual(after[0]?.status === 'ready' ? after[0].data : undefined, { id: 'a1', locale: 'fr' });
 });
 
+test('a failure other than the limiter\'s reaches the screen in the same turn', async () => {
+  // A listener that throws on its data fails the read; nothing waits before that is published.
+  const transport = new FakeTransport().answer('/accounts/me', { id: 'a1' });
+  const engine = new SyncEngine({ transport });
+  const seen: string[] = [];
+  let soon: string[] | undefined;
+  engine.subscribe(ME, (state) => {
+    seen.push(state.status);
+    if (state.status !== 'ready') return;
+    queueMicrotask(() => void (soon = [...seen]));
+    throw new Error('the screen fails on its data');
+  });
+  await settle();
+
+  assert.deepEqual(soon, ['idle', 'loading', 'ready', 'failed']);
+});
+
 test('only the limiter\'s refusal is asked again, not a permission', async () => {
   const transport = new FakeTransport().fail('/accounts/me', new TransportError('problem', { status: 403, code: 'forbidden' }));
   const { waits, wait, random } = patient();
