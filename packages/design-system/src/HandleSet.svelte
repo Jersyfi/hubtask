@@ -72,7 +72,8 @@
   {/if}
   {#each quick as [id, px, py] (id)}
     <g transform={`translate(${px} ${py})`}>
-      <g class="quick" data-side={id.slice(6)} role="presentation" onpointerdown={press(id)} data-handle={id}>
+      <!-- A pointer's handle only: the board it stands on is one Tab stop. -->
+      <g class="quick" data-side={id.slice(6)} role="presentation" tabindex="-1" onpointerdown={press(id)} data-handle={id}>
         <circle class="hit" /><circle class="disc" />
         <!-- The plus stays upright on a turned box, where it would read as a cross. -->
         <g transform={`rotate(${-rotation})`} data-upright><DrawnIcon name="plus" side="--fs-300" class="glyph" /></g>
