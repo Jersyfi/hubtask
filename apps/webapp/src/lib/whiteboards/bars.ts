@@ -77,8 +77,10 @@ export function barOf(kind: BarKind, applies: (id: BarItem) => boolean, isVoting
 
 /**
  * The message code naming an object's kind. An object of a kind this version does not know is
- * named as one from a newer Hubtask (D-29), never by its raw kind.
+ * named as one from a newer Hubtask (D-29), never by its raw kind; `isInSentence` names it as a
+ * phrase inside a sentence ("an object …"), not as a label.
  */
-export function kindCode(kind: string): string {
-  return `app.whiteboards.kind_${isKnownKind(kind) ? kind.toLowerCase() : 'unknown'}`;
+export function kindCode(kind: string, isInSentence = false): string {
+  if (isKnownKind(kind)) return `app.whiteboards.kind_${kind.toLowerCase()}`;
+  return isInSentence ? 'app.whiteboards.kind_unknown_in_sentence' : 'app.whiteboards.kind_unknown';
 }

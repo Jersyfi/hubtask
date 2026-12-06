@@ -422,7 +422,7 @@ export class BoardStore {
     const { chosen } = this;
     if (this.commentOn !== undefined) {
       return chosen?.id === this.commentOn
-        ? { at: this.pinHere(), label: t('app.whiteboards.comment_at_object', { kind: t(kindCode(chosen.kind)) }) }
+        ? { at: this.pinHere(), label: t('app.whiteboards.comment_at_object', { kind: t(kindCode(chosen.kind, true)) }) }
         : undefined;
     }
     return !chosen && this.commentAt ? { at: this.commentAt, label: t('app.whiteboards.comment_at_click') } : undefined;
@@ -909,7 +909,7 @@ export class BoardStore {
 
   /** An object as a sentence names it: its kind, and its words where it has any. */
   nameOf(e: Element): string {
-    const kind = t(`app.whiteboards.kind_${isKnownKind(e.kind) ? e.kind.toLowerCase() : 'unknown'}`);
+    const kind = t(kindCode(e.kind, true));
     const words = this.wordsOf(e);
     return words ? `${kind}: ${words}` : kind;
   }

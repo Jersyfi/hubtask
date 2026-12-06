@@ -17089,6 +17089,7 @@
   "whiteboards.table_cell_too_long": "A table's cell may hold at most {maximum} characters; the one in row {row}, column {col} holds more.",
   "whiteboards.table_shape_invalid": "A table needs 1 to {max_rows} rows and 1 to {max_cols} columns, every row with a cell for each column.",
   "app.whiteboards.kind_unknown": "An object from a newer Hubtask",
+  "app.whiteboards.kind_unknown_in_sentence": "an object from a newer Hubtask",
   "app.shortcuts.place.frames": "In the frames pane",
   "app.shortcuts.board_order_forward": "One layer forward",
   "app.shortcuts.board_order_backward": "One layer back",

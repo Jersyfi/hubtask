@@ -17089,6 +17089,7 @@
   "whiteboards.table_cell_too_long": "Eine Zelle einer Tabelle darf höchstens {maximum} Zeichen enthalten; die in Zeile {row}, Spalte {col} enthält mehr.",
   "whiteboards.table_shape_invalid": "Eine Tabelle braucht 1 bis {max_rows} Zeilen und 1 bis {max_cols} Spalten, jede Zeile mit einer Zelle je Spalte.",
   "app.whiteboards.kind_unknown": "Ein Objekt aus einem neueren Hubtask",
+  "app.whiteboards.kind_unknown_in_sentence": "ein Objekt aus einem neueren Hubtask",
   "app.shortcuts.place.frames": "Im Bereich Rahmen",
   "app.shortcuts.board_order_forward": "Eine Ebene nach vorn",
   "app.shortcuts.board_order_backward": "Eine Ebene nach hinten",

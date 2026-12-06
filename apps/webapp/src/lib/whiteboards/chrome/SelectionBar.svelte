@@ -9,13 +9,13 @@
   // asks for it.
   import { untrack } from 'svelte';
   import { Button, FloatingToolbar, Icon, IconButton, Menu, Popover, SwatchGroup, Tooltip, type MenuItem } from '@hubtask/design-system/components';
-  import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, isKnownKind, lineLook, outlineName, tableShape, textAlignOf, textSizeOf, type Element, type TextAlign } from '@hubtask/whiteboard';
+  import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, SIZED_KINDS, TEXT_ALIGNS, bounds, connectorPoints, lineLook, outlineName, tableShape, textAlignOf, textSizeOf, type Element, type TextAlign } from '@hubtask/whiteboard';
 
   import { entryTypes } from '../../data/entrytypes.svelte.ts';
   import { SWATCH_COLOURS } from '../../data/whiteboards.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
-  import { barKind, barOf } from '../bars.ts';
+  import { barKind, barOf, kindCode } from '../bars.ts';
   import { ALIGN_ICONS, DISTRIBUTE_ICONS, actsOf, keys, runAct, taskNotes, taskWords } from '../objectacts.ts';
   import { FRAME_NAME } from '../tools/select.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
@@ -159,7 +159,7 @@
   const taskWordsNow = $derived.by(() => { void notesToTurn; return taskWords(store); });
   const label = $derived(store.selected.length > 1
     ? t('app.whiteboards.several', { count: String(store.selected.length) })
-    : t(`app.whiteboards.kind_${chosen && isKnownKind(chosen.kind) ? chosen.kind.toLowerCase() : 'unknown'}`));
+    : t(kindCode(chosen?.kind ?? '')));
   /** Why a table takes no more rows or columns, at its limit (§7.4); undefined while it has room. */
   function tableFull(table: Element | undefined, axis: 'row' | 'col'): string | undefined {
     if (table?.kind !== 'TABLE') return undefined;

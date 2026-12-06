@@ -46,4 +46,6 @@ test('while a vote runs one chosen object\'s bar starts with Vote and, where the
 test('D-29: an object of a kind this version does not know is named as one from a newer Hubtask, never by its raw kind', () => {
   assert.equal(kindCode('STICKY'), 'app.whiteboards.kind_sticky');
   assert.equal(kindCode('HOLOGRAM'), 'app.whiteboards.kind_unknown');
+  assert.equal(kindCode('HOLOGRAM', true), 'app.whiteboards.kind_unknown_in_sentence', 'inside a sentence the unknown object is named as a label, with a capital');
+  assert.equal(kindCode('STICKY', true), 'app.whiteboards.kind_sticky');
 });
