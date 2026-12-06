@@ -691,7 +691,7 @@
     {edges}
   />
 </svg>
-<VisuallyHidden><span id="board-canvas-hint">{t(store.writable ? 'app.whiteboards.hint_write' : 'app.whiteboards.hint_read')}</span></VisuallyHidden>
+<VisuallyHidden><span id="board-canvas-hint">{t(store.writable ? 'app.whiteboards.canvas_keys' : 'app.whiteboards.hint_read')}</span></VisuallyHidden>
 
 <style>
   /* Choosing never selects the words drawn on the board as the page's text. */
