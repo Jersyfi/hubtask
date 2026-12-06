@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SyncEngine } from '../src/SyncEngine.ts';
+import { PUSH_BATCH, SyncEngine } from '../src/SyncEngine.ts';
 import { TransportError } from '../src/errors.ts';
 import { MemoryStorage } from '../src/storage/MemoryStorage.ts';
 import { SqliteStorage, copyNameFor } from '../src/storage/SqliteStorage.ts';
@@ -62,13 +62,15 @@ const mutationFor = async (method: string, path: string, body: unknown, helpers:
 /**
  * A transport whose `/sync:push` is the server's: it applies each mutation once per op_id and
  * answers a result per mutation, and it can be told to go away, or to drop the answer to the
- * next push after applying it - the network failing on the way back.
+ * next push after applying it - the network failing on the way back. A push whose answer is
+ * `held` is answered once that settles.
  */
 class PushingTransport extends FakeTransport {
   readonly applied = new Map<string, SyncMutation>();
   readonly pushes: unknown[] = [];
   down = false;
   dropNextAnswer = false;
+  held: Promise<void> | undefined;
   results: (mutation: SyncMutation) => SyncMutationResult = (mutation) => ({
     op_id: mutation.op_id, result: 'APPLIED', entity_id: mutation.item_id,
     server_state: { id: mutation.item_id, title: 'from the server', version: 4 },
@@ -78,7 +80,7 @@ class PushingTransport extends FakeTransport {
     if (this.down) throw new TransportError('offline');
     if (path !== '/sync:push') return super.send<T>(method, path, body, options);
     this.pushes.push(body);
-    await Promise.resolve();
+    await (this.held ?? Promise.resolve());
     const request = body as { mutations: SyncMutation[] };
     const results = request.mutations.map((mutation) => {
       const seen = this.applied.get(String(mutation.op_id));
@@ -180,6 +182,30 @@ test('a direct write on its way at sign-out that then fails to reach the server 
   await assert.rejects(write, (error: TransportError) => error instanceof TransportError);
   await settle();
   assert.equal(JSON.stringify(transport.pushes).includes('alice wrote'), false, 'Alice\'s write was pushed under Bob');
+});
+
+test('a push on its way when the session ends sends no further batch under the next token', { timeout: 10_000 }, async () => {
+  const session = { token: 'alice' };
+  const { transport, engine } = await synced(undefined, undefined, { token: () => session.token });
+  transport.down = true;
+  for (let i = 0; i <= PUSH_BATCH; i += 1) await engine.mutate('PATCH', `/items/${ITEM}`, { title: `alice ${i}` });
+  assert.equal(engine.queueState.count, PUSH_BATCH + 1, 'two batches queued');
+
+  transport.down = false;
+  let answer = () => {};
+  transport.held = new Promise<void>((resolve) => { answer = resolve; });
+  const pushing = engine.push();
+  await settle();
+  assert.equal(transport.pushes.length, 1, 'the first batch is on its way');
+
+  // The queue is kept for the same account's next sign-in; the next person signs in meanwhile.
+  assert.equal(await engine.release(), PUSH_BATCH + 1);
+  session.token = 'bob';
+  await engine.attach(new MemoryStorage(), { platform: 'web', displayName: 'bob' });
+  answer();
+  await pushing;
+  await settle();
+  assert.equal(transport.pushes.length, 1, 'a batch of the last session went out under the next token');
 });
 
 test('§9.5: a write while the transport is down is queued, shown pending, pushed on reconnect and overwritten by the server', async () => {

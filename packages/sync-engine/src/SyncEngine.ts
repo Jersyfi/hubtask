@@ -1023,8 +1023,11 @@ export class SyncEngine {
   async #push(): Promise<void> {
     const queue = this.#queue;
     const replica = this.#replica;
+    // The queue and the replica are the session's; the token is asked per batch and may be the next one's.
+    const session = this.#session.signal;
     if (!queue || !replica) return;
     for (;;) {
+      if (session.aborted) return;
       const waiting = await queue.pending();
       if (waiting.length === 0) break;
       await this.#publishQueue({ pushing: true });
@@ -1040,10 +1043,14 @@ export class SyncEngine {
       const pending = waiting.slice(0, capture < 0 ? PUSH_BATCH : Math.min(capture, PUSH_BATCH));
       let answer: { results?: readonly SyncMutationResult[]; cursor?: string | null };
       try {
-        answer = (await this.#attempt(() => this.#transport.send<{ results?: readonly SyncMutationResult[]; cursor?: string | null }>(
-          'POST', '/sync:push', { ...this.#deviceBody(), mutations: pending.map((p) => p.mutation) }, this.#options({}),
-        ))).body;
+        answer = (await this.#attempt(() => {
+          if (session.aborted) throw sessionEnded(session);
+          return this.#transport.send<{ results?: readonly SyncMutationResult[]; cursor?: string | null }>(
+            'POST', '/sync:push', { ...this.#deviceBody(), mutations: pending.map((p) => p.mutation) }, this.#options({}),
+          );
+        }, session)).body;
       } catch (cause) {
+        if (session.aborted) return;
         const error = cause instanceof TransportError ? cause : undefined;
         if (error?.detailCode === 'sync.device_revoked') {
           // This device was forgotten: nothing it holds may be pushed under its name, and
