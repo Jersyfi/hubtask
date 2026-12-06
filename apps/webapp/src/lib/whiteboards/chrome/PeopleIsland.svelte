@@ -123,7 +123,7 @@
     display: inline-grid; place-items: center; border-radius: var(--r-full);
     background: var(--peer); color: var(--text-inverse); line-height: 1;
   }
-  .badge :global(.icon) { width: var(--sp-150); height: var(--sp-150); }
+  .badge :global(.icon) { inline-size: var(--sp-150); block-size: var(--sp-150); }
   .presenter[data-peer='amber'] { --peer: var(--label-amber-fg); }
   .presenter[data-peer='lime'] { --peer: var(--label-lime-fg); }
   .presenter[data-peer='green'] { --peer: var(--label-green-fg); }

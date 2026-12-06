@@ -258,10 +258,11 @@ test('chromium 390 px: the phone\'s sheet of who is here says the count once in 
     const presenter = button.querySelector('[data-board-presenter]');
     const range = document.createRange();
     range.selectNodeContents(presenter.querySelector('.initials'));
-    return { avatar: box(presenter.querySelector('.avatar')), initials: box(range), badge: box(presenter.querySelector('.badge')), next: box(button.querySelector('.avatar-group, [role=group]') ?? presenter.nextElementSibling ?? presenter) };
+    return { avatar: box(presenter.querySelector('.avatar')), initials: box(range), badge: box(presenter.querySelector('.badge')), next: box(presenter.nextElementSibling.querySelector('.avatar')) };
   });
   const meets = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   assert.ok(!meets(face.badge, face.initials), `the badge covers the initials: ${JSON.stringify(face)}`);
+  assert.ok(face.badge.right <= face.next.left, `the next face starts under the badge: ${JSON.stringify(face)}`);
   await here.click();
   const sheet = page.getByRole('dialog', { name: 'Here now · 3' });
   await sheet.waitFor({ timeout: 5_000 });
