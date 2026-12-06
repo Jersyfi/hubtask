@@ -156,7 +156,7 @@ test('chromium: the administration lists the private hubs - whose and how big, n
   // A row's title is its first cell (page-system §7.1: a DataTable), the owners.
   await table.getByRole('cell', { name: OTHER.display_name, exact: true }).waitFor({ timeout: 5_000 });
   await table.getByRole('cell', { name: 'Nobody — its last member left', exact: true }).waitFor();
-  assert.ok((await table.textContent()).includes('In the trash, removed for good on'));
+  assert.ok((await table.textContent()).includes('In the trash, deleted permanently on'));
   assert.equal(await page.getByRole('link', { name: /House|Diary/ }).count(), 0, 'no hub is named or linked');
   assert.deepEqual(failures, []);
   assert.deepEqual(unstubbed(), []);
