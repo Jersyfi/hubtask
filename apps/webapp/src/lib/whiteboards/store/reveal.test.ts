@@ -70,9 +70,8 @@ for (const { name, view, room } of WIDTHS) {
   test(`at ${name} many objects brought in are shown whole, as large as the room lets them`, () => {
     const fitted = fitShown(view, MANY, room);
     assert.ok(fitted.zoom <= 1 && fitted.zoom >= 0.1, `zoom ${fitted.zoom}`);
-    const within = room;
     const at = onStage(fitted, MANY);
-    assert.ok(at.left >= within.left - 0.5 && at.right <= within.right + 0.5 && at.top >= within.top - 0.5 && at.bottom <= within.bottom + 0.5, `${JSON.stringify(at)} inside ${JSON.stringify(within)}`);
+    assert.ok(at.left >= room.left - 0.5 && at.right <= room.right + 0.5 && at.top >= room.top - 0.5 && at.bottom <= room.bottom + 0.5, `${JSON.stringify(at)} inside ${JSON.stringify(room)}`);
   });
 }
 

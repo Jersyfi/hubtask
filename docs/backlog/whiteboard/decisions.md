@@ -2442,6 +2442,10 @@ out: reload to get it." ("… Eine neuere Version ist da: Lade neu, um sie zu be
 app only knows that a newer build is served; `whiteboardchoose` asserts it. The note's hidden state
 follows the design system's `VisuallyHidden` clip.
 
+**Note after J4.** "It now uses the whole width below the room's top, for an import's objects as
+well" held until D-32 (J4): `fitShown` now fits only in the room it is given, beside a pane too, so
+neither *Show the object* nor an import uses the whole width any more.
+
 ## D-30 On a slow connection the board takes no change and barely says so
 
 **Decision.** Two parts. Now: a writer's board that waits for its live document stays read-only, and
@@ -2701,6 +2705,11 @@ were rewritten to the room; a new case at 820 × 1180 with a 400 × 750 pane, an
 pane …": the walks' draw.io answer (nine objects, 880 × 520; the walks convert nothing, so the
 17-object file of the probe is not read) is fitted at 35 % with no object under the pane or the
 message; on the build with the old `fitShown` it failed.
+
+**Fixed after J4's review.** Nothing proved the message as an edge: at 820 × 1180 the fit is bound
+by the width, so `room()` without the message passed the walk too. `whiteboardimport`, "1440 × 560:
+a large import fitted by the room's height stands above its message, none under it", fits by the
+height, where the message's band is the edge the import would reach.
 
 ## D-33 In a very low window a pane's sheet leaves almost no board
 

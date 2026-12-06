@@ -377,11 +377,13 @@ test('chromium: Import … reads a file, shows it small with its counts and repo
   assert.deepEqual(failures, []);
 });
 
-// decisions.md D-32: on a tablet a large import is fitted whole in the room beside the pane, its
-// message an edge of that room: no object lies under the pane or the message.
-test('chromium 820 px: a large import lies wholly beside the import pane and above its message, none under either (§9.1)', async (t) => {
+/**
+ * Brings the draw.io file in at a window's size and answers the imported objects' boxes on the
+ * screen, once the view holds still, with the pane's and the message's boxes.
+ */
+async function importedAt(t, width, height) {
   const server = serverOf({ 'flow.drawio': [DRAWIO] });
-  const { page, context, failures, canvas } = await open(await sharedChromium(t), { server, width: 820, height: 1180 });
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), { server, width, height });
   t.after(() => context.close());
   const dialog = await openImport(page);
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
@@ -401,14 +403,32 @@ test('chromium 820 px: a large import lies wholly beside the import pane and abo
   }, put.filter((e) => e.kind !== 'CONNECTOR'));
   let drawn = await boxes();
   for (let i = 0; i < 20 && JSON.stringify(drawn) !== JSON.stringify(await boxes()); i += 1) drawn = await boxes();
-  assert.equal(drawn.length, 7, 'two frames and five shapes');
-  const pane = await page.locator('[data-board-side]').boundingBox();
-  const said = await message.boundingBox();
-  const meets = (a, b) => a.left < b.x + b.width && a.right > b.x && a.top < b.y + b.height && a.bottom > b.y;
-  const under = drawn.filter((each) => meets(each, pane) || meets(each, said)).map((each) => each.id);
-  assert.deepEqual(under, [], 'objects lie under the pane or the message');
   const [, , vw] = (await canvas.getAttribute('viewBox')).split(/\s+/u).map(Number);
   t.diagnostic(`fitted at ${Math.round(((await canvas.boundingBox()).width / vw) * 100)} %`);
+  return { failures, drawn, pane: await page.locator('[data-board-side]').boundingBox(), said: await message.boundingBox() };
+}
+
+/** Whether a box on the screen meets a bounding box. */
+const meets = (a, b) => a.left < b.x + b.width && a.right > b.x && a.top < b.y + b.height && a.bottom > b.y;
+
+// decisions.md D-32: on a tablet a large import is fitted whole in the room beside the pane, its
+// message an edge of that room: no object lies under the pane or the message.
+test('chromium 820 px: a large import lies wholly beside the import pane and above its message, none under either (§9.1)', async (t) => {
+  const { failures, drawn, pane, said } = await importedAt(t, 820, 1180);
+  assert.equal(drawn.length, 7, 'two frames and five shapes');
+  const under = drawn.filter((each) => meets(each, pane) || meets(each, said)).map((each) => each.id);
+  assert.deepEqual(under, [], 'objects lie under the pane or the message');
+  assert.deepEqual(failures, []);
+});
+
+// In a low wide window the fit is bounded by the room's height, so the message's band is the edge
+// the import would otherwise reach.
+test('chromium 1440 × 560: a large import fitted by the room\'s height stands above its message, none under it (§9.1)', async (t) => {
+  const { failures, drawn, pane, said } = await importedAt(t, 1440, 560);
+  assert.equal(drawn.length, 7, 'two frames and five shapes');
+  const under = drawn.filter((each) => meets(each, pane) || meets(each, said)).map((each) => each.id);
+  assert.deepEqual(under, [], 'objects lie under the pane or the message');
+  assert.ok(Math.max(...drawn.map((each) => each.bottom)) <= said.y, 'the import reaches below the message\'s top');
   assert.deepEqual(failures, []);
 });
 
