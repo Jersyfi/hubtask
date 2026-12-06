@@ -6,7 +6,7 @@
  * category, a board's columns, and the designer's draft edits. Pure functions, tested beside.
  */
 
-import type { StateMode, Workflow, WorkflowList, WorkflowShape, WorkflowStatus, WorkflowStep } from '@hubtask/sync-engine';
+import type { LadderLevel, StateMode, Workflow, WorkflowList, WorkflowShape, WorkflowStatus, WorkflowStep } from '@hubtask/sync-engine';
 
 import { humanise } from '../i18n/messages.ts';
 
@@ -89,6 +89,16 @@ export function workflowsIn(list: WorkflowList | undefined, collectionId: string
   return [...new Set(chosen.values())]
     .map((key) => list.data.find((workflow) => workflow.key === key))
     .filter((workflow): workflow is Workflow => workflow !== undefined);
+}
+
+/**
+ * The entry types a collection's ladder names, for `workflowsIn`: a collection of the log level
+ * alone runs its risks' workflows, not the phases' of its hub. Undefined where the ladder is empty
+ * or a rung names none, which then takes every type of its shape.
+ */
+export function ladderTypes(ladder: readonly LadderLevel[]): readonly string[] | undefined {
+  if (ladder.length === 0 || ladder.some((rung) => !rung.entry_types || rung.entry_types.length === 0)) return undefined;
+  return [...new Set(ladder.flatMap((rung) => rung.entry_types ?? []))];
 }
 
 /**

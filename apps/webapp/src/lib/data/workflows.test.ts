@@ -9,7 +9,7 @@ import type { WorkflowList, WorkflowShape } from '@hubtask/sync-engine';
 import {
   addApprovalLevel, addStatus, addStep, changeApproval, changeStatus, changesBetween, moveStatusTo, changeApprovalLevel, checkMessage, completes, layout, moveStatus, removeApprovalLevel,
   chooseWho, notOffered, removeStatus, shippedCopy, standing, startingDraft, stepsFrom, toggleApproval, workflowChoices, workflowCopyKey, workflowFor, workflowsAtHub, boardShapeIn, workflowsIn, whoWhenEmpty,
-  shapesFor, standsOnBoardLevel, statusNamed, stepNamed, typeLevelIn,
+  ladderTypes, shapesFor, standsOnBoardLevel, statusNamed, stepNamed, typeLevelIn,
 } from './workflows.ts';
 
 const shape: WorkflowShape = {
@@ -239,6 +239,23 @@ test('a collection names every workflow its types run there, each once, the coll
   assert.deepEqual(workflowsIn(list, 'col', 'hub').map((each) => each.key), ['own', 'story']);
   assert.deepEqual(workflowsIn(list, 'other', undefined), []);
   assert.deepEqual(workflowsIn(undefined, 'col', 'hub'), []);
+});
+
+test('a collection of the log level alone names the workflows of its own types, not the phases\' of its hub', () => {
+  const list = {
+    data: [{ key: 'deliverable' }, { key: 'risk' }, { key: 'issue' }],
+    scheme: [
+      { container_id: 'hub', entry_type: 'deliverable', workflow: 'deliverable' },
+      { container_id: 'hub', entry_type: 'risk', workflow: 'risk' },
+      { container_id: 'hub', entry_type: 'issue', workflow: 'issue' },
+    ],
+  } as unknown as WorkflowList;
+  const raid = [{ key: 'log_entry', shape: 'TASK', entry_types: ['raid_item', 'risk', 'issue'] }] as never;
+  assert.deepEqual(ladderTypes(raid), ['raid_item', 'risk', 'issue']);
+  assert.deepEqual(workflowsIn(list, 'col', 'hub', ladderTypes(raid)).map((each) => each.key), ['risk', 'issue']);
+  // A rung that names no types takes its shape's: every type may then stand there.
+  assert.equal(ladderTypes([{ key: 'task', shape: 'TASK', entry_types: null }, ...raid] as never), undefined);
+  assert.equal(ladderTypes([]), undefined);
 });
 
 test('the draft bar counts each status and step added, removed or changed, a new order and a new start once', () => {

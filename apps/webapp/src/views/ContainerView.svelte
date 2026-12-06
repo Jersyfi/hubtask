@@ -117,7 +117,7 @@
   import HubActivity from '../lib/workspace/HubActivity.svelte';
   import { ownsHub, privacyAction, shutOut } from '../lib/workspace/privacy.ts';
   import { workspace } from '../lib/data/workspace.svelte.ts';
-  import { boardShapeIn, standsOnBoardLevel, typeLevelIn, workflows, workflowsIn } from '../lib/data/workflows.svelte.ts';
+  import { boardShapeIn, ladderTypes, standsOnBoardLevel, typeLevelIn, workflows, workflowsIn } from '../lib/data/workflows.svelte.ts';
   import ItemView from './ItemView.svelte';
 
   import { announcer } from '../lib/announce.svelte.ts';
@@ -305,9 +305,9 @@
     if (!workflowsOn) return;
     return untrack(() => workflows.open());
   });
-  /** Every workflow a type runs here, named in the head: a template maps its own types, not `task`. */
+  /** Every workflow a type of its ladder runs here, named in the head: a template maps its own types, not `task`. */
   const workflowsHere = $derived(
-    container?.type === 'COLLECTION' ? workflowsIn(workflows.list, container.id, container.parent_id ?? undefined) : [],
+    container?.type === 'COLLECTION' ? workflowsIn(workflows.list, container.id, container.parent_id ?? undefined, ladderTypes(container.structure?.settings.ladder ?? [])) : [],
   );
   /** The board's status columns: every workflow a type runs here, not only the task's. */
   const boardShape = $derived(
