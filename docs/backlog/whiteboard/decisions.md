@@ -1686,6 +1686,18 @@ changes, as in Plan 5.
 **Open.** Whether a reader of the picture understands "Covered" without the session bar beside it was
 not tested with people.
 
+**As J3 built it.** As planned, with three choices of the build. A covered shape or text draws the
+glyph alone at the corner where the screen draws it (a shape at its words' box, a text at its top),
+and only a note writes "Covered" at its foot, as `CoverMark` does on the screen; the plan's
+foot placement is the note's. The frame's glyph and the cover's share one placement (`glyphAt`) and
+one type, `Glyph`; the app's `glyph(name, side)` reads the frame at `--fs-100` and `eye-off` at
+`--fs-075`, the screen's sizes. A premise was false: `whiteboardexport` has no private-mode case; the
+picture of a covered note is exported in `whiteboardsession`'s private-mode walk, which now asserts
+no `█`, a bar at `fill-opacity="0.35"` and "Covered". `packages/whiteboard/test/svg-cover.test.ts`
+holds the note, the uncovered note and the shape and text. `coverWords` and `coveredOut` left in a
+commit of their own. `build-plan.md` §10's row on §10.2's "As G built it" says what a picture draws
+now.
+
 ## D-25 The author cannot see that their own notes are covered for the others
 
 **Decision.** While private mode is on, the maker's own covered note says so at its foot: the
