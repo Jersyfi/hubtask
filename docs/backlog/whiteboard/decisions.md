@@ -1690,6 +1690,12 @@ read, which the sync engine bounds (`DEFAULT_TIMEOUT_MS`, 10 s a request). `peer
 the three states; `whiteboardpeers` walks Ada's start said once after a late account and after a
 refused one, and nothing said before.
 
+**Fixed after J3's fourth recheck.** At 390 px in German the follow bar's "Dieser Bildschirm folgt
+deinem anderen" needed 238 px of 226 and was cut under *Stopp*: the canvas island keeps its content
+on one line. The bar's sentence (`FollowNote`, the webapp's) now wraps; no design-system component
+changed. `whiteboardpeers` walks the bar at 390 in German: the sentence's box is not cut
+(`scrollWidth` within `clientWidth`) and ends before *Stopp*; it failed before.
+
 ## D-23 The timer's sound can come late in a background tab
 
 **Decision.** The timer's three tones are put ahead on the sound system's own clock whenever the timer
@@ -1870,8 +1876,15 @@ Export again after Reveal to include them." `whiteboardsession` asserts the SVG'
 copy and the PNG is on the clipboard, and with one's own nothing is said. The note above was wrong
 to say the copy never reached the clipboard: it does, and the sentence, a plain message, replaces
 "The picture is on the clipboard." on the screen, as a plain message replaces the plain ones before
-it (`frame/toasts.ts`); the announcer says both. *Open:* a sighted person then reads no
-confirmation of the copy itself.
+it (`frame/toasts.ts`). The announcer keeps only the last sentence said in one tick, so it said
+that sentence alone, and nobody read a confirmation of the copy.
+
+**Fixed after J3's fourth recheck.** The copy says one message, which confirms it and says what
+covering does to it: "The picture is on the clipboard. Covered notes of others show without their
+words; copy again after Reveal to include them." (`export_copied_covered`); the export's sentence,
+which spoke of exporting, is no longer said for a copy. One's own copy keeps "The picture is on the
+clipboard.". `whiteboardexport` asserts the whole message in the toast and in the live region, and
+the plain confirmation in the live region for one's own; it failed before.
 
 ## D-25 The author cannot see that their own notes are covered for the others
 
@@ -2198,13 +2211,31 @@ while a version is looked at.
 each without a check, and the server then refused every save of the board
 (`whiteboards.element_text_too_long`). `putBackOf` answers `tooLong` where the words written pass
 the bound and are longer than those they replace, the rule of every other write of words; the
-warning stays, and after other words the board says "Your words and the words there now pass
-{maximum} characters together. Shorten the words there, then add yours again."
-(`editing_add_too_long`), else the refusal every write says (`text_full`). `editgone.test.ts` holds
-the bound on the three paths.
+warning stays, and after other words the board says that they pass the bound together
+(`editing_add_too_long`, worded after the fourth recheck), else the refusal every write says
+(`text_full`). `editgone.test.ts` holds the bound on the three paths.
+
+**Fixed after J3's fourth recheck.** *Add my words* wrote the whole field after the words written
+meanwhile, so the words the field opened with stood twice ("Review clashed with release plus owner
+text", an empty line, "Review clashed with release (mine)"). Where the field starts with the words it
+opened with, as stored or as read, only the rest goes after them (`typedBeyond`); where something
+was typed in the middle, the whole field, as before; where only whitespace was typed beyond them,
+nothing, and the offer closes. The bound counts what is written. The refusals were never heard: the
+refusal's toast and the warning raised again were said in one tick, and the announcer keeps the
+last. The warning raised again for a refusal is now shown without being said (a toast's `isQuiet`),
+so "Back to now to change the whiteboard." and the bound's refusal reach the live region; while
+connecting the wait note is the only news. The bound's sentence told the person to cut another
+person's words, and the warning that would add hers runs out after 8 s, long before such a note is
+shortened: it now says the fault and stops, "Your words and the words there now pass {maximum}
+characters together, so yours cannot be added." ("…, deshalb lassen sich deine nicht einsetzen.").
+`editgone.test.ts` holds the three cases and the bound; `whiteboardsession` asserts the note's exact
+lines after *Add my words*, the live region holding only "Back to now to change the whiteboard."
+after *Put back* while a version is looked at, and only the bound's refusal in a new walk past the
+bound; each failed before.
 
 *Open:* whoever wrote in the note meanwhile is told nothing when the words come back, written over
-the words it left with or added after theirs; added words stand after an empty line.
+the words it left with or added after theirs; added words stand after an empty line. Words refused
+past the bound cannot be kept: nothing shows them to copy, and the warning runs out.
 
 ## D-29 A board with an object from a newer Hubtask says "Saving failed" for ever
 
@@ -2342,6 +2373,14 @@ each. Each of the three states opens with the cause in the decided words, so the
 whole text. Inside a sentence the unknown object is "an object from a newer Hubtask"
 (`kind_unknown_in_sentence`), and the three places that repeated `kindCode`'s rule call it.
 
+**Fixed after J3's fourth recheck.** On a phone *Show the object* moved the view the least way and
+left the object at the stage's edge, its chosen ring cut. `showHeld` now fits it whole, at most at
+its own size, in the room below the note (`fitShown`, as an import's objects are shown);
+`reveal.test.ts` holds the case at 390 and `whiteboardchoose` walks it at 390, the object clear of
+every side and below the note; it failed before. The note's status stands mounted, empty and
+unseen, for a writer and takes its sentence when the save is held, as D-30's does below;
+`whiteboardchoose` asserts the status empty before the refusal and holding the sentence after.
+
 ## D-30 On a slow connection the board takes no change and barely says so
 
 **Decision.** Two parts. Now: a writer's board that waits for its live document stays read-only, and
@@ -2477,6 +2516,12 @@ finds the saved scene's objects while the live document is still empty. With the
 is said only for what would move once connected (`pressedAt`, `wouldMove`): not for a locked
 object, nor for a connector joined at an end. `router.test.ts` holds both; `whiteboardtouch` walks
 a plain drag (no note) and a held drag (the note) on a connecting board with the clock paused.
+
+**Fixed after J3's fourth recheck.** The note was a status inserted with its sentence already set,
+which not every screen reader reads. For a writer its status now stands mounted, empty and unseen
+(`data-board-wait-region`), and takes the sentence when it is said, as the service desk's status
+does; the design system's `Banner` keeps its own role and is not changed. `whiteboardsession` asserts
+the status empty before the act and the same element holding the sentence after; it failed before.
 
 ## D-31 On a phone the "file too large" title breaks onto two lines
 

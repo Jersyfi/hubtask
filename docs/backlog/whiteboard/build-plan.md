@@ -199,7 +199,10 @@ Seen in J3's reviews and left for the coherence stage:
 - Following outlasts the end of presenting, and ends without a word when the person leaves.
 - A person who never pressed the board hears no timer tone while the bell shows on (the browsers'
   rule on a gesture): an unprimed state is owed.
-- On a phone a message lies over an open sheet: the history's rows could not be pressed under it.
+- On a phone a message lies over an open sheet: the history's rows could not be pressed under it,
+  and after *History* from the restore message the editing warning hid a version row. A message
+  with its act beside the sentence runs to five to seven lines in German; below 600 px the act
+  belongs under the sentence.
 - Two held writers of one release both keep trying to save.
 - The pressed follow toggle changes its name ("Follow" to "Following") while `aria-pressed` is set;
   a toggle keeps one name. Older than J3.
@@ -207,8 +210,11 @@ Seen in J3's reviews and left for the coherence stage:
   sending the version's number through awareness would match it exactly.
 - A known kind reads with a capital inside a sentence: "Pinned to the chosen object (Sticky
   note).".
-- Copying a picture with another person's covered note shows the sentence on covered notes in
-  place of "The picture is on the clipboard." (D-24).
+- The announcer keeps only the last sentence said in one tick: a refusal said together with another
+  message is lost, across the product. J3 kept the board's *Put back* from it (a toast's `isQuiet`).
+- The person whose note received another person's added words is told nothing (D-28).
+- Words refused by *Add my words* past the bound cannot be kept: nothing shows them to copy (D-28).
+- The phone's vote strip lacks the "of N" the desktop shows.
 
 ## 5. A family's checkpoint
 
