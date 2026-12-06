@@ -1100,11 +1100,16 @@ manager's own rule (`redoItem` of yjs 13.6), under which a deletion is put back 
 value on its key stands that the manager would pass, so the message closes on the change that left
 its step nothing to change, this person's or another's (scene tests for a version brought back
 twice, two recolours, two moves and another's recolour; a walk of `whiteboardcards`, both failing
-without it). `canUndo` over 500 steps and 5,000 objects with every step dead after another's
-restore took 0.2 ms and 4.2 ms a call (puts, moves), 6.3 ms and 35.5 ms before. The board's listeners
-hear nothing while the step runs alone and are told once afterwards, so every other message whose
-step is still there stays open with its *Undo* (a scene test and a walk of `whiteboardimport`, both
-failing without it). §9.1's released
+without it). `canUndo` over 500 steps and 5,000 objects, every step dead after another's restore,
+takes 0.27–0.28 ms a call for steps of puts and 4.1–4.6 ms for steps of moves; with the rule before
+J2's fourth fix round, which did not see a later value on a step's key, 0.24–0.25 ms and 2.6–2.9 ms.
+Where each step's values were taken away by the step above (100 objects moved 100, 200 and 450 times
+by this person, then by another), it takes 4.0–4.1, 2.5–3.2 and 6.7 ms a call; read down the stack step
+by step, as the fourth round built it, 8.0–10.4, 35.3 and 203–211 ms. CPU time, the three builds
+interleaved, twice, at a load average of 4.5–4.6 (`probe-cost.ts` and a probe of the chains). The
+board's listeners hear nothing while the step runs alone and are told once afterwards, so every
+other message whose step is still there stays open with its *Undo* (a scene test and a walk of
+`whiteboardimport`, both failing without it). §9.1's released
 sentence is not rewritten; `build-plan.md` §10 names it, and §3.6 gains its sentence.
 
 ## D-17 Ten imported colours land on the wrong label colour

@@ -252,6 +252,47 @@ type StackItem = Y.UndoManager['undoStack'][number];
 /** One step in a board's history, as `BoardHistory.mark` hands it: opaque to its holder. */
 export type HistoryStep = { readonly __step: unique symbol };
 
+/**
+ * The place of the lowest step on a stack that took an item away, Infinity for none. The steps'
+ * deletions are sorted once, on the first question of a call: `canUndo` asks for items of every
+ * step, and reading the stack for each would cost steps squared.
+ */
+function lowestDeleting(stack: readonly StackItem[]): (id: Y.ID) => number {
+  let byClient: Map<number, { clock: number; end: number; at: number; reach: number }[]> | undefined;
+  const index = () => {
+    const built = new Map<number, { clock: number; end: number; at: number; reach: number }[]>();
+    stack.forEach((each, at) => {
+      for (const [client, ranges] of each.deletions.clients) {
+        const list = built.get(client) ?? [];
+        built.set(client, list);
+        for (const { clock, len } of ranges) list.push({ clock, end: clock + len, at, reach: 0 });
+      }
+    });
+    for (const list of built.values()) {
+      list.sort((a, b) => a.clock - b.clock);
+      // `reach`: the furthest end of a range starting here or before, so the search back stops.
+      let reach = 0;
+      for (const range of list) range.reach = reach = Math.max(reach, range.end);
+    }
+    return built;
+  };
+  return (id) => {
+    const list = (byClient ??= index()).get(id.client);
+    if (!list) return Infinity;
+    let after = 0;
+    for (let to = list.length; after < to;) {
+      const mid = (after + to) >> 1;
+      if (list[mid]!.clock <= id.clock) after = mid + 1;
+      else to = mid;
+    }
+    let lowest = Infinity;
+    for (let at = after - 1; at >= 0 && list[at]!.reach > id.clock; at -= 1) {
+      if (list[at]!.end > id.clock) lowest = Math.min(lowest, list[at]!.at);
+    }
+    return lowest;
+  };
+}
+
 /** Undo and redo of one device's changes to a board. */
 export class BoardHistory {
   readonly #manager: Y.UndoManager;
@@ -270,7 +311,11 @@ export class BoardHistory {
   /** Whether a step is there whose undo changes the board: Ctrl+Z goes past those that would not. */
   get canUndo(): boolean {
     const stack = this.#manager.undoStack;
-    for (let at = stack.length - 1; at >= 0; at -= 1) if (this.#changes(stack[at]!, stack.slice(0, at))) return true;
+    const below = lowestDeleting(stack);
+    const redo = lowestDeleting(this.#manager.redoStack);
+    for (let at = stack.length - 1; at >= 0; at -= 1) {
+      if (this.#changes(stack[at]!, (id) => below(id) < at || redo(id) < Infinity)) return true;
+    }
     return false;
   }
 
@@ -304,7 +349,8 @@ export class BoardHistory {
 
   /** Whether the step is still there and its undo by `undoStep` would change the board. */
   holds(step: HistoryStep): boolean {
-    return this.#manager.undoStack.includes(step as never) && this.#changes(step as unknown as StackItem, []);
+    const redo = lowestDeleting(this.#manager.redoStack);
+    return this.#manager.undoStack.includes(step as never) && this.#changes(step as unknown as StackItem, (id) => redo(id) < Infinity);
   }
 
   /**
@@ -338,12 +384,12 @@ export class BoardHistory {
    * Whether undoing the step changes the document, read without changing it, by the manager's own
    * rule (`popStackItem` and `redoItem`, yjs 13.6): one of its insertions still stands, or one of
    * its deletions can be put back - its parent stands or is put back with it, and no later value
-   * on its key stands that the manager would not pass. `below` is the undo stack the manager sees
-   * while it undoes the step: the steps under it for Ctrl+Z, none for `undoStep`.
+   * on its key stands that the manager would not pass. `held` answers whether a step the manager
+   * holds while it undoes this one took the item away: one under it on the undo stack for Ctrl+Z,
+   * none there for `undoStep`, or one on the redo stack.
    */
-  #changes(step: StackItem, below: readonly StackItem[]): boolean {
+  #changes(step: StackItem, held: (id: Y.ID) => boolean): boolean {
     const store = this.#manager.doc.store;
-    const redo = this.#manager.redoStack;
     const any = (set: typeof step.insertions, holds: (item: Y.Item) => boolean): boolean => {
       for (const [client, ranges] of set.clients) {
         const structs = store.clients.get(client);
@@ -364,9 +410,8 @@ export class BoardHistory {
     };
     // A later value the manager passes: put back already, taken away by this step, or taken away by
     // a step it still holds. One that stands was taken away by none, so the stacks are read last.
-    const deletedBy = (stack: readonly StackItem[], id: Y.ID) => stack.some((each) => Y.isDeleted(each.deletions, id));
     const passes = (later: Y.Item): boolean => later.redone !== null || Y.isDeleted(step.insertions, later.id) ||
-      (later.deleted && (deletedBy(below, later.id) || deletedBy(redo, later.id)));
+      (later.deleted && held(later.id));
     const putBack = (item: Y.Item): boolean => {
       if (item.redone !== null) return true;
       const parent = (item.parent as Y.AbstractType<unknown>)._item;
