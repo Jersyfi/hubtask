@@ -381,9 +381,9 @@ test('chromium: each row of *Put entries* draws its tile, key and status, and an
   await first.waitFor();
   assert.equal(await first.locator('[data-entry-key]').count(), 1, 'the row draws no key');
   assert.equal(await first.locator('[data-product], [data-token]').count(), 1, 'the row draws no tile');
-  assert.match(await first.textContent(), /On the board/u, 'an entry already on the board is not marked');
+  assert.match(await first.textContent(), /On the whiteboard/u, 'an entry already on the board is not marked');
   assert.match(await first.textContent(), /In progress/u, 'the row draws no status');
-  assert.doesNotMatch(await done.textContent(), /On the board/u);
+  assert.doesNotMatch(await done.textContent(), /On the whiteboard/u);
   assert.match(await done.textContent(), /Done/u);
   // Marked, it may still be put: a card is the entry, never a copy (P-19).
   await dialog.getByRole('checkbox', { name: ITEMS[0].title }).check();
