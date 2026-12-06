@@ -965,7 +965,11 @@ the ladder with `board_placing` on its layer and answers `202` with a job
 every board is placed, and its last run clears the mark and records the structure for offline
 clients. Until then the board shows the entries not yet placed in the virtual column *Ohne Spalte*. One job runs
 per layer: a second change there joins the running walk, which reads each board's level as it
-stands. Each moved entry announces `item.updated` with `change_set.bucket_id`; the trail records
+stands. The write keeps the board's columns and what each shows: a collection made under its hub's
+ladder starts with the columns of that ladder's board level (UC-WRK-31 check 5) and keeps them
+under a ladder of its own, so a status of the new level's workflows that no column shows stands in
+*Ohne Spalte* until a change of scheme maps it (`columns`) or the columns are deleted.
+Each moved entry announces `item.updated` with `change_set.bucket_id`; the trail records
 the change on the structure write's own entry (`boards_moved`, `board_placement` `INLINE` or
 `QUEUED`), and no entry's history gains a line, as for the board's other placements.
 
