@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { MAX_TEXT_RUNES, type Element } from '@hubtask/whiteboard';
 
-import { backCode, besideCode, changedCode, isOwed, offerState, putBackOf, wordsLeft } from './editgone.ts';
+import { backCode, besideCode, changedCode, isOwed, isWordKind, offerState, putBackOf, unkeptCode, wordsLeft } from './editgone.ts';
 
 const note: Element = { id: 'n1', kind: 'STICKY', x: 10, y: 20, width: 180, height: 150, text: 'Before', color_token: 'green' };
 const shape: Element = { id: 'h1', kind: 'SHAPE', x: 10, y: 20, width: 120, height: 80, text: 'Before', shape: 'ELLIPSE' };
@@ -92,4 +92,9 @@ test('D-28: the warning and the act\'s answer name the object by its kind: a not
   assert.deepEqual(['STICKY', 'SHAPE', 'TEXT'].map(backCode), ['app.whiteboards.editing_back_note', 'app.whiteboards.editing_back_shape', 'app.whiteboards.editing_back_text']);
   assert.deepEqual(['STICKY', 'SHAPE', 'TEXT'].map(changedCode), ['app.whiteboards.editing_changed_note', 'app.whiteboards.editing_changed_shape', 'app.whiteboards.editing_changed_text']);
   assert.deepEqual(['STICKY', 'SHAPE', 'TEXT'].map(besideCode), ['app.whiteboards.editing_beside_note', 'app.whiteboards.editing_beside_shape', 'app.whiteboards.editing_beside_text']);
+});
+
+test('D-28: only a note\'s, a shape\'s and a text\'s words are offered back; a frame\'s name and another kind\'s words are said not kept, by what they are', () => {
+  assert.deepEqual(['STICKY', 'SHAPE', 'TEXT', 'FRAME', 'CONNECTOR', 'IMAGE', 'FILE'].map(isWordKind), [true, true, true, false, false, false, false]);
+  assert.deepEqual(['FRAME', 'CONNECTOR', 'IMAGE'].map(unkeptCode), ['app.whiteboards.editing_gone_frame', 'app.whiteboards.editing_gone_unkept', 'app.whiteboards.editing_gone_unkept']);
 });

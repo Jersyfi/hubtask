@@ -62,7 +62,7 @@ import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
-import { backCode, besideCode, changedCode, offerState, putBackOf, wordsLeft, type Offer, type OfferState } from '../editgone.ts';
+import { backCode, besideCode, changedCode, isWordKind, offerState, putBackOf, unkeptCode, wordsLeft, type Offer, type OfferState } from '../editgone.ts';
 import { kindCode } from '../bars.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { sceneKey } from '../scene.ts';
@@ -1818,6 +1818,8 @@ export class BoardStore {
     this.editing = undefined;
     this.#editedKept = undefined;
     if (!kept || !offered) return;
+    // A frame's name or a connector's label is not worth a whole object put back over what stands there now.
+    if (!isWordKind(kept.kind)) { toast.show({ text: t(unkeptCode(kept.kind)), tone: 'warning' }); return; }
     this.#offerBack({ kept, text: offered.text ?? '' }, 'gone');
   }
 

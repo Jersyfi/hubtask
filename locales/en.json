@@ -12620,6 +12620,8 @@
   "app.whiteboards.table_past_limit": "Rows or columns added at the same time took this table past {rows} rows or {cols} columns. Those holding words are kept but neither shown nor saved; they stand again once a row or a column is removed.",
   "app.whiteboards.table_cell_gone": "The cell's row or column was removed by another person; the words typed there went with it.",
   "app.whiteboards.editing_gone": "The object you were writing in is no longer on the board.",
+  "app.whiteboards.editing_gone_frame": "The frame you were naming is no longer on the board, so its new name was not kept.",
+  "app.whiteboards.editing_gone_unkept": "The object you were writing in is no longer on the board, so your words were not kept.",
   "app.whiteboards.editing_put_back": "Put back",
   "app.whiteboards.editing_back_note": "The note you were writing in is back, without your words.",
   "app.whiteboards.editing_back_shape": "The shape you were writing in is back, without your words.",

@@ -12620,6 +12620,8 @@
   "app.whiteboards.table_past_limit": "Gleichzeitig hinzugefügte Zeilen oder Spalten haben diese Tabelle über {rows} Zeilen oder {cols} Spalten gebracht. Die mit Inhalt bleiben erhalten, werden aber weder gezeigt noch gespeichert; sie erscheinen wieder, sobald eine Zeile oder Spalte entfernt wird.",
   "app.whiteboards.table_cell_gone": "Die Zeile oder Spalte der Zelle hat eine andere Person entfernt; was dort getippt war, ging mit ihr.",
   "app.whiteboards.editing_gone": "Das Objekt, in dem du geschrieben hast, ist nicht mehr auf dem Whiteboard.",
+  "app.whiteboards.editing_gone_frame": "Der Rahmen, den du benannt hast, ist nicht mehr auf dem Whiteboard, deshalb wurde sein neuer Name nicht behalten.",
+  "app.whiteboards.editing_gone_unkept": "Das Objekt, in dem du geschrieben hast, ist nicht mehr auf dem Whiteboard, deshalb wurden deine Worte nicht behalten.",
   "app.whiteboards.editing_put_back": "Wieder hinlegen",
   "app.whiteboards.editing_back_note": "Die Notiz, in der du geschrieben hast, ist wieder da – ohne deine Worte.",
   "app.whiteboards.editing_back_shape": "Die Form, in der du geschrieben hast, ist wieder da – ohne deine Worte.",

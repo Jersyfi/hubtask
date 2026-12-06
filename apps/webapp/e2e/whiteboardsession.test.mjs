@@ -1196,6 +1196,33 @@ test('chromium: words offered back for a note that came back with words written 
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: a frame removed while its name is typed says the name was not kept and offers no frame back (D-28)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
+  t.after(() => close(people));
+  const [remover, writer] = people.map(({ page }) => page);
+  // A frame is chosen by its name above it.
+  const chooseFrame = async (page) => {
+    const frame = page.getByRole('application').locator('g.frame', { hasText: 'Next time' });
+    const at = await frame.boundingBox();
+    await page.mouse.click(at.x + 24, at.y + 6);
+    await page.getByRole('application').locator('g.frame.chosen', { hasText: 'Next time' }).waitFor({ timeout: 5_000 });
+  };
+  await chooseFrame(writer);
+  await writer.keyboard.press('Enter');
+  await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await writer.keyboard.press('End');
+  await writer.keyboard.type(' sometime');
+  await chooseFrame(remover);
+  await remover.keyboard.press('Delete');
+  await writer.getByRole('application').locator('g.frame', { hasText: 'Next time' }).waitFor({ state: 'detached', timeout: 10_000 });
+  const told = writer.locator('.toast', { hasText: 'The frame you were naming is no longer on the board, so its new name was not kept.' });
+  await told.waitFor({ timeout: 5_000 });
+  assert.equal(await told.getByRole('button', { name: 'Put back' }).count(), 0, 'a whole frame is offered back for its name');
+  assert.equal(await writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' }).count(), 0);
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: words offered back are offered on their board only: leaving it closes the warning (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);

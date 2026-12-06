@@ -79,6 +79,11 @@ const WORD_KINDS: Readonly<Record<string, string>> = { STICKY: 'note', SHAPE: 's
 /** Whether an object's words are its content, so they are offered back when it leaves. */
 export const isWordKind = (kind: string): boolean => kind in WORD_KINDS;
 
+/** What the board says where another kind's words are not offered back: a frame's name, else the words. */
+export function unkeptCode(kind: string): string {
+  return kind === 'FRAME' ? 'app.whiteboards.editing_gone_frame' : 'app.whiteboards.editing_gone_unkept';
+}
+
 /**
  * What the warning's act does, with the person's whole field and no surgery on anyone's words:
  * gone, the object comes back as it was under a fresh id (`add`); back as it left or emptied, the
