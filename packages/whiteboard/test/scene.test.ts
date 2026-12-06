@@ -434,6 +434,75 @@ test('a message\'s Undo of a version another brought back over it changes nothin
   assert.deepEqual(bert.elements().map((e) => `${e.id}:${e.text}`), ['A:v2']);
 });
 
+// Anna's undone removal puts a copy of A back offline; Bert puts another A on the same key. The
+// sync drops Anna's copy and collects it with its members, so her older steps name members gone
+// from the document: the manager (yjs 13.6) throws on such a step instead of undoing it.
+function replacedOffline() {
+  const anna = new Y.Doc();
+  anna.clientID = 1;
+  const bert = new Y.Doc();
+  bert.clientID = 2;
+  const toBert: Uint8Array[] = [];
+  const toAnna: Uint8Array[] = [];
+  let online = true;
+  anna.on('update', (update: Uint8Array, origin: unknown) => {
+    if (origin !== 'remote') online ? Y.applyUpdate(bert, update, 'remote') : toBert.push(update);
+  });
+  bert.on('update', (update: Uint8Array, origin: unknown) => {
+    if (origin !== 'remote') online ? Y.applyUpdate(anna, update, 'remote') : toAnna.push(update);
+  });
+  const a = new Board(anna);
+  const b = new Board(bert);
+  const history = a.history();
+  const steps: HistoryStep[] = [];
+  const act = (change: () => void) => {
+    const before = history.size;
+    change();
+    history.stopCapturing();
+    const step = history.mark(before);
+    if (step) steps.push(step);
+  };
+  act(() => a.add(sticky('A')));
+  act(() => a.update('A', { color_token: 'red' }));
+  act(() => a.replace([sticky('B'), sticky('C')]));
+  online = false;
+  history.undo();
+  act(() => a.update('A', { color_token: 'green' }));
+  b.add(sticky('A'));
+  history.undo();
+  act(() => a.move(['A'], 10, 0));
+  online = true;
+  for (const update of toBert.splice(0)) Y.applyUpdate(bert, update, 'remote');
+  for (const update of toAnna.splice(0)) Y.applyUpdate(anna, update, 'remote');
+  return { a, b, history, steps, told: (() => { const told: number[] = []; history.observe(() => told.push(history.size)); return told; })() };
+}
+
+test('steps on an object another person replaced offline are not offered, and reading them throws nothing', () => {
+  const { history, steps } = replacedOffline();
+  assert.equal(history.size, 3, 'the put, the recolour and the move');
+  assert.deepEqual(steps.map((step) => history.holds(step)), [false, false, false, false, false]);
+  assert.equal(history.canUndo, false);
+});
+
+test('Ctrl+Z on steps the manager cannot undo answers nothing to undo, drops them and tells the listeners', () => {
+  const { a, b, history, told } = replacedOffline();
+  const board = JSON.stringify(a.elements());
+  assert.equal(history.undo(), false);
+  assert.equal(history.size, 0);
+  assert.equal(JSON.stringify(a.elements()), board);
+  assert.equal(JSON.stringify(b.elements()), board);
+  assert.deepEqual(told, [0]);
+});
+
+test('a message\'s Undo of a step the manager cannot undo answers false, drops it and keeps the others', () => {
+  const { a, history, steps, told } = replacedOffline();
+  const board = JSON.stringify(a.elements());
+  assert.equal(history.undoStep(steps[1]!), false);
+  assert.equal(history.size, 2);
+  assert.equal(JSON.stringify(a.elements()), board);
+  assert.deepEqual(told, [2]);
+});
+
 test('an act that added no step is marked as none, so no message names an older one', () => {
   const board = new Board(new Y.Doc());
   const history = board.history();

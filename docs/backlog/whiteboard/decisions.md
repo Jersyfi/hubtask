@@ -1114,6 +1114,15 @@ an own change merged into the step being captured adds no step and can leave a m
 nothing to change (a scene test, failing without it). One event in the history reaches every
 listener, where a check in the store would need a second path for own changes. §9.1's released
 sentence is not rewritten; `build-plan.md` §10 names it, and §3.6 gains its sentence.
+A step can name members of an object that no longer exist: this person's undone removal put a copy
+back offline, another person put the same object on the same key, and the sync dropped the copy and
+collected it with its members. The manager (yjs 13.6, `redoItem`) then throws on that step after it
+has taken it off the stack, and changes nothing. `holds` and `canUndo` count such a step as one that
+changes nothing, and `undo` and `undoStep` answer false, drop it, go on past it as past any step
+that changes nothing, and tell the listeners; before, both the reads and the undo threw, and the
+bar kept its last state. Three scene tests on that sequence fail without it; a replay of 1,000
+random sequences of 22 acts by two devices, offline stretches among them, finds no throw and no
+difference between what `holds` and `canUndo` answer and what the manager does.
 
 ## D-17 Ten imported colours land on the wrong label colour
 

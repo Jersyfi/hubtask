@@ -303,11 +303,32 @@ export class BoardHistory {
   constructor(manager: Y.UndoManager) {
     this.#manager = manager;
     const tell = () => {
-      if (!this.#alone) for (const changed of [...this.#observers]) changed();
+      if (!this.#alone) this.#tell();
     };
     // `stack-item-updated`: an own change merged into the step being captured adds no step, and
     // can leave an older one with nothing to change.
     for (const event of ['stack-item-added', 'stack-item-updated', 'stack-item-popped', 'stack-cleared'] as const) manager.on(event, tell);
+  }
+
+  #tell(): void {
+    for (const changed of [...this.#observers]) changed();
+  }
+
+  /**
+   * The manager's undo of the top step. One whose members were collected with a copy of their
+   * object another replaced makes the manager throw once it has taken the step off (yjs 13.6,
+   * `redoItem`): answered by whether an own copy was put back before, `undefined` for none.
+   */
+  #pop(): boolean | undefined {
+    const { doc, undoStack } = this.#manager;
+    const steps = undoStack.length;
+    const clock = Y.getState(doc.store, doc.clientID);
+    try {
+      return this.#manager.undo() !== null;
+    } catch (error) {
+      if (!(error instanceof TypeError) || undoStack.length >= steps) throw error;
+      return Y.getState(doc.store, doc.clientID) !== clock ? true : undefined;
+    }
   }
 
   /** Whether a step is there whose undo changes the board: Ctrl+Z goes past those that would not. */
@@ -325,9 +346,20 @@ export class BoardHistory {
     return this.#manager.canRedo();
   }
 
-  /** Answers whether a step changed the board; one that changes nothing is passed and dropped. */
+  /**
+   * Answers whether a step changed the board; one that changes nothing is passed and dropped, and
+   * so is one the manager cannot undo (`#pop`); the manager tells no listener of that, so this does.
+   */
   undo(): boolean {
-    return this.#manager.undo() !== null;
+    let dropped = false;
+    for (;;) {
+      const changed = this.#pop();
+      if (changed !== undefined) {
+        if (dropped) this.#tell();
+        return changed;
+      }
+      dropped = true;
+    }
   }
 
   redo(): boolean {
@@ -372,13 +404,13 @@ export class BoardHistory {
     this.#alone = true;
     let changed: boolean;
     try {
-      changed = this.#manager.undo() !== null;
+      changed = this.#pop() ?? false;
     } finally {
       stack.unshift(...rest);
       this.#alone = false;
     }
     // Outside the `finally`: a listener that throws must not replace what the undo itself threw.
-    for (const observer of [...this.#observers]) observer();
+    this.#tell();
     return changed;
   }
 
@@ -422,8 +454,11 @@ export class BoardHistory {
       if (item.parentSub === null) return true;
       let left = item;
       while (left.right !== null && passes(left.right)) {
-        left = left.right;
-        while (left.redone !== null) left = Y.getItem(store, left.redone) as Y.Item;
+        let next: Y.Item | Y.GC = left.right;
+        while (next instanceof Y.Item && next.redone !== null) next = Y.getItem(store, next.redone);
+        // A copy collected with its object: the manager throws there and puts nothing back (`undo`).
+        if (!(next instanceof Y.Item)) return false;
+        left = next;
       }
       return left.right === null;
     };
