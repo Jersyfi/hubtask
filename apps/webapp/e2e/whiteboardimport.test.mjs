@@ -375,6 +375,48 @@ test('chromium: the put\'s toast takes back the import after a later note, which
   assert.deepEqual(failures, []);
 });
 
+// decisions.md D-16: one toast's Undo leaves every other toast whose act is still there open, and
+// its Undo still takes that act back.
+test('chromium: the put\'s toast taking back the import leaves a later removal\'s toast, whose Undo still brings the note back', async (t) => {
+  const server = serverOf({ 'flow.drawio': [DRAWIO] });
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), { server });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
+  const putting = saveWhere(page, (all) => all.length === 10);
+  await dialog.getByRole('button', { name: 'Bring in 9 objects' }).click();
+  await putting;
+  const toastSaid = page.locator('[role="presentation"]', { hasText: '9 objects brought in.' });
+  await toastSaid.first().waitFor({ timeout: 5_000 });
+  // A note put by N with words, then taken off: a second toast with its own Undo.
+  await canvas.focus();
+  const typing = saveWhere(page, (all) => all.some((e) => e.kind === 'STICKY' && e.text === 'kept words'));
+  await page.keyboard.press('n');
+  await page.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => !!document.activeElement?.closest('.editor'), null, { timeout: 5_000 });
+  await page.keyboard.type('kept words');
+  await page.keyboard.press('Escape');
+  const typed = (await typing).postDataJSON().elements.find((e) => e.text === 'kept words');
+  await canvas.locator(`g.object[data-id="${typed.id}"]`).click();
+  const removing = saveWhere(page, (all) => all.length === 10);
+  await page.keyboard.press('Delete');
+  await removing;
+  const removedSaid = page.locator('[role="presentation"]', { hasText: 'Taken off the whiteboard.' });
+  await removedSaid.first().waitFor({ timeout: 5_000 });
+  // The put's toast takes the import back; the removal's toast stays.
+  const undone = saveWhere(page, (all) => all.length === 1);
+  await toastSaid.first().getByRole('button', { name: 'Undo' }).click();
+  assert.deepEqual((await undone).postDataJSON().elements.map((e) => e.id), ['n1']);
+  await toastSaid.first().waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await removedSaid.count(), 1, 'the removal\'s toast stays open');
+  // Its Undo brings the note back with its words.
+  const back = saveWhere(page, (all) => all.length === 2);
+  await removedSaid.first().getByRole('button', { name: 'Undo' }).click();
+  const returned = (await back).postDataJSON().elements.find((e) => e.id === typed.id);
+  assert.equal(returned?.text, 'kept words');
+  assert.deepEqual(failures, []);
+});
+
 // decisions.md D-16: an imported object moved and then the import taken back by the put's toast
 // leaves the move nothing to undo, so Undo is no longer offered; Redo brings the move back.
 test('chromium: after the put\'s toast takes back a moved import, Undo is no longer offered and Redo brings the move back', async (t) => {

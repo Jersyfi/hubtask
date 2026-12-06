@@ -253,9 +253,16 @@ export type HistoryStep = { readonly __step: unique symbol };
 /** Undo and redo of one device's changes to a board. */
 export class BoardHistory {
   readonly #manager: Y.UndoManager;
+  readonly #observers = new Set<() => void>();
+  /** True while `undoStep` runs the manager with the other steps set aside. */
+  #alone = false;
 
   constructor(manager: Y.UndoManager) {
     this.#manager = manager;
+    const tell = () => {
+      if (!this.#alone) for (const changed of [...this.#observers]) changed();
+    };
+    for (const event of ['stack-item-added', 'stack-item-popped', 'stack-cleared'] as const) manager.on(event, tell);
   }
 
   /** Whether a step is there whose undo changes the board: Ctrl+Z goes past those that would not. */
@@ -301,7 +308,9 @@ export class BoardHistory {
   /**
    * Undoes the one step, wherever it stands, and keeps the others: the manager runs with it alone on
    * the stack, since one that changes nothing makes the manager go on to the next. Answers false
-   * when it is no longer there or changed nothing, and is then dropped.
+   * when it is no longer there or changed nothing, and is then dropped. Listeners hear nothing of
+   * the stack set aside, and once afterwards: the step has left it either way, though a step
+   * dropped fires no event.
    */
   undoStep(step: HistoryStep): boolean {
     const stack = this.#manager.undoStack;
@@ -310,10 +319,13 @@ export class BoardHistory {
     stack.splice(at, 1);
     const rest = stack.splice(0);
     stack.push(step as never);
+    this.#alone = true;
     try {
       return this.#manager.undo() !== null;
     } finally {
       stack.unshift(...rest);
+      this.#alone = false;
+      for (const changed of [...this.#observers]) changed();
     }
   }
 
@@ -358,11 +370,9 @@ export class BoardHistory {
 
   /** Calls back whenever what can be undone or redone changes; answers the unsubscription. */
   observe(changed: () => void): () => void {
-    const events = ['stack-item-added', 'stack-item-popped', 'stack-cleared'] as const;
-    for (const event of events) this.#manager.on(event, changed);
-    return () => {
-      for (const event of events) this.#manager.off(event, changed);
-    };
+    const own = () => changed();
+    this.#observers.add(own);
+    return () => this.#observers.delete(own);
   }
 
   destroy(): void {

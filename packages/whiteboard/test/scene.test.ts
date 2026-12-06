@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import * as Y from 'yjs';
 
-import { Board, DEFAULT_SIZE, MAX_ELEMENTS, SceneIndex, type Element } from '../src/index.ts';
+import { Board, DEFAULT_SIZE, MAX_ELEMENTS, SceneIndex, type Element, type HistoryStep } from '../src/index.ts';
 
 const sticky = (id: string, x = 0): Element => ({ id, kind: 'STICKY', x, y: 0, width: 160, height: 160, text: id, color_token: 'amber' });
 
@@ -158,6 +158,27 @@ test('a step undone by name goes alone, later steps stay, and redo brings both b
   assert.equal(history.redo(), true);
   assert.deepEqual(anna.elements().map((e) => e.id).sort(), ['also', 'imported', 'mine']);
   assert.equal(anna.get('mine')?.text, 'typed words');
+});
+
+// A message closes when its step is gone; one step undone by name must not look like every other
+// step gone to the board's listeners.
+test('a step undone by name tells listeners once, afterwards, and never that the others are gone', () => {
+  const board = new Board(new Y.Doc());
+  const history = board.history();
+  const [a, b, c] = ['A', 'B', 'C'].map((id, i) => {
+    const before = history.size;
+    board.add(sticky(id, i * 300));
+    history.stopCapturing();
+    const step = history.mark(before);
+    assert.ok(step);
+    return step;
+  }) as [HistoryStep, HistoryStep, HistoryStep];
+  const seen: [boolean, boolean, boolean][] = [];
+  history.observe(() => seen.push([history.holds(a), history.holds(b), history.holds(c)]));
+
+  assert.equal(history.undoStep(b), true);
+  assert.deepEqual(seen, [[true, false, true]], 'told once, with A and C still there');
+  assert.deepEqual(board.elements().map((e) => e.id), ['A', 'C']);
 });
 
 // After a message's Undo, a later step that only touched what it took away changes nothing:
