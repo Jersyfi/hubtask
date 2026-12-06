@@ -7186,7 +7186,7 @@
   "app.trash.more": "More for the trash",
   "app.trash.filtered_title": "Nothing in the trash matches",
   "app.retention.title": "Retention and holds",
-  "app.retention.intro": "What this workspace archives, moves to the trash, anonymises or deletes on its own once something is old enough — and the instructions that stop it.",
+  "app.retention.intro": "Rules that archive, anonymise or delete what is old enough on their own — and the instructions that stop them.",
   "app.retention.reading": "Reading the rules",
   "app.retention.rules_title": "Rules",
   "app.retention.no_rules": "No rule acts on a schedule. Everything here stays until somebody deletes it.",

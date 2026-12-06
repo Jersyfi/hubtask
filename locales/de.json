@@ -7186,7 +7186,7 @@
   "app.trash.more": "Mehr zum Papierkorb",
   "app.trash.filtered_title": "Nichts im Papierkorb passt",
   "app.retention.title": "Aufbewahrung und Sperren",
-  "app.retention.intro": "Was dieser Arbeitsbereich von selbst archiviert, in den Papierkorb verschiebt, anonymisiert oder löscht, sobald etwas alt genug ist – und die Anweisungen, die das verhindern.",
+  "app.retention.intro": "Regeln, die von selbst archivieren, anonymisieren oder löschen, was alt genug ist – und die Anweisungen, die sie aufhalten.",
   "app.retention.reading": "Die Regeln werden gelesen",
   "app.retention.rules_title": "Regeln",
   "app.retention.no_rules": "Keine Regel wirkt nach Zeitplan. Alles hier bleibt, bis jemand es löscht.",
