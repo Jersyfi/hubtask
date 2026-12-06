@@ -25,7 +25,7 @@ import {
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
   MAX_COLS, MAX_ROWS, WIDTH_STEP, cellLayout, columnWidth, filled, gridOf, insertCol, insertRow, newTable, nextCell, tableInBox, rangeOf, removeCol, removeRow, stepCell, tableLayout, tableShape, valuesAs,
   isPastReading, valuesCount, valuesFit, widthsOf, withWidth, wordsOfValue, MAX_ELEMENTS, tableText,
-  type Cell, type Copied, type Reshaped, type ValuesAs,
+  type Cell, type Copied, type HistoryStep, type Reshaped, type ValuesAs,
   type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type Side, type TemplateName, type TextAlign, type TextLayout, type TreeDirection, type Viewport,
 } from '@hubtask/whiteboard';
 
@@ -242,6 +242,8 @@ export class BoardStore {
   #putSaid: ToastHandle | undefined;
   /** The toasts open whose act changes the board (`#offer`). */
   #offers: ToastHandle[] = [];
+  /** The step each open toast's *Undo* takes back: it closes once that step is gone. */
+  readonly #steps = new Map<ToastHandle, HistoryStep>();
   isLinking = $state(false);
   linkDraft = $state('');
   linkAt = $state<Point | undefined>(undefined);
@@ -612,6 +614,7 @@ export class BoardStore {
       if (!own && writable) queueMicrotask(() => this.#settleTables(ids));
     });
     const stopHistory = history.observe(() => {
+      this.#stepsGone();
       this.canUndo = history.canUndo;
       this.canRedo = history.canRedo;
     });
@@ -1001,13 +1004,15 @@ export class BoardStore {
     const going = new Set(this.selected.filter((id) => !this.byId.get(id)?.locked));
     const freed = this.elements.filter((c) => c.kind === 'CONNECTOR' && c.locked && !going.has(c.id) && (going.has(c.from ?? '') || going.has(c.to ?? ''))).length;
     history.stopCapturing();
+    const before = history.size;
     this.model.remove(this.selected);
     history.stopCapturing();
+    const step = history.mark(before);
     this.selected = this.selected.filter((id) => this.byId.get(id)?.locked);
     // Everyone drawing sees it gone at once, so the way back is offered where it happened.
     const removed = t('app.whiteboards.removed');
     const said = [removed, ...(stayed > 0 ? [t('app.whiteboards.locked_stayed', { count: String(stayed) })] : []), ...(freed > 0 ? [t('app.whiteboards.locked_lines_freed', { count: String(freed) })] : [])];
-    this.#offer({ text: said.join(' '), tone: 'info', undo: () => this.undo() });
+    this.#offer({ text: said.join(' '), tone: 'info', ...this.#undoing(step) });
   }
 
   /** What the person asked for leaves a locked object as it is (W-10, §5.4). */
@@ -1143,6 +1148,31 @@ export class BoardStore {
     this.#importGone();
   }
 
+  /**
+   * Takes back the one step a toast names, wherever it stands in this device's history: later
+   * changes stay. Never while a version is looked at, as `undo`.
+   */
+  undoStep(step: HistoryStep): void {
+    if (this.isConnecting || this.#refuseLooking()) return;
+    this.selected = [];
+    announcer.say(t(this.history.undoStep(step) ? 'app.undo.done' : 'app.whiteboards.nothing_to_undo'));
+    this.#importGone();
+  }
+
+  /** A toast's *Undo* for its act's step, or none where the act added no step. */
+  #undoing(step: HistoryStep | undefined): { undo?: () => void; step?: HistoryStep } {
+    return step ? { undo: () => this.undoStep(step), step } : {};
+  }
+
+  /** Each toast whose step is no longer there to undo closes: its *Undo* would act on nothing. */
+  #stepsGone(): void {
+    for (const [handle, step] of this.#steps) {
+      if (handle.isShown() && this.history.holds(step)) continue;
+      handle.dismiss();
+      this.#steps.delete(handle);
+    }
+  }
+
   redo(): void {
     if (this.isConnecting || this.#refuseLooking()) return;
     this.selected = [];
@@ -1161,8 +1191,9 @@ export class BoardStore {
   }
 
   /** A toast whose act changes the board: closed when a version is looked at, where it cannot act. */
-  #offer(spec: Parameters<typeof toast.show>[0]): ToastHandle {
+  #offer({ step, ...spec }: Parameters<typeof toast.show>[0] & { step?: HistoryStep }): ToastHandle {
     const handle = toast.show(spec);
+    if (step) this.#steps.set(handle, step);
     // A toast closed meanwhile has nothing left to close: its handle goes.
     this.#offers = [...this.#offers.filter((each) => each.isShown()), handle];
     return handle;
@@ -1551,6 +1582,7 @@ export class BoardStore {
     try {
       const version = await whiteboards.version(board.id, seq);
       const when = formatDateTime(version.created_at, messages.locale);
+      let step: HistoryStep | undefined;
       const back = await keepThenReplace({
         // Not save(), which reports and goes on: a state that could not be kept is not replaced.
         save: () => this.keep(),
@@ -1558,14 +1590,16 @@ export class BoardStore {
         name: (kept, name) => whiteboards.nameVersion(board.id, kept, name),
         replace: () => {
           history.stopCapturing();
+          const before = history.size;
           const replaced = model.replace((version.elements ?? []) as Element[]);
           history.stopCapturing();
+          step = history.mark(before);
           return replaced;
         },
       }, seq, t('app.whiteboards.before_restore', { when }));
       if (!back) return;
       this.selected = [];
-      this.#offer({ text: t('app.whiteboards.version_back', { when }), tone: 'success', undo: () => this.undo() });
+      this.#offer({ text: t('app.whiteboards.version_back', { when }), tone: 'success', ...this.#undoing(step) });
       await this.openHistory();
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
@@ -2150,14 +2184,17 @@ export class BoardStore {
     if (!this.writable) return false;
     const next = placedAt(elements, this.landing(), () => elementId());
     const said = t('app.whiteboards.import_put', { count: next.length });
+    let step: HistoryStep | undefined;
     // Each picture counted once as it is placed, as the server counts it, whether the put then stands or not.
     const { isPut, unplaced } = await bringIn(next, placed, {
       place: (id) => whiteboards.placeMedia(this.board.id, id),
       placed: () => { this.fileCount += 1; },
       put: () => {
         this.history.stopCapturing();
+        const before = this.history.size;
         const isTaken = this.putAll(next, said, true);
         this.history.stopCapturing();
+        step = this.history.mark(before);
         return isTaken;
       },
     });
@@ -2174,7 +2211,7 @@ export class BoardStore {
     // On a phone the pane is a sheet from the foot, where a toast would cover its words; it says the
     // put and the pictures left unplaced too.
     if (!viewport.isCompact) {
-      this.#putSaid = this.#offer({ text: said, tone: 'success', undo: () => this.undo() });
+      this.#putSaid = this.#offer({ text: said, tone: 'success', ...this.#undoing(step) });
       if (unplaced.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: unplaced.length }), tone: 'warning' });
     }
     return true;
@@ -2198,12 +2235,14 @@ export class BoardStore {
     const ids = this.importLeft();
     if (ids.length === 0) return;
     this.history.stopCapturing();
+    const before = this.history.size;
     this.model.remove(ids);
     this.history.stopCapturing();
+    const step = this.history.mark(before);
     this.selected = this.selected.filter((id) => !ids.includes(id));
     this.#importGone();
     // On a phone the sheet says it ("None of these objects …"), where a toast would cover its words.
-    if (!viewport.isCompact) this.#offer({ text: t('app.whiteboards.import_taken_back', { count: ids.length }), tone: 'info', undo: () => this.undo() });
+    if (!viewport.isCompact) this.#offer({ text: t('app.whiteboards.import_taken_back', { count: ids.length }), tone: 'info', ...this.#undoing(step) });
   }
 
   /** A board point in the window's pixels: where a small menu opens for it. */

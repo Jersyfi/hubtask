@@ -738,7 +738,8 @@ content are one step each. A gesture (move, resize, rotate, a column's width) ho
 open for as long as it runs: `BoardHistory.hold()` sets the `Y.UndoManager`'s `captureTimeout` to
 `Number.MAX_SAFE_INTEGER` after a `stopCapturing()`, and `release()` sets it back to 500 ms and
 stops capturing, so a slow drag with pauses is still one step. Votes, the timer and private mode
-stay out of undo (separate maps, `PKG/facilitation.ts:56-57`).
+stay out of undo (separate maps, `PKG/facilitation.ts:56-57`). A message's *Undo* takes back its
+own step wherever it stands; Ctrl+Z takes the newest.
 
 ### 3.7 The facilitation map and awareness
 

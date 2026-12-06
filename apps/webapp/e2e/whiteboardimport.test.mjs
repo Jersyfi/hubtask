@@ -331,6 +331,50 @@ test('chromium: Import … reads a file, shows it small with its counts and repo
   assert.deepEqual(failures, []);
 });
 
+// decisions.md D-16: a toast's Undo takes back the act it names, wherever that act stands in the
+// history; a later note and its words stay. A toast whose act Ctrl+Z took back closes.
+test('chromium: the put\'s toast takes back the import after a later note, which stays; a toast whose act Ctrl+Z took closes', async (t) => {
+  const server = serverOf({ 'flow.drawio': [DRAWIO] });
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), { server });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
+  const putting = saveWhere(page, (all) => all.length === 10);
+  await dialog.getByRole('button', { name: 'Bring in 9 objects' }).click();
+  const imported = new Set((await putting).postDataJSON().elements.map((e) => e.id).filter((id) => id !== 'n1'));
+  const toastSaid = page.locator('[role="presentation"]', { hasText: '9 objects brought in.' });
+  await toastSaid.first().waitFor({ timeout: 5_000 });
+  // A note put by N and words typed into it, after the import.
+  await canvas.focus();
+  const typing = saveWhere(page, (all) => all.some((e) => e.kind === 'STICKY' && e.text === 'typed words'));
+  await page.keyboard.press('n');
+  const editor = page.getByRole('textbox', { name: 'Words' });
+  await editor.waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => !!document.activeElement?.closest('.editor'), null, { timeout: 5_000 });
+  await page.keyboard.type('typed words');
+  await page.keyboard.press('Escape');
+  const typed = (await typing).postDataJSON().elements.find((e) => e.text === 'typed words');
+  // The toast's Undo: the nine imported objects go, the typed note stays with its words.
+  const undone = saveWhere(page, (all) => all.length === 2);
+  await toastSaid.first().getByRole('button', { name: 'Undo' }).click();
+  const left = (await undone).postDataJSON().elements;
+  assert.deepEqual(left.map((e) => e.id).sort(), ['n1', typed.id].sort());
+  assert.equal(left.find((e) => e.id === typed.id).text, 'typed words', 'the toast\'s Undo took the later words');
+  assert.ok(left.every((e) => !imported.has(e.id)));
+  // A removal's toast, its act then taken by Ctrl+Z: the toast closes, it would undo nothing.
+  await canvas.locator(`g.object[data-id="${typed.id}"]`).click();
+  const removing = saveWhere(page, (all) => all.length === 1);
+  await page.keyboard.press('Delete');
+  await removing;
+  const removedSaid = page.locator('[role="presentation"]', { hasText: 'Taken off the whiteboard.' });
+  await removedSaid.first().waitFor({ timeout: 5_000 });
+  const back = saveWhere(page, (all) => all.length === 2);
+  await page.keyboard.press('ControlOrMeta+z');
+  await back;
+  await removedSaid.first().waitFor({ state: 'detached', timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a picture and a PDF chosen in the dialog are placed by the board, not converted (UC-CNV-11 check 1)', async (t) => {
   const server = serverOf();
   const { page, context, failures } = await open(await sharedChromium(t), { server });
