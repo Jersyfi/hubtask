@@ -253,6 +253,17 @@ test('a collection of the log level alone names the workflows of its own types, 
   const raid = [{ key: 'log_entry', shape: 'TASK', entry_types: ['raid_item', 'risk', 'issue'] }] as never;
   assert.deepEqual(ladderTypes(raid), ['raid_item', 'risk', 'issue']);
   assert.deepEqual(workflowsIn(list, 'col', 'hub', ladderTypes(raid)).map((each) => each.key), ['risk', 'issue']);
+  // Its board's columns are the statuses of the same workflows the head names, none of the phases'.
+  const status = (key: string, category: string) => ({ key, name: key, category });
+  const shaped = {
+    ...list,
+    data: [
+      { key: 'deliverable', published: { initial: 'planned', steps: [], statuses: [status('planned', 'TODO'), status('accepted', 'DONE')] } },
+      { key: 'risk', published: { initial: 'identified', steps: [], statuses: [status('identified', 'TODO'), status('closed', 'DONE')] } },
+      { key: 'issue', published: { initial: 'open', steps: [], statuses: [status('open', 'TODO'), status('closed', 'DONE')] } },
+    ],
+  } as unknown as WorkflowList;
+  assert.deepEqual(boardShapeIn(shaped, 'col', 'hub', ladderTypes(raid))?.statuses.map((each) => each.key), ['identified', 'open', 'closed']);
   // A rung that names no types takes its shape's: every type may then stand there.
   assert.equal(ladderTypes([{ key: 'task', shape: 'TASK', entry_types: null }, ...raid] as never), undefined);
   assert.equal(ladderTypes([]), undefined);

@@ -305,13 +305,15 @@
     if (!workflowsOn) return;
     return untrack(() => workflows.open());
   });
+  /** The types of its ladder: the head and the board read the workflows of these alone, never the hub's phases'. */
+  const typesHere = $derived(ladderTypes(container?.structure?.settings.ladder ?? []));
   /** Every workflow a type of its ladder runs here, named in the head: a template maps its own types, not `task`. */
   const workflowsHere = $derived(
-    container?.type === 'COLLECTION' ? workflowsIn(workflows.list, container.id, container.parent_id ?? undefined, ladderTypes(container.structure?.settings.ladder ?? [])) : [],
+    container?.type === 'COLLECTION' ? workflowsIn(workflows.list, container.id, container.parent_id ?? undefined, typesHere) : [],
   );
-  /** The board's status columns: every workflow a type runs here, not only the task's. */
+  /** The board's status columns: every workflow a type of its ladder runs here, not only the task's. */
   const boardShape = $derived(
-    container?.type === 'COLLECTION' ? boardShapeIn(workflows.list, container.id, container.parent_id ?? undefined) : undefined,
+    container?.type === 'COLLECTION' ? boardShapeIn(workflows.list, container.id, container.parent_id ?? undefined, typesHere) : undefined,
   );
   /** The ladder's board level, whose entries stand in the collection's columns. */
   const boardRung = $derived((container?.structure?.settings.ladder ?? []).find((rung) => rung.board)?.key);

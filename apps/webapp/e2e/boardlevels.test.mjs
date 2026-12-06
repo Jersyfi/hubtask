@@ -527,6 +527,50 @@ test('chromium: L2 - a RAID log of the log level alone offers its list, not the 
   assert.deepEqual(failures, []);
 });
 
+// A log under a hub whose phases run a workflow, whose board level's own type runs none: its board,
+// opened by its address, names the statuses of its ladder's types and never the phases', as its
+// head names their workflows only.
+test('chromium: L2 - a log\'s board by its address shows no status of the hub\'s phases', async (t) => {
+  const browser = await sharedChromium(t);
+  const rung = (key, board, entryTypes) => ({ key, shape: 'TASK', name: key, children: [], standalone: true, nests: 0, board, entry_types: entryTypes });
+  const structure = {
+    preset: 'LIST',
+    settings: {
+      levels: [], fields: {}, counts: { figure: 'OPEN', field_key: null }, completion: 'MANUAL', capture: [], celebration: 'ALL', automation: [],
+      ladder: [rung('log_entry', true, ['raid_item']), rung('risk_entry', false, ['risk', 'issue'])],
+      views: { offered: ['LIST_EXPANDED', 'LIST_COLLAPSED', 'KANBAN'], default: 'LIST_EXPANDED' },
+    },
+    sources: { levels: 'COLLECTION', views: 'COLLECTION' }, locks: {}, counts_clipped: null,
+  };
+  const types = { [ITEMS[0].id]: 'risk', [ITEMS[1].id]: 'issue' };
+  const statuses = { [ITEMS[0].id]: 'identified', [ITEMS[1].id]: 'identified' };
+  const answer = (request, path) => {
+    if (request.method() !== 'GET') return undefined;
+    const log = { ...COLLECTION, structure };
+    if (path === '/containers' && new URL(request.url()).searchParams.get('parent_id') === COLLECTION.parent_id) return { json: { ...PAGE, data: [log] } };
+    if (path === `/containers/${COLLECTION.id}`) return { json: { ...log, state_mode: 'WORKFLOW', state_modes: { raid_item: 'NONE', risk: 'WORKFLOW', issue: 'WORKFLOW' } } };
+    if (path === `/containers/${COLLECTION.id}/buckets`) return { json: [{ ...BUCKETS[0], statuses: ['identified'] }, { ...BUCKETS[2], statuses: ['closed'] }] };
+    if (path === '/workflows') {
+      return { json: { data: [PHASES, RISKS], scheme: [
+        { container_id: COLLECTION.parent_id, entry_type: 'deliverable', workflow: PHASES.key },
+        { container_id: COLLECTION.parent_id, entry_type: 'risk', workflow: RISKS.key },
+        { container_id: COLLECTION.parent_id, entry_type: 'issue', workflow: RISKS.key },
+      ] } };
+    }
+    return undefined;
+  };
+  const { page, context, failures } = await at(browser, 'WORKFLOW', { workflowsOn: true, answer, structure, types, statuses });
+  t.after(() => context.close());
+  await page.goto(`${page.url().split('?')[0]}?layout=board`);
+  const unmapped = page.locator('[data-column-zone="none"]');
+  await unmapped.locator('.unfold').click({ timeout: 15_000 });
+  await unmapped.locator('.statuses').waitFor({ timeout: 15_000 });
+  const board = (await page.locator('[data-column-zone]').allTextContents()).join(' ');
+  for (const phase of PHASES.published.statuses) assert.equal(board.includes(phase.name), false, `the board shows the phases' status ${phase.name}: ${board}`);
+  assert.equal((await unmapped.locator('.statuses').textContent())?.trim(), 'Mitigating', 'the risks\' status no column shows stands in Without column');
+  assert.deepEqual(failures, []);
+});
+
 // A board whose tasks keep columns, carrying a card whose type runs its own workflow: the columns
 // it may not enter are read from its own steps, as its drop is written by them (`:drop`).
 test('chromium: L1 - a carried card whose type runs a workflow dims the column no step of it reaches', async (t) => {
