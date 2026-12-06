@@ -1343,6 +1343,12 @@ covers notes has the reader open *What covering means* and read the sentence, th
 Escape. `specification-client.md` §10.2 quotes the shipped words and names the mark; `build-plan.md`
 §10's row on the honest sentence says so. `known-traps.md` holds the search entry under "Clients".
 
+**Seen on `make dev` (J3).** With private mode on, the owner (a writer) and Clara (a reader) each
+have the mark in the session bar, at 1280 × 800 in English light and German dark and at 390 × 844
+in German light and English dark; a click opens the sentence. Measured on Clara's screen, the bubble
+stands within the window: 924–1260 px of 1280, 1004–1340 of 1440, 38–374 of 390. Scene `session`
+draws the sentence in the pane, as before (`build-plan.md` §10). Nothing was left.
+
 ## D-20 Who may call everyone or announce a Reveal is trusted from the client
 
 **Decision.** Inside this concept the client stays as it is, and the build plan states the
@@ -1524,6 +1530,14 @@ accessible list "Ada Lovelace, presenting, Sven Roth", "presents" in the first r
 the primary tone, "You follow Ada" and the view at hers, and "Ada presents." heard once across a
 frame turned.
 
+**Seen on `make dev` (J3).** Amelia presenting, seen by the owner at 1280 × 800 in English light
+and German dark: her face first, ringed in her colour with the glyph at its corner; the list names
+her first with "presents" and *Follow* as the primary act; "Amelia presents." was said once. The
+look found one defect: the list ran 27 px past its popover, its *Follow* and the sentence on
+following cut at the edge, as it took the island's `white-space: nowrap`; fixed, the walk asserting
+that nothing runs past the list. Presenting was not started from a phone in the look, so the phone's
+list of a presenter was not seen; scene `present` gives the others no cue (`build-plan.md` §8).
+
 ## D-22 One person with two tabs is listed twice
 
 **Decision.** A board's awareness carries the person's account id, and the board lists people, not
@@ -1598,6 +1612,11 @@ views: one face, one name in the accessible list, "Here now · 2", one *Follow*;
 view that moved, and to the other once that one leaves. The three contexts of one account the plan's
 walk names are played by the test's socket, two views of one account seen by a third.
 
+**Seen on `make dev` (J3).** Amelia with two tabs of the board open is one face and one name: "Here
+now: Amelia Hughes, Clara Neumann" at 1280 × 800 in English light and German dark, and her one row
+on the phones' sheet at 390 × 844. Following the view that moved was not exercised on `make dev`;
+`whiteboardpeers` holds it.
+
 ## D-23 The timer's sound can come late in a background tab
 
 **Decision.** The timer's three tones are put ahead on the sound system's own clock whenever the timer
@@ -1667,6 +1686,17 @@ tones that sound - started and not taken back - since the page's clock is the te
 sound's clock the machine's; the first also asserts three tones standing ahead after the start.
 Not measured on this build: a hidden tab's tones in a real browser window and in the other two
 engines, which the decision's *Open* names as the manual check.
+
+**Seen on `make dev` (J3).** Measured with the page's `AudioContext` wrapped, a timer of one minute
+on four pages: every page that had a press put the three tones 60 s ahead on the sound's clock when
+the timer started. The look found one defect: the page's minute resync came 3 ms after the end, took
+back the tones - the first had begun - and the end played three new ones; fixed, a unit test first.
+Measured again: three tones put at the start, none taken back, none played again, the sound's clock
+past all three by 66 s. A tab without a press makes no `AudioContext`, as the browsers' rule on a
+gesture asks. What a headless browser cannot show: a hidden tab. The second tab stayed `visible`
+behind the first, and a page frozen through the DevTools protocol (`Page.setWebLifecycleState`) kept
+its timers running; a browser's slowing of a hidden tab's timers was therefore not reproduced, only
+that the tones stand on the sound's clock from the start.
 
 ## D-24 A covered note in an exported picture is a row of black blocks
 
@@ -1740,6 +1770,12 @@ holds the note, the uncovered note and the shape and text. `coverWords` and `cov
 commit of their own. `build-plan.md` §10's row on §10.2's "As G built it" says what a picture draws
 now.
 
+**Seen on `make dev` (J3).** Clara, a reader who did not make it, exported PNG and SVG at 1280 × 800
+in German dark while Amelia's note was covered: the PNG draws the note with a bar and `eye-off` with
+"Verdeckt" at its foot, without her name; the SVG holds "Verdeckt" once, none of the note's words and
+no block character. The English and the phone's exports were not made: the look's way to the export
+pane did not reach them.
+
 ## D-25 The author cannot see that their own notes are covered for the others
 
 **Decision.** While private mode is on, the maker's own covered note says so at its foot: the
@@ -1805,6 +1841,11 @@ real `Board` and `Facilitation`, so "once private mode is off" is *Reveal*. `whi
 private-mode walk asserts the others' "Covered", the maker's "Covered for others" without a name, and
 the name back after *Reveal*; the walk of a copy kept on the device asserts the maker's own mark
 where it asserted none. Not looked at with a screen reader.
+
+**Seen on `make dev` (J3).** Amelia's own note put while private mode is on says "Covered for others"
+("Verdeckt für andere") at its foot on her screen, at 1280 × 800 in English light and German dark;
+the owner sees its bars and "Covered". On the phones the look's N put no note, so the mark was not
+seen at 390.
 
 ## D-26 In dark mode the presenter's trail looks grey-olive
 
@@ -1874,6 +1915,13 @@ long and drawn only while the pointer moves (§10.5), so a solid line covers lit
 asserted behaviour on purpose; its second asserts that two positions draw one segment at the newest,
 wide width. `specification-client.md` §10.5 carries the decided sentence and an "As J3 built it"
 note; `build-plan.md` §10 holds what it said and the scene's departure.
+
+**Seen on `make dev` (J3).** Sampled in Playwright, which runs animation frames in a headless
+Chromium, on the owner's page at 1280 × 800 while Amelia's pointer drew a circle in about 1.3 s: 201
+frames, 144 with a trail, up to 22 segments, their widths rising evenly from 2.96 to 8.87 board units
+at a zoom of 68 % - 2.0 to 6.0 screen px -, opacity 1, in her label colour (rgb(126, 43, 96) in light;
+rgb(209, 216, 229) in the dark run, where her client got another label), and no trail once she
+stopped. The phone was not looked at: presenting was not started from one.
 
 ## D-27 An old version shows covered words to every reader
 
@@ -2013,6 +2061,13 @@ typed in (warning, *Put back*, the words on both screens), and a version brought
 history (the other's message naming "Jérôme", none on the restorer's, the warning for the note the
 version lacks, *Put back*, *History* opening the pane).
 
+**Seen on `make dev` (J3).** At 1280 × 800 in English light, the owner removed the note Amelia was
+typing in: her warning says the object is no longer on the board, with *Put back*. The owner brought
+the named first version back: Amelia reads "Jana brought back the version of Dec 6, 2026, 12:22 PM;
+what stood before is kept in the history." with *History* at 390 × 844 in English dark, and in German
+at 1280 dark and 390 light. The removal in German and on the phones was not reached: the look's
+click on the note timed out.
+
 ## D-29 A board with an object from a newer Hubtask says "Saving failed" for ever
 
 **Decision.** All three parts: (a) the note says the true cause in a quiet tone, that changes reach the
@@ -2119,6 +2174,15 @@ save before the note, `"saves":false` in the board's awareness, *Show the object
 object; a second walk names Ada as the newer writer once her state says `writes: 3`, finds no save
 of this client over 12 s of the page's clock after a move, and finds *Reload* with every answer
 naming another build, as `tourrelease` fakes it, and the page loaded again on it.
+
+**Seen on `make dev` (J3).** An object of kind `HOLOGRAM` sent into the owner's live document
+through a socket passed through to the real server: the next save was refused 422, once; the note
+stands in the information tone, the title says "Not saved" ("Nicht gespeichert") without a tone, no
+failed save is said, and *Show the object* chose it - at 1280 × 800 in English light and 390 × 844 in
+German dark, as scene `states` places its notes. On `make dev` the note also offered *Reload*: the
+development server names another build than the Vite page's entry, so `isReleaseDue` is true there;
+a released server names the bundle it serves. The newer writer's sentence was not seen on
+`make dev`, as no newer client exists; `whiteboardchoose` holds it.
 
 ## D-30 On a slow connection the board takes no change and barely says so
 
@@ -2238,6 +2302,10 @@ with the socket held and the page's clock paused: nothing before an act, the not
 with the note tool and no note put, its words, status and tone, gone once live; held again, the note
 after 2 s of the clock without a press; a normal opening shows none past 3 s. The kept live board,
 the follow-up, is not built.
+
+**Seen on `make dev` (J3).** With the live document's socket held, the note was absent when the
+board was drawn and stood after the first N, at 1280 × 800 in English light and 390 × 844 in German
+dark, in the information tone under the title island, as scene `states` places its notes.
 
 ## D-31 On a phone the "file too large" title breaks onto two lines
 
