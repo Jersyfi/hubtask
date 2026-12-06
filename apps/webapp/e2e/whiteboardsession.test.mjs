@@ -1273,6 +1273,43 @@ test('chromium: two notes removed in turn while typed in keep two warnings, and 
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: one note removed twice while typed in keeps both fields\' words offered, and each puts its own back (D-28)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
+  t.after(() => close(people));
+  const [remover, writer] = people.map(({ page }) => page);
+  const gone = writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' });
+  await chooseNote(writer, 's2');
+  await writer.keyboard.press('Enter');
+  await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await writer.keyboard.press('End');
+  await writer.keyboard.type(' before Friday');
+  await chooseNote(remover, 's2');
+  await remover.keyboard.press('Delete');
+  await gone.waitFor({ timeout: 10_000 });
+  // The remover's undo brings the note back; the writer, her first words still offered, types in it again.
+  await remover.keyboard.press('ControlOrMeta+z');
+  await writer.locator('.toast', { hasText: 'The note you were writing in is back, without your words.' }).waitFor({ timeout: 10_000 });
+  await chooseNote(writer, 's2');
+  await writer.keyboard.press('Enter');
+  await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await writer.keyboard.press('End');
+  await writer.keyboard.type(' at noon');
+  await chooseNote(remover, 's2');
+  await remover.keyboard.press('Delete');
+  await writer.getByRole('application').locator('g.object[data-id=s2]').waitFor({ state: 'detached', timeout: 10_000 });
+  await gone.nth(1).waitFor({ timeout: 5_000 }).catch(() => {});
+  assert.equal(await gone.count(), 2, 'the second field\'s words replaced the first one\'s without a word');
+  await gone.first().getByRole('button', { name: 'Put back' }).click();
+  await gone.first().getByRole('button', { name: 'Put back' }).click();
+  for (const page of [writer, remover]) {
+    await page.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 10_000 });
+    await page.getByRole('application').getByText('Review earlier at noon').waitFor({ timeout: 10_000 });
+  }
+  assert.equal(await gone.count(), 0);
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: a warning dismissed says once that the words were not kept, and one answered says nothing of the kind (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);

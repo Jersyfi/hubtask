@@ -238,10 +238,11 @@ export class BoardStore {
   /** The object written in, as it was when its field opened: offered back with the field's words if it leaves the board (D-28). */
   #editedKept: Element | undefined;
   /**
-   * Words offered back by the object's id, each with the warning that offers them and what it says:
-   * one goes once its object holds them, and never takes another's words with it (D-28).
+   * Words offered back, each field's own, with the warning that offers them and what it says: one
+   * goes once its object holds them, and never takes another's words with it - not even a second
+   * field's in the same object, removed again after it came back (D-28).
    */
-  #wordsOffered = new Map<string, { offer: Offer; said: ToastHandle; state: OfferState }>();
+  #wordsOffered = new Map<Offer, { said: ToastHandle; state: OfferState }>();
   /**
    * With `editing` a table: the cell whose words stand in the field (§7.3), by its row's and its
    * column's ids, so a row another person puts in or takes out meanwhile moves it with its words.
@@ -717,7 +718,7 @@ export class BoardStore {
       this.#leaveLooking();
       this.scene.destroy();
       // Words offered back belong to this board: their warnings do not outlive it.
-      for (const id of [...this.#wordsOffered.keys()]) this.#closeOffer(id);
+      for (const offer of [...this.#wordsOffered.keys()]) this.#closeOffer(offer);
       this.#isLeft = true;
       this.#closeResolveFailed();
     };
@@ -816,9 +817,9 @@ export class BoardStore {
     this.#placesToIds();
     if (this.editingRef || this.tableMenu) this.#keepCells();
     if (this.editing && !this.editingRef && !this.model.get(this.editing)) this.#editingGone();
-    for (const [id, { offer, state }] of [...this.#wordsOffered]) {
-      const now = offerState(offer, this.model.get(id));
-      if (!now) this.#closeOffer(id);
+    for (const [offer, { state }] of [...this.#wordsOffered]) {
+      const now = offerState(offer, this.model.get(offer.kept.id));
+      if (!now) this.#closeOffer(offer);
       else if (now !== state) this.#offerBack(offer, now);
     }
     if (this.heldByNewer?.id !== undefined && !this.model.get(this.heldByNewer.id)) { this.heldByNewer = undefined; this.heldSaver = undefined; }
@@ -1832,7 +1833,7 @@ export class BoardStore {
    * beside a refusal, it is not said again: the refusal is the news.
    */
   #offerBack(offer: Offer, state: OfferState, isUnsaid = false): void {
-    this.#closeOffer(offer.kept.id);
+    this.#closeOffer(offer);
     const run = () => this.#putBack(offer);
     const { kind } = offer.kept;
     const [text, label] = state === 'gone'
@@ -1842,17 +1843,16 @@ export class BoardStore {
         : [t(changedCode(kind)), t('app.whiteboards.editing_put_beside')];
     // Dismissed, the words go with the warning, their only copy: said once, never silently (P-03).
     const ondismiss = () => {
-      if (this.#wordsOffered.get(offer.kept.id)?.offer !== offer) return;
-      this.#wordsOffered.delete(offer.kept.id);
+      if (!this.#wordsOffered.delete(offer)) return;
       toast.show({ text: t('app.whiteboards.editing_not_kept'), tone: 'info' });
     };
     const said = toast.show({ text, tone: 'warning', isUnsaid, isLasting: true, action: { label, run }, ondismiss });
-    this.#wordsOffered.set(offer.kept.id, { offer, said, state });
+    this.#wordsOffered.set(offer, { said, state });
   }
 
-  #closeOffer(id: string): void {
-    this.#wordsOffered.get(id)?.said.dismiss();
-    this.#wordsOffered.delete(id);
+  #closeOffer(offer: Offer): void {
+    this.#wordsOffered.get(offer)?.said.dismiss();
+    this.#wordsOffered.delete(offer);
   }
 
   /**
@@ -1872,7 +1872,7 @@ export class BoardStore {
       return;
     }
     const act = putBackOf(offer, back, elementId);
-    if (this.#wordsOffered.get(offer.kept.id)?.offer === offer) this.#wordsOffered.delete(offer.kept.id);
+    this.#wordsOffered.delete(offer);
     if (!act || !state) return;
     if ('tooLong' in act) {
       // The server would refuse every save of the board: the words stay offered, and the board says
