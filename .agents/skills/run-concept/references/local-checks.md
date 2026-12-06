@@ -14,7 +14,7 @@ each long run goes to the background and is awaited by its notification.
 | The end of a screen stage | the above where server code changed; the pnpm chain `build`, `lint`, `typecheck`, `test`, one at a time; the stage's `make e2e SUITES="…"`; from the first family of screens on, the whole `make e2e RECORD=1` and `make gate-walks` | a stage's own walks do not show what it breaks in the walks of earlier stages |
 | Templates and words | `make check`, `make gate-docs`, the website's build | |
 | Measurements | `make gate-load`, `make capacity` at 10⁶ entries for every new query path, against the budgets in the specification | a query path over its budget shows only in a measurement |
-| Before the push | `make verify`, `make gate-integration`, `make gate-data`, `make e2e` (every suite), `make gate-pr BODY=<file> TITLE="<title>"` | the one full local run before CI |
+| After the last stage, before the pull request leaves draft | `make verify`, `make gate-integration`, `make gate-data`, `make e2e` (every suite), `make gate-pr BODY=<file> TITLE="<title>"` | the one full local run before CI on *Ready* |
 | A feedback round | the round's walks, the pnpm chain, `make check`; the whole walk run before the demo is rebuilt | |
 
 A flaky test is not retried until it passes. It is run alone five times, its cause is found, and

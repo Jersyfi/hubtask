@@ -54,8 +54,9 @@ Between these points the orchestrator decides and builds on ("Who decides", belo
    change and not a text edit.
 
 Nothing is built in phase 1. The concept may stay outside git as the owner's draft. A session
-that stops in phase 1 commits the concept and its next step to the branch `concept/<topic>` and
-pushes it, so that another worker can resume.
+that stops in phase 1 commits the concept to the branch `concept/<topic>`, pushes it and opens
+the draft pull request then (`gh pr create --draft`) with the next step in its description, so
+that `.agents/skills/resume-work/SKILL.md` finds it.
 
 ## Phase 2 — Set up the build
 
@@ -70,9 +71,9 @@ the first stage has started.
    "everything local, one CI run when the pull request leaves draft": the local checks of
    `references/local-checks.md` carry every checkpoint, and CI runs once at the demo's release.
    Without a word from the owner, `build-concept` holds.
-4. Push and open one draft pull request (`gh pr create --draft`), as `build-concept` and
-   `AGENTS.md` say: the design brief and the numbered steps stand in its description before
-   anything is built. A pushed draft starts no CI (`ci-cd.md` §3.4), so "everything local, one CI
+4. Push and open one draft pull request (`gh pr create --draft`), or continue the one phase 1
+   opened, as `build-concept` and `AGENTS.md` say: the design brief and the numbered steps stand
+   in its description before anything is built. A pushed draft starts no CI (`ci-cd.md` §3.4), so "everything local, one CI
    run at the end" still holds.
 5. Tell the owner in five lines what runs, and which checks run where.
 
