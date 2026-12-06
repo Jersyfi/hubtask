@@ -36,7 +36,7 @@ class Toasts {
 
   show(spec: ToastSpec): ToastHandle {
     const id = this.#model.show(spec, Date.now());
-    announcer.say(spec.text);
+    if (!spec.isQuiet) announcer.say(spec.text);
     this.#sync();
     return { dismiss: () => this.dismiss(id), isShown: () => this.#model.entries.some((each) => each.id === id) };
   }

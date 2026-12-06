@@ -1814,12 +1814,15 @@ export class BoardStore {
     this.#offerBack({ kept, text: offered.text ?? '' }, 'gone');
   }
 
-  /** The warning as the object stands: gone, with *Put back*; back without the words typed, with *Add my words*. */
-  #offerBack(offer: Offer, state: 'gone' | 'back'): void {
+  /**
+   * The warning as the object stands: gone, with *Put back*; back without the words typed, with
+   * *Add my words*. Raised again beside a refusal, it is not said again: the refusal is the news.
+   */
+  #offerBack(offer: Offer, state: 'gone' | 'back', isQuiet = false): void {
     this.#closeOffer();
     const said = state === 'gone'
-      ? toast.show({ text: t('app.whiteboards.editing_gone'), tone: 'warning', action: { label: t('app.whiteboards.editing_put_back'), run: () => this.#putBack(offer) } })
-      : toast.show({ text: t(backCode(offer.kept.kind)), tone: 'warning', action: { label: t('app.whiteboards.editing_add_words'), run: () => this.#putBack(offer) } });
+      ? toast.show({ text: t('app.whiteboards.editing_gone'), tone: 'warning', isQuiet, action: { label: t('app.whiteboards.editing_put_back'), run: () => this.#putBack(offer) } })
+      : toast.show({ text: t(backCode(offer.kept.kind)), tone: 'warning', isQuiet, action: { label: t('app.whiteboards.editing_add_words'), run: () => this.#putBack(offer) } });
     this.#goneOffer = { offer, said, state };
   }
 
@@ -1839,7 +1842,7 @@ export class BoardStore {
     if (this.isConnecting || !this.writable) {
       // The toast's act closed it: it stands again, and the board says why nothing happened.
       if (!this.#refuseLooking()) this.refuseConnecting();
-      this.#offerBack(offer, back ? 'back' : 'gone');
+      this.#offerBack(offer, back ? 'back' : 'gone', true);
       return;
     }
     const act = putBackOf(offer, back, elementId);
@@ -1849,7 +1852,7 @@ export class BoardStore {
       // The server would refuse every save of the board: the words stay offered, and the board says why.
       if (act.tooLong.isAfter) toast.show({ text: t('app.whiteboards.editing_add_too_long', { maximum: formatCount(MAX_TEXT_RUNES, messages.locale) }), tone: 'warning' });
       else this.refuseLength();
-      this.#offerBack(offer, back ? 'back' : 'gone');
+      this.#offerBack(offer, back ? 'back' : 'gone', true);
       return;
     }
     if ('write' in act) {

@@ -160,6 +160,22 @@ async function chosenClearOf(page, sessionBarOf) {
   assert.ok(apart, `the selection's bar (${JSON.stringify(a)}) lies on the session bar (${JSON.stringify(b)})`);
 }
 const close = (people) => Promise.all(people.map(({ context }) => context.close()));
+
+/**
+ * What the page's one live region, the announcer's, receives from here on, in order. It keeps only
+ * the last sentence said in one tick, so a sentence said beside another may never reach it.
+ */
+async function hearing(page) {
+  await page.evaluate(() => {
+    const region = document.querySelector('.announcement[role="status"]');
+    window.announced = [];
+    new MutationObserver(() => { const said = region.textContent.trim(); if (said) window.announced.push(said); }).observe(region, { childList: true, characterData: true, subtree: true });
+  });
+  return {
+    said: () => page.evaluate(() => window.announced),
+    waitFor: (sentence) => page.waitForFunction((text) => window.announced.includes(text), sentence, { timeout: 5_000 }),
+  };
+}
 /** The drawn handles of the chosen object - grips, the turn, the quick handles - that lie on the vote mark. */
 const handlesOnMark = (page) => page.evaluate(() => {
   const mark = document.querySelector('[data-board-votes]')?.getBoundingClientRect();
@@ -1155,6 +1171,41 @@ test('chromium: words offered back for a note that came back with words written 
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: words that would pass the bound after words written meanwhile are refused, said, and stay offered (D-28)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
+  t.after(() => close(people));
+  const [remover, writer] = people.map(({ page }) => page);
+  await chooseNote(writer, 's2');
+  await writer.keyboard.press('Enter');
+  await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await writer.keyboard.press('End');
+  await writer.keyboard.insertText(` ${'mine '.repeat(200)}`.trimEnd());
+  await chooseNote(remover, 's2');
+  await remover.keyboard.press('Delete');
+  await writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' }).waitFor({ timeout: 10_000 });
+  // The remover undoes, then writes about a thousand characters into the note that is back.
+  await remover.keyboard.press('ControlOrMeta+z');
+  await chooseNote(remover, 's2');
+  await remover.keyboard.press('Enter');
+  await remover.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await remover.keyboard.press('End');
+  await remover.keyboard.insertText(` ${'ada '.repeat(250)}`.trimEnd());
+  await remover.keyboard.press('Escape');
+  const note = writer.getByRole('application').locator('g.object[data-id=s2]');
+  await note.locator('text.words', { hasText: 'ada' }).first().waitFor({ timeout: 10_000 });
+  const back = writer.locator('.toast', { hasText: 'The note you were writing in is back, without your words.' });
+  const heard = await hearing(writer);
+  await back.getByRole('button', { name: 'Add my words' }).click();
+  const refusal = 'Your words and the words there now pass 2,000 characters together. Shorten the words there, then add yours again.';
+  await writer.locator('.toast', { hasText: refusal }).waitFor({ timeout: 5_000 });
+  await heard.waitFor(refusal);
+  assert.deepEqual(await heard.said(), [refusal], 'the warning said again took the refusal\'s place');
+  await back.waitFor({ timeout: 5_000 });
+  assert.equal(await note.locator('text.words', { hasText: 'mine' }).count(), 0, 'words past the bound were written');
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: words offered back are offered on their board only: leaving it closes the warning (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
@@ -1193,9 +1244,13 @@ test('chromium: Put back while a version is looked at changes nothing, keeps the
   await writer.locator('[data-board-sheet=history]').click();
   await writer.locator('[data-board-side]').getByRole('radio', { name: /Before the retro/u }).check();
   await writer.getByRole('button', { name: 'Back to now' }).waitFor({ timeout: 10_000 });
+  const heard = await hearing(writer);
   await told.getByRole('button', { name: 'Put back' }).click();
   await writer.locator('.toast', { hasText: 'Back to now to change the whiteboard.' }).waitFor({ timeout: 5_000 });
   assert.equal(await told.count(), 1, 'the warning went though nothing was put back');
+  // The refusal is the news: the warning raised again is not said over it.
+  await heard.waitFor('Back to now to change the whiteboard.');
+  assert.deepEqual(await heard.said(), ['Back to now to change the whiteboard.'], 'the warning said again took the refusal\'s place');
   assert.equal(await remover.getByRole('application').getByText('Review earlier before Friday').count(), 0, 'the words were put while a version was looked at');
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
