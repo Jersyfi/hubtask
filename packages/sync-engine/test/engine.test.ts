@@ -1275,6 +1275,21 @@ test('a resource read awaited at reset ends at once, not when its wait ends', { 
   assert.deepEqual(sent(), [[ME.path, 'alice']]);
 });
 
+test('a declared read waiting at release ends at once and is never asked under the next session', { timeout: 2_000 }, async () => {
+  const transport = new FakeTransport().answerEach(SEARCH, [limited(1_000), { data: [] }]);
+  const { engine, session, release, sent } = signedIn(transport);
+
+  const asked = engine.mutate('POST', SEARCH, { q: 'x' }, { read: true });
+  await settle();
+  void engine.release();
+  await assert.rejects(asked, ended);
+
+  session.token = 'bob';
+  release();
+  await settle();
+  assert.deepEqual(sent(), [[SEARCH, 'alice']]);
+});
+
 test('a reload of several pages on its way at reset asks no further page under the next session', { timeout: 2_000 }, async () => {
   const request = { path: '/items:query', body: { q: 'alice words' } };
   const transport = new FakeTransport().answerEach(request.path, [
