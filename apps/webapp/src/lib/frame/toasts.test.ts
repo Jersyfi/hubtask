@@ -141,3 +141,27 @@ test('the undo key takes the newest message that offers Undo', () => {
   assert.equal(latestUndo(entries)?.id, 2);
   assert.equal(latestUndo(entries.slice(2)), undefined);
 });
+
+// D-28, P-03: a message that holds the only copy of a person's unsaved words does not run out.
+test('a lasting message stays until it is used or dismissed, held and released included', () => {
+  const stack = model();
+  const id = stack.show({ text: 'The note you were writing in is back', action: { label: 'Add my words', run: () => {} }, isLasting: true }, 0);
+  assert.equal(stack.nextExpiry(), undefined);
+  assert.equal(stack.expire(Number.MAX_SAFE_INTEGER), false, 'the words ran out with the message');
+  stack.hold(id);
+  stack.release(id, 1000);
+  assert.equal(stack.nextExpiry(), undefined, 'releasing it gave it an end');
+  stack.dismiss(id);
+  assert.deepEqual(texts(stack), []);
+});
+
+test('a lasting message keeps its place and blocks nothing: newer messages come and go after it', () => {
+  const stack = model();
+  stack.show({ text: 'Words offered back', action: { label: 'Put back', run: () => {} }, isLasting: true }, 0);
+  stack.show({ text: 'Saved' }, 10);
+  stack.show({ text: 'Label deleted', undo: () => {} }, 20);
+  stack.show({ text: 'Saved again' }, 30);
+  assert.deepEqual(texts(stack), ['Words offered back', 'Label deleted', 'Saved again']);
+  stack.expire(20 + OFFERING);
+  assert.deepEqual(texts(stack), ['Words offered back']);
+});
