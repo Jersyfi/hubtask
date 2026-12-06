@@ -1,7 +1,7 @@
 # Preparing the build before the owner's release
 
-Wherever the concept reaches, the system is analysed completely before G1. No question arises
-during the build, and the build leaves nothing out.
+Wherever the concept reaches, the system is analysed completely before the concept's release.
+No question arises during the build, and the build leaves nothing out.
 
 Four read-only analyses run in parallel, each reading the code, the migrations, `api/openapi.yaml`
 and the subject documents: the data; the contract and the doors; the application, the clients and
@@ -17,7 +17,7 @@ A writer then turns them into `docs/backlog/<topic>/specification/`:
 | `application.md` | domain types, use cases, how each gate resolves, findings in today's code |
 | `clients.md` | each component against its mockup scene, stores, locale keys, the offline replica, walks per check |
 | `security-performance.md` | each leak and its defence, budgets against the service objectives |
-| `build.md` | the stages S0…Sn, what each delivers and its checkpoint |
+| `build.md` | the stages in order, what each delivers and its checkpoint |
 
 A fresh reviewer then reads the concept and the specification against the code. Every finding is
 decided and written in, and the fixes are reviewed again.

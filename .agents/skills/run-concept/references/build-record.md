@@ -16,7 +16,8 @@ The lean entry that every worker reads, about 15 KB:
 4. **Steps.** One short row per stage: the stage, its state (`open`, `in progress`,
    `done (worker)`, `closed (checkpoint green, review fixed)`) and a link to `stages/s<N>.md`.
    One line per cell, no pipe characters.
-5. **Next step (S<N>).** One paragraph, always current.
+5. **Next step.** One paragraph for the running stage, always current. A worker that stops also
+   names it on the draft pull request.
 6. **Decisions.** The owner's answers built on this branch: the `decision` issue, the date, and
    where it is built. The answer itself is recorded on the issue and on `main`.
 7. **Final runs.** The findings of the role reviews, in one table.
