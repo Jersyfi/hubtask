@@ -14,6 +14,7 @@
   import type { Presence } from '../store/presence.svelte.ts';
   import type { SessionState } from '../store/sessionstate.svelte.ts';
   import { eligibleVoters, sharingTheMost, shortWords, topResults } from '../store/votes.ts';
+  import { kindCode } from '../bars.ts';
 
   interface Props {
     store: BoardStore;
@@ -95,7 +96,7 @@
       {:else}
         <strong class="small">{t('app.whiteboards.vote_bar_closed', { voters: String(results.voters) })}</strong>
         {#if top && tied > 1}<span class="quiet small">{t('app.whiteboards.vote_bar_tie', { notes: String(tied), count: String(top.count) })}</span>
-        {:else if top}<span class="quiet small">{t('app.whiteboards.vote_bar_most', { words: shortWords(store.wordsOf(top.element)) || t(`app.whiteboards.kind_${top.element.kind.toLowerCase()}`), count: String(top.count) })}</span>{/if}
+        {:else if top}<span class="quiet small">{t('app.whiteboards.vote_bar_most', { words: shortWords(store.wordsOf(top.element)) || t(kindCode(top.element.kind)), count: String(top.count) })}</span>{/if}
       {/if}
     </span>
     <!-- The results are cleared in the pane alone: the scene's bar holds no act after the end. -->

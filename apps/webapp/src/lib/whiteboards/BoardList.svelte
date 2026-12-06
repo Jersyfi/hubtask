@@ -10,6 +10,7 @@
   import { t } from '../i18n/i18n.svelte.ts';
   import { cardKind } from './cards.ts';
   import { listOfBoard } from './list.ts';
+  import { kindCode } from './bars.ts';
 
   interface Props {
     elements: readonly Element[];
@@ -77,7 +78,7 @@
             {#if card?.available && card.kind === 'ENTRY' && writable}
               <Checkbox label={card.title ?? ''} checked={card.completed ?? false} isLabelHidden onchange={() => ontick(e)} />
             {/if}
-            <span class="kind">{t(e.kind === 'CARD' ? `app.whiteboards.kind_card_${cardKind(e).toLowerCase()}` : `app.whiteboards.kind_${e.kind.toLowerCase()}`)}</span>
+            <span class="kind">{t(e.kind === 'CARD' ? `app.whiteboards.kind_card_${cardKind(e).toLowerCase()}` : kindCode(e.kind))}</span>
             <span class="words" title={words}>{words}</span>
             {#if votes.get(e.id)}<span class="meta">{isOwnVotes ? t('app.whiteboards.votes_mine', { count: votes.get(e.id) ?? 0 }) : t('app.whiteboards.votes_on', { count: String(votes.get(e.id)) })}</span>{/if}
             {#if commentsOn(e.id) > 0}<span class="meta">{t('app.whiteboards.comment_pin', { count: String(commentsOn(e.id)) })}</span>{/if}

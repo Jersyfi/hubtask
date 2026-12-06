@@ -63,6 +63,7 @@ import { afterUse } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
 import { isOwed, putBackOf, wordsLeft, type Offer } from '../editgone.ts';
+import { kindCode } from '../bars.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
@@ -421,7 +422,7 @@ export class BoardStore {
     const { chosen } = this;
     if (this.commentOn !== undefined) {
       return chosen?.id === this.commentOn
-        ? { at: this.pinHere(), label: t('app.whiteboards.comment_at_object', { kind: t(`app.whiteboards.kind_${chosen.kind.toLowerCase()}`) }) }
+        ? { at: this.pinHere(), label: t('app.whiteboards.comment_at_object', { kind: t(kindCode(chosen.kind)) }) }
         : undefined;
     }
     return !chosen && this.commentAt ? { at: this.commentAt, label: t('app.whiteboards.comment_at_click') } : undefined;
@@ -1061,7 +1062,7 @@ export class BoardStore {
     const one = ids.length === 1 ? this.model.get(ids[0] ?? '') : undefined;
     if (!one) return;
     // A shape without words is named by its outline, so the sentence never ends on nothing.
-    const kind = t(`app.whiteboards.kind_${one.kind.toLowerCase()}`);
+    const kind = t(kindCode(one.kind));
     if (one.kind === 'TABLE') { announcer.say(t('app.whiteboards.chosen_table', { rows: String(tableShape(one).rows), cols: String(tableShape(one).cols) })); return; }
     const words = this.wordsOf(one) || (one.kind === 'SHAPE' ? t(`app.whiteboards.outline_${(one.shape ?? 'RECTANGLE').toLowerCase()}`) : '');
     // One's own covered object says that the others do not read it (D-25).
@@ -2562,7 +2563,7 @@ export class BoardStore {
   others(leaveOut: readonly string[]): { value: string; label: string }[] {
     return this.elements
       .filter((e) => e.kind !== 'CONNECTOR' && e.kind !== 'STROKE' && !leaveOut.includes(e.id))
-      .map((e) => ({ value: e.id, label: `${t(`app.whiteboards.kind_${e.kind.toLowerCase()}`)}: ${this.wordsOf(e)}` }));
+      .map((e) => ({ value: e.id, label: `${t(kindCode(e.kind))}: ${this.wordsOf(e)}` }));
   }
 
   /**

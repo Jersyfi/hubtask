@@ -22,6 +22,7 @@
   import ImportPane from './ImportPane.svelte';
   import PointingPane from './PointingPane.svelte';
   import SessionPane from './SessionPane.svelte';
+  import { kindCode } from '../../bars.ts';
 
   const { store, sessionState, presence, onpresent }: { store: BoardStore; sessionState: SessionState; presence: Presence; onpresent: (from: number) => void } = $props();
   /** *Present from here*: from the chosen frame, else the first (scene frames). */
@@ -54,7 +55,7 @@
   <CommentComposer
     boardId={store.board.id}
     pin={() => store.pinHere()}
-    pinLabel={chosen ? t('app.whiteboards.comment_at_object', { kind: t(`app.whiteboards.kind_${chosen.kind.toLowerCase()}`) }) : store.commentAt ? t('app.whiteboards.comment_at_click') : t('app.whiteboards.comment_at_view')}
+    pinLabel={chosen ? t('app.whiteboards.comment_at_object', { kind: t(kindCode(chosen.kind)) }) : store.commentAt ? t('app.whiteboards.comment_at_click') : t('app.whiteboards.comment_at_view')}
     onsent={() => store.dropPendingPin()}
     onescape={() => store.giveUpPin()}
   />

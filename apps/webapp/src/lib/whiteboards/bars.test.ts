@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BARS, barKind, barOf } from './bars.ts';
+import { BARS, barKind, barOf, kindCode } from './bars.ts';
 
 const all = () => true;
 
@@ -41,4 +41,9 @@ test('while a vote runs one chosen object\'s bar starts with Vote and, where the
   assert.deepEqual(barOf('LOCKED', all, true), ['vote.give', 'vote.take', '|', 'lock', '|', 'comment', 'more'], 'a locked note takes votes: a vote changes nothing of it');
   assert.equal(barOf('SEVERAL', all, true)[0], 'several.count', 'several chosen take no vote');
   assert.equal(barOf('STICKY', all)[0], 'colour', 'without a vote no vote act');
+});
+
+test('D-29: an object of a kind this version does not know is named as one from a newer Hubtask, never by its raw kind', () => {
+  assert.equal(kindCode('STICKY'), 'app.whiteboards.kind_sticky');
+  assert.equal(kindCode('HOLOGRAM'), 'app.whiteboards.kind_unknown');
 });

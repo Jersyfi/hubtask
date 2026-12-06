@@ -74,3 +74,11 @@ export function barOf(kind: BarKind, applies: (id: BarItem) => boolean, isVoting
   if (more > 0 && row[more - 1] === '|' && more === row.length - 1 && row.length === 2) row.splice(more - 1, 1);
   return row;
 }
+
+/**
+ * The message code naming an object's kind. An object of a kind this version does not know is
+ * named as one from a newer Hubtask (D-29), never by its raw kind.
+ */
+export function kindCode(kind: string): string {
+  return `app.whiteboards.kind_${isKnownKind(kind) ? kind.toLowerCase() : 'unknown'}`;
+}

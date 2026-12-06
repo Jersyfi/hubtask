@@ -865,6 +865,8 @@ test('chromium: an object from a newer Hubtask has its bar and its menu and no h
   // *Show the object* chooses the object the refusal names; its bar offers Remove.
   await note.getByRole('button', { name: 'Show the object' }).click();
   assert.equal((await barOf(page)).name, 'An object from a newer Hubtask', 'Show the object chose nothing of a newer kind');
+  // Said as what it draws, never by its raw kind.
+  await page.waitForFunction(() => [...document.querySelectorAll('[aria-live]')].some((region) => region.textContent.includes('An object from a newer Hubtask chosen')), null, { timeout: 5_000 });
   await page.keyboard.press('Escape');
 
   // Its bar: the lock and ⋯, named by what it is; no handle; ⋯ open is pressed and holds Remove alone.
@@ -907,12 +909,12 @@ test('chromium: the note of an object from a newer Hubtask names the newer write
   const note = page.locator('[data-board-held]');
   await note.waitFor({ timeout: 10_000 });
   assert.equal(await note.getByRole('button', { name: 'Reload' }).count(), 1, 'no Reload with a newer build out');
-  assert.match(await note.textContent(), /A newer version is available\./u);
+  assert.match((await note.textContent()).replace(/\s+/gu, ' '), /A newer version is available: reloading gets it, and it saves the whiteboard with your changes\./u);
 
   // Ada opens the board with the newer version: she saves it, and this writer sends no save of its own.
   socket.send(awareness(7, 1, { name: 'Ada', writes: 3 }));
   await page.waitForFunction(() => document.querySelector('[data-board-held]')?.textContent.includes('Ada'), null, { timeout: 10_000 });
-  assert.match((await note.textContent()).replace(/\s+/gu, ' '), /This whiteboard holds an object from a newer version of Hubtask\. Ada's newer version saves it, with your changes\./u);
+  assert.match((await note.textContent()).replace(/\s+/gu, ' '), /This whiteboard holds an object from a newer version of Hubtask\. Ada has the newer version open; it saves the whiteboard, with your changes\./u);
   const before = saved.length;
   await clickFor(page)(80, 70, undefined, 'the note');
   await page.keyboard.press('ArrowRight');

@@ -14,6 +14,7 @@
   import type { Presence } from '../../store/presence.svelte.ts';
   import type { SessionState } from '../../store/sessionstate.svelte.ts';
   import { eligibleVoters, topResults } from '../../store/votes.ts';
+  import { kindCode } from '../../bars.ts';
 
   const { store, sessionState, presence }: { store: BoardStore; sessionState: SessionState; presence: Presence } = $props();
   const session = $derived(store.session);
@@ -73,7 +74,7 @@
       <p class="quiet small">{t('app.whiteboards.voters', { count: String(results.voters) })}</p>
       <ol class="choices" aria-label={t('app.whiteboards.results')}>
         {#each resultsShown as row (row.id)}
-          <li><button type="button" class="choice" onclick={() => row.element && store.choose([row.element.id])}>{row.count} · {store.wordsOf(row.element as Element) || t(`app.whiteboards.kind_${(row.element as Element).kind.toLowerCase()}`)}</button></li>
+          <li><button type="button" class="choice" onclick={() => row.element && store.choose([row.element.id])}>{row.count} · {store.wordsOf(row.element as Element) || t(kindCode((row.element as Element).kind))}</button></li>
         {/each}
       </ol>
       <div><Button size="sm" tone="subtle" onclick={() => session.clearVoting()}>{t('app.whiteboards.voting_clear')}</Button></div>
