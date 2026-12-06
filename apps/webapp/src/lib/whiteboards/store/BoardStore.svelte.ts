@@ -1837,7 +1837,8 @@ export class BoardStore {
     if (this.#isLeft) return;
     const back = this.model.get(offer.kept.id);
     if (this.isConnecting || !this.writable) {
-      this.refuseConnecting();
+      // The toast's act closed it: it stands again, and the board says why nothing happened.
+      if (!this.#refuseLooking()) this.refuseConnecting();
       this.#offerBack(offer, back ? 'back' : 'gone');
       return;
     }
