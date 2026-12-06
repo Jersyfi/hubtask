@@ -319,7 +319,8 @@ export class BoardHistory {
    * object another replaced makes the manager throw once it has taken the step off (yjs 13.6,
    * `redoItem`): answered by whether an own copy was put back before, `undefined` for none. That
    * throw comes before the manager sets `currStackItem`; a listener's throw comes after, and is the
-   * caller's.
+   * caller's. It leaves `currStackItem` set, and the manager pops no step while one is, so it is
+   * cleared before the throw: the next Ctrl+Z undoes the next step.
    */
   #pop(): boolean | undefined {
     const { doc, undoStack } = this.#manager;
@@ -328,8 +329,11 @@ export class BoardHistory {
     try {
       return this.#manager.undo() !== null;
     } catch (error) {
-      if (!(error instanceof TypeError) || undoStack.length >= steps || this.#manager.currStackItem !== null) throw error;
-      return Y.getState(doc.store, doc.clientID) !== clock ? true : undefined;
+      if (error instanceof TypeError && undoStack.length < steps && this.#manager.currStackItem === null) {
+        return Y.getState(doc.store, doc.clientID) !== clock ? true : undefined;
+      }
+      this.#manager.currStackItem = null;
+      throw error;
     }
   }
 

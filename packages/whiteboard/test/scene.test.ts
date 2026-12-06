@@ -505,7 +505,7 @@ test('a message\'s Undo of a step the manager cannot undo answers false, drops i
 });
 
 for (const where of ['board', 'history'] as const) {
-  test(`a TypeError a ${where} listener throws during Ctrl+Z reaches the caller, not taken for a step the manager cannot undo`, () => {
+  test(`a TypeError a ${where} listener throws during Ctrl+Z reaches the caller, not taken for a step the manager cannot undo; the next Ctrl+Z undoes the next step`, () => {
     const board = new Board(new Y.Doc());
     const history = board.history();
     board.add(sticky('A'));
@@ -522,6 +522,8 @@ for (const where of ['board', 'history'] as const) {
     assert.throws(() => history.undo(), (error: unknown) => error instanceof TypeError && error.message === 'listener');
     fail = false;
     assert.deepEqual(board.elements().map((e) => e.id), ['A']);
+    assert.equal(history.undo(), true);
+    assert.deepEqual(board.elements(), []);
   });
 }
 
