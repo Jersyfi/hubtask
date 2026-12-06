@@ -2794,13 +2794,15 @@ A misused token stays held: ten reads in flight in a loop for 70 s were served 7
 **As J2 built it.** The sync engine asks a read refused with 429 again, as plan step 1 says, with
 two differences. The refusals are counted along the read's own chain of asks, not on
 `ResourceEntry`: six refusals in a row publish `failed`, so a read is asked five times again. A
-read whose screen closed during the wait publishes `failed`, as before the change, so a later
-subscriber starts from that state as it did. A one-off `refresh()` nobody shows is answered at
+read whose screen closed during the wait publishes nothing: an entry without data goes back to
+`idle`, one with data keeps it, and the next screen asks again. Only a wait the server names of
+at most 5 s is waited out by the engine; a longer one publishes the refusal at once, so the
+sentence names the time (`build-plan.md` §10). Both came from the independent review. A one-off `refresh()` nobody shows is answered at
 once, so the board's own list and media reads (`media.svelte.ts`, D-01), which call `refresh` and
 pace themselves, are unchanged. The message says "in a moment" for a wait under a minute, the true
 time from a minute on. The walk `pageload` gains six walks at 40 hubs: each screen's first load is
-answered through a bucket of the token's depth that refills ten a second and refuses as the server
-does (429, `Retry-After: 1`); every refused read must be asked again and answered, and no screen
+answered through a bucket of the token's depth that refills ten a second and answers a refusal as
+the server does (429, `Retry-After: 1`); every refused read must be asked again and answered, and no screen
 may show the refusal. In three runs at the checkpoint home sent 243 signed-in requests and 19 were
 refused, an entry 218 to 219 and 6 to 7, a collection 208 and 1; a hub, a page and a board were
 refused nothing. The copy's catch-up and the stream are not refused there: a premise of the note above
@@ -2808,5 +2810,22 @@ was only partly true. Without the engine's retry, a refused catch-up is asked ag
 stream's loop, and its next turn reads every failed read again (`#recover`), so where the catch-up
 itself was refused the screen's refused reads came back too. With the catch-up spared, the walk
 fails without the retry (home, a collection and an entry) and passes with it. `moduleswitch`'s walk
-of UC-INS-21 check 13 answers the private hub's memberships 403 instead of 429: a 429 is now asked
-again for several seconds before the read fails.
+of UC-INS-21 check 13 answers the private hub's memberships 429 with `Retry-After: 60`: the engine
+does not wait that out, and the read lands where a read without an answer lands (a 403 would be a
+decided refusal, another branch; a 503 is not declared for that operation).
+
+Reads sent as writes are not asked again: the engine repeats no `mutate`, and these read through it
+(`POST`, `invalidates: []`): an entry form's evaluation (`form:evaluate`,
+`apps/webapp/src/lib/data/entrytypes.svelte.ts`), the search over everything (`/search:all`), a
+container's structure preview (`structure:preview`), a policy's `:preview`, and a workflow's
+`:preview-publish` and the scheme's `:preview`. A 429 there reaches the screen at once. Named as a
+follow-up: such a read becomes a read of the engine (`ResourceRequest.body`) or asks again itself.
+
+The independent review's model, not a measurement: all of a first load's reads sent at once
+against a bucket of depth 200 that refills 10 a second, each refused read asked again after 1-2 s,
+giving up after six refusals, fails none of 250 reads, 111 of 400 and 309 of 600; home's reads
+grow by five a hub, so home starts failing reads at roughly 50-60 hubs. A failed read is not asked
+again until *Try again* or a turn of the stream. The builder measured about 60 hubs on the running
+app and none failed. The remedy is the follow-up "fewer reads per hub" (plan step 8); six refusals
+stay as decided, and a time budget of 30-60 s is the alternative named for the owner in
+`build-plan.md` §11.

@@ -50,7 +50,11 @@ conflicts nobody can resolve.
 read that failed to reach the server (a network failure, not a status), marked as of its last
 synchronisation. A path the replica cannot answer (`/items:query`, `/search`, an activity history,
 anything administrative) fails with `sync.needs_connection`. The replica is never consulted while
-the server answers: two sources of truth on one screen is how a stale row survives.
+the server answers: two sources of truth on one screen is how a stale row survives. A read the
+limiter refused (`429`) is asked again by the engine only while a screen listens and only when the
+server names a wait of at most 5 s (at least 1 s, none named counts as 1 s), spread up to twice
+that; six refusals in a row, or a longer wait, publish the failure. A screen closed during the wait
+leaves the read to the next one, and a write is never repeated.
 
 **How a first-party client writes.** Directly to the route (with `Idempotency-Key` and `If-Match`)
 while the queue is empty and the server answers. Otherwise — server unreachable, or something
