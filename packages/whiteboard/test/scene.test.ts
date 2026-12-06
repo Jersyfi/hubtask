@@ -263,6 +263,62 @@ test('a step undone by name that another took away already undoes nothing older'
   assert.equal(history.holds(put), false);
 });
 
+// A later own step on the same key holds the step's undo back; a message's Undo then changes
+// nothing, is not offered again, and never takes the later step in its place.
+for (const [what, first, second] of [
+  ['a version brought back twice', (b: Board) => b.replace([sticky('A', 1), sticky('X')]), (b: Board) => b.replace([sticky('A', 2), sticky('X')])],
+  ['a colour changed twice', (b: Board) => b.update('A', { color_token: 'red' }), (b: Board) => b.update('A', { color_token: 'blue' })],
+  ['an object moved twice', (b: Board) => b.move(['A'], 100, 0), (b: Board) => b.move(['A'], 100, 0)],
+] as const) {
+  test(`a message's Undo of ${what} undoes neither step, and Ctrl+Z still takes the later one`, () => {
+    const board = new Board(new Y.Doc());
+    const history = board.history();
+    board.add(sticky('A'));
+    history.stopCapturing();
+    board.add(sticky('X'));
+    history.stopCapturing();
+    const before = history.size;
+    first(board);
+    history.stopCapturing();
+    const step = history.mark(before);
+    assert.ok(step);
+    const middle = board.get('A');
+    second(board);
+    history.stopCapturing();
+    const last = board.get('A');
+
+    assert.equal(history.undoStep(step), false);
+    assert.deepEqual(board.get('A'), last, 'the later step stays');
+    assert.equal(history.holds(step), false, 'the step is not offered again');
+    assert.equal(history.size, before + 1);
+    assert.equal(history.canRedo, false);
+    assert.equal(history.undo(), true);
+    assert.deepEqual(board.get('A'), middle, 'Ctrl+Z takes the later step back');
+  });
+}
+
+test('a message\'s Undo of a version another brought back over it changes nothing and keeps the other steps', () => {
+  const [anna, bert] = pair();
+  const history = anna.history();
+  anna.add(sticky('A'));
+  history.stopCapturing();
+  const before = history.size;
+  anna.replace([{ ...sticky('A'), text: 'v1' }]);
+  history.stopCapturing();
+  const restored = history.mark(before);
+  assert.ok(restored);
+  bert.replace([{ ...sticky('A'), text: 'v2' }]);
+  anna.add(sticky('later', 300));
+  history.stopCapturing();
+
+  assert.equal(history.undoStep(restored), false);
+  assert.deepEqual(anna.elements().map((e) => `${e.id}:${e.text}`).sort(), ['A:v2', 'later:later']);
+  assert.equal(history.holds(restored), false);
+  assert.equal(history.canUndo, true, 'the later step is kept');
+  assert.equal(history.undo(), true);
+  assert.deepEqual(bert.elements().map((e) => `${e.id}:${e.text}`), ['A:v2']);
+});
+
 test('an act that added no step is marked as none, so no message names an older one', () => {
   const board = new Board(new Y.Doc());
   const history = board.history();

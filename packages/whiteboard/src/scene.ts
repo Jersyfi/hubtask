@@ -299,24 +299,29 @@ export class BoardHistory {
   }
 
   /**
-   * Undoes the one step, wherever it stands, and keeps the later ones: it is moved to the top and
-   * undone. Answers false when it is no longer there to undo or would change nothing, and is then
-   * dropped - undone from the top, the manager would go on to an older step in its place.
+   * Undoes the one step, wherever it stands, and keeps the others: the manager runs with it alone on
+   * the stack, since one that changes nothing makes the manager go on to the next. Answers false
+   * when it is no longer there or changed nothing, and is then dropped.
    */
   undoStep(step: HistoryStep): boolean {
     const stack = this.#manager.undoStack;
     const at = stack.indexOf(step as never);
     if (at < 0) return false;
     stack.splice(at, 1);
-    if (!this.#changes(step as unknown as Y.UndoManager['undoStack'][number])) return false;
+    const rest = stack.splice(0);
     stack.push(step as never);
-    return this.#manager.undo() !== null;
+    try {
+      return this.#manager.undo() !== null;
+    } finally {
+      stack.unshift(...rest);
+    }
   }
 
   /**
-   * Whether undoing the step would change the document, read without changing it: one of its
+   * Whether undoing the step may change the document, read without changing it: one of its
    * insertions still stands, or one of its deletions has a parent that stands to put it back in.
-   * The manager's own test, less a remote overwrite of the same key, which it also leaves alone.
+   * It does not see a later change of the same key, own or another's, which holds the manager's
+   * undo back: `canUndo` can offer such a step, and Ctrl+Z then passes it.
    */
   #changes(step: Y.UndoManager['undoStack'][number]): boolean {
     const store = this.#manager.doc.store;
