@@ -1292,11 +1292,19 @@
       : tokens.text.primary;
 
   /** The radius tokens in the card's units, read once. A rect's rx attribute takes no var(), and its
-      rx style property is not read by every engine (rule 15). */
+      rx style property is not read by every engine (rule 15). A probe's computed corner resolves the
+      token as the browser does, whatever shape its reference takes. */
   const radius = (() => {
-    const root = getComputedStyle(document.documentElement);
-    const read = (reference: string) => Number.parseFloat(root.getPropertyValue(reference.slice(4, -1))) || 0;
-    return { xs: read(primitive.radius.xs), sm: read(primitive.radius.sm) };
+    const probe = document.createElement('span');
+    probe.hidden = true;
+    document.body.append(probe);
+    const read = (reference: string) => {
+      probe.style.borderStartStartRadius = reference;
+      return Number.parseFloat(getComputedStyle(probe).borderStartStartRadius) || 0;
+    };
+    const radii = { xs: read(primitive.radius.xs), sm: read(primitive.radius.sm) };
+    probe.remove();
+    return radii;
   })();
 
   // --- The side sheet and the menus (user-experience.md §7.2) --------------------------------------
