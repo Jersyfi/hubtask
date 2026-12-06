@@ -66,7 +66,7 @@ function toneLengths(): { tone: number; gap: number } {
 export class TimerSound {
   #context: ToneContext | undefined;
   /** The tones put ahead: for which end, when they start on the context's clock, and their nodes. */
-  #scheduled: { endsAt: number; start: number; nodes: OscillatorNode[] } | undefined;
+  #scheduled: { endsAt: number; start: number; nodes: { oscillator: OscillatorNode; gain: GainNode }[] } | undefined;
   readonly #make: () => ToneContext | undefined;
   readonly #lengths: () => { tone: number; gap: number };
 
@@ -98,7 +98,7 @@ export class TimerSound {
     // The minute's resync can land just after the end: tones of this end that began play out.
     const put = this.#scheduled;
     if (put && put.endsAt === endsAt && this.#context?.state === 'running' && this.#context.currentTime >= put.start) return;
-    for (const node of this.#scheduled?.nodes ?? []) { node.stop(); node.disconnect(); }
+    for (const { oscillator, gain } of this.#scheduled?.nodes ?? []) { oscillator.stop(); oscillator.disconnect(); gain.disconnect(); }
     this.#scheduled = undefined;
     const context = this.#context;
     if (endsAt === undefined || endsAt <= now || context?.state !== 'running') return;
@@ -121,7 +121,7 @@ export class TimerSound {
   }
 
   /** The three tones from `at` on the context's clock; nothing where the token gives them no length. */
-  #tones(context: ToneContext, at: number): OscillatorNode[] {
+  #tones(context: ToneContext, at: number): { oscillator: OscillatorNode; gain: GainNode }[] {
     const { tone, gap } = this.#lengths();
     if (tone <= 0) return [];
     return toneTimes(TONES, tone, gap).map(({ start, end }) => {
@@ -136,7 +136,7 @@ export class TimerSound {
       oscillator.connect(gain).connect(context.destination);
       oscillator.start(at + start);
       oscillator.stop(at + end);
-      return oscillator;
+      return { oscillator, gain };
     });
   }
 

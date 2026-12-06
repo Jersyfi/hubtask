@@ -35,30 +35,38 @@ test('storage that throws when reached leaves the sound on and stops nothing', (
   }
 });
 
-/** An AudioContext that records when each tone starts and whether it was stopped early. */
+/**
+ * An AudioContext that records when each tone starts, whether it was stopped early, and which of
+ * its nodes are connected.
+ */
 function fakeContext(state: AudioContextState = 'running') {
   const tones: { start: number; stopped: boolean; disconnected: boolean }[] = [];
+  const connected = new Set<object>();
   const param = { value: 0, setValueAtTime: () => param, linearRampToValueAtTime: () => param };
   const context = {
     currentTime: 10, state, destination: {},
-    createGain: () => ({ gain: param, connect: (to: unknown) => to }),
+    createGain: () => {
+      const gain = { gain: param, connect: (to: unknown) => { connected.add(gain); return to; }, disconnect: () => { connected.delete(gain); } };
+      return gain;
+    },
     createOscillator: () => {
       const tone = { start: Number.NaN, stopped: false, disconnected: false };
       let ends = 0;
       tones.push(tone);
-      return {
+      const oscillator = {
         frequency: { value: 0 },
-        connect: (to: unknown) => to,
+        connect: (to: unknown) => { connected.add(oscillator); return to; },
         start: (when: number) => { tone.start = when; },
         // The tone's own end is its first stop; a later one takes it back.
         stop: () => { ends += 1; if (ends > 1) tone.stopped = true; },
-        disconnect: () => { tone.disconnected = true; },
+        disconnect: () => { tone.disconnected = true; connected.delete(oscillator); },
       };
+      return oscillator;
     },
     resume: () => Promise.resolve(),
     close: () => Promise.resolve(),
   };
-  return { context: context as unknown as ToneContext & { currentTime: number; state: AudioContextState }, tones };
+  return { context: context as unknown as ToneContext & { currentTime: number; state: AudioContextState }, tones, connected };
 }
 const LENGTHS = () => ({ tone: 200, gap: 100 });
 
@@ -71,7 +79,7 @@ test('D-23: a timer of 300 s seen at the sound clock\'s 10 puts the three tones 
 });
 
 test('D-23: a pause, a minute more, a stop and muting take the tones put ahead back, and a change puts new ones', () => {
-  const { context, tones } = fakeContext();
+  const { context, tones, connected } = fakeContext();
   const sound = new TimerSound({ make: () => context, lengths: LENGTHS });
   sound.prime();
   sound.schedule(1_300_000, 1_000_000);
@@ -80,6 +88,7 @@ test('D-23: a pause, a minute more, a stop and muting take the tones put ahead b
   assert.deepEqual(tones.slice(3).map((tone) => tone.start), [370, 370.3, 370.6]);
   sound.schedule(undefined, 1_000_000);
   assert.ok(tones.every((tone) => tone.stopped), 'a pause or muting left tones standing');
+  assert.equal(connected.size, 0, 'a tone taken back left a node connected');
   assert.equal(tones.length, 6, 'a pause put tones');
 });
 
