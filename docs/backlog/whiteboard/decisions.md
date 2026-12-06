@@ -2865,13 +2865,15 @@ is never queued, makes nothing stale, and a 429 is asked again by the read's rul
 awaits it and its `signal` has not stopped it; the sixth refusal or a longer wait is thrown to the
 caller. Exports, uploads, a sign-in's options, an AI request and every write stay undeclared and
 are never repeated. Measured on `make dev` (production limits, the demo workspace of 13 hubs, as
-its owner, one machine and Chromium), the same 23 scenarios before and after: sign-in with the
+its owner, one machine and Chromium), the same 23 scenarios twice before and once after: sign-in with the
 board, its reload, the trash and an entry each about 4 s after the last; home, a hub, an entry,
 the board list, a board and a search by in-app navigation; and each of those six opened and
 reloaded about 4 s apart. A load of 76 to 174 signed-in requests every 4 s outruns a bucket that
 refills 40 in that time, so the refusals stay about as many (0 to 127 a scenario before, 0 to 132
-after): a refusal is asked again, not avoided. Before, one scenario showed a refusal on screen (a
-search's reload, "Too many requests …", from `/search:all`); after, none did. The board's cards
+after): a refusal is asked again, not avoided. Before, one scenario of the first run showed a
+refusal on screen (a search's reload, "Too many requests …", from `/search:all`) and none of the
+second; after, none did. Each look lasted 4 s, so a skeleton older than that was not seen either
+way, and the last answer of most scenarios came at the end of the look. The board's cards
 were not refused in either run, so the review's case was not met again on `make dev`; the walk
 `pageload` refuses the cards' first read and holds it. With 15 s between the board after sign-in
 (204 requests), its reload and the trash, nothing was refused and the last read was answered
