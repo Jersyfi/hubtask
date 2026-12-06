@@ -2183,86 +2183,85 @@ at 1280 dark and 390 light. The removal in German and on the phones was not reac
 click on the note timed out.
 
 **Fixed after J3's recheck.** *Put back* added a second object where the object had come back
-meanwhile - the remover's undo - and it changed the board while a version was looked at. Now
-`isOwed` and `putBackOf` (`editgone.ts`, `editgone.test.ts`) decide: the warning goes once the
-object is back with the words typed; back with other words it stays, and *Put back* writes the typed
-words into it as one step; while the board takes no change the words stay offered.
-`whiteboardsession` walks the undo, then *Put back*, and counts the objects. The message to the
-others names the version where it has a name ("Jérôme brought back the version “Before the retro”
-…", `version_back_by_named`). The name is read from the board's history (`BoardStore.versionNamed`)
-by each device that is told, not sent through awareness: a version's name is the board's content,
-and awareness carries none of it today. Where the history cannot be read, the message names the
-time as before.
+meanwhile - the remover's undo - and it changed the board while a version was looked at. Where the
+words go once the object is back is said in the final note below; while the board takes no change
+the words stay offered. `whiteboardsession` walks the undo, then the warning's act, and counts the
+objects. The message to the others names the version where it has a name ("Jérôme brought back the
+version “Before the retro” …", `version_back_by_named`). The name is read from the board's history
+(`BoardStore.versionNamed`) by each device that is told, not sent through awareness: a version's
+name is the board's content, and awareness carries none of it today. Where the history cannot be
+read, the message names the time as before.
 
 **Fixed after J3's second recheck.** Once the object was back, the warning still said it was no
 longer on the board, and *Put back* wrote the typed words over whatever it held, another person's
-words written meanwhile included. Now the warning follows the object (`offerState`): back without
-the words typed it says "The note you were writing in is back, without your words." (a shape, a
-text, else an object; `editing_back_*`) with *Add my words*. Where the object holds the words it
-left with, they are replaced; otherwise the typed words go after the present ones as one step
-and the announcer says so (`putBackOf`, `isAfter`, `editing_added_after`). Leaving the board closes
-the warning, and *Put back* does nothing once it is left. While a version is looked at, *Put back*
-keeps the warning and says "Back to now to change the whiteboard.". `editgone.test.ts` holds each
-state; `whiteboardsession` walks the undo (its assertion of "no longer on the board" after the undo
-changed on purpose), the words added after another person's, leaving the board and *Put back*
-while a version is looked at.
+words written meanwhile included. Now the warning follows the object (`offerState`); what it says
+and does is in the final note below. Leaving the board closes the warning, and *Put back* does
+nothing once it is left. While a version is looked at, *Put back* keeps the warning and says "Back
+to now to change the whiteboard.". `whiteboardsession` walks leaving the board and *Put back* while
+a version is looked at.
 
 **Fixed after J3's third recheck.** *Add my words* joined two texts of up to `MAX_TEXT_RUNES`
 each without a check, and the server then refused every save of the board
-(`whiteboards.element_text_too_long`). `putBackOf` answers `tooLong` where the words written pass
-the bound and are longer than those they replace, the rule of every other write of words; the
-warning stays, and after other words the board says that they pass the bound together
-(`editing_add_too_long`, worded after the fourth recheck), else the refusal every write says
-(`text_full`). `editgone.test.ts` holds the bound on the three paths.
+(`whiteboards.element_text_too_long`). Joining is gone (the final note below); the bound is in it.
 
-**Fixed after J3's fourth recheck.** *Add my words* wrote the whole field after the words written
-meanwhile, so the words the field opened with stood twice ("Review clashed with release plus owner
-text", an empty line, "Review clashed with release (mine)"). Where the field starts with the words it
-opened with, as stored or as read, only the rest goes after them (`typedBeyond`); where something
-was typed in the middle, the whole field, as before; where only whitespace was typed beyond them,
-nothing, and the offer closes. The bound counts what is written. The refusals were never heard: the
-refusal's toast and the warning raised again were said in one tick, and the announcer keeps the
-last. The warning raised again for a refusal is now shown without being said (a toast's `isUnsaid`),
-so "Back to now to change the whiteboard." and the bound's refusal reach the live region; while
-connecting the wait note is the only news. The bound's sentence told the person to cut another
-person's words, and the warning that would add hers runs out after 8 s, long before such a note is
-shortened: it now says the fault and stops, "Your words and the words there now pass {maximum}
-characters together, so yours cannot be added." ("…, deshalb lassen sich deine nicht einsetzen.").
-`editgone.test.ts` holds the three cases and the bound; `whiteboardsession` asserts the note's exact
-lines after *Add my words*, the live region holding only "Back to now to change the whiteboard."
-after *Put back* while a version is looked at, and only the bound's refusal in a new walk past the
-bound; each failed before.
+**Fixed after J3's fourth recheck.** *Add my words* wrote the words the field opened with twice
+after the words written meanwhile; the rule of the sixth fix round (the final note below) joins no
+words at all. The refusals were never heard: the refusal's toast and the warning raised again were
+said in one tick, and the announcer keeps the last. The warning raised again for a refusal is now
+shown without being said (a toast's `isUnsaid`), so "Back to now to change the whiteboard." and
+the bound's refusal reach the live region; while connecting the wait note is the only news.
+`whiteboardsession` asserts the live region holding only "Back to now to change the whiteboard."
+after *Put back* while a version is looked at; it failed before.
 
 **Fixed after J3's fifth recheck.** The warning ran out after 8 s, and the typed words with it: it
 held their only copy. A toast may now last (`isLasting`, `frame/toasts.ts`, for a message that
-holds a person's unsaved words and nothing else); the warning has no end of its own and goes when
-it is answered or dismissed, when the object holds the words or when the board is left. It keeps
-its place in the stack and pushes out nothing. Words that pass the bound together with the words
-written meanwhile are no longer refused: they stand in a new object of the same kind beside the
-other's (`putBackOf` answers `beside`), under a fresh id, as one step, chosen, and the board says
-"Your words and the words now in the note pass 2,000 characters together, so yours stand in a new
-note beside it." (`editing_beside_*`, by kind). Words past the bound by themselves are refused
-without a step: the field takes no character past the bound, so only an object that held more
-already gets there, and "Shorten them" named a field that is closed ("Your words pass 2,000
-characters, so they cannot be put on the whiteboard."). `typedBeyond` takes the rest of the field
-only where it starts at a word's or a line's boundary and the words the field opened with still
-stand in the note, as stored or as read; otherwise the whole field goes after the present words
-("Review the plan" typed on to "Review the planning doc" had added "ning doc"), and into an
-emptied note without an empty line before it. Where only the read forms match, the cut is mapped
-onto the stored field, so the rest is written as stored. A second refused *Put back* while a
-version is looked at says the refusal again through the announcer. The toast's flag for a message
-shown and not said is `isUnsaid`. `editgone.test.ts` holds each case and fails the reviewer's
-surviving mutant that counted the bound against the words the field opened with instead of the
-present ones; the other survivor, deleting the stored-form shortcut, now changes nothing, as the
-mapped cut answers the same. `whiteboardsession` runs the page's clock a minute
-past the warning, walks the new note beside the other's (her words on both screens, the other's
-note unchanged, both saved) in place of the refusal's walk, and hears the second refusal; each
-failed before. Where a full board takes no object, *Put back* and the new note beside raise the
-offer again beside the board's reason instead of dropping it; no walk reaches a board of 5,000
-objects in a session, so this is held by reading the code only.
+holds a person's unsaved words and nothing else); the warning has no end of its own. It keeps its
+place in the stack and pushes out nothing. A second refused *Put back* while a version is looked at
+says the refusal again through the announcer. `whiteboardsession` runs the page's clock a minute
+past the warning and hears the second refusal; each failed before. Where a full board takes no
+object, *Put back* and the new object beside raise the offer again beside the board's reason
+instead of dropping it; no walk reaches a board of 5,000 objects in a session, so this is held by
+reading the code only.
 
-*Open:* whoever wrote in the note meanwhile is told nothing when the words come back, written over
-the words it left with or added after theirs; added words stand after an empty line.
+**As J3 built it, final (sixth fix round).** This note states the behaviour as it stands; the notes
+above hold only what it leaves true. Three reviews found the merging of typed words into words
+another person wrote meanwhile wrong (words doubled, a word cut, "Review" matched inside
+"Reviewed"), so nothing is cut out of or joined to anyone's words now; the person's whole field
+goes somewhere whole (`editgone.ts`, `offerState`, `putBackOf`). Only the kinds whose words are
+their content - a note, a shape, a text - are offered back, each warning naming its kind:
+
+- Gone: "The object you were writing in is no longer on the board." with *Put back*, which puts
+  the object as it was, with the whole field as its words, under a fresh id, as one step.
+- Back with the words it left with, as stored or as read, or empty: "The note you were writing in
+  is back, without your words." with *Add my words*, which writes the whole field into it as one
+  step.
+- Back with other words - someone wrote in it meanwhile: "The note you were writing in is back,
+  with other words." with *Put mine beside it*, which puts the whole field into a new object of the
+  same kind beside it, under a fresh id, as one step, chosen and covered as the person's in private
+  mode; the board then says "Your words stand in a new note beside it.". The other's object is not
+  touched.
+- The object put back and the new one beside are brought into view where they would lie outside
+  it.
+- One warning stands for each object, kept by its id: a second object removed while typed in no
+  longer takes the first one's words with it. A warning has no end of its own: it goes when it is
+  answered, when its object holds the words, when the board is left, or when the person dismisses
+  it - then the board says once "Your words were not kept." (a toast's `ondismiss`, done only on
+  *Dismiss*).
+- A frame removed while its name is typed is not put back: *Put back* put a whole new frame of
+  that size over whatever stands there now. The board says "The frame you were naming is no longer
+  on the board, so its new name was not kept." and offers nothing; a connector's label and another
+  kind's words are said not kept in the same way.
+
+`editgone.test.ts` holds each state for a note, a shape and a text, the reviewer's "Review" case
+and the kinds; `whiteboardsession` walks *Add my words* after the remover's undo (the count
+unchanged), the new note beside another person's (exactly her field's words, the other's note
+untouched, both saved, the new note in view - it failed without the reveal), two notes removed in
+turn, a dismissal, and a frame. The walk of words passing the bound together with the other's
+was deleted with the behaviour.
+
+*Open:* words past 2,000 characters cannot stand in any object: only an object that held more
+already lets a field reach them, and they are refused with "Your words pass 2,000 characters, so
+they cannot be put on the whiteboard." while the warning stays, with no fix to offer.
 
 ## D-29 A board with an object from a newer Hubtask says "Saving failed" for ever
 
