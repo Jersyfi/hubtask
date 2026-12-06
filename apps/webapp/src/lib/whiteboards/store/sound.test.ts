@@ -103,6 +103,19 @@ test('D-23: at the end the page sees, tones that played on a running clock are n
   assert.ok(interrupted.tones.slice(0, 3).every((tone) => tone.stopped), 'the tones put ahead stayed to play late too');
 });
 
+test('D-23: the minute\'s resync at the end keeps the tones that began, so they are neither cut nor played again', () => {
+  const { context, tones } = fakeContext();
+  const sound = new TimerSound({ make: () => context, lengths: LENGTHS });
+  sound.prime();
+  sound.schedule(1_060_000, 1_000_000);
+  // The page's minute tick lands 3 ms after the end, when the sound's clock has begun the first tone.
+  context.currentTime = 70.003;
+  sound.schedule(1_060_000, 1_060_003);
+  assert.ok(tones.every((tone) => !tone.stopped), 'the resync cut the tones that began');
+  sound.playUnlessScheduled(1_060_000);
+  assert.equal(tones.length, 3, 'the tones were played again');
+});
+
 test('D-23: a press that makes the sound after the timer started puts the tones ahead at once; before any press nothing is put or played', () => {
   const { context, tones } = fakeContext();
   const sound = new TimerSound({ make: () => context, lengths: LENGTHS });

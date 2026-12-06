@@ -91,9 +91,13 @@ export class TimerSound {
   /**
    * Puts the three tones at `endsAt` (epoch ms, seen at `now`) on the context's clock, the ones put
    * before taken back; with no end, or an end past, or a context that does not run, it only takes
-   * them back: a pause, a minute more, a stop and muting all come here.
+   * them back: a pause, a minute more, a stop and muting all come here. Tones of the same end that
+   * have begun are kept.
    */
   schedule(endsAt: number | undefined, now: number): void {
+    // The minute's resync can land just after the end: tones of this end that began play out.
+    const put = this.#scheduled;
+    if (put && put.endsAt === endsAt && this.#context?.state === 'running' && this.#context.currentTime >= put.start) return;
     for (const node of this.#scheduled?.nodes ?? []) { node.stop(); node.disconnect(); }
     this.#scheduled = undefined;
     const context = this.#context;
