@@ -609,15 +609,13 @@ export class BoardStore {
     const { board, mayWrite: writable, model, history } = this;
     const stop = model.observe((ids, _structural, own) => {
       if (own) this.#ownAt = Date.now();
+      // Another writer's change can leave this device's steps with nothing to undo.
+      else this.canUndo = history.canUndo;
       this.#changed(ids);
       // Another writer's change can leave a table past its limits or a cell without its row (§3.2).
       if (!own && writable) queueMicrotask(() => this.#settleTables(ids));
     });
-    const stopHistory = history.observe(() => {
-      this.#stepsGone();
-      this.canUndo = history.canUndo;
-      this.canRedo = history.canRedo;
-    });
+    const stopHistory = history.observe(() => this.#historyChanged());
     const live = new LiveDocument(this.doc, {
       open: () => whiteboards.liveSocket(board.id) as unknown as LiveSocket,
       writable,
@@ -1145,6 +1143,7 @@ export class BoardStore {
     if (this.isConnecting || this.#refuseLooking()) return;
     this.selected = [];
     announcer.say(t(this.history.undo() ? 'app.whiteboards.undone' : 'app.whiteboards.nothing_to_undo'));
+    this.#historyChanged();
     this.#importGone();
   }
 
@@ -1156,7 +1155,15 @@ export class BoardStore {
     if (this.isConnecting || this.#refuseLooking()) return;
     this.selected = [];
     announcer.say(t(this.history.undoStep(step) ? 'app.undo.done' : 'app.whiteboards.nothing_to_undo'));
+    this.#historyChanged();
     this.#importGone();
+  }
+
+  /** What the bar offers and which toasts stay, read again: a step passed or dropped tells no listener. */
+  #historyChanged(): void {
+    this.#stepsGone();
+    this.canUndo = this.history.canUndo;
+    this.canRedo = this.history.canRedo;
   }
 
   /** A toast's *Undo* for its act's step, or none where the act added no step. */

@@ -375,6 +375,38 @@ test('chromium: the put\'s toast takes back the import after a later note, which
   assert.deepEqual(failures, []);
 });
 
+// decisions.md D-16: an imported object moved and then the import taken back by the put's toast
+// leaves the move nothing to undo, so Undo is no longer offered; Redo brings the move back.
+test('chromium: after the put\'s toast takes back a moved import, Undo is no longer offered and Redo brings the move back', async (t) => {
+  const server = serverOf({ 'flow.drawio': [DRAWIO] });
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), { server });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
+  const putting = saveWhere(page, (all) => all.length === 10);
+  await dialog.getByRole('button', { name: 'Bring in 9 objects' }).click();
+  const refused = (await putting).postDataJSON().elements.find((e) => e.text === 'Refused');
+  const toastSaid = page.locator('[role="presentation"]', { hasText: '9 objects brought in.' });
+  await toastSaid.first().waitFor({ timeout: 5_000 });
+  const undo = page.getByRole('group', { name: 'Undo and redo' }).getByRole('button', { name: 'Undo' });
+  // One imported shape moved by the keyboard.
+  await canvas.locator(`g.object[data-id="${refused.id}"]`).click();
+  const moving = saveWhere(page, (all) => all.some((e) => e.id === refused.id && e.x > refused.x));
+  await page.keyboard.press('ArrowRight');
+  const movedX = (await moving).postDataJSON().elements.find((e) => e.id === refused.id).x;
+  assert.equal(await undo.getAttribute('aria-disabled'), null, 'the move is there to undo');
+  // The toast's Undo takes the import back; the move touched only what went.
+  const undone = saveWhere(page, (all) => all.length === 1);
+  await toastSaid.first().getByRole('button', { name: 'Undo' }).click();
+  await undone;
+  await undo.and(page.locator('[aria-disabled="true"]')).waitFor({ timeout: 5_000 });
+  // Redo brings the import back with the shape where it was moved to.
+  const back = saveWhere(page, (all) => all.length === 10);
+  await page.getByRole('group', { name: 'Undo and redo' }).getByRole('button', { name: 'Redo' }).click();
+  assert.equal((await back).postDataJSON().elements.find((e) => e.id === refused.id).x, movedX);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a picture and a PDF chosen in the dialog are placed by the board, not converted (UC-CNV-11 check 1)', async (t) => {
   const server = serverOf();
   const { page, context, failures } = await open(await sharedChromium(t), { server });
