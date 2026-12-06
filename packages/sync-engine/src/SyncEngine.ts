@@ -1027,7 +1027,7 @@ export class SyncEngine {
     const session = this.#session.signal;
     if (!queue || !replica) return;
     for (;;) {
-      if (session.aborted) return;
+      if (session.aborted) return this.#pushEnded();
       const waiting = await queue.pending();
       if (waiting.length === 0) break;
       await this.#publishQueue({ pushing: true });
@@ -1050,7 +1050,7 @@ export class SyncEngine {
           );
         }, session)).body;
       } catch (cause) {
-        if (session.aborted) return;
+        if (session.aborted) return this.#pushEnded();
         const error = cause instanceof TransportError ? cause : undefined;
         if (error?.detailCode === 'sync.device_revoked') {
           // This device was forgotten: nothing it holds may be pushed under its name, and
@@ -1084,6 +1084,14 @@ export class SyncEngine {
       await this.#publishQueue({ pushing: false });
       this.#invalidate(stale.length > 0 ? [...new Set(stale)] : undefined);
     }
+  }
+
+  /**
+   * A push whose session ended shows no push: a release may land while it publishes that it is
+   * pushing, and that state would otherwise outlive the session and carry into the next attach.
+   */
+  async #pushEnded(): Promise<void> {
+    await this.#publishQueue({ pushing: false });
   }
 
   /**

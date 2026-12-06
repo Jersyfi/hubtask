@@ -208,6 +208,48 @@ test('a push on its way when the session ends sends no further batch under the n
   assert.equal(transport.pushes.length, 1, 'a batch of the last session went out under the next token');
 });
 
+/** A memory store that holds its next read of the refused changes until `gate` settles. */
+class GatedStorage extends MemoryStorage {
+  gate: Promise<void> | undefined;
+  onGate: (() => void) | undefined;
+  override async all<T>(collection: string): Promise<readonly T[]> {
+    const gate = collection === REJECTED ? this.gate : undefined;
+    if (gate) {
+      this.gate = undefined;
+      this.onGate?.();
+      await gate;
+    }
+    return super.all<T>(collection);
+  }
+}
+
+test('a session ending while its push publishes that it is pushing leaves no push shown, then or for the next account', { timeout: 5_000 }, async () => {
+  const session = { token: 'alice' };
+  const storage = new GatedStorage();
+  const { transport, engine } = await synced(storage, undefined, { token: () => session.token });
+  transport.down = true;
+  await engine.mutate('PATCH', `/items/${ITEM}`, { title: 'alice 1' });
+  transport.down = false;
+  const seen: boolean[] = [];
+  engine.queue((state) => seen.push(state.pushing));
+
+  let open = () => {};
+  let released: Promise<number> | undefined;
+  storage.gate = new Promise<void>((resolve) => { open = resolve; });
+  storage.onGate = () => { released = engine.release(); };
+  const pushing = engine.push();
+  await settle();
+  open();
+  await pushing;
+  assert.equal(await released, 1);
+  assert.equal(engine.queueState.pushing, false, 'a push is shown after the session ended');
+  assert.equal(seen.at(-1), false, 'the last state published shows a push');
+
+  session.token = 'bob';
+  await engine.attach(new MemoryStorage(), { platform: 'web', displayName: 'bob' });
+  assert.equal(engine.queueState.pushing, false, 'the next account is shown the last one\'s push');
+});
+
 test('§9.5: a write while the transport is down is queued, shown pending, pushed on reconnect and overwritten by the server', async () => {
   const { transport, engine, storage } = await synced();
   transport.down = true;
