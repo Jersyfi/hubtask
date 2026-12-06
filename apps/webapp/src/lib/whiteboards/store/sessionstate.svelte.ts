@@ -20,6 +20,8 @@ import { TimerSound, isSoundOn, keepSound, soundStorage } from './sound.ts';
 
 /** How often a running timer is read again, in milliseconds. */
 const TICK = 250;
+/** How often a running timer's tones are put ahead again while the board is seen, in milliseconds. */
+const RESCHEDULE_EVERY = 60_000;
 
 /**
  * What the session reads of its board: whether the live document is in, and the saved scene's
@@ -43,6 +45,9 @@ export class SessionState {
   /** Whether this device plays the timer's sound. */
   isSoundOn = $state(isSoundOn(soundStorage()));
   readonly sound = new TimerSound();
+  /** The end the tones are put at: the running timer's, none while muted. */
+  readonly #soundEndsAt = $derived(this.isSoundOn ? this.timer?.endsAt : undefined);
+  #scheduledAt = 0;
   now = $state(Date.now());
   /** The session pane's choices for the next vote and timer. */
   votesPerPerson = $state('3');
@@ -68,9 +73,21 @@ export class SessionState {
       account = now;
       untrack(() => this.changed());
     });
+    // The tones are put ahead on the sound's clock whenever the end changes or the sound is muted (D-23).
+    $effect(() => {
+      const endsAt = this.#soundEndsAt;
+      untrack(() => { this.sound.schedule(endsAt, Date.now()); this.#scheduledAt = Date.now(); });
+    });
     $effect(() => {
       if (!this.timer?.endsAt) return;
-      const every = setInterval(() => (this.now = Date.now()), TICK);
+      const every = setInterval(() => {
+        this.now = Date.now();
+        // Put ahead again now and then while seen, so the sound's clock and the wall clock cannot drift apart.
+        if (document.visibilityState === 'visible' && this.now - this.#scheduledAt >= RESCHEDULE_EVERY) {
+          this.#scheduledAt = this.now;
+          this.sound.schedule(this.#soundEndsAt, this.now);
+        }
+      }, TICK);
       return () => clearInterval(every);
     });
     $effect(() => {
@@ -78,7 +95,7 @@ export class SessionState {
       untrack(() => {
         if (this.#wasRunning && !running && this.timer?.endsAt !== undefined) {
           announcer.say(t('app.whiteboards.time_up'));
-          if (this.isSoundOn) this.sound.play();
+          if (this.isSoundOn) this.sound.playUnlessScheduled(this.timer.endsAt);
         }
         this.#wasRunning = running;
       });

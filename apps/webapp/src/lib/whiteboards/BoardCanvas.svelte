@@ -305,8 +305,8 @@
     ondragover={(event) => dragOver(store, event)}
     ondragleave={(event) => dragLeave(store, event)}
     ondrop={(event) => dropped(store, event)}
-    onpointerdowncapture={() => sessionState.sound.prime()}
-    onkeydowncapture={() => sessionState.sound.prime()}
+    onpointerdowncapture={() => sessionState.sound.prime(sessionState.isSoundOn ? sessionState.timer?.endsAt : undefined)}
+    onkeydowncapture={() => sessionState.sound.prime(sessionState.isSoundOn ? sessionState.timer?.endsAt : undefined)}
   >
     <Stage {store} {presence} {sessionState} {presenting} />
     {#if presenting.isOn}

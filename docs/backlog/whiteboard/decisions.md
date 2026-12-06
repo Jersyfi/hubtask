@@ -1655,6 +1655,19 @@ at 7:00; then the same in the other two browser engines. Whether a browser suspe
 more than 7 minutes in the background is not established. On a phone's mobile system no web page plays sound in a hidden
 tab; the fallback plays on return, as today.
 
+**As J3 built it.** As planned, with one addition: `TimerSound` takes the context's maker and the
+tones' lengths in its constructor, so `sound.test.ts` drives it with a fake context that records
+each tone's start and whether it was taken back. The four cases are the plan's: 300 s seen at 10
+start at 310, 310.3, 310.6 (tones of 200 ms, 100 ms apart); a minute more and a pause take the
+tones back and put new ones; tones due on a running clock are not played again, and an
+interrupted clock plays them now; a press after the start puts them ahead once, not at every press.
+`play()` became `playUnlessScheduled(endsAt)`; tones put ahead and not yet due are taken back
+before the end plays them, so nothing sounds twice. `whiteboardsession`'s two timer walks count the
+tones that sound - started and not taken back - since the page's clock is the test's and the
+sound's clock the machine's; the first also asserts three tones standing ahead after the start.
+Not measured on this build: a hidden tab's tones in a real browser window and in the other two
+engines, which the decision's *Open* names as the manual check.
+
 ## D-24 A covered note in an exported picture is a row of black blocks
 
 **Decision.** In an SVG or PNG export made by someone who is not the maker, a covered note is drawn as

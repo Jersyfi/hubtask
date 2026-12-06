@@ -1986,6 +1986,12 @@ browsers' rule on sound without a gesture), an `OscillatorNode` at a fixed pitch
 envelope; no sound file. Its lengths come from a token (§16, O-5). *Mute* in the session pane is
 kept on the device (`localStorage`, `hubtask.board.timer-sound`).
 
+**As J3 built it.** The tones are put on the `AudioContext`'s clock when the timer starts or
+changes, and again at most once a minute while the board is seen, so that a hidden tab rings on
+time (D-23, `TimerSound.schedule` in `store/sound.ts`); a pause, a minute more, a stop and muting
+take them back. Where that clock does not run (no press yet, a phone's interrupted sound), the end
+plays them when the page next sees it (`playUnlessScheduled`).
+
 **As G built it.** The pane is `chrome/panes/SessionPane.svelte`, the bar the design system's
 `SessionBar` drawn by `chrome/SessionStrip.svelte`; the vote's state, private mode and the sound
 are `store/sessionstate.svelte.ts`, presenting `store/presenting.svelte.ts` with its keys and glide

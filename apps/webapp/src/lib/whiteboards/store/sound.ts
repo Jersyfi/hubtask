@@ -48,26 +48,79 @@ export function keepSound(store: Pick<Storage, 'setItem' | 'removeItem'> | undef
   } catch { /* a private window keeps the choice for this visit only */ }
 }
 
-export class TimerSound {
-  #context: AudioContext | undefined;
+/** What the tones need of an `AudioContext`: its clock, its state and its nodes. */
+export type ToneContext = Pick<AudioContext, 'currentTime' | 'state' | 'destination' | 'createOscillator' | 'createGain' | 'resume' | 'close'>;
 
-  /** Makes or resumes the sound at a press: the browsers' rule on sound without a gesture. */
-  prime(): void {
-    if (typeof AudioContext === 'undefined') return;
-    this.#context ??= new AudioContext();
-    if (this.#context.state === 'suspended') void this.#context.resume();
+/** The tones' length and the gap between them in milliseconds, from the `sound.tone` tokens. */
+function toneLengths(): { tone: number; gap: number } {
+  const style = getComputedStyle(document.documentElement);
+  return { tone: millisecondsOf(style.getPropertyValue('--sound-tone-duration')) ?? 0, gap: millisecondsOf(style.getPropertyValue('--sound-tone-gap')) ?? 0 };
+}
+
+/**
+ * The tones, put ahead on the sound system's own clock when the timer starts or changes
+ * (`schedule`): a browser slows a hidden tab's timers, to once a minute after five minutes, but not
+ * its sound (D-23). Where that clock could not take them - no press yet, a phone's interrupted
+ * sound - the end plays them when the page next sees it (`playUnlessScheduled`).
+ */
+export class TimerSound {
+  #context: ToneContext | undefined;
+  /** The tones put ahead: for which end, when they start on the context's clock, and their nodes. */
+  #scheduled: { endsAt: number; start: number; nodes: OscillatorNode[] } | undefined;
+  readonly #make: () => ToneContext | undefined;
+  readonly #lengths: () => { tone: number; gap: number };
+
+  constructor({ make, lengths }: { make?: () => ToneContext | undefined; lengths?: () => { tone: number; gap: number } } = {}) {
+    this.#make = make ?? (() => (typeof AudioContext === 'undefined' ? undefined : new AudioContext()));
+    this.#lengths = lengths ?? toneLengths;
   }
 
-  /** Plays the three tones; nothing where the board was never pressed on this page. */
-  play(): void {
+  /**
+   * Makes or resumes the sound at a press: the browsers' rule on sound without a gesture. A running
+   * timer's end (`endsAt`) is put ahead once the context runs, where it was not yet.
+   */
+  prime(endsAt?: number): void {
+    this.#context ??= this.#make();
     const context = this.#context;
     if (!context) return;
-    const style = getComputedStyle(document.documentElement);
-    const tone = millisecondsOf(style.getPropertyValue('--sound-tone-duration')) ?? 0;
-    const gap = millisecondsOf(style.getPropertyValue('--sound-tone-gap')) ?? 0;
-    if (tone <= 0) return;
-    const at = context.currentTime;
-    for (const { start, end } of toneTimes(TONES, tone, gap)) {
+    const ahead = () => { if (endsAt !== undefined && this.#scheduled?.endsAt !== endsAt) this.schedule(endsAt, Date.now()); };
+    if (context.state === 'suspended') void context.resume().then(ahead, () => undefined);
+    else ahead();
+  }
+
+  /**
+   * Puts the three tones at `endsAt` (epoch ms, seen at `now`) on the context's clock, the ones put
+   * before taken back; with no end, or an end past, or a context that does not run, it only takes
+   * them back: a pause, a minute more, a stop and muting all come here.
+   */
+  schedule(endsAt: number | undefined, now: number): void {
+    for (const node of this.#scheduled?.nodes ?? []) { node.stop(); node.disconnect(); }
+    this.#scheduled = undefined;
+    const context = this.#context;
+    if (endsAt === undefined || endsAt <= now || context?.state !== 'running') return;
+    const start = context.currentTime + (endsAt - now) / 1000;
+    this.#scheduled = { endsAt, start, nodes: this.#tones(context, start) };
+  }
+
+  /**
+   * At the end the page sees: plays the tones now, unless those put ahead for this end were due
+   * while the context ran, and so have played. Ones still waiting are taken back first.
+   */
+  playUnlessScheduled(endsAt: number): void {
+    const context = this.#context;
+    if (!context) return;
+    const put = this.#scheduled;
+    if (put?.endsAt === endsAt && context.state === 'running' && context.currentTime >= put.start) return;
+    this.schedule(undefined, 0);
+    // A context that does not run plays them as soon as it runs again, as a press resumes it.
+    this.#tones(context, context.currentTime);
+  }
+
+  /** The three tones from `at` on the context's clock; nothing where the token gives them no length. */
+  #tones(context: ToneContext, at: number): OscillatorNode[] {
+    const { tone, gap } = this.#lengths();
+    if (tone <= 0) return [];
+    return toneTimes(TONES, tone, gap).map(({ start, end }) => {
       const oscillator = context.createOscillator();
       const gain = context.createGain();
       oscillator.frequency.value = PITCH;
@@ -79,10 +132,12 @@ export class TimerSound {
       oscillator.connect(gain).connect(context.destination);
       oscillator.start(at + start);
       oscillator.stop(at + end);
-    }
+      return oscillator;
+    });
   }
 
   close(): void {
+    this.#scheduled = undefined;
     void this.#context?.close();
     this.#context = undefined;
   }

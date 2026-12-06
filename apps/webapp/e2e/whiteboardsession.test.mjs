@@ -954,17 +954,30 @@ test('chromium: Bring everyone to me makes the others follow the caller, a reade
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+/**
+ * In the page: `window.tones` counts the tones that sound - started, and not taken back before
+ * they were due. The page's clock is the test's, the sound's clock the machine's, so a timer run
+ * on by the test ends before the tones put ahead are due: the end takes them back and plays them.
+ */
+function countTones() {
+  const started = [];
+  const start = OscillatorNode.prototype.start;
+  const disconnect = OscillatorNode.prototype.disconnect;
+  OscillatorNode.prototype.start = function (...args) { this.when = args[0]; started.push(this); return start.apply(this, args); };
+  OscillatorNode.prototype.disconnect = function (...args) { this.takenBack = true; return disconnect.apply(this, args); };
+  Object.defineProperty(window, 'tones', { get: () => started.filter((node) => !node.takenBack).length, configurable: true });
+  // The tones standing ahead on the sound's clock, more than a second before they are due.
+  window.ahead = () => started.filter((node) => !node.takenBack && node.when > node.context.currentTime + 1).length;
+}
+
 test('chromium: the timer plays three tones when its time is up, unless this device turned the sound off (UC-CNV-05 check 9)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }], { clock: true });
   t.after(() => close(people));
   const [{ page }] = people;
-  // The tones the page starts, counted where the browser makes them.
-  await page.evaluate(() => {
-    window.tones = 0;
-    const start = OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start = function (...args) { window.tones += 1; return start.apply(this, args); };
-  });
+  // The tones that sound, counted where the browser makes them: the tones put ahead on the sound's
+  // clock and taken back before they were due (disconnected) do not.
+  await page.evaluate(countTones);
   await page.locator('[data-board-sheet=session]').click();
   const pane = page.locator('[data-board-part=session]');
   const sound = pane.getByRole('switch', { name: 'Sound when the time is up' });
@@ -972,8 +985,11 @@ test('chromium: the timer plays three tones when its time is up, unless this dev
   await pane.getByRole('combobox', { name: 'Minutes' }).selectOption('1');
   await pane.getByRole('button', { name: 'Start the timer' }).click();
   await sessionBar(page).getByRole('timer').waitFor();
+  // Put ahead at the start, so a hidden tab rings on time (D-23).
+  await page.waitForFunction(() => window.ahead() === 3, null, { timeout: 5_000 });
   await page.clock.runFor(61_000);
   await page.waitForFunction(() => window.tones === 3, null, { timeout: 5_000 });
+  assert.equal(await page.evaluate(() => window.ahead()), 0, 'tones put ahead still stand after the end played them');
 
   await sound.uncheck();
   assert.equal(await page.evaluate(() => localStorage.getItem('hubtask.board.timer-sound')), 'off', 'the choice is not kept on the device');
@@ -990,13 +1006,7 @@ test('chromium: a reader, who has no pane, mutes the timer\'s tones in the sessi
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: READER, writable: false }], { clock: true });
   t.after(() => close(people));
   const [moderator, reader] = people.map(({ page }) => page);
-  for (const page of [moderator, reader]) {
-    await page.evaluate(() => {
-      window.tones = 0;
-      const start = OscillatorNode.prototype.start;
-      OscillatorNode.prototype.start = function (...args) { window.tones += 1; return start.apply(this, args); };
-    });
-  }
+  for (const page of [moderator, reader]) await page.evaluate(countTones);
   // A press on the board lets the page make sound (the browsers' rule).
   await reader.getByRole('application').click({ position: { x: 700, y: 600 } });
   await moderator.locator('[data-board-sheet=session]').click();
