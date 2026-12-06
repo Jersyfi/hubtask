@@ -840,12 +840,17 @@ test('chromium: an object from a newer Hubtask has its bar and its menu and no h
   const click = clickFor(page);
   const places = canvas.locator('g.unknown[data-unknown-kind=HOLOGRAM]');
   assert.equal(await places.count(), 2, 'the live document\'s objects of a newer kind are not drawn');
+  // The note's status stands mounted and empty before the refusal, and takes its sentence then.
+  const region = page.locator('[data-board-held-region]');
+  assert.equal((await region.textContent()).trim(), '', 'the status mounted before the refusal holds words');
+  const mounted = await region.getByRole('status').elementHandle();
 
   // The live document holds what the server's scene does not: past the pause the saver saves it,
   // carrying both objects as the newer client wrote them, and the server refuses it.
   await page.clock.runFor(2_000);
   const note = page.locator('[data-board-held]');
   await note.waitFor({ timeout: 10_000 });
+  assert.ok(await mounted.evaluate((status) => status.isConnected && status.textContent.includes('newer version of Hubtask')), 'the sentence came in a status inserted with it');
   const sent = saved.at(-1).elements.filter((e) => e.kind === 'HOLOGRAM');
   assert.deepEqual(sent.map((e) => [e.id, e.locked === true]), [['k-newer', false], ['k-newer-locked', true]], 'the save does not carry the newer objects as they stand');
   assert.equal(saved.length, 1, 'more than one save before the note');

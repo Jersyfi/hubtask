@@ -1314,6 +1314,12 @@ test('chromium: a writer whose live document is slow is told so at the first pre
   const pause = async (on) => on.clock.pauseAt(await on.evaluate(() => Date.now() + 50));
   await pause(page);
   assert.equal(await waits(page).count(), 0, 'said before any act or 2 s');
+  // Its status stands mounted and empty before the act, and takes the sentence: a status inserted
+  // with its words already set is not read by every screen reader.
+  const region = page.locator('[data-board-wait-region]');
+  assert.equal(await region.getByRole('status').count(), 1, 'no status stands mounted before the act');
+  assert.equal((await region.textContent()).trim(), '', 'the status mounted before the act holds words');
+  const mounted = await region.getByRole('status').elementHandle();
   await page.getByRole('button', { name: /^Sticky note/u }).first().click();
   assert.equal(await waits(page).count(), 0, 'choosing a tool is refused');
   // A press in the middle of the board.
@@ -1321,6 +1327,7 @@ test('chromium: a writer whose live document is slow is told so at the first pre
   await page.mouse.click(720, 450);
   await waits(page).waitFor({ timeout: 5_000 });
   assert.equal((await waits(page).textContent()).trim(), words);
+  assert.equal(await mounted.evaluate((status) => status.isConnected && status.textContent.trim()), words, 'the sentence came in a status inserted with it');
   assert.equal(await waits(page).getByRole('status').count(), 1, 'the note is not a status');
   assert.equal(await waits(page).locator('[data-tone=info]').count(), 1, 'the note is not in the information tone');
   assert.equal(await page.getByRole('application').locator('g.object').count(), drawn, 'the press put a note');

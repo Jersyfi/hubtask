@@ -34,18 +34,18 @@
   const waits = $derived(store.waitSaid && store.connectingReason ? t(WAITS[store.connectingReason] ?? store.connectingReason) : undefined);
 </script>
 
-{#if (full || isFailed || held || waits) && store.mode === 'surface'}
+{#if (full || isFailed || store.writable) && store.mode === 'surface'}
   <div class="notes" class:compact={viewport.isCompact}>
-    {#if waits}
-      <div class="note" data-board-waits><Banner tone="info">{waits}</Banner></div>
-    {/if}
-    {#if held}
-      <div class="note" data-board-held>
+    {#if store.writable}
+      <!-- Both statuses stand mounted, empty and unseen, and take their sentence when it comes: a status
+           inserted with its words already set is not read by every screen reader (D-29, D-30). -->
+      <div class="note" class:unsaid={!waits} data-board-wait-region data-board-waits={waits ? '' : undefined}><Banner tone="info">{waits ?? ''}</Banner></div>
+      <div class="note" class:unsaid={!held} data-board-held-region data-board-held={held ? '' : undefined}>
         <Banner tone="info">
           <!-- One state, at most two short sentences: a newer writer saves; else a newer build to reload; else the wait (D-29). -->
-          {store.heldSaver ? t('app.whiteboards.held_by_newer_saving', { name: store.heldSaver }) : isDue ? t('app.whiteboards.held_by_newer_reload') : t('app.whiteboards.held_by_newer')}
+          {#if held}{store.heldSaver ? t('app.whiteboards.held_by_newer_saving', { name: store.heldSaver }) : isDue ? t('app.whiteboards.held_by_newer_reload') : t('app.whiteboards.held_by_newer')}{/if}
           {#snippet action()}
-            {#if held.id !== undefined}<Button size="sm" tone="secondary" onclick={() => store.showHeld()}>{t('app.whiteboards.show_object')}</Button>{/if}
+            {#if held?.id !== undefined}<Button size="sm" tone="secondary" onclick={() => store.showHeld()}>{t('app.whiteboards.show_object')}</Button>{/if}
             {#if isDue}<Button size="sm" tone="secondary" onclick={() => location.reload()}>{t('app.whiteboards.reload')}</Button>{/if}
           {/snippet}
         </Banner>
@@ -83,6 +83,8 @@
     z-index: var(--z-raised);
   }
   .note { box-shadow: var(--shadow-overlay); border-radius: var(--r-lg); }
+  /* Mounted and read, not seen, until its sentence comes. */
+  .note.unsaid { position: absolute; inline-size: var(--bw-hairline); block-size: var(--bw-hairline); overflow: hidden; clip-path: inset(50%); white-space: nowrap; box-shadow: none; }
   /* The words read in the reading colour, the first sentence bold (scene states). */
   .note :global(.text) { color: var(--text-primary); }
   .note strong { font-weight: var(--fw-bold); }
