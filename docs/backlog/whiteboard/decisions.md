@@ -1083,7 +1083,11 @@ the import, a note put by `N` with words typed, the put's *Undo* (the nine objec
 note kept), then a removal's message closed by Ctrl+Z; both parts fail on the build without the
 change. `BoardHistory` gains `size`, the length `mark(before)` compares with. `#importGone` stays
 beside the steps: after the pane's *Take back* the put's step is still in the history, and its
-message, whose *Undo* would change nothing to be seen, still goes as before. §9.1's released
+message, whose *Undo* would change nothing to be seen, still goes as before. `undoStep` runs the
+manager with only its step on the stack and puts the others back: where a later own step changed
+the same key (a version brought back twice, two recolours, two moves of one object), the step's
+undo changes nothing, and from the top the manager went on to the later step in its place. Such a
+step is dropped, and the message's *Undo* says there was nothing to undo. §9.1's released
 sentence is not rewritten; `build-plan.md` §10 names it, and §3.6 gains its sentence.
 
 ## D-17 Ten imported colours land on the wrong label colour
@@ -2792,14 +2796,17 @@ A misused token stays held: ten reads in flight in a loop for 70 s were served 7
 **As J1 built it.** The token's depth (plan step 4), `make dev`, the webview walk and `docs/evidence/README.md` on production limits (step 5) and the documents and comments of step 7 that are J1's are built. The `TenantDepth` test of fifty cold pages of 24 requests became fifteen page loads of 95. The walk `pageload` (step 6) stands on the navigation workspace's stubs (`kompassstub.mjs`), its hub list and replica answered with thirty hubs; it counts the requests that carry a bearer until the screen's content is drawn and the network falls idle (Playwright's `networkidle`). The plan's "Today's code fails it at 30 hubs" was false: at 30 hubs the six screens sent 150 to 173 signed-in requests and the walk passes; at 40 hubs home sent 224 and the entry over 200, and it fails, so it fails from about 36 hubs. The trap left `known-traps.md`, as the walk now holds it. A first load is 18 reads of the frame, 4 per hub the reader sees (its collections, its people, its modules and, where the knowledge module is on, its pages) and the screen's own: 6 to 34 more, and on home one more per hub. Counted against the walk `pageload`'s stubs with every module on, a screen sent 94 to 108 at 14 hubs, 149 to 174 at 30 and 189 to 224 at 40 (counted request by request after J1's re-review). The depth of 200 therefore covers a first load up to about 35 hubs; past that some reads are refused for a second until the app's own retry (J2) asks them again. `HUBTASK_RATE_LIMIT_TOKEN_PER_MINUTE` raises the depth, which is `max(TokenPerMinute / 3, Burst)` in whole numbers (`RateLimitConfig.TokenDepth`): 600 gives 200, 720 gives 240 (about 43 hubs), 6,000 (single mode) 2,000. `deployment.md` §6's rate-limit row says so to operators, and `known-traps.md` keeps what the walk does not hold. `OverrideBucket` does not take `TokenDepth()` as plan step 4 says: a workspace's lower ceiling of 60 a minute would then pass 200 at once (2,000 in single mode). Its depth is `RateLimitConfig.OverrideDepth`, `TokenDepth`'s rule applied to the ceiling and never deeper than `TokenDepth`: `min(TokenDepth, max(ceiling / 3, Burst))`, so a ceiling of 60 passes 60 at once and refuses the 61st (`TestALowerCeilingIsShallowerToo`).
 
 **As J2 built it.** The sync engine asks a read refused with 429 again, as plan step 1 says, with
-two differences. The refusals are counted along the read's own chain of asks, not on
+three differences. The refusals are counted along the read's own chain of asks, not on
 `ResourceEntry`: six refusals in a row publish `failed`, so a read is asked five times again. A
 read whose screen closed during the wait publishes nothing: an entry without data goes back to
 `idle`, one with data keeps it, and the next screen asks again. Only a wait the server names of
 at most 5 s is waited out by the engine; a longer one publishes the refusal at once, so the
-sentence names the time (`build-plan.md` §10). Both came from the independent review. A one-off `refresh()` nobody shows is answered at
-once, so the board's own list and media reads (`media.svelte.ts`, D-01), which call `refresh` and
-pace themselves, are unchanged. The message says "in a moment" for a wait under a minute, the true
+sentence names the time (`build-plan.md` §10). The last two came from the independent review. A
+refusal nobody listens to is published at once and left for the next screen to ask: a one-off
+`refresh()` nobody shows, and a read whose screen closed while it was on its way. So the board's
+own list and media reads (`media.svelte.ts`, D-01), which call `refresh` and pace themselves, are
+unchanged. Only a 429 waits for that question; any other failure is published in the same turn,
+as before J2. The message says "in a moment" for a wait under a minute, the true
 time from a minute on. The walk `pageload` gains six walks at 40 hubs: each screen's first load is
 answered through a bucket of the token's depth that refills ten a second and answers a refusal as
 the server does (429, `Retry-After: 1`); every refused read must be asked again and answered, and no screen
@@ -2814,18 +2821,20 @@ of UC-INS-21 check 13 answers the private hub's memberships 429 with `Retry-Afte
 does not wait that out, and the read lands where a read without an answer lands (a 403 would be a
 decided refusal, another branch; a 503 is not declared for that operation).
 
-Reads sent as writes are not asked again: the engine repeats no `mutate`, and these read through it
-(`POST`, `invalidates: []`): an entry form's evaluation (`form:evaluate`,
-`apps/webapp/src/lib/data/entrytypes.svelte.ts`), the search over everything (`/search:all`), a
-container's structure preview (`structure:preview`), a policy's `:preview`, and a workflow's
-`:preview-publish` and the scheme's `:preview`. A 429 there reaches the screen at once. Named as a
+Reads sent as writes are not asked again: the engine repeats no `mutate`, and many reads go through
+it (`POST`, `invalidates: []`), among them an entry form's evaluation (`form:evaluate`,
+`apps/webapp/src/lib/data/entrytypes.svelte.ts`), the search over everything (`/search:all`), the
+count of a query line (`/items:aggregate`) and a question written as a query (`/query:ask`, both
+in `everything.ts`), a container's structure preview (`structure:preview`), a policy's `:preview`,
+a workflow's `:preview-publish` and the scheme's `:preview`, and the instance settings' plan
+(`settings:plan`, `instance.svelte.ts`). A 429 there reaches the screen at once. Named as a
 follow-up: such a read becomes a read of the engine (`ResourceRequest.body`) or asks again itself.
 
 The independent review's model, not a measurement: all of a first load's reads sent at once
 against a bucket of depth 200 that refills 10 a second, each refused read asked again after 1-2 s,
 giving up after six refusals, fails none of 250 reads, 111 of 400 and 309 of 600; home's reads
 grow by five a hub, so home starts failing reads at roughly 50-60 hubs. A failed read is not asked
-again until *Try again* or a turn of the stream. The builder measured about 60 hubs on the running
+again until *Try again*, a turn of the stream or a change that names its path. The builder measured about 60 hubs on the running
 app and none failed. The remedy is the follow-up "fewer reads per hub" (plan step 8); six refusals
 stay as decided, and a time budget of 30-60 s is the alternative named for the owner in
 `build-plan.md` §11.
