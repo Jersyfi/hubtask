@@ -42,10 +42,27 @@ test('D-28: the offer stands while the object is gone or back with other words, 
 });
 
 test('D-28: back with words someone wrote meanwhile, Add my words never overwrites them: the words typed go after them, said so', () => {
-  const offer = { kept: note, text: 'Before and after' };
-  assert.deepEqual(putBackOf(offer, { ...note, text: 'Before, changed by Ada' }, () => 'n2'), { write: { id: 'n1', text: 'Before, changed by Ada\n\nBefore and after', isAfter: true } });
-  assert.deepEqual(putBackOf(offer, { ...note, text: 'Before\\' }, () => 'n2'), { write: { id: 'n1', text: 'Before\\\n\nBefore and after', isAfter: true } }, 'words that read apart were overwritten');
+  const offer = { kept: { ...note, text: 'Before and' }, text: 'Before and after' };
+  assert.deepEqual(putBackOf(offer, { ...note, text: 'Before, changed by Ada' }, () => 'n2'), { write: { id: 'n1', text: 'Before, changed by Ada\n\nafter', isAfter: true } });
+  assert.deepEqual(putBackOf(offer, { ...note, text: 'Before and\\' }, () => 'n2'), { write: { id: 'n1', text: 'Before and\\\n\nafter', isAfter: true } }, 'words that read apart were overwritten');
   assert.deepEqual(putBackOf({ kept: { ...note, text: undefined }, text: 'New' }, { ...note, text: undefined }, () => 'n2'), { write: { id: 'n1', text: 'New', isAfter: false } }, 'a note without words got an empty line before the words typed');
+});
+
+test('D-28: Add my words after words written meanwhile adds only what was typed beyond the words the field opened with', () => {
+  const kept = { ...note, text: 'Review clashed with release' };
+  const ada = { ...note, text: 'Review clashed with release plus owner text' };
+  // Typed at the end: the words the field opened with stand in Ada's words already, and only the rest goes after them.
+  assert.deepEqual(putBackOf({ kept, text: 'Review clashed with release (mine)' }, ada, () => 'n2'), { write: { id: 'n1', text: 'Review clashed with release plus owner text\n\n(mine)', isAfter: true } }, 'the words the field opened with were written twice');
+  assert.deepEqual(putBackOf({ kept, text: 'Review clashed with release\n\nMine below' }, ada, () => 'n2'), { write: { id: 'n1', text: 'Review clashed with release plus owner text\n\nMine below', isAfter: true } });
+  // Typed in the middle: no rest to tell apart, so the whole field goes after them, as before.
+  assert.deepEqual(putBackOf({ kept, text: 'Review (mine) clashed with release' }, ada, () => 'n2'), { write: { id: 'n1', text: 'Review clashed with release plus owner text\n\nReview (mine) clashed with release', isAfter: true } });
+  // Read alike though stored apart, the words the field opened with are still recognised.
+  assert.deepEqual(putBackOf({ kept: { ...note, text: 'a*' }, text: 'a\\* and more' }, ada, () => 'n2'), { write: { id: 'n1', text: 'Review clashed with release plus owner text\n\nand more', isAfter: true } });
+  // Only whitespace typed: nothing to add, the offer closes.
+  assert.equal(putBackOf({ kept, text: 'Review clashed with release \n' }, ada, () => 'n2'), undefined);
+  // The bound counts what is written: the words the field opened with are not counted twice.
+  const long = 'x'.repeat(MAX_TEXT_RUNES - 20);
+  assert.deepEqual(putBackOf({ kept: { ...note, text: long }, text: `${long} more` }, { ...note, text: `${long} by Ada` }, () => 'n2'), { write: { id: 'n1', text: `${long} by Ada\n\nmore`, isAfter: true } }, 'words that fit were refused');
 });
 
 test('D-28: the warning says the object is gone while it is, says it is back without the words typed once it is, and goes once it reads them', () => {

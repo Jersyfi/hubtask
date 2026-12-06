@@ -1145,10 +1145,12 @@ test('chromium: words offered back for a note that came back with words written 
   await writer.getByRole('application').getByText('Review earlier with Ada').waitFor({ timeout: 10_000 });
   const back = writer.locator('.toast', { hasText: 'The note you were writing in is back, without your words.' });
   await back.getByRole('button', { name: 'Add my words' }).click();
-  // Both stand, the words written meanwhile first, on both screens.
+  // Both stand, the words written meanwhile first, then only what was typed beyond the words the
+  // field opened with, on both screens: "Review earlier" is not written twice.
   for (const page of [writer, remover]) {
-    await page.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 10_000 });
-    assert.equal(await page.getByRole('application').getByText('Review earlier with Ada').count(), 1, 'the words written meanwhile were overwritten');
+    const note = page.getByRole('application').locator('g.object[data-id=s2]');
+    await note.getByText('before Friday', { exact: true }).waitFor({ timeout: 10_000 });
+    assert.deepEqual(await note.locator('text.words').allTextContents(), ['Review earlier with Ada', '', 'before Friday'], 'the words written meanwhile were overwritten, or the words the field opened with were written twice');
   }
   for (const { failures } of people) assert.deepEqual(failures, []);
 });

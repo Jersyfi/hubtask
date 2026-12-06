@@ -55,9 +55,10 @@ const BACK_CODES: Readonly<Record<string, string>> = { STICKY: 'app.whiteboards.
 /**
  * What the warning's act does: the object under a fresh id while it is gone. Once it is back, the
  * words typed are written into it where it holds the words it left with; where someone changed
- * them meanwhile, they are kept and the words typed go after them (`isAfter`), never over them.
- * Nothing where it reads the words typed already. Words past the server's bound, and longer than
- * the object held, are `tooLong`, as every other write of words: the server would refuse each
+ * them meanwhile, they are kept and what was typed beyond the words the field opened with goes
+ * after them (`isAfter`, `typedBeyond`), never over them. Nothing where it reads the words typed
+ * already, or where only whitespace was typed beyond. Words past the server's bound, and longer
+ * than the object held, are `tooLong`, as every other write of words: the server would refuse each
  * save of the board.
  */
 export function putBackOf(offer: Offer, back: Element | undefined, newId: () => string): { add: Element } | { write: { id: string; text: string; isAfter: boolean } } | { tooLong: { isAfter: boolean } } | undefined {
@@ -66,8 +67,22 @@ export function putBackOf(offer: Offer, back: Element | undefined, newId: () => 
   if (!isOwed(offer, back)) return undefined;
   const present = back.text ?? '';
   const isAfter = !readAlike(present, held);
-  const text = isAfter ? `${present}\n\n${offer.text}` : offer.text;
+  const typed = isAfter ? typedBeyond(offer.text, held) : offer.text;
+  if (isAfter && typed === '') return undefined;
+  const text = isAfter ? `${present}\n\n${typed}` : offer.text;
   return isTooLong(text, present) ? { tooLong: { isAfter } } : { write: { id: back.id, text, isAfter } };
+}
+
+/**
+ * What the field holds beyond the words it opened with, where it starts with them, as stored or as
+ * read (`readAlike`); otherwise the whole field, as words typed in the middle leave no rest to tell
+ * apart. The words it opened with stand in the object already and are not written twice.
+ */
+function typedBeyond(typed: string, held: string): string {
+  if (typed.startsWith(held)) return typed.slice(held.length).trim();
+  const read = textOfDoc(docOfText(typed));
+  const heldRead = textOfDoc(docOfText(held));
+  return read.startsWith(heldRead) ? read.slice(heldRead.length).trim() : typed;
 }
 
 /** Words past the server's bound that are longer than those they replace (§4.5). */
