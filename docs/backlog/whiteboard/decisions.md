@@ -1087,7 +1087,10 @@ message, whose *Undo* would change nothing to be seen, still goes as before. `un
 manager with only its step on the stack and puts the others back: where a later own step changed
 the same key (a version brought back twice, two recolours, two moves of one object), the step's
 undo changes nothing, and from the top the manager went on to the later step in its place. Such a
-step is dropped, and the message's *Undo* says there was nothing to undo. §9.1's released
+step is dropped, and the message's *Undo* says there was nothing to undo. The board's listeners
+hear nothing while the step runs alone and are told once afterwards, so every other message whose
+step is still there stays open with its *Undo* (a scene test and a walk of `whiteboardimport`, both
+failing without it). §9.1's released
 sentence is not rewritten; `build-plan.md` §10 names it, and §3.6 gains its sentence.
 
 ## D-17 Ten imported colours land on the wrong label colour
