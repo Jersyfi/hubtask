@@ -73,6 +73,7 @@ import { landAside, landingPoint, placed } from './placing.ts';
 import { beforeLive, coveredFor, coveredForOthers, savedCovers, type Covers } from './cover.ts';
 import { fitShown, revealed } from './reveal.ts';
 import { heldByNewer } from './heldbynewer.ts';
+import { WaitSign } from './waitsign.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
 import { shortWords } from './votes.ts';
@@ -181,6 +182,15 @@ export class BoardStore {
     if (this.status === 'refused') return 'app.whiteboards.status_refused';
     if (isLiveUnreachable(this.status, this.failedAttempts, stream.state)) return 'app.whiteboards.status_unreachable';
     return this.status === 'offline' ? 'app.whiteboards.status_offline' : 'app.whiteboards.status_connecting';
+  }
+
+  /** A writer's board waiting for its live document says so: at the first refused act or after 2 s (D-30). */
+  waitSaid = $state(false);
+  #waitSign = new WaitSign((said) => { this.waitSaid = said; });
+
+  /** A changing act a person reached by press, key, paste or drop, refused while connecting: the note says why. */
+  refuseConnecting(): void {
+    if (this.isConnecting) this.#waitSign.refused();
   }
 
   canUndo = $state(false);
@@ -661,6 +671,7 @@ export class BoardStore {
       onSynced: () => {
         if (this.isLive) return;
         this.isLive = true;
+        this.#waitSign.arrived();
         this.scene.arrived();
         // A board with a saved scene and no live document yet: the first writer seeds it, beside
         // what this device put before the server answered.
@@ -678,6 +689,7 @@ export class BoardStore {
       if (this.#wasSaver) this.#schedule();
     });
     this.connection = live;
+    if (writable) this.#waitSign.start();
     live.awareness.setLocalState(writable ? { ...options.awareness, [WRITES_FIELD]: WRITES } : options.awareness);
     live.awareness.on('change', options.onPeers);
     const peersChanged = () => this.#recheck(false);
@@ -685,6 +697,7 @@ export class BoardStore {
     return () => {
       clearTimeout(this.#timer);
       clearTimeout(seedTimer);
+      this.#waitSign.stop();
       stopSeeding();
       if (this.isLive && writable && (this.#isSaver() || (this.#connected() && Date.now() - this.#ownAt <= LEAVE_SAVE_MS))) void this.save();
       stop();

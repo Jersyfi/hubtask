@@ -651,7 +651,12 @@ the text field. Where an act already says why it is not offered - undo and redo,
 menu, the chosen object's bar, the session pane's starts - it says the title's sentence for the
 connection's state: *Connecting…*, *Not connected – trying again.*, that live editing cannot
 connect, or that the board can no longer be changed (`connectingReason`); where the title counts
-unsent changes instead, it says the connection's state. Nothing else is drawn, so the usual wait
+unsent changes instead, it says the connection's state. A note under the title island says it at
+the first refused act - a press with a tool that puts or draws, a changing key, a paste, a drop -
+or after 2 seconds, whichever comes first, in the information tone (`role="status"`): that the
+board is still connecting and can be looked at and commented on already, that there is no
+connection and the board is as last saved, or the title's sentence where live editing cannot
+connect or the board can no longer be changed (D-30, `waitsign.ts`, `BoardNotes`); the usual wait
 of a few milliseconds shows nothing. The board draws the saved scene
 with the live document's own entries on top - unsent changes kept on the device from an earlier
 visit - so none of them hides it (`LiveScene.refresh`). What the server hands out - its snapshot

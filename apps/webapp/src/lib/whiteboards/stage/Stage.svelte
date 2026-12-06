@@ -238,6 +238,8 @@
       try { store.parts.surface?.setPointerCapture(event.pointerId); } catch { /* ended already */ }
       return;
     }
+    // A press that would put or draw while the live document has not arrived: the board says it waits (D-30).
+    if (store.isConnecting && store.writable && store.tool !== 'select' && store.tool !== 'HAND' && store.tool !== 'COMMENT' && !store.spaceHeld && event.button === 0) store.refuseConnecting();
     run(pointerDown(router, pointer, world()), event);
     if (router.gesture && (router.gesture.kind === 'press' || (router.gesture.kind === 'pan' && router.gesture.still))) startTimers(event);
     else stopTimers();
@@ -389,6 +391,7 @@
       case 'group': store.group(); break;
       case 'ungroup': store.ungroup(); break;
       case 'none': break;
+      case 'waits': store.refuseConnecting(); break;
       case 'move.by': store.moveChoice(act.dx, act.dy); break;
       case 'resize.by': store.resizeBy(act.dw, act.dh); break;
       case 'view.pan': store.panBy(act.dx, act.dy); break;
@@ -443,6 +446,7 @@
    * spreadsheet's values (§7.5), into the chosen cell or the paste's small menu; then plain text, one note per line.
    */
   function pasted(event: ClipboardEvent) {
+    if (focused() && store.writable && store.isConnecting) store.refuseConnecting();
     if (!focused() || !store.writable || store.isConnecting) return;
     const files = [...(event.clipboardData?.files ?? [])];
     if (files.length > 0) {

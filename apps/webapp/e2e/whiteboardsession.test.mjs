@@ -1124,3 +1124,51 @@ test('chromium: a version brought back is told once to the others with History, 
   assert.ok(await writer.locator('.toast', { hasText: 'brought back the version' }).count() <= 1, 'the message stands twice');
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
+
+// A writer's board waits for its live document on a slow line: it says so under the title island at
+// the first act it refuses or after 2 s, whichever comes first, and no more once live (D-30).
+test('chromium: a writer whose live document is slow is told so at the first press with the note tool, after 2 s without one, never once live, and not on a normal opening (D-30)', async (t) => {
+  const browser = await sharedChromium(t);
+  const waits = (page) => page.locator('[data-board-waits]');
+  const words = 'The whiteboard is still connecting. You can look and comment already; you can change it once it is connected.';
+
+  // A normal opening: the live document arrives at once, and nothing is said past 2 s.
+  const quick = await session(browser, [{ account: ACCOUNT, writable: true }], { clock: true });
+  t.after(() => close(quick));
+  await quick[0].page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  await quick[0].page.clock.runFor(3_000);
+  assert.equal(await waits(quick[0].page).count(), 0, 'a normal opening says the board waits');
+
+  // The socket held: nothing yet; the first press with the note tool says it at once.
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const slow = await session(browser, [{ account: ACCOUNT, writable: true }], { clock: true, held });
+  t.after(() => close(slow));
+  const page = slow[0].page;
+  // The page's clock stands from here: only the walk moves it (the 2 s themselves are `waitsign.test.ts`'s).
+  const pause = async (on) => on.clock.pauseAt(await on.evaluate(() => Date.now() + 50));
+  await pause(page);
+  assert.equal(await waits(page).count(), 0, 'said before any act or 2 s');
+  await page.getByRole('button', { name: /^Sticky note/u }).first().click();
+  assert.equal(await waits(page).count(), 0, 'choosing a tool is refused');
+  // A press in the middle of the board.
+  const drawn = await page.getByRole('application').locator('g.object').count();
+  await page.mouse.click(720, 450);
+  await waits(page).waitFor({ timeout: 5_000 });
+  assert.equal((await waits(page).textContent()).trim(), words);
+  assert.equal(await waits(page).getByRole('status').count(), 1, 'the note is not a status');
+  assert.equal(await waits(page).locator('[data-tone=info]').count(), 1, 'the note is not in the information tone');
+  assert.equal(await page.getByRole('application').locator('g.object').count(), drawn, 'the press put a note');
+  // Once live the note goes.
+  release();
+  await waits(page).waitFor({ state: 'detached', timeout: 10_000 });
+
+  // Held again, without a press: said after 2 s of the page's clock.
+  const later = await session(browser, [{ account: ACCOUNT, writable: true }], { clock: true, held: new Promise(() => {}) });
+  t.after(() => close(later));
+  await pause(later[0].page);
+  assert.equal(await waits(later[0].page).count(), 0, 'said before any act or 2 s');
+  await later[0].page.clock.runFor(2_000);
+  await waits(later[0].page).waitFor({ timeout: 5_000 });
+  for (const { failures } of [...quick, ...slow, ...later]) assert.deepEqual(failures, []);
+});

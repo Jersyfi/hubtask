@@ -3,7 +3,9 @@
 <script lang="ts">
   // The notes below the title island (scene states): a save that failed, with its consequence and
   // *Try again* (`specification-client.md` §3.5); a save held by an object of a newer Hubtask, in the
-  // information tone, with *Show the object* and, once a newer release is out, *Reload* (D-29); and how full the board is, from four fifths of its
+  // information tone, with *Show the object* and, once a newer release is out, *Reload* (D-29); a
+  // writer's board still waiting for its live document, at the first refused act or after 2 s
+  // (D-30, §3.3); and how full the board is, from four fifths of its
   // nearest limit on (W-14), its first sentence bold and the numbers after it on one line. On a
   // phone the fullness note is its title alone, across the top, the numbers standing in the bar's
   // line. The refusal at the limit is the toast of the act that would pass it.
@@ -27,10 +29,16 @@
   const held = $derived(store.writable ? store.heldByNewer : undefined);
   // Read again at each refusal: the builds heard are not reactive, and a board's saves are answers.
   const isDue = $derived(held ? isReleaseDue() : false);
+  // The title's sentence for the connection's state, said as what the person can do meanwhile.
+  const WAITS: Readonly<Record<string, string>> = { 'app.whiteboards.status_connecting': 'app.whiteboards.wait_connecting', 'app.whiteboards.status_offline': 'app.whiteboards.wait_offline' };
+  const waits = $derived(store.waitSaid && store.connectingReason ? t(WAITS[store.connectingReason] ?? store.connectingReason) : undefined);
 </script>
 
-{#if (full || isFailed || held) && store.mode === 'surface'}
+{#if (full || isFailed || held || waits) && store.mode === 'surface'}
   <div class="notes" class:compact={viewport.isCompact}>
+    {#if waits}
+      <div class="note" data-board-waits><Banner tone="info">{waits}</Banner></div>
+    {/if}
     {#if held}
       <div class="note" data-board-held>
         <Banner tone="info">

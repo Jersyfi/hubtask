@@ -97,12 +97,12 @@ test('a writer undoes, redoes, duplicates, locks, nudges, removes and edits', ()
   assert.equal(act(key('Enter'), board({ selected: ['a', 'b'], chosen: undefined })), undefined, 'several chosen are not edited');
 });
 
-test('before the live document arrives a writer\'s changing keys do nothing and stay the board\'s; choosing, the view and the tools still act', () => {
+test('before the live document arrives a writer\'s changing keys only say that the board waits, and stay the board\'s; choosing, the view and the tools still act', () => {
   const connecting = (extra: Partial<KeyContext> = {}) => board({ isConnecting: true, ...extra });
   for (const each of [key('z', { ctrl: true }), key('y', { ctrl: true }), key('d', { ctrl: true }), key('L', { ctrl: true, shift: true }), key('ArrowLeft'), key('ArrowLeft', { alt: true }), key('Delete'), key('Enter'), key('n'), key('g', { ctrl: true, shift: true }), key(']', { code: 'BracketRight' })]) {
-    assert.deepEqual(keyAct(each, connecting()), { act: { id: 'none' }, prevents: true }, each.key);
+    assert.deepEqual(keyAct(each, connecting()), { act: { id: 'waits' }, prevents: true }, each.key);
   }
-  assert.deepEqual(act(key('+'), connecting({ isVoting: true })), { id: 'none' }, 'no vote is given');
+  assert.deepEqual(act(key('+'), connecting({ isVoting: true })), { id: 'waits' }, 'no vote is given');
   assert.deepEqual(act(key('Tab'), connecting()), { id: 'choose.next', target: 'b' });
   assert.deepEqual(act(key('a', { ctrl: true }), connecting()), { id: 'choose.all' });
   assert.deepEqual(act(key('ArrowLeft'), connecting({ selected: [], chosen: undefined })), { id: 'view.pan', dx: -PAN_STEP, dy: 0 });

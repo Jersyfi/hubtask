@@ -12297,6 +12297,8 @@
   "app.whiteboards.held_by_newer_reload": "Eine neuere Version ist da.",
   "app.whiteboards.show_object": "Objekt zeigen",
   "app.whiteboards.reload": "Neu laden",
+  "app.whiteboards.wait_connecting": "Das Whiteboard verbindet sich noch. Ansehen und kommentieren geht schon; ändern kannst du, sobald die Verbindung steht.",
+  "app.whiteboards.wait_offline": "Keine Verbindung. Du siehst den zuletzt gespeicherten Stand; ändern kannst du, sobald die Verbindung zurück ist.",
   "app.whiteboards.several": "Mehrere gewählt · {count}",
   "app.whiteboards.several_count": "{count} gewählt",
   "app.whiteboards.card_failed": "Der Eintrag konnte nicht geändert werden: {reason}",

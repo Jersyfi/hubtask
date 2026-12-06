@@ -2219,6 +2219,26 @@ cap; whether pages, which use the same `LiveDocument`, keep their state too was 
 made while a device was away replaces objects, so that device's edits of them are lost, as offline
 edits are today (D-28).
 
+**As J3 built it.** The clear sign, as planned in its words, with three departures. The timer and
+the refusal are a pure class, `store/waitsign.ts` (`WaitSign`, `WAIT_SAID_MS` 2,000), since no unit
+test drives `BoardStore` (D-16's note); `waitsign.test.ts` runs it on a timer moved by hand: said at
+2 s and not before, at once and once on a refused act, never once the live document has arrived,
+gone when it arrives, no timer left after leaving. The store's method is public,
+`refuseConnecting()`, as the stage and `media/drop.ts` call it. The press is caught in
+`Stage.svelte`'s `down`, before the router: `tools/router.ts` is pure and already answers a press
+with `isWritable` false by doing nothing, so the stage says it for a press with a tool other than
+select, the hand and the comment tool, which is not held while connecting. `keymap.ts` answers a
+changing key while connecting with a new act `waits` instead of `none` (`keymap.test.ts` asserts
+it, on purpose); paste and drop call the same method. The note is `BoardNotes`' first,
+`data-board-waits`, a `Banner` in the information tone (`role="status"`): `wait_connecting` or
+`wait_offline` for the title's *Connecting…* and *Not connected*, the title's own sentence for the
+two other reasons. One premise was false: §3.3's "As G built it" does not end with "Nothing else is
+drawn ..."; the sentence stands in its middle and is replaced there. `whiteboardsession` holds it
+with the socket held and the page's clock paused: nothing before an act, the note at the first press
+with the note tool and no note put, its words, status and tone, gone once live; held again, the note
+after 2 s of the clock without a press; a normal opening shows none past 3 s. The kept live board,
+the follow-up, is not built.
+
 ## D-31 On a phone the "file too large" title breaks onto two lines
 
 **Decision.** On a phone the import dialog's refusal keeps its full title, "Diese Datei ist zu groß

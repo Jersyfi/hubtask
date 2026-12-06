@@ -82,9 +82,11 @@ export type KeyAct =
   | { id: 'note.put' }
   | { id: 'tool.pick'; tool: DockTool }
   /** A key the board takes from the browser and that does nothing here. */
-  | { id: 'none' };
+  | { id: 'none' }
+  /** A changing key while the live document has not arrived: the board only says that it waits (D-30). */
+  | { id: 'waits' };
 
-/** The acts that change the board: before the live document has arrived they do nothing, the key still the board's. */
+/** The acts that change the board: before the live document has arrived they only say so, the key still the board's. */
 const CHANGES: ReadonlySet<KeyAct['id']> = new Set<KeyAct['id']>([
   'history.undo', 'history.redo', 'duplicate', 'lock', 'order', 'group', 'ungroup', 'move.by', 'resize.by', 'remove', 'edit', 'vote.give', 'vote.take', 'note.put',
 ]);
@@ -92,7 +94,7 @@ const CHANGES: ReadonlySet<KeyAct['id']> = new Set<KeyAct['id']>([
 /** What a key does, and whether the browser's own act for it is kept from happening; undefined: nothing. */
 export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: boolean } | undefined {
   const asked = actOf(key, s);
-  return asked && s.isConnecting && CHANGES.has(asked.act.id) ? { act: { id: 'none' }, prevents: asked.prevents } : asked;
+  return asked && s.isConnecting && CHANGES.has(asked.act.id) ? { act: { id: 'waits' }, prevents: asked.prevents } : asked;
 }
 
 function actOf(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: boolean } | undefined {
