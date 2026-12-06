@@ -108,6 +108,7 @@
         ? collectionViews({
             id: placeId, modulesOn, optionsOn: placeOptions, isDesk, layouts: layouts.length > 0 ? layouts : undefined,
             runsSprints: sprintsRun || current === 'sprint' || current === 'backlog', sprintName,
+            levels: (place.structure?.settings.ladder ?? []).map((rung) => rung.key),
             saved: viewsOfPlace(savedViews.of(placeId), placeId, place.parent_id).map((view) => ({ id: view.id, name: view.name, layout: view.layout, query: view.query, grouping: view.grouping })),
           })
         : toolViews(placeId, tool ?? '', { mayCost, optionsOn: placeOptions, runsSprints: hubRunsSprints || current === 'sprints' }),

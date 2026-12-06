@@ -183,7 +183,10 @@ in it, as one quiet row (*Create the first page*). **One view bar per object**: 
 and a product home draw one `ViewBar` under the `PageHeader` — a `nav` of links with
 `aria-current`, the first fixed, the rest ordered for everyone by `STRUCTURE`, ＋ adding a view —
 and never a second strip. A collection's *Plan* tab and its *Timeline* layout are one view,
-*Timeline*. The place's menu holds only verbs on the place, as before; no product appears in it or
+*Timeline*. A collection's bar offers the board only where its structure offers the layout, and
+holds the saved views of the collection, its hub and the workspace except one whose filter lets no
+level of the collection's ladder through - a hub's phase views stand in no RAID log of the log
+level alone. The place's menu holds only verbs on the place, as before; no product appears in it or
 in the head. The former hub-tab addresses stay as moved addresses (`movedTo`).
 
 ### 2.5 The tree's figures and names

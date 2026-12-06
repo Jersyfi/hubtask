@@ -97,6 +97,25 @@ test('no product appears in the place menu: it holds only verbs on the place', (
   assert.ok(menu.every((item) => !products.has(item.label)));
 });
 
+test('a saved view that can show no entry of the collection\'s levels is not in its bar', () => {
+  const level = (value: string) => ({ field: 'level', op: 'EQ', value });
+  const saved = [
+    { id: 'phases', name: 'Timeline', layout: 'TIMELINE', query: { filter: level('task') } },
+    { id: 'packages', name: 'By phase', layout: 'LIST_COLLAPSED', query: { filter: level('work_package') } },
+    { id: 'tree', name: 'Tree', layout: 'LIST_COLLAPSED', query: { filter: { op: 'NOT', nodes: [level('log_entry')] } } },
+    { id: 'risks', name: 'Open risks', layout: 'LIST_EXPANDED', query: { filter: { op: 'AND', nodes: [level('log_entry'), { field: 'entry_type', op: 'EQ', value: 'risk' }] } } },
+    { id: 'mine', name: 'Mine', layout: 'LIST_EXPANDED', query: { filter: { op: 'NOT', nodes: [{ field: 'assignee_id', op: 'IS_NULL' }] } } },
+    { id: 'any', name: 'Either', layout: 'LIST_EXPANDED', query: { filter: { op: 'OR', nodes: [level('task'), level('log_entry')] } } },
+    { id: 'all', name: 'All' },
+  ];
+  // A RAID log whose ladder is its log level alone: the plan's phase views show nothing there.
+  assert.deepEqual(ids(collectionViews({ id: 'c', modulesOn: [], layouts: ['LIST_COLLAPSED'], levels: ['log_entry'], saved })), ['list', 'view:risks', 'view:mine', 'view:any', 'view:all']);
+  // The plan, whose ladder holds every level, keeps them all.
+  assert.deepEqual(ids(collectionViews({ id: 'c', modulesOn: [], layouts: ['LIST_COLLAPSED'], levels: ['task', 'work_package', 'activity', 'log_entry'], saved })).length, 8);
+  // Where the levels are not known, nothing is left out.
+  assert.equal(ids(collectionViews({ id: 'c', modulesOn: [], layouts: ['LIST_COLLAPSED'], saved })).length, 8);
+});
+
 test('a collection\'s bar holds the views of the collection, its hub and the workspace, not the reader\'s own views of other places; the reader\'s own view saved here stays', () => {
   const views = [
     { id: 'here', scope_type: 'COLLECTION', scope_id: 'c' },

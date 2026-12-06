@@ -77,6 +77,8 @@ export interface CollectionInput {
   readonly runsSprints?: boolean;
   /** The running sprint's name, which its view carries; *Sprint* while none runs. */
   readonly sprintName?: string;
+  /** The keys of the collection's ladder: a saved view that can show none of their entries is left out. Unknown, none is. */
+  readonly levels?: readonly string[];
   /** The collection's saved views, in their order, each with the layout it is drawn in. */
   readonly saved?: readonly ({ readonly id: string; readonly name: string; readonly layout?: string } & GatedView)[];
 }
@@ -117,10 +119,54 @@ function collectionTabs(input: CollectionInput): readonly CollectionView[] {
       ]
     : [];
   const time: CollectionView[] = on('TIME') ? [{ id: 'time', code: 'app.nav.view_time', icon: 'clock', href: `${base}/time` }] : [];
-  const saved: CollectionView[] = (input.saved ?? []).filter((view) => isViewUnlocked(view, input.optionsOn)).map((view) => ({ id: `view:${view.id}`, name: view.name, icon: iconOfLayout(view.layout), href: `${base}?view=${view.id}` }));
+  const saved: CollectionView[] = (input.saved ?? []).filter((view) => isViewUnlocked(view, input.optionsOn) && showsALevelOf(view, input.levels)).map((view) => ({ id: `view:${view.id}`, name: view.name, icon: iconOfLayout(view.layout), href: `${base}?view=${view.id}` }));
   if (input.isDesk && on('SERVICE_DESK')) return [list, ...board, ...saved];
   if (sprint.length > 0) return [...board, ...sprint, list, ...timeline, ...time, ...saved];
   return [list, ...board, ...timeline, ...time, ...saved];
+}
+
+interface FilterNode {
+  readonly field?: string;
+  readonly op?: string;
+  readonly value?: unknown;
+  readonly nodes?: readonly FilterNode[];
+}
+
+/**
+ * Whether a saved view can show an entry of one of the collection's levels: a hub's view of its
+ * phases shows nothing in a collection whose ladder holds the log level alone. Only the filter's
+ * level conditions are judged; any other condition may hold.
+ */
+function showsALevelOf(view: GatedView, levels: readonly string[] | undefined): boolean {
+  const filter = view.query?.filter as FilterNode | undefined;
+  if (!levels || levels.length === 0 || !filter) return true;
+  return judged(filter, levels).shown.size > 0;
+}
+
+/**
+ * The levels among `levels` whose entries a filter node may let through, and whether that is
+ * exact: a condition on the level alone is, so its negation is too; any other lets every level through.
+ */
+function judged(node: FilterNode, levels: readonly string[]): { readonly shown: ReadonlySet<string>; readonly exact: boolean } {
+  const all = new Set(levels);
+  const op = node.op?.toUpperCase();
+  if (node.nodes && (op === 'AND' || op === 'OR')) {
+    const parts = node.nodes.map((each) => judged(each, levels));
+    const shown = op === 'AND'
+      ? levels.filter((level) => parts.every((part) => part.shown.has(level)))
+      : levels.filter((level) => parts.some((part) => part.shown.has(level)));
+    return { shown: new Set(shown), exact: parts.every((part) => part.exact) };
+  }
+  if (node.nodes && op === 'NOT') {
+    const [inner] = node.nodes;
+    const part = inner ? judged(inner, levels) : { shown: all, exact: false };
+    return part.exact ? { shown: new Set(levels.filter((level) => !part.shown.has(level))), exact: true } : { shown: all, exact: false };
+  }
+  if (node.field !== 'level') return { shown: all, exact: false };
+  const values = Array.isArray(node.value) ? node.value.map(String) : [String(node.value)];
+  if (op === 'EQ' || op === 'IN') return { shown: new Set(levels.filter((level) => values.includes(level))), exact: true };
+  if (op === 'NEQ' || op === 'NOT_IN') return { shown: new Set(levels.filter((level) => !values.includes(level))), exact: true };
+  return { shown: all, exact: false };
 }
 
 /**
