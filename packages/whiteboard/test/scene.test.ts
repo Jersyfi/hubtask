@@ -389,6 +389,29 @@ test('a step another person changed over is no longer held, and Ctrl+Z is not of
   assert.equal(anna.get('A')?.color_token, 'blue');
 });
 
+// An own change merged into the step being captured adds no step: its listeners must still hear
+// that a message's step was left with nothing to change.
+test('an own change merged into a later step that leaves a step with nothing to change tells the listeners', () => {
+  const board = new Board(new Y.Doc());
+  const history = board.history();
+  board.add(sticky('A'));
+  board.add(sticky('B', 300));
+  history.stopCapturing();
+  const before = history.size;
+  board.update('A', { color_token: 'red' });
+  history.stopCapturing();
+  const step = history.mark(before);
+  assert.ok(step);
+  board.move(['B'], 10, 0);
+  const seen: boolean[] = [];
+  history.observe(() => seen.push(history.holds(step)));
+
+  board.update('A', { color_token: 'blue' });
+  assert.equal(history.size, before + 2, 'the recolour joined the move\'s step');
+  assert.equal(history.holds(step), false);
+  assert.equal(seen.at(-1), false, 'told, and the step is no longer held');
+});
+
 test('a message\'s Undo of a version another brought back over it changes nothing and keeps the other steps', () => {
   const [anna, bert] = pair();
   const history = anna.history();

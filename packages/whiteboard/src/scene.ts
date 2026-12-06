@@ -305,7 +305,9 @@ export class BoardHistory {
     const tell = () => {
       if (!this.#alone) for (const changed of [...this.#observers]) changed();
     };
-    for (const event of ['stack-item-added', 'stack-item-popped', 'stack-cleared'] as const) manager.on(event, tell);
+    // `stack-item-updated`: an own change merged into the step being captured adds no step, and
+    // can leave an older one with nothing to change.
+    for (const event of ['stack-item-added', 'stack-item-updated', 'stack-item-popped', 'stack-cleared'] as const) manager.on(event, tell);
   }
 
   /** Whether a step is there whose undo changes the board: Ctrl+Z goes past those that would not. */

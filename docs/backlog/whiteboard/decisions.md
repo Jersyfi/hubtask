@@ -1109,7 +1109,10 @@ by step, as the fourth round built it, 8.0–10.4, 35.3 and 203–211 ms. CPU ti
 interleaved, twice, at a load average of 4.5–4.6 (`probe-cost.ts` and a probe of the chains). The
 board's listeners hear nothing while the step runs alone and are told once afterwards, so every
 other message whose step is still there stays open with its *Undo* (a scene test and a walk of
-`whiteboardimport`, both failing without it). §9.1's released
+`whiteboardimport`, both failing without it). They also hear the manager's `stack-item-updated`:
+an own change merged into the step being captured adds no step and can leave a message's step with
+nothing to change (a scene test, failing without it). One event in the history reaches every
+listener, where a check in the store would need a second path for own changes. §9.1's released
 sentence is not rewritten; `build-plan.md` §10 names it, and §3.6 gains its sentence.
 
 ## D-17 Ten imported colours land on the wrong label colour
