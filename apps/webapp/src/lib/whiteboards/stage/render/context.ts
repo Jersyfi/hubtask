@@ -32,6 +32,8 @@ export interface RenderContext {
   makerOf(id: string): string | undefined;
   /** Private mode covers the object's words for this person (§10.2): drawn as bars with its mark. Absent, nothing is covered. */
   covered?(e: Element): boolean;
+  /** Private mode covers the object's words for the others, and this person made it (D-25): its foot says so. */
+  coveredForOthers?(e: Element): boolean;
   wordsOf(e: Element): string;
   /** An object's words laid out in its box (`specification-client.md` §4.2), kept per object; far out, estimated (§4.7). */
   layout(e: Element, detail: 'words' | 'bars'): TextLayout;

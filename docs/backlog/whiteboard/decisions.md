@@ -1753,6 +1753,17 @@ the board's.
 board already drops the mark below word size (`far === 'words'`). The built mark was not looked at on
 `make dev` at 1440 and 390, light and dark.
 
+**As J3 built it.** As planned. `coveredForOthers` (`store/cover.ts`) answers the set beside
+`coveredFor`, from the same covers, and none before the account is known; the store holds it as
+`BoardStore.coveredForOthers`, the stage's render context as `ctx.coveredForOthers`. The mark carries
+`data-board-covered="own"`, the others' `data-board-covered=""`, so a walk tells them apart. The
+accessible name is the chosen object's announcement, "Sticky note chosen: Secret plan, covered for others", composed in `BoardStore.choose`; no walk hears it.
+A page's embedded board (`BoardView`) draws no maker's names and gets no own mark. The unit test uses a
+real `Board` and `Facilitation`, so "once private mode is off" is *Reveal*. `whiteboardsession`'s
+private-mode walk asserts the others' "Covered", the maker's "Covered for others" without a name, and
+the name back after *Reveal*; the walk of a copy kept on the device asserts the maker's own mark
+where it asserted none. Not looked at with a screen reader.
+
 ## D-26 In dark mode the presenter's trail looks grey-olive
 
 **Decision.** The presenter's pointer trail is drawn solid in the presenter's label colour in both

@@ -421,8 +421,13 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   for (const page of [moderator, reader]) {
     await page.getByRole('application').locator('[data-board-covered]').waitFor({ timeout: 10_000 });
     assert.equal(await page.getByRole('application').getByText('Secret plan').count(), 0, 'covered words are drawn');
+    assert.equal((await page.getByRole('application').locator('[data-board-covered]').textContent()).trim(), 'Covered', 'the others\' mark does not say "Covered"');
   }
-  assert.equal(await canvas.locator('[data-board-covered]').count(), 0, 'the maker sees their own words covered');
+  // The maker reads their words, and the note's foot says that the others do not, in place of their name.
+  const ownNote = canvas.locator('g.object.sticky', { hasText: 'Secret plan' });
+  assert.equal((await ownNote.locator('[data-board-covered=own]').textContent()).trim(), 'Covered for others', 'the maker\'s note does not say it is covered for others');
+  assert.equal(await ownNote.locator('[data-note-maker]').count(), 0, 'the maker\'s covered note names its maker beside the mark');
+  assert.equal(await canvas.locator('[data-board-covered=""]').count(), 0, 'the maker sees their own words covered');
   // An earlier note stays readable.
   assert.equal(await moderator.getByRole('application').getByText('Pairing worked').count(), 1);
   // As a list, the covered note's words stand neither for the other writer nor for the reader.
@@ -544,6 +549,9 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   await sessionBar(moderator).getByRole('button', { name: 'Reveal' }).click();
   await participant.getByText('Revealed. Every note shows its words.').first().waitFor({ timeout: 10_000 });
   for (const page of [moderator, reader]) await page.getByRole('application').getByText('Secret plan').first().waitFor({ timeout: 10_000 });
+  // Revealed, the maker's note names its maker again, without the mark.
+  await ownNote.first().locator('[data-note-maker]').waitFor({ timeout: 10_000 });
+  assert.equal(await canvas.locator('[data-board-covered]').count(), 0, 'a revealed note still says it is covered for others');
   assert.ok((await pictured()).markup.includes('>Mara<'), 'a revealed note\'s picture names no maker: the check before proves nothing');
   // Undo after Reveal takes back the moderator's own last step, never Reveal: nothing is covered again.
   await moderator.getByRole('application').focus();
@@ -741,7 +749,8 @@ test('chromium: before the live document arrives, a covered note shows its words
     assert.equal((await page.content()).includes('Secret plan'), false, 'a covered word stands in the page after the live document');
   }
   await maker.getByRole('application').getByText('Secret plan').waitFor({ timeout: 10_000 });
-  assert.equal(await coveredOn(maker).count(), 0, 'the maker sees their own note covered');
+  // The maker reads it, and its foot says that the others do not (D-25).
+  assert.equal(await coveredOn(maker).getAttribute('data-board-covered'), 'own', 'the maker sees their own note covered');
   // Once it has arrived the copy is put, covered as its original is, for the same maker.
   await chooseNote(writer, 'c1');
   await writer.keyboard.press('ControlOrMeta+d');

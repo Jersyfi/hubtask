@@ -578,6 +578,7 @@
     makerName: (e) => store.makerName(e),
     makerOf: (id) => store.makers.get(id),
     covered: (e) => store.covered.has(e.id),
+    coveredForOthers: (e) => store.coveredForOthers.has(e.id),
     wordsOf: (e) => store.wordsOf(e),
     layout: (e, detail) => { if (detail === 'words') void fontEpoch; return layouts.layout(e, detail, (ref) => store.chipName(ref), store.namesEpoch); },
     tableLayout: (e, detail) => { if (detail === 'words') void fontEpoch; return layouts.table(e, detail); },

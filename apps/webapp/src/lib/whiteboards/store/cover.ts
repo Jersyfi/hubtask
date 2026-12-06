@@ -52,6 +52,15 @@ export function coveredFor(elements: readonly Pick<Element, 'id'>[], board: Cove
 }
 
 /**
+ * The objects whose words this person sees and the others do not: covered, and made by this person
+ * (D-25). None before the account is known, when every covered object is covered for this person too.
+ */
+export function coveredForOthers(elements: readonly Pick<Element, 'id'>[], board: Covers, me: string | undefined): ReadonlySet<string> {
+  if (!board.mayCover || me === undefined) return NONE;
+  return new Set(elements.filter((e) => board.isCovered(e.id) && board.makerOf(e.id) === me).map((e) => e.id));
+}
+
+/**
  * The words of one saved object that this person may read, as a line outside the board names it:
  * none where it has none or where it is covered for them.
  */

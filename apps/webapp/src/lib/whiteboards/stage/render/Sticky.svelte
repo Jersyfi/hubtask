@@ -21,6 +21,7 @@
     {@const detail = isCovered && far === 'words' ? 'bars' : far}
     {#if e.text && detail !== 'none'}<Words layout={ctx.layout(e, detail)} originX={e.x} originY={e.y} {detail} isLive={ctx.isInteractive !== false} needsModifier={ctx.isWritable} />{/if}
     {#if isCovered && far === 'words'}<CoverMark x={e.x + 12} y={e.y + e.height - 12} isWorded />
+    {:else if ctx.coveredForOthers?.(e) && far === 'words'}<CoverMark x={e.x + 12} y={e.y + e.height - 12} isWorded isOwn />
     {:else if by && detail === 'words'}<text x={e.x + 12} y={e.y + e.height - 12} class="maker" data-note-maker={ctx.makerOf(e.id)}>{by}</text>{/if}
   {/if}
 </g>

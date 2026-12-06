@@ -1926,7 +1926,8 @@ The votes are in the live document every participant holds; the pane says so in 
   (live only, §3.1) in the same transaction that puts it. A covered object's words are drawn only on
   the device whose account is its maker (`by`); everyone else sees the object, its colour and size,
   with its words drawn as bars (§4.7) and the mark `eye-off`. The list view, *Find on the board*, the
-  embed and every export of a person who is not the maker cover them too.
+  embed and every export of a person who is not the maker cover them too. On the maker's own
+  screen, a covered object's foot says *Covered for others* with the mark `eye-off` (D-25).
 * **Who:** whoever may write the board switches it on and off; the people who may only read see it
   covered like everyone else.
 * **Reveal:** one command removes `covered` from every object and deletes `private`, in one

@@ -16711,6 +16711,8 @@
   "app.whiteboards.private_revealed": "Aufgedeckt. Alle Notizen zeigen ihre Worte.",
   "app.whiteboards.private_started": "Privat ist an: Neue Notizen sind für andere verdeckt, bis jemand aufdeckt.",
   "app.whiteboards.covered": "Verdeckt",
+  "app.whiteboards.covered_own": "Verdeckt für andere",
+  "app.whiteboards.covered_own_label": "für andere verdeckt",
   "app.whiteboards.covered_left_out": "Verdeckte Notizen anderer wurden weggelassen. Nach dem Aufdecken erneut kopieren, um sie mitzunehmen.",
   "app.whiteboards.covered_left_out_tasks": "{count, plural, one {# verdeckte Notiz einer anderen Person wurde weggelassen.} other {# verdeckte Notizen anderer Personen wurden weggelassen.}}",
   "app.whiteboards.covered_left_out_export": "Verdeckte Notizen anderer wurden weggelassen. Nach dem Aufdecken erneut exportieren, um sie mitzunehmen.",

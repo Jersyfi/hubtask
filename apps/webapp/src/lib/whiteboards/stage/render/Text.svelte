@@ -18,7 +18,8 @@
     {@const isCovered = ctx.covered?.(e) ?? false}
     {@const far = ctx.detail(textSizeOf(e), Math.min(e.width, e.height))}
     {@const detail = isCovered && far === 'words' ? 'bars' : far}
-    {#if isCovered && far === 'words'}<CoverMark x={e.x} y={e.y + 12} />{/if}
+    {#if isCovered && far === 'words'}<CoverMark x={e.x} y={e.y + 12} />
+    {:else if ctx.coveredForOthers?.(e) && far === 'words'}<CoverMark x={e.x} y={e.y + 12} isOwn />{/if}
     {#if detail !== 'none'}<Words layout={ctx.layout(e, detail)} originX={e.x} originY={e.y} {detail} ink={e.color_token ? ctx.inkOf(e) : undefined} isLive={ctx.isInteractive !== false} needsModifier={ctx.isWritable} />{/if}
   {/if}
 </g>

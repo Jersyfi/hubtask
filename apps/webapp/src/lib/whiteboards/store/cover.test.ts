@@ -4,9 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { Element } from '@hubtask/whiteboard';
+import { Board, Doc, Facilitation, type Element } from '@hubtask/whiteboard';
 
-import { beforeLive, copiedCount, coveredFor, leftOut, savedCovers, shownWords } from './cover.ts';
+import { beforeLive, copiedCount, coveredFor, coveredForOthers, leftOut, savedCovers, shownWords } from './cover.ts';
 
 test('UC-CNV-05 check 6: another person\'s covered object is covered, the own one not, and every one before the account is known', () => {
   const board = { isCovered: (id: string) => id !== 'plain', makerOf: (id: string) => ({ mine: 'me', theirs: 'ada', plain: 'ada' })[id], mayCover: true };
@@ -63,4 +63,20 @@ test('UC-CNV-05 check 6: a copy counts what it carries, never another person\'s 
   const line = { id: 'line', kind: 'CONNECTOR' as const, from: 'theirs', to: 'a' };
   assert.equal(copiedCount([line], new Set(['theirs'])), 0, 'a connector the copy leaves out with its covered end was counted');
   assert.equal(copiedCount([line], new Set(['theirs'])), leftOut([line], new Set(['theirs'])).length);
+});
+
+test('D-25: one\'s own covered object is covered for others, another\'s is not, and none is once private mode is off', () => {
+  const doc = new Doc();
+  const board = new Board(doc);
+  const facilitation = new Facilitation(doc);
+  facilitation.startPrivate(board, 'me', 1);
+  const note = (id: string): Element => ({ id, kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: id });
+  board.add(note('mine'), 'me', true);
+  board.add(note('theirs'), 'ada', true);
+  board.add(note('open'), 'me', false);
+  assert.deepEqual([...coveredForOthers(board.elements(), board, 'me')], ['mine']);
+  assert.deepEqual([...coveredForOthers(board.elements(), board, 'ada')], ['theirs']);
+  assert.deepEqual([...coveredForOthers(board.elements(), board, undefined)], [], 'before the account is known nothing is one\'s own');
+  facilitation.reveal(board);
+  assert.deepEqual([...coveredForOthers(board.elements(), board, 'me')], [], 'a note is covered for others after Reveal');
 });

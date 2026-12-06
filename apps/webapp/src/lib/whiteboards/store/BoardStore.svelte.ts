@@ -69,7 +69,7 @@ import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
 import { landAside, landingPoint, placed } from './placing.ts';
-import { beforeLive, coveredFor, savedCovers, type Covers } from './cover.ts';
+import { beforeLive, coveredFor, coveredForOthers, savedCovers, type Covers } from './cover.ts';
 import { fitShown, revealed } from './reveal.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
@@ -140,6 +140,8 @@ export class BoardStore {
    */
   // Derived, not set with a change: the account can arrive after the board (§10.2).
   covered = $derived<ReadonlySet<string>>(coveredFor(this.elements, this.#covers, actor.account?.id));
+  /** The objects private mode covers for the others that this person made: their foot says so (D-25). */
+  coveredForOthers = $derived<ReadonlySet<string>>(coveredForOthers(this.elements, this.#covers, actor.account?.id));
   selected = $state<string[]>([]);
   status = $state<LiveStatus | 'reading'>('connecting');
   failedAttempts = $state(0);
@@ -998,7 +1000,9 @@ export class BoardStore {
     // A shape without words is named by its outline, so the sentence never ends on nothing.
     const kind = t(`app.whiteboards.kind_${one.kind.toLowerCase()}`);
     if (one.kind === 'TABLE') { announcer.say(t('app.whiteboards.chosen_table', { rows: String(tableShape(one).rows), cols: String(tableShape(one).cols) })); return; }
-    const text = this.wordsOf(one) || (one.kind === 'SHAPE' ? t(`app.whiteboards.outline_${(one.shape ?? 'RECTANGLE').toLowerCase()}`) : '');
+    const words = this.wordsOf(one) || (one.kind === 'SHAPE' ? t(`app.whiteboards.outline_${(one.shape ?? 'RECTANGLE').toLowerCase()}`) : '');
+    // One's own covered object says that the others do not read it (D-25).
+    const text = words && this.coveredForOthers.has(one.id) ? `${words}, ${t('app.whiteboards.covered_own_label')}` : words;
     announcer.say(text ? t('app.whiteboards.chosen', { kind, text }) : t('app.whiteboards.chosen_bare', { kind }));
   }
 
