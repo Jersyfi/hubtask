@@ -664,6 +664,19 @@ test('a refused read whose caller paces itself is answered at once', async () =>
   assert.equal(transport.calls.length, 1);
 });
 
+test('once an awaited refresh is answered, a later refusal nobody listens to is answered at once', async () => {
+  const transport = new FakeTransport().answerEach('/accounts/me', [limited(1_000), { id: 'a1' }, limited(1_000), { id: 'a2' }]);
+  const { waits, wait, random } = patient();
+  const engine = new SyncEngine({ transport, wait, random });
+  assert.equal((await engine.refresh(ME)).status, 'ready');
+
+  const later = await engine.refresh(ME, { paced: true });
+
+  assert.equal(later.status, 'failed', 'the first caller still counted as awaiting the read');
+  assert.deepEqual(waits, [1_500]);
+  assert.equal(transport.calls.length, 3);
+});
+
 test('a refusal naming a longer wait that nobody shows is kept for the next screen, not asked at once', async () => {
   // The server named more than the engine waits by itself: the next screen says the time instead
   // of asking again before it.
@@ -824,6 +837,18 @@ test('a declared read refused with a wait longer than the engine\'s fails at onc
   const engine = new SyncEngine({ transport, wait, random });
 
   await assert.rejects(engine.mutate('POST', SEARCH, { q: 'x' }, { read: true }), (error: TransportError) => error.retryAfterMs === 5_001);
+
+  assert.deepEqual(waits, []);
+  assert.equal(transport.calls.length, 1);
+});
+
+test('a declared read refused with a 503 is thrown at once, with no wait', async () => {
+  const unavailable = new TransportError('problem', { status: 503, code: 'route.unavailable' });
+  const transport = new FakeTransport().answerEach(SEARCH, [unavailable, { data: [] }]);
+  const { waits, wait, random } = patient();
+  const engine = new SyncEngine({ transport, wait, random });
+
+  await assert.rejects(engine.mutate('POST', SEARCH, { q: 'x' }, { read: true }), (error: TransportError) => error.status === 503);
 
   assert.deepEqual(waits, []);
   assert.equal(transport.calls.length, 1);
