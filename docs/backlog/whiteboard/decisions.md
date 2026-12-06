@@ -719,6 +719,14 @@ Try again …" of `whiteboardimport`, which also opens *Help* and finds the id u
 carries its reference in the sentence too, as a 409 does. A `grep` of the walks for "Reference:"
 and "Referenz:" finds only `crashboundary` (a client crash, unchanged).
 
+Where the reference stands depends on the surface, not only on the status. `renderProblem` decides
+whether a refusal carries it at all (the rule of step 1); a surface that draws the rendered
+problem with `FailureNote` or `FailureState` (`apps/webapp/src/lib/frame/`) folds it behind
+*Details for support* whenever the problem has one, a server fault included: the trash page's 503,
+a screen that could not be read, the import dialog. Only a surface that takes the sentence as a
+string keeps it in the sentence: a message after a write (a toast), and a banner handed the
+message alone. *Help › Copy details* holds the last five either way.
+
 ## D-12 Tab in a dialog stops once on nothing per round
 
 **Decision.** The design system's modal dialogs, `Dialog`, `Sheet` and `Drawer`, wrap Tab and
@@ -1087,7 +1095,13 @@ message, whose *Undo* would change nothing to be seen, still goes as before. `un
 manager with only its step on the stack and puts the others back: where a later own step changed
 the same key (a version brought back twice, two recolours, two moves of one object), the step's
 undo changes nothing, and from the top the manager went on to the later step in its place. Such a
-step is dropped, and the message's *Undo* says there was nothing to undo. The board's listeners
+step is dropped. A message no longer offers an *Undo* for it: `holds` and `canUndo` read the
+manager's own rule (`redoItem` of yjs 13.6), under which a deletion is put back only where no later
+value on its key stands that the manager would pass, so the message closes on the change that left
+its step nothing to change, this person's or another's (scene tests for a version brought back
+twice, two recolours, two moves and another's recolour; a walk of `whiteboardcards`, both failing
+without it). `canUndo` over 500 steps and 5,000 objects with every step dead after another's
+restore took 0.2 ms and 4.2 ms a call (puts, moves), 6.3 ms and 35.5 ms before. The board's listeners
 hear nothing while the step runs alone and are told once afterwards, so every other message whose
 step is still there stays open with its *Undo* (a scene test and a walk of `whiteboardimport`, both
 failing without it). §9.1's released
@@ -1234,6 +1248,14 @@ above. `app.retention.action_hard_delete` said "Delete it for good"; it says "De
 when its entry moves on or goes to the trash (`core/domain/model/servicedesk/Approval.go`), not by
 the person's own act, so *Take back* is not its word. The walks `whiteboardkeys` and
 `whiteboardchoose` find the new words.
+
+J2's fourth fix round, after the screen review: the English trash said "Delete for good"; its
+button, dialogs and sentences say "Delete permanently" and "deleted permanently" now, as rule 2.7
+and 2.3 ask (German "Endgültig löschen" already did). The retention screen said "remove" /
+"entfernen" for what a rule does, though a rule archives, moves to the trash, anonymises or
+deletes; it names those acts or says what the rule "acts on" / "wirkt auf", since *Remove* is kept
+for an act that deletes nothing. The whiteboard's put and taken-off sentences that said "board"
+say "whiteboard" / "Whiteboard", as the others of their family do.
 
 ## D-19 Private mode hides words on the screen only
 
@@ -2805,12 +2827,12 @@ read whose screen closed during the wait publishes nothing: an entry without dat
 `idle`, one with data keeps it, and the next screen asks again. Only a wait the server names of
 at most 5 s is waited out by the engine; a longer one publishes the refusal at once, so the
 sentence names the time (`build-plan.md` §10). The last two came from the independent review. Any
-other refusal nobody listens to is published at once and left for the next screen to ask: a one-off
-`refresh()` nobody shows, and a read whose screen closed while it was on its way. A longer wait
-or a sixth refusal is published for the next screen too, which shows it and does not ask by
-itself. So the board's
-own list and media reads (`media.svelte.ts`, D-01), which call `refresh` and pace themselves, are
-unchanged. Only a 429 waits for that question; any other failure is published in the same turn,
+other refusal nobody listens to is published at once and left for the next screen to ask: a
+`refresh()` whose caller paces itself, and a read whose screen closed while it was on its way. A
+`refresh()` its caller awaits listens as a screen does (J2's fourth fix round, below). A longer
+wait or a sixth refusal is published for the next screen too, which shows it and does not ask by
+itself. The board's own list and media reads (`media.svelte.ts`, D-01), which pace themselves,
+pass `paced` and are unchanged. Only a 429 waits for that question; any other failure is published in the same turn,
 as before J2. The message says "in a moment" for a wait under a minute, the true
 time from a minute on. The walk `pageload` gains six walks at 40 hubs: each screen's first load is
 answered through a bucket of the token's depth that refills ten a second and answers a refusal as
@@ -2826,14 +2848,34 @@ of UC-INS-21 check 13 answers the private hub's memberships 429 with `Retry-Afte
 does not wait that out, and the read lands where a read without an answer lands (a 403 would be a
 decided refusal, another branch; a 503 is not declared for that operation).
 
-Reads sent as writes are not asked again: the engine repeats no `mutate`, and many reads go through
-it (`POST`, `invalidates: []`), among them an entry form's evaluation (`form:evaluate`,
-`apps/webapp/src/lib/data/entrytypes.svelte.ts`), the search over everything (`/search:all`), the
-count of a query line (`/items:aggregate`) and a question written as a query (`/query:ask`, both
-in `everything.ts`), a container's structure preview (`structure:preview`), a policy's `:preview`,
-a workflow's `:preview-publish` and the scheme's `:preview`, and the instance settings' plan
-(`settings:plan`, `instance.svelte.ts`). A 429 there reaches the screen at once. Named as a
-follow-up: such a read becomes a read of the engine (`ResourceRequest.body`) or asks again itself.
+Reads a caller awaits and reads sent as writes were not asked again at first: a `refresh()`
+nobody listened to published its refusal at once, and the engine repeats no `mutate`, through
+which many reads go (`POST`, `invalidates: []`). The screen review of J2 saw it on `make dev`
+(production limits, the demo workspace): a board opened by its address right after sign-in said
+"The cards could not be read: Too many requests …" (`references:resolve`, read by `resolveAll`
+through `refresh`), and the trash showed the refusal over the whole page (its list, read through
+`refresh`). J2's fourth fix round built the follow-up in the engine. A `refresh()` listens as a
+screen does while its caller awaits it, unless the caller paces itself (`{ paced: true }`: the
+board's picture reads and its file list). `mutate` takes `read: true` for a call that changes
+nothing: the search and the search over everything (`/search`, `/search:all`), a query line's
+count and question (`/items:aggregate`, `/query:ask`), an entry form's evaluation
+(`form:evaluate`), the look-alike titles (`/items:duplicates`), a structure, policy, workflow or
+scheme preview, a step tried (`:try`) and the instance settings' plan (`settings:plan`). Such a call
+is never queued, makes nothing stale, and a 429 is asked again by the read's rule while its caller
+awaits it and its `signal` has not stopped it; the sixth refusal or a longer wait is thrown to the
+caller. Exports, uploads, a sign-in's options, an AI request and every write stay undeclared and
+are never repeated. Measured on `make dev` (production limits, the demo workspace of 13 hubs, as
+its owner, one machine and Chromium), the same 23 scenarios before and after: sign-in with the
+board, its reload, the trash and an entry each about 4 s after the last; home, a hub, an entry,
+the board list, a board and a search by in-app navigation; and each of those six opened and
+reloaded about 4 s apart. A load of 76 to 174 signed-in requests every 4 s outruns a bucket that
+refills 40 in that time, so the refusals stay about as many (0 to 127 a scenario before, 0 to 132
+after): a refusal is asked again, not avoided. Before, one scenario showed a refusal on screen (a
+search's reload, "Too many requests …", from `/search:all`); after, none did. The board's cards
+were not refused in either run, so the review's case was not met again on `make dev`; the walk
+`pageload` refuses the cards' first read and holds it. With 15 s between the board after sign-in
+(204 requests), its reload and the trash, nothing was refused and the last read was answered
+after 0.5 to 2.3 s.
 
 The independent review's model, not a measurement: all of a first load's reads sent at once
 against a bucket of depth 200 that refills 10 a second, each refused read asked again after 1-2 s,
