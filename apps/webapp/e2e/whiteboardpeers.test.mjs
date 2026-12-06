@@ -179,6 +179,9 @@ test('chromium: one person with two tabs is one face and one row, and is followe
   await page.locator('[data-board-following]').getByText('You follow Ada').waitFor({ timeout: 5_000 });
   assert.equal(await page.locator('[role="application"] g.peer', { hasText: 'Own' }).count(), 0, 'one\'s own other tab draws a pointer');
   assert.equal(await here.locator('[data-board-presenter]').count(), 0, 'one\'s own other tab is marked as presenting');
+  // Her last view leaves: she is followed no more, and the follow bar goes.
+  socket.send(Buffer.from([...varUint(1), ...varBytes([...varUint(1), ...varUint(ADA), ...varUint(3), ...varBytes([...Buffer.from('null')])])]));
+  await page.locator('[data-board-following]').waitFor({ state: 'detached', timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 
