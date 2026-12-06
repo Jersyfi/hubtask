@@ -37,7 +37,9 @@ const stop = engine.subscribe<Account>({ path: '/accounts/me' }, (state) => {
   caller paces itself (`{ paced: true }`, as the board's pictures do), or a read whose screen closed
   while it was on its way - is published at once and asked again by the next screen; one whose
   screen closed during the wait publishes nothing and is asked again by the next screen, which finds
-  `idle` or the data it had. Any other failure is published in the turn it arrives.
+  `idle` or the data it had. A screen that subscribes to a refusal nobody saw is handed `loading`,
+  never the refusal, and the read is asked again. Any other failure is published in the turn it
+  arrives.
 * **A read sent as a `POST`** goes through `mutate` with `read: true` - in the web app the searches,
   a query line's count, an entry form's evaluation, the previews of a structure, a policy, a
   workflow's publishing and the workflow scheme, a step tried and the instance settings' plan, and
@@ -150,8 +152,20 @@ While one write waits, a direct write made after it waits for it to be answered 
 changes reach the server in the order they were made; one whose caller stops it meanwhile ends at
 once and still holds the writes after it behind the first. A write already on its way when an
 earlier one is refused is not held back: the two left within one round trip, and a caller whose
-writes depend on each other awaits the first. A queued write is not sent again by this rule: a
-push the limiter refused stays queued, as after any failed push, until the next trigger.
+writes depend on each other awaits the first. The writes held so form a chain and spend one
+budget: when a write of the chain is thrown for the limiter's refusal - the sixth, or a wait over
+five seconds - the writes held behind it are thrown at once with the same refusal, so a chain behind
+a bucket that keeps refusing ends within one bound of about 50 s. A write answered lets the next go
+out as usual, and a write made after the chain ended starts afresh. A queued write is not sent again
+by this rule: a push the limiter refused stays queued, as after any failed push, until the next
+trigger.
+
+**A session's waiting requests end with it.** The token is asked for on every send, and after
+`reset` or `release` it may be the next person's. Both end the session: a write or a declared read
+waiting after the limiter's refusal, every write held behind one, and a resource read waiting to be
+asked again fail at once as a stopped request does (`timeout`). None is sent again or queued, and a
+resource read answers the caller still awaiting it with that failure, never with the next session's
+data or copy.
 
 The kinds beyond the entry (a reminder, a series, a container, a label, a bucket) predict into
 their own collections under the identifier the application minted — whole on creation, the moved

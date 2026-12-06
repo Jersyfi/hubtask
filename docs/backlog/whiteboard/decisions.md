@@ -3429,8 +3429,11 @@ detail code `access.rate_limit_exceeded`. It follows the read's rule (D-40): it 
 server names, at least 1 s and at most 5 s, spread up to twice that; six refusals in a row, or a
 longer named wait, are thrown to the caller as before. It does so while the caller awaits the change
 and until the caller's signal stops it. A change made while an earlier one waits is sent after it,
-so changes reach the server in the order they were made. The request is sent again unchanged, with
-the same `Idempotency-Key` where it carries one. Every other 429 - a use case's own:
+so changes reach the server in the order they were made; the changes held so share one budget, and
+those held behind a change thrown for the limiter's refusal are thrown with it at once. The request
+is sent again unchanged, with the same `Idempotency-Key` where it carries one. A change or a read
+still waiting when the session ends - sign-out or an ended session - fails at once and is never
+sent under the next session's token. Every other 429 - a use case's own:
 `auth.sign_in_locked`, `accounts.address_requested_recently`, `public_forms.requester_limit`,
 `backup.download_window`, `agents.budget_spent` -, a sign-in or a token exchange, and every other
 failure are thrown at once, as before. The owner accepted it on 2026-12-06 as proposed, and a trial
@@ -3491,7 +3494,8 @@ documents. Step J3a, after J3 and before J4.
 1. **The engine** (`packages/sync-engine/src/SyncEngine.ts`). A direct write refused by the
    limiter is sent again unchanged by the read's rule while its caller awaits it, and the stop of
    its signal ends the wait at once. While one waits, a direct write made after it waits until it is
-   answered or thrown. The declared read and the write share one rule, not two copies. The comment
+   answered or thrown; the writes held so share one budget, so those behind a write thrown for the
+   limiter's refusal are thrown with it. `reset` and `release` end what still waits. The declared read and the write share one rule, not two copies. The comment
    of `MutateOptions.read` stops saying that a write is never repeated.
 2. **The engine's tests** (`packages/sync-engine/test/engine.test.ts`), one per clause (see *Tests*).
    The tests `a write the limiter refused is not repeated` and `a write refused by the limiter is
@@ -3523,7 +3527,9 @@ documents. Step J3a, after J3 and before J4.
   cases' codes is thrown after one call; the sign-in level and a request without a bearer are thrown
   at once; a 503 is thrown at once; a named wait over 5 s is thrown at once; six refusals are thrown
   after five waits; three writes keep their order when the first waits; a write stopped during its
-  wait ends at once; a declared read is asked again as before.
+  wait ends at once; a declared read is asked again as before; writes held behind one the limiter
+  keeps refusing are thrown with it within one bound; a write, a held write, a declared read and a
+  resource read waiting at `reset` or `release` end at once and are never sent under the next token.
 - `packages/sync-engine/test/queue.test.ts`: with a queue attached, a write the limiter refused is
   sent again directly and never queued.
 - The walk `whiteboardimport`: a confirmation the limiter refused goes through by itself with
@@ -3543,6 +3549,16 @@ documents. Step J3a, after J3 and before J4.
 - A refusal by the load shedder (503, `capacity.shed`) is also answered before any work, and stays
   thrown at once: it is not part of this decision.
 - Single mode, the installed apps and two browser tabs were not run.
+- A held write whose caller passed no signal is still sent after its screen closed. Accepted: a
+  scene saved as the board is left should arrive.
+- A queued change can overtake a held direct write when the server stops answering meanwhile: the
+  write queued then is pushed while the held one waits. No test holds it.
+- The fix that gave an upload's stop to its staging and its confirmation (`media.svelte.ts`) changes
+  every caller of `media.upload` that passes a signal, nine call sites: the entry import dialog, the
+  desk logo, the workspace branding picture, the profile picture, the board's picture and the board's
+  PDF pages (`uploads.svelte.ts`, two), the attachment panel, the cover panel, and the board's import
+  dialog, which also passes it to `media.confirm`. Cancelling now also aborts the staging and the
+  confirmation in flight; a staged object left `PENDING` goes to the server's reconciliation.
 
 **As J3a built it.** As planned, with these points settled in the build.
 
@@ -3570,7 +3586,11 @@ documents. Step J3a, after J3 and before J4.
   (`askAgainAfter`), which a resource's read uses too. A declared read still asks again after any
   429, as before.
 - **The bound.** At most five waits of up to 10 s, about 50 s besides the six asks, then the refusal
-  is thrown. Meanwhile the import dialog stays at its uploading or reading step with *Cancel* and
+  is thrown. The writes held behind it share that budget: when a write is thrown for the limiter's
+  refusal, those held behind it are thrown at once with the same refusal, and a write made after
+  that starts afresh; a write answered lets the next go out with its own six asks. Three writes
+  behind a bucket that keeps refusing were first built to spend six asks each, one after the other,
+  and were thrown after 50, 100 and 150 s (the review's probe); now all three after 50 s. Meanwhile the import dialog stays at its uploading or reading step with *Cancel* and
   nothing else to press; a form keeps its primary busy; the board's title island keeps its state.
 - **A stop.** An upload handed its signal to its bytes only (`media.svelte.ts`), so *Cancel* in the
   import dialog left a refused confirmation waiting, sent after the dialog had moved on. The staging
@@ -3580,6 +3600,16 @@ documents. Step J3a, after J3 and before J4.
   through by itself, with nothing pressed, no refusal shown and the same key; a refusal for a minute,
   longer than the engine waits, offers *Try again*, which confirms under a new key; a use case's own
   429 is said at once and not sent again; *Cancel* during the wait sends nothing more.
+- **The session.** The token is asked for on every send, so a write waiting at sign-out went out
+  under the next person's token once they signed in in the same page (the review's probe: Alice's
+  write sent again as Bob). `reset` and `release` now end the session: a write or a declared read
+  waiting after the limiter's refusal, every write held behind one, and a resource read waiting to
+  be asked again fail at once with `timeout`, the failure a stopped request has, and none is sent
+  again or queued. A resource read answers the caller still awaiting it with that failure, never with
+  the next session's data or copy. In the web app nothing else of the same kind survives a sign-out:
+  the board's scene save is cancelled as the board closes and its leave save goes without a bearer,
+  and the import dialog closes its flow as it unmounts (`Dialog`'s teardown calls `onClose`), which
+  stops its upload.
 - The server test that a refused write's body is never read (the dossier's plan) was not added:
   this step changes no server code, and `TestAnExhaustedBudgetIs429WithRetryAfter` holds that the
   handler is not reached.
@@ -3602,3 +3632,15 @@ requests at once. Try again in a moment." stood on the entry page 0.4 s after th
 whose write was answered at once; it was gone 15 s later, and which read it came from was not
 established. In its fourth run the child's toggle stayed disabled for 20 s after the entry page
 loaded, so that run made no toggle; the cause was not established.
+
+After the review (2026-12-06), the two were looked at again. The engine handed a screen that opened
+on a refusal nobody saw - a paced read, or one whose screen closed - that refusal before it asked the
+read again; it now hands `loading` (engine test). Whether that was the sentence seen is not proven:
+in 20 more runs of the second scenario on `make dev` (10 with the engine of `f12e31ced`, 10 with the
+fix; a watcher read every text node, hidden ones too, every 250 ms) the sentence never appeared; 152
+to 227 refused reads a run were asked again unseen, and one run met no refusal. The child's toggle is disabled while the
+entry's role is read: its reason is "Reading what your role may do here…", the read is one the
+limiter refused and the engine asks again, so it is D-40's wait, with that reason and no busy sign.
+It lasted up to 9.9 s before the fix and 7.8 s after it; the 20 s of the fourth run was not seen
+again. The account names (`/accounts:resolve`) are a paced read, so the engine does not ask them
+again and the name batch's own retry is the only one.

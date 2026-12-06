@@ -53,7 +53,8 @@ anything administrative) fails with `sync.needs_connection`. The replica is neve
 the server answers: two sources of truth on one screen is how a stale row survives. A read the
 limiter refused (`429`) is asked again by the engine only while a screen listens or a caller awaits
 it, and only when the server names a wait of at most 5 s (at least 1 s, none named counts as 1 s),
-spread up to twice that; six refusals in a row, or a longer wait, publish the failure. A read is
+spread up to twice that; six refusals in a row, or a longer wait, publish the failure. A screen
+that opens on a refusal nobody saw is handed `loading` while the read is asked again. A read is
 so reported failed after at most five waits of up to 10 s each, about 50 s, besides the time its
 six asks take. A screen closed during the wait leaves the read to the next one, and so does a refusal within those limits
 that lands after its screen closed, which is published at once. A read sent as a `POST` is
@@ -80,9 +81,13 @@ unchanged, its `Idempotency-Key` and `If-Match` included, by the read's rule whi
 it and its signal has not stopped it. The limiter answers before anything reads or stores the
 request, the idempotency guard included, so the write never ran (RFC 9110 §9.2.2). A write made
 while one waits is sent after it, so writes reach the server in the order they were made; one
-already on its way when an earlier one is refused is not held back. Every other `429` - a use case's
-own code, the limit of a sign-in or a public form - and every other failure reach the caller at
-once. A queued write is not sent again so: a refused push stays queued until the next trigger.
+already on its way when an earlier one is refused is not held back. The writes held behind one
+share its budget: when one is thrown for the limiter's refusal, those behind it are thrown with it
+at once, so they end within one bound of about 50 s. Every other `429` - a use case's own code, the
+limit of a sign-in or a public form - and every other failure reach the caller at once. A queued
+write is not sent again so: a refused push stays queued until the next trigger. Sign-out and an
+ended session (§9.6) end every write and read still waiting after the limiter's refusal at once:
+none is sent under the next session's token.
 
 **The browser offers offline exactly what the push frame carries** (§3.2): entries created, edited,
 completed, moved, sorted and trashed; labels, members and attachments added or removed (bytes
