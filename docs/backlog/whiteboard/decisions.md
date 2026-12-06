@@ -3529,9 +3529,13 @@ documents. Step J3a, after J3 and before J4.
   after five waits; three writes keep their order when the first waits; a write stopped during its
   wait ends at once; a declared read is asked again as before; writes held behind one the limiter
   keeps refusing are thrown with it within one bound; a write, a held write, a declared read and a
-  resource read waiting at `reset` or `release` end at once and are never sent under the next token.
+  resource read waiting at `reset`, and a write and a declared read waiting at `release`, end at
+  once and are never sent under the next token; a resource read awaited at `reset` fails before its
+  wait ends; a reload of several pages on its way at `reset` asks no further page.
 - `packages/sync-engine/test/queue.test.ts`: with a queue attached, a write the limiter refused is
-  sent again directly and never queued.
+  sent again directly and never queued; a write on its way at sign-out that then fails to reach the
+  server is thrown and never pushed for the next account; a push on its way at `release` sends no
+  further batch once the next account signed in.
 - The walk `whiteboardimport`: a confirmation the limiter refused goes through by itself with
   nothing pressed and nothing on screen; one refused with a use case's 429 says its sentence at
   once; a confirmation refused past the rule offers *Try again*.
@@ -3606,7 +3610,10 @@ documents. Step J3a, after J3 and before J4.
   waiting after the limiter's refusal, every write held behind one, and a resource read waiting to
   be asked again fail at once with `timeout`, the failure a stopped request has, and none is sent
   again or queued. A resource read answers the caller still awaiting it with that failure, never with
-  the next session's data or copy. In the web app nothing else of the same kind survives a sign-out:
+  the next session's data or copy. A reload asks no further page once its session ended, and a push
+  sends no further batch of the queue it started with; the queue stays in the account's store for
+  its next sign-in. A direct write on its way at sign-out that then fails to reach the server is
+  thrown, not queued into the next account's store. In the web app nothing else of the same kind survives a sign-out:
   the board's scene save is cancelled as the board closes and its leave save goes without a bearer,
   and the import dialog closes its flow as it unmounts (`Dialog`'s teardown calls `onClose`), which
   stops its upload.

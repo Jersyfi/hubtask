@@ -165,7 +165,10 @@ trigger.
 waiting after the limiter's refusal, every write held behind one, and a resource read waiting to be
 asked again fail at once as a stopped request does (`timeout`). None is sent again or queued, and a
 resource read answers the caller still awaiting it with that failure, never with the next session's
-data or copy.
+data or copy. A write on its way that then fails to reach the server is thrown, not queued into the
+next account's store. A reload of several pages asks no further page, and fails so too. A push
+sends no further batch of the queue it started with; `release` keeps that queue for the same
+account's next sign-in.
 
 The kinds beyond the entry (a reminder, a series, a container, a label, a bucket) predict into
 their own collections under the identifier the application minted — whole on creation, the moved

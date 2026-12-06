@@ -87,7 +87,9 @@ at once, so they end within one bound of about 50 s. Every other `429` - a use c
 limit of a sign-in or a public form - and every other failure reach the caller at once. A queued
 write is not sent again so: a refused push stays queued until the next trigger. Sign-out and an
 ended session (§9.6) end every write and read still waiting after the limiter's refusal at once:
-none is sent under the next session's token.
+none is sent under the next session's token. A reload on its way asks no further page then, a push
+on its way sends no further batch, and a write on its way that fails to reach the server is not
+queued for the next account.
 
 **The browser offers offline exactly what the push frame carries** (§3.2): entries created, edited,
 completed, moved, sorted and trashed; labels, members and attachments added or removed (bytes
