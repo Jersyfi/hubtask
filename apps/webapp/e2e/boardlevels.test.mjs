@@ -20,7 +20,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { pressArea } from './press.mjs';
 import { serve } from './serve.mjs';
-import { BUCKETS, COLLECTION, ITEMS, MANIFEST, PERMISSIONS, signedIn, stub, chooseView } from './fixture.mjs';
+import { BUCKETS, COLLECTION, ITEMS, MANIFEST, PAGE, PERMISSIONS, signedIn, stub, chooseView } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -456,6 +456,76 @@ for (const { level, modes, types, statuses, archived = [] } of [
     }
   });
 }
+
+// A RAID log made under a hub whose phases run a workflow, then given a ladder of the log level
+// alone and the list's views (the showcase's *Risiken & Offene Punkte*): no board, none of the
+// hub's phase views beside the one of its own level, the head naming the workflows of its own
+// types only, and each chip the entry's status. Every view of its bar opens.
+test('chromium: L2 - a RAID log of the log level alone offers its list, not the phases\' board, views or workflow', async (t) => {
+  const browser = await sharedChromium(t);
+  const structure = {
+    preset: 'LIST',
+    settings: {
+      levels: [], fields: {}, counts: { figure: 'OPEN', field_key: null }, completion: 'MANUAL', capture: [], celebration: 'ALL', automation: [],
+      ladder: [{ key: 'log_entry', shape: 'TASK', name: 'RAID entry', children: [], standalone: true, nests: 0, board: true, entry_types: ['raid_item', 'risk', 'issue'] }],
+      views: { offered: ['LIST_EXPANDED', 'LIST_COLLAPSED'], default: 'LIST_EXPANDED' },
+    },
+    sources: { levels: 'COLLECTION', views: 'COLLECTION' }, locks: {}, counts_clipped: null,
+  };
+  const level = (value) => ({ field: 'level', op: 'EQ', value });
+  const view = (n, name, layout, filter) => ({
+    id: `01a0e2e0-0000-7000-8000-0000000009${n}0`, key: '', scope_type: 'HUB', scope_id: COLLECTION.parent_id, owner_id: COLLECTION.id, name, layout,
+    query: { scope_container_id: COLLECTION.parent_id, filter }, grouping: {}, visible_fields: [], sharing: 'SCOPE', queue: false, queue_position: null, version: 1,
+  });
+  const views = [
+    view(1, 'Phase plan', 'TIMELINE', level('task')),
+    view(2, 'By phase', 'LIST_COLLAPSED', level('work_package')),
+    view(3, 'Tree with numbers', 'LIST_COLLAPSED', { op: 'NOT', nodes: [level('log_entry')] }),
+    view(4, 'Open risks', 'LIST_EXPANDED', { op: 'AND', nodes: [level('log_entry'), { field: 'entry_type', op: 'EQ', value: 'risk' }] }),
+  ];
+  const types = { [ITEMS[0].id]: 'risk', [ITEMS[1].id]: 'risk', [ITEMS[2].id]: 'issue' };
+  const statuses = { [ITEMS[0].id]: 'mitigating', [ITEMS[1].id]: 'identified', [ITEMS[2].id]: 'identified' };
+  const answer = (request, path) => {
+    if (request.method() !== 'GET') return undefined;
+    // The head's figure carries the workflow line: the hub's collections read with what they count.
+    const raid = { ...COLLECTION, structure, figure: { kind: 'OPEN', today: new Date().toISOString().slice(0, 10), open: 3 } };
+    if (path === '/containers' && new URL(request.url()).searchParams.get('parent_id') === COLLECTION.parent_id) return { json: { ...PAGE, data: [raid] } };
+    if (path === `/containers/${COLLECTION.id}`) return { json: { ...raid, state_mode: 'WORKFLOW', state_modes: { raid_item: 'NONE', risk: 'WORKFLOW', issue: 'WORKFLOW' } } };
+    if (path === `/containers/${COLLECTION.id}/buckets`) return { json: [] };
+    if (path === '/views') return { json: views };
+    if (path === '/workflows') {
+      return { json: { data: [PHASES, RISKS], scheme: [
+        { container_id: COLLECTION.parent_id, entry_type: 'deliverable', workflow: PHASES.key },
+        { container_id: COLLECTION.parent_id, entry_type: 'risk', workflow: RISKS.key },
+        { container_id: COLLECTION.parent_id, entry_type: 'issue', workflow: RISKS.key },
+      ] } };
+    }
+    return undefined;
+  };
+  const { page, context, failures } = await at(browser, 'WORKFLOW', { workflowsOn: true, answer, structure, types, statuses, columnless: ITEMS.map((each) => each.id) });
+  t.after(() => context.close());
+
+  const bar = page.locator('[data-tour="layouts"]').getByRole('link');
+  await page.locator('[data-tour="layouts"]').getByRole('link', { name: 'Open risks', exact: true }).waitFor({ timeout: 15_000 });
+  const names = (await bar.allTextContents()).map((each) => each.trim());
+  assert.equal(names.includes('Board'), false, `a board the RAID log does not offer: ${names.join(', ')}`);
+  for (const phases of ['Phase plan', 'By phase', 'Tree with numbers']) assert.equal(names.includes(phases), false, `${phases} shows no entry of the log level: ${names.join(', ')}`);
+  assert.equal(new Set(names).size, names.length, `a name twice in the bar: ${names.join(', ')}`);
+  assert.equal(await page.locator('[data-collection-workflows]').getAttribute('data-collection-workflows'), RISKS.key, 'the head names a workflow of the hub\'s phases');
+  for (const item of ITEMS.slice(0, 3)) {
+    const chip = page.locator(`[data-row="${item.id}"] [data-state-chip]`);
+    await chip.waitFor({ timeout: 15_000 });
+    assert.equal((await chip.textContent())?.trim(), RISKS.published.statuses.find((each) => each.key === statuses[item.id])?.name);
+  }
+  // Every view of the bar opens, and its address is the one it names.
+  for (const name of names) {
+    const link = page.locator('[data-tour="layouts"]').getByRole('link', { name, exact: true });
+    const href = await link.getAttribute('href');
+    await link.click();
+    await page.waitForURL((url) => `${url.pathname}${url.search}` === href, { timeout: 15_000 });
+  }
+  assert.deepEqual(failures, []);
+});
 
 // A board whose tasks keep columns, carrying a card whose type runs its own workflow: the columns
 // it may not enter are read from its own steps, as its drop is written by them (`:drop`).
