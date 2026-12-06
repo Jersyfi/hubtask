@@ -176,6 +176,8 @@
   // An account that arrives after the live document is told then, its name with it.
   $effect(() => {
     const account = actor.account;
+    // A read of the account that ended without one lets the starts of presenting held for it be said (D-21).
+    if (!account && actor.state.status !== 'loading') untrack(() => presence.changed());
     if (!account) return;
     untrack(() => {
       const awareness = store.connection?.awareness;

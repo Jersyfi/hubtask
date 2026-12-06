@@ -46,7 +46,7 @@ function awareness(clock, state, client = ADA) {
 const EMPTY_DRAWING = Buffer.from([0, 1, ...varBytes([0, 0])]);
 
 /** The reader on the board, the socket played by `opened`: it gets the empty drawing and whatever `opened` sends. */
-async function onBoard(browser, opened, { heard = false, width = 1280, height = 900, account } = {}) {
+async function onBoard(browser, opened, { heard = false, width = 1280, height = 900, account, refused = false } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   // `heard`: every text a live region takes, from the first paint on, in `window.heard`.
   if (heard) await context.addInitScript(() => {
@@ -71,6 +71,8 @@ async function onBoard(browser, opened, { heard = false, width = 1280, height = 
     if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [] } });
     // `account`: the reader's own account is answered once it settles, so the board can be there before it.
     if (account && at.endsWith('/accounts/me')) await account;
+    // `refused`: the read of the reader's own account ends without one, once `account` settles.
+    if (refused && at.endsWith('/accounts/me')) return route.fulfill({ status: 403, contentType: 'application/problem+json', body: JSON.stringify({ status: 403, code: 'forbidden' }) });
     return stub(route);
   });
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
@@ -326,7 +328,7 @@ test('chromium: one\'s own other view has no face, and its start of presenting i
   assert.deepEqual(failures, []);
 });
 
-test('chromium: where one\'s own account is known only after the board, a view of it that presents is neither followed nor said to present (D-22)', async (t) => {
+test('chromium: where one\'s own account is known only after the board, a view of it that presents is neither followed nor said to present, and another person\'s start is said once it is (D-21, D-22)', async (t) => {
   const browser = await sharedChromium(t);
   let settle;
   const account = new Promise((resolve) => { settle = resolve; });
@@ -335,13 +337,14 @@ test('chromium: where one\'s own account is known only after the board, a view o
   const { page, context, failures } = await onBoard(browser, (ws) => {
     socket = ws;
     ws.send(awareness(1, { account: ACCOUNT.id, name: ACCOUNT.display_name, writes: 2, view: { x: -900, y: -700, zoom: 1 }, presenting: { frame: 'f1' } }, ADA + 2));
-    ws.send(awareness(1, ada, ADA));
+    ws.send(awareness(1, { ...ada, presenting: { frame: 'f1' } }, ADA));
   }, { heard: true, account });
   t.after(() => context.close());
   const canvas = page.getByRole('application');
   await canvas.locator('g.peer').getByText('Ada Lovelace', { exact: true }).waitFor({ timeout: 15_000 });
   // Until then nothing tells one's own other view apart: it stands in the island as another person's.
   assert.ok((await page.locator('[data-board-here]').textContent()).includes('Jérôme'), 'one\'s own other view is told apart before the account is known');
+  assert.deepEqual(await page.evaluate(() => window.heard.filter((text) => text.includes('presents.'))), [], 'a start of presenting is said before one\'s own can be told apart');
   settle();
   // The account is known once one's own other view leaves the island; Ada's pointer moves after it.
   await page.waitForFunction(() => !(document.querySelector('[data-board-here]')?.textContent ?? '').includes('Jérôme'), null, { timeout: 5_000 });
@@ -349,6 +352,21 @@ test('chromium: where one\'s own account is known only after the board, a view o
   await canvas.locator('g.peer[transform^="translate(300 200)"]').waitFor({ timeout: 5_000 });
   assert.equal(await page.locator('[data-board-following]').count(), 0, 'one\'s own other view was followed once the account was known');
   const heard = await page.evaluate(() => window.heard);
-  assert.equal(heard.filter((text) => text.includes('presents.')).length, 0, `one's own other view was said to present: ${JSON.stringify(heard)}`);
+  assert.deepEqual(heard.filter((text) => text.includes('presents.')), ['Ada presents.'], `not Ada's start alone was said, once: ${JSON.stringify(heard)}`);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: where one\'s own account is never answered, another person\'s start of presenting is still said once the read has ended (D-21, D-22)', async (t) => {
+  const browser = await sharedChromium(t);
+  let settle;
+  const account = new Promise((resolve) => { settle = resolve; });
+  const ada = { account: '01a0e2e0-0000-7000-8000-0000000000ad', name: 'Ada Lovelace', cursor: { x: 120, y: 80 }, view: { x: 2000, y: 1500, zoom: 1 }, presenting: { frame: 'f1' } };
+  const { page, context, failures } = await onBoard(browser, (ws) => ws.send(awareness(1, ada, ADA)), { heard: true, account, refused: true });
+  t.after(() => context.close());
+  await page.getByRole('application').locator('g.peer').getByText('Ada Lovelace', { exact: true }).waitFor({ timeout: 15_000 });
+  assert.deepEqual(await page.evaluate(() => window.heard.filter((text) => text.includes('presents.'))), [], 'a start of presenting is said while one\'s own account is read');
+  settle();
+  await page.waitForFunction(() => window.heard.some((text) => text.includes('Ada presents.')), null, { timeout: 5_000 });
+  assert.deepEqual(await page.evaluate(() => window.heard.filter((text) => text.includes('presents.'))), ['Ada presents.']);
   assert.deepEqual(failures, []);
 });

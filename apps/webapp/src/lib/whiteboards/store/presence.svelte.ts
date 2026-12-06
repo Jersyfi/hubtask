@@ -122,7 +122,10 @@ export class Presence {
         action: { label: t('app.whiteboards.history'), run: this.#onHistory },
       }));
     }
-    for (const peer of presentingStarts(all, actor.account?.id, this.#presentingSeen)) announcer.say(t('app.whiteboards.presents_note', { name: firstName(peer.name) }));
+    // A start waits while the account is read, as one's own other view cannot be told apart yet;
+    // a read that ended without one (refused or failed) holds it no longer.
+    const account = actor.account?.id ?? (actor.state.status === 'loading' ? undefined : null);
+    for (const peer of presentingStarts(all, account, this.#presentingSeen)) announcer.say(t('app.whiteboards.presents_note', { name: firstName(peer.name) }));
     const { view } = this.#at;
     const centred = followedViewport(all, this.followed?.id, view);
     if (centred) this.#at.view = { ...view, ...centred };

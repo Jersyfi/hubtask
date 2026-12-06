@@ -110,10 +110,11 @@ export function othersOf(peers: readonly Peer[], ownAccount: string | undefined)
 /**
  * The other people's views that started presenting since last seen (`startedPresenting`): each
  * is said once. One's own other view's start is neither said nor followed (D-22; D-21 adds no
- * request to follow). Until one's own account is known no view can be told apart, so nothing
- * starts and `seen` stays as it was.
+ * request to follow). `ownAccount` is undefined while the account is read: no view can be told
+ * apart, so nothing starts and `seen` stays as it was. It is null once the read ended without
+ * one: every view is then another's, as `othersOf` draws it, one's own other view included.
  */
-export function presentingStarts(peers: readonly Peer[], ownAccount: string | undefined, seen: Set<number>): Peer[] {
+export function presentingStarts(peers: readonly Peer[], ownAccount: string | null | undefined, seen: Set<number>): Peer[] {
   if (ownAccount === undefined) return [];
   return startedPresenting(peers, seen).filter((peer) => peer.account !== ownAccount);
 }

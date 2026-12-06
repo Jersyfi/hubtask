@@ -222,11 +222,18 @@ test('D-22: one\'s own other views draw no pointer and no face and are not said 
   assert.deepEqual(trailedOf(others, others[0], 'me').map((p) => p.id), [3], 'a followed person\'s view is drawn twice');
 });
 
-test('D-22: before one\'s account is known every view is another\'s, and no start of presenting is said until it is', () => {
-  const views = peersOf(new Map<number, unknown>([[1, {}], [2, { account: 'me', name: 'Me', presenting: { frame: 'f1' } }]]), 1, 'Someone');
-  assert.deepEqual(othersOf(views, undefined).map((p) => p.id), [2]);
+test('D-22: while one\'s account is read no start of presenting is said; once known, the others\' are; where the read failed, every view\'s is', () => {
+  const views = peersOf(new Map<number, unknown>([
+    [1, {}],
+    [2, { account: 'me', name: 'Me', presenting: { frame: 'f1' } }],
+    [3, { account: 'ada', name: 'Ada', presenting: { frame: 'f1' } }],
+  ]), 1, 'Someone');
+  assert.deepEqual(othersOf(views, undefined).map((p) => p.id), [2, 3]);
   const seen = new Set<number>();
   assert.deepEqual(presentingStarts(views, undefined, seen), [], '"{own name} presents." is said before the account is known');
   assert.equal(seen.size, 0, 'a start is noted before it can be told apart');
-  assert.deepEqual(presentingStarts(views, 'me', seen), [], 'once the account is known, one\'s own presenting view is said to present');
+  assert.deepEqual(presentingStarts(views, 'me', seen).map((p) => p.id), [3], 'once the account is known, another person\'s held start is not said, or one\'s own is');
+  assert.deepEqual(presentingStarts(views, 'me', seen), [], 'a held start is said twice');
+  // The read of the account ended without one (refused or failed): nothing can be told apart, and every start is said.
+  assert.deepEqual(presentingStarts(views, null, new Set<number>()).map((p) => p.id), [2, 3], 'another person\'s start is never said where the account is not answered');
 });
