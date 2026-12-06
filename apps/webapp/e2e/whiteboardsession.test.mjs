@@ -1153,6 +1153,26 @@ test('chromium: words offered back for a note that came back with words written 
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: words offered back are offered on their board only: leaving it closes the warning (D-28)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
+  t.after(() => close(people));
+  const [remover, writer] = people.map(({ page }) => page);
+  await chooseNote(writer, 's2');
+  await writer.keyboard.press('Enter');
+  await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await writer.keyboard.press('End');
+  await writer.keyboard.type(' before Friday');
+  await chooseNote(remover, 's2');
+  await remover.keyboard.press('Delete');
+  const told = writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' });
+  await told.waitFor({ timeout: 10_000 });
+  await writer.getByRole('button', { name: 'Back to the whiteboards' }).click();
+  await writer.getByRole('application').waitFor({ state: 'detached', timeout: 10_000 });
+  await told.waitFor({ state: 'detached', timeout: 5_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: a version brought back is told once to the others with History, and words typed into a note it lacks are offered back (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const older = ELEMENTS.filter((e) => e.id !== 's2');

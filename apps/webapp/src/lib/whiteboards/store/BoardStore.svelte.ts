@@ -713,6 +713,8 @@ export class BoardStore {
       this.connection = undefined;
       this.#leaveLooking();
       this.scene.destroy();
+      // Words offered back belong to this board: its warning does not outlive it.
+      this.#closeOffer();
       this.#isLeft = true;
       this.#closeResolveFailed();
     };
@@ -1832,6 +1834,7 @@ export class BoardStore {
    * While the board takes no change - connecting, a version looked at - the words stay offered.
    */
   #putBack(offer: Offer): void {
+    if (this.#isLeft) return;
     const back = this.model.get(offer.kept.id);
     if (this.isConnecting || !this.writable) {
       this.refuseConnecting();
