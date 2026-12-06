@@ -36,6 +36,8 @@ type showcaseInstallation struct {
 	// conflict detail an installation answers for what an earlier run wrote.
 	people  map[string]string
 	present map[string]string
+	// deletes are the DELETEs the showcase sent, in order.
+	deletes []string
 }
 
 // showcaseWrite is one create the showcase sent, with its body.
@@ -101,6 +103,13 @@ func serveShowcase(t *testing.T) *showcaseInstallation {
 			answer(map[string]any{"id": showcaseSelf, "display_name": "Jana Krüger"})
 		case r.Method == http.MethodGet && strings.HasSuffix(path, "/sprints"):
 			answer(map[string]any{"data": []any{map[string]any{"id": showcaseSprint, "state": "ACTIVE"}}})
+		case r.Method == http.MethodGet && strings.HasSuffix(path, "/buckets"):
+			// The columns a list starts with under a hub whose board level runs a workflow (UC-WRK-31 check 5).
+			answer([]any{
+				map[string]any{"id": "0190a000-0000-7000-8000-0000000b0003", "name": "Angenommen", "is_done_bucket": true},
+				map[string]any{"id": "0190a000-0000-7000-8000-0000000b0001", "name": "Geplant", "is_done_bucket": false},
+				map[string]any{"id": "0190a000-0000-7000-8000-0000000b0002", "name": "In Arbeit", "is_done_bucket": false},
+			})
 		case r.Method == http.MethodGet && path == "/automation/rules":
 			// What the ITIL template leaves: an event rule and the acknowledgement macro.
 			answer(map[string]any{"data": []any{
@@ -141,6 +150,9 @@ func serveShowcase(t *testing.T) *showcaseInstallation {
 				var body map[string]any
 				_ = json.Unmarshal(raw, &body)
 				s.bodies = append(s.bodies, showcaseWrite{path: path, body: body, id: fmt.Sprintf("0190a000-0000-7000-8000-%012d", s.next+1)})
+			}
+			if r.Method == http.MethodDelete {
+				s.deletes = append(s.deletes, path)
 			}
 			if r.Method == http.MethodPut || r.Method == http.MethodPatch {
 				var body map[string]any
@@ -885,6 +897,18 @@ func TestTheShowcasesRaidLogIsAListOfLogEntries(t *testing.T) {
 	views, _ := settings["views"].(map[string]any)
 	if offered, _ := views["offered"].([]any); views["default"] != "LIST_EXPANDED" || slices.Contains(offered, any("KANBAN")) {
 		t.Errorf("the RAID log's views: %v", views)
+	}
+	// The phases' columns the list started with under the hub's ladder leave once its own ladder
+	// stands, the done column last; no other collection loses a column.
+	var taken []string
+	for _, path := range s.deletes {
+		if strings.Contains(path, "/buckets/") {
+			taken = append(taken, path)
+		}
+	}
+	prefix := "/containers/" + log.id + "/buckets/0190a000-0000-7000-8000-0000000b000"
+	if want := []string{prefix + "1", prefix + "2", prefix + "3"}; !slices.Equal(taken, want) {
+		t.Errorf("the RAID log's columns taken off: %v, want %v", taken, want)
 	}
 	entries := 0
 	for _, w := range s.bodies {

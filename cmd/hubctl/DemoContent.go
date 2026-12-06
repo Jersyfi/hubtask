@@ -4,9 +4,11 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -180,9 +182,9 @@ func (d *demo) collection(ctx context.Context, key, parent, name, description st
 }
 
 // raidLog is a collection of a project's log entries alone (§3.5a): made as a list, then given a
-// ladder of the log level only and a list as its default view, so it has neither the phases'
-// columns nor an add form for a phase. List carries no person, date or note on a task, so the rung
-// offers what the template's log level carries: everything a task carries.
+// ladder of the log level only and a list as its default view, so it has no add form for a phase.
+// List carries no person, date or note on a task, so the rung offers what the template's log
+// level carries: everything a task carries.
 // raidLogFields are a task's capabilities but the opt-in amount (domain-model.md §2).
 var raidLogFields = []string{"COMPLETION", "DUE_DATE", "REMINDER", "ASSIGNMENT", "MEMBERS", "BUCKET", "NOTES",
 	"LABELS", "COMMENTS", "COVER", "ATTACHMENTS", "HISTORY", "RECURRENCE", "CUSTOM_FIELDS"}
@@ -201,8 +203,39 @@ func (d *demo) raidLog(ctx context.Context, key, hub, name string) string {
 			"ladder": []any{log.body()},
 			"views":  map[string]any{"offered": []string{"LIST_EXPANDED", "LIST_COLLAPSED"}, "default": "LIST_EXPANDED"},
 		}})
+		d.dropColumns(ctx, id)
 	}
 	return id
+}
+
+// dropColumns takes a collection's columns off, the done column last. Made under the hub's ladder,
+// whose phases run a workflow, the RAID log started with the phases' columns (UC-WRK-31 check 5),
+// and its own ladder keeps them (§3.5a): they would offer a log entry without a workflow a phase's
+// columns.
+func (d *demo) dropColumns(ctx context.Context, collection string) {
+	var columns []map[string]any
+	if err := d.call(ctx, func(ctx context.Context) error {
+		return d.c.Get(ctx, "/containers/"+collection+"/buckets", nil, &columns)
+	}); err != nil {
+		d.fail("raid log columns", err)
+		return
+	}
+	slices.SortStableFunc(columns, func(a, b map[string]any) int {
+		return cmp.Compare(boolRank(a["is_done_bucket"]), boolRank(b["is_done_bucket"]))
+	})
+	for _, column := range columns {
+		path := "/containers/" + collection + "/buckets/" + str(column["id"])
+		if err := d.call(ctx, func(ctx context.Context) error { return d.c.Delete(ctx, path, "") }); err != nil {
+			d.fail("raid log column", err)
+		}
+	}
+}
+
+func boolRank(v any) int {
+	if done, _ := v.(bool); done {
+		return 1
+	}
+	return 0
 }
 
 func (d *demo) entry(ctx context.Context, key, collection, title string, o entryOptions) (string, bool) {
