@@ -1600,7 +1600,8 @@ export class BoardStore {
       const version = await whiteboards.version(board.id, seq);
       const when = formatDateTime(version.created_at, messages.locale);
       let step: HistoryStep | undefined;
-      const back = await keepThenReplace({
+      const restored = await keepThenReplace({
+        isThere: () => sceneKey(model.scene()) === sceneKey(version.elements ?? []),
         // Not save(), which reports and goes on: a state that could not be kept is not replaced.
         save: () => this.keep(),
         versions: () => whiteboards.versions(board.id),
@@ -1614,7 +1615,11 @@ export class BoardStore {
           return replaced;
         },
       }, seq, t('app.whiteboards.before_restore', { when }));
-      if (!back) return;
+      if (restored === 'already') {
+        this.#offer({ text: t('app.whiteboards.version_already', { when }), tone: 'info' });
+        return;
+      }
+      if (restored === 'refused') return;
       this.selected = [];
       this.#offer({ text: t('app.whiteboards.version_back', { when }), tone: 'success', ...this.#undoing(step) });
       await this.openHistory();

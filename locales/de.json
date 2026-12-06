@@ -12422,6 +12422,7 @@
   "app.whiteboards.unlock": "Entsperren",
   "app.whiteboards.unvoted": "Die Stimme ist zurückgenommen.",
   "app.whiteboards.version_back": "Die Version vom {when} liegt wieder auf dem Whiteboard; was vorher stand, bleibt im Verlauf.",
+  "app.whiteboards.version_already": "Das Whiteboard zeigt die Version vom {when} bereits. Nichts wurde geändert.",
   "app.whiteboards.version_name": "Name",
   "app.whiteboards.version_name_save": "Namen speichern",
   "app.whiteboards.version_restore": "Zurückholen",

@@ -1313,6 +1313,27 @@ test('chromium: a version brought back over another closes the first one\'s mess
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a version brought back that the whiteboard already shows says so, offers no *Undo* and names no version', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
+  t.after(() => context.close());
+  const named = [];
+  page.on('request', (request) => { if (request.method() === 'PATCH' && /\/versions\/\d+$/u.test(new URL(request.url()).pathname)) named.push(request.url()); });
+  await page.locator('[data-board-sheet=history]').click();
+  // Version 2, the newest, holds the whiteboard as it stands.
+  await page.locator('[data-board-side]').getByRole('button', { name: 'More for this version' }).first().click();
+  await page.getByRole('menuitem', { name: 'Bring back' }).click();
+  await page.getByRole('dialog', { name: 'Bring this version back for everyone?' }).getByRole('button', { name: 'Bring it back' }).click();
+  const said = page.locator('.toast').filter({ hasText: 'already shows the version of' });
+  await said.waitFor({ timeout: 5_000 });
+  assert.match(await said.textContent(), /Nothing changed\./u);
+  assert.equal(await said.getByRole('button', { name: 'Undo' }).count(), 0, 'the message offers an *Undo* that changes nothing');
+  assert.equal(await page.locator('.toast').filter({ hasText: 'is back on the whiteboard' }).count(), 0);
+  assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of now', 'n2:Added later']);
+  assert.deepEqual(named, [], 'a version was named "Before bringing back" though nothing was brought back');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: Ctrl+Z and redo on the board while a version is looked at say why once, seen and heard, and change nothing (UC-CNV-06 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });

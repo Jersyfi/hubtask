@@ -12422,6 +12422,7 @@
   "app.whiteboards.unlock": "Unlock",
   "app.whiteboards.unvoted": "The vote is taken back.",
   "app.whiteboards.version_back": "The version of {when} is back on the whiteboard; what stood before is kept in the history.",
+  "app.whiteboards.version_already": "The whiteboard already shows the version of {when}. Nothing changed.",
   "app.whiteboards.version_name": "Name",
   "app.whiteboards.version_name_save": "Save the name",
   "app.whiteboards.version_restore": "Bring back",
