@@ -486,7 +486,7 @@ test('chromium: the limits are said on the screen before anything is written: 10
   const field = page.locator('[data-board-field]');
   await field.waitFor({ timeout: 5_000 });
   await page.keyboard.insertText('w'.repeat(2001));
-  await page.getByText('2000 characters', { exact: false }).first().waitFor({ timeout: 5_000 });
+  await page.getByText('2,000 characters', { exact: false }).first().waitFor({ timeout: 5_000 });
   await page.keyboard.press('Escape');
   // The ends' "+" stand disabled too, each saying its reason as its bubble (§7.4).
   await page.keyboard.press('Escape');
