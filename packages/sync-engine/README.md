@@ -46,9 +46,9 @@ const stop = engine.subscribe<Account>({ path: '/accounts/me' }, (state) => {
   caller awaits it and its `signal` has not stopped it - a stop ends a wait at once, thrown as a
   stopped request is (`timeout`); the sixth refusal or a longer wait is thrown. No such read of the
   web app passes a `signal` today: a search overtaken by a newer one is asked again until answered or
-  failed, and its answer dropped. Nothing else sent
-  through `mutate` is ever repeated: a write is not asked again behind the person's back.
-  `SyncEngineOptions.wait` and `random` let a test hold the wait.
+  failed, and its answer dropped. Anything else sent through `mutate` is a write, sent again only
+  after the limiter's own refusal ("Writing"). `SyncEngineOptions.wait` and `random` let a test
+  hold the wait.
 * **`If-Match`.** The engine holds the `ETag` each read carried and hands it to the caller as
   `state.etag`; the caller passes it back through `mutate`'s `ifMatch`. It is not applied behind
   the caller's back, because a write's path and a read's path are only usually the same. A stale
@@ -136,6 +136,22 @@ reach the server leaves the queue as it was; `sync.device_revoked` empties the c
 device and keeps what the queue held as refused. `queue()` publishes the count, the oldest moment,
 the rejected and the conflicts — what the `SyncStatus` component renders. `ordering.ts` mints the
 order keys a reorder needs offline, with the server's cases as its test.
+
+**A direct write the limiter refused** is sent again by the read's rule while its caller awaits
+it and its `signal` has not stopped it: after `Retry-After`, at least a second and at most five,
+spread up to twice that, up to six refusals in a row; a longer wait or the sixth refusal is thrown.
+It is sent unchanged, its body, `Idempotency-Key` and `If-Match` included. Only the limiter's own
+refusal of a signed-in caller counts: a 429 with the detail code `access.rate_limit_exceeded` at
+the level `credential`, `token` or `tenant`, for a request that carried a bearer. The limiter
+answers it before anything reads or stores the request, the idempotency guard included, so the
+write never ran. Every other 429 - a use case's own code, a sign-in's or a public form's limit,
+which spend the address's budget against guessing - and every other failure are thrown at once.
+While one write waits, a direct write made after it waits for it to be answered or thrown, so
+changes reach the server in the order they were made; one whose caller stops it meanwhile ends at
+once and still holds the writes after it behind the first. A write already on its way when an
+earlier one is refused is not held back: the two left within one round trip, and a caller whose
+writes depend on each other awaits the first. A queued write is not sent again by this rule: a
+push the limiter refused stays queued, as after any failed push, until the next trigger.
 
 The kinds beyond the entry (a reminder, a series, a container, a label, a bucket) predict into
 their own collections under the identifier the application minted — whole on creation, the moved

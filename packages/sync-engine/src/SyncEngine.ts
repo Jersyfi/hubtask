@@ -14,7 +14,7 @@
 // the reason this package can be exercised headlessly at all (ADR-0033 §2).
 
 import { TransportError } from './errors.ts';
-import type { ByteReceive, ByteTransfer, Clock, RequestOptions, Storage, Transport } from './ports.ts';
+import type { ByteReceive, ByteTransfer, Clock, RequestOptions, Response, Storage, Transport } from './ports.ts';
 import { systemClock } from './ports.ts';
 import type { ChangeRecord } from './schema.ts';
 import { META, Replica, collectionOf } from './replica.ts';
@@ -40,12 +40,32 @@ export const DEFAULT_IDLE_TIMEOUT_MS = 45_000;
 export const RECONNECT_BASE_MS = 1_000;
 /** The longest the engine waits between attempts. A tab left open overnight still comes back. */
 export const RECONNECT_MAX_MS = 30_000;
-/** How many refusals by the limiter in a row a read meets before the screen is told it failed. */
-const REFUSED_READ_TRIES = 6;
-/** The longest wait the server may name for a refused read the engine still asks again by itself. */
-const REFUSED_READ_LONGEST_WAIT_MS = 5_000;
+/** How many refusals by the limiter in a row a read or a write meets before its caller is told. */
+const REFUSED_TRIES = 6;
+/** The longest wait the server may name for a refusal the engine still asks again by itself. */
+const REFUSED_LONGEST_WAIT_MS = 5_000;
 /** The wait a refusal by the limiter names, at least a second: none named counts as one. */
 const refusedWait = (error: TransportError): number => Math.max(error.retryAfterMs ?? 0, 1_000);
+/**
+ * The wait, before its spread, after which a refusal is asked again - or nothing: a longer wait is
+ * the caller's to say, and so is the sixth refusal in a row.
+ */
+const askAgainAfter = (error: TransportError, refusals: number): number | undefined => {
+  const named = refusedWait(error);
+  return named > REFUSED_LONGEST_WAIT_MS || refusals >= REFUSED_TRIES ? undefined : named;
+};
+/** The limiter's levels that count a signed-in caller: its token, its workspace's ceiling, its workspace. */
+const SIGNED_IN_LEVELS: ReadonlySet<string> = new Set(['credential', 'token', 'tenant']);
+/**
+ * A write the rate limiter refused on a signed-in caller's budget. The limiter answers before
+ * anything reads or stores the request, the idempotency guard included, so it never ran and may be
+ * sent again unchanged (RFC 9110 §9.2.2, offline-sync.md §1). A use case's own 429 carries its own
+ * code; a request without a bearer - a sign-in, a public form - spends the address's budget against
+ * guessing, which is not asked again.
+ */
+const refusedByLimiter = (cause: unknown, bearer: string | undefined): cause is TransportError =>
+  cause instanceof TransportError && cause.status === 429 && cause.detailCode === 'access.rate_limit_exceeded' &&
+  bearer !== undefined && SIGNED_IN_LEVELS.has(cause.params?.['level'] ?? '');
 /** The server's code for a stream refused at a cap: the server is up and busy. */
 const STREAM_REFUSED = 'sync.stream_unavailable';
 /** Why the stream is not attached, where it is known: refused at the server's cap. */
@@ -229,7 +249,8 @@ export interface MutateOptions {
    * The call is a read sent as a `POST` - a search, a preview, an evaluation: it changes nothing,
    * so it is never queued and makes nothing stale, and a refusal by the limiter (`429`) is asked
    * again by the rule of a read while the caller awaits it and its `signal` has not stopped it.
-   * Never set on a call that changes anything: a write is not repeated behind the person's back.
+   * Never set on a call that changes anything: a write is sent again after the limiter's own
+   * refusal only, never after a 429 a use case answered.
    * Taken on a `POST` only; any other method with it is refused before it is sent.
    */
   readonly read?: boolean;
@@ -453,6 +474,8 @@ export class SyncEngine {
   #queue: Queue | undefined;
   /** Whether the last call reached the server: the other half of offline-sync.md §1's write rule. */
   #reachable = true;
+  /** Settles once every direct write held behind a limiter's refusal is answered or thrown. */
+  #writesHeld: Promise<void> | undefined;
   /** The push in flight, so that a second trigger joins it rather than racing it. */
   #pushing: Promise<void> | undefined;
   /** What the queue's subscribers were last told, and who they are. */
@@ -690,7 +713,7 @@ export class SyncEngine {
    *
    * `idempotencyKey` is passed through rather than minted here, because it belongs to the
    * *intent* - a retry of the same intent is the same key, and only the caller knows where one
-   * intent ends. `ifMatch` is the version the caller read, and a stale one comes back as
+   * intent ends. A direct write the limiter refused is sent again under it by `#write`. `ifMatch` is the version the caller read, and a stale one comes back as
    * `version_conflict` (ADR-0025), which `TransportError.isVersionConflict` answers.
    */
   async mutate<T>(
@@ -700,8 +723,8 @@ export class SyncEngine {
     options: MutateOptions = {},
   ): Promise<T> {
     if (options.read) {
-      // A PATCH, PUT or DELETE changes something by its method: asked again, it would be a write
-      // repeated behind the person's back.
+      // A PATCH, PUT or DELETE changes something by its method: taken as a read, it would be asked
+      // again after a 429 a use case answered.
       if (method !== 'POST') throw new TypeError(`read: true is taken on a POST only, not on a ${method}`);
       return this.#ask<T>(path, body, options);
     }
@@ -718,10 +741,7 @@ export class SyncEngine {
       }
     }
     try {
-      const answer = await this.#attempt(
-        () => this.#transport.send<T>(method, path, body, this.#options(options)),
-        options.signal,
-      );
+      const answer = await this.#write<T>(method, path, body, options);
       this.#invalidate(options.invalidates);
       return answer.body;
     } catch (cause) {
@@ -740,26 +760,87 @@ export class SyncEngine {
    * in for the screen until its `signal` stops it.
    */
   async #ask<T>(path: string, body: unknown, options: MutateOptions): Promise<T> {
+    const answer = await this.#sendWhileRefused(
+      () => this.#transport.send<T>('POST', path, body, this.#options(options)),
+      (cause) => cause instanceof TransportError && cause.status === 429,
+      options.signal,
+    );
+    return answer.body;
+  }
+
+  /**
+   * A direct write, sent again unchanged - its body, key and `If-Match` - after the limiter's own
+   * refusal by the rule of a read. While it waits, a direct write made after it waits for it to be
+   * answered or thrown, so changes reach the server in the order they were made. A write already on
+   * its way when an earlier one is refused is not held back: it left within one round trip of the
+   * other, and a caller whose writes depend on each other awaits the first.
+   */
+  async #write<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body: unknown, options: MutateOptions): Promise<Response<T>> {
+    let answered = () => {};
+    const own = new Promise<void>((resolve) => { answered = resolve; });
+    let isHeld = false;
+    // Later writes wait for this one and for every write held before it, even when this one's caller
+    // stopped it before its turn.
+    const hold = () => {
+      isHeld = true;
+      const before = this.#writesHeld;
+      const turn = before ? before.then(() => own) : own;
+      this.#writesHeld = turn;
+      void turn.then(() => {
+        if (this.#writesHeld === turn) this.#writesHeld = undefined;
+      });
+    };
+    const before = this.#writesHeld;
+    if (before) hold();
+    try {
+      if (before) await this.#untilStopped(() => before, options.signal);
+      let bearer: string | undefined;
+      return await this.#sendWhileRefused(
+        () => {
+          const sent = this.#options(options);
+          bearer = sent.token;
+          return this.#transport.send<T>(method, path, body, sent);
+        },
+        (cause) => refusedByLimiter(cause, bearer),
+        options.signal,
+        () => { if (!isHeld) hold(); },
+      );
+    } finally {
+      answered();
+    }
+  }
+
+  /**
+   * Sends a request and, after a refusal `again` names, sends it again while its caller awaits it:
+   * after the wait the server names, at least a second, spread up to twice that, and up to six
+   * refusals in a row; a longer wait or the sixth refusal is thrown. `refused` is told before each wait.
+   */
+  async #sendWhileRefused<T>(
+    send: () => Promise<Response<T>>,
+    again: (cause: unknown) => boolean,
+    signal: AbortSignal | undefined,
+    refused?: () => void,
+  ): Promise<Response<T>> {
     for (let refusals = 1; ; refusals += 1) {
       try {
-        const answer = await this.#attempt(() => this.#transport.send<T>('POST', path, body, this.#options(options)), options.signal);
-        return answer.body;
+        return await this.#attempt(send, signal);
       } catch (cause) {
-        if (!(cause instanceof TransportError) || cause.status !== 429 || options.signal?.aborted) throw cause;
-        const named = refusedWait(cause);
-        if (named > REFUSED_READ_LONGEST_WAIT_MS || refusals >= REFUSED_READ_TRIES) throw cause;
-        await this.#waitUnlessStopped(named * (1 + this.#random()), options.signal);
+        if (!again(cause) || signal?.aborted) throw cause;
+        const named = askAgainAfter(cause as TransportError, refusals);
+        if (named === undefined) throw cause;
+        refused?.();
+        await this.#untilStopped(() => this.#wait(named * (1 + this.#random())), signal);
       }
     }
   }
 
   /**
-   * The wait before a declared read is asked again, ended at once by its caller's `signal` with the
-   * failure a stopped request has (`timeout`): the injected `wait` does not know the signal.
+   * Waits for what `settles` answers, ended at once by the caller's `signal` with the failure a
+   * stopped request has (`timeout`): the injected `wait` does not know the signal.
    */
-  async #waitUnlessStopped(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  async #untilStopped(settles: () => Promise<void>, signal: AbortSignal | undefined): Promise<void> {
     const failure = () => new TransportError('timeout', { cause: signal?.reason });
-    if (!signal) return this.#wait(ms);
+    if (!signal) return settles();
     if (signal.aborted) throw failure();
     let stop = () => {};
     const stopped = new Promise<never>((_, reject) => {
@@ -767,7 +848,7 @@ export class SyncEngine {
       signal.addEventListener('abort', stop, { once: true });
     });
     try {
-      await Promise.race([this.#wait(ms), stopped]);
+      await Promise.race([settles(), stopped]);
     } finally {
       signal.removeEventListener('abort', stop);
     }
@@ -1767,12 +1848,11 @@ export class SyncEngine {
    * and only while a screen listens or a `refresh` awaits it - before and after the wait. Nothing is published meanwhile,
    * so the screen keeps `loading` or its data. A longer wait is the screen's to say, so the read
    * fails at once with it, listened to or not. A screen that closed during the wait leaves the read
-   * `unheard`; any other refusal nobody listens to is `unshown`. A write is never repeated behind
-   * the person's back.
+   * `unheard`; any other refusal nobody listens to is `unshown`.
    */
   async #asksAgain<T>(error: TransportError, entry: ResourceEntry<T>, refusals: number): Promise<'asked' | 'unheard' | 'unshown' | 'no'> {
-    const named = refusedWait(error);
-    if (named > REFUSED_READ_LONGEST_WAIT_MS || refusals >= REFUSED_READ_TRIES) return 'no';
+    const named = askAgainAfter(error, refusals);
+    if (named === undefined) return 'no';
     const listened = () => entry.listeners.size > 0 || (entry.awaited ?? 0) > 0;
     if (!listened()) return 'unshown';
     await this.#wait(named * (1 + this.#random()));
