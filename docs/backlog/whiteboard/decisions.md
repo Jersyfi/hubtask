@@ -1845,9 +1845,13 @@ are: the clipboard, the package, the CSV and *Task from it*.
 nothing; it says the PNG's sentence once the picture is on the clipboard. Every picture's
 sentence is raised once the picture is made, not before it is drawn. The SVG's sentence reads
 "Covered notes of others show without their words, and the file's whiteboard copy leaves them out.
-Export again after Reveal to include them." `whiteboardsession` asserts the SVG's; the copy's
-sentence is not walked: a copy in that walk's session of three windows never reached the
-clipboard, and why was not established.
+Export again after Reveal to include them." `whiteboardsession` asserts the SVG's;
+`whiteboardexport` walks the copy's: with another person's covered note the sentence follows the
+copy and the PNG is on the clipboard, and with one's own nothing is said. The note above was wrong
+to say the copy never reached the clipboard: it does, and the sentence, a plain message, replaces
+"The picture is on the clipboard." on the screen, as a plain message replaces the plain ones before
+it (`frame/toasts.ts`); the announcer says both. *Open:* a sighted person then reads no
+confirmation of the copy itself.
 
 ## D-25 The author cannot see that their own notes are covered for the others
 

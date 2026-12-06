@@ -11,8 +11,9 @@
 // holds the native document and the files' bytes under their hashes, and the SVG the board it was
 // drawn from (what checks 10 and 11 need from the screen; the server's reading back,
 // convertWhiteboardFile, is a later stage and not walked here); the notes as values come from the
-// native export, after the drawing is saved; copy as picture puts a PNG on the clipboard; a bold
-// run is drawn in the board's own face, and without it the picture is saved and says so.
+// native export, after the drawing is saved; copy as picture puts a PNG on the clipboard and says
+// when another person's covered note shows without its words (D-24); a bold run is drawn in the
+// board's own face, and without it the picture is saved and says so.
 // Mouse; Chromium.
 
 import { test } from 'node:test';
@@ -482,6 +483,37 @@ test('chromium: copy as picture puts the board as a PNG on the clipboard and cha
   });
   assert.deepEqual(copied, { types: ['image/png'], width: 964, height: 664 });
   assert.deepEqual(failures, []);
+});
+
+test('chromium: copy as picture says that another person\'s covered note shows without its words, and says nothing of one\'s own (D-24)', async (t) => {
+  const browser = await sharedChromium(t);
+  const covered = (by) => ({ id: 'nc', kind: 'STICKY', x: 520, y: 400, width: 200, height: 160, text: 'Geheim', color_token: 'green', covered_by: by });
+  const sentence = 'Covered notes of others show without their words. Export again after Reveal to include them.';
+  const copy = async (by) => {
+    const opened = await open(browser, { elements: [...ELEMENTS, covered(by)] });
+    await opened.context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
+    const pane = await openPane(opened.page);
+    await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+    await pane.getByRole('button', { name: 'Copy as picture' }).click();
+    return opened;
+  };
+
+  // Another person's note: the sentence follows the copy, and stands in the place of "The picture
+  // is on the clipboard.", as a plain message replaces the plain one before it.
+  const other = await copy(OTHER.id);
+  t.after(() => other.context.close());
+  await other.page.getByText(sentence).first().waitFor();
+  const types = await other.page.evaluate(async () => (await navigator.clipboard.read())[0].types);
+  assert.deepEqual(types, ['image/png'], 'the picture is not on the clipboard');
+  assert.deepEqual(other.failures, []);
+
+  // One's own covered note shows its words to oneself: the copy says nothing of it.
+  const own = await copy(ACCOUNT.id);
+  t.after(() => own.context.close());
+  await own.page.getByText('The picture is on the clipboard.').first().waitFor();
+  // Both would be raised in the same turn, once the clipboard took the picture.
+  assert.equal(await own.page.getByText(sentence).count(), 0, 'one\'s own covered note was said to show without its words');
+  assert.deepEqual(own.failures, []);
 });
 
 test('chromium: a bold run inside words keeps the board\'s own bold face in the export, wherever it is opened', async (t) => {
