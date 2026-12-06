@@ -9,13 +9,14 @@
 // requests of its load counted: each stays at or below that depth (decisions.md D-40). In a
 // workspace of 40 hubs a first load sends more than the depth; answered by a bucket of that depth
 // that refills 10 a second, the reads it refuses are asked again after `Retry-After` and each
-// screen completes without the person doing anything.
+// screen completes without the person doing anything. A board whose cards' first read is refused
+// draws them once it is asked again, without a word of the refusal.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { sharedChromium } from './browser.mjs';
-import { ACCOUNT, ALL, COLLECTIONS, ENTRIES, HUBS, PD, PD_BOARDS, PD_PAGES, WEB, hub, served, stubFor } from './kompassstub.mjs';
+import { ACCOUNT, ALL, COLLECTIONS, ENTRIES, HUBS, PD, PD_BOARDS, PD_PAGES, WEB, boardRead, hub, served, stubFor } from './kompassstub.mjs';
 
 test.after(() => served.close());
 
@@ -43,13 +44,16 @@ function limiter() {
       tokens -= 1;
       return false;
     }
-    await route.fulfill({
-      status: 429, contentType: 'application/problem+json', headers: { 'Retry-After': '1' },
-      json: { type: 'about:blank', title: 'rate_limited', status: 429, code: 'rate_limited', detail_code: 'access.rate_limit_exceeded', params: { level: 'credential' }, request_id: 'e2e-limited' },
-    });
+    await tooMany(route);
     return true;
   };
 }
+
+/** The limiter's refusal as `RateLimit.go` answers it. */
+const tooMany = (route) => route.fulfill({
+  status: 429, contentType: 'application/problem+json', headers: { 'Retry-After': '1' },
+  json: { type: 'about:blank', title: 'rate_limited', status: 429, code: 'rate_limited', detail_code: 'access.rate_limit_exceeded', params: { level: 'credential' }, request_id: 'e2e-limited' },
+});
 
 /** The server's answer to a new live document: sync step 2 with an empty update, then its step 1. */
 const EMPTY_DOCUMENT = Buffer.from([0, 1, 2, 0, 0]);
@@ -69,10 +73,10 @@ const SCREENS = [
  * through a token's limiter where `limited` asks for one. Each read the limiter refused is awaited
  * until it was asked again and answered.
  */
-async function load(browser, screen, { hubs = 30, limited = false } = {}) {
+async function load(browser, screen, { hubs = 30, limited = false, refuses: refusing, extra: more } = {}) {
   const HUB_LIST = hubsOf(hubs);
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const refuses = limited ? limiter() : async () => false;
+  const refuses = refusing ?? (limited ? limiter() : async () => false);
   /** Each request the limiter refused, by method and address, until the same is answered. */
   const waiting = new Set();
   const refused = [];
@@ -81,6 +85,7 @@ async function load(browser, screen, { hubs = 30, limited = false } = {}) {
     // The hubs are `hubs`, in the hub list and in the replica, beside the navigation workspace's
     // collections.
     extra: async (route, request, url) => {
+      if (more && (await more(route, request, url))) return true;
       if (url.pathname.endsWith('/api/v1/containers') && url.searchParams.get('type') === 'HUB') {
         await route.fulfill({ json: { data: HUB_LIST, page: { next_cursor: null, has_more: false } } });
         return true;
@@ -130,8 +135,10 @@ async function load(browser, screen, { hubs = 30, limited = false } = {}) {
   await page.waitForLoadState('networkidle');
   const counted = [...signedIn];
   const refusal = await page.getByText(/Too many requests/).count();
+  const cardsFailed = await page.getByText(/cards could not be read/).count();
+  const cardDrawn = (await screen.ready(page).count()) > 0;
   await context.close();
-  return { counted, failures, refused, unanswered: [...waiting.keys()], refusal };
+  return { counted, failures, refused, unanswered: [...waiting.keys()], refusal, cardsFailed, cardDrawn };
 }
 
 for (const screen of SCREENS) {
@@ -154,3 +161,40 @@ for (const screen of SCREENS) {
     if (screen.name === 'home') assert.ok(refused.length > 0, `home sent ${counted.length} and none was refused: the walk proves nothing`);
   });
 }
+
+test('chromium: a board whose cards\' first read is refused draws the cards once it is asked again, and shows no refusal', async (t) => {
+  const BOARD = PD_BOARDS[1];
+  const PAGE = PD_PAGES[0];
+  const card = { id: 'c1', kind: 'CARD', x: 80, y: 300, width: 260, height: 52, target: { kind: 'PAGE', id: PAGE.id } };
+  let resolves = 0;
+  const { failures, refused, unanswered, refusal, cardDrawn, cardsFailed } = await load(await sharedChromium(t), {
+    name: 'a board with a card',
+    path: `/whiteboards/${BOARD.id}`,
+    // The card's drawn title: SVG text has no role.
+    ready: (page) => page.getByRole('application').locator('text', { hasText: PAGE.title }),
+  }, {
+    // The first `references:resolve` is refused, as a bucket emptied by the load before it would.
+    refuses: async (route) => {
+      if (!route.request().url().endsWith('/references:resolve') || (resolves += 1) > 1) return false;
+      await tooMany(route);
+      return true;
+    },
+    extra: async (route, request, url) => {
+      if (url.pathname.endsWith(`/whiteboards/${BOARD.id}`) && request.method() === 'GET') {
+        const read = boardRead(BOARD, true);
+        const elements = [...read.elements, card];
+        await route.fulfill({ json: { ...read, elements, element_count: elements.length, scene_bytes: JSON.stringify(elements).length } });
+        return true;
+      }
+      if (!url.pathname.endsWith('/references:resolve')) return false;
+      await route.fulfill({ json: { data: [{ kind: 'PAGE', id: PAGE.id, anchor: null, available: true, title: PAGE.title, icon: null, hub_id: PD.id }] } });
+      return true;
+    },
+  });
+  assert.equal(refused.length, 1, 'the cards\' read was not refused: the walk proves nothing');
+  assert.deepEqual(unanswered, [], 'the refused read of the cards was not asked again');
+  assert.equal(cardDrawn, true, 'the card was not drawn with its page\'s title');
+  assert.equal(cardsFailed, 0, 'the board says the cards could not be read');
+  assert.equal(refusal, 0, 'the board shows the refusal');
+  assert.deepEqual(failures, []);
+});
