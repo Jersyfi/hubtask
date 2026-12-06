@@ -167,6 +167,7 @@ async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, h
     }
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: boardOf(elements, writable) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}/media`)) return route.fulfill({ json: { data: [], page: { next_cursor: null, has_more: false } } });
     if (at.endsWith(`/media/${FILE_RECORD.id}`)) {
       return route.fulfill({ json: { ...FILE_RECORD, download: { url: `${served.origin}/api/v1/e2e-content/${FILE_RECORD.id}`, method: 'GET', expires_at: '2099-01-01T00:00:00Z' } } });
     }
