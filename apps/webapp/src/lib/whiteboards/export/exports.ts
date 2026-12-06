@@ -270,7 +270,6 @@ async function picturesOf(store: BoardStore, choice: Choice): Promise<{ blob: Bl
     drawable(parts, choice.scale);
     const pictures = await pictureBytes(parts.flat());
     const fonts = await facesOf(parts.flat());
-    tellShown(store, parts.flat(), false);
     const pages: PdfPage[] = [];
     // One page per frame in the frames pane's order (§9.4), each at the chosen scale.
     for (const part of parts) {
@@ -278,18 +277,23 @@ async function picturesOf(store: BoardStore, choice: Choice): Promise<{ blob: Bl
       const canvas = await canvasOf(svg, true);
       pages.push({ jpeg: new Uint8Array(await (await blobOf(canvas, 'image/jpeg', 0.92)).arrayBuffer()), width: canvas.width, height: canvas.height, page: { width: canvas.width / choice.scale, height: canvas.height / choice.scale } });
     }
-    return { blob: new Blob([pdfOfPages(pages, title) as BlobPart], { type: 'application/pdf' }), name: boardFileName(title, 'pdf'), pictures, isFaceless: !fonts };
+    const blob = new Blob([pdfOfPages(pages, title) as BlobPart], { type: 'application/pdf' });
+    tellShown(store, parts.flat(), false);
+    return { blob, name: boardFileName(title, 'pdf'), pictures, isFaceless: !fonts };
   }
   const part = partOf(store, choice.what);
   // An SVG is not drawn on a canvas: it knows no such bound.
   if (choice.format !== 'svg') drawable([part], choice.scale);
   const pictures = await pictureBytes(part);
-  tellShown(store, part, choice.format === 'svg');
   if (choice.format === 'svg') {
     const fonts = await facesOf(part);
-    return { blob: new Blob([svgOf(store, part, choice, pictures, fonts, true)], { type: 'image/svg+xml' }), name: boardFileName(title, 'svg'), pictures, isFaceless: !fonts };
+    const blob = new Blob([svgOf(store, part, choice, pictures, fonts, true)], { type: 'image/svg+xml' });
+    tellShown(store, part, true);
+    return { blob, name: boardFileName(title, 'svg'), pictures, isFaceless: !fonts };
   }
-  return { ...(await pngOf(store, choice, pictures)), name: boardFileName(title, 'png'), pictures };
+  const png = await pngOf(store, choice, pictures);
+  tellShown(store, part, false);
+  return { ...png, name: boardFileName(title, 'png'), pictures };
 }
 
 /** The saved scene is what the server answers: a writer's drawing not yet saved is saved first (§9.5). */
@@ -478,6 +482,7 @@ export function copyPicture(store: BoardStore, choice: Choice, onLeft: (left: Le
   }
   navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(async () => {
     toast.show({ text: t('app.whiteboards.export_copied') });
+    tellShown(store, part, false);
     onLeft(said(store, await read, 'app.whiteboards.export_pictures_unread', (await drawn).isFaceless));
   }, refused);
 }

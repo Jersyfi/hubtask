@@ -16739,7 +16739,7 @@
   "app.whiteboards.covered_left_out_export": "Covered notes of others were left out. Export again after Reveal to include them.",
   "app.whiteboards.bring": "Everyone to me",
   "app.whiteboards.covered_shown_export": "Covered notes of others show without their words. Export again after Reveal to include them.",
-  "app.whiteboards.covered_shown_export_svg": "Covered notes of others show without their words and are left out of the whiteboard the file carries. Export again after Reveal to include them.",
+  "app.whiteboards.covered_shown_export_svg": "Covered notes of others show without their words, and the file's whiteboard copy leaves them out. Export again after Reveal to include them.",
   "app.whiteboards.bring_hint": "Everyone's whiteboard here follows yours. Whoever moves their own stops following.",
   "app.whiteboards.bring_act": "Bring everyone to me",
   "app.whiteboards.bring_done": "Everyone here now follows your whiteboard.",
