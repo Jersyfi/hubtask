@@ -121,11 +121,12 @@ test('a file the scanner holds is said held by its refusal; Try again converts i
 const transport = (status: number | undefined, kind: 'problem' | 'timeout' | 'offline' | 'malformed' = 'problem', detailCode?: string) =>
   new TransportError(kind, { status, detailCode });
 
-test('a failure passes when the engine says trying again can pass, the reading slot was busy or cut short, or the same request still runs', () => {
-  for (const error of [transport(429), transport(503), transport(500), transport(undefined, 'offline'), transport(undefined, 'timeout'), { detailCode: 'whiteboards.convert_busy' }, { detailCode: 'whiteboards.convert_timeout' }, transport(409, 'problem', 'idempotency.in_progress')]) {
+test('a failure passes when the engine says trying again can pass or the reading slot was busy or cut short; a key still in progress does not', () => {
+  for (const error of [transport(429), transport(503), transport(500), transport(undefined, 'offline'), transport(undefined, 'timeout'), { detailCode: 'whiteboards.convert_busy' }, { detailCode: 'whiteboards.convert_timeout' }]) {
     assert.equal(passes(error), true, JSON.stringify(error) + String((error as Error).message));
   }
-  for (const error of [transport(422, 'problem', 'whiteboards.convert_file_unsafe'), transport(403), transport(undefined, 'malformed'), new Error('thrown by the screen'), undefined]) {
+  // The flow repeats a confirmation under a fresh key, so its own repeat never meets one in progress.
+  for (const error of [transport(422, 'problem', 'whiteboards.convert_file_unsafe'), transport(403), transport(409, 'problem', 'idempotency.in_progress'), transport(undefined, 'malformed'), new Error('thrown by the screen'), undefined]) {
     assert.equal(passes(error), false, String((error as Error | undefined)?.message));
   }
 });
@@ -189,33 +190,22 @@ function confirmingHost(confirming: TransportError, again: (TransportError | 'RE
   return { ...hosted, keys, confirmed };
 }
 
-test('a confirmation that timed out while the server still reads the file is asked again under its key: said still running with Try again, then read; nothing sent twice', async () => {
-  const { host, asked, keys, confirmed } = confirmingHost(transport(undefined, 'timeout'), [transport(409, 'problem', 'idempotency.in_progress'), 'READY']);
+test('a confirmation that timed out is asked again by Try again alone, each time under a fresh key, then read; nothing sent twice', async () => {
+  const { host, asked, keys, confirmed } = confirmingHost(transport(undefined, 'timeout'), [transport(undefined, 'timeout'), 'READY']);
   const flow = new ImportFlow(host);
   flow.choose(file('flow.drawio'));
   await settled();
   assert.equal(flow.state.failure?.canRetry, true);
   flow.retry();
+  assert.equal(flow.state.phase, 'upload');
   await settled();
-  assert.equal(flow.state.step, 'failed', 'the confirmation still runs');
+  assert.equal(flow.state.step, 'failed');
   assert.equal(flow.state.failure?.canRetry, true);
   flow.retry();
   await settled();
   assert.equal(flow.state.step, 'preview');
   assert.deepEqual(asked, ['upload flow.drawio', 'confirm m1', 'confirm m1', 'convert m1'], 'no second staging and no bytes sent again');
-  assert.deepEqual(confirmed, [keys[0], keys[0]]);
-});
-
-test('a confirmation that timed out and finished is answered by Try again from its record, under its key; nothing sent twice', async () => {
-  const { host, asked, keys, confirmed } = confirmingHost(transport(undefined, 'timeout'), ['READY']);
-  const flow = new ImportFlow(host);
-  flow.choose(file('flow.drawio'));
-  await settled();
-  flow.retry();
-  await settled();
-  assert.equal(flow.state.step, 'preview');
-  assert.deepEqual(asked, ['upload flow.drawio', 'confirm m1', 'convert m1']);
-  assert.deepEqual(confirmed, [keys[0]]);
+  assert.equal(new Set([keys[0], ...confirmed]).size, 3, 'a confirmation was asked again under a key used before');
 });
 
 test('bytes that could not be sent are sent again by Try again under a new key, so an address past its window is not handed back', async () => {

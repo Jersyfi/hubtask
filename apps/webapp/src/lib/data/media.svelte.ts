@@ -326,9 +326,9 @@ class Media {
   }
 
   /**
-   * The third step alone, for bytes already sent. The upload's key: the idempotency record is per
-   * endpoint, and confirming is idempotent by state anyway — a second confirmation of a READY
-   * object answers with what is there.
+   * The third step alone, for bytes already sent. Under the upload's key or a new one alike:
+   * confirming is idempotent by the object's state — a second confirmation of a sealed object
+   * answers with what is there, and two at once seal it once.
    */
   async confirm(mediaId: string, options: Pick<UploadOptions, 'idempotencyKey' | 'invalidates'>): Promise<MediaObject> {
     const sealed = await engine.mutate<MediaObject>(

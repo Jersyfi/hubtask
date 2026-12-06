@@ -61,12 +61,8 @@ export interface Failure {
 /** Whether a refusal is of values past a table's bounds, which one note per row reads (`specification.md` §6.4.8). */
 export const isTableTooLarge = (error: unknown) => (error as { detailCode?: string } | undefined)?.detailCode === 'whiteboards.convert_table_too_large';
 
-/**
- * The refusals that pass besides the engine's own: a busy server, a reading cut short, and a
- * repeat refused while the first request under its key still runs (a confirmation the server is
- * still reading).
- */
-const PASSING = new Set(['whiteboards.convert_busy', 'whiteboards.convert_timeout', 'idempotency.in_progress']);
+/** The refusals that pass besides the engine's own: a busy server and a reading cut short. */
+const PASSING = new Set(['whiteboards.convert_busy', 'whiteboards.convert_timeout']);
 
 /**
  * Whether trying again can pass: the engine's own answer (`TransportError.isRetryable`: the
@@ -171,7 +167,7 @@ export interface FlowHost {
    * key: a staging sent again under it is answered from its record, with no second object.
    */
   upload(file: File, key: string, signal: AbortSignal, progress: (sent: number, total: number) => void, passed: (step: UploadStep, mediaId: string) => void): Promise<Uploaded>;
-  /** The confirmation of bytes already sent, asked again under the upload's key. */
+  /** The confirmation of bytes already sent, asked again under a key of its own. */
   confirm(mediaId: string, key: string): Promise<Uploaded>;
   convert(mediaId: string, valuesAs: ValuesAs | undefined, signal: AbortSignal): Promise<WhiteboardConversion>;
   /** Pictures and a PDF handed to the board's placing. */
@@ -208,7 +204,10 @@ export class ImportFlow {
   readonly state: FlowState;
   readonly #host: FlowHost;
   #upload: Uploaded | undefined;
-  /** The chosen file's upload key, new with each file chosen and with bytes sent again. */
+  /**
+   * The chosen file's upload key, new with each file chosen, with bytes sent again and with a
+   * confirmation asked again.
+   */
   #key = '';
   /** How far the upload under `#key` came, where a step was done. */
   #passed: { step: UploadStep; mediaId: string } | undefined;
@@ -291,16 +290,15 @@ export class ImportFlow {
    * *Try again* takes up the upload where it failed. A staging refused is sent again under its key,
    * which the server answers from its record if it ran. Bytes not accepted are sent again from a
    * new staging under a new key: the record would hand back the first address, which lives 15
-   * minutes. Bytes accepted are confirmed again under the key, so nothing is sent twice: a
-   * confirmation that finished is answered from its record, one still running is refused as in
-   * progress, which passes. A busy server's or a held file's conversion is asked again alone.
+   * minutes. Bytes accepted are only confirmed again, under a new key: the confirmation holds by
+   * the object's state, answering a sealed object as it is, while the key's record would refuse a
+   * repeat as in progress for as long as it keeps a request whose process died. A busy server's
+   * or a held file's conversion is asked again alone.
    */
   retry(): void {
     if (!this.state.file) return;
-    if (!this.#upload && this.#passed?.step === 'staged') {
-      this.#key = crypto.randomUUID();
-      this.#passed = undefined;
-    }
+    if (!this.#upload && this.#passed) this.#key = crypto.randomUUID();
+    if (!this.#upload && this.#passed?.step === 'staged') this.#passed = undefined;
     this.#set({ step: 'converting', phase: this.#upload ? 'read' : 'upload', failure: undefined });
     void this.#go();
   }

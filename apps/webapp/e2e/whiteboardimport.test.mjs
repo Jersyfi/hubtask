@@ -9,7 +9,7 @@
 // step one undo takes back, the report kept in the pane; a picture and a PDF leave for the board's
 // own placing; values read again as one note per row; a busy server said with Try again, which
 // reads the upload again without sending its bytes; a confirmation the limiter refused said with
-// Try again, which asks the confirmation again under its key without staging or sending again; a
+// Try again, which asks the confirmation again under a new key without staging or sending again; a
 // refusal said in the board's words; a file past the open board's room offers no *Bring in* and is
 // made a new board; a file past what any board holds is refused with its numbers as the reader
 // writes them; a reader is offered no *Import …*. A picture the file carried is placed before the
