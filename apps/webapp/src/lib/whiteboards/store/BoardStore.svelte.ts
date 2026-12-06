@@ -62,6 +62,7 @@ import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
+import { wordsLeft } from '../editgone.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
@@ -212,6 +213,8 @@ export class BoardStore {
   /** The object whose words stand in the editing field, and the words as typed so far. */
   editing = $state<string | undefined>(undefined);
   draft = $state('');
+  /** The object written in, as it was when its field opened: offered back with the field's words if it leaves the board (D-28). */
+  #editedKept: Element | undefined;
   /**
    * With `editing` a table: the cell whose words stand in the field (§7.3), by its row's and its
    * column's ids, so a row another person puts in or takes out meanwhile moves it with its words.
@@ -780,6 +783,7 @@ export class BoardStore {
     this.version += 1;
     this.#placesToIds();
     if (this.editingRef || this.tableMenu) this.#keepCells();
+    if (this.editing && !this.editingRef && !this.model.get(this.editing)) this.#editingGone();
     this.makers = new Map(scene.elements.flatMap((e) => {
       const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
       return by ? [[e.id, by] as const] : [];
@@ -1667,6 +1671,7 @@ export class BoardStore {
     if (e.kind === 'TABLE') { this.chooseCell(e.id, { row: 0, col: 0 }); return; }
     this.editing = id;
     this.draft = e.text ?? '';
+    this.#editedKept = { ...e };
   }
 
   /**
@@ -1678,6 +1683,7 @@ export class BoardStore {
     const cell = this.editingRef;
     this.editing = undefined;
     this.editingRef = undefined;
+    this.#editedKept = undefined;
     const e = id ? this.wordedNow(id) : undefined;
     if (!e) return;
     if (e.kind === 'TABLE') { if (cell) this.#commitCell(e, cell); return; }
@@ -1712,6 +1718,27 @@ export class BoardStore {
     if (!this.#drawn.fit(needs)) return;
     this.elements = this.#drawn.elements;
     this.version += 1;
+  }
+
+  /**
+   * The object written in left the board - a version brought back, another person's removal: its
+   * field closes, and words that differ from what it stored are offered back (D-28, P-03).
+   */
+  #editingGone(): void {
+    const offered = wordsLeft({ kept: this.#editedKept, draft: this.draft, isThere: false, newId: elementId });
+    this.editing = undefined;
+    this.#editedKept = undefined;
+    if (!offered) return;
+    toast.show({ text: t('app.whiteboards.editing_gone'), tone: 'warning', action: { label: t('app.whiteboards.editing_put_back'), run: () => this.#putBack(offered) } });
+  }
+
+  /** The object offered back, put as one step and chosen. */
+  #putBack(e: Element): void {
+    if (this.isConnecting) return;
+    let put = false;
+    this.#step(() => { put = this.model.add(e, handing(), this.isPrivate); });
+    if (!put) { toast.show({ text: this.fullText(), tone: 'danger' }); return; }
+    this.choose([e.id]);
   }
 
   /** The object as drawn, or a writer's just put, which the next frame draws: its field opens at once. */

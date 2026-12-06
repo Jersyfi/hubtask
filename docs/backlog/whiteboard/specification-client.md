@@ -928,6 +928,11 @@ width; the height follows the layout.
 * **IME:** no key above acts while `event.isComposing` or the editor's view is composing; blur
   during composition waits for `compositionend` before it commits.
 * **An emoji alone** from *Insert* puts a TEXT at size 48 with that character.
+* **An object that leaves the board while its field is open** - a version brought back, another
+  person's removal - closes the field; where its words differ from what the object stored, a
+  warning says "The object you were writing in is no longer on the board." with *Put back*, which
+  puts the object as it was with those words under a fresh id, as one step (D-28,
+  `editgone.ts`).
 
 ### 4.6 The export draws the same lines
 

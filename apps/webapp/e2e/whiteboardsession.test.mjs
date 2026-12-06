@@ -1060,3 +1060,27 @@ test('chromium: a reader with no writer here reads how many voted, never "0 of 0
   assert.equal(await sessionBar(reader).getByText(/of\s0/u).count(), 0, 'the reader reads a total of nobody');
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
+
+test('chromium: words typed into a note another person removes meanwhile are offered back, and put back with them (D-28)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
+  t.after(() => close(people));
+  const [remover, writer] = people.map(({ page }) => page);
+  // The writer opens the note's field and types; the words are in the field alone until it closes.
+  await chooseNote(writer, 's2');
+  await writer.keyboard.press('Enter');
+  await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await writer.keyboard.press('End');
+  await writer.keyboard.type(' before Friday');
+  // The other person takes the note off the board.
+  await chooseNote(remover, 's2');
+  await remover.keyboard.press('Delete');
+  await writer.getByRole('application').locator('g.object[data-id=s2]').waitFor({ state: 'detached', timeout: 10_000 });
+  const told = writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' });
+  await told.waitFor({ timeout: 5_000 });
+  assert.equal(await writer.getByRole('textbox', { name: 'Words' }).count(), 0, 'the field stays open on nothing');
+  await told.getByRole('button', { name: 'Put back' }).click();
+  await writer.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 5_000 });
+  await remover.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 10_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
