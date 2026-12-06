@@ -40,11 +40,11 @@ const stop = engine.subscribe<Account>({ path: '/accounts/me' }, (state) => {
 * **A read sent as a `POST`** goes through `mutate` with `read: true` - in the web app the
   searches, a query line's count, an entry form's evaluation, the previews of a structure, a policy,
   a workflow's publishing and the workflow scheme, a step tried and the instance settings' plan,
-  and no request to the AI provider. It is never queued, makes nothing stale, and a `429` is asked
-  again by the same rule while its caller awaits it and its `signal` has not stopped it; the sixth
-  refusal or a longer wait is thrown. Nothing else sent through `mutate` is ever repeated: a write
-  is not asked again behind the person's back. `SyncEngineOptions.wait` and `random` let a test
-  hold the wait.
+  and no request to the AI provider. Another method with `read: true` is refused before it is
+  sent. Such a read is never queued, makes nothing stale, and a `429` is asked again by the same
+  rule while its caller awaits it and its `signal` has not stopped it; the sixth refusal or a
+  longer wait is thrown. Nothing else sent through `mutate` is ever repeated: a write is not asked
+  again behind the person's back. `SyncEngineOptions.wait` and `random` let a test hold the wait.
 * **`If-Match`.** The engine holds the `ETag` each read carried and hands it to the caller as
   `state.etag`; the caller passes it back through `mutate`'s `ifMatch`. It is not applied behind
   the caller's back, because a write's path and a read's path are only usually the same. A stale

@@ -842,6 +842,16 @@ test('a declared read refused with a wait longer than the engine\'s fails at onc
   assert.equal(transport.calls.length, 1);
 });
 
+test('only a POST is taken as a declared read: any other method is refused before it is sent', async () => {
+  const transport = new FakeTransport().answer(SEARCH, { data: [] });
+  const engine = new SyncEngine({ transport, wait: async () => {}, random: () => 0 });
+
+  for (const method of ['PATCH', 'PUT', 'DELETE'] as const) {
+    await assert.rejects(engine.mutate(method, SEARCH, {}, { read: true }), TypeError, method);
+  }
+  assert.equal(transport.calls.length, 0);
+});
+
 test('a declared read refused with a 503 is thrown at once, with no wait', async () => {
   const unavailable = new TransportError('problem', { status: 503, code: 'route.unavailable' });
   const transport = new FakeTransport().answerEach(SEARCH, [unavailable, { data: [] }]);

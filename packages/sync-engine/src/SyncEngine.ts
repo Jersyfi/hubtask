@@ -230,6 +230,7 @@ export interface MutateOptions {
    * so it is never queued and makes nothing stale, and a refusal by the limiter (`429`) is asked
    * again by the rule of a read while the caller awaits it and its `signal` has not stopped it.
    * Never set on a call that changes anything: a write is not repeated behind the person's back.
+   * Taken on a `POST` only; any other method with it is refused before it is sent.
    */
   readonly read?: boolean;
 }
@@ -698,7 +699,12 @@ export class SyncEngine {
     body: unknown,
     options: MutateOptions = {},
   ): Promise<T> {
-    if (options.read) return this.#ask<T>(method, path, body, options);
+    if (options.read) {
+      // A PATCH, PUT or DELETE changes something by its method: asked again, it would be a write
+      // repeated behind the person's back.
+      if (method !== 'POST') throw new TypeError(`read: true is taken on a POST only, not on a ${method}`);
+      return this.#ask<T>(path, body, options);
+    }
     // offline-sync.md §1: direct while the queue is empty and the last call reached the server, queued
     // otherwise - and a direct write that fails to reach the server is queued too, where the
     // application knows how. Order is what decides it: a write made behind a queued one has to
@@ -733,10 +739,10 @@ export class SyncEngine {
    * after the limiter's refusal by the rule `#asksAgain` keeps for a resource, its caller standing
    * in for the screen until its `signal` stops it.
    */
-  async #ask<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body: unknown, options: MutateOptions): Promise<T> {
+  async #ask<T>(path: string, body: unknown, options: MutateOptions): Promise<T> {
     for (let refusals = 1; ; refusals += 1) {
       try {
-        const answer = await this.#attempt(() => this.#transport.send<T>(method, path, body, this.#options(options)), options.signal);
+        const answer = await this.#attempt(() => this.#transport.send<T>('POST', path, body, this.#options(options)), options.signal);
         return answer.body;
       } catch (cause) {
         if (!(cause instanceof TransportError) || cause.status !== 429 || options.signal?.aborted) throw cause;
