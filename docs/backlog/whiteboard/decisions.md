@@ -2839,8 +2839,11 @@ other refusal nobody listens to is published at once and left for the next scree
 `refresh()` whose caller paces itself, and a read whose screen closed while it was on its way. A
 `refresh()` its caller awaits listens as a screen does (J2's fourth fix round, below). A longer
 wait or a sixth refusal is published for the next screen too, which shows it and does not ask by
-itself. The board's own list and media reads (`media.svelte.ts`, D-01), which pace themselves,
-pass `paced` and are unchanged. Only a 429 waits for that question; any other failure is published in the same turn,
+itself. Callers that ask a refusal again on a schedule of their own pass `paced`, so a refusal
+reaches them at once, as before J2: the board's own list and media reads (`media.svelte.ts`, D-01), the job watcher's poll
+(`jobs.svelte.ts`), a follow's read of its job (`suggestions.ts`) and the batch read of account
+names (`accounts.svelte.ts`, asked again by `accountbatch.ts`). Every other `refresh` caller was
+read for a retry, a poll or a backoff of its own, and has none. Only a 429 waits for that question; any other failure is published in the same turn,
 as before J2. The message says "in a moment" for a wait under a minute, the true
 time from a minute on. The walk `pageload` gains six walks at 40 hubs: each screen's first load is
 answered through a bucket of the token's depth that refills ten a second and answers a refusal as

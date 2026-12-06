@@ -115,7 +115,8 @@ class Accounts {
   readonly #batch = new ResolveBatch<AccountSummary>({
     read: async (ids) => {
       if (!this.#batchMissing) {
-        const state = await engine.refresh<{ data: AccountSummary[] }>({ path: '/accounts:resolve', body: { ids } });
+        // Paced: the batch asks a refusal again itself, after its `Retry-After`.
+        const state = await engine.refresh<{ data: AccountSummary[] }>({ path: '/accounts:resolve', body: { ids } }, { paced: true });
         if (state.status === 'ready') return state.data.data ?? [];
         if (state.status !== 'failed' || state.error.status !== 404) throw state.status === 'failed' ? state.error : new Error('accounts not resolved');
         // A server older than the batch read, during a rolling update: one read per name, as before.

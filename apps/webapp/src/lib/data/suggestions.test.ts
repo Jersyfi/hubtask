@@ -460,6 +460,21 @@ test('a job this reader may not see leaves the follow to the listing', async () 
   assert.equal(hidden.reads.filter((path) => path === `/jobs/${JOB}`).length, 1, 'the job is not asked again');
 });
 
+test('a job read the limiter refused is asked again at the follow\'s own pace, not first by the engine', async () => {
+  const transport = new ListingTransport([page()]).refuse(
+    `/jobs/${JOB}`,
+    new TransportError('problem', { status: 429, code: 'rate_limited', retryAfterMs: 1_000 }),
+  );
+  const waits: number[] = [];
+  const engine = new SyncEngine({ transport, random: () => 0, wait: async (ms) => void waits.push(ms) });
+
+  const outcome = await followArrival(engine, ITEM, ASKED, noWait, rounds(3), 'WORK_ITEM', JOB);
+
+  assert.equal(outcome, 'left');
+  assert.deepEqual(waits, [], 'the engine waited before the follow');
+  assert.ok(transport.reads.filter((path) => path === `/jobs/${JOB}`).length <= 3, 'the engine asked again within a round');
+});
+
 test('a screen that was left stops the follow between two reads', async () => {
   const transport = new ListingTransport([page()]);
   const outcome = await followArrival(new SyncEngine({ transport }), ITEM, ASKED, noWait, rounds(3));
