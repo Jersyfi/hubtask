@@ -288,6 +288,13 @@ test('a rate limit says what it guards and when to try again', () => {
   assert.ok(bare.message.includes(messages.t('app.retry_soon')), bare.message);
   assert.ok(!bare.message.includes('{'), bare.message);
 
+  // A wait of a second is not "in 1 minute": under a minute the sentence says soon.
+  const brief = renderProblem(
+    new TransportError('problem', { status: 429, code: 'rate_limited', detailCode: 'access.rate_limit_exceeded', params: { level: 'credential' }, retryAfterMs: 1_000 }),
+    messages,
+  );
+  assert.ok(brief.message.includes(`Try again ${messages.t('app.retry_soon')}.`), brief.message);
+
   // A numeric level - an approval's step - is not a limit and stays a number.
   const step = renderProblem(
     new TransportError('problem', { status: 409, code: 'conflict', detailCode: 'approvals.too_few_approvers', params: { level: '2' } }),

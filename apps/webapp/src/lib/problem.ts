@@ -152,12 +152,12 @@ function named(messages: Messages, code: string, fallback: string): string {
 }
 
 /**
- * When to try again, from `Retry-After`: "in 2 minutes", or "in a moment" when the server said
- * nothing - a sentence that asks the reader to wait carries `{retry_at}` and must never show it.
+ * When to try again, from `Retry-After`: "in 2 minutes", or "in a moment" for a wait under a minute
+ * or none named - a sentence that asks the reader to wait carries `{retry_at}` and must never show it.
  */
 function retryAt(error: TransportError, messages: Messages, now: number): string {
-  if (error.retryAfterMs === undefined) return messages.t('app.retry_soon');
-  return formatRelative(new Date(now + Math.max(error.retryAfterMs, 60_000)).toISOString(), messages.locale, now);
+  if (error.retryAfterMs === undefined || error.retryAfterMs < 60_000) return messages.t('app.retry_soon');
+  return formatRelative(new Date(now + error.retryAfterMs).toISOString(), messages.locale, now);
 }
 
 /** The statuses whose answer is worth quoting: a refusal (audited as denied), a conflict or quota, a server fault. */
