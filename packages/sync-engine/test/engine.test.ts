@@ -683,6 +683,28 @@ test('a failure other than the limiter\'s reaches the screen in the same turn', 
   assert.deepEqual(soon, ['idle', 'loading', 'ready', 'failed']);
 });
 
+test('a refusal that lands after its screen closed fails the read and is asked by the next screen', async () => {
+  const transport = new FakeTransport().answerEach('/accounts/me', [limited(1_000), { id: 'a1' }]).hold('/accounts/me');
+  const { waits, wait, random } = patient();
+  const engine = new SyncEngine({ transport, wait, random });
+
+  const { stop } = record(engine, ME.path);
+  await settle();
+  stop();
+  transport.release('/accounts/me');
+  await settle();
+
+  assert.equal(engine.peek(ME).status, 'failed');
+  assert.deepEqual(waits, []);
+  assert.equal(transport.calls.filter((c) => c.path === '/accounts/me').length, 1);
+
+  const { seen } = record<{ id: string }>(engine, ME.path);
+  await settle();
+
+  assert.equal(transport.calls.filter((c) => c.path === '/accounts/me').length, 2);
+  assert.equal(seen.at(-1)?.status, 'ready');
+});
+
 test('only the limiter\'s refusal is asked again, not a permission', async () => {
   const transport = new FakeTransport().fail('/accounts/me', new TransportError('problem', { status: 403, code: 'forbidden' }));
   const { waits, wait, random } = patient();

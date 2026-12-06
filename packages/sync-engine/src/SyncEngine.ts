@@ -1677,6 +1677,9 @@ export class SyncEngine {
         else entry.state = { status: 'idle' };
         return;
       }
+      // Nobody shows it - a refresh without a screen, or one closed while the read was on its way:
+      // the caller is told at once, and the next screen asks rather than greet with the refusal.
+      if (again === 'unshown') entry.unasked = true;
       // The refusal itself was already reported by `#attempt`, which is the one place that sees
       // a 401 - here it only becomes a state a screen can render.
       this.#publish(entry, { status: 'failed', error: this.#needsConnection(error) });
@@ -1688,13 +1691,13 @@ export class SyncEngine {
    * at least a second, spread up to twice that so reads refused together do not return together,
    * and only while a screen listens - before and after the wait. Nothing is published meanwhile,
    * so the screen keeps `loading` or its data. A longer wait is the screen's to say, so the read
-   * fails at once with it. A screen that closed during the wait leaves the read `unheard`. A write
-   * is never repeated behind the person's back.
+   * fails at once with it. A screen that closed during the wait leaves the read `unheard`; a
+   * refusal nobody listens to is `unshown`. A write is never repeated behind the person's back.
    */
-  async #asksAgain<T>(error: TransportError, entry: ResourceEntry<T>, refusals: number): Promise<'asked' | 'unheard' | 'no'> {
+  async #asksAgain<T>(error: TransportError, entry: ResourceEntry<T>, refusals: number): Promise<'asked' | 'unheard' | 'unshown' | 'no'> {
+    if (entry.listeners.size === 0) return 'unshown';
     const named = Math.max(error.retryAfterMs ?? 0, 1_000);
-    if (named > REFUSED_READ_LONGEST_WAIT_MS) return 'no';
-    if (refusals >= REFUSED_READ_TRIES || entry.listeners.size === 0) return 'no';
+    if (named > REFUSED_READ_LONGEST_WAIT_MS || refusals >= REFUSED_READ_TRIES) return 'no';
     await this.#wait(named * (1 + this.#random()));
     return entry.listeners.size > 0 ? 'asked' : 'unheard';
   }
@@ -2000,6 +2003,6 @@ interface ResourceEntry<T> {
   etag?: string;
   /** How many pages the reader holds, loadMore's included, which a reload reads again. */
   pages?: number;
-  /** A reload refused while its screen closed: the data is kept, and the next screen asks again. */
+  /** A refused read nobody saw asked again, its data or its failure kept: the next screen asks again. */
   unasked?: boolean;
 }
