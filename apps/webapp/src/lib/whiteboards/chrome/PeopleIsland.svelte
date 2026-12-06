@@ -103,7 +103,8 @@
 <style>
   .faces { all: unset; display: inline-flex; cursor: pointer; border-radius: var(--r-md); padding: var(--sp-025); }
   .faces:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
-  .people { display: grid; gap: var(--sp-100); min-inline-size: var(--layout-gallery-card); }
+  /* The island keeps its faces on one line; the list in its popover wraps within it. */
+  .people { display: grid; gap: var(--sp-100); min-inline-size: var(--layout-gallery-card); white-space: normal; }
   .people-title { margin: 0; font-weight: var(--fw-semibold); }
   .person { display: flex; align-items: center; gap: var(--sp-100); }
   .person-name { display: grid; flex: 1 1 auto; }

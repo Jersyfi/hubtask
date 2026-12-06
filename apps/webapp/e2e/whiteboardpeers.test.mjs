@@ -212,6 +212,12 @@ test('chromium: whoever presents stands first in the island, named as presenting
   assert.ok((await rows.first().textContent()).includes('Ada Lovelace'), 'the presenter\'s row is not the first');
   const follow = rows.first().getByRole('button', { name: 'Follow', exact: true });
   assert.equal(await follow.getAttribute('data-tone'), 'primary', 'the presenter\'s Follow is not the primary act');
+  // The list wraps its words within the popover at 1280: no act and no sentence is cut at its edge.
+  const cut = await page.locator('[data-board-people]').evaluate((list) => {
+    const edge = list.getBoundingClientRect().right;
+    return [...list.querySelectorAll('*')].filter((each) => each.getBoundingClientRect().right > edge + 0.5).map((each) => each.textContent.trim());
+  });
+  assert.deepEqual(cut, [], 'the list runs past its popover');
   await follow.click();
   await page.locator('[data-board-following]').getByText('You follow Ada').waitFor({ timeout: 5_000 });
   // Followed, the row's act is the pressed toggle of every row, never a pressed primary.
