@@ -108,15 +108,14 @@ export function othersOf(peers: readonly Peer[], ownAccount: string | undefined)
 }
 
 /**
- * The views that started presenting since last seen (`startedPresenting`), by whose they are
- * (D-22): another person's start is said; one's own other view's is neither said nor followed
- * (D-21 adds no request to follow). Until one's own account is known no view can be told apart,
- * so nothing starts and `seen` stays as it was.
+ * The other people's views that started presenting since last seen (`startedPresenting`): each
+ * is said once. One's own other view's start is neither said nor followed (D-22; D-21 adds no
+ * request to follow). Until one's own account is known no view can be told apart, so nothing
+ * starts and `seen` stays as it was.
  */
-export function presentingStarts(peers: readonly Peer[], ownAccount: string | undefined, seen: Set<number>): { others: Peer[]; own: Peer[] } {
-  if (ownAccount === undefined) return { others: [], own: [] };
-  const started = startedPresenting(peers, seen);
-  return { others: started.filter((peer) => peer.account !== ownAccount), own: started.filter((peer) => peer.account === ownAccount) };
+export function presentingStarts(peers: readonly Peer[], ownAccount: string | undefined, seen: Set<number>): Peer[] {
+  if (ownAccount === undefined) return [];
+  return startedPresenting(peers, seen).filter((peer) => peer.account !== ownAccount);
 }
 
 /** The views whose trail is drawn: the others' and, while it is followed, one's own other view (D-22). */

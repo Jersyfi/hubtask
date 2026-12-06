@@ -122,8 +122,7 @@ export class Presence {
         action: { label: t('app.whiteboards.history'), run: this.#onHistory },
       }));
     }
-    const starts = presentingStarts(all, actor.account?.id, this.#presentingSeen);
-    for (const peer of starts.others) announcer.say(t('app.whiteboards.presents_note', { name: firstName(peer.name) }));
+    for (const peer of presentingStarts(all, actor.account?.id, this.#presentingSeen)) announcer.say(t('app.whiteboards.presents_note', { name: firstName(peer.name) }));
     const { view } = this.#at;
     const centred = followedViewport(all, this.followed?.id, view);
     if (centred) this.#at.view = { ...view, ...centred };
