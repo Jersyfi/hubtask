@@ -5,20 +5,19 @@
 // *Insert* › *Import …* opens the dialog, by the keyboard too; its first step offers the files
 // Hubtask reads and the tools without an open file, and a tile and Next say its way; a file chosen
 // is uploaded once as an import and read by the server, its objects drawn small with their number
-// by kind and the report
-// before anything is made; *Bring in* puts them on the open board as one step one undo takes back,
-// the report kept in the pane; a picture and a PDF leave for the board's own placing; values read
-// again as one note per row; a busy server said with Try again, which reads the upload again
-// without sending its bytes; a confirmation the limiter refused said with Try again, which asks
-// the confirmation again under its key without staging or sending again; a refusal said in the board's words; a file past the open board's
-// room offers no *Bring in* and is made a new board; a file past what any board holds is refused
-// with its numbers as the reader writes them; a reader is offered no *Import …*. A picture the file
-// carried is placed before the put and drawn, on this board and on a new one; values past a table's
-// bounds are offered as notes; the report stays until its own pane is closed, and *Take back*
-// says when nothing of the import is left. The files
-// are the converter's own test files; what the server answers for them is stubbed, as every walk's
-// answer is (e2e/AGENTS.md), and the conversion itself is proven against the server by
-// test/integration/whiteboard_convert_test.go. Mouse and keyboard; Chromium.
+// by kind and the report before anything is made; *Bring in* puts them on the open board as one
+// step one undo takes back, the report kept in the pane; a picture and a PDF leave for the board's
+// own placing; values read again as one note per row; a busy server said with Try again, which
+// reads the upload again without sending its bytes; a confirmation the limiter refused said with
+// Try again, which asks the confirmation again under its key without staging or sending again; a
+// refusal said in the board's words; a file past the open board's room offers no *Bring in* and is
+// made a new board; a file past what any board holds is refused with its numbers as the reader
+// writes them; a reader is offered no *Import …*. A picture the file carried is placed before the
+// put and drawn, on this board and on a new one; values past a table's bounds are offered as notes;
+// the report stays until its own pane is closed, and *Take back* says when nothing of the import is
+// left. The files are the converter's own test files; what the server answers for them is stubbed,
+// as every walk's answer is (e2e/AGENTS.md), and the conversion itself is proven against the server
+// by test/integration/whiteboard_convert_test.go. Mouse and keyboard; Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -185,8 +184,10 @@ function serverOf(convert = {}, { placing, refusing = 0 } = {}) {
   };
 }
 
-async function open(browser, { elements = [NOTE], writable = true, server = serverOf(), width = 1440, height = 900, made = [], locale = 'en', live, limits = {} } = {}) {
+async function open(browser, { elements = [NOTE], writable = true, server = serverOf(), width = 1440, height = 900, made = [], locale = 'en', live, limits = {}, clock = false } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
+  // Playwright's clock, where a walk moves the page's time on; it runs as the real one until then.
+  if (clock) await page.clock.install();
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     if (live) { live.connect(ws); return; }
     ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
@@ -557,7 +558,7 @@ test('chromium: a busy server is said with Try again, which reads the upload aga
 
 test('chromium: a confirmation the limiter refused offers Try again beside Choose another file and Close; the same upload is confirmed again and read', async (t) => {
   const server = serverOf({ 'flow.drawio': [DRAWIO] }, { refusing: 1 });
-  const { page, context, failures } = await open(await sharedChromium(t), { server });
+  const { page, context, failures } = await open(await sharedChromium(t), { server, clock: true });
   t.after(() => context.close());
   const dialog = await openImport(page);
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
@@ -566,13 +567,14 @@ test('chromium: a confirmation the limiter refused offers Try again beside Choos
   // The ✕ in the bar, then the foot: the ways out stay beside the way on.
   const offered = await dialog.getByRole('button').evaluateAll((all) => all.filter((b) => b.checkVisibility()).map((b) => b.getAttribute('aria-label') ?? b.textContent.trim()));
   assert.deepEqual(offered, ['Close', 'Choose another file', 'Close', 'Try again']);
-  // Past the second the refusal names (`Retry-After: 1`): nothing shows that nothing was sent.
-  await page.waitForTimeout(1_500);
+  // The page's clock past the second the refusal names (`Retry-After: 1`): a send by itself would
+  // leave before Try again's, and so stand before its confirmation in what the server was sent.
+  await page.clock.runFor(1_500);
   assert.deepEqual(server.sent, [['stage', 'flow.drawio', 'IMPORT', null], ['bytes', 'flow.drawio'], ['refused', 'flow.drawio']], 'something was sent again by itself');
   await dialog.getByRole('button', { name: 'Try again' }).click();
   await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });
-  // The bytes were accepted: only the confirmation is asked again, under the upload's key.
-  assert.deepEqual(server.sent.slice(3).map(([what]) => what), ['confirm', 'convert']);
+  // The bytes were accepted: only the confirmation is asked again, and nothing was sent between.
+  assert.deepEqual(server.sent.slice(3).map(([what]) => what), ['confirm', 'convert'], 'something was sent again by itself, or staged or sent again');
   assert.deepEqual(failures, []);
 });
 
