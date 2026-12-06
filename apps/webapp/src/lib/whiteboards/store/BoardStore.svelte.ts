@@ -2224,7 +2224,7 @@ export class BoardStore {
 
   /** Words that would pass the server's bound are not written; the toast says why (§4.5). */
   refuseLength(): void {
-    toast.show({ text: t('app.whiteboards.text_full', { maximum: String(MAX_TEXT_RUNES) }), tone: 'warning' });
+    toast.show({ text: t('app.whiteboards.text_full', { maximum: formatCount(MAX_TEXT_RUNES, messages.locale) }), tone: 'warning' });
   }
 
   /**

@@ -15,7 +15,8 @@
     CHIP_INSET, CHIP_ROUND, LINE_HEIGHT, NOTE_PADDING, labelBox, labelPoint, LIST_INDENT, MAX_TEXT_RUNES, TEXT_ALIGNS, docOfText, runeCount, storedText, textAlignOf, textOfDoc, textSizeOf, toWorld, turnOf, wordsBox, type TextAlign,
   } from '@hubtask/whiteboard';
 
-  import { t } from '../../i18n/i18n.svelte.ts';
+  import { messages, t } from '../../i18n/i18n.svelte.ts';
+  import { formatCount } from '../../i18n/number.ts';
   import EmojiPicker from '../../pages/EmojiPicker.svelte';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import { keys } from '../objectacts.ts';
@@ -374,7 +375,7 @@
     data-board-field
   >
     <div class="editor" bind:this={host} onfocusout={left}></div>
-    {#if isFull}<p class="full" role="status">{t('app.whiteboards.text_full', { maximum: String(MAX_TEXT_RUNES) })}</p>{/if}
+    {#if isFull}<p class="full" role="status">{t('app.whiteboards.text_full', { maximum: formatCount(MAX_TEXT_RUNES, messages.locale) })}</p>{/if}
   </div>
   {/key}
 {/if}
