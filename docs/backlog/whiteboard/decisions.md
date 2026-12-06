@@ -2268,6 +2268,12 @@ go into a new object: only an object that held more already lets a field reach t
 refused with "Your words pass 2,000 characters, so they cannot be put on the whiteboard." while the
 warning stays, with no fix to offer.
 
+**Seen on `make dev` after the final rule.** At 390 × 844, in English light and German dark,
+three messages stack above the dock and cover none of its controls; the new note beside comes into
+view flush with the stage's edge. Two warnings for two notes read alike, so only their order tells
+them apart. In German the act keeps its width and leaves the sentence a narrow column: "… ist
+wieder da – mit anderen Worten." with *Meine danebenlegen* takes seven lines.
+
 ## D-29 A board with an object from a newer Hubtask says "Saving failed" for ever
 
 **Decision.** All three parts: (a) the note says the true cause in a quiet tone, that changes reach the
