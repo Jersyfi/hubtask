@@ -85,6 +85,19 @@ button, not the safe one, carries the specific verb.
 **2.6 A destructive button names what is destroyed.** `Delete permanently` where deletion is not
 recoverable; the object where several are in reach.
 
+**2.7 One word per kind of removing act.** Two acts of different kinds never share a word, and one
+kind never has two.
+
+| Act | de | en |
+|---|---|---|
+| Undo a step or the act a message names | Rückgängig | Undo |
+| Withdraw what you yourself put out (your comment, vote, reply, published page, import, handed-in week) | Zurücknehmen | Take back |
+| End what was granted to another (an app's grant, a token, a provider) | Zurückziehen | Withdraw |
+| Take a part out of what holds it, the thing not deleted (a row, a condition, a card off a board, a comment by a moderator) | Entfernen | Remove |
+| Move to the one trash (restorable for 30 days) | In den Papierkorb verschieben | Move to the trash |
+| Delete for good, after a confirmation | Löschen / Endgültig löschen | Delete / Delete permanently |
+| Throw away unsaved changes | Verwerfen | Discard |
+
 ---
 
 ## 3. Errors
