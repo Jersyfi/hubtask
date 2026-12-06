@@ -19,8 +19,10 @@
  * **A field error belongs under its field.** The server sends a `path`; a form that showed the
  * five sentences in one list at the top would make the reader match them to twelve inputs by hand.
  *
- * **An internal error carries its reference.** Without it a support thread cannot be traced, and
- * the reader is the only person who has the number.
+ * **The sentence carries the reference only where the reader may need to quote it**: a server
+ * fault or no answer, a 403 (the administrator finds it in the audit log), a code this build
+ * cannot word. A refusal the app words says what to do next and nothing else; its reference is
+ * handed beside it for a fold (user-experience.md §5.8) and kept for *Help › Copy details*.
  */
 
 import type { TransportError } from '@hubtask/sync-engine';
@@ -160,9 +162,15 @@ function retryAt(error: TransportError, messages: Messages, now: number): string
   return formatRelative(new Date(now + error.retryAfterMs).toISOString(), messages.locale, now);
 }
 
-/** The statuses whose answer is worth quoting: a refusal (audited as denied), a conflict or quota, a server fault. */
-function quotable(status: number | undefined): boolean {
-  return status === 403 || (status ?? 0) >= 409;
+/**
+ * Whether the reference belongs in the sentence: a refusal audited as denied (403), a server fault
+ * or no answer, or a code this build cannot word - the floor, or the category for a detail code
+ * the catalogue does not know.
+ */
+function quotable(error: TransportError, code: string): boolean {
+  if (error.status === 403 || (error.status ?? 0) >= 500 || error.kind !== 'problem') return true;
+  if (code === 'errors.internal' || code === 'app.something_went_wrong') return true;
+  return error.detailCode !== undefined && error.code !== undefined && code === (error.code.includes('.') ? error.code : `errors.${error.code}`);
 }
 
 export function renderProblem(error: TransportError, messages: Messages, now: number = Date.now()): RenderedProblem {
@@ -185,10 +193,9 @@ export function renderProblem(error: TransportError, messages: Messages, now: nu
   let message = messages.t(code, params);
   // `errors.internal` says its reference inside its own sentence; the fold says it instead.
   const sentence = code === 'errors.internal' ? messages.t('app.something_went_wrong') : message;
-  // A refusal or a failure the person may take to an administrator carries its reference in the
-  // sentence, so every screen shows it whether or not it renders `reference`: the administrator
-  // finds the request's entries by it (`GET /audit?request_id=`). A 404 or a plain 400 is not one.
-  if (error.requestId && quotable(error.status) && !message.includes(error.requestId)) {
+  // Where the reader may need to quote it, the reference is in the sentence, so a screen that
+  // cannot fold - a toast - shows it too; elsewhere it is handed beside it as `reference`.
+  if (error.requestId && quotable(error, code) && !message.includes(error.requestId)) {
     message = messages.t('app.problem_with_reference', { message, request_id: error.requestId });
   }
 

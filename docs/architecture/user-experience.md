@@ -704,7 +704,9 @@ A test pins the section order per level.
   parameter through `app.permissions.name.<key>`, a `level` parameter through a small label set,
   and passes `retry_at` from `Retry-After` (*Try again in 2 minutes*); `access.not_permitted`
   names the place and who may grant it, or links the explain view. A reference (`Reference:
-  <hex>`) is behind *Details*, with *Copy*, never in the sentence.
+  <hex>`) is behind *Details*, with *Copy*, never in the sentence. A passing message cannot fold,
+  so a toast says the reference only for a server fault, a refusal the audit keeps (403) or a code
+  the build cannot word; *Help › Copy details* holds the last five.
 * **One shape for a failure.** A refused act is `FailureNote` (a danger banner; what else the
   refusal holds, such as its field sentences, comes inside it); a screen or list that could not be
   read is `FailureState` (`ErrorState` with *Try again*). Both fold the reference and the code behind

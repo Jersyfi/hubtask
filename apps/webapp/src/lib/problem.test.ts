@@ -88,12 +88,29 @@ test('a 500 renders its reference, and does not say it twice', () => {
   assert.equal(rendered.isServerFault, true);
 });
 
-test('a refusal or a failure carries its reference in the sentence, so every screen shows it', () => {
-  for (const status of [403, 409, 422, 503]) {
-    const rendered = renderProblem(new TransportError('problem', { status, code: 'forbidden', requestId: 'r-77' }), messages);
+// user-experience.md §5.8: the reference stands in the sentence only for a 403, a server fault and
+// a code this build cannot word; a refusal the app words says what to do and hands the reference beside.
+test('a 403 and a server fault carry their reference in the sentence, so a toast shows it', () => {
+  for (const [status, code] of [[403, 'forbidden'], [503, 'unavailable']] as const) {
+    const rendered = renderProblem(new TransportError('problem', { status, code, requestId: 'r-77' }), messages);
     assert.ok(rendered.message.endsWith('Reference: r-77'), `${status}: ${rendered.message}`);
     assert.equal(rendered.reference, undefined, `${status}: said twice`);
   }
+});
+
+test('a refusal the app words does not carry its reference in the sentence, and hands it beside', () => {
+  for (const [status, code, detailCode] of [[409, 'conflict', 'links.exists'], [422, 'validation_failed', 'whiteboards.convert_file_unsafe'], [429, 'rate_limited', undefined]] as const) {
+    const rendered = renderProblem(new TransportError('problem', { status, code, detailCode, requestId: 'r-77' }), messages);
+    assert.ok(!rendered.message.includes('r-77') && !rendered.message.includes('Reference'), `${status}: ${rendered.message}`);
+    assert.equal(rendered.reference, 'r-77', `${status}: the reference is lost`);
+    assert.equal(rendered.requestId, 'r-77');
+  }
+});
+
+test('a detail code this build cannot word keeps the reference in the sentence', () => {
+  const rendered = renderProblem(new TransportError('problem', { status: 409, code: 'conflict', detailCode: 'links.invented_later', requestId: 'r-77' }), messages);
+  assert.equal(rendered.message, 'This action conflicts with the current state. Reference: r-77');
+  assert.equal(rendered.reference, undefined);
 });
 
 test('a reference the sentence does not carry is handed to the frame', () => {
