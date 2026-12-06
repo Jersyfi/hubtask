@@ -83,8 +83,23 @@
     z-index: var(--z-raised);
   }
   .note { box-shadow: var(--shadow-overlay); border-radius: var(--r-lg); }
-  /* Mounted and read, not seen, until its sentence comes. */
-  .note.unsaid { position: absolute; inline-size: var(--bw-hairline); block-size: var(--bw-hairline); overflow: hidden; clip-path: inset(50%); white-space: nowrap; box-shadow: none; }
+  /* Mounted and read, not seen, until its sentence comes: the design system's `VisuallyHidden` clip,
+     as a class, since wrapping the status in that component would mount it anew with its words. */
+  .note.unsaid {
+    position: absolute;
+    /* The clip pattern's one pixel, as `VisuallyHidden` keeps it: no design value. */
+    /* design-system-lint-ignore */
+    width: 1px;
+    /* design-system-lint-ignore */
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+    box-shadow: none;
+  }
   /* The words read in the reading colour, the first sentence bold (scene states). */
   .note :global(.text) { color: var(--text-primary); }
   .note strong { font-weight: var(--fw-bold); }
