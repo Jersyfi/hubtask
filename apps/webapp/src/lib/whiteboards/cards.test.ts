@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { Element } from '@hubtask/whiteboard';
+import { MAX_ELEMENTS, type Element } from '@hubtask/whiteboard';
 
 import { inChunks } from '../data/links.ts';
 
@@ -167,4 +167,10 @@ test('a web address pasted alone, or one per line, becomes a web link each; anyt
     '', 'see https://example.org', 'https://example.org and more', 'example.org/plan', 'v1.2', 'notes.txt', 'mailto:a@example.org',
     'javascript:alert(1)', 'ftp://example.org/file', 'https://exa mple.org', `${long}b`, 'https://example.org\nplain words', 'https://',
   ]) assert.equal(webLinksOfPaste(text), undefined, JSON.stringify(text.slice(0, 40)));
+});
+
+test('web addresses pasted are taken up to as many as a board holds; one more goes on to the plain paste', () => {
+  const column = (count: number) => Array.from({ length: count }, (_, i) => `https://example.org/${i}`).join('\n');
+  assert.equal(webLinksOfPaste(column(MAX_ELEMENTS))?.length, MAX_ELEMENTS);
+  assert.equal(webLinksOfPaste(column(MAX_ELEMENTS + 1)), undefined);
 });

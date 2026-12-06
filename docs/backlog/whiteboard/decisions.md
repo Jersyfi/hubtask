@@ -3045,6 +3045,15 @@ addresses, an IDN host, a hidden character written out, 2,048 characters and one
 then Ctrl/⌘ Z taking the two back in one step; it failed on the build without the paste's branch
 (no link saved) and passes with it.
 
+**Fixed after J4's review.** A copy of one cell or one column of cells holding web addresses, from a
+spreadsheet or the board's own table (`tsvOf` and `htmlTableOf`), has no tab in its plain text, so
+the paste put web links and left the chosen cells empty. Web addresses become web links now only
+where the clipboard's HTML holds no table's cells (`clipboardValues`); otherwise the paste goes on
+to the values as before J4. §8.2's paste row says so, and `build-plan.md` §10 names the difference
+from the rule above. Tests: `whiteboardtable`, "a cell holding a web address, copied and pasted into
+another cell, fills that cell and puts no web link", failed on the build before (a web link put,
+the cell empty) and passes now; `cards.test.ts` holds the bound of `MAX_ELEMENTS` lines.
+
 ## D-37 On a phone a card's open mark is 8 px small
 
 **Decision.** A page's or board's card has a small open mark that shrinks with the board: 8 × 8 px

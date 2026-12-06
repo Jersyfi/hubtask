@@ -412,6 +412,32 @@ test('chromium: a range of cells copied out as values, pasted into a chosen cell
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a cell holding a web address, copied and pasted into another cell, fills that cell and puts no web link (§7.5, §8.2)', async (t) => {
+  const address = 'https://example.org/plan';
+  const table = { ...TABLE, cells: [TABLE.cells[0], ['Review', 'Jana', address], ['', '', '']] };
+  const { page, context, failures } = await open(await sharedChromium(t), [table, ELEMENTS[1]]);
+  t.after(() => context.close());
+  const from = await cellPoint(page, 't1', 1, 2);
+  await page.mouse.click(from.x, from.y);
+  await page.mouse.click(from.x, from.y);
+  await page.locator('[data-board-cells="1:2-1:2"]').waitFor({ timeout: 5_000 });
+  const copied = await page.evaluate(() => {
+    const transfer = new DataTransfer();
+    window.dispatchEvent(new ClipboardEvent('copy', { clipboardData: transfer, bubbles: true, cancelable: true }));
+    return { plain: transfer.getData('text/plain'), html: transfer.getData('text/html') };
+  });
+  // One cell's values hold no tab: only the HTML says they are a table's.
+  assert.equal(copied.plain, address);
+  await page.keyboard.press('ArrowDown');
+  await page.locator('[data-board-cells="2:2-2:2"]').waitFor({ timeout: 5_000 });
+  const saving = saveWhere(page, (elements) => tableIn(elements, 't1')?.cells?.[2]?.[2] === address);
+  await pasteData(page, { 'text/plain': copied.plain, 'text/html': copied.html });
+  const elements = (await saving).postDataJSON().elements;
+  assert.deepEqual(elements.filter((e) => e.kind === 'LINK'), [], 'the paste put a web link');
+  assert.equal(await page.getByRole('link', { name: /Open example\.org/u }).count(), 0, 'a web link is drawn');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: the list view reads a table as a table, its head row as column headers, each table named so two are told apart (I-24, §7.6)', async (t) => {
   const plain = { id: 't2', kind: 'TABLE', x: 0, y: 700, width: 160, height: 70, rows: 2, cols: 1, head: false, cells: [[`Frag [@Mara Lind](hubtask:person/${OTHER.id})`], ['zwei']] };
   const { page, context, failures } = await open(await sharedChromium(t), [...ELEMENTS, plain]);

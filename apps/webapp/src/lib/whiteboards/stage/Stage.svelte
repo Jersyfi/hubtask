@@ -482,7 +482,10 @@
 
   /**
    * A paste on the board (§8.2), in this order: files first; then the board's own format; then a
-   * spreadsheet's values (§7.5), into the chosen cell or the paste's small menu; then plain text, one note per line.
+   * Hubtask address alone, as its card; then web addresses alone, as web links, unless they are a
+   * table's cells; then a spreadsheet's values (§7.5), into the chosen cell or the paste's small
+   * menu; then plain text, one note per line. The board's own format is read after the addresses
+   * below, as no text is both.
    */
   function pasted(event: ClipboardEvent) {
     if (focused() && store.writable && store.isConnecting) store.refuseConnecting();
@@ -501,15 +504,17 @@
       store.putCard(card);
       return;
     }
+    const html = event.clipboardData?.getData('text/html') ?? '';
     const links = webLinksOfPaste(plain);
-    if (links) {
+    // Cells copied from a table carry no tab when they are one cell or one column: their HTML tells them.
+    if (links && !clipboardValues(html, plain)) {
       event.preventDefault();
       store.putLinks(links);
       return;
     }
     const what = readCopied(plain);
     if (!what) {
-      const values = clipboardValues(event.clipboardData?.getData('text/html') ?? '', plain);
+      const values = clipboardValues(html, plain);
       event.preventDefault();
       if (!values) { store.pasteLines(plain); return; }
       const at = store.landing();

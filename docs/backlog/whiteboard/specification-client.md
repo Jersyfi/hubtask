@@ -1526,7 +1526,7 @@ twelve dropped at 100 % left the board at 20 %, the twelve placeholders on each 
 | Way | Events | Read |
 |---|---|---|
 | drop | `dragover` on the stage: `preventDefault` when `dataTransfer.types` includes `Files`, the stage draws a drop outline; `drop`: `dataTransfer.files` | every file |
-| paste | the window's `paste` (`CANVAS:1532`) while the board has focus: `clipboardData.files` first; then the board's own format (`readCopied`, `PKG/clipboard.ts:59`); then a Hubtask address alone (§8.7); then web addresses alone, one per line, written with http or https, each a web link; then a spreadsheet (§7.5); then plain text: one note per line | |
+| paste | the window's `paste` (`CANVAS:1532`) while the board has focus: `clipboardData.files` first; then the board's own format (`readCopied`, `PKG/clipboard.ts:59`); then a Hubtask address alone (§8.7); then web addresses alone, one per line, written with http or https, each a web link, unless the clipboard's HTML holds a table's cells (one cell or one column copied carries no tab); then a spreadsheet (§7.5); then plain text: one note per line | |
 | choose | *Insert* › *Picture or file* opens the platform's chooser with `multiple` (`CANVAS:1371-1373` today without it), no `accept`, so a phone offers the camera and the photos | |
 
 A file of a picture type (`image/png`, `jpeg`, `gif`, `webp`, `svg+xml`, `CANVAS:857`) becomes an
