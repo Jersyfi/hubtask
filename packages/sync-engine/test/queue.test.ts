@@ -165,6 +165,23 @@ test('a direct write waiting after the limiter\'s refusal at sign-out is neither
   assert.equal(transport.pushes.length, 0, 'the write was queued and pushed');
 });
 
+test('a direct write on its way at sign-out that then fails to reach the server is not queued for the next person', { timeout: 2_000 }, async () => {
+  const session = { token: 'alice' };
+  const { transport, engine } = await synced(undefined, undefined, { token: () => session.token });
+  transport.hold(`/items/${ITEM}`).fail(`/items/${ITEM}`, new TransportError('offline'));
+
+  const write = engine.mutate('PATCH', `/items/${ITEM}`, { title: 'alice wrote' });
+  await settle();
+  await engine.reset();
+  session.token = 'bob';
+  await engine.attach(new MemoryStorage(), { platform: 'web', displayName: 'bob' });
+  transport.release(`/items/${ITEM}`);
+
+  await assert.rejects(write, (error: TransportError) => error instanceof TransportError);
+  await settle();
+  assert.equal(JSON.stringify(transport.pushes).includes('alice wrote'), false, 'Alice\'s write was pushed under Bob');
+});
+
 test('§9.5: a write while the transport is down is queued, shown pending, pushed on reconnect and overwritten by the server', async () => {
   const { transport, engine, storage } = await synced();
   transport.down = true;
