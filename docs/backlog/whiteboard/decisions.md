@@ -1473,7 +1473,11 @@ saver and stop every other writer saving while it is present, unless the relay c
 The follow-up's plan therefore gains a proposal, not built: step 2's `stamp` keeps a writer's
 `writes` only up to the scene version the server saves (2 today, the version `Boards.go` names in
 `whiteboards.scene_version_old`) and deletes a higher one. During a rolling update a process of
-the older release would cap a newer writer to its own version; the design brief weighs that.
+the older release would cap a newer writer to its own version; the design brief weighs that. The
+cap narrows the risk and does not close it: at equal `writes` the saver is the writer with the
+lowest client id (`isSaver`), and a client chooses its own id, so a writer's changed client that
+announces the capped version under a low id it holds first still becomes the saver and stops the
+other writers saving while it is present. No proposal closes that part yet.
 
 ## D-21 Others get no sign that someone is presenting
 
@@ -1563,6 +1567,10 @@ list of a presenter was not seen; scene `present` gives the others no cue (`buil
 it is 12 px (`--sp-150`) and stands outside the face's bottom-end corner, 8 px (`--sp-100`) out as a
 button's count stands out of its corner, and the next face keeps 12 px away. `whiteboardpeers`
 measures it at 390 clear of the initials.
+
+**Fixed after J3's third recheck.** "{name} presents." waited for one's own account and was never
+said where the account was not answered. It now waits only while the account is read, and is said
+once the account is known or its read has ended without one (D-22's note).
 
 ## D-22 One person with two tabs is listed twice
 
@@ -1663,12 +1671,24 @@ While following one's own other view the follow bar says "This screen follows yo
 ("Dieser Bildschirm folgt deinem anderen", `following_own_note`) and its trail is drawn
 (`trailedOf`). A start of presenting there is neither said nor followed (`presentingStarts` says
 "{name} presents." for another person only): this decision moves every tab on a call only, and
-D-21 adds no request to follow. No start of presenting is said before one's own account is known;
+D-21 adds no request to follow. No start of presenting is said while one's own account is read;
 once it arrives, the live-document library's own change event on `setLocalStateField('account',
 …)` reads the views again, so no second call was added. `peers.test.ts` holds each set;
 `whiteboardpeers` walks one's own second view not followed as it starts presenting, then brought by
 its call and followed with its trail, without a face or a "presents", and an account answered after
 the board.
+
+**Fixed after J3's third recheck.** Where the read of one's own account ended without one
+(refused, or failed), no start of presenting was ever said. A start now waits only while the
+account is read (`actor.state` is `loading`); once the read ends without one, `BoardCanvas` reads
+the views again and every view counts as another person's, as the island already draws it, so
+another person's start is said, and one's own other view's too, once. Holding was chosen over
+saying at once: said at once, one's own other view would be named with one's own name in that
+window, the defect the first recheck fixed, while the hold costs nothing where the account is
+known before the board, the common case. The hold needs no timer of its own: it ends with the
+read, which the sync engine bounds (`DEFAULT_TIMEOUT_MS`, 10 s a request). `peers.test.ts` holds
+the three states; `whiteboardpeers` walks Ada's start said once after a late account and after a
+refused one, and nothing said before.
 
 ## D-23 The timer's sound can come late in a background tab
 
@@ -2173,6 +2193,18 @@ keeps the warning and says "Back to now to change the whiteboard.". `editgone.te
 state; `whiteboardsession` walks the undo (its assertion of "no longer on the board" after the undo
 changed on purpose), the words added after another person's, leaving the board and *Put back*
 while a version is looked at.
+
+**Fixed after J3's third recheck.** *Add my words* joined two texts of up to `MAX_TEXT_RUNES`
+each without a check, and the server then refused every save of the board
+(`whiteboards.element_text_too_long`). `putBackOf` answers `tooLong` where the words written pass
+the bound and are longer than those they replace, the rule of every other write of words; the
+warning stays, and after other words the board says "Your words and the words there now pass
+{maximum} characters together. Shorten the words there, then add yours again."
+(`editing_add_too_long`), else the refusal every write says (`text_full`). `editgone.test.ts` holds
+the bound on the three paths.
+
+*Open:* whoever wrote in the note meanwhile is told nothing when the words come back, written over
+the words it left with or added after theirs; added words stand after an empty line.
 
 ## D-29 A board with an object from a newer Hubtask says "Saving failed" for ever
 

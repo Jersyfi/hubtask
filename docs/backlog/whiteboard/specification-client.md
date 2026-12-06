@@ -807,6 +807,8 @@ they have, one's own other tabs left out (`peopleOf`, `peers.ts`); a state witho
 person of its own. One's own other tabs draw no pointer, and their start of presenting is neither
 said nor followed (`othersOf`, `presentingStarts`); their *Bring everyone to me* still brings this
 tab, which then draws their trail, and the follow bar says "This screen follows your other one".
+A start of presenting waits while one's own account is read; where the read ends without one,
+every view is another person's, as the island draws it.
 *Follow* follows a person to the view that presents, else the one this device last saw move; the
 name, when it arrives after the live document, is sent with the account. A version brought back
 (UC-CNV-06 check 3) is told to the others once, as a *Reveal* is (§10.6): the restorer raises

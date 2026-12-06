@@ -205,6 +205,10 @@ Seen in J3's reviews and left for the coherence stage:
   a toggle keeps one name. Older than J3.
 - The others' restore message matches the version by its time on the first page of the history;
   sending the version's number through awareness would match it exactly.
+- A known kind reads with a capital inside a sentence: "Pinned to the chosen object (Sticky
+  note).".
+- Copying a picture with another person's covered note shows the sentence on covered notes in
+  place of "The picture is on the clipboard." (D-24).
 
 ## 5. A family's checkpoint
 
