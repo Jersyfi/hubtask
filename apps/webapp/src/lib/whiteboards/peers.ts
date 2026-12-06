@@ -100,13 +100,6 @@ export function followedView(person: Person): Peer | undefined {
 }
 
 /**
- * Who is followed after the others changed: nobody once that person has left the board.
- */
-export function stillFollowing(peers: Peer[], following: number | undefined): number | undefined {
-  return following !== undefined && peers.some((p) => p.id === following) ? following : undefined;
-}
-
-/**
  * The follower's viewport centred where the followed person looks, at their zoom; undefined
  * where they have said nothing of their view yet.
  */
