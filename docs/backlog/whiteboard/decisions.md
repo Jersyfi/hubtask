@@ -3207,6 +3207,24 @@ a person with a screen reader on macOS and one on Windows. If either says nothin
 is taken only on an opening by pointer. The third browser engine was not run; that a focus set right after `onClose`
 stands there is read from the code.
 
+**As J4 built it.** As planned. A premise was short: *Insert* › *Web link* chooses the link tool,
+and the dialog opens at the next press on the board; the board's press keeps the focus where it was,
+so a cancelled dialog returns it to *Insert*, as the trial saw. The private step is `#focusBoard`
+(after `tick()`); `putLink`, `putEmoji`, `putCard`, `putEntries` and `putTemplate` end with it where
+they put something (`putCard` serves the paste of an address too, where the board holds the focus
+already). `app.whiteboards.hint_write` was used only as the writer's description and is removed;
+`canvas_keys` says "Enter edits it or opens a card, a file or a web link", as D-39 makes Enter open a
+web link. The name and description are their own commit. Walks in `whiteboardkeys`: a board opened
+by the whiteboards' home link holds the focus, its name is "Whiteboard “Keys”, 2 objects", its
+description says N once, C chooses the comment tool and no dialog opens, and after a reload
+Ctrl/⌘ V with words on the clipboard puts a note that is saved (failed on the build before: the
+focus stood on `body`); *Insert* › *Web link* cancelled leaves the focus on *Insert*, put leaves
+it on the board with the link, and Delete takes the link off (failed before at the focus); a board
+whose read is held while the palette opens leaves the focus in the palette (passes on the build
+before too: it holds the exception, not the change). `whiteboardkeys` 19 of 19, `whiteboardwork`
+22 of 22, `shell` 8 of 8 and `pagewhiteboard` 6 of 6 passed after the change. A screen reader was
+not tried.
+
 ## D-39 Tab leaves the last object chosen while the focus moves on
 
 **Decision.** Past the board's last object, Tab moved the focus through every link drawn on the

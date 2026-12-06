@@ -2802,6 +2802,14 @@ export class BoardStore {
 
   // --- What the dialogs put on the board ----------------------------------------------------------
 
+  /**
+   * After an act of *Insert* put something, the board takes the focus back with it chosen, so its
+   * keys act on it at once; a dialog that closed gave the focus to its opener first (§13, 2.4.3).
+   */
+  #focusBoard(): void {
+    void tick().then(() => this.parts.surface?.focus({ preventScroll: true }));
+  }
+
   /** A template's objects where things land, in the putter's words, and the view fitted to them (research §4.3). */
   putTemplate(name: TemplateName): void {
     this.isTemplating = false;
@@ -2810,6 +2818,7 @@ export class BoardStore {
     this.putAll(next, t('app.whiteboards.template_put', { name: t(`app.whiteboards.template_${name.toLowerCase()}`) }), true);
     const area = bounds(this.selected.map((id) => this.byId.get(id) ?? this.model.get(id)).filter((e): e is Element => !!e));
     if (area) this.view = fit(this.view, area);
+    this.#focusBoard();
   }
 
   /** The web link the dialog was given, where it was asked for. */
@@ -2817,7 +2826,7 @@ export class BoardStore {
     const url = linkAddress(this.linkDraft);
     this.isLinking = false;
     if (!url) return;
-    this.put('LINK', this.linkAt ?? this.landing(), { url }, this.isLinkAside || !this.linkAt);
+    if (this.put('LINK', this.linkAt ?? this.landing(), { url }, this.isLinkAside || !this.linkAt)) this.#focusBoard();
   }
 
   /** Web addresses pasted alone, one web link each, as one act's grid where things land, in one step (§8.2). */
@@ -2833,14 +2842,20 @@ export class BoardStore {
   /** An emoji alone from *Insert*: a text of that character at size 48 where things land (§4.5). */
   putEmoji(emoji: string): void {
     this.isPickingEmoji = false;
-    if (this.put('TEXT', this.landing(), { text: emoji, text_size: EMOJI_SIZE, width: EMOJI_BOX, height: EMOJI_BOX }, true)) announcer.say(t('app.whiteboards.emoji_put', { emoji }));
+    if (this.put('TEXT', this.landing(), { text: emoji, text_size: EMOJI_SIZE, width: EMOJI_BOX, height: EMOJI_BOX }, true)) {
+      announcer.say(t('app.whiteboards.emoji_put', { emoji }));
+      this.#focusBoard();
+    }
   }
 
   /** A card of an entry, a page or a board, put where things land (§8.1, §8.7, UC-CNV-02 checks 10, 11). */
   putCard(target: CardTarget, at: Point = this.landing()): string | undefined {
     const { width, height } = CARD_SIZES[target.kind];
     const id = this.put('CARD', { x: at.x, y: at.y }, { target: { ...target }, width, height }, true);
-    if (id) announcer.say(t('app.whiteboards.card_put'));
+    if (id) {
+      announcer.say(t('app.whiteboards.card_put'));
+      this.#focusBoard();
+    }
     return id;
   }
 
@@ -2856,7 +2871,7 @@ export class BoardStore {
     const made = entries.map((entry) => ({ id: elementId(), kind: 'CARD' as const, x: 0, y: 0, width, height, target: { kind: 'ENTRY', id: entry.id } }));
     const centres = actGrid(made, at);
     const cards = made.map((card, i) => ({ ...card, x: Math.round(centres[i]!.x - width / 2), y: Math.round(centres[i]!.y - height / 2) }));
-    this.putAll(cards, t('app.whiteboards.entries_put', { count: String(cards.length) }), true);
+    if (this.putAll(cards, t('app.whiteboards.entries_put', { count: String(cards.length) }), true)) this.#focusBoard();
   }
 
   // --- A dependency between two entry cards (§11.6, UC-CNV-02 check 13) ---------------------------

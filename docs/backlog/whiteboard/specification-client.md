@@ -2208,7 +2208,8 @@ concept names it or every leading board has it; every other act is reached by th
 object's menu and the palette. The keys are registered in `apps/webapp/src/lib/shortcuts.ts` under
 a new scope `board` with the places of the table's *Where* column as its groups (so *Help and
 shortcuts* lists them under the headings the `keys` scene draws, UC-CNV-01 check 11) and handled by
-`keymap.ts` on the focused canvas. A single character acts only where nothing is typed
+`keymap.ts` on the focused canvas. The board takes the focus when it opens, unless a layer or a text
+field outside it holds it, and when an act of *Insert* put something on it. A single character acts only where nothing is typed
 (`shortcuts.ts:18-21`).
 
 | Keys | Where | Act | Today |
@@ -2419,7 +2420,7 @@ modules on at the container (the `/containers/{id}/modules` read the walks stub,
 | Criterion | How the board meets it | Proven by |
 |---|---|---|
 | 2.1.1 Keyboard | every act is a command with a key or an entry of the object's menu (§11.3–§11.4); objects walked by Tab; the selection box's equivalent is Ctrl/⌘ A and *Add to the choice…*; drawing by hand is the criterion's exception | `keymap.test.ts` (every command reachable); walk `whiteboardkeys` |
-| 2.4.3 Focus order | Tab walks objects in drawing order (kept); a dialog returns focus to its opener; the field returns focus to the board with the object chosen | walk `whiteboardkeys` |
+| 2.4.3 Focus order | Tab walks objects in drawing order (kept); a dialog returns focus to its opener; one that put something on the board returns it to the board with that chosen (WAI-ARIA APG modal dialog, the work-flow exception); the field returns focus to the board with the object chosen | walk `whiteboardkeys` |
 | 2.4.7 Focus visible | the canvas's ring (`CANVAS:2600`); the chosen object's outline is drawn in `accent.primary` 2 px with an offset (a text's box too, L-11), distinct from the focus ring | walk measures the outline on a chosen text |
 | 2.4.11 Focus not obscured | when focus or choice moves to an object under an island, the bar, the pane or the dock, the view moves so its world box lies inside the room (§11.2) | walk: Tab to an object under the dock, its box lies inside the room |
 | 2.5.7 Dragging | move: arrows; resize: Alt+arrows; rotate: *Rotate by 90°* in the menu; connect: *Connect to…*; order: keys; column width: Alt+←/→ on a chosen cell; the frames' order: *Move up*, *Move down* and Alt+↑/↓ in the frames pane; pan: arrows, map; a frame's content: carried by keys too | `keymap.test.ts`; walk |
@@ -2427,7 +2428,7 @@ modules on at the container (the `/containers/{id}/modules` read the walks stub,
 | 1.4.3 Contrast | chrome from the design system's measured pairs (`packages/design-system/test/contrast.test.js`); words on a note are `text.primary` on the label's `bg` — a pair the contrast test gains for each of the ten labels in both modes | `contrast.test.js` with the new pairs |
 | 1.4.11 Non-text contrast | the chosen outline and the handles ≥ 3:1 against `bg.canvas` and every label `bg`; handles two-tone (`bg.raised` fill, `accent.primary` edge, as `.dot-handle`, `CANVAS:2635`) | `contrast.test.js` gains `accent.primary` against each label `bg` |
 | 1.4.13 Content on hover or focus | tooltips are the design system's (dismissed by Escape, hoverable) | design-system bubble walks |
-| 4.1.2 Name, role, value | canvas `role="application"` with its role description (kept); the dock a toolbar; swatches radios; the bar a toolbar named by its object; pane a complementary region | walk reads roles and names |
+| 4.1.2 Name, role, value | canvas `role="application"` with its role description (kept), a short name (title and count) and the keys as its description; the dock a toolbar; swatches radios; the bar a toolbar named by its object; pane a complementary region | walk reads roles and names |
 | 4.1.3 Status messages | the announcer (`apps/webapp/src/lib/announce.svelte.ts`) says choices, moves by key, votes, the saving state's change, find's count, what a paste or an import could not carry | `announcer` assertions in the walk |
 
 **The list view gains:** tables as tables (§7.6), connectors as "A → B: label" rows under the frame

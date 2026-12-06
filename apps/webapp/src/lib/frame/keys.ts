@@ -15,7 +15,7 @@ import { intentOf, type Intent } from '../shortcuts.ts';
 /** Text inputs: every input but the ones that are pressed rather than typed into. */
 const PRESSED = new Set(['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image']);
 
-function isTextField(target: EventTarget | null): boolean {
+export function isTextField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;

@@ -45,7 +45,7 @@ const CARD_TARGET = {
  * `held`: the socket answers only once it settles, and the walk goes on while the board says it is connecting;
  * `'down'`: the socket is closed at once, as a lost network.
  */
-async function open(browser, { writable = true, elements = ELEMENTS, held = undefined } = {}) {
+async function open(browser, { writable = true, elements = ELEMENTS, held = undefined, path = `/whiteboards/${BOARD_ID}`, boardHeld = undefined } = {}) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
   const saved = [];
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
@@ -62,14 +62,20 @@ async function open(browser, { writable = true, elements = ELEMENTS, held = unde
       saved.push(route.request().postDataJSON());
       return route.fulfill({ json: { ...board, writable, elements: route.request().postDataJSON().elements ?? elements } });
     }
-    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: { ...board, writable, elements, element_count: elements.length, scene_bytes: JSON.stringify(elements).length } });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) {
+      const answer = () => route.fulfill({ json: { ...board, writable, elements, element_count: elements.length, scene_bytes: JSON.stringify(elements).length } });
+      // `boardHeld`: the board's read is answered only once the walk lets it, as on a slow network.
+      return boardHeld ? boardHeld.then(answer) : answer();
+    }
+    if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [{ ...board, writable, elements, element_count: elements.length, scene_bytes: JSON.stringify(elements).length }] } });
     if (at.endsWith('/references:resolve')) return route.fulfill({ json: { data: elements.some((e) => e.kind === 'CARD') ? [CARD_TARGET] : [] } });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     return stub(route);
   });
-  await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  await page.goto(`${served.origin}${path}`);
+  if (path !== `/whiteboards/${BOARD_ID}` || boardHeld) return { page, context, failures, saved };
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
   // Before the live document arrives a writer's board takes no change (§3): a person acts once the title says so.
   if (!held) await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), writable ? 'Saved' : 'Read only', { timeout: 10_000 });
@@ -174,6 +180,94 @@ test('chromium: the keys of today act on the focused board, and Escape leads bac
   assert.equal(await canvas.locator('g.object.chosen').count(), 2, 'Ctrl+A did not choose both objects');
   await page.keyboard.press('Escape');
   assert.equal(await canvas.locator('g.object.chosen').count(), 0, 'Escape did not choose nothing');
+  assert.deepEqual(failures, []);
+});
+
+/** Waits until the board is drawn and says it is saved, as `open` does for a board opened by its address. */
+async function drawn(page) {
+  await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+}
+
+// decisions.md D-38: the board takes the focus when it opens, and after *Insert* put something.
+test('chromium: a board opened by its link takes the keys at once: C is the comment tool, no Create; after a reload Ctrl/⌘ V puts a note (§11.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { path: '/whiteboards' });
+  t.after(() => context.close());
+  await page.getByRole('link', { name: /Keys/u }).first().click();
+  await drawn(page);
+  const canvas = page.getByRole('application');
+  assert.equal(await canvas.evaluate((svg) => svg === document.activeElement), true, 'the opened board does not hold the focus');
+  // The canvas's name is short; its keys are its one description.
+  assert.equal(await canvas.getAttribute('aria-label'), 'Whiteboard “Keys”, 2 objects');
+  const described = await canvas.evaluate((svg) => document.getElementById(svg.getAttribute('aria-describedby'))?.textContent ?? '');
+  assert.match(described, /^Tab walks the objects.*N adds a sticky note.*Enter edits it or opens a card, a file or a web link.*hold Ctrl or ⌘ and scroll to zoom\.$/u);
+  assert.equal(described.match(/sticky note/gu)?.length, 1, 'the description says N once');
+  await page.keyboard.press('c');
+  assert.equal(await tool(page, 'COMMENT').getAttribute('aria-pressed'), 'true', 'C did not choose the comment tool');
+  assert.equal(await page.getByRole('dialog').count(), 0, 'C opened a dialog');
+
+  await page.reload();
+  await drawn(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
+  await page.evaluate(() => navigator.clipboard.writeText('Pasted at once'));
+  const pasted = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID) && (request.postDataJSON().elements ?? []).some((e) => e.kind === 'STICKY' && e.text === 'Pasted at once'), { timeout: 15_000 });
+  await page.keyboard.press('ControlOrMeta+v');
+  await canvas.locator('g.sticky', { hasText: 'Pasted at once' }).waitFor({ timeout: 5_000 });
+  await pasted;
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: after Insert › Web link the board has the focus with the link chosen, and Delete takes it off; a cancelled dialog leaves the focus on Insert (§13 2.4.3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  const insert = page.getByRole('button', { name: 'Insert' });
+  const openLink = async () => {
+    await insert.click();
+    await page.getByRole('menuitem', { name: 'Web link' }).click();
+    // The tool waits for a place on the board: an empty spot below the notes.
+    const area = await canvas.boundingBox();
+    await page.mouse.click(area.x + area.width * 0.75, area.y + area.height * 0.7);
+    const dialog = page.getByRole('dialog', { name: 'Put a web link on the whiteboard' });
+    await dialog.waitFor({ timeout: 5_000 });
+    return dialog;
+  };
+  // Cancelled: the focus goes back to Insert, which opened it.
+  const cancelled = await openLink();
+  await cancelled.getByRole('button', { name: 'Cancel' }).click();
+  await cancelled.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.waitForFunction(() => document.activeElement?.textContent?.trim().startsWith('Insert'), null, { timeout: 5_000 });
+
+  const dialog = await openLink();
+  await dialog.getByRole('textbox', { name: 'Address' }).fill('https://example.org/plan');
+  const linked = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID) && (request.postDataJSON().elements ?? []).some((e) => e.kind === 'LINK'), { timeout: 15_000 });
+  await dialog.getByRole('button', { name: 'Put it on the whiteboard' }).click();
+  await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'application', null, { timeout: 5_000 });
+  await canvas.getByRole('link', { name: 'Open example.org in a new tab' }).waitFor({ timeout: 5_000 });
+  await linked;
+  const removed = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID) && !(request.postDataJSON().elements ?? []).some((e) => e.kind === 'LINK'), { timeout: 15_000 });
+  await page.keyboard.press('Delete');
+  await canvas.getByRole('link', { name: 'Open example.org in a new tab' }).waitFor({ state: 'detached', timeout: 5_000 });
+  await removed;
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a board opened beneath the command palette leaves the focus in the palette (§11.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  let release;
+  const boardHeld = new Promise((resolve) => { release = resolve; });
+  const { page, context, failures } = await open(browser, { boardHeld });
+  t.after(() => context.close());
+  await page.keyboard.press('ControlOrMeta+k');
+  const field = page.getByRole('combobox').first();
+  await field.waitFor({ timeout: 5_000 });
+  await field.focus();
+  release();
+  await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
+  assert.equal(await field.evaluate((input) => input === document.activeElement), true, 'the board took the focus from the palette');
   assert.deepEqual(failures, []);
 });
 

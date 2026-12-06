@@ -12,7 +12,7 @@
   // announced.
   import { onDestroy, untrack } from 'svelte';
   import { tokens } from '@hubtask/design-system';
-  import { VisuallyHidden, type HandleId } from '@hubtask/design-system/components';
+  import { VisuallyHidden, layers, type HandleId } from '@hubtask/design-system/components';
   import {
     cellAt, htmlTableOf, stepCell, tsvOf, visibleBox,
     BOX_ONLY_PX, FAR_OUT_PX, routeOf, turnOf, MAX_TEXT_SIZE, MEMBER_DEFAULTS, MIN_TEXT_SIZE, bounds, textSizeOf, box, elementId, paste, readCopied, strokesOf, toBoard,
@@ -26,6 +26,7 @@
   import { media } from '../../data/media.svelte.ts';
   import { peerColour } from '../../data/whiteboards.svelte.ts';
   import { BOARD_COLOURS, placeCarried, whiteboards } from '../../data/whiteboards.svelte.ts';
+  import { isTextField } from '../../frame/keys.ts';
   import { toast } from '../../frame/toasts.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
@@ -440,6 +441,20 @@
   }
 
   const focused = () => !!store.parts.surface && document.activeElement === store.parts.surface && !store.editing;
+
+  /**
+   * The board takes the focus once when it opens, so its keys and a paste act at once (§11.4);
+   * never from a layer or a text field outside it that holds the focus then.
+   */
+  let isFocusTaken = false;
+  $effect(() => {
+    const surface = store.parts.surface;
+    if (!surface || isFocusTaken) return;
+    isFocusTaken = true;
+    untrack(() => {
+      if (layers.top() === null && !isTextField(document.activeElement)) surface.focus({ preventScroll: true });
+    });
+  });
 
   function copied(event: ClipboardEvent, cut: boolean) {
     if (!focused() || store.selected.length === 0 || !event.clipboardData) return;
