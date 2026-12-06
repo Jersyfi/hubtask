@@ -279,7 +279,10 @@ export class ImportFlow {
       const before = this.#before;
       this.#before = undefined;
       // A file the installation's scanner still holds cannot be read yet: said so, and tried again.
-      const failure = isHeld(error) ? { text: this.#host.words.held, canRetry: true } : this.#host.failure(error);
+      const refused = isHeld(error) ? { text: this.#host.words.held, canRetry: true } : this.#host.failure(error);
+      // Bytes not accepted after the staging, even where the store refused its address: Try again
+      // stages anew under a new key, which a lapsed address does not stop.
+      const failure = this.#passed?.step === 'staged' ? { ...refused, canRetry: true } : refused;
       // Values read again and refused: the preview they replaced stands, with the refusal said there.
       if (before?.conversion) this.#set({ step: 'preview', ...before, failure });
       else this.#set({ step: 'failed', failure });

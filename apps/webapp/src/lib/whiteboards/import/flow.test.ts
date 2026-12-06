@@ -235,6 +235,33 @@ test('bytes that could not be sent are sent again by Try again under a new key, 
   assert.notEqual(keys[1], keys[0]);
 });
 
+test('bytes the store refused after the staging, its address expired, offer Try again, which stages anew under a new key', async () => {
+  let failing = true;
+  const keys: string[] = [];
+  const hosted = hostOf({
+    upload: async (f, key, _signal, _progress, passed) => {
+      hosted.asked.push(`upload ${f.name}`);
+      keys.push(key);
+      const id = failing ? 'm1' : 'm2';
+      passed('staged', id);
+      if (failing) { failing = false; throw transport(403); }
+      passed('sent', id);
+      return { id, status: 'READY' };
+    },
+    failure: (error) => ({ text: String((error as Error).message), canRetry: passes(error) }),
+  });
+  const flow = new ImportFlow(hosted.host);
+  flow.choose(file('flow.drawio'));
+  await settled();
+  assert.equal(flow.state.step, 'failed');
+  assert.equal(flow.state.failure?.canRetry, true, 'a transfer refused after the staging offers no Try again');
+  flow.retry();
+  await settled();
+  assert.equal(flow.state.step, 'preview');
+  assert.deepEqual(hosted.asked, ['upload flow.drawio', 'upload flow.drawio', 'convert m2']);
+  assert.notEqual(keys[1], keys[0]);
+});
+
 test('a refusal of the server is the failed state with its words; Choose another file goes back to the file', async () => {
   const { host } = hostOf({ convert: async () => { throw new Error('unknown kind'); } });
   const flow = new ImportFlow(host);
