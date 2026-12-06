@@ -4,7 +4,7 @@
 // Who else is on a board (UC-CNV-05 check 3): a reader who may not write sees another person's
 // cursor with their name and the list of who is there, follows their view, and stops following
 // once they move the board themselves; one person with two tabs is listed once, and followed to
-// the view that moved last. The realtime socket is played by the test, speaking the editors'
+// the view that moved last; whoever presents stands first, marked, with *Follow* (D-21). The realtime socket is played by the test, speaking the editors'
 // framing: a sync step 2 with an empty drawing, then awareness updates for Ada's views.
 
 import { test } from 'node:test';
@@ -46,8 +46,19 @@ function awareness(clock, state, client = ADA) {
 const EMPTY_DRAWING = Buffer.from([0, 1, ...varBytes([0, 0])]);
 
 /** The reader on the board, the socket played by `opened`: it gets the empty drawing and whatever `opened` sends. */
-async function onBoard(browser, opened) {
+async function onBoard(browser, opened, { heard = false } = {}) {
   const { page, context, failures } = await signedIn(browser, 1280, 900);
+  // `heard`: every text a live region takes, from the first paint on, in `window.heard`.
+  if (heard) await context.addInitScript(() => {
+    window.heard = [];
+    new MutationObserver((changes) => {
+      for (const change of changes) {
+        const at = change.target.nodeType === 1 ? change.target : change.target.parentElement;
+        const region = at?.closest?.('[aria-live]');
+        if (region?.textContent.trim()) window.heard.push(region.textContent.trim());
+      }
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.send(EMPTY_DRAWING);
     opened(ws);
@@ -164,5 +175,53 @@ test('chromium: one person with two tabs is one face and one row, and is followe
     return Math.abs(x + w / 2 - 2100) < 2;
   }, null, { timeout: 5_000 });
   await page.locator('[data-board-following]').getByText('You follow Ada').waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: whoever presents stands first in the island, named as presenting, said once, and Follow follows them (D-21)', async (t) => {
+  const browser = await sharedChromium(t);
+  let socket;
+  const sven = { account: '01a0e2e0-0000-7000-8000-0000000000b5', name: 'Sven Roth', view: { x: -500, y: -500, zoom: 1 } };
+  const ada = { account: '01a0e2e0-0000-7000-8000-0000000000ad', name: 'Ada Lovelace', view: { x: 900, y: 700, zoom: 1 } };
+  const { page, context, failures } = await onBoard(browser, (ws) => {
+    socket = ws;
+    ws.send(awareness(1, sven, ADA + 7));
+    ws.send(awareness(1, ada, ADA));
+  }, { heard: true });
+  t.after(() => context.close());
+  const here = page.locator('[data-board-here]');
+  await page.waitForFunction(() => (document.querySelector('[data-board-here]')?.textContent ?? '').includes('Ada Lovelace'), null, { timeout: 15_000 });
+  assert.equal(await here.locator('[data-board-presenter]').count(), 0, 'somebody is marked as presenting before anyone presents');
+  const said = () => page.evaluate(() => window.heard.filter((text) => text.includes('Ada presents.')).length);
+
+  // Ada starts presenting: she stands first, marked, and the device says so once.
+  socket.send(awareness(2, { ...ada, presenting: { frame: 'f1' } }, ADA));
+  await here.locator('[data-board-presenter]').waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => window.heard.some((text) => text.includes('Ada presents.')), null, { timeout: 5_000 });
+  const names = await here.evaluate((button) => button.textContent);
+  assert.ok(names.includes('Here now: Ada Lovelace, presenting, Sven Roth'), `the island does not name the presenter first: ${names}`);
+  const first = await here.evaluate((button) => button.querySelector('.avatar')?.getAttribute('aria-label'));
+  assert.equal(first, 'Ada Lovelace', 'the presenter\'s face is not the first');
+  // The next frame is no new start: asserted once following has read the message after it.
+  socket.send(awareness(3, { ...ada, presenting: { frame: 'f2' } }, ADA));
+
+  // Her row comes first, says "presents", and its Follow is the primary act; it follows her.
+  await here.click();
+  const rows = page.locator('[data-board-people] .person');
+  await rows.first().getByText('presents', { exact: true }).waitFor({ timeout: 5_000 });
+  assert.ok((await rows.first().textContent()).includes('Ada Lovelace'), 'the presenter\'s row is not the first');
+  const follow = rows.first().getByRole('button', { name: 'Follow', exact: true });
+  assert.equal(await follow.getAttribute('data-tone'), 'primary', 'the presenter\'s Follow is not the primary act');
+  await follow.click();
+  await page.locator('[data-board-following]').getByText('You follow Ada').waitFor({ timeout: 5_000 });
+  // Followed, the row's act is the pressed toggle of every row, never a pressed primary.
+  const following = rows.first().getByRole('button', { name: 'Following', exact: true });
+  assert.deepEqual([await following.getAttribute('aria-pressed'), await following.getAttribute('data-tone')], ['true', 'subtle']);
+  assert.equal(await following.evaluate((button) => button === document.activeElement), true, 'the focus left the presenter\'s row');
+  await page.waitForFunction(() => {
+    const [x, , w] = document.querySelector('[role="application"]').getAttribute('viewBox').split(/\s+/).map(Number);
+    return Math.abs(x + w / 2 - 900) < 2;
+  }, null, { timeout: 5_000 });
+  assert.equal(await said(), 1, 'the start of presenting is not said exactly once');
   assert.deepEqual(failures, []);
 });

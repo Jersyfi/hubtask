@@ -1508,6 +1508,22 @@ around the existing `Avatar`.
 built island at 1440, 820 and 390, light and dark, and what a screen reader says were not looked at;
 only the prototype was.
 
+**As J3 built it.** A premise was false: the design system's `Icon` has the sizes `sm` and `md`, no
+`xs`; the badge draws `Icon` `sm` inside a span at `--fs-050`, which the icon's `em` size follows.
+`presenterOf` and `startedPresenting` (`peers.ts`) are pure, so the unit tests hold them: the
+presenter is the person one of whose views says a frame, a frame that is no string makes none, a
+turned frame is no new start, a start after a stop or a leave is said again. A presenter with two
+views is followed to the view that presents (D-22's `followedView`). The ring and the badge are
+`box-shadow` and a background in `--peer`, which `data-peer` sets per label in the island's own CSS;
+the badge's glyph is `--text-inverse`. With a presenter the group holds two faces before its
+overflow, so three faces stand as before. The presenter's *Follow* is primary only while not
+followed and then carries no `aria-pressed`: `coherence.test.ts` holds that a pressed toggle never
+turns primary (WB-2). Followed, the row shows the pressed toggle every row has, and the focus moves
+onto it. `whiteboardpeers` asserts the presenter's face first, the
+accessible list "Ada Lovelace, presenting, Sven Roth", "presents" in the first row with *Follow* in
+the primary tone, "You follow Ada" and the view at hers, and "Ada presents." heard once across a
+frame turned.
+
 ## D-22 One person with two tabs is listed twice
 
 **Decision.** A board's awareness carries the person's account id, and the board lists people, not

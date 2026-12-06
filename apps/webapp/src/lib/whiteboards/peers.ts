@@ -99,6 +99,22 @@ export function followedView(person: Person): Peer | undefined {
   return person.views.find((view) => view.presenting !== undefined && view.view) ?? person.views.find((view) => view.view) ?? person.views[0];
 }
 
+/** The person who presents (§10.3): the first whose view says which frame it shows (D-21). */
+export function presenterOf(people: readonly Person[]): Person | undefined {
+  return people.find((person) => person.views.some((view) => view.presenting !== undefined));
+}
+
+/**
+ * The views that started presenting since they were last seen: each start is said once. `seen`
+ * holds the views seen presenting, and forgets one that stops or leaves, so its next start is said again.
+ */
+export function startedPresenting(peers: readonly Peer[], seen: Set<number>): Peer[] {
+  const started = peers.filter((peer) => peer.presenting !== undefined && !seen.has(peer.id));
+  for (const id of seen) if (!peers.some((peer) => peer.id === id && peer.presenting !== undefined)) seen.delete(id);
+  for (const peer of started) seen.add(peer.id);
+  return started;
+}
+
 /**
  * The follower's viewport centred where the followed person looks, at their zoom; undefined
  * where they have said nothing of their view yet.

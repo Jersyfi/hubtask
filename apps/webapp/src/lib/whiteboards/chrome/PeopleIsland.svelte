@@ -4,9 +4,13 @@
   // The island at the top end (W-1, W-5): who else is here, to follow; *Present* for everyone where
   // the board has frames, not on a phone (scene present); the session, the comments and the
   // history, each opening its part of the pane.
-  import { BarSeam, Avatar, AvatarGroup, Button, CanvasIsland, IconButton, Popover, Tooltip, VisuallyHidden } from '@hubtask/design-system/components';
+  import { tick } from 'svelte';
+
+  import { BarSeam, Avatar, AvatarGroup, Button, CanvasIsland, Icon, IconButton, Popover, Tooltip, VisuallyHidden } from '@hubtask/design-system/components';
 
   import { actor } from '../../data/account.svelte.ts';
+  import { peerColour } from '../../data/whiteboards.svelte.ts';
+  import { followedView } from '../peers.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
@@ -17,6 +21,17 @@
   /** A tablet: the frame's middle widths, where the session's button carries no word. */
   const isTablet = $derived(!viewport.isCompact && viewport.isBelowExpanded);
   let isPeopleOpen = $state(false);
+  // Who presents stands first, ringed in their colour (D-21); the group holds the others.
+  const presenter = $derived(presence.presenter);
+  const presenterColour = $derived.by(() => { const view = presenter && followedView(presenter); return view ? peerColour(view.id) : undefined; });
+  const people = $derived(presenter ? [presenter, ...presence.people.filter((person) => person !== presenter)] : presence.people);
+  const others = $derived(presenter ? people.slice(1) : people);
+  /** The presenter's row's act: its primary *Follow* becomes the pressed toggle, and the focus stays on it. */
+  let presenterAct = $state<HTMLElement | null>(null);
+  function followPresenter(key: string): void {
+    presence.follow(key);
+    void tick().then(() => presenterAct?.querySelector('button')?.focus());
+  }
 </script>
 
 <CanvasIsland corner="top-end" class="island top-right" label={t('app.whiteboards.island_people')} data-board-island="people" bind:element={store.islands.people} bind:width={store.islands.peopleWidth}>
@@ -24,20 +39,37 @@
     <Popover label={t('app.whiteboards.here_now')} bind:isOpen={isPeopleOpen} placement={{ side: 'block-end', align: 'end' }}>
       {#snippet trigger(props)}
         <button type="button" class="faces" data-board-here {...props}>
-          <AvatarGroup people={presence.people.map((person) => ({ name: person.name }))} max={3} size="sm" overflowLabel={t('app.whiteboards.here_more', { count: Math.max(0, presence.people.length - 3) })} />
-          <VisuallyHidden>{t('app.whiteboards.here_now')}: {presence.people.map((person) => person.name).join(', ')}</VisuallyHidden>
+          {#if presenter}
+            <span class="presenter" data-peer={presenterColour} data-board-presenter>
+              <Avatar name={presenter.name} size="sm" />
+              <span class="badge"><Icon name="presentation" size="sm" /></span>
+            </span>
+          {/if}
+          {#if others.length > 0}
+            <AvatarGroup people={others.map((person) => ({ name: person.name }))} max={presenter ? 2 : 3} size="sm" overflowLabel={t('app.whiteboards.here_more', { count: Math.max(0, others.length - (presenter ? 2 : 3)) })} />
+          {/if}
+          <VisuallyHidden>{t('app.whiteboards.here_now')}: {people.map((person) => (person === presenter ? t('app.whiteboards.presents_one', { name: person.name }) : person.name)).join(', ')}</VisuallyHidden>
         </button>
       {/snippet}
       <div class="people" data-board-people>
         <p class="people-title">{t('app.whiteboards.here_count', { count: String(presence.people.length + 1) })}</p>
-        {#each presence.people as person (person.key)}
+        {#each people as person (person.key)}
           <div class="person">
             <Avatar name={person.name} size="sm" />
-            <span class="person-name">{person.name}</span>
+            <span class="person-name">{person.name}{#if person === presenter}<span class="presents">{t('app.whiteboards.presents')}</span>{/if}</span>
             {#if person.views.some((view) => view.view)}
-              <Button size="sm" tone="subtle" aria-pressed={presence.following === person.key} onclick={() => presence.follow(person.key)}>
-                {t(presence.following === person.key ? 'app.whiteboards.following_you' : 'app.whiteboards.follow')}
-              </Button>
+              {#if person === presenter && presence.following !== person.key}
+                <!-- Following the presenter is the act offered first (D-21); a pressed toggle never turns primary (WB-2). -->
+                <span class="act" bind:this={presenterAct}><Button size="sm" tone="primary" onclick={() => followPresenter(person.key)}>{t('app.whiteboards.follow')}</Button></span>
+              {:else if person === presenter}
+                <span class="act" bind:this={presenterAct}>
+                  <Button size="sm" tone="subtle" aria-pressed={true} onclick={() => presence.follow(person.key)}>{t('app.whiteboards.following_you')}</Button>
+                </span>
+              {:else}
+                <Button size="sm" tone="subtle" aria-pressed={presence.following === person.key} onclick={() => presence.follow(person.key)}>
+                  {t(presence.following === person.key ? 'app.whiteboards.following_you' : 'app.whiteboards.follow')}
+                </Button>
+              {/if}
             {/if}
           </div>
         {/each}
@@ -74,7 +106,27 @@
   .people { display: grid; gap: var(--sp-100); min-inline-size: var(--layout-gallery-card); }
   .people-title { margin: 0; font-weight: var(--fw-semibold); }
   .person { display: flex; align-items: center; gap: var(--sp-100); }
-  .person-name { flex: 1 1 auto; }
+  .person-name { display: grid; flex: 1 1 auto; }
+  .act { display: contents; }
+  .presents { color: var(--text-secondary); font-size: var(--fs-075); }
+  /* The presenter's face: ringed in their colour, the presentation glyph at its corner, drawn
+     before the group so the next face does not cover it. */
+  .presenter { position: relative; display: inline-flex; margin-inline-end: var(--sp-050); border-radius: var(--r-full); box-shadow: 0 0 0 var(--bw-ring) var(--peer); }
+  .badge {
+    position: absolute; inset-block-end: calc(var(--sp-025) * -1); inset-inline-end: calc(var(--sp-025) * -1);
+    display: inline-grid; place-items: center; padding: var(--sp-025); border-radius: var(--r-full);
+    background: var(--peer); color: var(--text-inverse); font-size: var(--fs-050); line-height: 1;
+  }
+  .presenter[data-peer='amber'] { --peer: var(--label-amber-fg); }
+  .presenter[data-peer='lime'] { --peer: var(--label-lime-fg); }
+  .presenter[data-peer='green'] { --peer: var(--label-green-fg); }
+  .presenter[data-peer='teal'] { --peer: var(--label-teal-fg); }
+  .presenter[data-peer='blue'] { --peer: var(--label-blue-fg); }
+  .presenter[data-peer='violet'] { --peer: var(--label-violet-fg); }
+  .presenter[data-peer='magenta'] { --peer: var(--label-magenta-fg); }
+  .presenter[data-peer='red'] { --peer: var(--label-red-fg); }
+  .presenter[data-peer='orange'] { --peer: var(--label-orange-fg); }
+  .presenter[data-peer='slate'] { --peer: var(--label-slate-fg); }
   .quiet { margin: 0; color: var(--text-secondary); }
   .small { font-size: var(--fs-075); }
 </style>

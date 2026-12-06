@@ -1957,6 +1957,9 @@ The votes are in the live document every participant holds; the pane says so in 
   stands at the foot, with previous and next as buttons.
 * **Each frame** is fitted with the glide of the `reorder` motion role, none under reduced motion;
   `presenting.frame` is sent in awareness.
+* **The others** see the presenter first in the island of who is here, ringed in their colour with
+  the presentation glyph, and "presents" with *Follow* in its list; each device says "{name}
+  presents." once (D-21).
 
 ### 10.4 Bring everyone to me
 

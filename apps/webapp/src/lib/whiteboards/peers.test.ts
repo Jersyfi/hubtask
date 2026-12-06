@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, toldState, peersOf, peopleOf, pointsOnTurn, revealer, summoner, trailOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, revealer, startedPresenting, summoner, trailOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -151,4 +151,28 @@ test('UC-CNV-05 checks 6 and 8: a writer whose saves failed says it saves no mor
   const seen = new Map<number, number>();
   summoner(at('summon', 1), seen);
   assert.equal(summoner(at('summon', 2), seen)?.name, 'Ada', 'its call brought nobody');
+});
+
+test('D-21: the presenter is read from `presenting`, followed to the view that presents, and a malformed `presenting` makes nobody a presenter', () => {
+  const peers = peersOf(new Map<number, unknown>([
+    [2, { account: 'ada', name: 'Ada', view: { x: 0, y: 0, zoom: 1 } }],
+    [3, { account: 'ada', name: 'Ada', view: { x: 5, y: 5, zoom: 1 }, presenting: { frame: 'f1' } }],
+    [4, { account: 'sven', name: 'Sven', presenting: { frame: 7 } }],
+    [5, { account: 'mia', name: 'Mia', presenting: 'f1' }],
+  ]), 1, 'Someone');
+  const people = peopleOf(peers, undefined, (id) => (id === 2 ? 9 : 1));
+  assert.equal(presenterOf(people)?.key, 'ada');
+  assert.equal(followedView(presenterOf(people)!)?.id, 3, 'a presenter is followed to the view that moved last, not the one that presents');
+  assert.equal(presenterOf(peopleOf(peers.filter((p) => p.id !== 3), undefined)), undefined, 'a malformed presenting makes a presenter');
+});
+
+test('D-21: each start of presenting is said once, again after it stopped, and not for a frame turned', () => {
+  const seen = new Set<number>();
+  const at = (presenting?: string) => [{ id: 2, name: 'Ada', writes: true, ...(presenting ? { presenting } : {}) }];
+  assert.deepEqual(startedPresenting(at('f1'), seen).map((p) => p.id), [2]);
+  assert.deepEqual(startedPresenting(at('f2'), seen), [], 'the next frame is said as a start');
+  assert.deepEqual(startedPresenting(at(), seen), []);
+  assert.deepEqual(startedPresenting(at('f1'), seen).map((p) => p.id), [2], 'a start after a stop is not said');
+  assert.deepEqual(startedPresenting([], seen), []);
+  assert.deepEqual(startedPresenting(at('f1'), seen).map((p) => p.id), [2], 'a start after leaving and coming back is not said');
 });

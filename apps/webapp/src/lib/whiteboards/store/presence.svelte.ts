@@ -14,7 +14,7 @@ import { actor } from '../../data/account.svelte.ts';
 import { t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, peersOf, peopleOf, personKey, pointsOnTurn, revealer, toldState, trailOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, revealer, startedPresenting, toldState, trailOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -27,6 +27,8 @@ export class Presence {
   peers = $state<Peer[]>([]);
   /** The others as people, each once however many views they have (D-22): the island and the counts. */
   people = $derived<Person[]>(peopleOf(this.peers, actor.account?.id, (id) => this.#moved.get(id)?.at ?? 0));
+  /** The person who presents, shown first in the island (D-21). */
+  presenter = $derived<Person | undefined>(presenterOf(this.people));
   /** The person followed, by `personKey`. */
   following = $state<string | undefined>(undefined);
   /** How often another person brought this device to them: the follow bar takes the focus each time. */
@@ -44,6 +46,8 @@ export class Presence {
   /** How often this device revealed, and each other person's count as last seen (§10.2). */
   #reveals = 0;
   readonly #revealsSeen = new Map<number, number>();
+  /** The views seen presenting: each start is said once (D-21). */
+  readonly #presentingSeen = new Set<number>();
   /** While this device presents: the frame, and the pointer's recent positions (§10.3, §10.5). */
   #presenting: string | undefined;
   #points: TrailPoint[] = [];
@@ -83,6 +87,7 @@ export class Presence {
       announcer.say(t('app.whiteboards.following_note', { name: firstName(caller.name) }));
     }
     if (revealer(next, this.#revealsSeen)) toast.show({ text: t('app.whiteboards.private_revealed') });
+    for (const peer of startedPresenting(next, this.#presentingSeen)) announcer.say(t('app.whiteboards.presents_note', { name: firstName(peer.name) }));
     const { view } = this.#at;
     const centred = followedViewport(next, this.followed?.id, view);
     if (centred) this.#at.view = { ...view, ...centred };
