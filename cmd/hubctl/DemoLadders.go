@@ -30,6 +30,9 @@ type demoRung struct {
 	children, types   []string
 	standalone, board bool
 	nests             int
+	// fields are what the level's entries carry where a place decides it; none leaves the place's
+	// own decision for the level's shape.
+	fields []string
 }
 
 func (r demoRung) body() map[string]any {
@@ -37,6 +40,9 @@ func (r demoRung) body() map[string]any {
 		"standalone": r.standalone, "board": r.board, "nests": r.nests}
 	if len(r.types) > 0 {
 		out["entry_types"] = r.types
+	}
+	if len(r.fields) > 0 {
+		out["fields"] = map[string]any{"capabilities": r.fields}
 	}
 	return out
 }

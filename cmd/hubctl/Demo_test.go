@@ -873,6 +873,15 @@ func TestTheShowcasesRaidLogIsAListOfLogEntries(t *testing.T) {
 	if rung, _ := ladder[0].(map[string]any); rung["key"] != "log_entry" || rung["board"] != true || len(rung["entry_types"].([]any)) != 4 {
 		t.Errorf("the RAID log's level: %v", rung)
 	}
+	// What the log entries below write: a person, a due day, notes, the form's fields, a comment.
+	rung, _ := ladder[0].(map[string]any)
+	fields, _ := rung["fields"].(map[string]any)
+	carried, _ := fields["capabilities"].([]any)
+	for _, needed := range []string{"ASSIGNMENT", "DUE_DATE", "NOTES", "CUSTOM_FIELDS", "COMMENTS"} {
+		if !slices.Contains(carried, any(needed)) {
+			t.Errorf("the RAID log's level does not carry %s: %v", needed, rung["fields"])
+		}
+	}
 	views, _ := settings["views"].(map[string]any)
 	if offered, _ := views["offered"].([]any); views["default"] != "LIST_EXPANDED" || slices.Contains(offered, any("KANBAN")) {
 		t.Errorf("the RAID log's views: %v", views)

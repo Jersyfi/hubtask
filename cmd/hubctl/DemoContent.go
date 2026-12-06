@@ -181,7 +181,12 @@ func (d *demo) collection(ctx context.Context, key, parent, name, description st
 
 // raidLog is a collection of a project's log entries alone (§3.5a): made as a list, then given a
 // ladder of the log level only and a list as its default view, so it has neither the phases'
-// columns nor an add form for a phase.
+// columns nor an add form for a phase. List carries no person, date or note on a task, so the rung
+// offers what the template's log level carries: everything a task carries.
+// raidLogFields are a task's capabilities but the opt-in amount (domain-model.md §2).
+var raidLogFields = []string{"COMPLETION", "DUE_DATE", "REMINDER", "ASSIGNMENT", "MEMBERS", "BUCKET", "NOTES",
+	"LABELS", "COMMENTS", "COVER", "ATTACHMENTS", "HISTORY", "RECURRENCE", "CUSTOM_FIELDS"}
+
 func (d *demo) raidLog(ctx context.Context, key, hub, name string) string {
 	if hub == "" {
 		return ""
@@ -191,7 +196,7 @@ func (d *demo) raidLog(ctx context.Context, key, hub, name string) string {
 	})
 	if made {
 		log := demoRung{key: "log_entry", shape: "TASK", name: "RAID-Eintrag", standalone: true, board: true,
-			types: []string{"raid_item", "risk", "issue", "change_request"}}
+			types: []string{"raid_item", "risk", "issue", "change_request"}, fields: raidLogFields}
 		d.write(ctx, "raid log", "PATCH", "/containers/"+id+"/structure", map[string]any{"settings": map[string]any{
 			"ladder": []any{log.body()},
 			"views":  map[string]any{"offered": []string{"LIST_EXPANDED", "LIST_COLLAPSED"}, "default": "LIST_EXPANDED"},
