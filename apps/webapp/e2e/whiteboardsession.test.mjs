@@ -399,6 +399,11 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   // Every writer, the one who switched it on too, reads the same sentence: anyone of them reveals.
   for (const page of [moderator, participant]) await sessionBar(page).getByText('New notes are covered for others until someone reveals them.').waitFor({ timeout: 10_000 });
   await sessionBar(reader).getByText('New notes are covered until someone reveals them.').waitFor({ timeout: 10_000 });
+  // The reader, who never opens the pane, reads the honest sentence behind the bar's info mark.
+  await sessionBar(reader).getByRole('button', { name: 'What covering means' }).click();
+  await reader.getByText('Covering is a courtesy of the screen, not a secret.').waitFor({ timeout: 5_000 });
+  await reader.keyboard.press('Escape');
+  await reader.getByText('Covering is a courtesy of the screen, not a secret.').waitFor({ state: 'hidden', timeout: 5_000 });
   // The reader's bar, without an act, stands in the islands' row as high as they do.
   const [title, level] = [await reader.locator('[data-board-island=title]').boundingBox(), await sessionBar(reader).boundingBox()];
   assert.deepEqual([level.y, level.height].map(Math.round), [title.y, title.height].map(Math.round), 'the reader\'s bar does not stand level with the islands');

@@ -5,7 +5,7 @@
   // timer, the vote and private mode in the `SessionBar` at the top centre, level with the islands,
   // below them where it would touch one, beside an open pane. Whoever may write the board pauses,
   // adds a minute, ends the vote and reveals here; everyone else reads.
-  import { Button, Icon, IconButton, SessionBar } from '@hubtask/design-system/components';
+  import { Button, HelpTip, Icon, IconButton, SessionBar } from '@hubtask/design-system/components';
 
   import { clockOf } from '../../data/whiteboards.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
@@ -109,6 +109,8 @@
   <Icon name="eye-off" size="sm" />
   <!-- Any writer reveals, the one who switched it on too: one sentence for every writer. -->
   <span class="small"><strong>{t('app.whiteboards.private')}</strong> · {t(writable ? 'app.whiteboards.private_bar_mine' : 'app.whiteboards.private_bar_reader')}</span>
+  <!-- The honest sentence for everyone on the board, readers too, not only in the writers' pane (D-19). -->
+  <HelpTip subject={t('app.whiteboards.private_honest_open')} label={t('app.whiteboards.private_honest_open')} text={t('app.whiteboards.private_honest')} />
   <!-- Before the live document the board takes no change: the saved scene's private mode has no *Reveal*. -->
   {#if writable && store.isLive}<Button size="sm" onclick={() => sessionState.setPrivate(false, store.model)}>{t('app.whiteboards.private_reveal')}</Button>{/if}
 {/snippet}

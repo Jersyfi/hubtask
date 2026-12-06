@@ -16704,6 +16704,7 @@
   "app.whiteboards.private_switch": "Neue Notizen für andere verdecken",
   "app.whiteboards.private_switch_hint": "Bis jemand aufdeckt. Ausschalten deckt alle Notizen auf.",
   "app.whiteboards.private_honest": "Die Worte stehen im Dokument des Whiteboards auf dem Gerät jeder Person, die dabei ist, und in seiner gespeicherten Fassung. Verdecken ist eine Höflichkeit des Bildschirms, kein Geheimnis.",
+  "app.whiteboards.private_honest_open": "Was Verdecken bedeutet",
   "app.whiteboards.private_reveal": "Aufdecken",
   "app.whiteboards.private_bar_mine": "Neue Notizen sind für andere verdeckt, bis jemand aufdeckt.",
   "app.whiteboards.private_bar_reader": "Neue Notizen sind verdeckt, bis jemand aufdeckt.",

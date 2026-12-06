@@ -16704,6 +16704,7 @@
   "app.whiteboards.private_switch": "Cover new notes for others",
   "app.whiteboards.private_switch_hint": "Until someone reveals them. Switching it off reveals every note.",
   "app.whiteboards.private_honest": "The words are in the whiteboard's document on every participant's device and in its saved copy. Covering is a courtesy of the screen, not a secret.",
+  "app.whiteboards.private_honest_open": "What covering means",
   "app.whiteboards.private_reveal": "Reveal",
   "app.whiteboards.private_bar_mine": "New notes are covered for others until someone reveals them.",
   "app.whiteboards.private_bar_reader": "New notes are covered until someone reveals them.",

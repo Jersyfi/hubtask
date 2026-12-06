@@ -1336,6 +1336,13 @@ read in the code.
 **Open.** Comparable tools' documentation says nothing on whether their servers withhold the words, so
 "they only hide on the screen" is not established; only "none promises more" is.
 
+**As J3 built it.** As planned, with the design system's `HelpTip`, which is that `IconButton`
+`info` (size `sm`, tone `subtle`) opening a `Popover`; no design-system file changed. The tip stands
+after the private part's words for writers and readers alike. The walk of `whiteboardsession` that
+covers notes has the reader open *What covering means* and read the sentence, then close it with
+Escape. `specification-client.md` §10.2 quotes the shipped words and names the mark; `build-plan.md`
+§10's row on the honest sentence says so. `known-traps.md` holds the search entry under "Clients".
+
 ## D-20 Who may call everyone or announce a Reveal is trusted from the client
 
 **Decision.** Inside this concept the client stays as it is, and the build plan states the

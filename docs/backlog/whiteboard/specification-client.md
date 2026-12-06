@@ -1932,8 +1932,9 @@ The votes are in the live document every participant holds; the pane says so in 
 * **Reveal:** one command removes `covered` from every object and deletes `private`, in one
   transaction everyone sees at once.
 * **New joiners** see covered objects covered; their own new notes are covered while it is on.
-* **The honest sentence** in the pane: "The words are in the board's document on every
-  participant's device, in its saved copy and in search. Covering is a courtesy of the screen, not a
+* **The honest sentence** in the pane, and behind the session bar's info mark *What covering
+  means* for everyone on the board, readers included: "The words are in the whiteboard's document on
+  every participant's device and in its saved copy. Covering is a courtesy of the screen, not a
   secret." (`app.whiteboards.private_honest`)
 
 ### 10.3 Presenting
