@@ -1467,6 +1467,14 @@ saver, and every writer of this release stops saving while its title says "Saved
 of a newer kind holds a writer's save, its note names that client as the one who saves. The
 decision above stands as the owner took it.
 
+The follow-up alone does not close this part. The relay keeps `writes` for every writable
+connection, so any writer with a changed client can still announce a huge `writes`, become the
+saver and stop every other writer saving while it is present, unless the relay caps the number.
+The follow-up's plan therefore gains a proposal, not built: step 2's `stamp` keeps a writer's
+`writes` only up to the scene version the server saves (2 today, the version `Boards.go` names in
+`whiteboards.scene_version_old`) and deletes a higher one. During a rolling update a process of
+the older release would cap a newer writer to its own version; the design brief weighs that.
+
 ## D-21 Others get no sign that someone is presenting
 
 **Decision.** While someone presents, the others see it: the presenter stands first in the people
@@ -1645,6 +1653,22 @@ proof that left with `stillFollowing`. The phone's sheet said "Here now" in its 
 now · 3" below it: the count is its title now, and its rows stand at the title's inset, the
 presenter's primary *Follow* included (asserted at 390).
 
+**Corrected after J3's second recheck.** The fix above went too far: it left one's own other views
+out of everything, *Bring everyone to me* included, against this decision's "still moves every
+tab". A presenter's second tab on a projector was not brought, could not follow and drew no
+trail, and "Everyone here now follows your whiteboard." was untrue for it. Now `othersOf` feeds the
+faces, the people list and its counts and the pointers only; the presence keeps every view
+(`Presence.views`): a call from one's own other view brings this one (`broughtTo` over every view),
+and a start of presenting there is followed, as an own view has no face to follow it by
+(`presentingStarts`, which says "{name} presents." for another person only). While following one's
+own other view the follow bar says "This screen follows your other one" ("Dieser Bildschirm folgt
+deinem anderen", `following_own_note`) and its trail is drawn (`trailedOf`). No start of presenting
+is said or followed before one's own account is known; once it arrives, the live-document
+library's own change event on `setLocalStateField('account', …)` reads the views again, so no
+second call was added. `peers.test.ts` holds each set; `whiteboardpeers` walks one's own second
+view brought, followed with its trail, without a face or a "presents", and an account answered
+after the board.
+
 ## D-23 The timer's sound can come late in a background tab
 
 **Decision.** The timer's three tones are put ahead on the sound system's own clock whenever the timer
@@ -1815,6 +1839,14 @@ out", though the picture draws them. A PNG and a PDF now say "Covered notes of o
 their words. Export again after Reveal to include them." (`covered_shown_export`), an SVG adds that the
 whiteboard the file carries leaves them out (`covered_shown_export_svg`). "Left out" stays where they
 are: the clipboard, the package, the CSV and *Task from it*.
+
+**Fixed after J3's second recheck.** *Copy as picture* drew covered notes as bars and said
+nothing; it says the PNG's sentence once the picture is on the clipboard. Every picture's
+sentence is raised once the picture is made, not before it is drawn. The SVG's sentence reads
+"Covered notes of others show without their words, and the file's whiteboard copy leaves them out.
+Export again after Reveal to include them." `whiteboardsession` asserts the SVG's; the copy's
+sentence is not walked: a copy in that walk's session of three windows never reached the
+clipboard, and why was not established.
 
 ## D-25 The author cannot see that their own notes are covered for the others
 
@@ -2124,6 +2156,19 @@ by each device that is told, not sent through awareness: a version's name is the
 and awareness carries none of it today. Where the history cannot be read, the message names the
 time as before.
 
+**Fixed after J3's second recheck.** Once the object was back, the warning still said it was no
+longer on the board, and *Put back* wrote the typed words over whatever it held, another person's
+words written meanwhile included. Now the warning follows the object (`offerState`): back without
+the words typed it says "The note you were writing in is back, without your words." (a shape, a
+text, else an object; `editing_back_*`) with *Add my words*. Where the object holds the words it
+left with, they are replaced; otherwise the typed words go after the present ones as one step
+and the announcer says so (`putBackOf`, `isAfter`, `editing_added_after`). Leaving the board closes
+the warning, and *Put back* does nothing once it is left. While a version is looked at, *Put back*
+keeps the warning and says "Back to now to change the whiteboard.". `editgone.test.ts` holds each
+state; `whiteboardsession` walks the undo (its assertion of "no longer on the board" after the undo
+changed on purpose), the words added after another person's, leaving the board and *Put back*
+while a version is looked at.
+
 ## D-29 A board with an object from a newer Hubtask says "Saving failed" for ever
 
 **Decision.** All three parts: (a) the note says the true cause in a quiet tone, that changes reach the
@@ -2248,6 +2293,16 @@ sentence stays, as the code bears it out: changes reach the live document, which
 and a newer writer saves them. An object of an unknown kind was announced by its raw kind ("Kind
 hologram chosen."); `kindCode` (`bars.ts`) names it "An object from a newer Hubtask" wherever the
 board names a kind, and `whiteboardchoose` hears it.
+
+**Fixed after J3's second recheck.** With *Reload* offered the note ran to three or four sentences
+and said twice that the whiteboard saves, spelled two ways. The note now says one state, in at most
+two sentences: a newer writer present, "… {name} has the newer version open; it saves the
+whiteboard with your changes."; else, with a newer build due, "A newer version is available.
+Reload to get it." ("Eine neuere Version ist da. Lade neu, um sie zu bekommen."), as the code only
+knows that a newer build is served; else the decided sentence, two sentences of about twenty words
+each. *Reload* stays offered while a newer writer saves. `whiteboardchoose` asserts each note's
+whole text. Inside a sentence the unknown object is "an object from a newer Hubtask"
+(`kind_unknown_in_sentence`), and the three places that repeated `kindCode`'s rule call it.
 
 ## D-30 On a slow connection the board takes no change and barely says so
 
@@ -2376,6 +2431,14 @@ dark, in the information tone under the title island, as scene `states` places i
 without the note until the 2 s fallback. The stage says it once a press on an object drags past the
 still reach, and at a press on a grip; a click that only chooses and a pan stay silent.
 `whiteboardsession`'s D-30 walk drags a note with the socket held.
+
+**Fixed after J3's second recheck.** On touch a plain drag on an object moves the board by design
+and is no refused act. A hold then a drag, the touch move, fell through to a pan without a sign;
+the router now answers it with `waiting.refused`, which the stage turns into the note, and a press
+finds the saved scene's objects while the live document is still empty. With the mouse the note
+is said only for what would move once connected (`pressedAt`, `wouldMove`): not for a locked
+object, nor for a connector joined at an end. `router.test.ts` holds both; `whiteboardtouch` walks
+a plain drag (no note) and a held drag (the note) on a connecting board with the clock paused.
 
 ## D-31 On a phone the "file too large" title breaks onto two lines
 

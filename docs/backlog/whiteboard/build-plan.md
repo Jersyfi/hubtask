@@ -201,6 +201,10 @@ Seen in J3's reviews and left for the coherence stage:
   rule on a gesture): an unprimed state is owed.
 - On a phone a message lies over an open sheet: the history's rows could not be pressed under it.
 - Two held writers of one release both keep trying to save.
+- The pressed follow toggle changes its name ("Follow" to "Following") while `aria-pressed` is set;
+  a toggle keeps one name. Older than J3.
+- The others' restore message matches the version by its time on the first page of the history;
+  sending the version's number through awareness would match it exactly.
 
 ## 5. A family's checkpoint
 
