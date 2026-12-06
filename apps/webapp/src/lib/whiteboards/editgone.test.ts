@@ -43,7 +43,7 @@ test('D-28: the offer stands while the object is gone or back with other words, 
 
 test('D-28: back with words someone wrote meanwhile, Add my words never overwrites them: the words typed go after them, said so', () => {
   const offer = { kept: { ...note, text: 'Before and' }, text: 'Before and after' };
-  assert.deepEqual(putBackOf(offer, { ...note, text: 'Before, changed by Ada' }, () => 'n2'), { write: { id: 'n1', text: 'Before, changed by Ada\n\nafter', isAfter: true } });
+  assert.deepEqual(putBackOf(offer, { ...note, text: 'Before and, says Ada,' }, () => 'n2'), { write: { id: 'n1', text: 'Before and, says Ada,\n\nafter', isAfter: true } });
   assert.deepEqual(putBackOf(offer, { ...note, text: 'Before and\\' }, () => 'n2'), { write: { id: 'n1', text: 'Before and\\\n\nafter', isAfter: true } }, 'words that read apart were overwritten');
   assert.deepEqual(putBackOf({ kept: { ...note, text: undefined }, text: 'New' }, { ...note, text: undefined }, () => 'n2'), { write: { id: 'n1', text: 'New', isAfter: false } }, 'a note without words got an empty line before the words typed');
 });
@@ -57,7 +57,8 @@ test('D-28: Add my words after words written meanwhile adds only what was typed 
   // Typed in the middle: no rest to tell apart, so the whole field goes after them, as before.
   assert.deepEqual(putBackOf({ kept, text: 'Review (mine) clashed with release' }, ada, () => 'n2'), { write: { id: 'n1', text: 'Review clashed with release plus owner text\n\nReview (mine) clashed with release', isAfter: true } });
   // Read alike though stored apart, the words the field opened with are still recognised.
-  assert.deepEqual(putBackOf({ kept: { ...note, text: 'a*' }, text: 'a\\* and more' }, ada, () => 'n2'), { write: { id: 'n1', text: 'Review clashed with release plus owner text\n\nand more', isAfter: true } });
+  const starred = { ...note, text: 'a* says Ada' };
+  assert.deepEqual(putBackOf({ kept: { ...note, text: 'a*' }, text: 'a\\* and more' }, starred, () => 'n2'), { write: { id: 'n1', text: 'a* says Ada\n\nand more', isAfter: true } });
   // Only whitespace typed: nothing to add, the offer closes.
   assert.equal(putBackOf({ kept, text: 'Review clashed with release \n' }, ada, () => 'n2'), undefined);
   // The bound counts what is written: the words the field opened with are not counted twice.
@@ -81,6 +82,24 @@ test('D-28: words that read alike though stored apart are the words the object l
   assert.deepEqual(putBackOf({ kept: { ...note, text: 'a*' }, text: 'Typed' }, { ...note, text: 'a\\*' }, () => 'n2'), { write: { id: 'n1', text: 'Typed', isAfter: false } });
 });
 
+test('D-28: what was typed is added only where it starts at a boundary of the words the field opened with, and where those words still stand', () => {
+  const kept = { ...note, text: 'Review the plan' };
+  const ada = { ...note, text: 'Review the plan, Ada says' };
+  // Typed on inside the last word: the rest alone would read as nonsense.
+  assert.deepEqual(putBackOf({ kept, text: 'Review the planning doc' }, ada, () => 'n2'), { write: { id: 'n1', text: 'Review the plan, Ada says\n\nReview the planning doc', isAfter: true } }, 'only the rest inside a word was added');
+  const three = { ...note, text: 'Meeting at 3' };
+  assert.deepEqual(putBackOf({ kept: three, text: 'Meeting at 30' }, { ...note, text: 'Meeting at 3 in room B' }, () => 'n2'), { write: { id: 'n1', text: 'Meeting at 3 in room B\n\nMeeting at 30', isAfter: true } }, 'only a digit was added');
+  // The opening words ended with a space: the rest starts at a boundary.
+  assert.deepEqual(putBackOf({ kept: { ...note, text: 'Plan: ' }, text: 'Plan: ship' }, { ...note, text: 'Plan: by Ada' }, () => 'n2'), { write: { id: 'n1', text: 'Plan: by Ada\n\nship', isAfter: true } });
+  // The other person replaced the opening words: the whole field goes after theirs.
+  assert.deepEqual(putBackOf({ kept, text: 'Review the plan today' }, { ...note, text: 'Something else' }, () => 'n2'), { write: { id: 'n1', text: 'Something else\n\nReview the plan today', isAfter: true } }, 'the tail was added though the opening words are gone');
+  // The other person emptied it: the field's words alone, without an empty line before them.
+  assert.deepEqual(putBackOf({ kept, text: 'Review the plan today' }, { ...note, text: '' }, () => 'n2'), { write: { id: 'n1', text: 'Review the plan today', isAfter: false } }, 'an emptied note got an empty line first');
+  // The rest is written as stored: an escaped mark stays escaped, read alike or stored alike.
+  assert.deepEqual(putBackOf({ kept: { ...note, text: 'a*' }, text: 'a\\* and 1\\. x' }, { ...note, text: 'a* by Ada' }, () => 'n2'), { write: { id: 'n1', text: 'a* by Ada\n\nand 1\\. x', isAfter: true } }, 'the rest was written in its read form');
+  assert.deepEqual(putBackOf({ kept: { ...note, text: 'Plan' }, text: 'Plan and 1\\. x' }, { ...note, text: 'Plan by Ada' }, () => 'n2'), { write: { id: 'n1', text: 'Plan by Ada\n\nand 1\\. x', isAfter: true } }, 'the rest was written in its read form');
+});
+
 test('D-28: words past the server\'s bound are not written back: the offer answers that they are too long, and whether they would have gone after other words', () => {
   const long = 'x'.repeat(MAX_TEXT_RUNES - 10);
   // After words written meanwhile: together past the bound, though each fits.
@@ -88,6 +107,9 @@ test('D-28: words past the server\'s bound are not written back: the offer answe
   // Exactly at the bound, the empty line between counted, they still fit.
   assert.deepEqual(putBackOf({ kept: note, text: 'x'.repeat(8) }, { ...note, text: long }, () => 'n2'), { write: { id: 'n1', text: `${long}\n\n${'x'.repeat(8)}`, isAfter: true } }, 'words that fit after the others were refused');
   assert.deepEqual(putBackOf({ kept: note, text: 'x'.repeat(9) }, { ...note, text: long }, () => 'n2'), { tooLong: { isAfter: true } }, 'one character past the bound was written');
+  // The bound is the present words': an object that held more when the field opened changes nothing.
+  const heldLong = { ...note, text: 'z'.repeat(MAX_TEXT_RUNES + 100) };
+  assert.deepEqual(putBackOf({ kept: heldLong, text: 'z'.repeat(MAX_TEXT_RUNES - 950) }, { ...note, text: 'y'.repeat(990) }, () => 'n2'), { tooLong: { isAfter: true } }, 'words past the bound with the present ones were written');
   // Over the words it left with, and under a fresh id: past the bound and longer than the object held.
   const past = 'x'.repeat(MAX_TEXT_RUNES + 1);
   assert.deepEqual(putBackOf({ kept: note, text: past }, { ...note, text: 'Before' }, () => 'n2'), { tooLong: { isAfter: false } });

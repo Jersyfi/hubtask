@@ -29,7 +29,7 @@ export interface Offer {
 
 /** Whether two stored texts read the same, though stored apart (an escaped mark). */
 function readAlike(a: string, b: string): boolean {
-  return a === b || textOfDoc(docOfText(a)) === textOfDoc(docOfText(b));
+  return a === b || readOf(a) === readOf(b);
 }
 
 /**
@@ -66,24 +66,45 @@ export function putBackOf(offer: Offer, back: Element | undefined, newId: () => 
   if (!back) return isTooLong(offer.text, held) ? { tooLong: { isAfter: false } } : { add: { ...offer.kept, id: newId(), text: offer.text } };
   if (!isOwed(offer, back)) return undefined;
   const present = back.text ?? '';
-  const isAfter = !readAlike(present, held);
-  const typed = isAfter ? typedBeyond(offer.text, held) : offer.text;
+  const isAfter = present !== '' && !readAlike(present, held);
+  const typed = isAfter ? typedBeyond(offer.text, held, present) : offer.text;
   if (isAfter && typed === '') return undefined;
   const text = isAfter ? `${present}\n\n${typed}` : offer.text;
   return isTooLong(text, present) ? { tooLong: { isAfter } } : { write: { id: back.id, text, isAfter } };
 }
 
 /**
- * What the field holds beyond the words it opened with, where it starts with them, as stored or as
- * read (`readAlike`); otherwise the whole field, as words typed in the middle leave no rest to tell
- * apart. The words it opened with stand in the object already and are not written twice.
+ * What the field holds beyond the words it opened with, in the form the server stores: only where
+ * those words still stand in the object (`present`) and the rest starts at a word's or a line's
+ * boundary. Otherwise the whole field - a rest cut inside a word ("plan" → "planning") or after
+ * words another person replaced would read as nonsense on its own.
  */
-function typedBeyond(typed: string, held: string): string {
-  if (typed.startsWith(held)) return typed.slice(held.length).trim();
-  const read = textOfDoc(docOfText(typed));
-  const heldRead = textOfDoc(docOfText(held));
-  return read.startsWith(heldRead) ? read.slice(heldRead.length).trim() : typed;
+function typedBeyond(typed: string, held: string, present: string): string {
+  const cut = openingEnd(typed, held);
+  if (cut === undefined) return typed;
+  const rest = typed.slice(cut);
+  const isBoundary = cut === 0 || rest === '' || /\s/u.test(typed.charAt(cut - 1)) || /^\s/u.test(rest);
+  const stands = present.includes(held) || readOf(present).includes(readOf(held));
+  return isBoundary && stands ? rest.trim() : typed;
 }
+
+/**
+ * Where the words the field opened with end in it, as stored: where it starts with them as
+ * stored, or the first boundary whose words before read as they do (an escaped mark stores them
+ * apart). Nothing where the field does not start with them.
+ */
+function openingEnd(typed: string, held: string): number | undefined {
+  if (typed.startsWith(held)) return held.length;
+  const heldRead = readOf(held);
+  if (!readOf(typed).startsWith(heldRead)) return undefined;
+  for (let at = heldRead.length; at <= typed.length; at += 1) {
+    const isEdge = at === typed.length || /\s/u.test(typed.charAt(at)) || /\s/u.test(typed.charAt(at - 1));
+    if (isEdge && readOf(typed.slice(0, at)) === heldRead) return at;
+  }
+  return undefined;
+}
+
+const readOf = (stored: string): string => textOfDoc(docOfText(stored));
 
 /** Words past the server's bound that are longer than those they replace (§4.5). */
 function isTooLong(text: string, was: string): boolean {
