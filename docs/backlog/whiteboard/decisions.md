@@ -1409,8 +1409,9 @@ first, because it changes the realtime adapter and the meaning of the awareness 
 2. `presentation/realtime/Awareness.go` (new): decode and encode an awareness update of the live-document library's protocol
    (a varuint count, then per entry a varuint client, a varuint clock and a varstring of JSON);
    refuse a malformed one as `realtime.awareness_invalid`, the existing code
-   (`core/domain/model/realtime/Document.go`); `stamp(state, writable, account)` sets or deletes
-   `writes` (2) and sets `account`, and changes no other field. The existing `Awareness` function
+   (`core/domain/model/realtime/Document.go`); `stamp(state, writable, account)` keeps a
+   whole-number `writes` of 2 or more for a writable connection and deletes it for a reader
+   (corrected in J3, below), sets `account`, and changes no other field. The existing `Awareness` function
    in `presentation/realtime/Protocol.go` frames the relayed message and stays.
 3. `presentation/realtime/Relay.go`: per document key (`relayKey`, already tenant and reference), an
    owner table `map[clientID]{conn int64, clock uint64}`. `Admit(tenant, ref, from, writable,
@@ -1433,8 +1434,9 @@ first, because it changes the realtime adapter and the meaning of the awareness 
 **Rules that change.** None now. With the follow-up: `docs/architecture/offline-sync.md` §13,
 "**Awareness** - a cursor, a selection, a name - is relayed to the document's other connections in
 the same process and, through `AwarenessBus`, to those on the other processes …", gains "The relay
-owns each client id for the connection that first sent it, sets `writes` and `account` from the
-connection, and passes another connection's state only at a clock its owner sent."
+owns each client id for the connection that first sent it, keeps `writes` only from a writable
+connection and sets `account` from the connection, and passes another connection's state only at a
+clock its owner sent." (corrected in J3, below)
 `specification-client.md` §3.7, "A writer announces `writes: 2` in its awareness at connect", and
 the table row "`writes` | `2` for a writer | — | at connect" say that the server sets it. These are
 subject documents; the design brief shows the change to the owner.
@@ -1453,6 +1455,17 @@ message, `MaxAwarenessBytes`, about one message per 50 ms per moving pointer). W
 an entry's awareness (`EntryPresence` sends `account_id` itself) is stamped alike is not studied;
 the relay rule applies to every kind of live document. A bug in the relay would drop presence for
 everyone.
+
+**Corrected in J3 (D-29).** Plan step 2's `stamp` and the sentence under "Rules that change" were
+written while a writer announced `writes: 2` only. D-29 made `writes` the scene version a writer
+saves and the saver the writer of the highest version (`packages/whiteboard/src/saver.ts`). The
+follow-up's stamp therefore keeps, for a writable connection, the client's own `writes` where it is
+a whole number of 2 or more, and deletes it for a reader; setting 2 would make a newer writer an
+older one. D-29 also widens the risk accepted above: until the follow-up is built, any client that
+announces a higher `writes` - a forged one, as no honest client of this release does - becomes the
+saver, and every writer of this release stops saving while its title says "Saved"; where an object
+of a newer kind holds a writer's save, its note names that client as the one who saves. The
+decision above stands as the owner took it.
 
 ## D-21 Others get no sign that someone is presenting
 
@@ -1538,6 +1551,11 @@ following cut at the edge, as it took the island's `white-space: nowrap`; fixed,
 that nothing runs past the list. Presenting was not started from a phone in the look, so the phone's
 list of a presenter was not seen; scene `present` gives the others no cue (`build-plan.md` §8).
 
+**Fixed after J3's recheck.** The presenter's badge covered the second initial, worst on a phone:
+it is 12 px (`--sp-150`) and stands outside the face's bottom-end corner, 8 px (`--sp-100`) out as a
+button's count stands out of its corner, and the next face keeps 12 px away. `whiteboardpeers`
+measures it at 390 clear of the initials.
+
 ## D-22 One person with two tabs is listed twice
 
 **Decision.** A board's awareness carries the person's account id, and the board lists people, not
@@ -1616,6 +1634,16 @@ walk names are played by the test's socket, two views of one account seen by a t
 now: Amelia Hughes, Clara Neumann" at 1280 × 800 in English light and German dark, and her one row
 on the phones' sheet at 390 × 844. Following the view that moved was not exercised on `make dev`;
 `whiteboardpeers` holds it.
+
+**Fixed after J3's recheck.** One's own other tabs were not left out everywhere: a person's phone
+said "{own name} presents." when their desktop tab presented, followed their own call from another
+tab and drew that tab's pointer with their name. `othersOf` (`peers.ts`, `peers.test.ts`) leaves
+views of one's own account out of the pointers, the start of presenting and a call; *Reveal* and a
+version brought back still read every view. `whiteboardpeers` holds it with a view of one's own
+account presenting beside Ada's two, and holds that following ends when her last view leaves - the
+proof that left with `stillFollowing`. The phone's sheet said "Here now" in its header and "Here
+now · 3" below it: the count is its title now, and its rows stand at the title's inset, the
+presenter's primary *Follow* included (asserted at 390).
 
 ## D-23 The timer's sound can come late in a background tab
 
@@ -1698,6 +1726,12 @@ behind the first, and a page frozen through the DevTools protocol (`Page.setWebL
 its timers running; a browser's slowing of a hidden tab's timers was therefore not reproduced, only
 that the tones stand on the sound's clock from the start.
 
+**Corrected after J3's recheck.** The tones' lengths are the tokens' 160 ms (`--sound-tone-duration`)
+and 90 ms (`--sound-tone-gap`), so the three tones start 0.25 s apart, as the screen review measured;
+the 310, 310.3 and 310.6 above are `sound.test.ts`'s own lengths of 200 and 100 ms. A tone taken back
+stopped and disconnected its oscillator only and left its gain connected; both are disconnected now,
+and the test's context counts the connected nodes.
+
 ## D-24 A covered note in an exported picture is a row of black blocks
 
 **Decision.** In an SVG or PNG export made by someone who is not the maker, a covered note is drawn as
@@ -1776,6 +1810,12 @@ in German dark while Amelia's note was covered: the PNG draws the note with a ba
 no block character. The English and the phone's exports were not made: the look's way to the export
 pane did not reach them.
 
+**Fixed after J3's recheck.** After a picture export the app said "Covered notes of others were left
+out", though the picture draws them. A PNG and a PDF now say "Covered notes of others show without
+their words. Export again after Reveal to include them." (`covered_shown_export`), an SVG adds that the
+whiteboard the file carries leaves them out (`covered_shown_export_svg`). "Left out" stays where they
+are: the clipboard, the package, the CSV and *Task from it*.
+
 ## D-25 The author cannot see that their own notes are covered for the others
 
 **Decision.** While private mode is on, the maker's own covered note says so at its foot: the
@@ -1846,6 +1886,10 @@ where it asserted none. Not looked at with a screen reader.
 ("Verdeckt für andere") at its foot on her screen, at 1280 × 800 in English light and German dark;
 the owner sees its bars and "Covered". On the phones the look's N put no note, so the mark was not
 seen at 390.
+
+**Fixed after J3's recheck.** `cover.test.ts` held no case for an object of no known maker before
+the account is known, so a `coveredForOthers` without its check of an unknown account passed; it
+does now.
 
 ## D-26 In dark mode the presenter's trail looks grey-olive
 
@@ -2068,6 +2112,18 @@ what stood before is kept in the history." with *History* at 390 × 844 in Engli
 at 1280 dark and 390 light. The removal in German and on the phones was not reached: the look's
 click on the note timed out.
 
+**Fixed after J3's recheck.** *Put back* added a second object where the object had come back
+meanwhile - the remover's undo - and it changed the board while a version was looked at. Now
+`isOwed` and `putBackOf` (`editgone.ts`, `editgone.test.ts`) decide: the warning goes once the
+object is back with the words typed; back with other words it stays, and *Put back* writes the typed
+words into it as one step; while the board takes no change the words stay offered.
+`whiteboardsession` walks the undo, then *Put back*, and counts the objects. The message to the
+others names the version where it has a name ("Jérôme brought back the version “Before the retro”
+…", `version_back_by_named`). The name is read from the board's history (`BoardStore.versionNamed`)
+by each device that is told, not sent through awareness: a version's name is the board's content,
+and awareness carries none of it today. Where the history cannot be read, the message names the
+time as before.
+
 ## D-29 A board with an object from a newer Hubtask says "Saving failed" for ever
 
 **Decision.** All three parts: (a) the note says the true cause in a quiet tone, that changes reach the
@@ -2183,6 +2239,15 @@ German dark, as scene `states` places its notes. On `make dev` the note also off
 development server names another build than the Vite page's entry, so `isReleaseDue` is true there;
 a released server names the bundle it serves. The newer writer's sentence was not seen on
 `make dev`, as no newer client exists; `whiteboardchoose` holds it.
+
+**Fixed after J3's recheck.** The note's sentence with a newer writer present read awkwardly and
+broke on names ending in s: it is "{name} has the newer version open; it saves the whiteboard, with
+your changes." With *Reload* the note names the fix: "A newer version is available: reloading gets
+it, and it saves the whiteboard with your changes." Where nobody newer is present the decided
+sentence stays, as the code bears it out: changes reach the live document, which the server keeps,
+and a newer writer saves them. An object of an unknown kind was announced by its raw kind ("Kind
+hologram chosen."); `kindCode` (`bars.ts`) names it "An object from a newer Hubtask" wherever the
+board names a kind, and `whiteboardchoose` hears it.
 
 ## D-30 On a slow connection the board takes no change and barely says so
 
@@ -2306,6 +2371,11 @@ the follow-up, is not built.
 **Seen on `make dev` (J3).** With the live document's socket held, the note was absent when the
 board was drawn and stood after the first N, at 1280 × 800 in English light and 390 × 844 in German
 dark, in the information tone under the title island, as scene `states` places its notes.
+
+**Fixed after J3's recheck.** A move or a resize with the select tool while connecting was refused
+without the note until the 2 s fallback. The stage says it once a press on an object drags past the
+still reach, and at a press on a grip; a click that only chooses and a pan stay silent.
+`whiteboardsession`'s D-30 walk drags a note with the socket held.
 
 ## D-31 On a phone the "file too large" title breaks onto two lines
 
