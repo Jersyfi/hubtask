@@ -658,8 +658,8 @@ export class SyncEngine {
    *
    * The listener is called at once with the current state - `idle` on the first subscriber,
    * whatever is already known on the second, `loading` for a refusal nobody saw - so a caller
-   * never has to ask separately what it missed. It returns the unsubscribe, and the last unsubscriber leaves the entry in place: a
-   * component that unmounts and remounts finds what it had.
+   * never has to ask separately what it missed. It returns the unsubscribe, and the last
+   * unsubscriber leaves the entry in place: a component that unmounts and remounts finds what it had.
    */
   subscribe<T>(request: ResourceRequest, listener: Listener<T>): Unsubscribe {
     const entry = this.#entryFor<T>(request);
