@@ -70,7 +70,7 @@ function drawingOf(elements, covered = []) {
  * The people of one session, each in a context of their own, joined by the relay. A person is
  * `{ account, writable, width, height }`; the first is the moderator.
  */
-async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held, heard = false, hereWithin = 10_000 } = {}) {
+async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held, heard = false, hereWithin = 10_000, versions = [] } = {}) {
   const sockets = [];
   // No awareness is kept for a page that comes later: the server keeps none either.
   const handedOut = [];
@@ -113,6 +113,11 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
       if (at.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') return route.fulfill({ json: board(person.writable, saved) });
       if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board(person.writable, saved) });
       if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+      // `versions`: the board's history, each with its objects.
+      if (at.endsWith(`/whiteboards/${BOARD_ID}/versions`)) return route.fulfill({ json: { data: versions.map(({ elements: _, ...each }) => each) } });
+      const versioned = new RegExp(`/whiteboards/${BOARD_ID}/versions/(\\d+)$`).exec(at);
+      if (versioned && request.method() === 'PATCH') return route.fulfill({ json: { seq: Number(versioned[1]), name: request.postDataJSON().name } });
+      if (versioned) return route.fulfill({ json: versions.find((each) => each.seq === Number(versioned[1])) });
       if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [board(person.writable)] } });
       if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
       if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -1082,5 +1087,40 @@ test('chromium: words typed into a note another person removes meanwhile are off
   await told.getByRole('button', { name: 'Put back' }).click();
   await writer.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 5_000 });
   await remover.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 10_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+test('chromium: a version brought back is told once to the others with History, and words typed into a note it lacks are offered back (D-28)', async (t) => {
+  const browser = await sharedChromium(t);
+  const older = ELEMENTS.filter((e) => e.id !== 's2');
+  const version = (seq, elements) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name: null, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }], { versions: [version(2, ELEMENTS), version(1, older)] });
+  t.after(() => close(people));
+  const [restorer, writer] = people.map(({ page }) => page);
+  // The writer types into the note the older version lacks.
+  await chooseNote(writer, 's2');
+  await writer.keyboard.press('Enter');
+  await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await writer.keyboard.press('End');
+  await writer.keyboard.type(' first');
+  // The other brings version 1 back from the history.
+  await restorer.locator('[data-board-sheet=history]').click();
+  const pane = restorer.locator('[data-board-side]');
+  await pane.getByRole('button', { name: 'More for this version' }).nth(1).click();
+  await restorer.getByRole('menuitem', { name: 'Bring back' }).click();
+  await restorer.getByRole('dialog', { name: 'Bring this version back for everyone?' }).getByRole('button', { name: 'Bring it back' }).click();
+  await restorer.locator('.toast', { hasText: 'is back on the whiteboard' }).waitFor({ timeout: 10_000 });
+  // The writer is told who brought which version back, once, with History; the restorer by their own act only.
+  const told = writer.locator('.toast', { hasText: /Jérôme brought back the version of .+; what stood before is kept in the history\./u });
+  await told.waitFor({ timeout: 10_000 });
+  assert.equal(await restorer.locator('.toast', { hasText: 'brought back the version' }).count(), 0, 'the restorer is told of their own act by the others\' message');
+  // The note being written in is gone: its words are offered back.
+  const gone = writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' });
+  await gone.waitFor({ timeout: 5_000 });
+  await gone.getByRole('button', { name: 'Put back' }).click();
+  await writer.getByRole('application').getByText('Review earlier first').waitFor({ timeout: 5_000 });
+  await told.getByRole('button', { name: 'History' }).click();
+  await writer.locator('[data-board-side]').getByRole('button', { name: 'More for this version' }).first().waitFor({ timeout: 5_000 });
+  assert.ok(await writer.locator('.toast', { hasText: 'brought back the version' }).count() <= 1, 'the message stands twice');
   for (const { failures } of people) assert.deepEqual(failures, []);
 });

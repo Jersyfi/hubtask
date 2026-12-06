@@ -1998,6 +1998,21 @@ row.
 walk in the browser has not run. A device editing offline while a restore happened elsewhere loses its
 edits to the replaced objects, as any offline edit of a removed object does today (D-30).
 
+**As J3 built it.** Two premises were false. `keepThenReplace` answers `'back'`, not true; the
+presence is told on `'back'`, through the store's `onRestored`, which `BoardCanvas` sets to
+`presence.restored`. `store.openHistory()` only reads the versions; the message's *History* opens
+the pane with `togglePane('history')` where it is not open. And `specification-client.md` §11.6's
+"As H built it" says nothing of a version brought back; the sentence that the others are told once
+stands in §3.7's note instead, beside the new row `restore`. The defect is its own commit, test
+first: `editgone.ts`'s `wordsLeft` (with `editgone.test.ts`) answers the object as its field opened
+with the field's words under a fresh id; the store keeps the object at `edit()` and checks in its
+change handler, so another person's removal is caught as much as a restore. The plan's store unit
+test is that pure function, since no unit test drives `BoardStore` (D-16's note). A time that does
+not parse says nothing. `whiteboardsession` holds both: a note removed by another person while
+typed in (warning, *Put back*, the words on both screens), and a version brought back from the
+history (the other's message naming "Jérôme", none on the restorer's, the warning for the note the
+version lacks, *Put back*, *History* opening the pane).
+
 ## D-29 A board with an object from a newer Hubtask says "Saving failed" for ever
 
 **Decision.** All three parts: (a) the note says the true cause in a quiet tone, that changes reach the

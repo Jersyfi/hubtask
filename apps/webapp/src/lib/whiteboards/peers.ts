@@ -21,6 +21,8 @@ export interface Peer {
   summon?: number;
   /** How often this person revealed every covered note (*Reveal*, §10.2). */
   reveal?: number;
+  /** How often this person brought a version back, and the last one's time (D-28). */
+  restore?: { seq: number; at: string };
   /** The frame this person presents (§10.3), and their pointer's trail: x and y pairs, oldest first (§10.5). */
   presenting?: string;
   trail?: number[];
@@ -31,6 +33,8 @@ export const TRAIL_NUMBERS = 48;
 
 /** The longest account id read from another client's awareness (§3.7). */
 const ACCOUNT_LENGTH = 64;
+/** The longest time of a version brought back read from another client's awareness (§3.7). */
+const RESTORE_AT_LENGTH = 40;
 
 /**
  * The others on the board, the reader's own state left out. A state without a name reads as
@@ -40,16 +44,17 @@ export function peersOf(states: Map<number, unknown>, self: number, someone: str
   const out: Peer[] = [];
   states.forEach((state, id) => {
     if (id === self || !state) return;
-    const s = state as { account?: unknown; name?: unknown; cursor?: Point; view?: PeerView; writes?: unknown; summon?: { seq?: unknown }; reveal?: { seq?: unknown }; presenting?: { frame?: unknown }; trail?: unknown };
+    const s = state as { account?: unknown; name?: unknown; cursor?: Point; view?: PeerView; writes?: unknown; summon?: { seq?: unknown }; reveal?: { seq?: unknown }; restore?: { seq?: unknown; at?: unknown }; presenting?: { frame?: unknown }; trail?: unknown };
     const summon = typeof s.summon?.seq === 'number' ? s.summon.seq : undefined;
     const reveal = typeof s.reveal?.seq === 'number' ? s.reveal.seq : undefined;
+    const restore = typeof s.restore?.seq === 'number' && typeof s.restore.at === 'string' && s.restore.at.length <= RESTORE_AT_LENGTH ? { seq: s.restore.seq, at: s.restore.at } : undefined;
     const presenting = typeof s.presenting?.frame === 'string' ? s.presenting.frame : undefined;
     // Another client's trail is read only as pairs of numbers within the bound: anything else draws nothing.
     const trail = Array.isArray(s.trail) && s.trail.length <= TRAIL_NUMBERS && s.trail.length % 2 === 0 && s.trail.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (s.trail as number[]) : undefined;
     const account = typeof s.account === 'string' && s.account !== '' && s.account.length <= ACCOUNT_LENGTH ? s.account : undefined;
     out.push({
       id, ...(account !== undefined ? { account } : {}), name: typeof s.name === 'string' && s.name ? s.name : someone, cursor: s.cursor, view: s.view, writes: s.writes === 2,
-      ...(summon !== undefined ? { summon } : {}), ...(reveal !== undefined ? { reveal } : {}), ...(presenting !== undefined ? { presenting } : {}), ...(trail && trail.length > 0 ? { trail } : {}),
+      ...(summon !== undefined ? { summon } : {}), ...(reveal !== undefined ? { reveal } : {}), ...(restore !== undefined ? { restore } : {}), ...(presenting !== undefined ? { presenting } : {}), ...(trail && trail.length > 0 ? { trail } : {}),
     });
   });
   return out;
@@ -173,6 +178,14 @@ export function summoner(peers: readonly Peer[], seen: Map<number, number>): Pee
  */
 export function revealer(peers: readonly Peer[], seen: Map<number, number>): Peer | undefined {
   return risen(peers, seen, (peer) => peer.reveal);
+}
+
+/**
+ * The writer who brought a version back since last seen (D-28), which this device then says once,
+ * as a *Reveal* is said: one who comes later is not told.
+ */
+export function restorer(peers: readonly Peer[], seen: Map<number, number>): Peer | undefined {
+  return risen(peers, seen, (peer) => peer.restore?.seq);
 }
 
 /**

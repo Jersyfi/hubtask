@@ -11,10 +11,11 @@ import type { LiveDocument } from '@hubtask/editor';
 import type { Point, Viewport } from '@hubtask/whiteboard';
 
 import { actor } from '../../data/account.svelte.ts';
-import { t } from '../../i18n/i18n.svelte.ts';
+import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
+import { formatDateTime } from '../../i18n/datetime.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, revealer, startedPresenting, toldState, trailOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, restorer, revealer, startedPresenting, toldState, trailOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -46,6 +47,9 @@ export class Presence {
   /** How often this device revealed, and each other person's count as last seen (§10.2). */
   #reveals = 0;
   readonly #revealsSeen = new Map<number, number>();
+  /** How often this device brought a version back, and each other person's count as last seen (D-28). */
+  #restores = 0;
+  readonly #restoresSeen = new Map<number, number>();
   /** The views seen presenting: each start is said once (D-21). */
   readonly #presentingSeen = new Set<number>();
   /** While this device presents: the frame, and the pointer's recent positions (§10.3, §10.5). */
@@ -55,10 +59,14 @@ export class Presence {
   /** This device's own trail while it presents, drawn as the others draw it. */
   ownTrail = $state<number[]>([]);
 
-  constructor(live: () => LiveDocument | undefined, self: number, at: ViewHolder) {
+  readonly #onHistory: () => void;
+
+  /** `onHistory` opens the board's history, the act of the message that another person brought a version back. */
+  constructor(live: () => LiveDocument | undefined, self: number, at: ViewHolder, onHistory: () => void = () => undefined) {
     this.#live = live;
     this.#self = self;
     this.#at = at;
+    this.#onHistory = onHistory;
   }
 
   /** The view of the person followed, while any of theirs is on the board. */
@@ -87,6 +95,11 @@ export class Presence {
       announcer.say(t('app.whiteboards.following_note', { name: firstName(caller.name) }));
     }
     if (revealer(next, this.#revealsSeen)) toast.show({ text: t('app.whiteboards.private_revealed') });
+    const restoring = restorer(next, this.#restoresSeen);
+    if (restoring?.restore && !Number.isNaN(Date.parse(restoring.restore.at))) {
+      const when = formatDateTime(restoring.restore.at, messages.locale);
+      toast.show({ text: t('app.whiteboards.version_back_by', { name: firstName(restoring.name), when }), action: { label: t('app.whiteboards.history'), run: this.#onHistory } });
+    }
     for (const peer of startedPresenting(next, this.#presentingSeen)) announcer.say(t('app.whiteboards.presents_note', { name: firstName(peer.name) }));
     const { view } = this.#at;
     const centred = followedViewport(next, this.followed?.id, view);
@@ -113,6 +126,12 @@ export class Presence {
   revealed(): void {
     this.#reveals += 1;
     this.#live()?.awareness.setLocalStateField('reveal', { seq: this.#reveals });
+  }
+
+  /** Tells the others that this device brought the version of `at` back (D-28): each of them says it once. */
+  restored(at: string): void {
+    this.#restores += 1;
+    this.#live()?.awareness.setLocalStateField('restore', { seq: this.#restores, at });
   }
 
   /** Tells the others which frame this device presents, or that it presents no more. */

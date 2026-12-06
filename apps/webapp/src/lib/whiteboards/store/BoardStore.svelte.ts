@@ -213,6 +213,8 @@ export class BoardStore {
   /** The object whose words stand in the editing field, and the words as typed so far. */
   editing = $state<string | undefined>(undefined);
   draft = $state('');
+  /** Tells the others that this device brought a version back (D-28): the presence's `restored`. */
+  onRestored: ((at: string) => void) | undefined;
   /** The object written in, as it was when its field opened: offered back with the field's words if it leaves the board (D-28). */
   #editedKept: Element | undefined;
   /**
@@ -1628,6 +1630,7 @@ export class BoardStore {
         return;
       }
       if (restored === 'refused') return;
+      this.onRestored?.(version.created_at);
       this.selected = [];
       this.#offer({ text: t('app.whiteboards.version_back', { when }), tone: 'success', ...this.#undoing(step) });
       await this.openHistory();

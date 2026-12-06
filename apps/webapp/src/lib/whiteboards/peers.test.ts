@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, revealer, startedPresenting, summoner, trailOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, restorer, revealer, startedPresenting, summoner, trailOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -175,4 +175,19 @@ test('D-21: each start of presenting is said once, again after it stopped, and n
   assert.deepEqual(startedPresenting(at('f1'), seen).map((p) => p.id), [2], 'a start after a stop is not said');
   assert.deepEqual(startedPresenting([], seen), []);
   assert.deepEqual(startedPresenting(at('f1'), seen).map((p) => p.id), [2], 'a start after leaving and coming back is not said');
+});
+
+test('D-28: a version brought back is told once to whoever saw its person before, never to a later comer, never from a reader', () => {
+  const seen = new Map<number, number>();
+  const ada = (seq?: number, writes = true) => ({ id: 2, name: 'Ada', writes, ...(seq !== undefined ? { restore: { seq, at: '2026-12-01T10:00:00Z' } } : {}) });
+  assert.equal(restorer([ada()], seen), undefined);
+  assert.equal(restorer([ada(1)], seen)?.restore?.at, '2026-12-01T10:00:00Z');
+  assert.equal(restorer([ada(1)], seen), undefined, 'a repeated state tells again');
+  assert.equal(restorer([ada(2)], seen)?.id, 2, 'a second restore is not told');
+  const later = new Map<number, number>();
+  assert.equal(restorer([ada(2)], later), undefined, 'a later comer is told');
+  assert.equal(restorer([ada(3, false)], later), undefined, 'a reader\'s count tells');
+  const read = (restore: unknown) => peersOf(new Map<number, unknown>([[2, { name: 'Ada', restore }]]), 1, 'Someone')[0]?.restore;
+  assert.equal(read({ seq: 1, at: 'x'.repeat(41) }), undefined, 'a time past 40 characters is read');
+  assert.equal(read({ seq: '1', at: 'x' }), undefined);
 });

@@ -763,6 +763,7 @@ own step wherever it stands; Ctrl+Z takes the newest.
 | `presenting` | `{ frame: id }` while presenting | 64 characters | at each frame |
 | `trail` | `number[]`, x and y pairs, the pointer's last 24 positions in the last 600 ms, while presenting | 48 numbers | with the cursor, every 50 ms at most |
 | `summon` | `{ seq: number }` — *Bring everyone to me* asked for the seq-th time | — | on the act |
+| `restore` | `{ seq: number; at: string }` — a version brought back for the seq-th time, `at` its time | at most 40 characters for `at` | on the act |
 
 A state stays under 2 KiB, inside the server's enforced bound of 16 KiB per awareness message
 (`core/domain/model/realtime/Document.go:59`, §1.3); the client trims `name` and drops `trail`
@@ -781,7 +782,11 @@ renewal, about 15 seconds later. Since J3 (D-22) the island of who is here, its 
 count and the vote's count of writers list people, one per account however many tabs or devices
 they have, one's own other tabs left out (`peopleOf`, `peers.ts`); a state without an account is a
 person of its own. *Follow* follows a person to the view that presents, else the one this device
-last saw move; the name, when it arrives after the live document, is sent with the account.
+last saw move; the name, when it arrives after the live document, is sent with the account. A
+version brought back (UC-CNV-06 check 3) is told to the others once, as a *Reveal* is (§10.6):
+the restorer raises `restore.seq`, and each device that saw that writer before says "{name} brought
+back the version of {when}; what stood before is kept in the history." with *History*; a device that
+opens the board later says nothing (D-28, `restorer` in `peers.ts`).
 
 ---
 
