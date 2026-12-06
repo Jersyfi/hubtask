@@ -317,7 +317,9 @@ export class BoardHistory {
   /**
    * The manager's undo of the top step. One whose members were collected with a copy of their
    * object another replaced makes the manager throw once it has taken the step off (yjs 13.6,
-   * `redoItem`): answered by whether an own copy was put back before, `undefined` for none.
+   * `redoItem`): answered by whether an own copy was put back before, `undefined` for none. That
+   * throw comes before the manager sets `currStackItem`; a listener's throw comes after, and is the
+   * caller's.
    */
   #pop(): boolean | undefined {
     const { doc, undoStack } = this.#manager;
@@ -326,7 +328,7 @@ export class BoardHistory {
     try {
       return this.#manager.undo() !== null;
     } catch (error) {
-      if (!(error instanceof TypeError) || undoStack.length >= steps) throw error;
+      if (!(error instanceof TypeError) || undoStack.length >= steps || this.#manager.currStackItem !== null) throw error;
       return Y.getState(doc.store, doc.clientID) !== clock ? true : undefined;
     }
   }

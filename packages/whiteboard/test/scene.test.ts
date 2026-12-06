@@ -504,6 +504,27 @@ test('a message\'s Undo of a step the manager cannot undo answers false, drops i
   assert.deepEqual(told, [2]);
 });
 
+for (const where of ['board', 'history'] as const) {
+  test(`a TypeError a ${where} listener throws during Ctrl+Z reaches the caller, not taken for a step the manager cannot undo`, () => {
+    const board = new Board(new Y.Doc());
+    const history = board.history();
+    board.add(sticky('A'));
+    history.stopCapturing();
+    board.add(sticky('B'));
+    history.stopCapturing();
+    let fail = false;
+    const listener = () => {
+      if (fail) throw new TypeError('listener');
+    };
+    if (where === 'board') board.observe(listener);
+    else history.observe(listener);
+    fail = true;
+    assert.throws(() => history.undo(), (error: unknown) => error instanceof TypeError && error.message === 'listener');
+    fail = false;
+    assert.deepEqual(board.elements().map((e) => e.id), ['A']);
+  });
+}
+
 test('an act that added no step is marked as none, so no message names an older one', () => {
   const board = new Board(new Y.Doc());
   const history = board.history();
