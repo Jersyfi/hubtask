@@ -86,6 +86,14 @@ test('D-28: words past the server\'s bound are refused on every path; an object 
   assert.deepEqual(putBackOf({ kept: held, text: past }, undefined, () => 'new'), { add: { ...held, id: 'new', text: past } });
   assert.deepEqual(putBackOf({ kept: held, text: past }, held, () => 'new'), { write: { id: 'n1', text: past } });
   assert.deepEqual(putBackOf({ kept: held, text: past }, { ...note, text: 'Ada' }, () => 'new'), { tooLong: true });
+  // A new object beside replaces no words, however many the other's holds.
+  assert.deepEqual(putBackOf({ kept: note, text: past }, { ...note, text: 'y'.repeat(MAX_TEXT_RUNES + 10) }, () => 'new'), { tooLong: true }, 'the new object was measured against the other\'s words');
+  // Written into an object back emptied, the words replace what it holds now, not what it left with.
+  assert.deepEqual(putBackOf({ kept: held, text: past }, { ...held, text: '' }, () => 'new'), { tooLong: true }, 'the words were measured against the words it left with');
+});
+
+test('D-28: a field\'s words are offered as stored: a line break typed as CRLF is one LF', () => {
+  assert.deepEqual(wordsLeft({ kept: note, draft: 'Before\r\nafter', isThere: false, newId: () => 'n2' }), { ...note, id: 'n2', text: 'Before\nafter' });
 });
 
 test('D-28: the warning and the act\'s answer name the object by its kind: a note, a shape, a text', () => {
