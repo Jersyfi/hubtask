@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, restorer, revealer, startedPresenting, summoner, trailOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, restorer, revealer, startedPresenting, summoner, trailOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -195,4 +195,18 @@ test('D-28: a version brought back is told once to whoever saw its person before
   const read = (restore: unknown) => peersOf(new Map<number, unknown>([[2, { name: 'Ada', restore }]]), 1, 'Someone')[0]?.restore;
   assert.equal(read({ seq: 1, at: 'x'.repeat(41) }), undefined, 'a time past 40 characters is read');
   assert.equal(read({ seq: '1', at: 'x' }), undefined);
+});
+
+test('D-22: one\'s own other views are left out of the others: their start of presenting, their call and their pointer', () => {
+  const at = (seq: number) => peersOf(new Map<number, unknown>([
+    [1, { account: 'me', name: 'Me' }],
+    [2, { account: 'me', name: 'Me', writes: 2, cursor: { x: 1, y: 1 }, presenting: { frame: 'f1' }, summon: { seq } }],
+    [3, { account: 'ada', name: 'Ada', writes: 2, cursor: { x: 2, y: 2 } }],
+  ]), 1, 'Someone');
+  assert.deepEqual(othersOf(at(1), 'me').map((p) => p.id), [3], 'one\'s own other view is drawn as another person');
+  assert.deepEqual(startedPresenting(othersOf(at(1), 'me'), new Set()), [], 'one\'s own other tab presenting is said');
+  const seen = new Map<number, number>();
+  broughtTo(othersOf(at(1), 'me'), seen, false);
+  assert.equal(broughtTo(othersOf(at(2), 'me'), seen, false), undefined, 'one\'s own call from another tab brings this one');
+  assert.deepEqual(othersOf(at(1), undefined).map((p) => p.id), [2, 3], 'before one\'s account is known every view is another\'s');
 });

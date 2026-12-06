@@ -15,7 +15,7 @@ import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
 import { formatDateTime } from '../../i18n/datetime.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, restorer, revealer, startedPresenting, toldState, trailOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, restorer, revealer, startedPresenting, toldState, trailOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -24,7 +24,7 @@ const CURSOR_EVERY = 50;
 export interface ViewHolder { view: Viewport }
 
 export class Presence {
-  /** The others' views, one per tab or device: their cursors. */
+  /** The other people's views, one per tab or device, one's own other ones left out (D-22): their pointers. */
   peers = $state<Peer[]>([]);
   /** The others as people, each once however many views they have (D-22): the island and the counts. */
   people = $derived<Person[]>(peopleOf(this.peers, actor.account?.id, (id) => this.#moved.get(id)?.at ?? 0));
@@ -79,7 +79,8 @@ export class Presence {
   changed = (): void => {
     const live = this.#live();
     if (!live) return;
-    const next = peersOf(live.awareness.getStates(), this.#self, t('app.whiteboards.someone'));
+    const all = peersOf(live.awareness.getStates(), this.#self, t('app.whiteboards.someone'));
+    const next = othersOf(all, actor.account?.id);
     const now = performance.now();
     for (const id of this.#moved.keys()) if (!next.some((peer) => peer.id === id)) this.#moved.delete(id);
     for (const peer of next) {
@@ -94,8 +95,8 @@ export class Presence {
       this.brought += 1;
       announcer.say(t('app.whiteboards.following_note', { name: firstName(caller.name) }));
     }
-    if (revealer(next, this.#revealsSeen)) toast.show({ text: t('app.whiteboards.private_revealed') });
-    const restoring = restorer(next, this.#restoresSeen);
+    if (revealer(all, this.#revealsSeen)) toast.show({ text: t('app.whiteboards.private_revealed') });
+    const restoring = restorer(all, this.#restoresSeen);
     if (restoring?.restore && !Number.isNaN(Date.parse(restoring.restore.at))) {
       const when = formatDateTime(restoring.restore.at, messages.locale);
       toast.show({ text: t('app.whiteboards.version_back_by', { name: firstName(restoring.name), when }), action: { label: t('app.whiteboards.history'), run: this.#onHistory } });

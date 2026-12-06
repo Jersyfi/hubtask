@@ -148,6 +148,8 @@ test('chromium: one person with two tabs is one face and one row, and is followe
     socket = ws;
     ws.send(awareness(1, { ...ada, cursor: { x: 120, y: 80 }, view: { x: 2000, y: 1500, zoom: 1 } }, ADA));
     ws.send(awareness(1, { ...ada, cursor: { x: 60, y: 60 }, view: { x: -800, y: -600, zoom: 1 } }, ADA + 1));
+    // This person's own other tab, presenting: no pointer, no face, no row.
+    ws.send(awareness(1, { account: ACCOUNT.id, name: 'Own other tab', cursor: { x: 90, y: 90 }, view: { x: 0, y: 0, zoom: 1 }, presenting: { frame: 'f1' } }, ADA + 2));
   });
   t.after(() => context.close());
   const here = page.locator('[data-board-here]');
@@ -175,6 +177,8 @@ test('chromium: one person with two tabs is one face and one row, and is followe
     return Math.abs(x + w / 2 - 2100) < 2;
   }, null, { timeout: 5_000 });
   await page.locator('[data-board-following]').getByText('You follow Ada').waitFor({ timeout: 5_000 });
+  assert.equal(await page.locator('[role="application"] g.peer', { hasText: 'Own' }).count(), 0, 'one\'s own other tab draws a pointer');
+  assert.equal(await here.locator('[data-board-presenter]').count(), 0, 'one\'s own other tab is marked as presenting');
   assert.deepEqual(failures, []);
 });
 

@@ -99,6 +99,15 @@ export function peopleOf(peers: readonly Peer[], ownAccount: string | undefined,
   });
 }
 
+/**
+ * The views of other people: one's own other tabs and devices are left out (D-22), so they draw no
+ * pointer, their presenting is not said and their call brings nobody. Before one's account is known
+ * every view is another's.
+ */
+export function othersOf(peers: readonly Peer[], ownAccount: string | undefined): Peer[] {
+  return ownAccount === undefined ? [...peers] : peers.filter((peer) => peer.account !== ownAccount);
+}
+
 /** The view a person is followed to: one that presents, else the one that moved last and said where it looks. */
 export function followedView(person: Person): Peer | undefined {
   return person.views.find((view) => view.presenting !== undefined && view.view) ?? person.views.find((view) => view.view) ?? person.views[0];
