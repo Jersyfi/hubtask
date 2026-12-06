@@ -497,8 +497,9 @@ test('chromium: cards past the first hundred read nothing until resolved, a fail
   const waiting = canvas.locator('g.card[data-card-reach=pending]');
   assert.equal(await waiting.count(), 12, 'the cards past the first hundred do not wait without words');
   assert.equal(await canvas.getByText('Not available to you').count(), 0, 'a card not resolved yet says it is not available');
-  // Refused (a network failure is answered from the device's copy instead): said once, the cards still without words.
-  await held[0].fulfill({ status: 429, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'rate_limited', status: 429, code: 'rate_limited' } });
+  // Refused (a network failure is answered from the device's copy instead), with a wait longer than the
+  // engine asks again after by itself: said once, the cards still without words.
+  await held[0].fulfill({ status: 429, contentType: 'application/problem+json', headers: { 'Retry-After': '60' }, json: { type: 'about:blank', title: 'rate_limited', status: 429, code: 'rate_limited' } });
   const said = page.locator('.toast').filter({ hasText: 'The cards could not be read' });
   await said.waitFor({ timeout: 10_000 });
   assert.equal(await said.count(), 1);
@@ -515,7 +516,8 @@ test('chromium: a failed read of cards is said once until a later read resolves 
   const browser = await sharedChromium(t);
   const many = Array.from({ length: 112 }, (_, at) => `01a0e2e0-0000-7000-8000-0000000d${String(at).padStart(4, '0')}`);
   const elements = many.map((id, at) => ({ id: `c${at}`, kind: 'CARD', x: (at % 14) * 300, y: Math.floor(at / 14) * 150, width: 260, height: 112, target: { kind: 'ENTRY', id } }));
-  const RATE_LIMITED = { status: 429, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'rate_limited', status: 429, code: 'rate_limited' } };
+  // A wait longer than the engine asks again after by itself, so the read fails at once.
+  const RATE_LIMITED = { status: 429, contentType: 'application/problem+json', headers: { 'Retry-After': '60' }, json: { type: 'about:blank', title: 'rate_limited', status: 429, code: 'rate_limited' } };
   const targets = many.map((id, at) => entryTarget(id, `TAMA-${at + 100}`, `Entry ${at}`));
   {
     // The second request, of the twelve past the first hundred, fails.
