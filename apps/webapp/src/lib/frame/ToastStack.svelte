@@ -86,7 +86,7 @@
 
 <svelte:window onkeydown={undoByKey} />
 
-<div class="stack" data-above-bar={isAboveBottomBar ? '' : undefined}>
+<div class="stack" data-above-bar={isAboveBottomBar ? '' : undefined} data-toast-stack>
   {#each toast.entries as entry (entry.id)}
     <div
       class="slot"

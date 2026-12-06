@@ -970,7 +970,7 @@ export class BoardStore {
    * bar's band above an object, above the dock and the view's corner, and beside an open pane — at
    * its start on a wide screen, above it where it is a sheet from the foot.
    */
-  room(): Box {
+  room(isToastAnEdge = false): Box {
     const surface = this.parts.surface?.getBoundingClientRect();
     // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
     if (!surface) return { left: 0, top: 0, right: this.view.width, bottom: this.view.height };
@@ -985,12 +985,15 @@ export class BoardStore {
     const style = getComputedStyle(document.documentElement);
     const length = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
     const bar = this.writable && !viewport.isCompact ? length('--density-control-md-min') + 2 * length('--sp-100') : 0;
+    const right = pane && pane.width > 0 && !isSheet ? Math.min(surface.width, pane.left - surface.left) : surface.width;
+    // A message that stands across the room is its edge there, as the dock is.
+    const toasts = isToastAnEdge ? rect(document.querySelector<HTMLElement>('[data-toast-stack]')) : undefined;
+    if (toasts && toasts.height > 0 && toasts.left - surface.left < right && toasts.right > surface.left) feet.push(toasts);
     return {
       // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
       left: 0,
       top: Math.max(0, ...tops.map((r) => r.bottom - surface.top)) + bar,
-      // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
-      right: pane && pane.width > 0 && !isSheet ? Math.min(surface.width, pane.left - surface.left) : surface.width,
+      right,
       bottom: Math.min(surface.height, ...feet.map((r) => r.top - surface.top)),
     };
   }
@@ -1580,7 +1583,7 @@ export class BoardStore {
     const all = bounds(elements);
     if (!all) return;
     // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
-    const room = this.pane ? this.room() : { left: 0, top: 0, right: this.view.width, bottom: this.view.height };
+    const room = this.pane ? this.room(this.pane === 'import') : { left: 0, top: 0, right: this.view.width, bottom: this.view.height };
     this.view = fitShown(this.view, all, room);
   }
 
@@ -2433,17 +2436,18 @@ export class BoardStore {
     this.imported = { name: fileName, at, target, report, ids: next.map((e) => e.id), unplaced: unplaced.length };
     // The latest report stands until its pane is closed, across a page load too: it replaces one handed before.
     handTo(handing(), this.board.id, this.imported);
-    // Fitted to what came in, where it stands after stepping aside, in the room the pane leaves.
-    await this.openPane('import');
-    await tick();
-    const area = bounds(next.map((e) => this.byId.get(e.id) ?? e));
-    if (area) this.view = fitShown(this.view, area, this.room());
     // On a phone the pane is a sheet from the foot, where a toast would cover its words; it says the
     // put and the pictures left unplaced too.
     if (!viewport.isCompact) {
       this.#putSaid = this.#offer({ text: said, tone: 'success', ...this.#undoing(step) });
       if (unplaced.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: unplaced.length }), tone: 'warning' });
     }
+    // Fitted to what came in, where it stands after stepping aside, in the room the pane and the
+    // message leave: everything seen, never under either.
+    await this.openPane('import');
+    await tick();
+    const area = bounds(next.map((e) => this.byId.get(e.id) ?? e));
+    if (area) this.view = fitShown(this.view, area, this.room(true));
     return true;
   }
 

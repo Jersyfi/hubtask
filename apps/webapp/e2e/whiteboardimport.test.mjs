@@ -377,6 +377,41 @@ test('chromium: Import … reads a file, shows it small with its counts and repo
   assert.deepEqual(failures, []);
 });
 
+// decisions.md D-32: on a tablet a large import is fitted whole in the room beside the pane, its
+// message an edge of that room: no object lies under the pane or the message.
+test('chromium 820 px: a large import lies wholly beside the import pane and above its message, none under either (§9.1)', async (t) => {
+  const server = serverOf({ 'flow.drawio': [DRAWIO] });
+  const { page, context, failures, canvas } = await open(await sharedChromium(t), { server, width: 820, height: 1180 });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
+  await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });
+  const saving = saveWhere(page, (all) => all.length === 10);
+  await dialog.getByRole('button', { name: 'Bring in 9 objects' }).click();
+  const put = (await saving).postDataJSON().elements.filter((e) => e.id !== 'n1');
+  await page.locator('[data-board-side]').getByText('Import · flow.drawio').waitFor({ timeout: 5_000 });
+  const message = page.locator('[role="presentation"]', { hasText: '9 objects brought in.' });
+  await message.waitFor({ timeout: 5_000 });
+  // Each object's box on the screen, from its place on the board and the canvas's view, once the view holds still.
+  const boxes = () => canvas.evaluate((svg, all) => {
+    const [vx, vy, vw] = svg.getAttribute('viewBox').split(/\s+/u).map(Number);
+    const rect = svg.getBoundingClientRect();
+    const zoom = rect.width / vw;
+    return all.map((e) => ({ id: e.id, left: rect.x + (e.x - vx) * zoom, top: rect.y + (e.y - vy) * zoom, right: rect.x + (e.x + e.width - vx) * zoom, bottom: rect.y + (e.y + e.height - vy) * zoom }));
+  }, put.filter((e) => e.kind !== 'CONNECTOR'));
+  let drawn = await boxes();
+  for (let i = 0; i < 20 && JSON.stringify(drawn) !== JSON.stringify(await boxes()); i += 1) drawn = await boxes();
+  assert.equal(drawn.length, 7, 'two frames and five shapes');
+  const pane = await page.locator('[data-board-side]').boundingBox();
+  const said = await message.boundingBox();
+  const meets = (a, b) => a.left < b.x + b.width && a.right > b.x && a.top < b.y + b.height && a.bottom > b.y;
+  const under = drawn.filter((each) => meets(each, pane) || meets(each, said)).map((each) => each.id);
+  assert.deepEqual(under, [], 'objects lie under the pane or the message');
+  const [, , vw] = (await canvas.getAttribute('viewBox')).split(/\s+/u).map(Number);
+  t.diagnostic(`fitted at ${Math.round(((await canvas.boundingBox()).width / vw) * 100)} %`);
+  assert.deepEqual(failures, []);
+});
+
 // decisions.md D-16: a toast's Undo takes back the act it names, wherever that act stands in the
 // history; a later note and its words stay. A toast whose act Ctrl+Z took back closes.
 test('chromium: the put\'s toast takes back the import after a later note, which stays; a toast whose act Ctrl+Z took closes', async (t) => {

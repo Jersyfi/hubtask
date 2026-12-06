@@ -2687,6 +2687,21 @@ board of 200 notes at a tablet width was modelled (10 %), not walked. Interacts 
 pane runs to the foot of a low window, the room beside it is the only one, which this rule already
 uses.
 
+**As J4 built it.** As planned. `fitShown` fits in the room it is given and nothing else; `room(true)`
+counts the stack of messages (`[data-toast-stack]`, an attribute added to `frame/ToastStack.svelte`)
+as an edge where it stands across the room, and `putImport` shows its message before it fits. The
+opening fit counts it too while the import's pane is open (a board just made of a file says its
+import at its first opening). The released sentence of §9.1 had grown since the decision quoted it
+("takes the stage's whole width below the room's top … never under the title islands"); the new
+sentence keeps "never under the title islands". Tests: `reveal.test.ts` - the walk-free cases
+"at 820 the room beside it is too narrow, and the whole stage is used" and D-29's "at 820 beside the
+pane an object shown in the whole width" asserted the whole-stage branch this decision removes, and
+were rewritten to the room; a new case at 820 × 1180 with a 400 × 750 pane, and 1440 equal to
+`fitInRoom` as before. `whiteboardimport`, "820 px: a large import lies wholly beside the import
+pane …": the walks' draw.io answer (nine objects, 880 × 520; the walks convert nothing, so the
+17-object file of the probe is not read) is fitted at 35 % with no object under the pane or the
+message; on the build with the old `fitShown` it failed.
+
 ## D-33 In a very low window a pane's sheet leaves almost no board
 
 **Decision.** In a low and wide window (less than 500 px high and at least 600 px wide, a phone in

@@ -1769,10 +1769,9 @@ drawn small; the pane's part is `chrome/panes/ImportPane.svelte`.
   sentence in the subtle tone.
 * **Bringing in** puts the objects with new identifiers where things land, stepping aside as an act
   does, as one undo step (`putAll` between two `stopCapturing`), opens the pane, fits the view to
-  them at most at their own size, in the room the pane leaves: above a phone's sheet always; beside
-  a pane too, but what does not fit there at its own size where that room is narrower than half
-  the stage takes the stage's whole width below the room's top, so at 820 a large import may lie
-  partly under the pane, never under the title islands; the
+  them at most at their own size, in the room the pane leaves: above a phone's sheet, and beside a
+  pane, never under it nor under the import's toast; on a tablet a large import is then small
+  enough that its words are drawn as bars until one zooms in; never under the title islands; the
   margin around it is at most a quarter of the room's smaller side (`store/reveal.ts`, `fitShown`; a board's opening fit beside a pane it opens with is the same),
   and says it in a toast with *Undo*, and the pictures it could not place in a second, but on a
   phone, where the sheet says both. The board's count of files rises with each picture placed, as

@@ -34,20 +34,14 @@ export function fitInRoom(view: Viewport, area: Box, room: Box, margin = FIT_MAR
 
 /**
  * The view that shows what a board opens with or what an import brought: whole and centred in the
- * room, never larger than its own size. What does not fit at its own size beside a pane that
- * leaves less than half the stage would be too small to read there, so it takes the stage's whole
- * width below the room's top, where the islands and a note stand; a sheet from the foot always
- * keeps the room above it, since what lies under it is not seen. The
+ * room, never larger than its own size. Beside a pane it stands in the room the pane leaves however
+ * small that makes it, never under the pane; a sheet from the foot keeps the room above it. The
  * margin shrinks with a low room, which two full margins would leave no height.
  */
 export function fitShown(view: Viewport, area: Box, room: Box): Viewport {
   const marginOf = (box: Box) => Math.min(FIT_MARGIN, Math.min(box.right - box.left, box.bottom - box.top) / 4);
-  const inRoom = fitInRoom(view, area, room, marginOf(room));
-  const isNarrow = (room.right - room.left) * 2 < view.width;
-  // design-system-lint-ignore: a box on the stage, in its own pixels.
-  const within = inRoom.zoom < 1 && isNarrow ? { left: 0, top: room.top, right: view.width, bottom: view.height } : room;
-  const fitted = within === room ? inRoom : fitInRoom(view, area, within);
+  const fitted = fitInRoom(view, area, room, marginOf(room));
   if (fitted.zoom <= 1) return fitted;
   // At its own size, its middle at the room's middle.
-  return { ...view, zoom: 1, x: (area.left + area.right) / 2 - (within.left + within.right) / 2, y: (area.top + area.bottom) / 2 - (within.top + within.bottom) / 2 };
+  return { ...view, zoom: 1, x: (area.left + area.right) / 2 - (room.left + room.right) / 2, y: (area.top + area.bottom) / 2 - (room.top + room.bottom) / 2 };
 }

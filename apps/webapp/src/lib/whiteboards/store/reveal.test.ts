@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { FIT_MARGIN } from '@hubtask/whiteboard';
+
 import { fitInRoom, fitShown, revealed } from './reveal.ts';
 
 const VIEW = { x: 0, y: 0, zoom: 2, width: 1000, height: 800 };
@@ -55,13 +57,6 @@ const WIDTHS = [
   { name: '390', view: { x: 0, y: 0, zoom: 1, width: 390, height: 780 }, room: { left: 0, top: 64, right: 390, bottom: 430 } },
 ];
 
-/**
- * Where many objects must lie: the room, but where they do not fit there at their own size and
- * the room beside a pane is narrower than half the stage, the whole stage.
- */
-const placeFor = (view: { width: number; height: number }, room: { left: number; top: number; right: number; bottom: number }) =>
-  (room.right - room.left) * 2 >= view.width ? room : { left: 0, top: room.top, right: view.width, bottom: view.height };
-
 // §9.1, done: "the board opens or stays, fitted to what came in" - at most at its own size, and
 // beside the pane wherever it fits there at that size.
 for (const { name, view, room } of WIDTHS) {
@@ -75,19 +70,23 @@ for (const { name, view, room } of WIDTHS) {
   test(`at ${name} many objects brought in are shown whole, as large as the room lets them`, () => {
     const fitted = fitShown(view, MANY, room);
     assert.ok(fitted.zoom <= 1 && fitted.zoom >= 0.1, `zoom ${fitted.zoom}`);
-    const within = placeFor(view, room);
+    const within = room;
     const at = onStage(fitted, MANY);
     assert.ok(at.left >= within.left - 0.5 && at.right <= within.right + 0.5 && at.top >= within.top - 0.5 && at.bottom <= within.bottom + 0.5, `${JSON.stringify(at)} inside ${JSON.stringify(within)}`);
   });
 }
 
-test('at 1440 what came in stands beside the pane; at 820 the room beside it is too narrow, and the whole stage is used', () => {
-  const [wide, narrow] = WIDTHS as [(typeof WIDTHS)[number], (typeof WIDTHS)[number]];
-  assert.ok(onStage(fitShown(wide.view, MANY, wide.room), MANY).right <= wide.room.right + 0.5);
-  const fitted = fitShown(narrow.view, MANY, narrow.room);
-  // Fitted in the 388 px beside the pane it would be drawn at about a sixth of its size.
-  assert.ok(fitted.zoom > fitInRoom(narrow.view, MANY, narrow.room).zoom * 1.5, `zoom ${fitted.zoom}`);
-  assert.ok(onStage(fitted, MANY).right > narrow.room.right);
+// D-32: everything seen beside the pane, never under it, however small that makes it at a tablet's width.
+test('at 820×1180 a large import lies wholly beside a pane of 400×750; at 1440 the fit is as before', () => {
+  const view = { x: 0, y: 0, zoom: 1, width: 820, height: 1180 };
+  // The pane at its inset of 16 from the stage's end: the room ends at its start.
+  const room = { left: 0, top: 112, right: 820 - 16 - 400, bottom: 1104 };
+  const flow = { left: 0, top: 0, right: 1480, bottom: 620 };
+  const at = onStage(fitShown(view, flow, room), flow);
+  assert.ok(at.left >= room.left - 0.5 && at.right <= room.right + 0.5 && at.top >= room.top - 0.5 && at.bottom <= room.bottom + 0.5, `${JSON.stringify(at)} inside ${JSON.stringify(room)}`);
+  const wide = WIDTHS[0] as (typeof WIDTHS)[number];
+  const fitted = fitShown(wide.view, MANY, wide.room);
+  assert.deepEqual(fitted, fitInRoom(wide.view, MANY, wide.room, Math.min(FIT_MARGIN, (wide.room.bottom - wide.room.top) / 4)), 'at 1440 the room beside the pane is used as before');
 });
 
 test('at 390 what came in stands above the sheet, however little room the sheet leaves', () => {
@@ -124,15 +123,13 @@ test('at 390 an object at the stage\'s edge is shown whole and away from it in t
   assert.ok(at.left > room.left && at.right < room.right && at.top > room.top && at.bottom < room.bottom, `${JSON.stringify(at)} inside ${JSON.stringify(room)}`);
 });
 
-// D-29: beside a pane that leaves less than half the stage, the whole width is used, but never the
-// height above the room: there stand the islands and the note, and the object would lie under them.
-test('at 820 beside the pane an object shown in the whole width stays below the room\'s top, under a note', () => {
+// D-29 with D-32: beside a pane that leaves less than half the stage the object stays in the room,
+// below its top where the islands and the note stand, and clear of the pane.
+test('at 820 beside the pane an object is shown in the room, below its top and clear of the pane', () => {
   const view = { x: 0, y: 0, zoom: 1, width: 820, height: 800 };
   const room = { left: 0, top: 249, right: 388, bottom: 730 };
   for (const area of [MANY, { left: 3000, top: -400, right: 3900, bottom: 200 }]) {
-    const fitted = fitShown(view, area, room);
-    const at = onStage(fitted, area);
-    assert.ok(at.top >= room.top - 0.5, `${JSON.stringify(at)} reaches above the room's top at ${room.top}`);
-    assert.ok(at.right > room.right, 'the whole width was not used');
+    const at = onStage(fitShown(view, area, room), area);
+    assert.ok(at.top >= room.top - 0.5 && at.right <= room.right + 0.5 && at.left >= room.left - 0.5 && at.bottom <= room.bottom + 0.5, `${JSON.stringify(at)} inside ${JSON.stringify(room)}`);
   }
 });
