@@ -2920,3 +2920,14 @@ again until *Try again*, a turn of the stream or a change that names its path. T
 app and none failed. The remedy is the follow-up "fewer reads per hub" (plan step 8); six refusals
 stay as decided, and a time budget of 30-60 s is the alternative named for the owner in
 `build-plan.md` §11.
+
+The second look of J2's screen review measured an import 6 to 8 s after sign-in on `make dev`: in
+2 of 3 runs `POST /media` or `POST /media/{id}:confirm` was refused with 429 (77 to 108 refusals a
+run, almost all of them reads asked again unseen), and the import dialog showed the refusal,
+"Too many requests …", with *Choose another file* and *Close* only. The engine repeats no write, so
+the dialog now offers *Try again* for every failure the engine calls passing (`isRetryable`: a
+429, a server fault, no answer) beside the reading's own two. It sends the upload again from its
+start under the same idempotency key: the limiter and the load shedder stand outside the
+idempotency guard and a server fault is not stored, so the staging is answered again and no second
+object is staged. Whether the app may itself send again a write the limiter refused before it ran
+is put to the owner as a new point (`build-plan.md` §11).
