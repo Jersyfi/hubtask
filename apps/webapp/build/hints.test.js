@@ -187,7 +187,6 @@ const LISTED = new Set([
   'app.webhooks.scope_hint',
   'app.webhooks.secret_hint',
   'app.whiteboards.file_hint',
-  'app.whiteboards.hint_write',
   'app.workspace.edit_preset_hint',
   'app.workspace.private_hint',
   'voice.help',
