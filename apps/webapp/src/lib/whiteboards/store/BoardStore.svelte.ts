@@ -20,7 +20,7 @@ import type {
 } from '@hubtask/sync-engine';
 import {
   zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, SAVES_FIELD, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, FIT_MARGIN, fit, isKnownKind, nestedFrameZ,
-  isSaver, normalTurn, owesSave, seedLeft, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
+  isSaver, newerSaver, normalTurn, owesSave, seedLeft, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
   MAX_COLS, MAX_ROWS, WIDTH_STEP, cellLayout, columnWidth, filled, gridOf, insertCol, insertRow, newTable, nextCell, tableInBox, rangeOf, removeCol, removeRow, stepCell, tableLayout, tableShape, valuesAs,
@@ -72,6 +72,7 @@ import type { Gesture, Tool } from '../tools/types.ts';
 import { landAside, landingPoint, placed } from './placing.ts';
 import { beforeLive, coveredFor, coveredForOthers, savedCovers, type Covers } from './cover.ts';
 import { fitShown, revealed } from './reveal.ts';
+import { heldByNewer } from './heldbynewer.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
 import { shortWords } from './votes.ts';
@@ -152,6 +153,14 @@ export class BoardStore {
   saveFailed = $state(false);
   /** Why the server refused the last save, where it said; empty where it failed for no reason given. */
   saveFailedReason = $state('');
+  /**
+   * The save was refused for what a newer Hubtask wrote (D-29): the object it names, where it names
+   * one. A quiet note says so instead of a failed save; it clears on a save that succeeds or once
+   * the object is gone.
+   */
+  heldByNewer = $state<{ id?: string } | undefined>(undefined);
+  /** While `heldByNewer`: the name of the writer of the newer version that saves, where one is present. */
+  heldSaver = $state<string | undefined>(undefined);
   isLive = $state(false);
 
   /**
@@ -786,6 +795,7 @@ export class BoardStore {
     this.#placesToIds();
     if (this.editingRef || this.tableMenu) this.#keepCells();
     if (this.editing && !this.editingRef && !this.model.get(this.editing)) this.#editingGone();
+    if (this.heldByNewer?.id !== undefined && !this.model.get(this.heldByNewer.id)) { this.heldByNewer = undefined; this.heldSaver = undefined; }
     this.makers = new Map(scene.elements.flatMap((e) => {
       const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
       return by ? [[e.id, by] as const] : [];
@@ -799,6 +809,7 @@ export class BoardStore {
     const was = this.#wasSaver;
     const now = this.mayWrite && this.isLive && this.#isSaver();
     this.#wasSaver = now;
+    this.#heldSaverChanged();
     // Only a saver compares: the held scene's key is not taken for a reader.
     if (now && owesSave({ was, now, reconnected, seeding: this.model.seeder !== undefined }, () => sceneKey(this.model.scene()), this.#held)) this.#schedule();
     this.#seedCheck();
@@ -826,6 +837,24 @@ export class BoardStore {
 
   #connected(): boolean {
     return this.status === 'connected' && this.connection !== undefined;
+  }
+
+  /** Who of a newer version saves while the save is held by a newer object, read from the others' states. */
+  #heldSaverChanged(): void {
+    const states = this.heldByNewer ? this.connection?.awareness.getStates() : undefined;
+    const id = states ? newerSaver(states) : undefined;
+    const name = id === undefined ? undefined : (states?.get(id) as { name?: unknown } | undefined)?.name;
+    const next = id === undefined ? undefined : typeof name === 'string' && name ? name : t('app.whiteboards.someone');
+    if (next !== this.heldSaver) this.heldSaver = next;
+  }
+
+  /** Chooses the object a newer Hubtask's content holds the save for, and moves the view the least way to show it. */
+  showHeld(): void {
+    const object = this.heldByNewer?.id === undefined ? undefined : this.byId.get(this.heldByNewer.id);
+    if (!object) return;
+    this.choose([object.id]);
+    const shown = revealed(this.view, box(object), this.room());
+    if (shown) this.view = shown;
   }
 
   /** Whether this device saves now. */
@@ -875,6 +904,16 @@ export class BoardStore {
       stored = await whiteboards.saveScene(this.board, scene as never);
     } catch (error) {
       this.#failures += 1;
+      const held = heldByNewer(error as never, scene);
+      if (held) {
+        // Only a newer writer can save this: step aside at once, and say it quietly (D-29).
+        this.heldByNewer = held;
+        this.saveFailed = false;
+        this.#failures = Math.max(this.#failures, FAILURES_BEFORE_SILENCE);
+        this.connection?.awareness.setLocalStateField(SAVES_FIELD, false);
+        this.#heldSaverChanged();
+        throw error;
+      }
       this.saveFailed = true;
       if (this.#failures === FAILURES_BEFORE_SILENCE) this.connection?.awareness.setLocalStateField(SAVES_FIELD, false);
       throw error;
@@ -883,6 +922,8 @@ export class BoardStore {
     this.#failures = 0;
     this.saveFailed = false;
     this.saveFailedReason = '';
+    this.heldByNewer = undefined;
+    this.heldSaver = undefined;
     this.#held = key;
     // The server's measure, until the next change re-measures what it touched.
     if (typeof stored.scene_bytes === 'number' && this.version === asked) {

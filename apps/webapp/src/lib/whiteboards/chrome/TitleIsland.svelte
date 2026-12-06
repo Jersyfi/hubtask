@@ -47,11 +47,13 @@
     if (!store.isLive) return { word: t('app.whiteboards.status_connecting') };
     if (!writable) return { word: t('app.whiteboards.status_read_only'), detail: t('app.whiteboards.status_reading'), glyph: 'eye' };
     if (store.saveFailed) return { word: t('app.whiteboards.status_failed'), detail: t('app.whiteboards.save_failed_detail'), tone: 'danger', glyph: 'circle-alert' };
+    // Held by a newer object: not a failure of this device, said quietly; saved where a newer writer saves (D-29).
+    if (store.heldByNewer && !store.heldSaver) return { word: t('app.whiteboards.status_failed'), detail: t('app.whiteboards.held_by_newer'), glyph: 'info' };
     return { word: t('app.whiteboards.status_saved'), glyph: 'cloud-check' };
   });
   const statusText = $derived(state.word);
   /** Everything is saved and the board is live: the cloud and the word, never a colour alone (rule 3). */
-  const isSaved = $derived(writable && store.isLive && store.unsent === 0 && store.status !== 'offline' && store.status !== 'refused' && !store.saveFailed);
+  const isSaved = $derived(writable && store.isLive && store.unsent === 0 && store.status !== 'offline' && store.status !== 'refused' && !store.saveFailed && !(store.heldByNewer && !store.heldSaver));
   const glyph = $derived(state.glyph);
 
   /**

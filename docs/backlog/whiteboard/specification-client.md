@@ -732,10 +732,21 @@ member ship in stage F2 (`build-plan.md` §4), before any stage writes a version
   this release meets the same on a board that holds an object of a newer kind: its save is refused
   for that kind, or `whiteboards.scene_version_old` where a newer release refuses version 2.
 * **A saver whose saves fail** (a session that ran out while the socket stayed up, a server
-  error) announces `saves: false` after its second failure in a row, so the next writer saves; it announces it again after its next successful save. While no other writer announces, it
+  error) announces `saves: false` after its second failure in a row - at once where the save was
+  refused for an object of a newer kind or for `whiteboards.scene_version_old` -, so the next
+  writer saves; it announces it again after its next successful save. While no other writer announces, it
   still saves, or nobody would. This keeps the work of everyone present from waiting on one
   failing client. A failed save is said once, in the note below the title island with the
   server's reason where it refused (scene `states`), until a save succeeds; no toast repeats it.
+  **As J3 built it** (D-29). A save refused for an object of a newer kind, or with
+  `whiteboards.scene_version_old`, is no failure of this device: the note below the title island
+  says it in the information tone (`role="status"`) - that the board holds an object of a newer
+  version, that the changes reach the others live and are saved once someone with the newer
+  version has the board open, or, while a writer of a newer version is present, that their version
+  saves it - with *Show the object*, which chooses it, and *Reload* once three answers in a row
+  named another build (`frame/release.ts`, `isReleaseDue`). The title says *Not saved* without the
+  danger tone, or *Saved* while a newer writer saves. The note goes with a save that succeeds or
+  with the object (`heldbynewer.ts`, `BoardStore.heldByNewer`).
 
 ### 3.6 Undo of commands with several objects
 

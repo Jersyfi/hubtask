@@ -2098,6 +2098,28 @@ lowest id.
 The rollback case was read in `deployment.md` §5, not run. Whether a newer server accepts a save from
 this release is that release's own rule.
 
+**As J3 built it.** As planned, in two commits. `saver.ts`: a state saves where `writes` is a whole
+number from 2 and it does not say `saves: false`; `isSaver` takes the highest version, then the
+lowest id; `newerSaver` names the writer of a newer version that saves. `peersOf` reads a writer
+where `writes` is a number from 2. The store's refusal is read by a pure function,
+`store/heldbynewer.ts` (`heldbynewer.test.ts`): an `element_kind_unknown` field on an object this
+client does not know, or `scene_version_old`, which names the first such object where there is one.
+Then `heldByNewer` is set instead of `saveFailed`, the writer counts as silenced and announces
+`saves: false` at once; `heldSaver` holds the newer writer's name, read again at each awareness
+change. The note is `BoardNotes`' first, `data-board-held`, a `Banner` in the information tone
+(`role="status"`), with *Show the object* (`store.showHeld`, chosen and moved into the room as Tab
+does) and *Reload* where `isReleaseDue()`. The title says *Not saved* with the `info` glyph and no
+tone while nobody of a newer version saves, *Saved* while one does; the plan said only that it shows
+no `status_failed` - the word stays, as it is true, and its danger tone and mark go. One premise was
+false: `specification-client.md` §3.5 said a failing saver "stops announcing `writes: 2`"; the code
+announces `saves: false` and keeps `writes` (`build-plan.md` §10). The walk is in
+`whiteboardchoose`, whose walk of an object from a newer Hubtask already held the refused save: it
+now asserts the note's words, the status, the information tone, no danger tone in the title, one
+save before the note, `"saves":false` in the board's awareness, *Show the object* choosing the
+object; a second walk names Ada as the newer writer once her state says `writes: 3`, finds no save
+of this client over 12 s of the page's clock after a move, and finds *Reload* with every answer
+naming another build, as `tourrelease` fakes it, and the page loaded again on it.
+
 ## D-30 On a slow connection the board takes no change and barely says so
 
 **Decision.** Two parts. Now: a writer's board that waits for its live document stays read-only, and

@@ -2,12 +2,14 @@
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
   // The notes below the title island (scene states): a save that failed, with its consequence and
-  // *Try again* (`specification-client.md` §3.5); and how full the board is, from four fifths of its
+  // *Try again* (`specification-client.md` §3.5); a save held by an object of a newer Hubtask, in the
+  // information tone, with *Show the object* and, once a newer release is out, *Reload* (D-29); and how full the board is, from four fifths of its
   // nearest limit on (W-14), its first sentence bold and the numbers after it on one line. On a
   // phone the fullness note is its title alone, across the top, the numbers standing in the bar's
   // line. The refusal at the limit is the toast of the act that would pass it.
   import { Banner, Button } from '@hubtask/design-system/components';
 
+  import { isReleaseDue } from '../../frame/release.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { formatFileSize } from '../../i18n/bytes.ts';
   import { messages, t } from '../../i18n/i18n.svelte.ts';
@@ -22,10 +24,24 @@
     : t(`app.whiteboards.full_${full.of}`, { used: count(full.used), maximum: count(full.maximum) }),
   );
   const isFailed = $derived(store.saveFailed && store.writable && store.mode === 'surface');
+  const held = $derived(store.writable ? store.heldByNewer : undefined);
+  // Read again at each refusal: the builds heard are not reactive, and a board's saves are answers.
+  const isDue = $derived(held ? isReleaseDue() : false);
 </script>
 
-{#if (full || isFailed) && store.mode === 'surface'}
+{#if (full || isFailed || held) && store.mode === 'surface'}
   <div class="notes" class:compact={viewport.isCompact}>
+    {#if held}
+      <div class="note" data-board-held>
+        <Banner tone="info">
+          {store.heldSaver ? t('app.whiteboards.held_by_newer_saving', { name: store.heldSaver }) : t('app.whiteboards.held_by_newer')}{isDue ? ` ${t('app.whiteboards.held_by_newer_reload')}` : ''}
+          {#snippet action()}
+            {#if held.id !== undefined}<Button size="sm" tone="secondary" onclick={() => store.showHeld()}>{t('app.whiteboards.show_object')}</Button>{/if}
+            {#if isDue}<Button size="sm" tone="secondary" onclick={() => location.reload()}>{t('app.whiteboards.reload')}</Button>{/if}
+          {/snippet}
+        </Banner>
+      </div>
+    {/if}
     {#if isFailed}
       <div class="note" data-board-save-failed>
         <Banner tone="danger">

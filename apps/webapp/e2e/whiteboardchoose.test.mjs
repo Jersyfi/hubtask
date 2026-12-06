@@ -91,27 +91,42 @@ function drawingOf(elements) {
 }
 // An empty drawing, then an empty state vector, which a writer answers and so turns live: the board seeds its saved objects.
 const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
+/** Another client's awareness state at a clock, in y-protocols' encoding inside the editors' frame. */
+function awareness(client, clock, state) {
+  const body = [...Buffer.from(JSON.stringify(state))];
+  const update = [...varUint(1), ...varUint(client), ...varUint(clock), ...varUint(body.length), ...body];
+  return Buffer.from([...varUint(1), ...varUint(update.length), ...update]);
+}
 
 /**
  * `isLive: false`: the live document never answers, so the board stays drawn from the scene the server saved.
- * `drawing`: what the live document holds when it connects.
+ * `drawing`: what the live document holds when it connects. `build`: every answer names this server build.
  */
-async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, height = 900, refuses = false, isLive = true, clock = false, writable = true, drawing = EMPTY_DRAWING } = {}) {
+async function open(browser, { elements = ELEMENTS, limits = {}, width = 1440, height = 900, refuses = false, isLive = true, clock = false, writable = true, drawing = EMPTY_DRAWING, build } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   // The page's clock, where a walk waits out the save's pause: it runs the pause, not the wall clock.
   if (clock) await page.clock.install();
   const saved = [];
   // The live document's socket; `isDown` keeps it closed, as a lost network would.
-  const socket = { isDown: false, close: () => {} };
+  // `sent`: the board's own messages, `send` one to it.
+  const socket = { isDown: false, close: () => {}, send: () => {}, sent: [] };
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     if (socket.isDown) { ws.close(); return; }
     if (!isLive) { ws.onMessage(() => {}); return; }
     socket.close = () => ws.close();
-    ws.onMessage(() => {});
+    socket.send = (message) => ws.send(message);
+    ws.onMessage((message) => socket.sent.push(Buffer.from(message)));
     for (const message of drawing) ws.send(message);
   });
   await context.unroute('**/api/v1/**');
-  await context.route('**/api/v1/**', (route) => {
+  await context.route('**/api/v1/**', (asked) => {
+    const route = build ? new Proxy(asked, {
+      get(target, name) {
+        if (name === 'fulfill') return (options = {}) => target.fulfill({ ...options, headers: { ...(options.headers ?? {}), 'X-Hubtask-Build': build } });
+        const value = Reflect.get(target, name);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) : asked;
     const at = new URL(route.request().url()).pathname;
     if (at.endsWith(`/whiteboards/${BOARD_ID}`) && route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON();
@@ -570,7 +585,7 @@ test('chromium: offline, the title island counts the changes not sent yet, on it
   socket.close();
   await page.waitForFunction(() => /Not connected/u.test(document.querySelector('[data-board-status]')?.textContent ?? ''), null, { timeout: 10_000 });
   await canvas.focus();
-  await page.keyboard.press('Tab');
+  await clickFor(page)(80, 70, undefined, 'the note');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   const status = page.locator('[data-board-status]');
@@ -815,10 +830,11 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
 
 // A newer client wrote two objects of a kind this release does not know into the live document;
 // the server's scene holds neither. The board keeps and draws them (specification-client.md §3.4),
-// and the save it owes is refused, as the server refuses an unknown kind (specification.md §2.10).
-test('chromium: an object from a newer Hubtask has its bar and its menu and no handle; the save that holds it is refused, said in the note, and the board keeps it (§11.3, §3.4, §3.5)', async (t) => {
+// and the save it owes is refused, as the server refuses an unknown kind (specification.md §2.10):
+// the note says the true cause in the information tone, with *Show the object* (D-29).
+test('chromium: an object from a newer Hubtask has its bar and its menu and no handle; the save that holds it is refused, said in a quiet note, and the board keeps it (§11.3, §3.4, §3.5)', async (t) => {
   const browser = await sharedChromium(t);
-  const { page, context, failures, saved, canvas } = await open(browser, { elements: KINDS, drawing: drawingOf([...KINDS, ...NEWER]), clock: true });
+  const { page, context, failures, saved, canvas, socket } = await open(browser, { elements: KINDS, drawing: drawingOf([...KINDS, ...NEWER]), clock: true });
   t.after(() => context.close());
   const click = clickFor(page);
   const places = canvas.locator('g.unknown[data-unknown-kind=HOLOGRAM]');
@@ -827,15 +843,28 @@ test('chromium: an object from a newer Hubtask has its bar and its menu and no h
   // The live document holds what the server's scene does not: past the pause the saver saves it,
   // carrying both objects as the newer client wrote them, and the server refuses it.
   await page.clock.runFor(2_000);
-  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.trim() === 'Not saved', null, { timeout: 10_000 });
+  const note = page.locator('[data-board-held]');
+  await note.waitFor({ timeout: 10_000 });
   const sent = saved.at(-1).elements.filter((e) => e.kind === 'HOLOGRAM');
   assert.deepEqual(sent.map((e) => [e.id, e.locked === true]), [['k-newer', false], ['k-newer-locked', true]], 'the save does not carry the newer objects as they stand');
-  assert.equal(await page.locator('[data-board-status]').getAttribute('data-tone'), 'danger');
-  // Said once, in the note below the title island, with the server's reason and the object it names.
-  const note = page.locator('[data-board-save-failed]');
-  assert.match(await note.textContent(), /Saving failed\.\s*The whiteboard holds an object of a kind it does not know\. It concerns An object from a newer Hubtask\.\s*Your changes stay on this device/u);
+  assert.equal(saved.length, 1, 'more than one save before the note');
+  // Said once, below the title island, as a status in the information tone; the title takes no danger tone.
+  assert.equal((await note.textContent()).replace(/\s+/gu, ' ').trim(), 'This whiteboard holds an object from a newer version of Hubtask, which this version cannot save. Your changes reach the others live and are saved as soon as someone with the newer version has the board open. Show the object');
+  assert.equal(await note.getByRole('status').count(), 1, 'the note is not a status');
+  assert.equal(await note.locator('[data-tone=info]').count(), 1, 'the note is not in the information tone');
+  assert.equal(await page.locator('[data-board-save-failed]').count(), 0, 'the save is said as failed');
+  assert.equal(await page.locator('[data-board-status]').textContent().then((text) => text.trim()), 'Not saved');
+  assert.equal(await page.locator('[data-board-status]').getAttribute('data-tone'), null, 'the title says it in the danger tone');
   assert.equal(await page.locator('.toast[data-tone=danger]').count(), 0, 'a toast says the failed save a second time');
+  assert.equal(await note.getByRole('button', { name: 'Reload' }).count(), 0, 'Reload without a newer build');
+  // The refused writer steps aside at once, so a newer writer saves.
+  assert.ok(socket.sent.some((message) => message.includes('"saves":false')), 'the writer did not say it saves no more');
   assert.equal(await places.count(), 2, 'the board dropped the objects the server refused');
+
+  // *Show the object* chooses the object the refusal names; its bar offers Remove.
+  await note.getByRole('button', { name: 'Show the object' }).click();
+  assert.equal((await barOf(page)).name, 'An object from a newer Hubtask', 'Show the object chose nothing of a newer kind');
+  await page.keyboard.press('Escape');
 
   // Its bar: the lock and ⋯, named by what it is; no handle; ⋯ open is pressed and holds Remove alone.
   await click(640, 520, undefined, 'an object from a newer Hubtask');
@@ -864,6 +893,33 @@ test('chromium: an object from a newer Hubtask has its bar and its menu and no h
   assert.deepEqual(fromBar, ['Unlock', 'Copy', 'Comment'], 'a locked object from a newer Hubtask: the menu\'s acts');
   await page.keyboard.press('Escape');
   assert.equal(saved.filter((body) => !body.elements.some((e) => e.kind === 'HOLOGRAM')).length, 0, 'a save left the newer objects out');
+  assert.deepEqual(failures, []);
+});
+
+// While a writer of the newer version is present, the note names who saves; where the app has heard
+// a newer build named on three answers in a row, the note offers *Reload* (D-29).
+test('chromium: the note of an object from a newer Hubtask names the newer writer who saves it, and offers Reload once a newer build is out (§3.5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, saved, socket } = await open(browser, { elements: KINDS, drawing: drawingOf([...KINDS, ...NEWER]), clock: true, build: '/assets/index-newer.js' });
+  t.after(() => context.close());
+  await page.clock.runFor(2_000);
+  const note = page.locator('[data-board-held]');
+  await note.waitFor({ timeout: 10_000 });
+  assert.equal(await note.getByRole('button', { name: 'Reload' }).count(), 1, 'no Reload with a newer build out');
+  assert.match(await note.textContent(), /A newer version is available\./u);
+
+  // Ada opens the board with the newer version: she saves it, and this writer sends no save of its own.
+  socket.send(awareness(7, 1, { name: 'Ada', writes: 3 }));
+  await page.waitForFunction(() => document.querySelector('[data-board-held]')?.textContent.includes('Ada'), null, { timeout: 10_000 });
+  assert.match((await note.textContent()).replace(/\s+/gu, ' '), /This whiteboard holds an object from a newer version of Hubtask\. Ada's newer version saves it, with your changes\./u);
+  const before = saved.length;
+  await clickFor(page)(80, 70, undefined, 'the note');
+  await page.keyboard.press('ArrowRight');
+  await page.clock.runFor(12_000);
+  assert.equal(saved.length, before, 'this release saved beside the newer writer');
+
+  // Reload loads the page again.
+  await Promise.all([page.waitForEvent('load'), note.getByRole('button', { name: 'Reload' }).click()]);
   assert.deepEqual(failures, []);
 });
 

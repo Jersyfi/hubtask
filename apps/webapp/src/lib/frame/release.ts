@@ -46,6 +46,11 @@ function loadedFor(): string[] {
   }
 }
 
+/** Whether a newer release is due: a board's note offers *Reload* then (D-29). */
+export function isReleaseDue(): boolean {
+  return releaseToLoad(currentEntry(), state, loadedFor()) !== null;
+}
+
 /**
  * The router's `fullLoad`: loads `path` from the server when a newer release is due, and answers
  * whether it did. Without the session mark nothing is loaded, since nothing would stop a loop.
