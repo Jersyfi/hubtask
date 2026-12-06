@@ -833,7 +833,7 @@ test('chromium: an object from a newer Hubtask has its bar and its menu and no h
   assert.equal(await page.locator('[data-board-status]').getAttribute('data-tone'), 'danger');
   // Said once, in the note below the title island, with the server's reason and the object it names.
   const note = page.locator('[data-board-save-failed]');
-  assert.match(await note.textContent(), /Saving failed\.\s*The board holds an object of a kind it does not know\. It concerns An object from a newer Hubtask\.\s*Your changes stay on this device/u);
+  assert.match(await note.textContent(), /Saving failed\.\s*The whiteboard holds an object of a kind it does not know\. It concerns An object from a newer Hubtask\.\s*Your changes stay on this device/u);
   assert.equal(await page.locator('.toast[data-tone=danger]').count(), 0, 'a toast says the failed save a second time');
   assert.equal(await places.count(), 2, 'the board dropped the objects the server refused');
 

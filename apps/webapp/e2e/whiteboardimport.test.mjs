@@ -263,7 +263,7 @@ const isOneLine = (dialog) => dialog.locator('h2').first().evaluate((h) => h.get
 async function openImport(page) {
   await page.getByRole('button', { name: 'Insert' }).click();
   await page.getByRole('menuitem', { name: /^Import …/u }).click();
-  const dialog = page.getByRole('dialog', { name: 'Bring a board in' });
+  const dialog = page.getByRole('dialog', { name: 'Bring a whiteboard in' });
   await dialog.waitFor({ timeout: 5_000 });
   return dialog;
 }
@@ -297,7 +297,7 @@ test('chromium: Import … reads a file, shows it small with its counts and repo
   await item.waitFor({ timeout: 5_000 });
   for (let i = 0; i < 12 && !(await item.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Bring a board in' });
+  const dialog = page.getByRole('dialog', { name: 'Bring a whiteboard in' });
   await dialog.waitFor({ timeout: 5_000 });
   // Step one: where the board comes from, the files Hubtask reads with what arrives, and the tools
   // without an open format with their honest way.
@@ -319,7 +319,7 @@ test('chromium: Import … reads a file, shows it small with its counts and repo
   const chips = (await dialog.locator('[data-board-import-chips]').innerText()).replace(/\s+/gu, ' ');
   assert.match(chips, /Recognised from its content: draw\.io 5 shapes 2 connectors 2 frames/u);
   assert.match(text, /Brought in · 9 5 shapes, 2 connectors, 2 frames\./u);
-  assert.match(text, /Approximated · 5 2 outlines the board lacks became rectangles; their words stay\. bpmn\.task/u);
+  assert.match(text, /Approximated · 5 2 outlines the whiteboard lacks became rectangles; their words stay\. bpmn\.task/u);
   assert.match(text, /1 connector lost its bends and runs by its route\./u);
   assert.match(text, /Left out · 1 1 object's own attributes or tags\./u);
   assert.match(text, /Nothing is made until you bring it in\./u);
@@ -860,7 +860,7 @@ test('chromium: a file past what any board holds is refused with its numbers as 
   assert.match(text, /Split the drawing into two files and bring each in on a whiteboard of its own\. Nothing is cut\./u);
   await refusal.getByRole('button', { name: 'Close' }).last().waitFor({ timeout: 5_000 });
   await refusal.getByRole('button', { name: 'Choose another file' }).click();
-  await page.getByRole('dialog', { name: 'Bring a board in' }).getByRole('button', { name: 'Choose a file' }).waitFor({ timeout: 5_000 });
+  await page.getByRole('dialog', { name: 'Bring a whiteboard in' }).getByRole('button', { name: 'Choose a file' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 
@@ -878,7 +878,7 @@ test('chromium: on a phone Import … is under ＋, and the dialog fills the scr
   t.after(() => context.close());
   await page.getByRole('button', { name: 'Insert' }).click();
   await page.getByRole('menuitem', { name: /^Import …/u }).click();
-  const dialog = page.getByRole('dialog', { name: 'Bring a board in' });
+  const dialog = page.getByRole('dialog', { name: 'Bring a whiteboard in' });
   await dialog.waitFor({ timeout: 5_000 });
   const box = await dialog.boundingBox();
   assert.ok(box.width >= 380, `the dialog is ${box.width} wide on a phone`);

@@ -453,7 +453,7 @@ for (const isSaver of [true, false]) {
     assert.equal(saved.length, 0, 'the board saved before its pause');
     assert.ok(seen() > 0, 'this device told the others nothing');
     const leaving = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/whiteboards/${BOARD_ID}`), { timeout: 5_000 });
-    await page.getByRole('button', { name: 'Back to the boards' }).click();
+    await page.getByRole('button', { name: 'Back to the whiteboards' }).click();
     await canvas.waitFor({ state: 'detached', timeout: 5_000 });
     await leaving;
     assert.equal(saved.length, 1, 'leaving did not save the change once');
@@ -597,14 +597,14 @@ test('chromium: the board reads as a list by frame in reading order (UC-CNV-01 c
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
   // Surface or list is a row of the board's menu (the concept's §6.1).
   await page.locator('[data-board-menu]').click();
-  await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'Show as a list' }).click();
+  await page.getByRole('menu', { name: 'More on this whiteboard' }).getByRole('menuitem', { name: 'Show as a list' }).click();
   const groups = page.locator('[data-board-list] section, .list section');
   await groups.first().waitFor({ timeout: 5_000 });
   const heads = await groups.locator('h2, h3').allTextContents();
   assert.deepEqual(heads.slice(0, 2).map((each) => each.trim().replace(/\s*\d+$/u, '')), ['Went well', 'Next time'], 'the frames are not in reading order');
   assert.ok((await groups.first().textContent()).includes('Pairing worked'), 'a frame does not list its note');
   await page.locator('[data-board-menu]').click();
-  await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'Show as a surface' }).click();
+  await page.getByRole('menu', { name: 'More on this whiteboard' }).getByRole('menuitem', { name: 'Show as a surface' }).click();
   await page.getByRole('application').waitFor();
   assert.deepEqual(failures, []);
 });
@@ -741,7 +741,7 @@ for (const width of [1280, 390]) {
     const passed = [];
     page.on('framenavigated', (frame) => frame === page.mainFrame() && passed.push(new URL(frame.url()).pathname));
     await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'More on this board' }).click();
+    await page.getByRole('button', { name: 'More on this whiteboard' }).click();
     await page.getByRole('menuitem', { name: 'Move to the trash' }).click();
     await page.getByText('“Retro” is in the trash.').first().waitFor({ timeout: 10_000 });
     await page.waitForURL(`**/hubs/${HUB.id}/contents?kind=whiteboards`, { timeout: 10_000 });
@@ -790,7 +790,7 @@ test('chromium 820 px: on a tablet the board reaches the window\'s foot, the cor
   const view = page.getByRole('group', { name: 'The view' });
   assert.deepEqual(await view.getByRole('button').evaluateAll((all) => all.map((each) => each.getAttribute('aria-label') ?? each.textContent.trim())), ['Frames', 'Show everything']);
   await page.locator('[data-board-menu]').click();
-  const rows = (await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem').allTextContents()).map((each) => each.trim());
+  const rows = (await page.getByRole('menu', { name: 'More on this whiteboard' }).getByRole('menuitem').allTextContents()).map((each) => each.trim());
   for (const row of ['Zoom in', 'Zoom out', 'Zoom to 100 %', 'Map of the whiteboard', 'Help and shortcuts']) assert.ok(rows.some((each) => each.startsWith(row)), `the board menu has no ${row}: ${rows.join(' | ')}`);
   await page.keyboard.press('Escape');
   // The touch hint is under no island: above the dock's row, and the seams stay hairlines.

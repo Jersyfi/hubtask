@@ -186,7 +186,7 @@ test('chromium: a vote shown at the end shows each person their own votes and ho
   assert.equal(await pane.getByRole('switch', { name: 'Show the votes only at the end' }).isChecked(), true, 'show at the end is not on by default');
   await pane.getByRole('button', { name: 'Start a vote' }).click();
   for (const page of [participant, reader]) await sessionBar(page).getByText('Vote · shown at the end').waitFor({ timeout: 10_000 });
-  assert.ok((await pane.textContent()).includes("The votes are in the board's document, which everyone here has open."), 'the pane does not say where the votes are');
+  assert.ok((await pane.textContent()).includes("The votes are in the whiteboard's document, which everyone here has open."), 'the pane does not say where the votes are');
   // The switches fixed while the vote runs say why, in words that stand.
   await pane.getByRole('paragraph').filter({ hasText: 'Fixed for this vote.' }).waitFor({ timeout: 5_000 });
 

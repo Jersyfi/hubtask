@@ -741,7 +741,7 @@ test('chromium: plain text pasted on a board with room for two objects says so a
   t.after(() => context.close());
   await canvas.focus();
   await paste(page, { data: { 'text/plain': 'One\nTwo\nThree' } });
-  await page.getByText('One note per line would pass the board\'s limit: it has room for 2 more objects.').first().waitFor({ timeout: 5_000 });
+  await page.getByText('One note per line would pass the whiteboard\'s limit: it has room for 2 more objects.').first().waitFor({ timeout: 5_000 });
   assert.deepEqual(saved, []);
   assert.deepEqual(failures, []);
 });

@@ -103,7 +103,7 @@ test('chromium: the board has no head; islands in the four corners and the dock 
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-board-sheet')), 'comments', 'focus did not return to the sheet’s control');
   // A sheet opened from the board's menu returns the focus to the menu's button, its opener (§11.1).
   await page.locator('[data-board-menu]').click();
-  await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'Pointing here' }).click();
+  await page.getByRole('menu', { name: 'More on this whiteboard' }).getByRole('menuitem', { name: 'Pointing here' }).click();
   await side.waitFor({ timeout: 5_000 });
   await page.keyboard.press('Escape');
   await side.waitFor({ state: 'detached', timeout: 5_000 });
@@ -170,7 +170,7 @@ test('chromium: on a phone the name and star stand once, and the list, the histo
 
   const menu = async () => {
     await bar.locator('[data-opener="board-menu"]').click();
-    return page.getByRole('menu', { name: 'More on this board' });
+    return page.getByRole('menu', { name: 'More on this whiteboard' });
   };
   // What a tablet's or a desktop's view corner holds is a row of the phone's board menu (scene board).
   const rows = (await (await menu()).getByRole('menuitem').allTextContents()).map((each) => each.trim());

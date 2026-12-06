@@ -119,7 +119,7 @@ test('chromium: "/" offers Whiteboard; its dialog lists the hub\'s boards, then 
   const list = page.locator('[data-box-popover] [data-page-blocks]').getByRole('listbox', { name: 'Insert' });
   const offered = list.getByRole('option', { name: /Whiteboard/ });
   await offered.waitFor({ timeout: 5_000 });
-  assert.match(await offered.innerText(), /A board or one frame of it, live/);
+  assert.match(await offered.innerText(), /A whiteboard or one frame of it, live/);
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Embed a whiteboard' });
   await dialog.waitFor({ timeout: 5_000 });

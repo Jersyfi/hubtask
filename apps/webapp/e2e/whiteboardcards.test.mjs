@@ -197,7 +197,7 @@ test('chromium: the list view names each card by its kind: an entry\'s, a page\'
   t.after(() => context.close());
   await canvas.locator('g.card[data-id=b1] text.count').waitFor({ timeout: 10_000 });
   await page.locator('[data-board-menu]').click();
-  await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'Show as a list' }).click();
+  await page.getByRole('menu', { name: 'More on this whiteboard' }).getByRole('menuitem', { name: 'Show as a list' }).click();
   const list = page.locator('[data-board-list]');
   await list.waitFor({ timeout: 5_000 });
   const kinds = await list.locator('.kind').allTextContents();
@@ -214,7 +214,7 @@ for (const width of [1440, 820]) {
     t.after(() => context.close());
     await canvas.locator('g.card[data-id=e1] g.state').waitFor({ timeout: 10_000 });
     await page.locator('[data-board-menu]').click();
-    await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'Show as a list' }).click();
+    await page.getByRole('menu', { name: 'More on this whiteboard' }).getByRole('menuitem', { name: 'Show as a list' }).click();
     const list = page.locator('[data-board-list]');
     await list.locator('h2').first().waitFor({ timeout: 5_000 });
     const at = await page.evaluate(() => {
@@ -246,7 +246,7 @@ for (const width of [1440, 820]) {
     t.after(() => context.close());
     await canvas.locator('g.card[data-id=b1] text.count').waitFor({ timeout: 10_000 });
     await page.locator('[data-board-menu]').click();
-    await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'Show as a list' }).click();
+    await page.getByRole('menu', { name: 'More on this whiteboard' }).getByRole('menuitem', { name: 'Show as a list' }).click();
     const kinds = page.locator('[data-board-list] .kind');
     await kinds.first().waitFor({ timeout: 5_000 });
     const heights = await kinds.evaluateAll((all) => all.map((each) => `${each.textContent.trim()}:${Math.round(each.getBoundingClientRect().height)}`));
@@ -362,7 +362,7 @@ test('chromium: *Put entries* says truly where the entries land (UC-CNV-02 check
   await page.getByRole('button', { name: 'Insert' }).click();
   await page.getByRole('menuitem', { name: /^Entry/u }).click();
   const dialog = page.getByRole('dialog', { name: 'Put entries' });
-  await dialog.getByText('Choose several; they land in a grid where you last pointed on the board, else in the view\'s middle.').waitFor({ timeout: 5_000 });
+  await dialog.getByText('Choose several; they land in a grid where you last pointed on the whiteboard, else in the view\'s middle.').waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 
@@ -547,7 +547,7 @@ test('chromium: a failed read of cards is said once until a later read resolves 
     const { page, context, failures } = await open(browser, { elements, targets, resolving, writable: false });
     t.after(() => context.close());
     await page.waitForFunction(() => document.querySelectorAll('[role="application"] g.card[data-card-reach="pending"]').length === 112, null, { timeout: 15_000 });
-    await page.getByRole('button', { name: 'Back to the boards' }).click();
+    await page.getByRole('button', { name: 'Back to the whiteboards' }).click();
     await page.getByRole('application').waitFor({ state: 'detached', timeout: 10_000 });
     await held[0].fulfill(RATE_LIMITED);
     // Two frames for the answer to be handled.
@@ -1232,7 +1232,7 @@ test('chromium: at 390 choosing a version closes the history sheet, so the versi
   // On a phone the history is under the title bar's ⋯.
   const openHistory = async () => {
     await page.locator('[data-opener="board-menu"]').click();
-    await page.getByRole('menu', { name: 'More on this board' }).getByRole('menuitem', { name: 'History' }).click();
+    await page.getByRole('menu', { name: 'More on this whiteboard' }).getByRole('menuitem', { name: 'History' }).click();
   };
   await openHistory();
   // A click, not a check: the radio leaves with the sheet.
@@ -1381,12 +1381,12 @@ test('chromium: while a version is looked at, nothing offered acts on the board 
   // c: today's pins are not drawn over the version.
   assert.equal(await pin.count(), 0, 'today\'s comment pin is drawn over the version');
   // d: the board's own verbs wait, with their reason.
-  await page.getByRole('button', { name: 'More on this board' }).click();
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
   for (const name of ['Rename', 'Move to the trash']) assert.equal(await page.getByRole('menuitem', { name }).getAttribute('aria-disabled'), 'true', `${name} is offered on a version looked at`);
   await page.getByText('Back to now to change the whiteboard.').first().waitFor({ state: 'attached', timeout: 5_000 });
   await page.keyboard.press('Escape');
   // b: the export pane says what a picture holds; what the server builds from the live board waits.
-  await page.getByRole('button', { name: 'More on this board' }).click();
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
   await page.getByRole('menuitem', { name: 'Export …' }).click();
   const pane = page.locator('[data-board-side]');
   await pane.locator('[data-export-looking]').filter({ hasText: /^As of / }).waitFor({ timeout: 5_000 });
@@ -1402,7 +1402,7 @@ test('chromium: an SVG exported while a version is looked at carries that versio
   await page.locator('[data-board-sheet=history]').click();
   await page.locator('[data-board-side]').getByRole('radio', { name: /Before the retro/ }).check();
   await looked(page).waitFor({ timeout: 10_000 });
-  await page.getByRole('button', { name: 'More on this board' }).click();
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
   await page.getByRole('menuitem', { name: 'Export …' }).click();
   const pane = page.locator('[data-board-side]');
   await pane.getByRole('radio', { name: /^SVG/u }).check();
@@ -1840,7 +1840,7 @@ test('chromium: a picture exported for others names a card out of the exporter\'
   const { page, context, failures, canvas } = await open(browser, { elements: [hidden] });
   t.after(() => context.close());
   await canvas.getByText('Not available to you').waitFor({ timeout: 10_000 });
-  await page.getByRole('button', { name: 'More on this board' }).click();
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
   await page.getByRole('menuitem', { name: 'Export …' }).click();
   await page.locator('[data-board-side]').getByRole('radio', { name: /^SVG/u }).check();
   const download = page.waitForEvent('download');
