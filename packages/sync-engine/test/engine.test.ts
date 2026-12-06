@@ -412,7 +412,8 @@ test('an exchange that could not be made fails the call and keeps the session', 
     },
   });
 
-  const first = await engine.refresh<{ id: string }>(ME);
+  // Paced, so the shed exchange is told at once rather than asked again after a wait.
+  const first = await engine.refresh<{ id: string }>(ME, { paced: true });
   assert.equal(first.status, 'failed');
   assert.equal(first.status === 'failed' ? (first.error as TransportError).status : undefined, 429);
   assert.equal(refusals, 0, 'the session ended on an exchange that never happened');
@@ -622,7 +623,9 @@ test('a refused reload whose screen closed during the wait keeps the data and is
   await settle();
   transport.answerEach('/accounts/me', [limited(1_000), { id: 'a1', locale: 'fr' }]);
   closes = true;
-  await engine.refresh(ME);
+  // A reload nobody awaits: what a change naming the path starts.
+  engine.landed([ME.path]);
+  await settle();
 
   const kept = engine.peek<{ locale: string }>(ME);
   assert.equal(kept.status === 'ready' ? kept.data.locale : undefined, 'de');
@@ -636,13 +639,25 @@ test('a refused reload whose screen closed during the wait keeps the data and is
   assert.equal(last?.status === 'ready' ? last.data.locale : undefined, 'fr');
 });
 
-test('a refused read nobody shows is answered at once', async () => {
-  // A one-off refresh with no screen: the caller asked once and is told at once.
+test('a refused read its caller awaits is asked again, as a screen\'s is', async () => {
+  // A one-off refresh with no screen still has somebody waiting for it: the caller.
   const transport = new FakeTransport().answerEach('/accounts/me', [limited(1_000), { id: 'a1' }]);
   const { waits, wait, random } = patient();
   const engine = new SyncEngine({ transport, wait, random });
 
   const state = await engine.refresh(ME);
+
+  assert.equal(state.status, 'ready');
+  assert.deepEqual(waits, [1_500]);
+  assert.equal(transport.calls.length, 2);
+});
+
+test('a refused read whose caller paces itself is answered at once', async () => {
+  const transport = new FakeTransport().answerEach('/accounts/me', [limited(1_000), { id: 'a1' }]);
+  const { waits, wait, random } = patient();
+  const engine = new SyncEngine({ transport, wait, random });
+
+  const state = await engine.refresh(ME, { paced: true });
 
   assert.equal(state.status, 'failed');
   assert.deepEqual(waits, []);
@@ -746,4 +761,91 @@ test('a write the limiter refused is not repeated', async () => {
 
   assert.deepEqual(waits, []);
   assert.equal(transport.calls.filter((c) => c.method === 'POST').length, 1);
+});
+
+test('a read refused five times whose screen closed before the sixth answer is shown failed by the next screen, which asks nothing', async () => {
+  const transport = new FakeTransport().fail('/accounts/me', limited(1_000));
+  let waited = 0;
+  const engine = new SyncEngine({
+    transport,
+    random: () => 0,
+    // After the fifth wait the sixth answer is held, so the screen closes while it is on its way.
+    wait: async () => void ((waited += 1) === 5 && transport.hold('/accounts/me')),
+  });
+
+  const { stop } = record(engine, ME.path);
+  await settle(20);
+  assert.equal(transport.calls.filter((c) => c.path === '/accounts/me').length, 6);
+  stop();
+  transport.release('/accounts/me');
+  await settle();
+
+  const { seen } = record(engine, ME.path);
+  await settle();
+
+  assert.deepEqual(seen.map((state) => state.status), ['failed']);
+  assert.equal(transport.calls.filter((c) => c.path === '/accounts/me').length, 6, 'the next screen asked again');
+});
+
+// A read sent as a POST (a search, a preview, an evaluation) is declared one, and asked again by
+// the rule of a read; anything else sent through `mutate` is a write and never repeated.
+const SEARCH = '/search:all';
+
+test('a declared read the limiter refused is asked again after Retry-After and answered, and makes nothing stale', async () => {
+  const transport = new FakeTransport().answer(ME.path, { id: 'a1' }).answerEach(SEARCH, [limited(1_000), { data: ['found'] }]);
+  const { waits, wait, random } = patient();
+  const engine = new SyncEngine({ transport, wait, random });
+  record(engine, ME.path);
+  await settle();
+
+  const answer = await engine.mutate<{ data: string[] }>('POST', SEARCH, { q: 'x' }, { read: true });
+  await settle();
+
+  assert.deepEqual(answer, { data: ['found'] });
+  assert.deepEqual(waits, [1_500]);
+  assert.equal(transport.calls.filter((c) => c.path === SEARCH).length, 2);
+  assert.equal(transport.calls.filter((c) => c.path === ME.path).length, 1, 'a read made the screen read again');
+});
+
+test('six refusals of a declared read fail it with the refusal', async () => {
+  const transport = new FakeTransport().fail(SEARCH, limited(1_000));
+  const { waits, wait, random } = patient();
+  const engine = new SyncEngine({ transport, wait, random });
+
+  await assert.rejects(engine.mutate('POST', SEARCH, { q: 'x' }, { read: true }), (error: TransportError) => error.status === 429);
+
+  assert.equal(transport.calls.filter((c) => c.path === SEARCH).length, 6);
+  assert.equal(waits.length, 5);
+});
+
+test('a declared read refused with a wait longer than the engine\'s fails at once', async () => {
+  const transport = new FakeTransport().answerEach(SEARCH, [limited(5_001), { data: [] }]);
+  const { waits, wait, random } = patient();
+  const engine = new SyncEngine({ transport, wait, random });
+
+  await assert.rejects(engine.mutate('POST', SEARCH, { q: 'x' }, { read: true }), (error: TransportError) => error.retryAfterMs === 5_001);
+
+  assert.deepEqual(waits, []);
+  assert.equal(transport.calls.length, 1);
+});
+
+test('a declared read its caller stopped during the wait is not asked again', async () => {
+  const transport = new FakeTransport().answerEach(SEARCH, [limited(1_000), { data: [] }]);
+  const stopped = new AbortController();
+  const engine = new SyncEngine({ transport, random: () => 0, wait: async () => stopped.abort() });
+
+  await assert.rejects(engine.mutate('POST', SEARCH, { q: 'x' }, { read: true, signal: stopped.signal }), (error: TransportError) => error.status === 429);
+
+  assert.equal(transport.calls.length, 1);
+});
+
+test('a write refused by the limiter is never repeated, though it is a POST like a declared read', async () => {
+  const transport = new FakeTransport().answerEach('/items:duplicates', [limited(1_000), { items: [] }]);
+  const { waits, wait, random } = patient();
+  const engine = new SyncEngine({ transport, wait, random });
+
+  await assert.rejects(engine.mutate('POST', '/items:duplicates', { title: 'x' }, { invalidates: [] }), (error: TransportError) => error.status === 429);
+
+  assert.deepEqual(waits, []);
+  assert.equal(transport.calls.length, 1);
 });

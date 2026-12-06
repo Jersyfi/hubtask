@@ -44,6 +44,8 @@ export const RECONNECT_MAX_MS = 30_000;
 const REFUSED_READ_TRIES = 6;
 /** The longest wait the server may name for a refused read the engine still asks again by itself. */
 const REFUSED_READ_LONGEST_WAIT_MS = 5_000;
+/** The wait a refusal by the limiter names, at least a second: none named counts as one. */
+const refusedWait = (error: TransportError): number => Math.max(error.retryAfterMs ?? 0, 1_000);
 /** The server's code for a stream refused at a cap: the server is up and busy. */
 const STREAM_REFUSED = 'sync.stream_unavailable';
 /** Why the stream is not attached, where it is known: refused at the server's cap. */
@@ -223,6 +225,22 @@ export interface MutateOptions {
    * queued rather than sent is not stopped by it - it is no longer this call's to stop.
    */
   readonly signal?: AbortSignal;
+  /**
+   * The call is a read sent as a `POST` - a search, a preview, an evaluation: it changes nothing,
+   * so it is never queued and makes nothing stale, and a refusal by the limiter (`429`) is asked
+   * again by the rule of a read while the caller awaits it and its `signal` has not stopped it.
+   * Never set on a call that changes anything: a write is not repeated behind the person's back.
+   */
+  readonly read?: boolean;
+}
+
+/** What `refresh` takes beyond the request. */
+export interface RefreshOptions {
+  /**
+   * The caller paces the limiter's refusals itself, as the board's pictures do: a `429` is answered
+   * at once instead of being asked again here.
+   */
+  readonly paced?: boolean;
 }
 
 /**
@@ -621,10 +639,20 @@ export class SyncEngine {
     };
   }
 
-  /** Reads the resource again, whatever state it is in. What a "retry" button calls. */
-  async refresh<T>(request: ResourceRequest): Promise<ResourceState<T>> {
+  /**
+   * Reads the resource again, whatever state it is in. What a "retry" button calls. Its caller
+   * awaits the answer, so it listens as a screen does: a read the limiter refused is asked again
+   * until it is answered, unless the caller paces itself.
+   */
+  async refresh<T>(request: ResourceRequest, options: RefreshOptions = {}): Promise<ResourceState<T>> {
     const entry = this.#entryFor<T>(request);
-    await this.#load(request, entry);
+    const awaits = options.paced ? 0 : 1;
+    entry.awaited = (entry.awaited ?? 0) + awaits;
+    try {
+      await this.#load(request, entry);
+    } finally {
+      entry.awaited -= awaits;
+    }
     return entry.state as ResourceState<T>;
   }
 
@@ -670,6 +698,7 @@ export class SyncEngine {
     body: unknown,
     options: MutateOptions = {},
   ): Promise<T> {
+    if (options.read) return this.#ask<T>(method, path, body, options);
     // offline-sync.md §1: direct while the queue is empty and the last call reached the server, queued
     // otherwise - and a direct write that fails to reach the server is queued too, where the
     // application knows how. Order is what decides it: a write made behind a queued one has to
@@ -696,6 +725,26 @@ export class SyncEngine {
       const queued = await this.#enqueue(method, path, body, options);
       if (!queued) throw cause;
       return queued.prediction as T;
+    }
+  }
+
+  /**
+   * A read sent through `mutate`: sent at once, never queued, invalidating nothing, and asked again
+   * after the limiter's refusal by the rule `#asksAgain` keeps for a resource, its caller standing
+   * in for the screen until its `signal` stops it.
+   */
+  async #ask<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body: unknown, options: MutateOptions): Promise<T> {
+    for (let refusals = 1; ; refusals += 1) {
+      try {
+        const answer = await this.#attempt(() => this.#transport.send<T>(method, path, body, this.#options(options)), options.signal);
+        return answer.body;
+      } catch (cause) {
+        if (!(cause instanceof TransportError) || cause.status !== 429 || options.signal?.aborted) throw cause;
+        const named = refusedWait(cause);
+        if (named > REFUSED_READ_LONGEST_WAIT_MS || refusals >= REFUSED_READ_TRIES) throw cause;
+        await this.#wait(named * (1 + this.#random()));
+        if (options.signal?.aborted) throw cause;
+      }
     }
   }
 
@@ -1677,8 +1726,8 @@ export class SyncEngine {
         else entry.state = { status: 'idle' };
         return;
       }
-      // Nobody shows it - a refresh without a screen, or one closed while the read was on its way:
-      // the caller is told at once, and the next screen asks rather than greet with the refusal.
+      // Nobody shows it - a paced refresh, or a screen closed while the read was on its way: the
+      // caller is told at once, and the next screen asks rather than greet with the refusal.
       if (again === 'unshown') entry.unasked = true;
       // The refusal itself was already reported by `#attempt`, which is the one place that sees
       // a 401 - here it only becomes a state a screen can render.
@@ -1689,18 +1738,19 @@ export class SyncEngine {
   /**
    * Whether a read the limiter refused (`429`) is asked again: after the server's `Retry-After`,
    * at least a second, spread up to twice that so reads refused together do not return together,
-   * and only while a screen listens - before and after the wait. Nothing is published meanwhile,
+   * and only while a screen listens or a `refresh` awaits it - before and after the wait. Nothing is published meanwhile,
    * so the screen keeps `loading` or its data. A longer wait is the screen's to say, so the read
    * fails at once with it, listened to or not. A screen that closed during the wait leaves the read
    * `unheard`; any other refusal nobody listens to is `unshown`. A write is never repeated behind
    * the person's back.
    */
   async #asksAgain<T>(error: TransportError, entry: ResourceEntry<T>, refusals: number): Promise<'asked' | 'unheard' | 'unshown' | 'no'> {
-    const named = Math.max(error.retryAfterMs ?? 0, 1_000);
+    const named = refusedWait(error);
     if (named > REFUSED_READ_LONGEST_WAIT_MS || refusals >= REFUSED_READ_TRIES) return 'no';
-    if (entry.listeners.size === 0) return 'unshown';
+    const listened = () => entry.listeners.size > 0 || (entry.awaited ?? 0) > 0;
+    if (!listened()) return 'unshown';
     await this.#wait(named * (1 + this.#random()));
-    return entry.listeners.size > 0 ? 'asked' : 'unheard';
+    return listened() ? 'asked' : 'unheard';
   }
 
   /**
@@ -2006,4 +2056,6 @@ interface ResourceEntry<T> {
   pages?: number;
   /** A refused read the next screen asks again: `unshown` published the failure over any data, `unheard` kept the data. */
   unasked?: boolean;
+  /** How many `refresh` calls await the read: each listens as a screen does until it is answered. */
+  awaited?: number;
 }

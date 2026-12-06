@@ -28,15 +28,20 @@ const stop = engine.subscribe<Account>({ path: '/accounts/me' }, (state) => {
   for a retry after a failure, never over `ready`, so a reload neither collapses a list to its
   skeleton nor takes the keyboard focus with it.
 * **A read the limiter refused** (`429`) is asked again after `Retry-After`, at least a second,
-  spread up to twice that, while a screen listens: up to six refusals in a row before the screen
-  is told. Meanwhile the screen keeps `loading` or its data. A refusal that names a wait longer
-  than five seconds fails at once, so the screen can say the time. Such a refusal, or the sixth,
-  is published even when nobody listens: the next screen shows it and does not ask by itself. Any other refusal nobody listens
-  to - a `refresh` without a screen, or a read whose screen closed while it was on its way - is
-  published at once and asked again by the next screen; one whose screen closed during the wait
-  publishes nothing and is asked again by the next screen, which finds `idle` or the data it had.
-  Any other failure is published in the turn it arrives. A write is never repeated.
-  `SyncEngineOptions.wait` and `random` let a test hold the wait.
+  spread up to twice that, while a screen listens or a `refresh` awaits it: up to six refusals in
+  a row before the screen is told. Meanwhile the screen keeps `loading` or its data. A refusal that
+  names a wait longer than five seconds fails at once, so the screen can say the time. Such a
+  refusal, or the sixth, is published even when nobody listens: the next screen shows it and does
+  not ask by itself. Any other refusal nobody listens to - a `refresh` whose caller paces itself
+  (`{ paced: true }`, as the board's pictures do), or a read whose screen closed while it was on
+  its way - is published at once and asked again by the next screen; one whose screen closed during
+  the wait publishes nothing and is asked again by the next screen, which finds `idle` or the data
+  it had. Any other failure is published in the turn it arrives.
+* **A read sent as a `POST`** - a search, a preview, an evaluation - goes through `mutate` with
+  `read: true`: it is never queued, makes nothing stale, and a `429` is asked again by the same
+  rule while its caller awaits it and its `signal` has not stopped it; the sixth refusal or a
+  longer wait is thrown. Nothing else sent through `mutate` is ever repeated: a write is not asked
+  again behind the person's back. `SyncEngineOptions.wait` and `random` let a test hold the wait.
 * **`If-Match`.** The engine holds the `ETag` each read carried and hands it to the caller as
   `state.etag`; the caller passes it back through `mutate`'s `ifMatch`. It is not applied behind
   the caller's back, because a write's path and a read's path are only usually the same. A stale

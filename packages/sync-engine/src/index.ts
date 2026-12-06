@@ -26,6 +26,7 @@ export type {
   Listener,
   ListenOptions,
   MutateOptions,
+  RefreshOptions,
   ResourceRequest,
   ResourceState,
   SyncEngineOptions,
