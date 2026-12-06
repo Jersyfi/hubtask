@@ -614,7 +614,7 @@ export class SyncEngine {
     entry.listeners.add(listener as Listener<unknown>);
     listener(entry.state as ResourceState<T>);
 
-    if (entry.state.status === 'idle') void this.#load(request, entry);
+    if (entry.state.status === 'idle' || entry.unasked) void this.#load(request, entry);
 
     return () => {
       entry.listeners.delete(listener as Listener<unknown>);
@@ -1620,6 +1620,7 @@ export class SyncEngine {
     // took the keyboard's focus to `body` with it, so a reorder by menu cost the reader the whole
     // tab order back to the row. Only the first read, and a retry after a failure, show `loading`;
     // a reload is invisible until it lands, and lands as `ready` like the first.
+    if (refusals === 0) entry.unasked = false;
     if (entry.state.status !== 'ready' && refusals === 0) this.#publish(entry, { status: 'loading' });
     const held = request.revalidate && entry.state.status === 'ready' && entry.state.source === 'server' &&
       entry.state.etag !== undefined && (entry.pages ?? 1) === 1
@@ -1667,7 +1668,14 @@ export class SyncEngine {
           return;
         }
       }
-      if (await this.#asksAgain(error, entry, refusals + 1)) return this.#read(request, entry, refusals + 1);
+      const again = await this.#asksAgain(error, entry, refusals + 1);
+      if (again === 'asked') return this.#read(request, entry, refusals + 1);
+      if (again === 'unheard') {
+        // The refusal would greet the next screen without a question asked; it asks instead.
+        if (entry.state.status === 'ready') entry.unasked = true;
+        else entry.state = { status: 'idle' };
+        return;
+      }
       // The refusal itself was already reported by `#attempt`, which is the one place that sees
       // a 401 - here it only becomes a state a screen can render.
       this.#publish(entry, { status: 'failed', error: this.#needsConnection(error) });
@@ -1679,14 +1687,15 @@ export class SyncEngine {
    * at least a second, spread up to twice that so reads refused together do not return together,
    * and only while a screen listens - before and after the wait. Nothing is published meanwhile,
    * so the screen keeps `loading` or its data. A longer wait is the screen's to say, so the read
-   * fails at once with it. A write is never repeated behind the person's back.
+   * fails at once with it. A screen that closed during the wait leaves the read `unheard`. A write
+   * is never repeated behind the person's back.
    */
-  async #asksAgain<T>(error: TransportError, entry: ResourceEntry<T>, refusals: number): Promise<boolean> {
+  async #asksAgain<T>(error: TransportError, entry: ResourceEntry<T>, refusals: number): Promise<'asked' | 'unheard' | 'no'> {
     const named = Math.max(error.retryAfterMs ?? 0, 1_000);
-    if (error.status !== 429 || named > REFUSED_READ_LONGEST_WAIT_MS) return false;
-    if (refusals >= REFUSED_READ_TRIES || entry.listeners.size === 0) return false;
+    if (error.status !== 429 || named > REFUSED_READ_LONGEST_WAIT_MS) return 'no';
+    if (refusals >= REFUSED_READ_TRIES || entry.listeners.size === 0) return 'no';
     await this.#wait(named * (1 + this.#random()));
-    return entry.listeners.size > 0;
+    return entry.listeners.size > 0 ? 'asked' : 'unheard';
   }
 
   /**
@@ -1990,4 +1999,6 @@ interface ResourceEntry<T> {
   etag?: string;
   /** How many pages the reader holds, loadMore's included, which a reload reads again. */
   pages?: number;
+  /** A reload refused while its screen closed: the data is kept, and the next screen asks again. */
+  unasked?: boolean;
 }

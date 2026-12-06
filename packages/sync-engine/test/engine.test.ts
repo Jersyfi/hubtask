@@ -594,6 +594,48 @@ test('a refused read nobody listens to any more is not asked again', async () =>
   assert.equal(transport.calls.filter((c) => c.path === '/accounts/me').length, 1);
 });
 
+test('a refused read whose screen closed during the wait is left for the next screen to ask', async () => {
+  const transport = new FakeTransport().answerEach('/accounts/me', [limited(1_000), { id: 'a1' }]);
+  let stop = () => {};
+  const engine = new SyncEngine({ transport, random: () => 0, wait: async () => stop() });
+
+  stop = record(engine, ME.path).stop;
+  await settle();
+
+  // Not the refusal: a screen opened later would show it without asking.
+  assert.equal(engine.peek(ME).status, 'idle');
+
+  const { seen } = record<{ id: string }>(engine, ME.path);
+  await settle();
+
+  assert.equal(transport.calls.filter((c) => c.path === '/accounts/me').length, 2);
+  assert.deepEqual(seen.map((state) => state.status), ['idle', 'loading', 'ready']);
+});
+
+test('a refused reload whose screen closed during the wait keeps the data and is asked by the next screen', async () => {
+  const transport = new FakeTransport().answer('/accounts/me', { id: 'a1', locale: 'de' });
+  let stop = () => {};
+  let closes = false;
+  const engine = new SyncEngine({ transport, random: () => 0, wait: async () => void (closes && stop()) });
+
+  stop = record(engine, ME.path).stop;
+  await settle();
+  transport.answerEach('/accounts/me', [limited(1_000), { id: 'a1', locale: 'fr' }]);
+  closes = true;
+  await engine.refresh(ME);
+
+  const kept = engine.peek<{ locale: string }>(ME);
+  assert.equal(kept.status === 'ready' ? kept.data.locale : undefined, 'de');
+  assert.equal(transport.calls.filter((c) => c.path === '/accounts/me').length, 2);
+
+  const { seen } = record<{ id: string; locale: string }>(engine, ME.path);
+  await settle();
+
+  assert.equal(transport.calls.filter((c) => c.path === '/accounts/me').length, 3);
+  const last = seen.at(-1);
+  assert.equal(last?.status === 'ready' ? last.data.locale : undefined, 'fr');
+});
+
 test('a refused read nobody shows is answered at once', async () => {
   // A one-off refresh with no screen: the caller asked once and is told at once.
   const transport = new FakeTransport().answerEach('/accounts/me', [limited(1_000), { id: 'a1' }]);
