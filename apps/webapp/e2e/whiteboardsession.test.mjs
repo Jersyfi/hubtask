@@ -1191,6 +1191,21 @@ test('chromium: a writer whose live document is slow is told so at the first pre
   release();
   await waits(page).waitFor({ state: 'detached', timeout: 10_000 });
 
+  // Held again, with select: a click that only chooses says nothing; dragging the note says it at once.
+  const dragging = await session(browser, [{ account: ACCOUNT, writable: true }], { clock: true, held: new Promise(() => {}) });
+  t.after(() => close(dragging));
+  const drag = dragging[0].page;
+  await pause(drag);
+  await chooseNote(drag, 's2');
+  assert.equal(await waits(drag).count(), 0, 'a click that only chooses is refused');
+  const box = await drag.getByRole('application').locator('g.object[data-id=s2]').boundingBox();
+  await drag.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await drag.mouse.down();
+  await drag.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2 + 30, { steps: 4 });
+  await drag.mouse.up();
+  await waits(drag).waitFor({ timeout: 5_000 });
+  assert.deepEqual(await drag.getByRole('application').locator('g.object[data-id=s2]').boundingBox(), box, 'the drag moved the note');
+
   // Held again, without a press: said after 2 s of the page's clock.
   const later = await session(browser, [{ account: ACCOUNT, writable: true }], { clock: true, held: new Promise(() => {}) });
   t.after(() => close(later));
@@ -1198,5 +1213,5 @@ test('chromium: a writer whose live document is slow is told so at the first pre
   assert.equal(await waits(later[0].page).count(), 0, 'said before any act or 2 s');
   await later[0].page.clock.runFor(2_000);
   await waits(later[0].page).waitFor({ timeout: 5_000 });
-  for (const { failures } of [...quick, ...slow, ...later]) assert.deepEqual(failures, []);
+  for (const { failures } of [...quick, ...slow, ...dragging, ...later]) assert.deepEqual(failures, []);
 });

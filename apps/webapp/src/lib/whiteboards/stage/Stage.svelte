@@ -41,7 +41,7 @@
   import type { Presenting } from '../store/presenting.svelte.ts';
   import { mostVoted } from '../store/votes.ts';
   import { wheeled } from '../tools/hand.ts';
-  import { HOLD_MS, LONG_PRESS_MS } from '../tools/select.ts';
+  import { HOLD_MS, LONG_PRESS_MS, STILL_REACH } from '../tools/select.ts';
   import { IDLE, doubleClicked, handleDown, held, longPressed, pointerCancel, pointerDown, pointerMove, pointerUp, type LineHandle, type RouterState } from '../tools/router.ts';
   import { HANDLE_SIDE, boardSide, draftOf } from '../tools/ends.ts';
   import type { CommandEffect, PointerInfo, Step, World } from '../tools/types.ts';
@@ -241,6 +241,11 @@
     // A press that would put or draw while the live document has not arrived: the board says it waits (D-30).
     if (store.isConnecting && store.writable && store.tool !== 'select' && store.tool !== 'HAND' && store.tool !== 'COMMENT' && !store.spaceHeld && event.button === 0) store.refuseConnecting();
     run(pointerDown(router, pointer, world()), event);
+    // A press on an object with select while connecting moves nothing: said once it drags, not at a click that only chooses (D-30).
+    const pressed = event.target instanceof Element ? event.target.closest('g.object') : null;
+    waitingDrag = store.isConnecting && store.writable && store.tool === 'select' && !store.spaceHeld && event.button === 0 && event.pointerType !== 'touch' && !router.gesture && pressed
+      ? { pointer: event.pointerId, x: event.clientX, y: event.clientY }
+      : undefined;
     if (router.gesture && (router.gesture.kind === 'press' || (router.gesture.kind === 'pan' && router.gesture.still))) startTimers(event);
     else stopTimers();
   }
@@ -255,6 +260,10 @@
       if (cell && (cell.row !== now?.row || cell.col !== now?.col)) store.chooseCell(ranging.id, cell, true);
       return;
     }
+    if (waitingDrag?.pointer === event.pointerId && Math.hypot(event.clientX - waitingDrag.x, event.clientY - waitingDrag.y) > STILL_REACH) {
+      waitingDrag = undefined;
+      store.refuseConnecting();
+    }
     if (event.pointerType === 'mouse' && !router.gesture) store.lastPoint = pointer.at;
     run(pointerMove(router, pointer, world()), event);
     const g = router.gesture;
@@ -263,6 +272,7 @@
 
   function up(event: PointerEvent) {
     stopTimers();
+    waitingDrag = undefined;
     if (ranging) { ranging = undefined; return; }
     run(pointerUp(router, pointerOf(event), world()), event);
   }
@@ -270,9 +280,12 @@
   function cancel(event: PointerEvent) {
     stopTimers();
     ranging = undefined;
+    waitingDrag = undefined;
     run(pointerCancel(router, event.pointerId), event);
   }
 
+  /** A press on an object that would drag it while connecting: where it began. */
+  let waitingDrag: { pointer: number; x: number; y: number } | undefined;
   /** A drag across a chosen table's cells, choosing a range. */
   let ranging: { id: string; pointer: number } | undefined;
 
@@ -325,7 +338,8 @@
 
   /** A handle of the selection's box pressed: a grip sizes the choice, a quick handle draws an arrow or puts a neighbour; a connector's end re-attaches. */
   function handleStart(event: PointerEvent, handle: HandleId | LineHandle) {
-    if (store.isConnecting) return;
+    // A grip, a turn or a line's handle pressed changes the board: while connecting, the board says it waits (D-30).
+    if (store.isConnecting) { store.refuseConnecting(); return; }
     const chosenAll = store.selected.map((id) => store.model.get(id)).filter((e): e is Element => !!e);
     run(handleDown(router, pointerOf(event), handle, chosenAll), event);
   }
