@@ -123,6 +123,38 @@ function sveltesUnder(dir) {
   });
 }
 
+/** The lines of a dialog's `actions` snippet whose acts are more than one and name none the primary. */
+function withoutPrimary(source) {
+  const found = [];
+  // A dialog handed its act as `primary` draws it as the primary beside the snippet's buttons. Only
+  // an object written in its tag is always there; a name or an expression may be undefined, and
+  // passes only where every button of the snippet names its tone.
+  const dialogs = [...source.matchAll(/<(Dialog|PanelOrDialog)\b/g)].map(({ index, 1: name }) => {
+    const tag = tagAt(source, index);
+    return [index, source.indexOf(`</${name}>`, index), /\sprimary=\{\{/.test(tag) ? 'always' : /\{primary\}|\sprimary=/.test(tag) ? 'maybe' : 'none'];
+  });
+  for (const match of source.matchAll(/\{#snippet actions\(\)\}([\s\S]*?)\{\/snippet\}/g)) {
+    const tags = buttonsOf(match[1]).map(({ tag }) => tag);
+    const isNamed = (primary) => primary === 'always' || (primary === 'maybe' && tags.every((tag) => /\btone=/.test(tag)));
+    if (!dialogs.some(([start, end, primary]) => match.index > start && match.index < end && !isNamed(primary))) continue;
+    if (tags.length < 2 || tags.some((tag) => /\btone=("(primary|danger)"|\{)/.test(tag))) continue;
+    found.push(source.slice(0, match.index).split('\n').length);
+  }
+  return found;
+}
+
+const two = '{#snippet actions()}\n<Button onclick={a}>Cancel</Button>\n<Button onclick={b}>Save</Button>\n{/snippet}';
+test('a dialog\'s primary passes its acts only where it is always there and read from its own tag', () => {
+  assert.deepEqual(withoutPrimary(`<Dialog title="x" primary={{ label, onclick }}>\n${two}\n</Dialog>`), []);
+  // Two acts of the default tone named secondary on purpose, beside a primary that is not always there.
+  assert.deepEqual(withoutPrimary(`<Dialog title="x" {primary}>\n${two.replaceAll('<Button', '<Button tone="secondary"')}\n</Dialog>`), []);
+  // A primary that may be undefined, and two acts of the default tone: then nothing is the primary.
+  assert.deepEqual(withoutPrimary(`<Dialog title="x" primary={isReady ? act : undefined}>\n${two}\n</Dialog>`), [2]);
+  assert.deepEqual(withoutPrimary(`<Dialog title="x" {primary}>\n${two}\n</Dialog>`), [2]);
+  // A `primary=` in the body is not the dialog's.
+  assert.deepEqual(withoutPrimary(`<Dialog title="x"><Choice primary={{ label }} />\n${two}\n</Dialog>`), [2]);
+});
+
 // §5.2: a dialog's act is its primary. `Button`'s default tone is secondary, so a confirm written
 // without a tone stands beside *Cancel* as its equal and the dialog has no main door.
 test('every dialog whose acts are more than one names one of them its primary', () => {
@@ -130,15 +162,7 @@ test('every dialog whose acts are more than one names one of them its primary', 
   const found = [];
   for (const file of sveltesUnder(SRC)) {
     const source = fs.readFileSync(file, 'utf8');
-    // A dialog handed its act as `primary` draws it as the primary beside the snippet's buttons.
-    const dialogs = [...source.matchAll(/<(Dialog|PanelOrDialog)\b/g)]
-      .map(({ index, 1: name }) => [index, source.indexOf(`</${name}>`, index), /\{primary\}|\sprimary=/.test(source.slice(index, source.indexOf('>\n', index)))]);
-    for (const match of source.matchAll(/\{#snippet actions\(\)\}([\s\S]*?)\{\/snippet\}/g)) {
-      if (!dialogs.some(([start, end, hasPrimary]) => match.index > start && match.index < end && !hasPrimary)) continue;
-      const tags = buttonsOf(match[1]).map(({ tag }) => tag);
-      if (tags.length < 2 || tags.some((tag) => /\btone=("(primary|danger)"|\{)/.test(tag))) continue;
-      found.push(`${path.relative(SRC, file)}:${source.slice(0, match.index).split('\n').length}`);
-    }
+    for (const line of withoutPrimary(source)) found.push(`${path.relative(SRC, file)}:${line}`);
   }
   assert.deepEqual(found, [], 'give the dialog\'s act tone="primary" (or "danger")');
 });
