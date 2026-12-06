@@ -52,25 +52,40 @@ export function backCode(kind: string): string {
 }
 const BACK_CODES: Readonly<Record<string, string>> = { STICKY: 'app.whiteboards.editing_back_note', SHAPE: 'app.whiteboards.editing_back_shape', TEXT: 'app.whiteboards.editing_back_text' };
 
+/** What the board says where the words stand beside the object in one of their own, by its kind. */
+export function besideCode(kind: string): string {
+  return BESIDE_CODES[kind] ?? 'app.whiteboards.editing_beside';
+}
+const BESIDE_CODES: Readonly<Record<string, string>> = { STICKY: 'app.whiteboards.editing_beside_note', SHAPE: 'app.whiteboards.editing_beside_shape', TEXT: 'app.whiteboards.editing_beside_text' };
+
 /**
  * What the warning's act does: the object under a fresh id while it is gone. Once it is back, the
  * words typed are written into it where it holds the words it left with; where someone changed
  * them meanwhile, they are kept and what was typed beyond the words the field opened with goes
  * after them (`isAfter`, `typedBeyond`), never over them. Nothing where it reads the words typed
- * already, or where only whitespace was typed beyond. Words past the server's bound, and longer
- * than the object held, are `tooLong`, as every other write of words: the server would refuse each
- * save of the board.
+ * already, or where only whitespace was typed beyond. Words that would pass the server's bound
+ * after the others stand `beside` it instead, in an object of their own: refused, they would be
+ * lost. Words past the bound by themselves, and longer than the object held, are `tooLong`, as
+ * every other write of words: the server would refuse each save of the board.
  */
-export function putBackOf(offer: Offer, back: Element | undefined, newId: () => string): { add: Element } | { write: { id: string; text: string; isAfter: boolean } } | { tooLong: { isAfter: boolean } } | undefined {
+export function putBackOf(offer: Offer, back: Element | undefined, newId: () => string):
+  | { add: Element }
+  | { write: { id: string; text: string; isAfter: boolean } }
+  | { beside: { of: string; add: Element } }
+  | { tooLong: { isAfter: boolean } }
+  | undefined {
   const held = offer.kept.text ?? '';
-  if (!back) return isTooLong(offer.text, held) ? { tooLong: { isAfter: false } } : { add: { ...offer.kept, id: newId(), text: offer.text } };
+  const isOwnTooLong = isTooLong(offer.text, held);
+  if (!back) return isOwnTooLong ? { tooLong: { isAfter: false } } : { add: { ...offer.kept, id: newId(), text: offer.text } };
   if (!isOwed(offer, back)) return undefined;
   const present = back.text ?? '';
   const isAfter = present !== '' && !readAlike(present, held);
   const typed = isAfter ? typedBeyond(offer.text, held, present) : offer.text;
   if (isAfter && typed === '') return undefined;
   const text = isAfter ? `${present}\n\n${typed}` : offer.text;
-  return isTooLong(text, present) ? { tooLong: { isAfter } } : { write: { id: back.id, text, isAfter } };
+  if (!isTooLong(text, present)) return { write: { id: back.id, text, isAfter } };
+  if (!isAfter || isOwnTooLong) return { tooLong: { isAfter } };
+  return { beside: { of: back.id, add: { ...offer.kept, id: newId(), text: offer.text } } };
 }
 
 /**

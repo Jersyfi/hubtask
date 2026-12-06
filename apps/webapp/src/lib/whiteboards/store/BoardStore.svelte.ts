@@ -62,7 +62,7 @@ import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
-import { backCode, offerState, putBackOf, wordsLeft, type Offer } from '../editgone.ts';
+import { backCode, besideCode, offerState, putBackOf, wordsLeft, type Offer } from '../editgone.ts';
 import { kindCode } from '../bars.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { sceneKey } from '../scene.ts';
@@ -1856,11 +1856,26 @@ export class BoardStore {
     const act = putBackOf(offer, back, elementId);
     if (this.#goneOffer?.offer === offer) this.#goneOffer = undefined;
     if (!act) return;
+    const maximum = formatCount(MAX_TEXT_RUNES, messages.locale);
     if ('tooLong' in act) {
-      // The server would refuse every save of the board: the words stay offered, and the board says why.
-      if (act.tooLong.isAfter) toast.show({ text: t('app.whiteboards.editing_add_too_long', { maximum: formatCount(MAX_TEXT_RUNES, messages.locale) }), tone: 'warning' });
-      else this.refuseLength();
+      // The server would refuse every save of the board: the words stay offered, and the board says
+      // why. The field takes no character past the bound, so only an object that held more already
+      // gets here, and there is no step to name: its field is closed.
+      toast.show({ text: t('app.whiteboards.editing_too_long', { maximum }), tone: 'warning' });
       this.#offerBack(offer, back ? 'back' : 'gone', true);
+      return;
+    }
+    if ('beside' in act) {
+      // Refused, the words would be lost: they stand in an object of their own beside the other's.
+      const of = this.byId.get(act.beside.of) ?? back;
+      const others = this.elements.filter((e) => e.kind !== 'CONNECTOR' && e.kind !== 'FRAME').map((e) => box(e));
+      const at = of ? childPlace(of, [], 'RIGHT', { x: 0, y: 0, width: act.beside.add.width, height: act.beside.add.height }, others) : act.beside.add;
+      const add = { ...act.beside.add, x: at.x, y: at.y };
+      let put = false;
+      this.#step(() => { put = this.model.add(add, handing(), this.isPrivate); });
+      if (!put) { toast.show({ text: this.fullText(), tone: 'danger' }); return; }
+      this.choose([add.id]);
+      toast.show({ text: t(besideCode(add.kind), { maximum }), tone: 'info' });
       return;
     }
     if ('write' in act) {

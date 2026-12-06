@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { MAX_TEXT_RUNES, type Element } from '@hubtask/whiteboard';
 
-import { backCode, isOwed, offerState, putBackOf, wordsLeft } from './editgone.ts';
+import { backCode, besideCode, isOwed, offerState, putBackOf, wordsLeft } from './editgone.ts';
 
 const note: Element = { id: 'n1', kind: 'STICKY', x: 10, y: 20, width: 180, height: 150, text: 'Before', color_token: 'green' };
 
@@ -78,6 +78,10 @@ test('D-28: the object that is back is named by its kind: a note, a shape, a tex
   assert.deepEqual(['STICKY', 'SHAPE', 'TEXT', 'FRAME', 'HOLOGRAM'].map(backCode), ['app.whiteboards.editing_back_note', 'app.whiteboards.editing_back_shape', 'app.whiteboards.editing_back_text', 'app.whiteboards.editing_back', 'app.whiteboards.editing_back']);
 });
 
+test('D-28: words that stand beside the object are named by its kind as well', () => {
+  assert.deepEqual(['STICKY', 'SHAPE', 'TEXT', 'FRAME'].map(besideCode), ['app.whiteboards.editing_beside_note', 'app.whiteboards.editing_beside_shape', 'app.whiteboards.editing_beside_text', 'app.whiteboards.editing_beside']);
+});
+
 test('D-28: words that read alike though stored apart are the words the object left with: Add my words writes over them, not after them', () => {
   assert.deepEqual(putBackOf({ kept: { ...note, text: 'a*' }, text: 'Typed' }, { ...note, text: 'a\\*' }, () => 'n2'), { write: { id: 'n1', text: 'Typed', isAfter: false } });
 });
@@ -100,16 +104,17 @@ test('D-28: what was typed is added only where it starts at a boundary of the wo
   assert.deepEqual(putBackOf({ kept: { ...note, text: 'Plan' }, text: 'Plan and 1\\. x' }, { ...note, text: 'Plan by Ada' }, () => 'n2'), { write: { id: 'n1', text: 'Plan by Ada\n\nand 1\\. x', isAfter: true } }, 'the rest was written in its read form');
 });
 
-test('D-28: words past the server\'s bound are not written back: the offer answers that they are too long, and whether they would have gone after other words', () => {
+test('D-28: words that would pass the server\'s bound after the others stand beside the object, in one of their own; words past it alone are too long', () => {
   const long = 'x'.repeat(MAX_TEXT_RUNES - 10);
-  // After words written meanwhile: together past the bound, though each fits.
-  assert.deepEqual(putBackOf({ kept: note, text: long }, { ...note, text: 'y'.repeat(20) }, () => 'n2'), { tooLong: { isAfter: true } });
+  // After words written meanwhile: together past the bound, though each fits - her words stand beside them.
+  assert.deepEqual(putBackOf({ kept: note, text: long }, { ...note, text: 'y'.repeat(20) }, () => 'n2'), { beside: { of: 'n1', add: { ...note, id: 'n2', text: long } } });
   // Exactly at the bound, the empty line between counted, they still fit.
-  assert.deepEqual(putBackOf({ kept: note, text: 'x'.repeat(8) }, { ...note, text: long }, () => 'n2'), { write: { id: 'n1', text: `${long}\n\n${'x'.repeat(8)}`, isAfter: true } }, 'words that fit after the others were refused');
-  assert.deepEqual(putBackOf({ kept: note, text: 'x'.repeat(9) }, { ...note, text: long }, () => 'n2'), { tooLong: { isAfter: true } }, 'one character past the bound was written');
+  assert.deepEqual(putBackOf({ kept: note, text: 'x'.repeat(8) }, { ...note, text: long }, () => 'n2'), { write: { id: 'n1', text: `${long}\n\n${'x'.repeat(8)}`, isAfter: true } }, 'words that fit after the others were put beside');
+  assert.deepEqual(putBackOf({ kept: note, text: 'x'.repeat(9) }, { ...note, text: long }, () => 'n2'), { beside: { of: 'n1', add: { ...note, id: 'n2', text: 'x'.repeat(9) } } }, 'one character past the bound was written');
   // The bound is the present words': an object that held more when the field opened changes nothing.
   const heldLong = { ...note, text: 'z'.repeat(MAX_TEXT_RUNES + 100) };
-  assert.deepEqual(putBackOf({ kept: heldLong, text: 'z'.repeat(MAX_TEXT_RUNES - 950) }, { ...note, text: 'y'.repeat(990) }, () => 'n2'), { tooLong: { isAfter: true } }, 'words past the bound with the present ones were written');
+  const shortened = 'z'.repeat(MAX_TEXT_RUNES - 950);
+  assert.deepEqual(putBackOf({ kept: heldLong, text: shortened }, { ...note, text: 'y'.repeat(990) }, () => 'n2'), { beside: { of: 'n1', add: { ...heldLong, id: 'n2', text: shortened } } }, 'words past the bound with the present ones were written');
   // Over the words it left with, and under a fresh id: past the bound and longer than the object held.
   const past = 'x'.repeat(MAX_TEXT_RUNES + 1);
   assert.deepEqual(putBackOf({ kept: note, text: past }, { ...note, text: 'Before' }, () => 'n2'), { tooLong: { isAfter: false } });
