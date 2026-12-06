@@ -640,19 +640,19 @@ test('chromium: the report stays until its own pane is closed; Take back takes t
   await takeBack.click();
   assert.deepEqual((await taken).postDataJSON().elements.map((e) => e.id), ['n1']);
   await toastSaid.first().waitFor({ state: 'detached', timeout: 5_000 });
-  await pane.getByRole('paragraph').filter({ hasText: 'None of these objects are on the board any more.' }).waitFor({ timeout: 5_000 });
+  await pane.getByRole('paragraph').filter({ hasText: 'None of these objects are on the whiteboard any more.' }).waitFor({ timeout: 5_000 });
   assert.equal(await takeBack.getAttribute('aria-disabled'), 'true');
   // Undo brings them back, and Take back with them; a second undo takes the put back, as Ctrl+Z.
   await canvas.focus();
   const back = saveWhere(page, (all) => all.length === 10);
   await page.keyboard.press('ControlOrMeta+z');
   await back;
-  await pane.getByRole('paragraph').filter({ hasText: 'None of these objects are on the board any more.' }).waitFor({ state: 'detached', timeout: 5_000 });
+  await pane.getByRole('paragraph').filter({ hasText: 'None of these objects are on the whiteboard any more.' }).waitFor({ state: 'detached', timeout: 5_000 });
   assert.notEqual(await takeBack.getAttribute('aria-disabled'), 'true');
   const undone = saveWhere(page, (all) => all.length === 1);
   await page.keyboard.press('ControlOrMeta+z');
   await undone;
-  await pane.getByRole('paragraph').filter({ hasText: 'None of these objects are on the board any more.' }).waitFor({ timeout: 5_000 });
+  await pane.getByRole('paragraph').filter({ hasText: 'None of these objects are on the whiteboard any more.' }).waitFor({ timeout: 5_000 });
   // Only closing the report's own pane ends it.
   await pane.getByRole('button', { name: 'Close' }).last().click();
   await pane.getByText('Import · flow.drawio').waitFor({ state: 'detached', timeout: 5_000 });
@@ -866,7 +866,7 @@ test('chromium: on a phone Import … is under ＋, and the dialog fills the scr
   assert.match(await sheet.textContent(), /2 objects onto this whiteboard/u);
   assert.deepEqual(await page.locator('[role="presentation"]').allInnerTexts(), [], 'no toast over the sheet');
   await sheet.getByRole('button', { name: 'Take back' }).click();
-  await sheet.getByRole('paragraph').filter({ hasText: 'None of these objects are on the board any more.' }).waitFor({ timeout: 5_000 });
+  await sheet.getByRole('paragraph').filter({ hasText: 'None of these objects are on the whiteboard any more.' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(await page.locator('[role="presentation"]').allInnerTexts(), [], 'no toast over the sheet');
   assert.deepEqual(failures, []);
 });

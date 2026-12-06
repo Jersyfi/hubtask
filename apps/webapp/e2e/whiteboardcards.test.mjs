@@ -266,7 +266,7 @@ test('chromium: *Page or whiteboard* in *Insert* puts a page\'s card; a Hubtask 
   const dialog = page.getByRole('dialog', { name: 'Page or whiteboard' });
   await dialog.getByRole('radio', { name: 'Team rituals' }).check();
   const putPage = saveWhere(page, (elements) => elements.some((e) => e.kind === 'CARD' && e.target?.kind === 'PAGE'));
-  await dialog.getByRole('button', { name: 'Put it on the board' }).click();
+  await dialog.getByRole('button', { name: 'Put it on the whiteboard' }).click();
   const pageCard = (await putPage).postDataJSON().elements.find((e) => e.kind === 'CARD');
   assert.deepEqual(pageCard.target, { kind: 'PAGE', id: PAGE_ID });
   await canvas.locator(`g.card[data-id="${pageCard.id}"] text.title`).filter({ hasText: 'Team rituals' }).waitFor({ timeout: 10_000 });

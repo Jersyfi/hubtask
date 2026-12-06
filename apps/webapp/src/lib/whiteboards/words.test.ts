@@ -26,7 +26,7 @@ test('a count of one says its noun in the singular: a row\'s objects, the locked
   // Reported: "1 Objekte" in the frames pane and "1 gesperrte blieben".
   for (const [code, one, three] of [
     ['app.whiteboards.objects', '1 object', '3 objects'],
-    ['app.whiteboards.locked_stayed', '1 locked object stayed on the board.', '3 locked objects stayed on the board.'],
+    ['app.whiteboards.locked_stayed', '1 locked object stayed on the whiteboard.', '3 locked objects stayed on the whiteboard.'],
     ['app.whiteboards.pasted', '1 object put on the whiteboard.', '3 objects put on the whiteboard.'],
     ['app.whiteboards.chose_all', '1 object chosen', '3 objects chosen'],
     ['app.whiteboards.arranged', '1 object arranged.', '3 objects arranged.'],

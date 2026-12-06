@@ -780,7 +780,7 @@ test('chromium: Insert names its groups as scene dock does, chooses several file
   assert.deepEqual(media((await chosen).postDataJSON().elements).map((e) => e.kind), ['FILE', 'FILE']);
   await page.locator('[data-board-insert]').click();
   await menu.getByRole('menuitem', { name: 'Emoji' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Put an emoji on the board' });
+  const dialog = page.getByRole('dialog', { name: 'Put an emoji on the whiteboard' });
   const emoji = dialog.getByRole('list', { name: 'Emoji' }).getByRole('button').first();
   await emoji.waitFor({ timeout: 10_000 });
   const character = await emoji.textContent();

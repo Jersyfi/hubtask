@@ -3,7 +3,7 @@
 
 // A template is chosen, then put (UC-CNV-04 check 5, SC 3.2.2): a template put on each change of a
 // choice filled the shared board with stacked copies for everyone drawing. In the gallery of
-// *Put a template on the board…* (user-experience.md §7.2) choosing cards puts nothing; the
+// *Put a template on the whiteboard…* (user-experience.md §7.2) choosing cards puts nothing; the
 // dialog's own button puts the one chosen, once.
 
 import { test } from 'node:test';
@@ -52,7 +52,7 @@ test('chromium: choosing templates in the gallery puts nothing; the button puts 
 
   await page.locator('[data-board-insert]').click();
   await page.getByRole('menuitem', { name: 'Template' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Put a template on the board…' });
+  const dialog = page.getByRole('dialog', { name: 'Put a template on the whiteboard…' });
   await dialog.waitFor({ timeout: 5_000 });
   // The gallery is a choice: radios, one checked at a time.
   assert.equal(await dialog.getByRole('radio', { name: 'Blank' }).count(), 0, 'a board already open offers no blank start');
@@ -64,7 +64,7 @@ test('chromium: choosing templates in the gallery puts nothing; the button puts 
   await page.waitForTimeout(300);
   assert.equal(await objects(), 0, 'choosing in the gallery put a template on the board');
 
-  await dialog.getByRole('button', { name: 'Put on board', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Put on the whiteboard', exact: true }).click();
   await canvas.locator('g.frame').first().waitFor({ timeout: 5_000 });
   assert.equal(await dialog.count(), 0, 'the dialog stays open after putting');
   const put = await objects();

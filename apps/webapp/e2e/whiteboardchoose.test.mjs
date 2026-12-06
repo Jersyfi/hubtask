@@ -1046,7 +1046,7 @@ test('chromium: a locked note is not taken off, dragged or moved by key, and say
   await page.keyboard.up('Shift');
   await canvas.focus();
   await page.keyboard.press('Delete');
-  await page.getByText('1 locked object stayed on the board.').first().waitFor({ timeout: 5_000 });
+  await page.getByText('1 locked object stayed on the whiteboard.').first().waitFor({ timeout: 5_000 });
   await patched(page);
   const ids = saved.at(-1).elements.map((e) => e.id);
   assert.ok(ids.includes('n4') && !ids.includes('n3'), `the save holds ${ids.join(', ')}`);
