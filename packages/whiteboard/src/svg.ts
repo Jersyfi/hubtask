@@ -60,6 +60,9 @@ export interface Weights { text: string; bold: string }
 /** What a card shows in a picture: the entry as the reader sees it. */
 export interface CardWords { title: string; key?: string | null; completed?: boolean }
 
+/** An icon drawn into a picture: its elements in a 24 box, its side and air in board units, its stroke. */
+export interface Glyph { inner: string; side: number; air: number; stroke: number }
+
 export interface PictureOptions {
   colours: Colours;
   /** The words' weights as the layout measured them; without them, plain words and bold at 600. */
@@ -77,7 +80,15 @@ export interface PictureOptions {
   /** The first name of a note's maker, drawn at its foot as the screen draws it; none where it is not given. */
   maker?: (e: Element) => string;
   /** The frame's glyph before its name: the icon's elements in a 24 box, its side and air in board units, its stroke. */
-  glyph?: { inner: string; side: number; air: number; stroke: number };
+  glyph?: Glyph;
+  /**
+   * The word for the foot of an object whose words are covered for the reader ("Covered"); none
+   * where they are not. Such an object is drawn as the screen draws it (§4.7, §10.2): a bar per
+   * line and the mark, so the picture holds no character of its words.
+   */
+  covered?: (e: Element) => string | undefined;
+  /** The cover's mark (`eye-off`), shaped as `glyph`. */
+  coverGlyph?: Glyph;
   /** No paper behind the board: a picture of a transparent background. */
   isPaperless?: boolean;
   /** The picture's size as a multiple of the board's units: its width and height, never its view box. */
@@ -205,10 +216,27 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
     const dash = look.style === 'DASHED' ? ` stroke-dasharray="${n1(4 * step)} ${n1(3 * step)}"` : look.style === 'DOTTED' ? ` stroke-dasharray="0 ${n1(3 * step)}" stroke-linecap="round"` : '';
     return ` stroke-width="${n1(width ?? options.widths[look.width])}"${dash}`;
   };
+  /** A glyph whose middle stands at `side / 3` above the baseline `y`, as the screen's `CoverMark` places it. */
+  const glyphAt = (glyph: Glyph, x: number, y: number) =>
+    `<svg x="${n1(x)}" y="${n1(y - glyph.side / 3 - glyph.side / 2)}" width="${n1(glyph.side)}" height="${n1(glyph.side)}" viewBox="0 0 24 24" fill="none" stroke="${colours.line}" stroke-width="${n1(glyph.stroke)}" stroke-linecap="round" stroke-linejoin="round">${glyph.inner}</svg>`;
+  /** The cover's mark at a board point, with the word after it where `isWorded`. */
+  const coverMark = (word: string, x: number, y: number, isWorded: boolean) => {
+    const glyph = options.coverGlyph;
+    if (glyph) parts.push(glyphAt(glyph, x, y));
+    if (isWorded) parts.push(`<text x="${n1(glyph ? x + glyph.side + glyph.air : x)}" y="${n1(y)}" font-size="10.5" fill="${colours.line}">${escape(word)}</text>`);
+  };
   const ownWords = (e: Element, ink: string) => {
     if (!e.text) return;
     const laid = layout(e);
-    parts.push(laidOut(laid, wordsBox(e).left, wordsTop(e, laid), ink, colours.surface, colours.link ?? ink, options.weights));
+    const [left, top] = [wordsBox(e).left, wordsTop(e, laid)];
+    if (options.covered?.(e) === undefined) {
+      parts.push(laidOut(laid, left, top, ink, colours.surface, colours.link ?? ink, options.weights));
+      return;
+    }
+    // Covered: each line a bar at its place and width (§4.7), never a character of the words.
+    for (const line of laid.lines) {
+      if (line.width > 0) parts.push(`<rect x="${n1(left + line.x)}" y="${n1(top + line.baseline - 0.75 * laid.size)}" width="${n1(line.width)}" height="${n1(0.5 * laid.size)}" fill="${ink}" fill-opacity="0.35"/>`);
+    }
   };
   // The screen's order (§3.3): frames under what they hold, the rest as they lie.
   for (const e of drawingOrder(elements)) {
@@ -237,7 +265,7 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         parts.push(`<path d="${outlinePath(e)}" fill="${colours.canvas ?? 'none'}"${colours.canvas ? ` fill-opacity="${FRAME_FILL_OPACITY}"` : ''} stroke="${(e.color_token && colours.labelInk?.(e.color_token)) || colours.edge || colours.line}"${lineOf(e)}/>`);
         if (!e.text) break;
         const glyph = options.glyph;
-        if (glyph) parts.push(`<svg x="${n1(e.x)}" y="${n1(e.y - 8 - glyph.side / 3 - glyph.side / 2)}" width="${n1(glyph.side)}" height="${n1(glyph.side)}" viewBox="0 0 24 24" fill="none" stroke="${colours.line}" stroke-width="${n1(glyph.stroke)}" stroke-linecap="round" stroke-linejoin="round">${glyph.inner}</svg>`);
+        if (glyph) parts.push(glyphAt(glyph, e.x, e.y - 8));
         parts.push(`<text x="${n1(glyph ? e.x + glyph.side + glyph.air : e.x)}" y="${n1(e.y - 8)}" font-size="14"${options.weights ? ` font-weight="${escape(options.weights.bold)}"` : ' font-weight="600"'} fill="${colours.line}" xml:space="preserve">${escape(e.text)}</text>`);
         break;
       }
@@ -267,9 +295,12 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         }
         break;
       }
-      case 'TEXT':
+      case 'TEXT': {
         ownWords(e, (e.color_token && colours.labelInk?.(e.color_token)) || colours.ink);
+        const cover = options.covered?.(e);
+        if (cover !== undefined) coverMark(cover, e.x, e.y + 12, false);
         break;
+      }
       case 'CARD': {
         const shown = e.target ? options.card?.(e.target.id) : undefined;
         parts.push(`<path d="${outlinePath(e)}" fill="${colours.surface}" stroke="${colours.line}"/>`);
@@ -348,13 +379,17 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         const line = (e.stroke_token && colours.labelInk?.(e.stroke_token)) || colours.ink;
         parts.push(`<path d="${outlinePath(e)}" fill="${e.fill === 'NONE' ? 'none' : fill}" stroke="${line}"${lineOf(e)}/>`);
         ownWords(e, colours.ink);
+        const cover = options.covered?.(e);
+        if (cover !== undefined) coverMark(cover, wordsBox(e).left, wordsBox(e).top + 12, false);
         break;
       }
       default: {
         parts.push(`<path d="${outlinePath(e)}" fill="${fill}" stroke="none"/>`);
         ownWords(e, colours.ink);
-        // Who put a note there, at its foot as the screen draws it (L-2).
-        const by = e.kind === 'STICKY' ? options.maker?.(e) : undefined;
+        // Who put a note there, at its foot as the screen draws it (L-2); a covered note says so there instead.
+        const cover = e.kind === 'STICKY' ? options.covered?.(e) : undefined;
+        if (cover !== undefined) coverMark(cover, e.x + 12, e.y + e.height - 12, true);
+        const by = e.kind === 'STICKY' && cover === undefined ? options.maker?.(e) : undefined;
         if (by) parts.push(`<text x="${e.x + 12}" y="${e.y + e.height - 12}" font-size="10.5" fill="${colours.line}">${escape(by)}</text>`);
       }
     }

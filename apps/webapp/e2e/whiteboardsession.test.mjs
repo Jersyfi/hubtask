@@ -484,6 +484,10 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   const covering = await pictured();
   await moderator.locator('.toast[data-tone=info]', { hasText: 'Export again after Reveal to include them.' }).waitFor({ timeout: 5_000 });
   assert.ok(!covering.markup.includes('Secret plan') && !covering.markup.includes('>Mara<'), 'the picture carries a covered note\'s words or maker');
+  // Drawn as the screen draws it: a bar per line and "Covered" at its foot, no block character.
+  assert.ok(!covering.markup.includes('█'), 'the picture draws a covered note\'s words as blocks');
+  assert.match(covering.markup, />Covered<\/text>/u, 'the picture does not say the note is covered');
+  assert.match(covering.markup, /fill-opacity="0\.35"/u, 'the picture draws no bar for a covered note');
   assert.ok(covering.carried.includes('Pairing worked') && !covering.carried.includes('█') && !covering.carried.includes('Secret plan'), 'the carried board holds a covered note');
 
   // *Task from it* over a covered note and a readable one turns the readable one, and its dialog says how many it left out.

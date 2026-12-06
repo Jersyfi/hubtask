@@ -26,7 +26,7 @@ import { platform } from '../../platform/index.ts';
 import { renderProblem } from '../../problem.ts';
 import { faceWeights, measurer } from '../stage/measure.ts';
 import type { BoardStore } from '../store/BoardStore.svelte.ts';
-import { coveredOut, leftOut } from '../store/cover.ts';
+import { leftOut } from '../store/cover.ts';
 import { packageLimitsOf, packageRefusal, type PackageRefusal } from './bound.ts';
 import { pictureBytes, type Pictures } from './pictures.ts';
 import { isDrawable, smallerScale, type Size } from './size.ts';
@@ -101,20 +101,21 @@ function joined(elements: readonly Element[], ids: ReadonlySet<string>): Element
 
 /** The objects a part holds, in the board's order. */
 export function partOf(store: BoardStore, what: What): Element[] {
-  const { chosen, selected } = store;
-  // Private mode's covered words leave as blocks for whoever did not make them (§10.2).
-  const elements = coveredOut(store.elements, store.covered);
+  const { chosen, selected, elements } = store;
   if (what === 'frame' && chosen?.kind === 'FRAME') return withinFrame(elements, chosen);
   if (what === 'selection' && selected.length > 0) return joined(elements, new Set(selected));
   if (what === 'frames') return joined(elements, new Set(store.frames.flatMap((frame) => withinFrame(elements, frame).map((e) => e.id))));
   return [...elements];
 }
 
-/** The frame's glyph as the screen draws it before a frame's name (`render/Frame.svelte`). */
-function glyph() {
+/**
+ * An icon as the screen draws it on the board: the frame's before a frame's name
+ * (`render/Frame.svelte`), the cover's `eye-off` at a covered object (`render/CoverMark.svelte`).
+ */
+function glyph(name: 'frame' | 'eye-off', side: '--fs-100' | '--fs-075') {
   const attribute = (value: unknown) => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;');
-  const inner = (ICONS.frame ?? []).map(([tag, attributes]) => `<${tag} ${Object.entries(attributes).map(([k, v]) => `${k}="${attribute(v)}"`).join(' ')}/>`).join('');
-  return { inner, side: tokenLength('--fs-100'), air: tokenLength('--sp-050'), stroke: tokenLength('--bw-ring') };
+  const inner = (ICONS[name] ?? []).map(([tag, attributes]) => `<${tag} ${Object.entries(attributes).map(([k, v]) => `${k}="${attribute(v)}"`).join(' ')}/>`).join('');
+  return { inner, side: tokenLength(side), air: tokenLength('--sp-050'), stroke: tokenLength('--bw-ring') };
 }
 
 /**
@@ -157,7 +158,9 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
     },
     // A covered note is drawn as on this person's screen: without its maker's name (§10.2).
     maker: (e) => (store.covered.has(e.id) ? '' : store.makerName(e)),
-    glyph: glyph(),
+    glyph: glyph('frame', '--fs-100'),
+    covered: (e) => (store.covered.has(e.id) ? t('app.whiteboards.covered') : undefined),
+    coverGlyph: glyph('eye-off', '--fs-075'),
     // The screen's lines (`specification-client.md` §4.6): laid out by the measurer the board draws with.
     layout: (e) => layoutOf(e, measurer, chip),
     cellLayout: (e, text, width, isHead) => cellLayout(e, text, width, isHead, measurer),

@@ -1984,8 +1984,8 @@ in `store/present.ts`, *Bring everyone to me* and the trail `store/presence.svel
 `peers.ts`. "12 people voted" counts against the writers here, this person among them, never
 fewer than have voted (`eligibleVoters`). While a vote runs its *show at the end* and *anonymous*
 stand in the pane as switches that cannot change, with the reason. A covered object's words open
-in no field but its maker's; the list view and the embed's words say "Covered" in their place; the picture exports draw them as one block per character without the maker's name
-(`store/cover.ts`). On the board a duplicate or an Alt-drag copy by someone else keeps the words,
+in no field but its maker's; the list view and the embed's words say "Covered" in their place; the picture exports draw them as the screen does, a bar per line (§4.7) and `eye-off` with "Covered" at the foot, without the maker's name
+(`toSvg`'s `covered`, `packages/whiteboard/src/svg.ts`; D-24). On the board a duplicate or an Alt-drag copy by someone else keeps the words,
 covered for the same people and made by the same person; the clipboard, the package, an SVG's carried
 board and the CSV leave another person's covered objects out and say so once, in a toast of the
 information tone, a copy's sentence asking to copy again after *Reveal*, an export's to export
