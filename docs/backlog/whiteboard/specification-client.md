@@ -967,7 +967,10 @@ width; the height follows the layout.
   puts the object as it was with those words under a fresh id, as one step (D-28,
   `editgone.ts`). Once the object is back without those words, the warning says "The note you
   were writing in is back, without your words." with *Add my words*, which writes them into it,
-  after any words written there meanwhile. Leaving the board closes the warning.
+  after any words written there meanwhile, or into a new object of the same kind beside it where
+  both would pass the bound together. The warning holds the only copy of the words, so it has no
+  end of its own: it goes when it is answered or dismissed, when the object holds the words, or
+  when the board is left.
 
 ### 4.6 The export draws the same lines
 

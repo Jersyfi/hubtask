@@ -1476,7 +1476,7 @@ The follow-up's plan therefore gains a proposal, not built: step 2's `stamp` kee
 the older release would cap a newer writer to its own version; the design brief weighs that. The
 cap narrows the risk and does not close it: at equal `writes` the saver is the writer with the
 lowest client id (`isSaver`), and a client chooses its own id, so a writer's changed client that
-announces the capped version under a low id it holds first still becomes the saver and stops the
+announces the capped version under a client id lower than the other writers' still becomes the saver and stops the
 other writers saving while it is present. No proposal closes that part yet.
 
 ## D-21 Others get no sign that someone is presenting
@@ -2233,9 +2233,34 @@ lines after *Add my words*, the live region holding only "Back to now to change 
 after *Put back* while a version is looked at, and only the bound's refusal in a new walk past the
 bound; each failed before.
 
+**Fixed after J3's fifth recheck.** The warning ran out after 8 s, and the typed words with it: it
+held their only copy. A toast may now last (`isLasting`, `frame/toasts.ts`, for a message that
+holds a person's unsaved words and nothing else); the warning has no end of its own and goes when
+it is answered or dismissed, when the object holds the words or when the board is left. It keeps
+its place in the stack and pushes out nothing. Words that pass the bound together with the words
+written meanwhile are no longer refused: they stand in a new object of the same kind beside the
+other's (`putBackOf` answers `beside`), under a fresh id, as one step, chosen, and the board says
+"Your words and the words now in the note pass 2,000 characters together, so yours stand in a new
+note beside it." (`editing_beside_*`, by kind). Words past the bound by themselves are refused
+without a step: the field takes no character past the bound, so only an object that held more
+already gets there, and "Shorten them" named a field that is closed ("Your words pass 2,000
+characters, so they cannot be put on the whiteboard."). `typedBeyond` takes the rest of the field
+only where it starts at a word's or a line's boundary and the words the field opened with still
+stand in the note, as stored or as read; otherwise the whole field goes after the present words
+("Review the plan" typed on to "Review the planning doc" had added "ning doc"), and into an
+emptied note without an empty line before it. Where only the read forms match, the cut is mapped
+onto the stored field, so the rest is written as stored. A second refused *Put back* while a
+version is looked at says the refusal again through the announcer. The toast's flag for a message
+shown and not said is `isUnsaid`. `editgone.test.ts` holds each case and fails the reviewer's
+surviving mutant that counted the bound against the words the field opened with instead of the
+present ones; the other survivor, deleting the stored-form shortcut, now changes nothing, as the
+mapped cut answers the same. `whiteboardsession` runs the page's clock a minute
+past the warning, walks the new note beside the other's (her words on both screens, the other's
+note unchanged, both saved) in place of the refusal's walk, and hears the second refusal; each
+failed before.
+
 *Open:* whoever wrote in the note meanwhile is told nothing when the words come back, written over
-the words it left with or added after theirs; added words stand after an empty line. Words refused
-past the bound cannot be kept: nothing shows them to copy, and the warning runs out.
+the words it left with or added after theirs; added words stand after an empty line.
 
 ## D-29 A board with an object from a newer Hubtask says "Saving failed" for ever
 
@@ -2380,6 +2405,17 @@ its own size, in the room below the note (`fitShown`, as an import's objects are
 every side and below the note; it failed before. The note's status stands mounted, empty and
 unseen, for a writer and takes its sentence when the save is held, as D-30's does below;
 `whiteboardchoose` asserts the status empty before the refusal and holding the sentence after.
+
+**Fixed after J3's fifth recheck.** *Show the object* fits the object at most at its own size on
+every screen, so it changes the zoom wherever the view was above 100 % or the object does not fit;
+this stays, as the object is shown whole. Beside a pane that leaves less than half the stage,
+`fitShown` used the whole stage and dropped the room's top, so the object could land under the
+note; it now uses the whole width below the room's top, for an import's objects as well
+(`reveal.test.ts`, failed before). The note is read from the board's own parts, not looked up in
+the document. With *Reload* the note says "… which this version cannot save. A newer version is
+out: reload to get it." ("… Eine neuere Version ist da: Lade neu, um sie zu bekommen."), as the
+app only knows that a newer build is served; `whiteboardchoose` asserts it. The note's hidden state
+follows the design system's `VisuallyHidden` clip.
 
 ## D-30 On a slow connection the board takes no change and barely says so
 

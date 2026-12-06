@@ -213,7 +213,6 @@ Seen in J3's reviews and left for the coherence stage:
 - The announcer keeps only the last sentence said in one tick: a refusal said together with another
   message is lost, across the product. J3 kept the board's *Put back* from it (a toast's `isUnsaid`).
 - The person whose note received another person's added words is told nothing (D-28).
-- Words refused by *Add my words* past the bound cannot be kept: nothing shows them to copy (D-28).
 - The phone's vote strip lacks the "of N" the desktop shows.
 
 ## 5. A family's checkpoint
