@@ -139,7 +139,6 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
   // The board a picture carries is the one it shows: a version looked at, else the live document.
   const drawn = store.looking ? store.elements : store.model.scene();
   const board = carries ? carriedBoard(store.board.title, new Date().toISOString(), leftOut(drawn.filter((e) => ids.has(e.id)), store.covered)) : undefined;
-  if (carries) tellLeftOut(store, part);
   return toSvg(part, {
     title: store.board.title,
     colours: pictureColours(choice.background === 'dark' ? 'dark' : 'light'),
@@ -271,6 +270,7 @@ async function picturesOf(store: BoardStore, choice: Choice): Promise<{ blob: Bl
     drawable(parts, choice.scale);
     const pictures = await pictureBytes(parts.flat());
     const fonts = await facesOf(parts.flat());
+    tellShown(store, parts.flat(), false);
     const pages: PdfPage[] = [];
     // One page per frame in the frames pane's order (§9.4), each at the chosen scale.
     for (const part of parts) {
@@ -284,6 +284,7 @@ async function picturesOf(store: BoardStore, choice: Choice): Promise<{ blob: Bl
   // An SVG is not drawn on a canvas: it knows no such bound.
   if (choice.format !== 'svg') drawable([part], choice.scale);
   const pictures = await pictureBytes(part);
+  tellShown(store, part, choice.format === 'svg');
   if (choice.format === 'svg') {
     const fonts = await facesOf(part);
     return { blob: new Blob([svgOf(store, part, choice, pictures, fonts, true)], { type: 'image/svg+xml' }), name: boardFileName(title, 'svg'), pictures, isFaceless: !fonts };
@@ -329,6 +330,15 @@ async function nativeOf(store: BoardStore, what: What) {
   const elements = leftOut(native.elements.filter((e) => ids.has(e.id)), store.covered);
   const named = new Set(elements.flatMap((e) => (e.media_id ? [e.media_id] : [])));
   return { ...native, elements, ...(native.files ? { files: native.files.filter((f) => named.has(f.media_id)) } : {}) };
+}
+
+/**
+ * Says once that a picture draws another person's covered objects without their words (D-24); an
+ * SVG's carried board leaves them out, which its own sentence says.
+ */
+function tellShown(store: BoardStore, elements: readonly Pick<Element, 'id'>[], carries: boolean): void {
+  if (!elements.some((e) => store.covered.has(e.id))) return;
+  toast.show({ text: t(carries ? 'app.whiteboards.covered_shown_export_svg' : 'app.whiteboards.covered_shown_export'), tone: 'info' });
 }
 
 /** Says once that another person's covered objects stay out of what leaves the board (§10.2). */

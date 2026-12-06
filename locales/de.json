@@ -16730,6 +16730,8 @@
   "app.whiteboards.covered_left_out_tasks": "{count, plural, one {# verdeckte Notiz einer anderen Person wurde weggelassen.} other {# verdeckte Notizen anderer Personen wurden weggelassen.}}",
   "app.whiteboards.covered_left_out_export": "Verdeckte Notizen anderer wurden weggelassen. Nach dem Aufdecken erneut exportieren, um sie mitzunehmen.",
   "app.whiteboards.bring": "Alle zu mir",
+  "app.whiteboards.covered_shown_export": "Verdeckte Notizen anderer erscheinen ohne ihre Worte. Nach dem Aufdecken erneut exportieren, um sie mitzunehmen.",
+  "app.whiteboards.covered_shown_export_svg": "Verdeckte Notizen anderer erscheinen ohne ihre Worte und fehlen im Whiteboard, das die Datei trägt. Nach dem Aufdecken erneut exportieren, um sie mitzunehmen.",
   "app.whiteboards.bring_hint": "Die Whiteboards aller Anwesenden folgen deinem. Wer das eigene bewegt, folgt nicht mehr.",
   "app.whiteboards.bring_act": "Alle zu mir holen",
   "app.whiteboards.bring_done": "Alle hier folgen jetzt deinem Whiteboard.",

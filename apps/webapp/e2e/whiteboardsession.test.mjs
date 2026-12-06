@@ -492,7 +492,8 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
     return { markup, carried };
   };
   const covering = await pictured();
-  await moderator.locator('.toast[data-tone=info]', { hasText: 'Export again after Reveal to include them.' }).waitFor({ timeout: 5_000 });
+  // The picture shows them without their words; the board the file carries leaves them out (D-24).
+  await moderator.locator('.toast[data-tone=info]', { hasText: 'Covered notes of others show without their words and are left out of the whiteboard the file carries. Export again after Reveal to include them.' }).waitFor({ timeout: 5_000 });
   assert.ok(!covering.markup.includes('Secret plan') && !covering.markup.includes('>Mara<'), 'the picture carries a covered note\'s words or maker');
   // Drawn as the screen draws it: a bar per line and "Covered" at its foot, no block character.
   assert.ok(!covering.markup.includes('█'), 'the picture draws a covered note\'s words as blocks');
