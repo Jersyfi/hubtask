@@ -16744,7 +16744,7 @@
   "app.whiteboards.covered": "Verdeckt",
   "app.whiteboards.covered_own": "Verdeckt für andere",
   "app.whiteboards.covered_own_label": "für andere verdeckt",
-  "app.whiteboards.covered_left_out": "Verdeckte Notizen anderer wurden weggelassen. Nach dem Aufdecken erneut kopieren, um sie mitzunehmen.",
+  "app.whiteboards.covered_left_out": "Verdeckte Notizen anderer wurden weggelassen. Kopiere nach dem Aufdecken erneut, um sie mitzunehmen.",
   "app.whiteboards.covered_left_out_tasks": "{count, plural, one {# verdeckte Notiz einer anderen Person wurde weggelassen.} other {# verdeckte Notizen anderer Personen wurden weggelassen.}}",
   "app.whiteboards.covered_left_out_export": "Verdeckte Notizen anderer wurden weggelassen. Exportiere nach dem Aufdecken erneut, um sie mitzunehmen.",
   "app.whiteboards.covered_shown_export": "Verdeckte Notizen anderer erscheinen ohne ihre Worte. Exportiere nach dem Aufdecken erneut, um sie mitzunehmen.",
