@@ -1275,6 +1275,32 @@ test('a resource read awaited at reset ends at once, not when its wait ends', { 
   assert.deepEqual(sent(), [[ME.path, 'alice']]);
 });
 
+test('a reload of several pages on its way at reset asks no further page under the next session', { timeout: 2_000 }, async () => {
+  const request = { path: '/items:query', body: { q: 'alice words' } };
+  const transport = new FakeTransport().answerEach(request.path, [
+    { data: [1], page: { next_cursor: 'c1' } },
+    { data: [2], page: {} },
+    { data: [1], page: { next_cursor: 'c1' } },
+    { data: ['bob-2'], page: {} },
+  ]);
+  const { engine, session } = signedIn(transport);
+  engine.subscribe(request, () => {});
+  await settle();
+  await engine.loadMore(request);
+
+  transport.hold(request.path);
+  const read = engine.refresh(request);
+  await settle();
+  void engine.reset();
+  session.token = 'bob';
+  transport.release(request.path);
+  const state = await read;
+  await settle();
+
+  assert.deepEqual(transport.calls.filter((c) => c.options.token === 'bob'), [], 'nothing of Alice\'s asked under Bob\'s bearer');
+  assert.ok(state.status === 'failed' && ended(state.error), 'the old caller is not handed the next page');
+});
+
 test('a write whose exchange ends after reset is not sent again under the next session\'s token', { timeout: 2_000 }, async () => {
   const transport = new FakeTransport().failOnce('/items/i1', new TransportError('problem', { status: 401, code: 'unauthenticated' })).answer('/items/i1', {});
   const session = { token: 'alice' as string | undefined };

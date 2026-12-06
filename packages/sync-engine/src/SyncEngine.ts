@@ -1852,7 +1852,7 @@ export class SyncEngine {
         return;
       }
       entry.etag = answer.etag;
-      const data = (entry.pages ?? 1) > 1 ? await this.#pagesAfter(request, entry, answer.body) : answer.body;
+      const data = (entry.pages ?? 1) > 1 ? await this.#pagesAfter(request, entry, answer.body, session) : answer.body;
       this.#publish(entry, {
         status: 'ready',
         data,
@@ -1932,14 +1932,16 @@ export class SyncEngine {
    * A reload of a list the reader had paged through reads as many pages again, following the
    * fresh first page's cursor: re-reading the first alone dropped every row loadMore had appended
    * at the next change anybody made. A page that does not arrive ends the walk there, with the
-   * rows that did - fewer rows rather than none.
+   * rows that did - fewer rows rather than none. The end of `session` ends the read: no page is
+   * asked under the next session's token.
    */
-  async #pagesAfter<T>(request: ResourceRequest, entry: ResourceEntry<T>, first: T): Promise<T> {
+  async #pagesAfter<T>(request: ResourceRequest, entry: ResourceEntry<T>, first: T, session: AbortSignal): Promise<T> {
     let combined = first as Paged;
     let read = 1;
     for (; read < (entry.pages ?? 1); read += 1) {
       const cursor = combined?.page?.next_cursor;
       if (!cursor) break;
+      if (session.aborted) throw sessionEnded(session);
       try {
         const options = this.#options(request);
         const answer = request.body === undefined
