@@ -8,7 +8,7 @@
  */
 
 import type { MenuItem } from '@hubtask/design-system/components';
-import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, TURNING, hasHead, isKnownKind, linkHost, runsOf, tableShape, type Align, type Element, type Order, type TreeDirection } from '@hubtask/whiteboard';
+import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, TURNING, hasHead, isKnownKind, tableShape, type Align, type Element, type Order, type TreeDirection } from '@hubtask/whiteboard';
 
 /** A route's glyph in the object's menu. */
 const ROUTE_GLYPHS = { STRAIGHT: 'move-up-right', ELBOW: 'corner-down-right', CURVED: 'spline' } as const;
@@ -19,7 +19,7 @@ import { t } from '../i18n/i18n.svelte.ts';
 import { BOARD_SHORTCUTS, keyNameCode } from '../shortcuts.ts';
 import type { BoardStore } from './store/BoardStore.svelte.ts';
 import { copiedCount } from './store/cover.ts';
-import { cardKind } from './cards.ts';
+import { openActsOf, wordLinks } from './openacts.ts';
 
 /**
  * An act's keys: its first way drawn, key by key, as the palette draws a row's key; every way in
@@ -81,27 +81,9 @@ export function waitingOnce(acts: readonly MenuItem[], reason: string | undefine
 /** The acts that change nothing on the board: they stay while the live document is awaited. */
 const LOOKS: ReadonlySet<string> = new Set(['copy', 'comment', 'add', 'open', 'file', 'link']);
 
-/** The most links of an object's words its menu lists, the first in reading order. */
-const WORD_LINKS_LISTED = 5;
-
-/** The addresses of the links in an object's words, each once, in reading order. */
-export function wordLinks(text: string | undefined): string[] {
-  const out: string[] = [];
-  for (const paragraph of runsOf(text ?? '')) for (const run of paragraph.runs) if (run.href && !out.includes(run.href)) out.push(run.href);
-  return out.slice(0, WORD_LINKS_LISTED);
-}
-
 /** The acts that only look: a card, a file or a web link opened, and the links in its words. */
 function openActs(store: BoardStore): MenuItem[] {
-  const { chosen } = store;
-  if (!chosen || store.selected.length !== 1) return [];
-  return [
-    ...(chosen.kind === 'CARD' && store.cardOf(chosen)?.available ? [{ id: 'open', label: cardKind(chosen) === 'ENTRY' ? t('app.whiteboards.card_open_entry') : t('app.whiteboards.card_open', { title: store.cardOf(chosen)?.title ?? '' }), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
-    ...(chosen.kind === 'FILE' ? [{ id: 'file', label: t('app.whiteboards.file_open_button'), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
-    ...(chosen.kind === 'LINK' && chosen.url ? [{ id: 'link', label: t('app.whiteboards.link_open_button'), icon: 'external-link' as const, shortcut: keys('edit') }] : []),
-    // Covered words name no link to this person (§10.2).
-    ...(store.covered.has(chosen.id) ? [] : wordLinks(chosen.text).map((href, i) => ({ id: `wordlink:${i}`, label: t('app.whiteboards.words_link_open', { host: linkHost(href) }), icon: 'external-link' as const }))),
-  ];
+  return openActsOf(store.chosen, store.selected.length, { card: (e) => store.cardOf(e), isCovered: (id) => store.covered.has(id), say: t, shortcut: keys('edit') });
 }
 
 function allActsOf(store: BoardStore, opening: object | undefined): MenuItem[] {

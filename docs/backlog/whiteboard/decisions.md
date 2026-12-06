@@ -3369,6 +3369,15 @@ the first card's link opens its entry while the second is chosen. `whiteboardkey
 `whiteboardcards` 78 of 78, `whiteboardchoose` 27 of 27 and the design system's tests 330 of 330
 passed after it. A screen reader's list of links was not tried.
 
+**Fixed after J4's review.** Two things the note above left out: a reader's right click and long
+press open the same menu of *Open* rows as Shift+F10, as all three go through the stage's one
+`openMenu` (read in the code; neither was walked for a reader); and a link past the fifth in one object's words has no keyboard way, the cap this
+decision set. The open acts and `wordLinks` moved to `openacts.ts`, which the store and the menu
+share, so they are tested without the store: `openacts.test.ts` holds each address once, at most
+five in reading order, none for covered words, and that the open acts - the whole of a reader's
+menu - hold no act that changes the board. `openAddress` opens only an http or https address
+(`isOpenable`), since a web link's or a word's address comes from another person's live document.
+
 ## D-40 With production limits, screens fail to open on their first load
 
 **Decision.** A refused page load is fixed in two parts together. The sync engine asks a read refused with 429 again by itself after the server's `Retry-After`, spread, up to six times, before a screen shows the refusal. A signed-in token's bucket takes a whole page load at once: a depth of a third of its minute (200 in multi mode, 2,000 in single mode), while addresses, sign-in, public forms and feeds keep 60. The sidebar's four reads per hub, the cause of the growth, become reads that do not grow with the workspace in a follow-up task of its own.

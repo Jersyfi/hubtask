@@ -65,6 +65,7 @@ import { keepThenReplace } from '../restore.ts';
 import { backCode, besideCode, changedCode, isWordKind, offerState, putBackOf, unkeptCode, wordsLeft, type Offer, type OfferState } from '../editgone.ts';
 import { kindCode } from '../bars.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
+import { isOpenable } from '../openacts.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
@@ -2568,9 +2569,9 @@ export class BoardStore {
 
   // --- What the bar and the keys do to the chosen objects (W-4) ------------------------------------
 
-  /** Opens a web address in a new tab, as a link drawn on the board does (`noopener`). */
+  /** Opens a web address in a new tab, as a link drawn on the board does (`noopener`); nothing but http or https. */
   openAddress(url: string): void {
-    window.open(url, '_blank', 'noopener,noreferrer');
+    if (isOpenable(url)) window.open(url, '_blank', 'noopener,noreferrer');
   }
 
   /** Opens what a card names: its entry, its page, or its board on the frame it names. */
