@@ -1197,7 +1197,7 @@ test('chromium: words that would pass the bound after words written meanwhile ar
   const back = writer.locator('.toast', { hasText: 'The note you were writing in is back, without your words.' });
   const heard = await hearing(writer);
   await back.getByRole('button', { name: 'Add my words' }).click();
-  const refusal = 'Your words and the words there now pass 2,000 characters together. Shorten the words there, then add yours again.';
+  const refusal = 'Your words and the words there now pass 2,000 characters together, so yours cannot be added.';
   await writer.locator('.toast', { hasText: refusal }).waitFor({ timeout: 5_000 });
   await heard.waitFor(refusal);
   assert.deepEqual(await heard.said(), [refusal], 'the warning said again took the refusal\'s place');

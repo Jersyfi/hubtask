@@ -12627,7 +12627,7 @@
   "app.whiteboards.editing_back_text": "Der Text, in dem du geschrieben hast, ist wieder da – ohne deine Worte.",
   "app.whiteboards.editing_add_words": "Meine Worte einsetzen",
   "app.whiteboards.editing_added_after": "Deine Worte stehen jetzt nach denen, die dort inzwischen geschrieben wurden.",
-  "app.whiteboards.editing_add_too_long": "Deine Worte und die Worte, die dort jetzt stehen, haben zusammen mehr als {maximum} Zeichen. Kürze die Worte dort und setze deine dann noch einmal ein.",
+  "app.whiteboards.editing_add_too_long": "Deine Worte und die Worte, die dort jetzt stehen, haben zusammen mehr als {maximum} Zeichen, deshalb lassen sich deine nicht einsetzen.",
   "app.whiteboards.table_row_lost": "Die hinzugefügte Zeile ist nicht geblieben: Eine andere Person hat im selben Moment eine hinzugefügt, und eine Tabelle fasst höchstens {maximum} Zeilen.",
   "app.whiteboards.table_col_lost": "Die hinzugefügte Spalte ist nicht geblieben: Eine andere Person hat im selben Moment eine hinzugefügt, und eine Tabelle fasst höchstens {maximum} Spalten.",
   "app.whiteboards.paste_heading": "Eingefügt: {rows_past, select, true {mehr als {rows, plural, one {# Zeile} other {# Zeilen}}} other {{rows, plural, one {# Zeile} other {# Zeilen}}}} × {cols_past, select, true {mehr als {cols, plural, one {# Spalte} other {# Spalten}}} other {{cols, plural, one {# Spalte} other {# Spalten}}}}",
