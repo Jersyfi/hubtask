@@ -36,7 +36,8 @@
 
 <CanvasIsland corner="top-end" class="island top-right" label={t('app.whiteboards.island_people')} data-board-island="people" bind:element={store.islands.people} bind:width={store.islands.peopleWidth}>
   {#if presence.people.length > 0}
-    <Popover label={t('app.whiteboards.here_now')} bind:isOpen={isPeopleOpen} placement={{ side: 'block-end', align: 'end' }}>
+    <!-- The count is the phone's sheet's title; the popover elsewhere shows it as its first line. -->
+    <Popover label={t('app.whiteboards.here_count', { count: String(presence.people.length + 1) })} bind:isOpen={isPeopleOpen} placement={{ side: 'block-end', align: 'end' }}>
       {#snippet trigger(props)}
         <button type="button" class="faces" data-board-here {...props}>
           {#if presenter}
@@ -51,8 +52,8 @@
           <VisuallyHidden>{t('app.whiteboards.here_now')}: {people.map((person) => (person === presenter ? t('app.whiteboards.presents_one', { name: person.name }) : person.name)).join(', ')}</VisuallyHidden>
         </button>
       {/snippet}
-      <div class="people" data-board-people>
-        <p class="people-title">{t('app.whiteboards.here_count', { count: String(presence.people.length + 1) })}</p>
+      <div class="people" class:sheet={viewport.isCompact} data-board-people>
+        {#if !viewport.isCompact}<p class="people-title">{t('app.whiteboards.here_count', { count: String(presence.people.length + 1) })}</p>{/if}
         {#each people as person (person.key)}
           <div class="person">
             <Avatar name={person.name} size="sm" />
@@ -105,6 +106,8 @@
   .faces:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   /* The island keeps its faces on one line; the list in its popover wraps within it. */
   .people { display: grid; gap: var(--sp-100); min-inline-size: var(--layout-gallery-card); white-space: normal; }
+  /* On a phone's sheet the rows stand under its title: the title's inset is the body's and this. */
+  .people.sheet { padding-inline: var(--sp-050); }
   .people-title { margin: 0; font-weight: var(--fw-semibold); }
   .person { display: flex; align-items: center; gap: var(--sp-100); }
   .person-name { display: grid; flex: 1 1 auto; }
@@ -112,12 +115,15 @@
   .presents { color: var(--text-secondary); font-size: var(--fs-075); }
   /* The presenter's face: ringed in their colour, the presentation glyph at its corner, drawn
      before the group so the next face does not cover it. */
-  .presenter { position: relative; display: inline-flex; margin-inline-end: var(--sp-050); border-radius: var(--r-full); box-shadow: 0 0 0 var(--bw-ring) var(--peer); }
+  /* The badge stands outside the face's bottom-end corner, clear of the initials, as a button's
+     count stands outside its corner; the next face keeps its distance. */
+  .presenter { position: relative; display: inline-flex; margin-inline-end: var(--sp-150); border-radius: var(--r-full); box-shadow: 0 0 0 var(--bw-ring) var(--peer); }
   .badge {
-    position: absolute; inset-block-end: calc(var(--sp-025) * -1); inset-inline-end: calc(var(--sp-025) * -1);
-    display: inline-grid; place-items: center; padding: var(--sp-025); border-radius: var(--r-full);
-    background: var(--peer); color: var(--text-inverse); font-size: var(--fs-050); line-height: 1;
+    position: absolute; inset-block-end: calc(var(--sp-100) * -1); inset-inline-end: calc(var(--sp-100) * -1);
+    display: inline-grid; place-items: center; border-radius: var(--r-full);
+    background: var(--peer); color: var(--text-inverse); line-height: 1;
   }
+  .badge :global(.icon) { width: var(--sp-150); height: var(--sp-150); }
   .presenter[data-peer='amber'] { --peer: var(--label-amber-fg); }
   .presenter[data-peer='lime'] { --peer: var(--label-lime-fg); }
   .presenter[data-peer='green'] { --peer: var(--label-green-fg); }

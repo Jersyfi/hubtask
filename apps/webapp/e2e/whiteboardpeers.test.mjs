@@ -46,8 +46,8 @@ function awareness(clock, state, client = ADA) {
 const EMPTY_DRAWING = Buffer.from([0, 1, ...varBytes([0, 0])]);
 
 /** The reader on the board, the socket played by `opened`: it gets the empty drawing and whatever `opened` sends. */
-async function onBoard(browser, opened, { heard = false } = {}) {
-  const { page, context, failures } = await signedIn(browser, 1280, 900);
+async function onBoard(browser, opened, { heard = false, width = 1280, height = 900 } = {}) {
+  const { page, context, failures } = await signedIn(browser, width, height);
   // `heard`: every text a live region takes, from the first paint on, in `window.heard`.
   if (heard) await context.addInitScript(() => {
     window.heard = [];
@@ -236,5 +236,45 @@ test('chromium: whoever presents stands first in the island, named as presenting
     return Math.abs(x + w / 2 - 900) < 2;
   }, null, { timeout: 5_000 });
   assert.equal(await said(), 1, 'the start of presenting is not said exactly once');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium 390 px: the phone\'s sheet of who is here says the count once in its header, its rows within the header\'s padding, and the presenter\'s badge clear of the initials (D-21, D-22)', async (t) => {
+  const browser = await sharedChromium(t);
+  const sven = { account: '01a0e2e0-0000-7000-8000-0000000000b5', name: 'Sven Roth', view: { x: -500, y: -500, zoom: 1 } };
+  const ada = { account: '01a0e2e0-0000-7000-8000-0000000000ad', name: 'Ada Lovelace', view: { x: 900, y: 700, zoom: 1 }, presenting: { frame: 'f1' } };
+  const { page, context, failures } = await onBoard(browser, (ws) => {
+    ws.send(awareness(1, sven, ADA + 7));
+    ws.send(awareness(1, ada, ADA));
+  }, { width: 390, height: 844 });
+  t.after(() => context.close());
+  const here = page.locator('[data-board-here]');
+  await here.locator('[data-board-presenter]').waitFor({ timeout: 15_000 });
+  await page.waitForFunction(() => (document.querySelector('[data-board-here]')?.textContent ?? '').includes('Sven Roth'), null, { timeout: 10_000 });
+  // The badge stands at the face's bottom-end corner, outside the initials.
+  const face = await here.evaluate((button) => {
+    const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+    const presenter = button.querySelector('[data-board-presenter]');
+    const range = document.createRange();
+    range.selectNodeContents(presenter.querySelector('.initials'));
+    return { avatar: box(presenter.querySelector('.avatar')), initials: box(range), badge: box(presenter.querySelector('.badge')), next: box(button.querySelector('.avatar-group, [role=group]') ?? presenter.nextElementSibling ?? presenter) };
+  });
+  const meets = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  assert.ok(!meets(face.badge, face.initials), `the badge covers the initials: ${JSON.stringify(face)}`);
+  await here.click();
+  const sheet = page.getByRole('dialog', { name: 'Here now · 3' });
+  await sheet.waitFor({ timeout: 5_000 });
+  assert.equal(await sheet.getByText('Here now', { exact: true }).count(), 0, 'the sheet says "Here now" above its count');
+  assert.equal(await sheet.getByText('Here now · 3', { exact: true }).count(), 1, 'the sheet does not say the count once');
+  const sizes = await sheet.evaluate((root) => {
+    const title = root.querySelector('h2, [data-sheet-title], .title');
+    const rows = [...root.querySelectorAll('[data-board-people] .person')].map((row) => row.getBoundingClientRect());
+    const acts = [...root.querySelectorAll('[data-board-people] .person button')].map((b) => b.getBoundingClientRect().right);
+    const head = title?.getBoundingClientRect();
+    return { title: head && { left: head.left, right: head.right }, rows: rows.map((r) => ({ left: r.left, right: r.right })), acts, width: window.innerWidth };
+  });
+  // The rows and their acts keep the title's inset on both sides; the presenter's primary Follow too.
+  for (const row of sizes.rows) assert.deepEqual([row.left, row.right], [sizes.title.left, sizes.width - sizes.title.left], `a row runs past the title's inset: ${JSON.stringify(sizes)}`);
+  for (const right of sizes.acts) assert.ok(right <= sizes.width - sizes.title.left, `an act runs to ${right} of ${sizes.width}`);
   assert.deepEqual(failures, []);
 });
