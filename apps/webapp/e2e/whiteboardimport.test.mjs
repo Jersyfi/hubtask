@@ -566,6 +566,8 @@ test('chromium: a confirmation the limiter refused offers Try again beside Choos
   // The ✕ in the bar, then the foot: the ways out stay beside the way on.
   const offered = await dialog.getByRole('button').evaluateAll((all) => all.filter((b) => b.checkVisibility()).map((b) => b.getAttribute('aria-label') ?? b.textContent.trim()));
   assert.deepEqual(offered, ['Close', 'Choose another file', 'Close', 'Try again']);
+  // Past the second the refusal names (`Retry-After: 1`): nothing shows that nothing was sent.
+  await page.waitForTimeout(1_500);
   assert.deepEqual(server.sent, [['stage', 'flow.drawio', 'IMPORT', null], ['bytes', 'flow.drawio'], ['refused', 'flow.drawio']], 'something was sent again by itself');
   await dialog.getByRole('button', { name: 'Try again' }).click();
   await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });

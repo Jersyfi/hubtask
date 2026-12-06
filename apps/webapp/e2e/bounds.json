@@ -89,6 +89,7 @@
     "views.test.mjs": 2,
     "voice.test.mjs": 1,
     "whiteboardframes.test.mjs": 4,
+    "whiteboardimport.test.mjs": 1,
     "whiteboardpeers.test.mjs": 1,
     "whiteboardtemplate.test.mjs": 2,
     "whiteboardwork.test.mjs": 1,
