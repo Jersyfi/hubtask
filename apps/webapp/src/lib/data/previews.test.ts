@@ -3,7 +3,8 @@
 
 // A preview writes nothing, so it reloads nothing. The engine reads a `mutate` without `invalidates`
 // as "everything may have changed" and reloads every open read; a screen that previews again when
-// its reads change then never comes to rest. Read from the source, so every store is held.
+// its reads change then never comes to rest. A call declared a read (`read: true`) invalidates
+// nothing. Read from the source, so every store is held.
 
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -28,14 +29,14 @@ function mutateCalls(text: string): string[] {
   return calls;
 }
 
-test('every preview through the engine names the reads it invalidates', () => {
+test('every preview through the engine is declared a read or names the reads it invalidates', () => {
   const missing: string[] = [];
   let previews = 0;
   for (const name of readdirSync(dir).filter((each) => each.endsWith('.ts') && !each.endsWith('.test.ts'))) {
     for (const call of mutateCalls(readFileSync(`${dir}${name}`, 'utf8'))) {
       if (!call.includes(':preview')) continue;
       previews += 1;
-      if (!/invalidates:\s*\[\s*\]/u.test(call)) missing.push(`${name}: ${call.split('\n')[0]}`);
+      if (!/invalidates:\s*\[\s*\]|read:\s*true/u.test(call)) missing.push(`${name}: ${call.split('\n')[0]}`);
     }
   }
   assert.ok(previews >= 4, `found only ${previews} previews; the scan no longer reads the stores`);

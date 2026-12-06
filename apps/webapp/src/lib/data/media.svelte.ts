@@ -419,7 +419,8 @@ class Media {
   }
 
   async #readList(boardId: string, cursor: string | undefined): Promise<ListAnswer<MediaObject>> {
-    const state = await engine.refresh<MediaPage>({ path: boardFilesPath(boardId, cursor) });
+    // `BoardLists` paces a refusal itself, so the engine answers it at once.
+    const state = await engine.refresh<MediaPage>({ path: boardFilesPath(boardId, cursor) }, { paced: true });
     if (state.status === 'ready') return { kind: 'page', records: state.data.data, next: state.data.page?.next_cursor };
     if (state.status === 'failed' && state.error.status === 429) return { kind: 'refused', retryAfterMs: state.error.retryAfterMs };
     return { kind: 'failed' };
@@ -467,7 +468,7 @@ class Media {
         if (rest > 0) await new Promise((done) => setTimeout(done, rest));
         // The board that asked was left meanwhile.
         if (board !== this.#board || !this.#asking.has(mediaId)) return;
-        const state = await engine.refresh<MediaObject>({ path: mediaPath(mediaId) });
+        const state = await engine.refresh<MediaObject>({ path: mediaPath(mediaId) }, { paced: true });
         if (state.status === 'ready') this.#keep(mediaId, state.data);
         else if (state.status === 'failed' && state.error.status === 429) {
           // Too many at once is no answer about the object: every read rests as long as the server

@@ -249,7 +249,7 @@ class Search {
         ...(asked.containerId ? { container_id: asked.containerId } : {}),
         page: { size: limit },
       },
-      { invalidates: [] },
+      { read: true },
     );
     return (answer.data ?? []).slice(0, limit);
   }
@@ -287,10 +287,9 @@ class Search {
           ...(asked.containerId ? { container_id: asked.containerId } : {}),
           page: { size: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
         },
-        // A search writes nothing, so it makes nothing stale. Naming an empty list of prefixes
-        // is what says so: the default drops everything the client holds, which for a read would
-        // reload every screen behind this one.
-        { invalidates: [] },
+        // A search writes nothing: declared a read, it makes nothing stale - the default drops
+        // everything the client holds - and a refusal by the limiter is asked again.
+        { read: true },
       );
 
       if (mine !== this.#generation) return undefined;

@@ -39,7 +39,7 @@
           timeoutMs: LOOKALIKE_TIMEOUT_MS,
           signal,
           // A read: nothing it answers makes anything the client holds stale.
-          invalidates: [],
+          read: true,
         })
       ).items ?? [],
     (next) => (found = next),
