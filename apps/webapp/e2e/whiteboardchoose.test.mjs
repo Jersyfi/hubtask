@@ -586,7 +586,7 @@ test('chromium: offline, the title island counts the changes not sent yet, on it
   socket.close();
   await page.waitForFunction(() => /Not connected/u.test(document.querySelector('[data-board-status]')?.textContent ?? ''), null, { timeout: 10_000 });
   await canvas.focus();
-  await clickFor(page)(80, 70, undefined, 'the note');
+  await page.keyboard.press('Tab');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   const status = page.locator('[data-board-status]');
