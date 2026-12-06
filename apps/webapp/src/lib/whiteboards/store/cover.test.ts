@@ -77,6 +77,9 @@ test('D-25: one\'s own covered object is covered for others, another\'s is not, 
   assert.deepEqual([...coveredForOthers(board.elements(), board, 'me')], ['mine']);
   assert.deepEqual([...coveredForOthers(board.elements(), board, 'ada')], ['theirs']);
   assert.deepEqual([...coveredForOthers(board.elements(), board, undefined)], [], 'before the account is known nothing is one\'s own');
+  // A covered object whose maker the board does not know is nobody's own, the unknown account's neither.
+  const unmade = { isCovered: () => true, makerOf: () => undefined, mayCover: true };
+  assert.deepEqual([...coveredForOthers([{ id: 'nobody' }], unmade, undefined)], [], 'before the account is known an object of no maker is one\'s own');
   facilitation.reveal(board);
   assert.deepEqual([...coveredForOthers(board.elements(), board, 'me')], [], 'a note is covered for others after Reveal');
 });
