@@ -430,10 +430,45 @@ test('a drawn rect rounds its corners by a radius token, never a number of its o
   assert.deepEqual(offenders, []);
 });
 
-test('a pick list\'s RadioItem rows stand in a named radio group, so a reader hears the question (design-system.md §4)', () => {
-  const offenders = sources
-    .filter(({ text }) => tagsOf(text, 'RadioItem').some((tag) => /\blayout="row"/u.test(tag)))
-    .filter(({ text }) => !/role=(?:"radiogroup"|\{[^}]*'radiogroup'[^}]*\})[^>]*\baria-(?:label|labelledby)=/u.test(text) && !/\baria-(?:label|labelledby)=[^>]*role=(?:"radiogroup"|\{[^}]*'radiogroup')/u.test(text))
-    .map(({ path }) => path);
+/** An attribute of an element or a component, with its place in the source. */
+function attributeOf(node: Node, name: string): { readonly start: number; readonly end: number } | undefined {
+  return node.attributes?.find((each) => each.type === 'Attribute' && each.name === name) as { start: number; end: number } | undefined;
+}
+
+// Per row, not per file: a second list in a file is held as the first is. A radio group holds its
+// radios alone; a reader hears any other button in it as one of the choices. A role decided by an
+// expression is a group for its rows, not for buttons it draws in its other case.
+test('a pick list\'s RadioItem rows stand in a named radio group, which holds no other button (design-system.md §4)', () => {
+  const offenders: string[] = [];
+  for (const { path, text } of sources) {
+    const line = (node: Node) => text.slice(0, node.start).split('\n').length;
+    const has = (node: Node, name: string, pattern: RegExp) => {
+      const attribute = attributeOf(node, name);
+      return attribute !== undefined && pattern.test(text.slice(attribute.start, attribute.end));
+    };
+    const visit = (node: unknown, group: Node | undefined, isAlwaysGroup = false): void => {
+      if (!node || typeof node !== 'object') return;
+      const own = node as Node;
+      let inside = group;
+      if (own.type === 'RegularElement' || own.type === 'Component') {
+        if (own.name === 'RadioItem' && has(own, 'layout', /"row"/u)
+          && !(group && (attributeOf(group, 'aria-label') || attributeOf(group, 'aria-labelledby')))) {
+          offenders.push(`${path}:${line(own)} a row in no named radio group`);
+        }
+        if (isAlwaysGroup && (own.name === 'button' || BUTTONS.has(own.name ?? '')) && !has(own, 'role', /^role="radio"$/u)) {
+          offenders.push(`${path}:${line(own)} a ${own.name} in a radio group`);
+        }
+        if (has(own, 'role', /radiogroup/u)) {
+          inside = own;
+          isAlwaysGroup = has(own, 'role', /^role="radiogroup"$/u);
+        }
+      }
+      for (const value of Object.values(own)) {
+        if (Array.isArray(value)) value.forEach((each) => visit(each, inside, isAlwaysGroup));
+        else if (value && typeof value === 'object' && 'type' in value) visit(value, inside, isAlwaysGroup);
+      }
+    };
+    visit(parse(text, { modern: true }).fragment, undefined);
+  }
   assert.deepEqual(offenders, []);
 });

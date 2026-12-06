@@ -28,6 +28,8 @@
   const uid = $props.id();
   const read = resource<FileStoreFolder>(untrack(() => fileStoreFolderPath(connectionId, folder)));
   const items = $derived(read.state.status === 'ready' ? sortItems(read.state.data.data, messages.locale) : []);
+  const folders = $derived(items.filter((item) => item.folder));
+  const files = $derived(items.filter((item) => !item.folder));
 </script>
 
 <div class="folder" data-store-folder={folder}>
@@ -38,29 +40,40 @@
   {:else if items.length === 0}
     <p class="quiet">{t('app.filestores.empty_folder')}</p>
   {:else}
-    <div role="radiogroup" aria-label={t('app.filestores.files')}>
-    <ul class="items">
-      {#each items as item (item.ref)}
-        <li>
-          {#if item.folder}
-            <button type="button" class="item" data-store-item={item.ref} onclick={() => onopen(item)}>
-              <Icon name="folder" size="sm" /><span class="name">{item.name}</span><Icon name="chevron-right" size="sm" />
-            </button>
-          {:else}
-            <RadioItem name={`${uid}-file`} value={item.ref} group={picked ?? ''} label={item.name} layout="row" data-store-item={item.ref} onchange={() => onpick(item)}>
-              <span class="file"><Icon name="file-text" size="sm" /><span class="name">{item.name}</span></span>
-            </RadioItem>
-          {/if}
-        </li>
-      {/each}
-    </ul>
+    <!-- The folders open, the files answer one question: only the files stand in its radio group. -->
+    <div class="items">
+      {#if folders.length > 0}
+        <ul class="list">
+          {#each folders as item (item.ref)}
+            <li>
+              <button type="button" class="item" data-store-item={item.ref} onclick={() => onopen(item)}>
+                <Icon name="folder" size="sm" /><span class="name">{item.name}</span><Icon name="chevron-right" size="sm" />
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if files.length > 0}
+        <div role="radiogroup" aria-label={t('app.filestores.files')}>
+          <ul class="list">
+            {#each files as item (item.ref)}
+              <li>
+                <RadioItem name={`${uid}-file`} value={item.ref} group={picked ?? ''} label={item.name} layout="row" data-store-item={item.ref} onchange={() => onpick(item)}>
+                  <span class="file"><Icon name="file-text" size="sm" /><span class="name">{item.name}</span></span>
+                </RadioItem>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
     </div>
   {/if}
 </div>
 
 <style>
   .folder { display: grid; gap: var(--sp-050); }
-  .items { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-025); max-block-size: 50vh; overflow-y: auto; }
+  .items { display: grid; gap: var(--sp-025); max-block-size: 50vh; overflow-y: auto; }
+  .list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-025); }
   .item {
     display: flex; align-items: center; gap: var(--sp-050); inline-size: 100%;
     padding: var(--sp-050) var(--sp-100); border: 0; border-radius: var(--r-sm);
