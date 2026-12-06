@@ -718,7 +718,7 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   // Hovered, the mark says its name and what a lock does in the design system's bubble, under the
   // mark, and keeps its own name (scenes select and states).
   await page.mouse.move(mark.x + mark.width / 2, mark.y + mark.height / 2);
-  const bubble = page.getByRole('tooltip').filter({ hasText: 'Not moved, changed or removed until someone unlocks it.' });
+  const bubble = page.getByRole('tooltip').filter({ hasText: 'Not moved, changed or deleted until someone unlocks it.' });
   await bubble.waitFor();
   assert.match(await bubble.textContent(), /^Locked/u);
   const said = await bubble.boundingBox();

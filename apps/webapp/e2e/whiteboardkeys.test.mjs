@@ -204,7 +204,7 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
     ['Resize by 10', 'Alt ←↑↓→'], ['Resize by 50', 'Alt Shift ←↑↓→'], ['Lock or unlock', '⌘ Shift L Ctrl Shift L'], ['The object\'s menu', 'Shift F10 Menu'],
     ['Give a vote, while a vote runs', '+'], ['Take a vote back', '−'],
     ['One layer forward', ']'], ['One layer back', '['], ['To the very front', 'Shift ]'], ['To the very back', 'Shift ['],
-    ['Group', '⌘ G Ctrl G'], ['Undo the group', '⌘ Shift G Ctrl Shift G'],
+    ['Group', '⌘ G Ctrl G'], ['Ungroup', '⌘ Shift G Ctrl Shift G'],
     ['The next cell', '←↑↓→'], ['A range of cells', 'Shift ←↑↓→'], ['The next or the previous cell, from its field too; in the last, a new row', 'Tab Shift Tab'],
     ['Edit the cell; typing does too', 'Enter'], ['Empty the chosen cells', 'Delete Backspace'], ['Back to the table', 'Esc'],
     ['The cell\'s column narrower or wider, by 8 or with Shift by 40', 'Alt ← Alt → Alt Shift ← Alt Shift →'],

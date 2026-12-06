@@ -1216,7 +1216,17 @@ until the owner says otherwise.
 **As J2 built it.** As planned. One walk more than the plan names found the trash by "Put in the
 trash": `whiteboardwork` (a board put in the trash from its menu); it says "Move to the trash"
 now. The design system's workbench demo (`_PageHeaderDemo.svelte`) keeps "In den Papierkorb": no
-design-system file changes in this step.
+design-system file changes in this step. The review found three more keys against rule 2.7, fixed
+in English: `app.whiteboards.ungroup` and `app.shortcuts.board_ungroup` said "Undo the group" and
+`app.whiteboards.ungrouped` "The group is undone.", lending *Undo* to an act that is no undo; they
+say "Ungroup" and "Ungrouped." (German "Gruppe lösen" stays). `app.whiteboards.locked_detail` said
+"removed" in English and "gelöscht" in German for the act the object menu calls *Delete* /
+*Löschen*; English says "deleted" now, as the menu and the scenes do, while that label is open
+above. `app.retention.action_hard_delete` said "Delete it for good"; it says "Delete permanently".
+`app.approvals.state.withdrawn` (*Withdrawn* / *Zurückgezogen*) stays: an approval is withdrawn
+when its entry moves on or goes to the trash (`core/domain/model/servicedesk/Approval.go`), not by
+the person's own act, so *Take back* is not its word. The walks `whiteboardkeys` and
+`whiteboardchoose` find the new words.
 
 ## D-19 Private mode hides words on the screen only
 
