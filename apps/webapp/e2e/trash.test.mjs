@@ -6,7 +6,8 @@
 // together - and not to the trash period alone, which the pass outlasts when the window is longer.
 //
 // A deletion a legal hold keeps says so instead of counting down: the pass does not take it while the
-// hold stands, so no day is true of it (data-retention.md §4).
+// hold stands, so no day is true of it (data-retention.md §4). Emptying the trash says its
+// deletion as permanent, before and after, and what a legal hold kept (voice-and-tone.md §2.7).
 //
 // Chromium only: what this asserts is the sentence a reader reads.
 
@@ -171,4 +172,44 @@ test('chromium: /trash?kind=PAGE asks for pages only and the filter says so', as
   await page.getByRole('radio', { name: 'Everything', exact: true }).check();
   await page.waitForURL((address) => address.pathname === '/trash' && !address.searchParams.has('kind'), { timeout: 5_000 });
   await page.waitForFunction(() => !document.body.innerText.includes('Old onboarding notes'), undefined, { timeout: 5_000 });
+});
+
+test('chromium: emptying the trash says what is deleted permanently, before and after, and what a legal hold kept', async (t) => {
+  const browser = await sharedChromium(t);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  t.after(() => context.close());
+  const entry = {
+    kind: 'ITEM', id: '01a0e2e0-0000-7000-8000-0000000009a4', trash_batch_id: '01a0e2e0-0000-7000-8000-0000000009b4',
+    deleted_at: new Date(Date.now() - DAY).toISOString(), purge_after: new Date(Date.now() + 29 * DAY).toISOString(),
+    deleted_by: { type: 'USER', id: ACCOUNT.id }, title: 'Order the old tiles', subtype: 'TASK',
+    hub_id: HUB.id, collection_id: COLLECTION.id, parent_id: null, version: 3, held: false,
+  };
+  const emptied = [];
+  await context.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/v1/, '');
+    if (path === '/trash:empty' && route.request().method() === 'POST') {
+      emptied.push(path);
+      return route.fulfill({ json: { matched: 3, removed: 2, blocked: { legal_hold: 1 } } });
+    }
+    if (path === '/trash') return route.fulfill({ json: { data: emptied.length ? [] : [entry], page: { next_cursor: null, has_more: false } } });
+    return stub(route);
+  });
+  await context.addInitScript(() => {
+    sessionStorage.setItem('hubtask.bearer', 'e2e-bearer');
+    sessionStorage.setItem('hubtask.refresh', 'e2e-refresh');
+  });
+  const page = await context.newPage();
+  await page.goto(`${served.origin}/trash`);
+  await page.getByText(entry.title).first().waitFor({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'More for the trash', exact: true }).click();
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Empty the trash', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete everything in the trash permanently?' });
+  await dialog.waitFor({ timeout: 5_000 });
+  assert.match(await dialog.textContent(), /Nothing under a legal hold is deleted\./u);
+  await dialog.getByRole('button', { name: 'Delete everything permanently' }).click();
+  const said = page.locator('.summary[role="status"]');
+  await said.waitFor({ timeout: 5_000 });
+  assert.deepEqual(emptied, ['/trash:empty']);
+  assert.match(await said.textContent(), /2 of 3 deleted permanently\./u);
+  assert.match(await said.textContent(), /Kept: 1, because a legal hold is in force on them\./u);
 });
