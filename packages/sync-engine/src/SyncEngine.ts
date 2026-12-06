@@ -482,8 +482,8 @@ export class SyncEngine {
   #queue: Queue | undefined;
   /** Whether the last call reached the server: the other half of offline-sync.md §1's write rule. */
   #reachable = true;
-  /** Settles once every direct write held behind a limiter's refusal is answered or thrown. */
-  #writesHeld: Promise<void> | undefined;
+  /** The direct writes made while an earlier one waits after the limiter's refusal (`#write`). */
+  #chain: WriteChain | undefined;
   /** Stopped at `reset` and `release`: what the session that ended still waits to send ends with it. */
   #session = new AbortController();
   /** The push in flight, so that a second trigger joins it rather than racing it. */
@@ -782,33 +782,40 @@ export class SyncEngine {
 
   /**
    * A direct write, sent again unchanged - its body, key and `If-Match` - after the limiter's own
-   * refusal by the rule of a read. While it waits, a direct write made after it waits for it to be
-   * answered or thrown, so changes reach the server in the order they were made. A write already on
-   * its way when an earlier one is refused is not held back: it left within one round trip of the
-   * other, and a caller whose writes depend on each other awaits the first.
+   * refusal by the rule of a read. While it waits, a direct write made after it joins its chain and
+   * waits for it to be answered or thrown, so changes reach the server in the order they were made.
+   * The chain spends one budget: a write thrown for the limiter's refusal throws the writes held
+   * behind it with the same refusal, since the bucket that refused it refuses them too, and a write
+   * made after that starts a chain of its own. A write already on its way when an earlier one is
+   * refused is not held back: it left within one round trip of the other, and a caller whose writes
+   * depend on each other awaits the first.
    */
   async #write<T>(
     method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body: unknown, options: MutateOptions, session: AbortSignal,
   ): Promise<Response<T>> {
     let answered = () => {};
     const own = new Promise<void>((resolve) => { answered = resolve; });
-    let isHeld = false;
+    let chain: WriteChain | undefined;
     // Later writes wait for this one and for every write held before it, even when this one's caller
     // stopped it before its turn.
-    const hold = () => {
-      isHeld = true;
-      const before = this.#writesHeld;
-      const turn = before ? before.then(() => own) : own;
-      this.#writesHeld = turn;
+    const join = (to: WriteChain) => {
+      chain = to;
+      const turn = to.last.then(() => own);
+      to.last = turn;
       void turn.then(() => {
-        if (this.#writesHeld === turn) this.#writesHeld = undefined;
+        if (this.#chain === to && to.last === turn) this.#chain = undefined;
       });
     };
-    const before = this.#writesHeld;
-    if (before) hold();
+    const stop = stopOf(options.signal, session);
+    let bearer: string | undefined;
     try {
-      if (before) await this.#untilStopped(() => before, stopOf(options.signal, session));
-      let bearer: string | undefined;
+      const held = this.#chain;
+      if (held) {
+        const before = held.last;
+        join(held);
+        await this.#untilStopped(() => before, stop);
+        if (held.refusal) throw held.refusal;
+      }
       return await this.#sendWhileRefused(
         () => {
           const sent = this.#options(options);
@@ -818,8 +825,16 @@ export class SyncEngine {
         (cause) => refusedByLimiter(cause, bearer),
         options.signal,
         session,
-        () => { if (!isHeld) hold(); },
+        () => {
+          if (!chain) join(this.#chain ??= { last: Promise.resolve() });
+        },
       );
+    } catch (cause) {
+      if (chain && !chain.refusal && !stop.aborted && refusedByLimiter(cause, bearer)) {
+        chain.refusal = cause;
+        if (this.#chain === chain) this.#chain = undefined;
+      }
+      throw cause;
     } finally {
       answered();
     }
@@ -1480,7 +1495,7 @@ export class SyncEngine {
   #endSession(): void {
     this.#session.abort();
     this.#session = new AbortController();
-    this.#writesHeld = undefined;
+    this.#chain = undefined;
   }
 
   /**
@@ -2177,6 +2192,14 @@ function nextPage(body: unknown, cursor: string): unknown {
   const document = (body ?? {}) as Record<string, unknown>;
   const page = (document.page ?? {}) as Record<string, unknown>;
   return { ...document, page: { ...page, cursor } };
+}
+
+/** Direct writes made while an earlier one waits after the limiter's refusal (`SyncEngine.#write`). */
+interface WriteChain {
+  /** Settles once the last write of the chain is answered or thrown. */
+  last: Promise<void>;
+  /** The limiter's refusal a write of the chain was thrown with: the writes held behind it end with it. */
+  refusal?: TransportError;
 }
 
 interface ResourceEntry<T> {

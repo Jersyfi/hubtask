@@ -1056,6 +1056,37 @@ test('a write stopped while it waits behind another ends at once; the one after 
   assert.deepEqual(transport.calls.map((c) => (c.body as { scene: string }).scene), ['first', 'first', 'third']);
 });
 
+// A chain - the writes made while an earlier one waits after the limiter's refusal - spends one
+// budget: the write thrown past the rule throws the writes held behind it with the same refusal.
+
+test('writes held behind one the limiter keeps refusing are thrown with it, within one bound and in order; a write made then goes out at once', { timeout: 2_000 }, async () => {
+  const transport = new FakeTransport().fail('/whiteboards/b', limiter(5_000, 'tenant')).answer('/items/i1', { id: 'i1' });
+  let waited = 0;
+  const engine = new SyncEngine({ transport, token: () => BEARER, wait: async (ms) => { waited += ms; await settle(1); }, random: () => 0.999 });
+  const thrown: string[] = [];
+  const write = (scene: string) => engine.mutate('PATCH', '/whiteboards/b', { scene }).catch((error: TransportError) => {
+    thrown.push(`${scene} ${error.detailCode} after ${Math.round(waited / 1_000)} s`);
+  });
+
+  let after: Promise<unknown> | undefined;
+  const first = engine.mutate('PATCH', '/whiteboards/b', { scene: 'first' }).catch((error: TransportError) => {
+    thrown.push(`first ${error.detailCode} after ${Math.round(waited / 1_000)} s`);
+    // Made as the chain ends: it starts afresh, neither held nor thrown with it.
+    after = engine.mutate('PATCH', '/items/i1', { title: 'after' });
+  });
+  await settle(2);
+  await Promise.all([first, write('second'), write('third')]);
+
+  assert.deepEqual(thrown, [
+    'first access.rate_limit_exceeded after 50 s',
+    'second access.rate_limit_exceeded after 50 s',
+    'third access.rate_limit_exceeded after 50 s',
+  ]);
+  assert.equal(transport.calls.filter((c) => c.path === '/whiteboards/b').length, 6, 'a held write spent tries of its own');
+  assert.deepEqual(await after, { id: 'i1' });
+  assert.equal(Math.round(waited / 1_000), 50, 'the write made after the chain waited');
+});
+
 // A session's waiting requests end with it: after `reset` or `release` the token may be the next
 // person's, and what the last one asked must never go out under it.
 
