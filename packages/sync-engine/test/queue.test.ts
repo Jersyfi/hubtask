@@ -145,6 +145,26 @@ test('a direct write the limiter refused is sent again directly and never queued
   assert.equal(engine.queueState.count, 0);
 });
 
+test('a direct write waiting after the limiter\'s refusal at sign-out is neither sent again nor queued', { timeout: 2_000 }, async () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  const { transport, engine } = await synced(undefined, undefined, { token: () => 'access-1', wait: () => held, random: () => 0 });
+  const limited = new TransportError('problem', {
+    status: 429, code: 'rate_limited', detailCode: 'access.rate_limit_exceeded', params: { level: 'credential' }, retryAfterMs: 1_000,
+  });
+  transport.failOnce(`/items/${ITEM}`, limited).answer(`/items/${ITEM}`, { id: ITEM, title: 'Renamed', version: 4 });
+
+  const write = engine.mutate('PATCH', `/items/${ITEM}`, { title: 'Renamed' }, { invalidates: ['/items'] });
+  await settle();
+  void engine.reset();
+
+  await assert.rejects(write, (error: TransportError) => error instanceof TransportError && error.kind === 'timeout');
+  release();
+  await settle();
+  assert.equal(transport.calls.filter((c) => c.method === 'PATCH').length, 1, 'the write was sent again');
+  assert.equal(transport.pushes.length, 0, 'the write was queued and pushed');
+});
+
 test('§9.5: a write while the transport is down is queued, shown pending, pushed on reconnect and overwritten by the server', async () => {
   const { transport, engine, storage } = await synced();
   transport.down = true;

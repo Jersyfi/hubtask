@@ -932,7 +932,8 @@ test('every level of a signed-in caller\'s budget is sent again: the token, its 
 test('a 429 a use case answered is thrown at once, whatever wait it names', async () => {
   const own = ['auth.sign_in_locked', 'accounts.address_requested_recently', 'public_forms.requester_limit', 'backup.download_window', 'agents.budget_spent'];
   for (const code of own) {
-    const refused = new TransportError('problem', { status: 429, code: 'rate_limited', detailCode: code, retryAfterMs: 1_000 });
+    // With a bearer and a signed-in caller's level, so that only the code decides.
+    const refused = new TransportError('problem', { status: 429, code: 'rate_limited', detailCode: code, params: { level: 'credential' }, retryAfterMs: 1_000 });
     const transport = new FakeTransport().failOnce('/act', refused).answer('/act', {});
     const { waits, wait, random } = patient();
     const engine = new SyncEngine({ transport, token: () => BEARER, wait, random });
@@ -952,6 +953,19 @@ test('the sign-in\'s limit, and the limiter\'s refusal of a request without a be
     const engine = new SyncEngine({ transport, token: () => token, wait, random });
 
     await assert.rejects(engine.mutate('POST', '/auth/sessions', { identifier: 'a' }), (error: TransportError) => error.params?.level === level);
+
+    assert.deepEqual(waits, [], level);
+    assert.equal(transport.calls.length, 1, level);
+  }
+});
+
+test('the limiter\'s refusal at an anonymous level is thrown at once, though the request carried a bearer', async () => {
+  for (const level of ['auth', 'public_form', 'public_network']) {
+    const transport = new FakeTransport().failOnce('/items', limiter(1_000, level)).answer('/items', {});
+    const { waits, wait, random } = patient();
+    const engine = new SyncEngine({ transport, token: () => BEARER, wait, random });
+
+    await assert.rejects(engine.mutate('POST', '/items', {}), (error: TransportError) => error.params?.level === level);
 
     assert.deepEqual(waits, [], level);
     assert.equal(transport.calls.length, 1, level);
@@ -1087,6 +1101,46 @@ test('writes held behind one the limiter keeps refusing are thrown with it, with
   assert.equal(Math.round(waited / 1_000), 50, 'the write made after the chain waited');
 });
 
+test('a write made while a held write waits after its own refusal waits for it', { timeout: 2_000 }, async () => {
+  const transport = new FakeTransport().answerEach('/whiteboards/b', [limiter(), {}, limiter(), {}, {}]);
+  const waits: (() => void)[] = [];
+  const engine = new SyncEngine({ transport, token: () => BEARER, wait: () => new Promise<void>((resolve) => { waits.push(resolve); }), random: () => 0 });
+  const scenes = () => transport.calls.map((c) => (c.body as { scene: string }).scene);
+
+  const first = engine.mutate('PATCH', '/whiteboards/b', { scene: 'first' });
+  await settle();
+  const second = engine.mutate('PATCH', '/whiteboards/b', { scene: 'second' });
+  await settle();
+  waits.shift()?.();
+  await settle();
+  assert.deepEqual(scenes(), ['first', 'first', 'second'], 'the second was not refused and waiting');
+  const third = engine.mutate('PATCH', '/whiteboards/b', { scene: 'third' });
+  await settle();
+  assert.deepEqual(scenes(), ['first', 'first', 'second'], 'the third overtook the second');
+
+  waits.shift()?.();
+  await Promise.all([first, second, third]);
+  assert.deepEqual(scenes(), ['first', 'first', 'second', 'second', 'third']);
+});
+
+test('the write held behind one thrown for another failure goes out', { timeout: 2_000 }, async () => {
+  const shed = new TransportError('problem', { status: 503, code: 'unavailable', detailCode: 'capacity.shed' });
+  const transport = new FakeTransport().answerEach('/whiteboards/b', [limiter(), shed, {}]);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  const engine = new SyncEngine({ transport, token: () => BEARER, wait: () => held, random: () => 0 });
+
+  const first = engine.mutate('PATCH', '/whiteboards/b', { scene: 'first' });
+  await settle();
+  const second = engine.mutate('PATCH', '/whiteboards/b', { scene: 'second' });
+  await settle();
+  release();
+
+  await assert.rejects(first, (error: TransportError) => error.status === 503);
+  await second;
+  assert.deepEqual(transport.calls.map((c) => (c.body as { scene: string }).scene), ['first', 'first', 'second']);
+});
+
 // A session's waiting requests end with it: after `reset` or `release` the token may be the next
 // person's, and what the last one asked must never go out under it.
 
@@ -1186,4 +1240,59 @@ test('a resource read awaited at reset is not asked again under the next session
   assert.deepEqual(sent(), [[ME.path, 'alice']]);
   assert.equal(state.status, 'failed');
   assert.ok(state.status === 'failed' && ended(state.error));
+});
+
+test('a write whose exchange ends after reset is not sent again under the next session\'s token', { timeout: 2_000 }, async () => {
+  const transport = new FakeTransport().failOnce('/items/i1', new TransportError('problem', { status: 401, code: 'unauthenticated' })).answer('/items/i1', {});
+  const session = { token: 'alice' as string | undefined };
+  const engine: SyncEngine = new SyncEngine({
+    transport, token: () => session.token,
+    // The exchange answers only after a sign-out and the next sign-in.
+    onRefresh: async () => { await engine.reset(); session.token = 'bob'; return true; },
+  });
+
+  await assert.rejects(engine.mutate('PATCH', '/items/i1', { title: 'alice wrote' }), ended);
+  assert.deepEqual(transport.calls.map((c) => c.options.token), ['alice']);
+});
+
+test('the next session\'s write is not held behind the last one\'s write still on its way', { timeout: 2_000 }, async () => {
+  const transport = new FakeTransport().failOnce('/whiteboards/b', limiter()).answer('/whiteboards/b', {}).answer('/items/i2', {});
+  const { engine, session, release, sent } = signedIn(transport);
+
+  const first = engine.mutate('PATCH', '/whiteboards/b', { scene: 'first' });
+  await settle();
+  transport.hold('/whiteboards/b');
+  release();
+  await settle();
+  // Alice's write is on its way again when she signs out.
+  void engine.reset();
+  session.token = 'bob';
+  const bob = engine.mutate('PATCH', '/items/i2', { title: 'bob wrote' });
+  await settle();
+
+  assert.deepEqual(sent(), [['/whiteboards/b', 'alice'], ['/whiteboards/b', 'alice'], ['/items/i2', 'bob']]);
+  await bob;
+  transport.release('/whiteboards/b');
+  await first;
+});
+
+test('writes held behind one go one at a time: the third waits while the second is on its way', { timeout: 2_000 }, async () => {
+  const transport = new FakeTransport().failOnce('/whiteboards/a', limiter()).answer('/whiteboards/a', {}).answer('/whiteboards/b', {}).answer('/whiteboards/c', {});
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  const engine = new SyncEngine({ transport, token: () => BEARER, wait: () => held, random: () => 0 });
+  const paths = () => transport.calls.map((c) => c.path);
+
+  const first = engine.mutate('PATCH', '/whiteboards/a', {});
+  await settle();
+  const second = engine.mutate('PATCH', '/whiteboards/b', {});
+  const third = engine.mutate('PATCH', '/whiteboards/c', {});
+  transport.hold('/whiteboards/b');
+  release();
+  await settle();
+  assert.deepEqual(paths(), ['/whiteboards/a', '/whiteboards/a', '/whiteboards/b'], 'the third went while the second was on its way');
+
+  transport.release('/whiteboards/b');
+  await Promise.all([first, second, third]);
+  assert.equal(paths().at(-1), '/whiteboards/c');
 });
