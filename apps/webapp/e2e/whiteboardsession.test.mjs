@@ -1090,6 +1090,34 @@ test('chromium: words typed into a note another person removes meanwhile are off
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: words offered back for a removed note go into it once the remover undoes, and no second note is put (D-28)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
+  t.after(() => close(people));
+  const [remover, writer] = people.map(({ page }) => page);
+  const objects = writer.getByRole('application').locator('g.object');
+  const drawn = await objects.count();
+  await chooseNote(writer, 's2');
+  await writer.keyboard.press('Enter');
+  await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await writer.keyboard.press('End');
+  await writer.keyboard.type(' before Friday');
+  await chooseNote(remover, 's2');
+  await remover.keyboard.press('Delete');
+  const told = writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' });
+  await told.waitFor({ timeout: 10_000 });
+  // The remover's undo brings the note back without the words typed: the offer stands.
+  await remover.keyboard.press('ControlOrMeta+z');
+  await writer.getByRole('application').locator('g.object[data-id=s2]').waitFor({ timeout: 10_000 });
+  assert.equal(await told.count(), 1, 'the offer went though the words typed are not on the note');
+  await told.getByRole('button', { name: 'Put back' }).click();
+  await writer.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 5_000 });
+  await remover.getByRole('application').getByText('Review earlier before Friday').waitFor({ timeout: 10_000 });
+  assert.equal(await objects.count(), drawn, 'Put back put a second note');
+  assert.equal(await writer.getByRole('application').locator('g.object[data-id=s2]').count(), 1);
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: a version brought back is told once to the others with History, and words typed into a note it lacks are offered back (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const older = ELEMENTS.filter((e) => e.id !== 's2');

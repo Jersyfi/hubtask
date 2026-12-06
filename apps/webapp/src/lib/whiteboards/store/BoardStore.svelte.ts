@@ -62,7 +62,7 @@ import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
-import { wordsLeft } from '../editgone.ts';
+import { isOwed, putBackOf, wordsLeft, type Offer } from '../editgone.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { sceneKey } from '../scene.ts';
 import type { BoardStart } from '../BoardTemplates.svelte';
@@ -236,6 +236,8 @@ export class BoardStore {
   onRestored: ((at: string) => void) | undefined;
   /** The object written in, as it was when its field opened: offered back with the field's words if it leaves the board (D-28). */
   #editedKept: Element | undefined;
+  /** Words offered back and the warning that offers them: it goes once the object is back with them (D-28). */
+  #goneOffer: { offer: Offer; said: ToastHandle } | undefined;
   /**
    * With `editing` a table: the cell whose words stand in the field (§7.3), by its row's and its
    * column's ids, so a row another person puts in or takes out meanwhile moves it with its words.
@@ -808,6 +810,7 @@ export class BoardStore {
     this.#placesToIds();
     if (this.editingRef || this.tableMenu) this.#keepCells();
     if (this.editing && !this.editingRef && !this.model.get(this.editing)) this.#editingGone();
+    if (this.#goneOffer && !isOwed(this.#goneOffer.offer, this.model.get(this.#goneOffer.offer.kept.id))) this.#closeOffer();
     if (this.heldByNewer?.id !== undefined && !this.model.get(this.heldByNewer.id)) { this.heldByNewer = undefined; this.heldSaver = undefined; }
     this.makers = new Map(scene.elements.flatMap((e) => {
       const by = e.kind === 'STICKY' ? model.makerOf(e.id) : undefined;
@@ -1782,20 +1785,50 @@ export class BoardStore {
    * field closes, and words that differ from what it stored are offered back (D-28, P-03).
    */
   #editingGone(): void {
-    const offered = wordsLeft({ kept: this.#editedKept, draft: this.draft, isThere: false, newId: elementId });
+    const kept = this.#editedKept;
+    const offered = wordsLeft({ kept, draft: this.draft, isThere: false, newId: elementId });
     this.editing = undefined;
     this.#editedKept = undefined;
-    if (!offered) return;
-    toast.show({ text: t('app.whiteboards.editing_gone'), tone: 'warning', action: { label: t('app.whiteboards.editing_put_back'), run: () => this.#putBack(offered) } });
+    if (!kept || !offered) return;
+    this.#offerBack({ kept, text: offered.text ?? '' });
   }
 
-  /** The object offered back, put as one step and chosen. */
-  #putBack(e: Element): void {
-    if (this.isConnecting) return;
+  #offerBack(offer: Offer): void {
+    this.#closeOffer();
+    const said = toast.show({ text: t('app.whiteboards.editing_gone'), tone: 'warning', action: { label: t('app.whiteboards.editing_put_back'), run: () => this.#putBack(offer) } });
+    this.#goneOffer = { offer, said };
+  }
+
+  #closeOffer(): void {
+    this.#goneOffer?.said.dismiss();
+    this.#goneOffer = undefined;
+  }
+
+  /**
+   * The words offered back, put as one step and chosen: under a fresh id while the object is gone,
+   * into the object where it came back meanwhile. While the board takes no change - connecting, a
+   * version looked at - the words stay offered.
+   */
+  #putBack(offer: Offer): void {
+    if (this.isConnecting || !this.writable) {
+      this.refuseConnecting();
+      this.#offerBack(offer);
+      return;
+    }
+    const back = this.model.get(offer.kept.id);
+    const act = putBackOf(offer, back, elementId);
+    if (this.#goneOffer?.offer === offer) this.#goneOffer = undefined;
+    if (!act) return;
+    if ('write' in act) {
+      const e = this.byId.get(act.write.id) ?? back;
+      if (e) this.#step(() => this.#write(e, { text: act.write.text }));
+      this.choose([act.write.id]);
+      return;
+    }
     let put = false;
-    this.#step(() => { put = this.model.add(e, handing(), this.isPrivate); });
+    this.#step(() => { put = this.model.add(act.add, handing(), this.isPrivate); });
     if (!put) { toast.show({ text: this.fullText(), tone: 'danger' }); return; }
-    this.choose([e.id]);
+    this.choose([act.add.id]);
   }
 
   /** The object as drawn, or a writer's just put, which the next frame draws: its field opens at once. */

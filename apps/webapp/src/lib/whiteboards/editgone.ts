@@ -17,6 +17,35 @@ import { docOfText, storedText, textOfDoc, type Element } from '@hubtask/whitebo
 export function wordsLeft({ kept, draft, isThere, newId }: { kept: Element | undefined; draft: string; isThere: boolean; newId: () => string }): Element | undefined {
   if (!kept || isThere) return undefined;
   const text = storedText(draft);
-  if (text === (kept.text ?? '') || textOfDoc(docOfText(text)) === textOfDoc(docOfText(kept.text ?? ''))) return undefined;
+  if (readAlike(text, kept.text ?? '')) return undefined;
   return { ...kept, id: newId(), text };
+}
+
+/** Words offered back: the object as its field opened, and the words typed into it. */
+export interface Offer {
+  kept: Element;
+  text: string;
+}
+
+/** Whether two stored texts read the same, though stored apart (an escaped mark). */
+function readAlike(a: string, b: string): boolean {
+  return a === b || textOfDoc(docOfText(a)) === textOfDoc(docOfText(b));
+}
+
+/**
+ * Whether the offer still stands, given the object under its id now: it goes once the object is
+ * back - another person's undo - with the words typed, since nothing is owed then.
+ */
+export function isOwed(offer: Offer, back: Element | undefined): boolean {
+  return !back || !readAlike(offer.text, back.text ?? '');
+}
+
+/**
+ * What *Put back* does: the object under a fresh id while it is gone; once it is back, the words
+ * written into it, never a second object; nothing where it reads them already.
+ */
+export function putBackOf(offer: Offer, back: Element | undefined, newId: () => string): { add: Element } | { write: { id: string; text: string } } | undefined {
+  if (!back) return { add: { ...offer.kept, id: newId(), text: offer.text } };
+  if (!isOwed(offer, back)) return undefined;
+  return { write: { id: back.id, text: offer.text } };
 }
