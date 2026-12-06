@@ -424,9 +424,17 @@ test('a button beside a field takes the field\'s size: one control height in a r
   assert.deepEqual([...new Set(offenders)], []);
 });
 
+/** The rects of a source whose corners are rounded by a number of their own; `0` rounds nothing. */
+const roundedByNumber = (text: string): string[] =>
+  [...text.matchAll(/<rect\b[^>]*?\b(?:rx|ry)=(?:"([\d.]+)"|\{([\d.]+)\})/gu)]
+    .filter((match) => Number(match[1] ?? match[2]) !== 0)
+    .map((match) => match[0].slice(0, 60));
+
 test('a drawn rect rounds its corners by a radius token, never a number of its own (rule 15)', () => {
-  const offenders = sources.flatMap(({ path, text }) =>
-    [...text.matchAll(/<rect\b[^>]*?\b(?:rx|ry)=(?:"[\d.]+"|\{[\d.]+\})/gu)].map((match) => `${path}: ${match[0].slice(0, 60)}`));
+  assert.deepEqual(roundedByNumber('<rect x="1" rx="4" />').length, 1);
+  assert.deepEqual(roundedByNumber('<rect x="1" ry={2.5} />').length, 1);
+  assert.deepEqual(roundedByNumber('<rect x="1" rx="0" ry={0} />'), [], 'a square corner is no radius');
+  const offenders = sources.flatMap(({ path, text }) => roundedByNumber(text).map((match) => `${path}: ${match}`));
   assert.deepEqual(offenders, []);
 });
 
