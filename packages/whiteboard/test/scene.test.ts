@@ -7,6 +7,7 @@ import test from 'node:test';
 import * as Y from 'yjs';
 
 import { Board, DEFAULT_SIZE, MAX_ELEMENTS, SceneIndex, type Element, type HistoryStep } from '../src/index.ts';
+import { lowestDeleting } from '../src/scene.ts';
 
 const sticky = (id: string, x = 0): Element => ({ id, kind: 'STICKY', x, y: 0, width: 160, height: 160, text: id, color_token: 'amber' });
 
@@ -665,4 +666,66 @@ test('refuses a locked object: update but its lock, remove, group leave it; a lo
   assert.equal(board.update('b', { locked: false }), true);
   assert.equal(board.update('b', { rotation: 30 }), true);
   assert.equal(board.get('b')?.rotation, 30);
+});
+
+type Steps = Parameters<typeof lowestDeleting>[0];
+
+/** Steps whose deletions are the given ranges, `[client, clock, length]`, unsorted as a step may hold them. */
+function stepsOf(...steps: readonly (readonly [number, number, number])[][]): Steps {
+  return steps.map((ranges) => {
+    const deletions = Y.createDeleteSet();
+    for (const [client, clock, len] of ranges) {
+      const list = deletions.clients.get(client) ?? [];
+      deletions.clients.set(client, list);
+      list.push({ clock, len } as never);
+    }
+    return { deletions, insertions: Y.createDeleteSet(), meta: new Map() };
+  }) as unknown as Steps;
+}
+
+/** The lowest step one of whose ranges holds the id, read range by range. */
+function scanned(steps: Steps, client: number, clock: number): number {
+  for (let at = 0; at < steps.length; at += 1) {
+    for (const { clock: start, len } of steps[at]!.deletions.clients.get(client) ?? []) {
+      if (start <= clock && clock < start + len) return at;
+    }
+  }
+  return Infinity;
+}
+
+test('the lowest step that took an item away, at the edges of its ranges', () => {
+  const cases: [string, Steps, [client: number, clock: number, want: number][]][] = [
+    ['adjacent ranges', stepsOf([[1, 0, 3]], [[1, 3, 2]]), [[1, 0, 0], [1, 2, 0], [1, 3, 1], [1, 4, 1], [1, 5, Infinity]]],
+    ['overlapping ranges', stepsOf([[1, 5, 10]], [[1, 2, 5]]), [[1, 1, Infinity], [1, 2, 1], [1, 4, 1], [1, 5, 0], [1, 6, 0], [1, 14, 0], [1, 15, Infinity]]],
+    ['a range of no length', stepsOf([[1, 4, 0]], [[1, 4, 1]]), [[1, 3, Infinity], [1, 4, 1], [1, 5, Infinity]]],
+    ['a long range under a short later one', stepsOf([[1, 10, 1]], [[1, 12, 1]], [[1, 0, 20]]), [[1, 10, 0], [1, 11, 2], [1, 12, 1], [1, 19, 2], [1, 20, Infinity]]],
+    ['ranges out of order in one step', stepsOf([[1, 8, 2], [1, 0, 2]]), [[1, 1, 0], [1, 2, Infinity], [1, 9, 0], [1, 10, Infinity]]],
+    ['several clients and an unknown one', stepsOf([[1, 0, 5], [2, 3, 1]], [[2, 0, 10]]), [[2, 3, 0], [2, 4, 1], [1, 4, 0], [1, 5, Infinity], [3, 0, Infinity]]],
+    ['no steps', stepsOf(), [[1, 0, Infinity]]],
+  ];
+  for (const [what, steps, asked] of cases) {
+    const lowest = lowestDeleting(steps);
+    for (const [client, clock, want] of asked) {
+      assert.equal(lowest(Y.createID(client, clock)), want, `${what}: client ${client}, clock ${clock}`);
+      assert.equal(want, scanned(steps, client, clock), `${what}: the case agrees with a scan`);
+    }
+  }
+});
+
+test('the lowest step that took an item away is the one a scan of every range finds', () => {
+  let state = 1;
+  const next = (below: number) => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return Math.floor((state / 2 ** 32) * below);
+  };
+  for (let round = 0; round < 2000; round += 1) {
+    const steps = stepsOf(...Array.from({ length: 1 + next(8) }, () =>
+      Array.from({ length: next(4) }, () => [1 + next(3), next(30), next(6)] as const)));
+    const lowest = lowestDeleting(steps);
+    for (let client = 0; client <= 4; client += 1) {
+      for (let clock = 0; clock <= 40; clock += 1) {
+        assert.equal(lowest(Y.createID(client, clock)), scanned(steps, client, clock), `round ${round}: client ${client}, clock ${clock}`);
+      }
+    }
+  }
 });

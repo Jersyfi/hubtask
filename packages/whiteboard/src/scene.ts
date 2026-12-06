@@ -257,7 +257,7 @@ export type HistoryStep = { readonly __step: unique symbol };
  * deletions are sorted once, on the first question of a call: `canUndo` asks for items of every
  * step, and reading the stack for each would cost steps squared.
  */
-function lowestDeleting(stack: readonly StackItem[]): (id: Y.ID) => number {
+export function lowestDeleting(stack: readonly StackItem[]): (id: Y.ID) => number {
   let byClient: Map<number, { clock: number; end: number; at: number; reach: number }[]> | undefined;
   const index = () => {
     const built = new Map<number, { clock: number; end: number; at: number; reach: number }[]>();
