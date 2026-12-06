@@ -1105,7 +1105,7 @@ view. The perf walk of §15.3 holds the opening under 3 seconds with such a boar
 | object | select | touch | — | tap chooses; a drag pans; a hold of 300 ms then a drag moves (design-system.md §11.9) |
 | object | select | touch, long press 500 ms | — | the object's menu |
 | object | select | tap or click, while a vote runs | — | chooses it; its bar starts with *Vote* (＋) and, where the person has votes on it, *Take back* (−) (§10.2) |
-| object | select | any, double click / double tap | — | edit its words, open its file, enter a table's cell |
+| object | select | any, double click / double tap | — | edit its words, open its file or its card, enter a table's cell |
 | object | any | mouse, right / context-menu key / Shift+F10 | — | the object's menu at the point |
 | frame's name or edge band (8 screen px) | select | any | — | as an object: choose, drag carries (§5.5) |
 | frame's body, empty | select | any | — | as empty (so a box can choose inside a frame) |
@@ -2423,7 +2423,7 @@ modules on at the container (the `/containers/{id}/modules` read the walks stub,
 | 2.4.7 Focus visible | the canvas's ring (`CANVAS:2600`); the chosen object's outline is drawn in `accent.primary` 2 px with an offset (a text's box too, L-11), distinct from the focus ring | walk measures the outline on a chosen text |
 | 2.4.11 Focus not obscured | when focus or choice moves to an object under an island, the bar, the pane or the dock, the view moves so its world box lies inside the room (§11.2) | walk: Tab to an object under the dock, its box lies inside the room |
 | 2.5.7 Dragging | move: arrows; resize: Alt+arrows; rotate: *Rotate by 90°* in the menu; connect: *Connect to…*; order: keys; column width: Alt+←/→ on a chosen cell; the frames' order: *Move up*, *Move down* and Alt+↑/↓ in the frames pane; pan: arrows, map; a frame's content: carried by keys too | `keymap.test.ts`; walk |
-| 2.5.8 Target size | swatches, handles and tools at 24 px, 44 px on a coarse pointer (`layout.target`); the pins' 44 px hit (`CANVAS:1764`, kept) | design-system layout walks for `SwatchGroup`, `Dock`; walk at 820 px with touch |
+| 2.5.8 Target size | swatches, handles and tools at 24 px, 44 px on a coarse pointer (`layout.target`); the pins' 44 px hit (`CANVAS:1764`, kept); a card's open mark and an entry card's key are drawn in board units, and at every zoom the chosen card's bar *Open* (44 px on a coarse pointer) and Enter are the equivalent control (2.5.8, *Equivalent*); a double click or tap opens a card as it opens a file; under a finger (a coarse pointer or a phone) a card's open mark is drawn without its link where it stands under 24 px, as taps beside it were taken for it | design-system layout walks for `SwatchGroup`, `Dock`; walk at 820 px with touch |
 | 1.4.3 Contrast | chrome from the design system's measured pairs (`packages/design-system/test/contrast.test.js`); words on a note are `text.primary` on the label's `bg` — a pair the contrast test gains for each of the ten labels in both modes | `contrast.test.js` with the new pairs |
 | 1.4.11 Non-text contrast | the chosen outline and the handles ≥ 3:1 against `bg.canvas` and every label `bg`; handles two-tone (`bg.raised` fill, `accent.primary` edge, as `.dot-handle`, `CANVAS:2635`) | `contrast.test.js` gains `accent.primary` against each label `bg` |
 | 1.4.13 Content on hover or focus | tooltips are the design system's (dismissed by Escape, hoverable) | design-system bubble walks |

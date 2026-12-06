@@ -63,6 +63,8 @@ export interface RenderContext {
   firstPage(recordId: string): FirstPage | undefined;
   /** A file card's second line: its pages where known, and its size. */
   fileLine(mediaId: string | undefined): string;
+  /** The board's zoom: screen pixels per board unit. Absent, 1. */
+  zoom?(): number;
   /** Opens what a card names: its entry, its page or its board. */
   openCard(e: Element): void;
   tick(e: Element): void;

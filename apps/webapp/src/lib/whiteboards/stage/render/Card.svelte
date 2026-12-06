@@ -8,6 +8,7 @@
   import { outlinePath, type Element } from '@hubtask/whiteboard';
 
   import { initialsOf } from '../../../data/grants.ts';
+  import { viewport } from '../../../frame/viewport.svelte.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
   import { cardKind, cardPath, cardState, cardStatus, titleLines } from '../../cards.ts';
   import { measurer } from '../measure.ts';
@@ -28,6 +29,13 @@
       ? titleLines(title, e.width - 36, Math.floor((e.height - 76) / 18), { size: 14 }, measurer)
       : titleLines(title, e.width - 24 - tile - 12 - glyph - 8, 1, { size: 14, bold: true }, measurer);
   });
+  /**
+   * Under a finger the open mark is a link only where it is at least a target's size on the screen
+   * (WCAG 2.5.8): smaller, a tap beside it was taken for it, so a tap there chooses the card, whose
+   * bar's *Open*, Enter and a double tap open it. A mouse keeps the link at every zoom.
+   */
+  const isCoarse = $derived((typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || viewport.isCompact);
+  const isMarkLink = $derived(ctx.isInteractive !== false && (!isCoarse || (glyph + 8) * (ctx.zoom?.() ?? 1) >= tokenLength('--sp-300')));
   /** A page's icon is its own character where it has one; else the pages' glyph. */
   const pageIcon = $derived(kind === 'PAGE' && target?.icon ? target.icon : undefined);
 </script>
@@ -50,12 +58,13 @@
     {#if kind === 'WHITEBOARD'}
       <text x={e.x + 20 + tile} y={e.y + 56} class="key count">{t('app.whiteboards.objects', { count: String(target.element_count ?? 0) })}</text>
     {/if}
-    {#if ctx.isInteractive !== false}<a
+    {#snippet mark()}<g transform={`translate(${e.x + e.width - 12 - glyph / 2} ${e.y + 14 + tile / 2})`} class="open-mark"><rect x={-glyph / 2 - 4} y={-glyph / 2 - 4} width={glyph + 8} height={glyph + 8} class="open-hit" /><DrawnIcon name="external-link" side="--fs-100" /></g>{/snippet}
+    {#if isMarkLink}<a
       href={cardPath(e)}
       onpointerdown={(event) => event.stopPropagation()}
       onclick={(event) => { event.preventDefault(); ctx.openCard(e); }}
       aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}
-    ><g transform={`translate(${e.x + e.width - 12 - glyph / 2} ${e.y + 14 + tile / 2})`} class="open-mark"><rect x={-glyph / 2 - 4} y={-glyph / 2 - 4} width={glyph + 8} height={glyph + 8} class="open-hit" /><DrawnIcon name="external-link" side="--fs-100" /></g></a>{/if}
+    >{@render mark()}</a>{:else if ctx.isInteractive !== false}{@render mark()}{/if}
   {:else if target?.available}
     {@const status = cardStatus(target, t)}
     {@const state = status.label}

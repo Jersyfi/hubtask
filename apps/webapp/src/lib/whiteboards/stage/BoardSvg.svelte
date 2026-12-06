@@ -197,7 +197,8 @@
     .card .open { fill: var(--text-brand); font-size: var(--fs-100); }
     /* The key and the open mark lead where the card names; the rest of the card is pressed to choose it. */
     .card .open-key { cursor: pointer; pointer-events: auto; }
-    .card .open-mark { color: var(--text-secondary); stroke-width: var(--bw-ring); cursor: pointer; }
+    .card .open-mark { color: var(--text-secondary); stroke-width: var(--bw-ring); }
+    .card a .open-mark { cursor: pointer; }
     .card .open-hit { fill: transparent; }
     .card .card-tile.pages { fill: var(--product-pages-surface); }
     .card .card-tile.boards { fill: var(--product-whiteboards-surface); }

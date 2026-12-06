@@ -33,7 +33,7 @@ const board = {
   updated_by: OTHER.id, updated_at: '2026-11-29T09:00:00Z', version: 1, scene_version: 2,
 };
 
-async function open(browser, { width = 820, height = 1100, writable = true, elements = ELEMENTS, isConnecting = false } = {}) {
+async function open(browser, { width = 820, height = 1100, writable = true, elements = ELEMENTS, isConnecting = false, targets = [] } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height, { hasTouch: true });
   // `isConnecting`: the live document never arrives, and the page's clock moves only when the walk moves it.
   if (isConnecting) await page.clock.install();
@@ -55,6 +55,10 @@ async function open(browser, { width = 820, height = 1100, writable = true, elem
     }
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: boardOf(elements) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (at.endsWith('/references:resolve')) {
+      const refs = route.request().postDataJSON().references;
+      return route.fulfill({ json: { data: refs.map((ref) => targets.find((target) => target.id === ref.id) ?? { kind: ref.kind, id: ref.id, anchor: null, available: false }) } });
+    }
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     return stub(route);
@@ -150,6 +154,58 @@ test('chromium: a long press on an object opens its menu; on the empty board it 
   await touch('touchEnd', []);
   assert.equal(await canvas.locator('g.chosen').count(), 2, 'the box did not choose the two notes');
   assert.deepEqual(failures, []);
+});
+
+test('chromium 390 px: a double tap on a page\'s card opens the page; taps near its small open mark choose the card (D-37, WCAG 2.5.8)', async (t) => {
+  const browser = await sharedChromium(t);
+  const PAGE_ID = '01a0e2e0-0000-7000-8000-00000000b0d1';
+  const card = { id: 'c1', kind: 'CARD', x: 0, y: 0, width: 260, height: 52, target: { kind: 'PAGE', id: PAGE_ID } };
+  // A note far to the side, so the phone's opening fits the board small, as a full board opens.
+  const note = { id: 'n1', kind: 'STICKY', x: 840, y: 0, width: 160, height: 140, text: 'Far', color_token: 'green' };
+  const targets = [{ kind: 'PAGE', id: PAGE_ID, anchor: null, available: true, title: 'Team rituals', icon: null, hub_id: HUB.id }];
+  const { page, context, failures, canvas, touch } = await open(browser, { width: 390, height: 844, elements: [card, note], targets });
+  t.after(() => context.close());
+  const mark = canvas.locator('g.card[data-id="c1"] .open-mark');
+  await mark.waitFor({ timeout: 10_000 });
+  const area = await mark.boundingBox();
+  const [cx, cy] = [area.x + area.width / 2, area.y + area.height / 2];
+  const [, , vw] = await viewOf(canvas);
+  const zoom = (await canvas.boundingBox()).width / vw;
+  t.diagnostic(`fitted at ${Math.round(zoom * 100)} %, the open mark ${area.width.toFixed(1)} x ${area.height.toFixed(1)} px`);
+  assert.ok(area.width < 24, `the mark is ${area.width} px, so this walk does not measure a small mark`);
+
+  // Ten taps a finger's width beside the mark, each 6 to 12 px from its centre and outside it: each chooses the card.
+  const opened = [];
+  for (let i = 0; i < 10; i += 1) {
+    const angle = (i / 10) * 2 * Math.PI;
+    const far = 6 + (i % 4) * 2;
+    const [x, y] = [cx + Math.cos(angle) * far, cy + Math.sin(angle) * far];
+    // A tap far away on the empty board first, so two probe taps never make a double tap.
+    const [ex, ey] = await screenOf(canvas, 500, 400);
+    await touch('touchStart', [[ex, ey]]);
+    await touch('touchEnd', []);
+    await touch('touchStart', [[x, y]]);
+    await touch('touchEnd', []);
+    // A second tap would be a double tap: the clock of the page is not moved, so the walk waits for the choice alone.
+    await canvas.locator('g.card.chosen, g.object.chosen').first().waitFor({ timeout: 5_000 }).catch(() => undefined);
+    if (new URL(page.url()).pathname !== `/whiteboards/${BOARD_ID}`) {
+      opened.push(i);
+      await page.goBack();
+      await mark.waitFor({ timeout: 10_000 });
+    }
+  }
+  t.diagnostic(`taps beside the mark that opened the page: ${opened.length} of 10`);
+  assert.deepEqual(opened, [], 'a tap beside the small mark opened the page instead of choosing the card');
+
+  // A double tap anywhere on the card opens the page it names.
+  const [px, py] = await screenOf(canvas, 60, 40);
+  const before = failures.length;
+  await touch('touchStart', [[px, py]]);
+  await touch('touchEnd', []);
+  await touch('touchStart', [[px, py]]);
+  await touch('touchEnd', []);
+  await page.waitForURL(`**/pages/${PAGE_ID}`, { timeout: 5_000 });
+  assert.equal(failures.length, before);
 });
 
 test('chromium: while the board connects, a finger held on a note and dragged says the board waits; a plain drag moves the board and says nothing (D-30)', async (t) => {

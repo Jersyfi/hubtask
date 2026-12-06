@@ -628,6 +628,7 @@
     fileName: (id) => media.fileNameOf(id),
     firstPage: (id) => store.firstPages[id],
     fileLine: (id) => store.fileLineOf(id),
+    zoom: () => store.view.zoom,
     openCard: (e) => store.openCard(e),
     tick: (e) => void store.tick(e),
     openFile: (id) => store.openFile(id),

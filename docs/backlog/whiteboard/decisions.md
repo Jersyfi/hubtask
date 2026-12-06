@@ -3077,6 +3077,21 @@ taps measure it. If any of them opens the page, the mark is drawn without its li
 where it is under 24 px, so a tap there chooses the card; if none does, the mark stays as decided.
 The numbers above come from a prototype drawn with `Card.svelte`'s numbers, not from the app.
 
+**As J4 built it.** The double click and tap as planned: `doubleClicked` answers `card.open` for a
+card, and the stage opens the card of that id (`router.test.ts`, whose card row asserted the old
+`object.edit` and now asserts `card.open`, the behaviour changed on purpose). The walk of
+`whiteboardtouch` ("a double tap on a page's card opens the page …", 390 × 844, a page card and a
+far note so the opening fits the board at 29 %, the mark 6.5 px) taps ten points 6 to 12 px from
+the mark's centre, each after a tap far away so no two make a double tap. On the build with the
+mark's link, 8 and then 7 of 10 opened the page: Chromium moved the finger's click onto the link
+(the click's point stood on the mark, not where the finger touched). So the *Open*'s branch was
+taken: under a finger - a coarse pointer or a phone width - the mark is drawn without its link where
+its hit stands under 24 px (`--sp-300`) on the screen, and a tap there chooses the card; after it,
+0 of 10 opened the page and the double tap opens it. A mouse keeps the link at every zoom, because
+the mark is 22 units and the rule read for every pointer would take the link away at 100 % on every
+desktop (`build-plan.md` §10). Open: an entry card's key is a link of the same kind and was not
+measured; a screen reader's list of links loses the mark where it is drawn without its link.
+
 ## D-38 A freshly opened board does not take keyboard shortcuts
 
 **Decision.** A board that opened did not have the keyboard focus, so its keys and a paste did
