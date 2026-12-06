@@ -60,7 +60,7 @@ const WIDTHS = [
  * the room beside a pane is narrower than half the stage, the whole stage.
  */
 const placeFor = (view: { width: number; height: number }, room: { left: number; top: number; right: number; bottom: number }) =>
-  (room.right - room.left) * 2 >= view.width ? room : { left: 0, top: 0, right: view.width, bottom: view.height };
+  (room.right - room.left) * 2 >= view.width ? room : { left: 0, top: room.top, right: view.width, bottom: view.height };
 
 // §9.1, done: "the board opens or stays, fitted to what came in" - at most at its own size, and
 // beside the pane wherever it fits there at that size.
@@ -122,4 +122,17 @@ test('at 390 an object at the stage\'s edge is shown whole and away from it in t
   assert.equal(least && onStage(least, object).right, 390, 'the least move leaves the object at the edge');
   const at = onStage(fitShown({ ...view, x: 600 }, object, room), object);
   assert.ok(at.left > room.left && at.right < room.right && at.top > room.top && at.bottom < room.bottom, `${JSON.stringify(at)} inside ${JSON.stringify(room)}`);
+});
+
+// D-29: beside a pane that leaves less than half the stage, the whole width is used, but never the
+// height above the room: there stand the islands and the note, and the object would lie under them.
+test('at 820 beside the pane an object shown in the whole width stays below the room\'s top, under a note', () => {
+  const view = { x: 0, y: 0, zoom: 1, width: 820, height: 800 };
+  const room = { left: 0, top: 249, right: 388, bottom: 730 };
+  for (const area of [MANY, { left: 3000, top: -400, right: 3900, bottom: 200 }]) {
+    const fitted = fitShown(view, area, room);
+    const at = onStage(fitted, area);
+    assert.ok(at.top >= room.top - 0.5, `${JSON.stringify(at)} reaches above the room's top at ${room.top}`);
+    assert.ok(at.right > room.right, 'the whole width was not used');
+  }
 });
