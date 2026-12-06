@@ -320,13 +320,16 @@ export class BoardHistory {
     const rest = stack.splice(0);
     stack.push(step as never);
     this.#alone = true;
+    let changed: boolean;
     try {
-      return this.#manager.undo() !== null;
+      changed = this.#manager.undo() !== null;
     } finally {
       stack.unshift(...rest);
       this.#alone = false;
-      for (const changed of [...this.#observers]) changed();
     }
+    // Outside the `finally`: a listener that throws must not replace what the undo itself threw.
+    for (const observer of [...this.#observers]) observer();
+    return changed;
   }
 
   /**

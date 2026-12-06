@@ -181,6 +181,28 @@ test('a step undone by name tells listeners once, afterwards, and never that the
   assert.deepEqual(board.elements().map((e) => e.id), ['A', 'C']);
 });
 
+test('an undo by name that fails is reported as its own failure, not as a listener\'s, and keeps the other steps', () => {
+  const board = new Board(new Y.Doc());
+  const history = board.history();
+  board.add(sticky('A'));
+  history.stopCapturing();
+  const before = history.size;
+  board.add(sticky('B', 300));
+  history.stopCapturing();
+  const step = history.mark(before);
+  assert.ok(step);
+  const stop = board.observe(() => {
+    throw new Error('the undo failed');
+  });
+  history.observe(() => {
+    throw new Error('a listener failed');
+  });
+
+  assert.throws(() => history.undoStep(step), /the undo failed/);
+  stop();
+  assert.equal(history.size, before, 'the step before stays');
+});
+
 // After a message's Undo, a later step that only touched what it took away changes nothing:
 // Undo is not offered for it, and Redo still brings the later change back with the put.
 test('a later step on what a step undone by name took away offers no undo, and redo brings it back', () => {
