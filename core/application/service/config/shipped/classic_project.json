@@ -658,7 +658,7 @@
         }
       },
       "timeline": {
-        "name": "Timeline",
+        "name": "Phase plan",
         "layout": "TIMELINE",
         "query": {
           "scope_container_id": "@hub",
@@ -702,7 +702,7 @@
       "how_we_run_this_project": {
         "title": "How we run this project",
         "icon": "🧭",
-        "body": "This hub plans a project in phases, as PRINCE2 and the PMBOK describe it.\n\n- A **phase** may hold phases; its **work packages** are what a person or a supplier is given to deliver, broken into **activities**.\n- *Tree with numbers* is the work breakdown structure; *Timeline* shows the phases; *By phase* lists the work packages under their phase.\n- Risks, assumptions, issues, dependencies and change requests are entries of the **RAID log**, not phases: record each where it is found.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
+        "body": "This hub plans a project in phases, as PRINCE2 and the PMBOK describe it.\n\n- A **phase** may hold phases; its **work packages** are what a person or a supplier is given to deliver, broken into **activities**.\n- *Tree with numbers* is the work breakdown structure; *Phase plan* shows the phases on the timeline; *By phase* lists the work packages under their phase.\n- Risks, assumptions, issues, dependencies and change requests are entries of the **RAID log**, not phases: record each where it is found.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

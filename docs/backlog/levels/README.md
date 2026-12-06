@@ -449,7 +449,7 @@ brackets are the entry types on a level.
 | Kanban team | Card (typed), optional parent | Board by type · Board by parent |
 | Scaled agile | Epic → Capability (may be skipped) → Feature → Story → Sub-task ᴾ | Programme board by feature · Features by epic · Roadmap |
 | Portfolio | Initiative, with the teams' epics as parts | Initiatives with progress · Roadmap by initiative |
-| Classic project | Phase (nests) → Work package ᴾ → Activity ˢ | Tree with numbers · Timeline · By phase |
+| Classic project | Phase (nests) → Work package ᴾ → Activity ˢ | Tree with numbers · Phase plan · By phase |
 | Projektstrukturplan (de) | Teilprojekt → Teilaufgabe (nests) → Arbeitspaket ᴾ → Vorgang ˢ | as classic project |
 | Stage-gate project | Deliverable → Work package ᴾ → Activity ˢ; stages stay milestones | Timeline · By milestone |
 | Shaped work | Project → Scope → Sub-task ᴾ | By scope |
